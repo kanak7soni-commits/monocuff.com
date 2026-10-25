@@ -173,3 +173,56 @@ Sources:
 - https://www.nngroup.com/articles/mega-menus-work-well/
 - https://www.w3.org/TR/WCAG22/
 - https://web.dev/case-studies/farfetch
+
+## 6. Second round: expert critique and the India move
+
+After the first edition, eight independent reviews looked at every board. Each review took one lens:
+- art direction;
+- conversion and UX;
+- accessibility and consistency;
+- India market and locale;
+- three copy reviews (shop pages, other pages, system boards);
+- completeness.
+
+Together they raised 507 findings.
+
+**Overall verdict:** the concept is distinctive and well above template level, but the first edition was not yet best-in-class. The gaps were in finishing, not in the idea:
+
+- **Photography.** One photo stood for two products. Some captions did not match their frames. Two models carried the whole women's catalogue, and grid framing was inconsistent.
+- **Typesetting.** Tabular figures were applied to whole price rows. In Schibsted Grotesk the tabular comma is digit-wide, so prices printed as "$1 , 480"; Indian grouping would double the fault.
+- **Commerce layer.** It was built for the US: USD, sales tax added at checkout, a US address form, Apple Pay and PayPal, and UPS.
+- **Copy.** Internal design names reached customers ("Docket", "Cloth library", "Winter, in slate"). There were template variables ("[YOUR PHONE]"), interface-describing labels ("S selected", "letter sizes"), and a few mannered lines ("for the long weather"). These are exactly the "AI wording" the client flagged.
+- **Consistency.** There were four footers, five product-card variants, and blank bands under several pages.
+- **Contradictions:**
+  - A Wool filter showed cotton coats.
+  - A step indicator included a Review step that did not exist.
+  - "Select a size" did nothing.
+  - "Start a return" appeared outside the return window.
+  - The care label said cashmere for a wool coat.
+- **Missing screens:** order confirmation, sign-in, wishlist, payment states, return request and the phone filter sheet.
+
+**What the second edition changed in response:** see the "What changed" note at the top of DESIGN.md, and §12 (India commerce) and §13 (voice and glossary) there.
+
+**Facts checked during this round:**
+
+- **Fonts.** Checked with the Google Fonts API and the font files. Schibsted Grotesk contains the rupee sign (U+20B9); Baskervville, roman and italic, does not. All amounts are therefore set in Schibsted Grotesk.
+- **GST.** Apparel above ₹2,500 a piece is taxed at 18% and up to ₹2,500 at 5%, as revised by the 56th GST Council (effective 22 September 2025). Indian retail prices are displayed inclusive of GST (MRP).
+- **UPI** has a ₹1,00,000 per-transaction limit for ordinary merchant payments. The order sizes in this store sit around that line, so the design leads with UPI where it is allowed and shows card, net banking and EMI everywhere.
+- **Consumer Protection (E-Commerce) Rules 2020.** The seller's legal name, address, customer care and a Grievance Officer must be shown. Product listings must show country of origin.
+- **Legal Metrology (Packaged Commodities) Rules.** Pre-packaged goods sold online declare the manufacturer or marketer, MRP inclusive of all taxes, net quantity and consumer care details.
+- **DPDP Act 2023.** Marketing consent must be freely given, which means no pre-ticked boxes.
+- **Diwali 2026** falls on Sunday 8 November, which sets the gifting cut-off shown in the mockups.
+
+**Key sources for this round:**
+- UPI limits after the September 2025 NPCI circular: higher caps apply only to listed categories, so general retail stays at ₹1,00,000 per transaction.
+  - https://www.outlookmoney.com/banking/npci-changes-upi-transaction-limits-for-key-categories-from-september-15-2025-know-the-details
+  - https://www.newsonair.gov.in/npci-raises-upi-person-to-merchant-transaction-limit-to-%E2%82%B95-lakh
+- GST on apparel above ₹2,500 a piece rose to 18% from 22 September 2025:
+  - https://www.outlookbusiness.com/news/garments-priced-above-25k-to-be-costlier-will-hurt-middle-class-affordability-industry-bodies
+  - https://www.bajajfinserv.in/gst-on-clothes
+- Diwali 2026 falls on 8 November: https://www.smartpuja.com/blog/diwali-2026-date
+- Glyph coverage: https://fonts.google.com/specimen/Schibsted+Grotesk and https://fonts.google.com/specimen/Baskervville
+- Rules cited by name; check the current texts with the client's counsel:
+  - Consumer Protection (E-Commerce) Rules 2020.
+  - Legal Metrology (Packaged Commodities) Rules 2011.
+  - Digital Personal Data Protection Act 2023.
