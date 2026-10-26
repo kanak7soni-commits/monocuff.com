@@ -2,16 +2,17 @@ import { defineConfig, devices } from '@playwright/test'
 
 /**
  * End-to-end journeys run against a production build on port 3200 using the tenter_test
- * database, which global-setup migrates and reseeds before every run.
+ * database, which global-setup migrates and reseeds before every run. E2E_PORT, E2E_DIST_DIR
+ * and TEST_DATABASE_URL let several runs work side by side.
  */
-const PORT = 3200
+const PORT = Number(process.env.E2E_PORT ?? 3200)
 const env = {
   DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test',
   SESSION_SECRET: 'e2e-session-secret-e2e-session-secret-e2e',
   SITE_URL: `http://localhost:${PORT}`,
   PAYMENT_PROVIDER: 'test',
   MESSAGE_PROVIDER: 'outbox',
-  NEXT_DIST_DIR: '.next-e2e',
+  NEXT_DIST_DIR: process.env.E2E_DIST_DIR ?? '.next-e2e',
 }
 
 export default defineConfig({
@@ -21,7 +22,8 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['html', { open: 'never', outputFolder: process.env.E2E_REPORT_DIR ?? 'playwright-report' }]],
+  outputDir: process.env.E2E_OUTPUT_DIR ?? 'test-results',
   globalSetup: './tests/e2e/global-setup.ts',
   use: {
     baseURL: `http://localhost:${PORT}`,
