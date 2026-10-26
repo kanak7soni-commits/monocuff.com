@@ -1,0 +1,75 @@
+.switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.cell {
+  display: flex;
+}
+
+.button {
+  position: relative;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    color var(--dur-quick) var(--ease);
+}
+
+.button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 500;
+  cursor: default;
+}
+
+.button[aria-pressed='false']:hover {
+  color: var(--thread);
+}
+
+.button:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Desktop header: 38 px, sized to its labels. */
+.compact {
+  height: 38px;
+}
+
+/* Phone home and menu: two equal halves, 44 px. */
+.full {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: var(--target-min);
+}
+
+.full .cell,
+.full .button {
+  width: 100%;
+}
+
+@media (pointer: coarse) {
+  .compact {
+    height: var(--target-min);
+  }
+}
+
+@media (forced-colors: active) {
+  .button[aria-pressed='true'] {
+    border: 2px solid ButtonText;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

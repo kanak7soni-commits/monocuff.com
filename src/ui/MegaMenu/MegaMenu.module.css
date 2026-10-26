@@ -1,0 +1,275 @@
+/* The opaque navigation row under the desktop header (Home and MegaMenu boards). */
+.nav {
+  position: relative;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  background-color: var(--ground);
+}
+
+.list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 0;
+  max-width: var(--page-max);
+  min-height: var(--nav-row);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  font-size: var(--fs-ui);
+}
+
+@media (min-width: 1280px) {
+  .list {
+    column-gap: 34px;
+    font-size: var(--fs-body);
+  }
+
+  .chevron {
+    width: 24px;
+  }
+}
+
+.item {
+  display: flex;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 8px;
+}
+
+/* The current section, and the item whose panel is open: a madder underline. */
+.link[aria-current='page'],
+.link[data-open] {
+  text-decoration: underline;
+  text-decoration-color: var(--thread);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+
+.sale,
+.sale:hover {
+  color: var(--sale);
+}
+
+.chevron {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.chevron:hover {
+  color: var(--thread);
+}
+
+.chevronIcon {
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.chevron[aria-expanded='true'] .chevronIcon {
+  transform: rotate(180deg);
+}
+
+/* The panel spans the page under the row; the page behind is dimmed. */
+.panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  margin-top: 1px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
+  font-size: var(--fs-body);
+  animation: panel-in var(--dur-base) var(--ease) both;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panelInner {
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 36px var(--gutter) 44px;
+}
+
+.columns {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  gap: 32px;
+}
+
+.column {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.fixed {
+  flex: 1.3 1 0;
+}
+
+.columnTitle {
+  margin: 0 0 12px;
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.panelLink {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 0;
+  font-size: var(--fs-body);
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.panelLink:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.count {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.feature {
+  flex: none;
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 20px;
+  align-items: end;
+  width: 340px;
+}
+
+.featureImage {
+  display: block;
+}
+
+.featureImage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 22%;
+  background: var(--surface-sunk);
+}
+
+.featureText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 2px;
+}
+
+.featureName {
+  font-family: var(--font-house-stack);
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.featureFabric {
+  font-family: var(--font-house-stack);
+  font-style: italic;
+  font-size: 16px;
+  color: var(--ink-muted);
+}
+
+.featurePrice.featurePrice {
+  margin-top: 10px;
+  font-size: var(--fs-body);
+}
+
+.featureLink {
+  align-self: flex-start;
+  margin-top: 14px;
+  font-size: var(--fs-ui);
+}
+
+@media (min-width: 1280px) {
+  .panelInner {
+    gap: 56px;
+  }
+
+  .columns {
+    gap: 40px;
+  }
+
+  .feature {
+    grid-template-columns: 232px minmax(0, 1fr);
+    width: 480px;
+  }
+
+  .fixed {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+.scrim {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 100vh;
+  background: var(--scrim);
+  opacity: 0.8;
+  animation: scrim-in var(--dur-base) var(--ease) both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}

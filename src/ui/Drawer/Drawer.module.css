@@ -88,6 +88,19 @@
   text-wrap: balance;
 }
 
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.subtitle {
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
 .close {
   flex: none;
   display: grid;
@@ -127,6 +140,33 @@
   padding: 14px 16px max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--hairline);
   background: var(--surface);
+}
+
+/* side="left": the phone menu, sliding in from the left with the shadow on its right edge. */
+.dialog[data-side='left'] .panel {
+  right: auto;
+  left: 0;
+  box-shadow: 24px 0 48px -24px rgb(18 24 41 / 0.6);
+}
+
+.dialog[data-side='left'][data-state='open'] .panel {
+  animation-name: slide-in-left;
+}
+
+.dialog[data-side='left'][data-state='closing'] .panel {
+  animation-name: slide-out-left;
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
 }
 
 /* Phones: side="bottom" is a bottom sheet that rises from the foot of the screen. */

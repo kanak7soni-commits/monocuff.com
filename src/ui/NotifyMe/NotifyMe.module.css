@@ -1,0 +1,51 @@
+/* Under a hairline, below the size buttons (Product and MProduct boards). */
+.notify {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+}
+
+.intro {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.row .button {
+  flex: none;
+  border-color: var(--ink);
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--positive);
+}
+
+.done:focus {
+  outline: none;
+}
+
+.done:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.doneIcon {
+  flex: none;
+}

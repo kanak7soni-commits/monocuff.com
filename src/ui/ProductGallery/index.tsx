@@ -1,0 +1,229 @@
+'use client'
+
+import Image from 'next/image'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon } from '@/ui/Icon'
+import { PatternPaper } from '@/ui/PatternPaper'
+import { Lightbox } from './Lightbox'
+import styles from './ProductGallery.module.css'
+
+export interface GalleryImage {
+  src: string
+  width: number
+  height: number
+  /** What is in the frame. */
+  alt: string
+  /** "From the back. The dropped shoulder leaves room for knitwear underneath." */
+  caption?: string | null
+  /** main, gallery, detail, alternate or flat (the technical drawing). */
+  role?: string
+}
+
+export interface ProductGalleryProps {
+  /** "The Ink Coat": names the gallery and the enlarged view. */
+  productName: string
+  /** In order; the first is the main photograph. */
+  images: GalleryImage[]
+  /** Added to the main photograph's caption: "The model is 5 ft 10 in (177 cm) and wears size S." */
+  modelNote?: string | null
+  /** Beside the technical drawing from 768 px: the garment's measurements for a size. */
+  flatAside?: ReactNode
+  /** The image `sizes`; the default suits the product page's seven-of-twelve column. */
+  sizes?: string
+  className?: string
+}
+
+const DEFAULT_SIZES = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw, (min-width: 768px) 46vw, calc(100vw - 68px)'
+
+function isSvg(src: string) {
+  return src.toLowerCase().endsWith('.svg')
+}
+
+/** The first sentence in ink, the rest in muted, as the boards set captions. */
+function Caption({ text }: { text: string }) {
+  const match = text.match(/^(.+?[.!?])(\s+[\s\S]*)?$/)
+  if (!match) return <span className={styles.lead}>{text}</span>
+  return (
+    <>
+      <span className={styles.lead}>{match[1]}</span>
+      {match[2] ?? null}
+    </>
+  )
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * The product photographs. Phones (MProduct board): one photograph at a time, swiped sideways,
+ * with a column of thumbnails and the position ("2 of 6"), which is announced. From 768 px
+ * (Product board): a two-column grid with captions, ending with the technical drawing on
+ * pattern paper beside the measurements. Pressing any photograph opens it enlarged in a dialog
+ * (Esc closes, arrow keys move).
+ */
+export function ProductGallery({ productName, images, modelNote, flatAside, sizes = DEFAULT_SIZES, className }: ProductGalleryProps) {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const frameRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const [current, setCurrent] = useState(0)
+  const [spoken, setSpoken] = useState('')
+  const [zoom, setZoom] = useState<number | null>(null)
+  const frame = useRef(0)
+
+  const total = images.length
+  const mainIndex = Math.max(
+    0,
+    images.findIndex((image) => image.role === 'main'),
+  )
+  const photoCount = images.filter((image) => image.role !== 'flat').length
+  const flatIndex = images.findIndex((image) => image.role === 'flat')
+  // The drawing shares a row with the aside when the photographs fill their rows; otherwise it
+  // takes the free cell and the aside runs beneath.
+  const flatLayout = flatIndex < 0 ? null : !flatAside ? 'cell' : photoCount % 2 === 0 ? 'beside' : 'below'
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
+  function captionFor(image: GalleryImage, index: number) {
+    const parts = [image.caption?.trim(), index === mainIndex ? modelNote?.trim() : null].filter(Boolean)
+    return parts.length ? parts.join(' ') : null
+  }
+
+  function onScroll() {
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      const track = trackRef.current
+      if (!track || track.clientWidth === 0) return
+      const index = Math.min(total - 1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth)))
+      if (index !== current) {
+        setCurrent(index)
+        setSpoken(`Photograph ${index + 1} of ${total}`)
+      }
+    })
+  }
+
+  function goTo(index: number) {
+    const track = trackRef.current
+    if (!track) return
+    track.scrollTo({ left: index * track.clientWidth, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  function closeZoom(last: number) {
+    setZoom(null)
+    // Back to where the shopper was: on a phone, the slide they reached in the enlarged view.
+    const track = trackRef.current
+    if (track && getComputedStyle(track).overflowX !== 'visible') {
+      track.scrollTo({ left: last * track.clientWidth })
+    }
+    // After the dialog has closed (the page behind is inert until then).
+    requestAnimationFrame(() => frameRefs.current[last]?.focus())
+  }
+
+  if (total === 0) return null
+
+  return (
+    <section aria-label={`Photographs of ${productName}`} className={className ? `${styles.gallery} ${className}` : styles.gallery}>
+      <div className={styles.stage}>
+        <div ref={trackRef} className={styles.track} onScroll={onScroll}>
+          {images.map((image, index) => {
+            const flat = image.role === 'flat'
+            const caption = captionFor(image, index)
+            const picture = (
+              <Image
+                src={image.src}
+                width={image.width}
+                height={image.height}
+                alt={image.alt}
+                sizes={sizes}
+                className={flat ? styles.drawing : styles.photo}
+                unoptimized={isSvg(image.src)}
+                {...(index === 0 ? { preload: true } : { loading: 'lazy' as const })}
+              />
+            )
+            return (
+              <figure
+                key={image.src}
+                className={[
+                  styles.figure,
+                  flat ? styles.flatFigure : null,
+                  flat && flatLayout === 'beside' ? styles.beside : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <button
+                  ref={(element) => {
+                    frameRefs.current[index] = element
+                  }}
+                  type="button"
+                  className={styles.frame}
+                  onClick={() => setZoom(index)}
+                  aria-haspopup="dialog"
+                >
+                  <span className="visually-hidden">
+                    Enlarge photograph {index + 1} of {total}:{' '}
+                  </span>
+                  {flat ? <PatternPaper className={styles.paper}>{picture}</PatternPaper> : picture}
+                  <span className={styles.enlarge} aria-hidden="true">
+                    <Icon name="expand" size={18} strokeWidth={1.4} />
+                  </span>
+                </button>
+                {caption && !(flat && flatLayout === 'beside') ? (
+                  <figcaption className={styles.caption}>
+                    <Caption text={caption} />
+                  </figcaption>
+                ) : null}
+                {flat && flatLayout === 'beside' ? <div className={styles.aside}>{flatAside}</div> : null}
+              </figure>
+            )
+          })}
+          {flatLayout === 'below' ? <div className={`${styles.aside} ${styles.asideBelow}`}>{flatAside}</div> : null}
+        </div>
+
+        {total > 1 ? (
+          <>
+            <p className={styles.count} aria-hidden="true">
+              <span className="num">{current + 1}</span> of <span className="num">{total}</span>
+            </p>
+            <div role="group" aria-label="Photographs" className={styles.thumbs}>
+              {images.map((image, index) => (
+                <button
+                  key={image.src}
+                  type="button"
+                  aria-label={`Photograph ${index + 1} of ${total}`}
+                  aria-current={index === current ? 'true' : undefined}
+                  onClick={() => goTo(index)}
+                  className={styles.thumb}
+                >
+                  <Image
+                    src={image.src}
+                    width={image.width}
+                    height={image.height}
+                    alt=""
+                    sizes="44px"
+                    loading="lazy"
+                    unoptimized={isSvg(image.src)}
+                    className={image.role === 'flat' ? `${styles.thumbImage} ${styles.thumbFlat}` : styles.thumbImage}
+                  />
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+
+      <p aria-live="polite" className="visually-hidden">
+        {spoken}
+      </p>
+
+      <Lightbox
+        productName={productName}
+        images={images.map((image, index) => ({ ...image, caption: captionFor(image, index) }))}
+        index={zoom}
+        onIndexChange={setZoom}
+        onClose={closeZoom}
+      />
+    </section>
+  )
+}
+
+export { MeasurementsPanel, type MeasurementsPanelProps } from './MeasurementsPanel'

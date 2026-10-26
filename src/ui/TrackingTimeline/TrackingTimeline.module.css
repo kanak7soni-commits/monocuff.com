@@ -1,0 +1,107 @@
+/* Tracking updates, as on the Account board. */
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.heading {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-body);
+  line-height: 1.4;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 20px;
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+/* The thread from this step's mark down to the next: loden once done, dotted ahead. */
+.line {
+  position: absolute;
+  left: 9.5px;
+  top: 22px;
+  bottom: 2px;
+  width: 1px;
+  background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px 6px);
+}
+
+.done .line {
+  background: var(--positive);
+}
+
+.marker {
+  margin-top: 0.5px;
+}
+
+.doneDisc {
+  fill: var(--positive);
+}
+
+.doneTick {
+  stroke: var(--surface);
+}
+
+.currentRing {
+  fill: var(--surface);
+  stroke: var(--ink);
+}
+
+.currentDot {
+  fill: var(--ink);
+}
+
+.toComeRing {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.location {
+  display: block;
+}
+
+.current .label {
+  font-weight: 600;
+}
+
+.upcoming {
+  color: var(--ink-muted);
+}
+
+.when {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+@media (forced-colors: active) {
+  .line,
+  .done .line {
+    background: CanvasText;
+  }
+}

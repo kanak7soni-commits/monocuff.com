@@ -1,0 +1,242 @@
+/* The commerce style guide, laid out like the Components board. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding: 0 var(--gutter) var(--s-9);
+}
+
+.intro {
+  display: grid;
+  gap: var(--s-5);
+  padding-top: var(--s-7);
+}
+
+.title {
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.subtitle {
+  margin-top: var(--s-3);
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-h3);
+  font-style: italic;
+  line-height: 1.25;
+}
+
+.lede {
+  max-width: 36em;
+  font-size: var(--fs-body-long);
+  line-height: var(--lh-body);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  padding-top: 40px;
+  border-top: 1px solid var(--hairline);
+}
+
+.secH {
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+.secP {
+  max-width: 46em;
+  margin-top: var(--s-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+}
+
+.demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cap {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 12px;
+  align-items: start;
+}
+
+.phoneFrame {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 390px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+}
+
+.grid2,
+.grid3 {
+  display: grid;
+  gap: var(--s-7) var(--s-6);
+  align-items: start;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.swatchGround {
+  display: flex;
+  justify-content: flex-end;
+  width: 180px;
+  height: 120px;
+  padding: 6px;
+  background: var(--surface-sunk);
+}
+
+.rows {
+  padding: 16px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.panel {
+  padding: 32px;
+  background: var(--surface);
+}
+
+/* The product page composition: on phones the gallery runs to the edges. */
+.productLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.productGallery {
+  margin-inline: calc(-1 * var(--gutter));
+}
+
+.galleryOnly {
+  margin-inline: calc(-1 * var(--gutter));
+}
+
+.productBox {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.productH {
+  font-size: var(--fs-product);
+  line-height: 1.02;
+  letter-spacing: var(--tracking-heading);
+}
+
+.productFabric {
+  display: block;
+  margin-top: 8px;
+  font-size: clamp(16px, 13.3px + 0.69vw, 28px);
+  font-style: italic;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+
+.buyBox {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.priceBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bigPrice {
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.small {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.added {
+  padding: 4px 0;
+  font-size: var(--fs-ui);
+  color: var(--positive);
+}
+
+@media (min-width: 768px) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px 24px;
+  }
+
+  .grid2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .productGallery,
+  .galleryOnly {
+    margin-inline: 0;
+  }
+
+  .galleryOnly {
+    max-width: 760px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .productLayout {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 56px;
+  }
+
+  .productGallery {
+    flex: 7 1 600px;
+    min-width: 0;
+  }
+
+  .productBox {
+    position: sticky;
+    top: 24px;
+    flex: 5 1 380px;
+  }
+}

@@ -1,0 +1,171 @@
+/**
+ * The site shell's components rendered to HTML (header pieces, bag rows, the order summary), and
+ * the pure helpers they use. Server Actions and the router are replaced with stubs.
+ */
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { totals } from '@/lib/pricing'
+
+let pathname = '/women'
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}))
+vi.mock('@/app/actions/bag', () => ({
+  getCartAction: vi.fn(),
+  addToBagAction: vi.fn(),
+  setQuantityAction: vi.fn(),
+  removeLineAction: vi.fn(),
+  moveToWishlistAction: vi.fn(),
+  setGiftAction: vi.fn(),
+}))
+vi.mock('@/app/actions/subscriptions', () => ({ setSideAction: vi.fn(), subscribeAction: vi.fn() }))
+vi.mock('@/app/actions/search', () => ({ searchAction: vi.fn() }))
+vi.mock('@/app/actions/checkout', () => ({ checkPinAction: vi.fn() }))
+
+const { sideFromPath, isSideHome } = await import('@/ui/SideSwitch/side')
+const { SideSwitch } = await import('@/ui/SideSwitch')
+const { MegaMenu, isCurrentPath } = await import('@/ui/MegaMenu')
+const { OrderSummary, lineDetail, itemCountLabel } = await import('@/ui/OrderSummary')
+const { BagLine, inSentence } = await import('@/ui/BagLine')
+const { BagButton } = await import('@/ui/BagDrawer')
+const { SearchButton } = await import('@/ui/SearchDialog')
+
+const inkCoatLine = {
+  id: 7,
+  variantId: 3,
+  productId: 1,
+  productSlug: 'the-ink-coat',
+  href: '/products/the-ink-coat',
+  name: 'The Ink Coat',
+  fabricLine: 'in double-faced wool',
+  colourName: 'Ink',
+  size: 'S',
+  sizeLabel: 'Size S (UK 8)',
+  quantity: 2,
+  maxQuantity: 5,
+  stock: 6,
+  unitPrice: 68_500_00,
+  lineTotal: 1_37_000_00,
+  image: { src: '/images/products/ink-coat/1-full-length.jpg', width: 1600, height: 2400, alt: 'The Ink Coat' },
+}
+
+describe('side helpers', () => {
+  it('reads the side from the path and recognises the two home pages', () => {
+    expect(sideFromPath('/women')).toBe('women')
+    expect(sideFromPath('/men/coats-jackets')).toBe('men')
+    expect(sideFromPath('/menswear')).toBeNull()
+    expect(sideFromPath('/products/the-ink-coat')).toBeNull()
+    expect(sideFromPath(null)).toBeNull()
+    expect(isSideHome('/men')).toBe(true)
+    expect(isSideHome('/men/sale')).toBe(false)
+  })
+
+  it('marks a navigation item current on its page and below it', () => {
+    expect(isCurrentPath('/women/coats-jackets', '/women/coats-jackets')).toBe(true)
+    expect(isCurrentPath('/fabrics', '/fabrics/loden')).toBe(true)
+    expect(isCurrentPath('/women/coats', '/women/coats-jackets')).toBe(false)
+  })
+})
+
+describe('SideSwitch', () => {
+  it('presses the side in the path, as buttons in a labelled group that also work as forms', () => {
+    pathname = '/men/knitwear'
+    const html = renderToStaticMarkup(h(SideSwitch))
+    expect(html).toContain('role="group" aria-label="Shop for"')
+    expect(html).toMatch(/action="\/men"[^>]*><button type="submit"[^>]*aria-pressed="true"[^>]*>Men</)
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Women</)
+  })
+})
+
+describe('MegaMenu', () => {
+  const props = {
+    sides: {
+      women: {
+        categories: [{ label: 'Coats & jackets', href: '/women/coats-jackets', count: 5 }],
+        items: [
+          { label: 'Coats & jackets', href: '/women/coats-jackets', panel: { feature: null } },
+          { label: 'Sale', href: '/women/sale', sale: true },
+        ],
+      },
+      men: { categories: [], items: [] },
+    },
+    fabrics: [{ label: 'Loden', href: '/fabrics/loden' }],
+    services: [{ label: 'Book a fitting', href: '/services/fittings#book' }],
+  }
+
+  it('names the navigation by side, marks the current section and keeps panels closed', () => {
+    pathname = '/women/coats-jackets'
+    const html = renderToStaticMarkup(h(MegaMenu, props))
+    expect(html).toContain('aria-label="Women’s shop"')
+    expect(html).toMatch(/aria-current="page" href="\/women\/coats-jackets"/)
+    expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-coats-jackets" aria-label="Coats &amp; jackets menu"/)
+    expect(html).toMatch(/id="mega-women-coats-jackets"[^>]*hidden/)
+    expect(html).toContain('5<span class="visually-hidden"> items</span>')
+  })
+})
+
+describe('OrderSummary', () => {
+  const sum = totals([
+    { unitPrice: 68_500_00, quantity: 1, gstRule: { kind: 'apparel' } },
+    { unitPrice: 19_800_00, quantity: 1, gstRule: { kind: 'apparel' } },
+  ])
+
+  it('formats the detail line and the item count', () => {
+    expect(lineDetail({ colourName: 'Ink', sizeLabel: 'Size S (UK 8)' })).toBe('Ink, size S (UK 8)')
+    expect(lineDetail({ colourName: 'Chestnut', sizeLabel: 'One size' })).toBe('Chestnut, one size')
+    expect(itemCountLabel(1)).toBe('1 item')
+    expect(itemCountLabel(2)).toBe('2 items')
+    expect(inSentence('The Ink Coat')).toBe('the Ink Coat')
+  })
+
+  it('shows the totals, GST in whole rupees and the no-cost EMI line', () => {
+    const html = renderToStaticMarkup(
+      h(OrderSummary, { lines: [{ ...inkCoatLine, quantity: 1, lineTotal: 68_500_00 }], totals: sum, giftWrap: true, deliveryLabel: 'Delivery, arrives Thursday 29 October' }),
+    )
+    expect(html).toContain('Order summary')
+    expect(html).toContain('2 items')
+    expect(html).toContain('Ink, size S (UK 8)')
+    expect(html).toContain('Qty <span class="num">1</span>')
+    expect(html).toContain('₹88,300')
+    expect(html).toContain('Delivery, arrives Thursday 29 October')
+    expect(html).toContain('Gift wrap and card')
+    expect(html).toMatch(/Includes GST of <span[^>]*><span[^>]*>₹13,469<\/span>/)
+    expect(html).toContain('a month on select credit cards')
+    expect(html).not.toMatch(/\d\.\d\d</)
+  })
+})
+
+describe('BagLine', () => {
+  it('names each action after the item and shows the price for each when there are several', () => {
+    const html = renderToStaticMarkup(h(BagLine, { line: inkCoatLine, onChange: () => {} }))
+    expect(html).toContain('aria-label="Move to wishlist: the Ink Coat"')
+    expect(html).toContain('aria-label="Remove the Ink Coat"')
+    expect(html).toContain('aria-label="Quantity of the Ink Coat"')
+    expect(html).toContain('₹1,37,000')
+    expect(html).toContain('each')
+  })
+
+  it('warns when the size has sold out since it was added', () => {
+    const html = renderToStaticMarkup(h(BagLine, { line: { ...inkCoatLine, stock: 0 }, onChange: () => {} }))
+    expect(html).toContain('Size S is now sold out. Please remove it to continue.')
+  })
+})
+
+describe('header controls', () => {
+  it('Bag (n) links to the full-page bag and says the count in words', () => {
+    const two = renderToStaticMarkup(h(BagButton, { count: 2 }))
+    expect(two).toContain('aria-label="Bag, 2 items"')
+    expect(two).toContain('href="/bag"')
+    expect(two).toContain('>Bag (2)</a>')
+    expect(renderToStaticMarkup(h(BagButton, { count: null }))).toContain('>Bag</a>')
+  })
+
+  it('Search works without JavaScript as a form to /search', () => {
+    const html = renderToStaticMarkup(h(SearchButton))
+    expect(html).toMatch(/<form [^>]*action="\/search"/)
+    expect(html).toContain('aria-haspopup="dialog"')
+    expect(html).toContain('>Search</span>')
+  })
+})

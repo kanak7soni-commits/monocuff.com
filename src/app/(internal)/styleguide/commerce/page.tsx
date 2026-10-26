@@ -1,0 +1,435 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { Suspense, type ReactNode } from 'react'
+import { pageMetadata } from '@/lib/metadata'
+import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { modelNote } from '@/lib/size-chart'
+import type { TrackingEvent } from '@/lib/tracking'
+import { getProduct, getStock, listProducts, type ProductCardData, type ProductData } from '@/server/catalog'
+import { NotifyMe } from '@/ui/NotifyMe'
+import { PinCheck } from '@/ui/PinCheck'
+import { ProductCard } from '@/ui/ProductCard'
+import { MeasurementsPanel, ProductGallery } from '@/ui/ProductGallery'
+import { ProductGrid } from '@/ui/ProductGrid'
+import { Selvedge } from '@/ui/Selvedge'
+import { Skeleton } from '@/ui/Skeleton'
+import { ToastRegion } from '@/ui/Toast'
+import { TrackingTimeline } from '@/ui/TrackingTimeline'
+import { WishlistButton } from '@/ui/WishlistButton'
+import { commerceStyleguideAvailable } from './available'
+import { BuyBoxDemo, ColourPickerState, SizeGuideDemo, SizePickerState, type DemoProduct } from './Demos'
+import styles from './commerce.module.css'
+
+export const metadata = pageMetadata({
+  title: 'Commerce components',
+  description: 'Product cards, the buy box, the size guide, the gallery and tracking, in each state.',
+  path: '/styleguide/commerce',
+  noIndex: true,
+})
+
+/** The shipment of order TN-0396 in the seeded data, as the account page shows it. */
+const SHIPMENT: TrackingEvent[] = [
+  { at: '2026-10-21T13:10:00Z', label: 'Order placed' },
+  { at: '2026-10-22T10:00:00Z', label: 'Packed at the atelier', location: 'Mumbai' },
+  { at: '2026-10-23T11:35:00Z', label: 'Shipped with Blue Dart', location: 'Mumbai' },
+  { at: '2026-10-23T17:10:00Z', label: 'Left the sorting centre', location: 'Bhiwandi' },
+  { at: '2026-10-26T02:42:00Z', label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
+]
+/** 11 am IST on Monday 26 October 2026, the day the boards are set. */
+const BOARD_DAY = new Date('2026-10-26T05:30:00Z')
+
+const SLUGS = ['the-ink-coat', 'the-reading-coat', 'the-moss-crew', 'the-driving-gloves', 'the-bias-slip', 'the-swing-trench'] as const
+
+/** Internal reference: every wave-two commerce component, with catalogue data, in each state. */
+export default async function CommerceStyleguidePage() {
+  if (!commerceStyleguideAvailable()) notFound()
+
+  const [products, women, men, cards] = await Promise.all([
+    Promise.all(SLUGS.map((slug) => getProduct(slug))),
+    listProducts({ side: 'women', limit: 6 }),
+    listProducts({ side: 'men', limit: 4 }),
+    listProducts({ slugs: ['the-field-trench', 'the-ink-coat', 'the-check-overcoat', 'the-swing-trench', 'the-reading-coat', 'the-moss-crew'] }),
+  ])
+  const [ink, reading, moss, gloves, slip, swing] = products
+  if (!ink || !reading || !moss || !gloves || !slip || !swing) notFound()
+  const card = (slug: string) => cards.find((c) => c.slug === slug)
+  const field = card('the-field-trench')
+  const inkCard = card('the-ink-coat')
+  const check = card('the-check-overcoat')
+  const swingCard = card('the-swing-trench')
+  const readingCard = card('the-reading-coat')
+  const mossCard = card('the-moss-crew')
+  // A sale state for the board's example; no product in the stand-in catalogue is reduced yet.
+  const onSale: ProductCardData | undefined = check && { ...check, price: 37_800_00, compareAtPrice: check.price, label: 'Sale' }
+  const inkFlat = ink.details.measurements ?? []
+
+  return (
+    <>
+      <Selvedge />
+      <main className={styles.page}>
+        <header className={styles.intro}>
+          <div>
+            <h1 className={styles.title}>Commerce</h1>
+            <p className={styles.subtitle}>Cards, choices and delivery, shown in each state</p>
+          </div>
+          <p className={styles.lede}>
+            The parts of the product, collection, wishlist and account pages, built with the stand-in catalogue. Stock,
+            the wishlist and the delivery check are live: a heart or Add to bag here changes this browser&rsquo;s wishlist
+            and bag.
+          </p>
+        </header>
+
+        <Section
+          id="cards"
+          title="Product cards"
+          lede="One card: full from 768 px, compact on phones. A 2:3 photograph that changes to the second view on hover, at most one woven label, the heart top right, the name with its italic fabric line, then the price. A stock line appears only when stock is low."
+        >
+          <div className={styles.cards}>
+            {field ? (
+              <Demo caption="Full card">
+                <ProductCard product={field} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+              </Demo>
+            ) : null}
+            {inkCard ? (
+              <Demo caption="Full card, in the wishlist. The heart fills and the button is pressed.">
+                <ProductCard product={inkCard} inWishlist sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+              </Demo>
+            ) : null}
+            {swingCard ? (
+              <Demo caption="Full card, low stock in the size filtered by">
+                <Suspense fallback={<ProductCard product={swingCard} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />}>
+                  <LowStockCard product={swingCard} variants={swing.variants} size="S" />
+                </Suspense>
+              </Demo>
+            ) : null}
+            {onSale ? (
+              <Demo caption="Full card, Sale: the price in madder, the earlier price struck through">
+                <ProductCard product={onSale} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+              </Demo>
+            ) : null}
+          </div>
+          {readingCard && mossCard ? (
+            <Demo caption="Compact cards, two to a row, as on a 390 px phone">
+              <div className={styles.phoneFrame}>
+                <Suspense fallback={<ProductCard product={readingCard} variant="compact" />}>
+                  <LowStockCard product={readingCard} variants={reading.variants} variant="compact" />
+                </Suspense>
+                <ProductCard product={mossCard} variant="compact" />
+              </div>
+            </Demo>
+          ) : null}
+        </Section>
+
+        <Section
+          id="grid"
+          title="Product grid"
+          lede="A list of cards: two columns on phones, three on tablets and three or four on desktops, with 24 px gutters and 40 px between rows (12 and 28 px on phones)."
+        >
+          <Demo caption="Women, three columns">
+            <ProductGrid label="Women">
+              {women.map((product, index) => (
+                <ProductCard key={product.id} product={product} priority={index < 3} />
+              ))}
+            </ProductGrid>
+          </Demo>
+          <Demo caption="Men, four columns, as in You may also like">
+            <ProductGrid columns={{ desktop: 4 }} label="Men">
+              {men.map((product) => (
+                <ProductCard key={product.id} product={product} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+              ))}
+            </ProductGrid>
+          </Demo>
+        </Section>
+
+        <Section
+          id="product"
+          title="Gallery and buy box"
+          lede="As the product page composes them. Photographs in two columns with captions, the technical drawing beside the measurements, and each photograph enlarges. On phones one photograph at a time with thumbnails. The buy box checks the size before adding to the bag."
+        >
+          <div className={styles.productLayout}>
+            <ProductGallery
+              productName={ink.name}
+              images={ink.images}
+              modelNote={modelNote(ink.details.model)}
+              className={styles.productGallery}
+              flatAside={
+                inkFlat.length ? (
+                  <MeasurementsPanel
+                    size={ink.details.model?.size ?? 'S'}
+                    measurements={inkFlat}
+                    action={<Link href="/help/size-guide">See all sizes in the size guide</Link>}
+                  />
+                ) : null
+              }
+            />
+            <div className={styles.productBox}>
+              <div className={styles.productName}>
+                <h3 className={styles.productH}>
+                  {ink.name}
+                  <span className={styles.productFabric}>{ink.fabricLine}</span>
+                </h3>
+              </div>
+              <Suspense fallback={<Skeleton height={420} />}>
+                <LiveBuyBox product={ink} />
+              </Suspense>
+            </div>
+          </div>
+          <Demo caption="Men's gallery: six photographs, no drawing">
+            <div className={styles.galleryOnly}>
+              <ProductGallery productName={reading.name} images={reading.images} modelNote={modelNote(reading.details.model)} />
+            </div>
+          </Demo>
+        </Section>
+
+        <Section
+          id="sizes"
+          title="Size picker"
+          lede="Buttons, not a list. A low size has a madder corner and says how many are left; a sold-out size is dashed, struck through and offers Notify me. The line beneath converts the size, and Add to bag without a size says so by the legend and moves focus to the sizes."
+        >
+          <Suspense fallback={<Skeleton height={320} />}>
+            <SizeStates ink={ink} reading={reading} moss={moss} gloves={gloves} />
+          </Suspense>
+        </Section>
+
+        <Section
+          id="colours"
+          title="Colour picker"
+          lede="Photographed cuts of the cloth with a pinked edge, each named. The colour shown has a double ink edge and a check; a sold-out colour is dashed, struck through and says so. A product in one colour shows its swatch without a control."
+        >
+          <div className={styles.grid3}>
+            <Demo caption="Three colours, tinted from the fabric's own swatch">
+              <ColourPickerState colours={ink.colours} swatchImage={ink.fabric?.swatchImage} />
+            </Demo>
+            <Demo caption="A colour sold out in every size">
+              <ColourPickerState
+                colours={slip.colours.map((c, i) => ({ ...c, soldOut: i === 1 }))}
+                swatchImage={slip.fabric?.swatchImage}
+              />
+            </Demo>
+            <Demo caption="One colour">
+              <ColourPickerState colours={reading.colours} swatchImage={reading.fabric?.swatchImage} />
+            </Demo>
+          </div>
+        </Section>
+
+        <Section
+          id="wishlist"
+          title="Wishlist button"
+          lede="A 44 px heart over the photograph, and the full-width button of the buy box. Both change at once, follow the server, and confirm with a toast that offers Undo."
+        >
+          <div className={styles.grid3}>
+            <Demo caption="On a card: a 44 px calico plate">
+              <div className={styles.swatchGround}>
+                <WishlistButton productId={slip.id} productName={slip.name} initiallySaved={false} image={{ src: slip.images[0]?.src ?? '' }} />
+              </div>
+            </Demo>
+            <Demo caption="On a compact card: a 32 px plate inside the 44 px target">
+              <div className={styles.swatchGround}>
+                <WishlistButton productId={gloves.id} productName={gloves.name} initiallySaved={false} size="sm" />
+              </div>
+            </Demo>
+            <Demo caption="In the buy box">
+              <WishlistButton productId={moss.id} productName={moss.name} initiallySaved={false} variant="button" />
+            </Demo>
+          </div>
+        </Section>
+
+        <Section
+          id="delivery"
+          title="Delivery check and Notify me"
+          lede="The PIN code gives a dated promise and says whether express is offered; it is remembered in this browser so checkout can fill it in. Notify me takes an email address or a mobile number, with no account."
+        >
+          <div className={styles.grid2}>
+            <Demo caption="Delivery check. Try 400050, then 403001, then 12345.">
+              <div className={styles.rows}>
+                <PinCheck />
+              </div>
+            </Demo>
+            <Demo caption="Notify me for a sold-out size, on its own">
+              <NotifyMe variantId={variantFor(ink, 'L')} size="L" />
+            </Demo>
+          </div>
+        </Section>
+
+        <Section
+          id="guide"
+          title="Size guide"
+          lede="The chart for the product's sizes with UK, India and EU equivalents, body measurements and the garment laid flat, in centimetres or inches; how to measure beside the drawing on pattern paper; and where to ask."
+        >
+          <div className={styles.buttons}>
+            <SizeGuideDemo product={demoProduct(ink, {})} label="Women's coat, size S marked" selected="S" />
+            <SizeGuideDemo product={demoProduct(reading, {})} label="Men's coat, by chest" />
+            <SizeGuideDemo product={demoProduct(moss, {})} label="Men's knitwear" />
+            <SizeGuideDemo product={demoProduct(gloves, {})} label="Gloves" />
+          </div>
+        </Section>
+
+        <Section
+          id="tracking"
+          title="Tracking timeline"
+          lede="Every scan from the carrier, oldest first: done in loden with its date, the latest update in a heavier weight with its time, and the steps to come muted along a dotted line."
+        >
+          <div className={styles.grid2}>
+            <Demo caption="On its way: order TN-0396, on Monday 26 October">
+              <div className={styles.panel}>
+                <TrackingTimeline events={SHIPMENT} now={BOARD_DAY} />
+              </div>
+            </Demo>
+            <Demo caption="Delivered">
+              <div className={styles.panel}>
+                <TrackingTimeline
+                  events={[
+                    { at: '2026-10-03T11:40:00Z', label: 'Shipped with Blue Dart', location: 'Mumbai' },
+                    { at: '2026-10-06T07:52:00Z', label: 'Delivered', location: 'Bandra West, Mumbai' },
+                  ]}
+                  now={BOARD_DAY}
+                />
+              </div>
+            </Demo>
+          </div>
+        </Section>
+      </main>
+      <ToastRegion />
+    </>
+  )
+}
+
+function variantFor(product: ProductData, size: string, colourIndex = 0): number {
+  const colour = product.colours[colourIndex]?.id
+  return product.variants.find((v) => v.colourId === colour && v.size === size)?.id ?? -1
+}
+
+function garmentFor(product: ProductData): string {
+  if (product.sizeSystem === 'glove') return 'Glove'
+  if (product.category.slug.includes('coat')) return 'Coat'
+  if (product.category.slug.includes('knit')) return 'Jumper'
+  return 'Garment'
+}
+
+function demoProduct(product: ProductData, stock: Record<number, number>): DemoProduct {
+  return {
+    id: product.id,
+    name: product.name,
+    price: product.price,
+    system: product.sizeSystem,
+    sizes: product.sizes,
+    colours: product.colours,
+    variants: product.variants.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size, stock: stock[v.id] ?? 0 })),
+    swatchImage: product.fabric?.swatchImage ?? null,
+    fitNote: product.details.fit ?? null,
+    model: product.details.model ? { heightCm: product.details.model.heightCm, size: product.details.model.size } : null,
+    measurements: product.details.measurements ?? null,
+    garment: garmentFor(product),
+    image: product.images[0]?.src ?? '',
+  }
+}
+
+/** Request-time: live stock. */
+async function LiveBuyBox({ product }: { product: ProductData }) {
+  const stock = await getStock(product.id)
+  return <BuyBoxDemo product={demoProduct(product, stock)} />
+}
+
+async function LowStockCard({
+  product,
+  variants,
+  size,
+  variant = 'full',
+}: {
+  product: ProductCardData
+  variants: ProductData['variants']
+  size?: string
+  variant?: 'full' | 'compact'
+}) {
+  const stock = await getStock(product.id)
+  const line = stockLine(
+    variants.map((v) => ({ size: v.size, stock: stock[v.id] ?? 0 })),
+    { size },
+  )
+  return (
+    <ProductCard
+      product={product}
+      variant={variant}
+      stockLine={line ?? (size ? null : lowestLine(variants, stock))}
+      sizes={variant === 'full' ? cardImageSizes({ phone: 2, tablet: 3, desktop: 4 }) : undefined}
+    />
+  )
+}
+
+/** For the compact demo: the lowest size in stock, as the collection would show under a size filter. */
+function lowestLine(variants: ProductData['variants'], stock: Record<number, number>): string | null {
+  const low = variants
+    .map((v) => ({ size: v.size, stock: stock[v.id] ?? 0 }))
+    .filter((v) => v.stock > 0)
+    .sort((a, b) => a.stock - b.stock)[0]
+  return low ? stockLine([low], { size: low.size }) : null
+}
+
+async function SizeStates({ ink, reading, moss, gloves }: { ink: ProductData; reading: ProductData; moss: ProductData; gloves: ProductData }) {
+  const [inkStock, readingStock, mossStock, glovesStock] = await Promise.all([
+    getStock(ink.id),
+    getStock(reading.id),
+    getStock(moss.id),
+    getStock(gloves.id),
+  ])
+  const options = (product: ProductData, stock: Record<number, number>) => {
+    const colour = product.colours[0]?.id
+    return product.variants
+      .filter((v) => v.colourId === colour)
+      .map((v) => ({ size: v.size, variantId: v.id, stock: stock[v.id] ?? 0 }))
+  }
+  const inkSizes = options(ink, inkStock)
+  return (
+    <div className={styles.grid2}>
+      <Demo caption="Before a size is chosen">
+        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
+      </Demo>
+      <Demo caption="Add to bag was pressed before a size was chosen">
+        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} error="Please select a size" />
+      </Demo>
+      <Demo caption="A size is chosen">
+        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} initial="S" fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
+      </Demo>
+      <Demo caption="A sold-out size is chosen: Notify me opens beneath">
+        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} initial={inkSizes.find((s) => s.stock <= 0)?.size ?? null} />
+      </Demo>
+      <Demo caption="Men's coats, sized by chest in inches">
+        <SizePickerState
+          sizes={options(reading, readingStock)}
+          system={reading.sizeSystem}
+          initial="40"
+          fitNote={modelNote(reading.details.model)}
+        />
+      </Demo>
+      <Demo caption="Men's knitwear and gloves">
+        <div className={styles.stack}>
+          <SizePickerState sizes={options(moss, mossStock)} system={moss.sizeSystem} initial="M" guide={false} />
+          <SizePickerState sizes={options(gloves, glovesStock)} system={gloves.sizeSystem} guide={false} />
+        </div>
+      </Demo>
+    </div>
+  )
+}
+
+function Section({ id, title, lede, children }: { id: string; title: string; lede: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className={styles.section}>
+      <div>
+        <h2 id={`${id}-h`} className={styles.secH}>
+          {title}
+        </h2>
+        <p className={styles.secP}>{lede}</p>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Demo({ caption, children }: { caption: string; children: ReactNode }) {
+  return (
+    <div className={styles.demo}>
+      <span className={styles.cap}>{caption}</span>
+      {children}
+    </div>
+  )
+}

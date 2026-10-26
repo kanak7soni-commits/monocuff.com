@@ -21,8 +21,8 @@ export interface DrawerProps {
   onClose: () => void
   /** The drawer's heading ("Your bag (2)", "Filter and sort"); also its accessible name. */
   title: string
-  /** `bottom` becomes a bottom sheet on phones and a right-hand drawer from 768 px. */
-  side?: 'right' | 'bottom'
+  /** `bottom` becomes a bottom sheet on phones and a right-hand drawer from 768 px; `left` slides in from the left (the phone menu). */
+  side?: 'right' | 'bottom' | 'left'
   /** Width in px from 768 px up (default 480). Phones always get the full width. */
   width?: number
   children: ReactNode
@@ -34,7 +34,18 @@ export interface DrawerProps {
   titleIcon?: ReactNode
   /** Spoken name of the close button. Default "Close". */
   closeLabel?: string
+  /**
+   * Replaces the title row (the phone menu's "Close, wordmark, Bag" bar). The title is then
+   * visually hidden but still names the dialog; the custom header must offer its own close button.
+   */
+  header?: ReactNode
+  /** A muted line under the title ("The Ink Coat" under "Size guide"); it also describes the dialog. */
+  subtitle?: string
   className?: string
+  /** Extra class on the scrolling body (for example a different ground or padding). */
+  bodyClassName?: string
+  /** Extra class on the sticky footer. */
+  footerClassName?: string
 }
 
 const FOCUSABLE = [
@@ -89,7 +100,11 @@ export function Drawer({
   labelledBy,
   titleIcon,
   closeLabel = 'Close',
+  header,
+  subtitle,
   className,
+  bodyClassName,
+  footerClassName,
 }: DrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -199,6 +214,7 @@ export function Drawer({
       className={className ? `${styles.dialog} ${className}` : styles.dialog}
       data-side={side}
       aria-labelledby={labelledBy ?? titleId}
+      aria-describedby={subtitle && !header ? `${titleId}-subtitle` : undefined}
       onCancel={handleCancel}
       onClose={handleNativeClose}
       onPointerDown={handlePointerDown}
@@ -209,17 +225,38 @@ export function Drawer({
         <div className={styles.edge}>
           <Selvedge />
         </div>
-        <div className={styles.header}>
-          <h2 id={titleId} className={styles.title}>
-            {titleIcon}
-            {title}
-          </h2>
-          <button type="button" className={styles.close} aria-label={closeLabel} onClick={onClose}>
-            <Icon name="close" size={18} />
-          </button>
-        </div>
-        <div className={styles.body}>{children}</div>
-        {footer ? <div className={styles.footer}>{footer}</div> : null}
+        {header ? (
+          <>
+            <h2 id={titleId} className="visually-hidden">
+              {title}
+            </h2>
+            {header}
+          </>
+        ) : (
+          <div className={styles.header}>
+            {subtitle ? (
+              <div className={styles.heading}>
+                <h2 id={titleId} className={styles.title}>
+                  {titleIcon}
+                  {title}
+                </h2>
+                <p id={`${titleId}-subtitle`} className={styles.subtitle}>
+                  {subtitle}
+                </p>
+              </div>
+            ) : (
+              <h2 id={titleId} className={styles.title}>
+                {titleIcon}
+                {title}
+              </h2>
+            )}
+            <button type="button" className={styles.close} aria-label={closeLabel} onClick={onClose}>
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+        )}
+        <div className={bodyClassName ? `${styles.body} ${bodyClassName}` : styles.body}>{children}</div>
+        {footer ? <div className={footerClassName ? `${styles.footer} ${footerClassName}` : styles.footer}>{footer}</div> : null}
       </div>
     </dialog>
   )

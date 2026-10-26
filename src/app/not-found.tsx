@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { NotFoundBody } from '@/ui/NotFoundBody'
-import { Selvedge } from '@/ui/Selvedge'
+import { ShopFrame } from '@/ui/ShopFrame'
 
 // Next.js adds <meta name="robots" content="noindex"> to 404 responses.
 export const metadata: Metadata = {
@@ -9,16 +9,13 @@ export const metadata: Metadata = {
 }
 
 /**
- * The 404 page, for unknown addresses and for notFound() in any route. The site header and
- * footer (wave 2) go around the body here; until then the selvedge tops the page on its own.
+ * The 404 page, for unknown addresses and for notFound() in any route. It renders inside the root
+ * layout only, so it brings the shop's header and footer with it.
  */
 export default function NotFound() {
   return (
-    <>
-      <Selvedge />
-      <main id="main">
-        <NotFoundBody />
-      </main>
-    </>
+    <ShopFrame>
+      <NotFoundBody />
+    </ShopFrame>
   )
 }

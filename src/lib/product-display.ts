@@ -1,0 +1,153 @@
+/**
+ * Small pure rules for how a product reads on cards and in the buy box: the woven label, the
+ * colour summary, the stock lines and the image `sizes` for a grid. Kept here, apart from the
+ * components, so the wording is tested once and every page says the same thing.
+ */
+
+/** A size counts as low when this many or fewer are left ("Only 2 left"). */
+export const LOW_SIZE_STOCK = 2
+
+/** A whole product counts as low when this many or fewer are left across its sizes. */
+export const LOW_PRODUCT_STOCK = 3
+
+/* ───────────────────────── Woven label ───────────────────────── */
+
+export interface CardLabel {
+  text: string
+  /** Sale is set in madder; every other label in ink. */
+  tone: 'default' | 'sale'
+}
+
+/**
+ * The one woven label a card may carry. The catalogue already picks it (Low stock, then Sale,
+ * then the product's own label); this only normalises it and sets the tone. Blank labels and
+ * anything that is not a short fact are dropped rather than printed.
+ */
+export function cardLabel(label: string | null | undefined): CardLabel | null {
+  const text = label?.trim()
+  if (!text || text.length > 24) return null
+  return { text, tone: text.toLowerCase() === 'sale' ? 'sale' : 'default' }
+}
+
+/* ───────────────────────── Colours ───────────────────────── */
+
+export interface ColourSummary {
+  /** Up to four chips, the photographed colour first. */
+  chips: { name: string; hex: string }[]
+  /** "3 colours", or the colour's name when there is only one ("Brown check"). */
+  text: string
+}
+
+const MAX_CHIPS = 4
+
+export function colourSummary(colours: readonly { name: string; hex: string }[]): ColourSummary | null {
+  if (colours.length === 0) return null
+  const chips = colours.slice(0, MAX_CHIPS).map(({ name, hex }) => ({ name, hex }))
+  const text = colours.length === 1 ? colours[0]!.name : `${colours.length} colours`
+  return { chips, text }
+}
+
+/* ───────────────────────── Stock ───────────────────────── */
+
+export interface SizeStock {
+  size: string
+  stock: number
+}
+
+/** Adds up the stock of each size across colours, keeping the sizes in the order given. */
+export function stockBySize(rows: readonly SizeStock[]): SizeStock[] {
+  const totals = new Map<string, number>()
+  for (const { size, stock } of rows) totals.set(size, (totals.get(size) ?? 0) + Math.max(0, stock))
+  return [...totals].map(([size, stock]) => ({ size, stock }))
+}
+
+/** The note under a size button: "Only 2 left", "Sold out", or nothing. */
+export function sizeStockNote(stock: number): 'Sold out' | `Only ${number} left` | null {
+  if (stock <= 0) return 'Sold out'
+  if (stock <= LOW_SIZE_STOCK) return `Only ${stock} left`
+  return null
+}
+
+/** "S", "S and M", "XS, S and M" */
+function listSizes(sizes: readonly string[]): string {
+  if (sizes.length < 2) return sizes.join('')
+  return `${sizes.slice(0, -1).join(', ')} and ${sizes.at(-1)}`
+}
+
+/**
+ * The stock line under a card, in words, only when stock is genuinely low:
+ *
+ * - For a size the shopper has filtered by: "Only 1 left in S" (nothing when there are more).
+ * - Otherwise, when the whole product is nearly gone: "Only 1 left in S", or "Only 3 left, in
+ *   S and M" when the last few are spread over sizes.
+ * - "Sold out" when nothing is left in any size.
+ * - One-size products drop the size: "Only 2 left".
+ */
+export function stockLine(
+  rows: readonly SizeStock[],
+  options: { size?: string | null; oneSize?: boolean } = {},
+): string | null {
+  const sizes = stockBySize(rows)
+  if (sizes.length === 0) return null
+  const total = sizes.reduce((sum, s) => sum + s.stock, 0)
+  if (total === 0) return 'Sold out'
+
+  if (options.size) {
+    const chosen = sizes.find((s) => s.size === options.size)
+    if (!chosen || chosen.stock === 0 || chosen.stock > LOW_SIZE_STOCK) return null
+    return `Only ${chosen.stock} left in ${chosen.size}`
+  }
+
+  if (total > LOW_PRODUCT_STOCK) return null
+  if (options.oneSize) return `Only ${total} left`
+  const inStock = sizes.filter((s) => s.stock > 0)
+  if (inStock.length === 1) return `Only ${total} left in ${inStock[0]!.size}`
+  return `Only ${total} left, in ${listSizes(inStock.map((s) => s.size))}`
+}
+
+/* ───────────────────────── Images ───────────────────────── */
+
+export interface GridColumns {
+  phone: 1 | 2
+  tablet: 2 | 3
+  desktop: 3 | 4
+}
+
+export const DEFAULT_GRID_COLUMNS: GridColumns = { phone: 2, tablet: 3, desktop: 3 }
+
+/**
+ * The `sizes` attribute for a card image in a product grid with these columns. The page is at
+ * most 1440 px wide with 64 px margins and 24 px gaps from 768 px (16 px margins and a 12 px gap
+ * on phones), so above 1440 px the width is fixed.
+ */
+export function cardImageSizes(columns: GridColumns = DEFAULT_GRID_COLUMNS): string {
+  const fixed = Math.ceil((1440 - 2 * 64 - (columns.desktop - 1) * 24) / columns.desktop)
+  const desktopVw = Math.ceil(91 / columns.desktop)
+  const tabletVw = Math.ceil(92 / columns.tablet)
+  const phoneVw = Math.ceil(92 / columns.phone)
+  return `(min-width: 1440px) ${fixed}px, (min-width: 1080px) ${desktopVw}vw, (min-width: 768px) ${tabletVw}vw, ${phoneVw}vw`
+}
+
+/* ───────────────────────── Delivery promise ───────────────────────── */
+
+/** "Arrives Thursday 29 October. Free delivery." */
+export function standardDeliveryLine(arrives: string): string {
+  return `Arrives ${arrives}. Free delivery.`
+}
+
+/**
+ * The express line under the delivery promise, from the PIN check's express option:
+ * "Express for ₹750 arrives tomorrow, Tuesday 27 October, if you order by 1 pm." before the
+ * cut-off, "Express for ₹750 arrives Wednesday 28 October." after it, and a plain sentence where
+ * express is not offered. `fee` is the formatted amount; `cutoff` the time ("1 pm").
+ */
+export function expressDeliveryLine(
+  express: { arrives: string; fee: string } | null | undefined,
+  options: { tomorrow: string; beforeCutoff: boolean; cutoff: string },
+): string {
+  if (!express) return 'Express delivery is not available to this PIN code.'
+  const when = express.arrives === options.tomorrow ? `tomorrow, ${express.arrives}` : express.arrives
+  return options.beforeCutoff
+    ? `Express for ${express.fee} arrives ${when}, if you order by ${options.cutoff}.`
+    : `Express for ${express.fee} arrives ${express.arrives}.`
+}

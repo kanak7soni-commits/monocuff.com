@@ -1,0 +1,214 @@
+/**
+ * The wave-two commerce components rendered to HTML: names, states and spoken text are wired as
+ * the component contract (src/ui/README.md) requires. Server Actions are replaced with stubs.
+ */
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn(async () => true) }))
+vi.mock('@/app/actions/subscriptions', () => ({ notifyMeAction: vi.fn(async () => ({ ok: true, message: '' })) }))
+vi.mock('@/app/actions/checkout', () => ({ checkPinAction: vi.fn() }))
+
+const { ProductCard } = await import('@/ui/ProductCard')
+const { ProductGrid, ProductGridRow } = await import('@/ui/ProductGrid')
+const { WishlistButton } = await import('@/ui/WishlistButton')
+const { SizePicker } = await import('@/ui/SizePicker')
+const { ColourPicker } = await import('@/ui/ColourPicker')
+const { TrackingTimeline } = await import('@/ui/TrackingTimeline')
+const { MeasurementsPanel } = await import('@/ui/ProductGallery')
+const { NotifyMe } = await import('@/ui/NotifyMe')
+
+const inkCoat = {
+  id: 1,
+  slug: 'the-ink-coat',
+  href: '/products/the-ink-coat',
+  name: 'The Ink Coat',
+  fabricLine: 'in double-faced wool',
+  side: 'women' as const,
+  price: 68_500_00,
+  compareAtPrice: null,
+  label: 'New season',
+  image: { src: '/images/products/ink-coat/1-full-length.jpg', width: 1600, height: 2400, alt: 'A woman in a long ink-black wool coat' },
+  hoverImage: { src: '/images/products/ink-coat/6-fog-full-length.jpg', width: 1600, height: 2400, alt: 'The Ink Coat in the fog' },
+  colours: [
+    { name: 'Ink', hex: '#22273A' },
+    { name: 'Loden', hex: '#5B5E45' },
+    { name: 'Tobacco', hex: '#9A7A55' },
+  ],
+}
+
+const count = (html: string, pattern: RegExp) => (html.match(pattern) ?? []).length
+
+describe('ProductCard', () => {
+  const html = renderToStaticMarkup(h(ProductCard, { product: inkCoat, stockLine: 'Only 2 left in M' }))
+
+  it('is one link to the product, named by its words, with the heart outside it', () => {
+    expect(count(html, /<a /g)).toBe(1)
+    expect(html).toContain('href="/products/the-ink-coat"')
+    const link = html.slice(html.indexOf('<a '), html.indexOf('</a>'))
+    // The link holds the words in reading order; the photograph and the heart are outside it.
+    expect(link.replace(/<[^>]+>/g, '')).toMatch(/^New season\s*The Ink Coat in double-faced wool\s*₹68,500\s*3 colours\s*Only 2 left in M$/)
+    expect(link).not.toContain('<img')
+    expect(link).not.toContain('<button')
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add The Ink Coat to your wishlist"/)
+  })
+
+  it('shows the label, name, fabric, price, colours and stock line', () => {
+    expect(html).toContain('New season')
+    expect(html).toContain('The Ink Coat')
+    expect(html).toContain('in double-faced wool')
+    expect(html).toContain('₹68,500')
+    expect(html).toContain('3 colours')
+    expect(html).toContain('Only 2 left in M')
+  })
+
+  it('describes the photograph and keeps the second view out of the reading order', () => {
+    expect(html).toContain('alt="A woman in a long ink-black wool coat"')
+    expect(html).toContain('alt=""')
+    expect(html).toMatch(/sizes="\(min-width: 1440px\) 422px/)
+  })
+
+  it('reads a sale as "Sale price ₹47,950, was ₹68,500"', () => {
+    const sale = renderToStaticMarkup(h(ProductCard, { product: { ...inkCoat, price: 47_950_00, compareAtPrice: 68_500_00, label: 'Sale' } }))
+    expect(sale).toContain('Sale price')
+    expect(sale).toContain('₹47,950')
+    expect(sale).toContain('₹68,500')
+  })
+
+  it('shows the saved state when it is in the wishlist', () => {
+    const saved = renderToStaticMarkup(h(ProductCard, { product: inkCoat, inWishlist: true }))
+    expect(saved).toMatch(/aria-pressed="true"[^>]*aria-label="Remove The Ink Coat from your wishlist"/)
+  })
+})
+
+describe('ProductGrid', () => {
+  it('is a list, with full-width rows', () => {
+    const html = renderToStaticMarkup(
+      h(ProductGrid, {
+        columns: { desktop: 4 },
+        label: 'You may also like',
+        children: [h('span', { key: 'a' }, 'a'), h(ProductGridRow, { key: 'row', children: h('span', null, 'wide') })],
+      }),
+    )
+    expect(html).toMatch(/^<ul role="list"/)
+    expect(html).toContain('aria-label="You may also like"')
+    expect(count(html, /<li /g)).toBe(2)
+    expect(html).toContain('--cols-desktop:4')
+  })
+})
+
+describe('WishlistButton', () => {
+  it('as the buy box button, names itself by its visible words', () => {
+    const off = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Ink Coat', initiallySaved: false, variant: 'button' }))
+    expect(off).toContain('aria-pressed="false"')
+    expect(off).toContain('Add to wishlist')
+    const on = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Ink Coat', initiallySaved: true, variant: 'button' }))
+    expect(on).toContain('aria-pressed="true"')
+    expect(on).toContain('In your wishlist')
+  })
+})
+
+describe('SizePicker', () => {
+  const sizes = [
+    { size: 'XS', variantId: 1, stock: 4 },
+    { size: 'S', variantId: 2, stock: 6 },
+    { size: 'M', variantId: 3, stock: 2 },
+    { size: 'L', variantId: 4, stock: 0 },
+    { size: 'XL', variantId: 5, stock: 3 },
+  ]
+
+  it('is a named group of size buttons with stock in words', () => {
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: null, onChange: () => {}, onGuide: () => {} }))
+    expect(html).toMatch(/role="group" aria-labelledby="[^"]+-label"/)
+    expect(count(html, /aria-pressed="false"/g)).toBe(5)
+    expect(html).toContain('Only 2 left')
+    expect(html).toContain('Sold out')
+    expect(html).toContain('Sizes XS to XL are UK 6 to 14 and EU 34 to 42.')
+    expect(html).toMatch(/aria-haspopup="dialog"[^>]*>.*Size guide/)
+    expect(html).toContain('Size L is sold out.')
+  })
+
+  it('shows the chosen size in the label and converts it', () => {
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: 'S', onChange: () => {} }))
+    expect(html).toContain('Size<span')
+    expect(html).toContain(': S</span>')
+    expect(html).toContain('S is UK 8 and EU 36.')
+    expect(count(html, /aria-pressed="true"/g)).toBe(1)
+  })
+
+  it('announces the error by the label', () => {
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: null, onChange: () => {}, error: 'Please select a size' }))
+    expect(html).toMatch(/role="alert"[^>]*>.*Please select a size/)
+  })
+
+  it('opens Notify me for a chosen sold-out size', () => {
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: 'L', onChange: () => {} }))
+    expect(html).toContain('Email address or mobile number')
+    expect(html).toContain('Size L is sold out. Leave your email address or mobile number')
+  })
+})
+
+describe('NotifyMe', () => {
+  it('asks for an email address or mobile number, with a label and a hint', () => {
+    const html = renderToStaticMarkup(h(NotifyMe, { variantId: 4, size: 'L' }))
+    expect(html).toMatch(/<label for="([^"]+)"[^>]*>Email address or mobile number<\/label>/)
+    const id = html.match(/<label for="([^"]+)"/)?.[1]
+    expect(html).toMatch(new RegExp(`<input[^>]*id="${id}"[^>]*autocomplete="email"`, 'i'))
+    expect(html).toContain('No account needed.')
+  })
+})
+
+describe('ColourPicker', () => {
+  it('names the colour shown in the legend and presses its swatch', () => {
+    const html = renderToStaticMarkup(
+      h(ColourPicker, {
+        colours: [
+          { id: 1, name: 'Ink', hex: '#22273A' },
+          { id: 2, name: 'Loden', hex: '#5B5E45', soldOut: true },
+        ],
+        value: 1,
+        onChange: () => {},
+      }),
+    )
+    expect(html).toMatch(/<legend[^>]*>Colour: <span[^>]*>Ink<\/span><\/legend>/)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*Ink/)
+    expect(html).toContain('Sold out')
+  })
+
+  it('shows one colour without a control', () => {
+    const html = renderToStaticMarkup(h(ColourPicker, { colours: [{ id: 9, name: 'Loden', hex: '#5B5E45' }], value: 9, onChange: () => {} }))
+    expect(html).not.toContain('<button')
+    expect(html).toContain('Loden')
+  })
+})
+
+describe('TrackingTimeline', () => {
+  it('marks the latest update and sets times in tabular figures', () => {
+    const html = renderToStaticMarkup(
+      h(TrackingTimeline, {
+        events: [
+          { at: '2026-10-21T13:10:00Z', label: 'Order placed' },
+          { at: '2026-10-26T02:42:00Z', label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
+        ],
+        now: new Date('2026-10-26T05:30:00Z'),
+      }),
+    )
+    expect(html).toContain('Tracking updates')
+    expect(html).toMatch(/aria-current="step"[^>]*>.*Arrived at the Mumbai hub/)
+    expect(html).toContain('Today, <span class="num">8</span>:<span class="num">12</span> am')
+    expect(html).toContain(', completed')
+    expect(html).toContain(', to come')
+    expect(count(html, /<li /g)).toBe(4)
+  })
+})
+
+describe('MeasurementsPanel', () => {
+  it('lists the garment laid flat for a size', () => {
+    const html = renderToStaticMarkup(
+      h(MeasurementsPanel, { size: 'S', measurements: [{ label: 'Chest, measured flat', point: 'A', bySize: { S: 56 } }] }),
+    )
+    expect(html).toContain('Measurements, size S')
+    expect(html).toContain('<span class="num">56</span> cm')
+  })
+})

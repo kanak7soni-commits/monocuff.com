@@ -1,0 +1,127 @@
+'use client'
+
+import Image from 'next/image'
+import Link from 'next/link'
+import { useState, useTransition } from 'react'
+import { moveToWishlistAction, removeLineAction, setQuantityAction } from '@/app/actions/bag'
+import type { BagResult, CartLineView, CartView } from '@/server/cart'
+import { Icon } from '@/ui/Icon'
+import { lineDetail } from '@/ui/OrderSummary'
+import { Price } from '@/ui/Price'
+import { QuantityStepper } from '@/ui/QuantityStepper'
+import styles from './BagLine.module.css'
+
+export interface BagLineChange {
+  kind: 'quantity' | 'removed' | 'moved'
+  /** The line as it was before the change (for "The Ink Coat has been removed" and Undo). */
+  line: CartLineView
+}
+
+export interface BagLineProps {
+  line: CartLineView
+  /** Called with the bag returned by the action; the owner replaces its bag with it. */
+  onChange: (cart: CartView, change?: BagLineChange) => void
+  /** `drawer`: 64 × 96 image (Bag board). `page`: 96 × 144 image, actions under the row (MBag board). */
+  variant?: 'drawer' | 'page'
+}
+
+/** "The Ink Coat" → "the Ink Coat", for use inside a sentence. */
+export function inSentence(name: string): string {
+  return name.replace(/^The /, 'the ')
+}
+
+/**
+ * One editable bag row: image, name, fabric, colour and size, a quantity stepper, Move to
+ * wishlist and Remove, and the line price. Each change calls its Server Action and hands the
+ * returned bag to `onChange`; a refusal ("Only 2 left in this size.") is announced under the row.
+ */
+export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
+  const [pending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  const name = inSentence(line.name)
+
+  function run(kind: BagLineChange['kind'], action: () => Promise<BagResult>) {
+    if (pending) return
+    setError(null)
+    startTransition(async () => {
+      try {
+        const result = await action()
+        if (result.ok) onChange(result.cart, { kind, line })
+        else setError(result.message)
+      } catch {
+        setError('Something went wrong. Please try again.')
+      }
+    })
+  }
+
+  const stockNote =
+    line.stock === 0
+      ? `Size ${line.size} is now sold out. Please remove it to continue.`
+      : line.stock < line.quantity
+        ? `Only ${line.stock} left in ${line.size}. Please reduce the quantity.`
+        : null
+
+  const imageSize = variant === 'page' ? { width: 96, height: 144, sizes: '96px' } : { width: 64, height: 96, sizes: '64px' }
+
+  return (
+    <div className={`${styles.line} ${styles[variant]}`} aria-busy={pending || undefined} data-pending={pending || undefined}>
+      <Link href={line.href} tabIndex={-1} aria-hidden="true" className={styles.imageLink}>
+        <Image src={line.image.src} alt="" {...imageSize} className={styles.image} />
+      </Link>
+
+      <div className={styles.text}>
+        <Link href={line.href} className={styles.nameLink}>
+          <span className={styles.name}>{line.name}</span>
+          <span className={styles.fabric}>{line.fabricLine}</span>
+        </Link>
+        <span className={styles.meta}>{lineDetail(line)}</span>
+        {stockNote ? <span className={styles.stock}>{stockNote}</span> : null}
+        <QuantityStepper
+          value={line.quantity}
+          min={1}
+          max={Math.max(line.quantity, line.maxQuantity)}
+          label={`Quantity of ${name}`}
+          onChange={(quantity) => run('quantity', () => setQuantityAction(line.id, quantity))}
+          className={styles.stepper}
+        />
+      </div>
+
+      <div className={styles.prices}>
+        <Price amount={line.lineTotal} />
+        {line.quantity > 1 ? (
+          <span className={styles.each}>
+            <Price amount={line.unitPrice} size="sm" className={styles.inline} /> each
+          </span>
+        ) : null}
+      </div>
+
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-label={`Move to wishlist: ${name}`}
+          aria-disabled={pending || undefined}
+          onClick={() => run('moved', () => moveToWishlistAction(line.id))}
+        >
+          Move to wishlist
+        </button>
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-label={`Remove ${name}`}
+          aria-disabled={pending || undefined}
+          onClick={() => run('removed', () => removeLineAction(line.id))}
+        >
+          Remove
+        </button>
+      </div>
+
+      {error ? (
+        <p role="alert" className={styles.error}>
+          <Icon name="alert" size={16} strokeWidth={1.4} />
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
