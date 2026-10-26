@@ -60,7 +60,7 @@ export const sizeCharts = {
 const range = ([a, b]: [number, number]) => `${a}–${b}`
 
 const sizeGuideBlocks: Block[] = [
-  { type: 'h2', text: 'Women', id: 'women' },
+  { type: 'h2', text: "Women's clothing", id: 'women' },
   {
     type: 'p',
     text: 'Coats, dresses, knitwear, shirts and trousers share one size scale. The measurements below are of the body, not the garment.',
@@ -152,8 +152,8 @@ const sizeGuideBlocks: Block[] = [
   {
     type: 'list',
     items: [
-      'A, chest: across the front from armpit to armpit, with the coat buttoned.',
-      'B, length: from the top of the shoulder, beside the collar, straight down to the hem.',
+      'A, chest: across the front, from armpit to armpit, with the coat buttoned.',
+      'B, length: from the centre back of the collar to the hem.',
       'C, sleeve: from the shoulder seam to the end of the cuff.',
       'D, shoulder width: across the back, from one shoulder seam to the other.',
     ],
@@ -163,7 +163,7 @@ const sizeGuideBlocks: Block[] = [
     text: 'The surest guide is a coat you already own and like. Lay it flat, measure A and B, and compare them with the product page.',
   },
 
-  { type: 'h2', text: 'Still unsure', id: 'advice' },
+  { type: 'h2', text: 'Still unsure?', id: 'advice' },
   {
     type: 'p',
     text: `A client advisor can help on ${whatsapp('WhatsApp')} or on ${f.phoneLink}, ${f.hours}. You can also [book a fitting](/services/fittings) at our Mumbai atelier or by video, and sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery.`,

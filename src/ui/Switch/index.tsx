@@ -19,20 +19,25 @@ export interface SwitchProps {
 export function Switch({ checked, onChange, label, description, disabled = false, id, className }: SwitchProps) {
   const autoId = useId()
   const switchId = id ?? autoId
+  const labelId = `${switchId}-label`
   const descriptionId = description ? `${switchId}-description` : undefined
+  // Named by the label alone; the description is read after it, not folded into the name.
   return (
     <button
       type="button"
       role="switch"
       id={switchId}
       aria-checked={checked}
+      aria-labelledby={labelId}
       aria-describedby={descriptionId}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={className ? `${styles.switch} ${className}` : styles.switch}
     >
       <span className={styles.text}>
-        <span className={styles.label}>{label}</span>
+        <span id={labelId} className={styles.label}>
+          {label}
+        </span>
         {description ? (
           <span id={descriptionId} className={styles.description}>
             {description}

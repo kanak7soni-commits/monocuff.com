@@ -93,7 +93,7 @@ const termsPage: ContentPage = {
     },
     {
       type: 'p',
-      text: 'Card payments are confirmed with a one-time password from your bank. If you choose to store a card for future orders, it is stored as a token, as the Reserve Bank of India requires; we never see or keep your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India.',
+      text: 'Card payments are confirmed with a one-time password from your bank. If you choose to store a card for future orders, it is tokenised, as the Reserve Bank of India requires, and we never see or keep your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India.',
     },
     {
       type: 'p',
@@ -163,7 +163,7 @@ const termsPage: ContentPage = {
     { type: 'h2', text: 'Product information', id: 'products' },
     {
       type: 'p',
-      text: 'We describe and photograph our products as accurately as we can. Colours vary a little from one screen to another, and natural fibres such as wool, silk and linen vary slightly from one roll of cloth to the next. Garment measurements may differ from those listed by up to 1 cm.',
+      text: 'We describe and photograph our products as accurately as we can. Colours vary a little from one screen to another, and natural fibres such as wool, silk and linen vary slightly from one roll of fabric to the next. Garment measurements may differ from those listed by up to 1 cm.',
     },
     {
       type: 'p',
@@ -441,7 +441,7 @@ const cookiesPage: ContentPage = {
     { type: 'h2', text: 'Removing cookies', id: 'removing' },
     {
       type: 'p',
-      text: 'You can delete cookies in your browser settings at any time. You will then be signed out, a bag you filled without signing in will be emptied, and the site will open on Women. Your account, orders and saved wishlist are not affected.',
+      text: 'You can delete cookies in your browser settings at any time. You will then be signed out, a bag or wishlist you filled without signing in will be emptied, and the site will open on Women. Your orders, and the bag and wishlist in your account, are kept and will be there when you sign in again.',
     },
     {
       type: 'p',
@@ -456,7 +456,7 @@ const accessibilityPage: ContentPage = {
   slug: 'accessibility',
   href: '/legal/accessibility',
   section: 'legal',
-  title: 'Accessibility',
+  title: 'Accessibility statement',
   description:
     'We aim to meet WCAG 2.2 at level AA. What we do to make the site accessible, its known limits, and how to tell us about a barrier.',
   intro: 'We want everyone to be able to shop with us comfortably, whatever device or assistive technology they use.',
@@ -548,7 +548,7 @@ const grievancePage: ContentPage = {
     { type: 'h2', text: 'If you are not satisfied', id: 'escalation' },
     {
       type: 'p',
-      text: `You can contact the National Consumer Helpline on [1915](tel:1915) or [1800-11-4000](${telHref('1800-11-4000')}), or at [consumerhelpline.gov.in](https://consumerhelpline.gov.in), or file a complaint with a consumer commission online through [e-Daakhil](https://edaakhil.nic.in). For a complaint about your personal data, once our process is complete you can approach the Data Protection Board of India.`,
+      text: `You can contact the National Consumer Helpline on [1915](tel:1915) or [1800-11-4000](${telHref('1800-11-4000')}), or at [consumerhelpline.gov.in](https://consumerhelpline.gov.in), or file a complaint with a consumer commission online through [e-Jagriti](https://e-jagriti.gov.in). For a complaint about your personal data, once our process is complete you can approach the Data Protection Board of India.`,
     },
 
     { type: 'h2', text: 'Seller details', id: 'seller' },

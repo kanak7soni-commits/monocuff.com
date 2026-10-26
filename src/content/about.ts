@@ -44,7 +44,7 @@ const aboutPage: ContentPage = {
     },
     {
       type: 'p',
-      text: '[Shop by fabric](/fabrics) to see where each cloth is woven, its weight and what we make from it.',
+      text: '[Shop by fabric](/fabrics) to see where each fabric is woven, its weight and what we make from it.',
     },
 
     { type: 'h2', text: 'How it is made', id: 'making' },
@@ -311,9 +311,9 @@ const VIEWS: Record<string, string> = {
 }
 
 const NAMED: Record<string, string> = {
-  '/images/editorial/atelier-cutting.jpg': 'The atelier: cutting cloth',
-  '/images/editorial/atelier-threading.jpg': 'The atelier: threading a needle',
-  '/images/editorial/atelier-tools.jpg': 'The atelier: a pattern laid on cloth',
+  '/images/editorial/atelier-cutting.jpg': 'Cutting wool with shears',
+  '/images/editorial/atelier-threading.jpg': 'Threading a needle',
+  '/images/editorial/atelier-tools.jpg': 'A pattern laid out with tailor’s tools',
   '/images/editorial/field-trench-landscape.jpg': 'The Field Trench, among branches',
   '/images/editorial/layered-for-evening.jpg': 'The Bias Slip, with a trench',
   '/images/editorial/reading-coat-newspaper.jpg': 'The Reading Coat, with a newspaper',
@@ -364,11 +364,8 @@ const creditsPage: ContentPage = {
     {
       type: 'table',
       caption: 'Photographs used on this website',
-      head: ['Photograph', 'Photographer'],
-      rows: creditedPhotographs.map((p) => [
-        p.label,
-        p.photographer ? `[${p.photographer}, on Pexels](${p.url})` : `[Photographer on Pexels](${p.url})`,
-      ]),
+      head: ['Photograph', 'Credit'],
+      rows: creditedPhotographs.map((p) => [p.label, `[${p.photographer ?? 'Pexels'}](${p.url})`]),
     },
 
     { type: 'h2', text: 'PIN code data', id: 'pin-codes' },
@@ -386,3 +383,7 @@ const creditsPage: ContentPage = {
 }
 
 export const housePages: ContentPage[] = [aboutPage, atelierPage, careersPage, fittingsPage, giftCardsPage, creditsPage]
+
+export function getHousePage(slug: string): ContentPage | undefined {
+  return housePages.find((p) => p.slug === slug)
+}

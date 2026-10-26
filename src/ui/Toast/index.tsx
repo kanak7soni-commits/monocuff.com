@@ -165,9 +165,6 @@ function ToastView({ record }: { record: ToastRecord }) {
     if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false)
   }
 
-  const { action } = record
-  const close = () => dismissToast(record.id)
-
   return (
     <li
       className={record.image ? `${styles.toast} ${styles.withImage}` : styles.toast}
@@ -177,16 +174,41 @@ function ToastView({ record }: { record: ToastRecord }) {
       onFocus={() => setPaused(true)}
       onBlur={handleBlur}
     >
-      {record.image ? <Image src={record.image.src} alt="" width={44} height={66} sizes="44px" className={styles.thumb} /> : null}
+      <ToastContent {...record} onDone={() => dismissToast(record.id)} />
+    </li>
+  )
+}
+
+export interface ToastCardProps extends Omit<ToastOptions, 'duration'> {
+  className?: string
+}
+
+/**
+ * A toast drawn in place, without the timer or the live region: for the style guide and for
+ * documentation. In the shop, call `toast()` instead.
+ */
+export function ToastCard({ className, ...options }: ToastCardProps) {
+  const classes = [styles.toast, options.image ? styles.withImage : null, styles.still, className].filter(Boolean).join(' ')
+  return (
+    <div className={classes}>
+      <ToastContent {...options} />
+    </div>
+  )
+}
+
+function ToastContent({ message, detail, image, action, tone, onDone }: ToastOptions & { onDone?: () => void }) {
+  return (
+    <>
+      {image ? <Image src={image.src} alt="" width={44} height={66} sizes="44px" className={styles.thumb} /> : null}
       <div className={styles.text}>
         <p className={styles.message}>
-          <Icon name={record.tone === 'info' ? 'info' : 'check-circle'} size={16} className={styles.mark} />
-          {record.message}
+          <Icon name={tone === 'info' ? 'info' : 'check-circle'} size={16} strokeWidth={1.4} className={styles.mark} />
+          {message}
         </p>
-        {record.detail ? <p className={styles.detail}>{record.detail}</p> : null}
+        {detail ? <p className={styles.detail}>{detail}</p> : null}
       </div>
       {action?.href ? (
-        <Link href={action.href} className={styles.action} onClick={close}>
+        <Link href={action.href} className={styles.action} onClick={onDone}>
           {action.label}
         </Link>
       ) : action ? (
@@ -195,12 +217,12 @@ function ToastView({ record }: { record: ToastRecord }) {
           className={styles.action}
           onClick={() => {
             action.onClick?.()
-            close()
+            onDone?.()
           }}
         >
           {action.label}
         </button>
       ) : null}
-    </li>
+    </>
   )
 }

@@ -10,18 +10,18 @@ import { CareSymbol } from '@/ui/CareSymbol'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
-import { Icon, iconNames } from '@/ui/Icon'
+import { Icon, iconNames, type IconName } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { Price } from '@/ui/Price'
-import { Radio } from '@/ui/RadioCard'
+import { Radio, RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { Select } from '@/ui/Select'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
 import { SwingTag } from '@/ui/SwingTag'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
-import { ToastRegion } from '@/ui/Toast'
+import { ToastCard, ToastRegion } from '@/ui/Toast'
 import { WovenLabel } from '@/ui/WovenLabel'
 import { DeliveryChoiceDemo, DrawerDemo, PaymentMethodDemo, StepperDemo, SwitchDemo, TapeDemo, ToastDemo } from './Demos'
 import styles from './styleguide.module.css'
@@ -56,7 +56,10 @@ export default function StyleguidePage() {
           title="The selvedge edge"
           lede="The signature, one per surface: 1 px indigo, 2 px calico, 1 px madder and 1 px calico. It tops every page, the leading edge of drawers and menus, and the footer; never a divider between sections."
         >
-          <div className={styles.grid2}>
+          <div className={styles.grid3}>
+            <Demo caption="Enlarged 12 times: 1 px indigo, 2 px calico, 1 px madder, 1 px calico">
+              <div className={styles.edgeEnlarged} />
+            </Demo>
             <Demo caption="On the page ground">
               <div className={styles.edgeSample}>
                 <Selvedge />
@@ -148,6 +151,7 @@ export default function StyleguidePage() {
             </Spec>
             <Spec term="Sale price, product page">
               <Price amount={rupees(47_950)} was={rupees(68_500)} size="lg" />
+              <span className={styles.specNote}>Inclusive of all taxes</span>
             </Spec>
             <Spec term="No charge">
               <Price amount={0} />
@@ -274,6 +278,18 @@ export default function StyleguidePage() {
                   </Select>
                 )}
               </Field>
+              <Field id="sg-reason" label="Reason for return" error="Choose a reason for returning the Pinafore">
+                {(field) => (
+                  <Select {...field} name="reason" defaultValue="">
+                    <option value="" disabled />
+                    {['Too big', 'Too small', 'Length not right', 'Fabric or colour not as expected', 'Faulty or damaged', 'Arrived too late', 'Changed my mind'].map(
+                      (reason) => (
+                        <option key={reason}>{reason}</option>
+                      ),
+                    )}
+                  </Select>
+                )}
+              </Field>
               <fieldset className={styles.stack}>
                 <legend className={styles.legend}>Billing address</legend>
                 <Radio name="sg-billing" value="same" label="Same as the delivery address" defaultChecked />
@@ -287,7 +303,12 @@ export default function StyleguidePage() {
                 />
                 <Checkbox name="sg-whatsapp" label="Send me order updates on WhatsApp" />
                 <Checkbox name="sg-gift" label="Wrap as a gift, with a handwritten card and no prices inside" defaultChecked />
-                <Checkbox name="sg-cod" label="Pay on delivery" hint="Not available on orders above ₹50,000." disabled />
+                <Checkbox
+                  name="sg-store-card"
+                  label="Store this card securely for future orders."
+                  hint="Available once you sign in."
+                  disabled
+                />
               </div>
               <Field
                 id="sg-note"
@@ -309,6 +330,14 @@ export default function StyleguidePage() {
             bare
           >
             <DeliveryChoiceDemo />
+            <RadioCardGroup legend="Pickup date" error="Choose a pickup date for the Pinafore">
+              {['Tuesday 27 October', 'Wednesday 28 October', 'Thursday 29 October'].map((day) => (
+                <RadioCard key={day} name="sg-pickup" value={day} title={day} description="10 am to 6 pm" />
+              ))}
+            </RadioCardGroup>
+            <span className={styles.cap}>
+              Request pickup was pressed before a date was chosen. The box turns madder and the reason is announced.
+            </span>
           </Section>
           <Section
             id="payment"
@@ -436,6 +465,13 @@ export default function StyleguidePage() {
             lede="For confirmations where there is no room for an inline message, such as moving an item from the wishlist to the bag. It stays for six seconds, waits while the pointer or focus is on it, and screen readers announce it."
             bare
           >
+            <ToastCard
+              className={styles.toastStill}
+              message="Added to your bag"
+              detail="The Ink Coat, Ink, size S (UK 8)"
+              image={{ src: '/images/products/ink-coat/1-full-length.jpg' }}
+              action={{ label: 'View bag', href: '#drawers' }}
+            />
             <ToastDemo />
           </Section>
           <Section
@@ -563,13 +599,14 @@ export default function StyleguidePage() {
         <Section
           id="icons"
           title="Icons"
-          lede="1.4 px strokes on a 20 px grid, with square ends. On desktop an icon always sits beside a word; on phones an icon-only button has a spoken name."
+          lede="1.3 px strokes on a 20 px grid, with square ends. On desktop an icon always sits beside a word; on phones an icon-only button has a spoken name."
         >
           <ul className={styles.iconGrid}>
             {iconNames.map((name) => (
               <li key={name} className={styles.iconCell}>
                 <Icon name={name} size={22} />
-                <span>{name}</span>
+                <span>{iconMeaning[name]}</span>
+                <code className={styles.iconKey}>{name}</code>
               </li>
             ))}
           </ul>
@@ -578,6 +615,49 @@ export default function StyleguidePage() {
       <ToastRegion />
     </>
   )
+}
+
+/** What each icon stands for in the shop, shown under the drawing. */
+const iconMeaning: Record<IconName, string> = {
+  search: 'Search',
+  account: 'Account',
+  heart: 'Wishlist',
+  'heart-filled': 'In your wishlist',
+  bag: 'Bag',
+  close: 'Close',
+  'chevron-down': 'Open a menu',
+  'chevron-right': 'Next',
+  'chevron-left': 'Previous',
+  'arrow-right': 'Continue',
+  check: 'Done',
+  'check-circle': 'Confirmed',
+  lock: 'Secure checkout',
+  menu: 'Menu',
+  plus: 'Increase',
+  minus: 'Decrease',
+  truck: 'Delivery',
+  return: 'Returns',
+  ruler: 'Size guide',
+  scissors: 'Alterations',
+  whatsapp: 'WhatsApp',
+  phone: 'Call us',
+  'map-pin': 'Visit the atelier',
+  info: 'Information',
+  alert: 'Error',
+  filter: 'Filter',
+  qr: 'Scan to pay',
+  card: 'Card',
+  bank: 'Net banking',
+  upi: 'UPI',
+  clock: 'Opening hours',
+  gift: 'Gift wrap',
+  parcel: 'Parcel',
+  calendar: 'Fitting',
+  needle: 'Repairs',
+  share: 'Share',
+  star: 'Rating',
+  expand: 'Enlarge',
+  mobile: 'Mobile number',
 }
 
 function Section({

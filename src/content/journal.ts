@@ -8,11 +8,12 @@
  */
 
 import { heightLabel } from '@/lib/sizes'
-import { facts } from './facts'
+import { facts, standIn } from './facts'
 import { readingMinutes } from './text'
 import type { Block, JournalStory } from './types'
 
 const f = facts
+const s = standIn
 const AUTHOR = 'Meera Iyer'
 const COTTONBRO = 'cottonbro studio'
 
@@ -37,11 +38,15 @@ const readingCoatBlocks: Block[] = [
   { type: 'product', slug: 'the-reading-coat' },
   {
     type: 'p',
+    text: 'Loden has been made in the Alps for centuries, first for shepherds and hunters who spent whole days outdoors. Fulling is what makes it work. The felted surface closes the gaps in the weave, so wind and light rain stay out while the wool still breathes, and it never turns clammy the way a coated fabric does. It is also why loden lasts: with the fibres locked together, it does not wear thin at the elbows or at the mouths of the pockets.',
+  },
+  {
+    type: 'p',
     text: 'From Tyrol the rolls go to Guimarães, in the north of Portugal, to the family workshop that has cut and sewn our coats since 2014. Because the cloth has a direction, they still [cut one layer at a time](/journal/why-we-cut-one-layer-at-a-time). Stack it, and the pieces at the bottom shift: the nap on one sleeve ends up running against the other, and in daylight you see it as a faint difference in colour. So each coat is laid out alone on the long table, chalked by hand around the card pattern and cut with long shears rather than a machine knife.',
   },
   {
     type: 'p',
-    text: 'Before any of that, each roll is unwound under daylight lamps and checked by eye for flaws: a thick thread, a thin patch, a mark from the mill. Anything that would fall on a front or a collar is marked in chalk and cut around. The pattern itself is card rather than paper, so its edges stay true after years of use, and every piece carries an arrow that is laid along the nap, pointing down the coat. Rain runs the way the nap does, off the cloth rather than into it.',
+    text: 'Before any of that, each roll is unwound under daylight lamps and checked by eye for flaws: a thick thread, a thin patch, a mark from the mill. Anything that would fall on a front or a collar is marked in chalk and cut around, and a roll with more than a few flaws goes back to the mill. The pattern itself is card rather than paper, so its edges stay true after years of use, and every piece carries an arrow that is laid along the nap, pointing down the coat. Rain runs the way the nap does, off the cloth rather than into it.',
   },
   {
     type: 'gallery',
@@ -62,11 +67,15 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'A raglan sleeve runs in one piece from the collar to the cuff, with no seam across the top of the shoulder. That is why the Reading Coat has one: the arm moves freely, the coat sits on broad and sloping shoulders alike, and with a jacket underneath nothing pulls across the back when you reach forward. The collar is cut in two parts, the collar itself and a stand beneath it, so that it can be turned up against the wind and folded flat again without a crease.',
+    text: 'A raglan sleeve runs in one piece from the collar to the cuff, with no seam across the top of the shoulder. That is why the Reading Coat has one: the arm moves freely, the coat sits on broad and sloping shoulders alike, and with a jacket underneath nothing pulls across the back when you reach forward. It is a harder sleeve to cut well, because its seam runs on a slant across the chest and back, where any wander in the line shows. The collar is cut in two parts, the collar itself and a stand beneath it, so that it can be turned up against the wind and folded flat again without a crease.',
   },
   {
     type: 'p',
-    text: 'The body of the coat is unlined. Only the sleeves are lined, in cupro, so that the coat slides on easily over a jumper or a jacket. That leaves every seam inside on show, and it is where the workshop spends most of its time.',
+    text: 'In a size 40 the Reading Coat is 112 cm long, which brings it below the knee on most men: long enough to cover a jacket and keep the knees dry, short enough to sit in a car without folding the hem beneath you. It measures 60 cm across the chest, laid flat, which leaves room for tailoring underneath without looking oversized over a jumper.',
+  },
+  {
+    type: 'p',
+    text: 'The body of the coat is unlined. Only the sleeves are lined, in cupro, so that the coat slides on easily over a jumper or a jacket. Cupro is spun from the fine fibres left on cotton seeds after ginning; it is as smooth as silk, breathes like cotton and does not cling to wool. Leaving the body unlined keeps the coat light, but it leaves every seam inside on show, and that is where the workshop spends most of its time.',
   },
   {
     type: 'quote',
@@ -91,15 +100,19 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'Loden cannot be pressed flat like a smooth worsted; a hot iron would crush the nap and leave a shine. The coat is shaped instead with steam held just above the cloth, and brushed while it is still warm so that the nap stands up again.',
+    text: 'Loden cannot be pressed flat like a smooth worsted; a hot iron would crush the nap and leave a shine. The coat is shaped instead with steam held just above the cloth, and brushed while it is still warm so that the nap stands up again. It takes longer than pressing, and it is why a new coat looks soft rather than flat.',
   },
   {
     type: 'p',
-    text: 'The last hour belongs to the buttons. They are horn, cut from one batch so the grain matches, and each is sewn on a thread shank tall enough to sit above two layers of cloth, the hidden ones behind the fly included. Then the coat is steamed, hung for a night and checked against the pattern once more before it is packed and sent to Mumbai.',
+    text: 'The last hour belongs to the buttons: horn, cut from one batch so the grain matches, and sewn on a thread shank tall enough to sit above two layers of cloth. Then the coat is steamed, hung for a night and checked against the pattern once more before it is packed and sent to Mumbai.',
   },
   {
     type: 'p',
-    text: 'Loden is a coat for cold, damp air rather than deep frost: a Delhi December, with fog in the morning and single figures at night, a week in the hills in January, or a winter abroad. We make the Reading Coat in chest sizes 36 to 46, cut with room for a jacket underneath, so most people take their usual chest size.',
+    text: 'That last check is made by someone who did not sew the coat. They look along each sleeve in daylight to be sure the nap runs the same way as the front, measure the length and the sleeves against the size chart, check that the hem hangs level with the coat on a stand, and give every button a firm pull. A coat that fails goes back to the bench that made it.',
+  },
+  {
+    type: 'p',
+    text: 'Loden is a coat for cold, damp air rather than deep frost: a Delhi December, with fog in the morning and single figures at night, a week in the hills in January, or a winter abroad. We make the Reading Coat in chest sizes 36 to 46, cut with room for a jacket underneath, so most people take their usual chest size. If you are between two sizes, a client advisor can help you choose, and the sleeves can be adjusted at a fitting.',
   },
   {
     type: 'p',
@@ -273,7 +286,7 @@ const woolBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'Fold knitwear rather than hanging it, which stretches the shoulders. Small balls of fibre on a jumper, called pilling, are not a fault; lift them off with a cashmere comb.',
+    text: 'Fold knitwear rather than hanging it, which stretches the shoulders.',
   },
   { type: 'h2', text: 'If it is caught in the rain', id: 'rain' },
   {
@@ -308,7 +321,7 @@ const woolBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'If you find them, seal the piece in a plastic bag and leave it in the freezer for three days, which kills eggs and larvae. Let it come back to room temperature inside the bag, so that no condensation forms on the wool, then brush it well and clean out the wardrobe before anything goes back in.',
+    text: 'If you find them, seal the piece in a plastic bag and leave it in the freezer for a week, which kills eggs and larvae. Let it come back to room temperature inside the bag, so that no condensation forms on the wool, then brush it well and clean out the wardrobe before anything goes back in.',
   },
   {
     type: 'gallery',
@@ -366,7 +379,7 @@ const wool: JournalStory = {
 const fittingBlocks: Block[] = [
   {
     type: 'p',
-    text: `Most people who book a fitting with us have bought a coat and want the sleeves right. Some come before they buy, to choose between two sizes. Either way, a fitting takes about half an hour, and sleeve and hem alterations on anything bought from us are complimentary within ${f.alterationDays} days of delivery.`,
+    text: `Most people who book a fitting with us have bought a coat and want the sleeves right. Some come before they buy, to choose between two sizes. Either way, a fitting takes ${s.fittingLength}, and sleeve and hem alterations on anything bought from us are complimentary within ${f.alterationDays} days of delivery.`,
   },
   { type: 'h2', text: 'What to bring', id: 'bring' },
   {
@@ -394,6 +407,16 @@ const fittingBlocks: Block[] = [
     type: 'p',
     text: 'Everything is marked with pins and chalk on the coat itself. Before you leave, the tailor goes through what will change and by how much, and you agree the marks together.',
   },
+  { type: 'h2', text: 'What can be changed', id: 'changes' },
+  {
+    type: 'list',
+    items: [
+      'Sleeves can be shortened, or lengthened by up to 2 cm where there is cloth turned in at the cuff.',
+      'Hems can be taken up, or let down where the turn allows.',
+      'A coat can be taken in at the waist or the back seam, and buttons can be moved.',
+      'Shoulders, and the size of a coat overall, cannot be changed well. For those, we suggest another size.',
+    ],
+  },
   { type: 'h2', text: 'By video', id: 'video' },
   {
     type: 'p',
@@ -402,11 +425,11 @@ const fittingBlocks: Block[] = [
   { type: 'h2', text: 'Afterwards', id: 'afterwards' },
   {
     type: 'p',
-    text: 'Most alterations are ready within seven working days. You can collect from the atelier, or we send the piece back by courier at no charge. An altered piece cannot be returned, so if you have any doubt about the size, exchange it first and alter it after.',
+    text: `Most alterations are ready within ${s.alterationTurnaround}. You can collect from the atelier, or we send the piece back by courier at no charge. An altered piece cannot be returned, so if you have any doubt about the size, exchange it first and alter it after.`,
   },
   {
     type: 'p',
-    text: `To book, call ${f.phoneLink} or message us on [WhatsApp](${f.whatsappHref}), ${f.hours}. [Fittings and repairs](/services/fittings) has the details.`,
+    text: `To book, call ${f.phoneLink} or message us on [WhatsApp](${f.whatsappHref}), ${f.hours}. Our page on [fittings and repairs](/services/fittings) has the details.`,
   },
 ]
 
@@ -446,7 +469,12 @@ const fitting: JournalStory = {
 const travelBlocks: Block[] = [
   {
     type: 'p',
-    text: 'From Mumbai or Chennai, a winter city break means packing for weather you rarely dress for at home: single figures by day, rain on most of them, and long walks between a cold street and an overheated museum. It is easier with fewer clothes, chosen to layer, than with a suitcase of jumpers, and all of it will fit in one cabin bag with the coat on your back.',
+    text: 'From Mumbai or Chennai, a winter city break means packing for weather you rarely dress for at home: single figures by day, rain on many of them, and long walks between a cold street and an overheated museum. It is easier with fewer clothes, chosen to layer, than with a suitcase of jumpers, and all of it will fit in one cabin bag with the coat on your back.',
+  },
+  { type: 'h2', text: 'Start with the weather', id: 'weather' },
+  {
+    type: 'p',
+    text: 'London and Paris in December have daytime highs of about 8 degrees, and it rains on roughly one day in three. Berlin, Vienna and Prague are colder, with highs of two or three degrees and frost on most nights. Look at the forecast a week before you leave, and pack for the coldest evening rather than the average afternoon: on holiday you spend far more of the day outdoors than you do at home.',
   },
   { type: 'h2', text: 'Wear the coat', id: 'coat' },
   {
@@ -455,7 +483,7 @@ const travelBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'For a milder city, or one where rain matters more than cold, a trench does more. The [Field Trench](/products/the-field-trench) is waxed cotton and sheds a downpour; on colder days, wear a knit underneath it.',
+    text: 'For a milder city, or one where rain matters more than cold, a trench does more. The [Field Trench](/products/the-field-trench) is waxed cotton and sheds a downpour; on colder days, wear a knit underneath it. For Rome or Lisbon, where December is cool rather than cold, the [Ecru Trench](/products/the-ecru-trench) in undyed cotton gabardine is lighter again.',
   },
   {
     type: 'image',
@@ -468,7 +496,12 @@ const travelBlocks: Block[] = [
   { type: 'h2', text: 'Knits for layering', id: 'knits' },
   {
     type: 'p',
-    text: 'Two or three fine knits do more than one heavy one. A fine merino roll-neck sits flat under a coat, keeps your neck warm without a scarf, and can be worn two days running, because merino resists odour and recovers its shape overnight, folded over a chair. Roll knits rather than folding them: they take less room and arrive without creases.',
+    text: 'Two or three fine knits do more than one heavy one. A fine merino roll-neck, such as [the Roll-neck](/products/the-roll-neck), sits flat under a coat, keeps your neck warm without a scarf, and can be worn two days running, because merino resists odour and recovers its shape overnight, folded over a chair. Roll knits rather than folding them: they take less room and arrive without creases. Keep them fine enough to wear under the coat without bunching at the armholes; a chunky jumper under a fitted coat pulls across the back and makes the sleeves look short.',
+  },
+  { type: 'h2', text: 'Keep to three colours', id: 'colours' },
+  {
+    type: 'p',
+    text: 'A small bag works when everything goes with everything else. Choose one dark colour for the coat and trousers, such as ink, loden or charcoal; one light colour for knits and shirts; and one colour you love, for a scarf or the dress. Then any top goes with any pair of trousers, and a week of outfits comes from far fewer clothes.',
   },
   { type: 'h2', text: 'One thing for the evening', id: 'evening' },
   {
@@ -486,16 +519,33 @@ const travelBlocks: Block[] = [
   { type: 'h2', text: 'Hands and feet', id: 'accessories' },
   {
     type: 'p',
-    text: 'Gloves are the thing most often forgotten and most often needed. Keep a pair in the coat pocket from the moment you leave home. Unlined leather, like our [Driving Gloves](/products/the-driving-gloves), is warm enough for a city and fine enough to hold a ticket, a map or a cup of coffee.',
+    text: 'Gloves are the thing most often forgotten and most often needed. Keep a pair in the coat pocket from the moment you leave home. Unlined leather, like our [Driving Gloves](/products/the-driving-gloves), is fine enough to hold a ticket, a map or a cup of coffee without taking them off. It is not made for hard frost, so in a colder city keep your hands in your pockets between stops. A wool scarf is the lightest warmth you can carry: wrapped twice, it closes the neck of the coat, and on the plane it doubles as a pillow.',
   },
   {
     type: 'p',
     text: 'Take one pair of waterproof boots and wear them on the plane with the coat; city streets in winter are wet more often than they are cold. A pair of trousers in dark wool will go with everything you wear above them.',
   },
+  { type: 'h2', text: 'A week in one cabin bag', id: 'list' },
+  {
+    type: 'list',
+    items: [
+      'Worn on the plane: the coat, a fine knit, dark wool trousers and waterproof boots, with gloves in a pocket.',
+      'Two more fine knits, one of them a roll-neck.',
+      'A second pair of trousers, or a skirt.',
+      'Two shirts or blouses to wear under the knits.',
+      'The slip dress, folded in tissue.',
+      'A pair of flat shoes for the evening.',
+      'A wool scarf, socks and tights for the week, and a cotton bag for laundry.',
+    ],
+  },
   { type: 'h2', text: 'In the bag', id: 'packing' },
   {
     type: 'p',
-    text: 'Order matters in a cabin bag. Shoes go at the bottom, against the wheels; rolled knits along the sides; the slip in its tissue on top. Pack a cotton bag for anything worn, so it does not sit against clean clothes, and leave a little room for what you bring back.',
+    text: 'Order matters in a cabin bag. Shoes go at the bottom, against the wheels; rolled knits along the sides; the slip in its tissue on top. Keep the cotton bag for anything worn, so it does not sit against clean clothes, and leave a little room for what you bring back.',
+  },
+  {
+    type: 'p',
+    text: 'On a long flight the coat doubles as a blanket. Before it goes in the overhead locker, fold it in half lengthways with the outside turned in, so that it stays clean, and hang it up as soon as you reach your hotel.',
   },
   { type: 'h2', text: 'Coming home', id: 'home' },
   {

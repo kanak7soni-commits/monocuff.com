@@ -2,6 +2,8 @@
   position: relative;
   display: inline-block;
   min-width: 140px;
+  /* Narrow, like a real tag: a sale price stacks above its "was" line. */
+  max-width: 184px;
   padding-top: 30px;
 }
 

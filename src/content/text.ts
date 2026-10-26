@@ -113,9 +113,24 @@ export function wordCount(blocks: Block[]): number {
     .reduce((a, b) => a + b, 0)
 }
 
-/** Minutes to read at about 200 words a minute, never less than 2. */
-export function readingMinutes(blocks: Block[]): number {
-  return Math.max(2, Math.round(wordCount(blocks) / 200))
+/** Photographs in the running text (single images and each image of a gallery). */
+export function photographCount(blocks: Block[]): number {
+  return blocks.reduce((n, b) => n + (b.type === 'image' ? 1 : b.type === 'gallery' ? b.images.length : 0), 0)
+}
+
+/** Words a minute for a considered read of illustrated long-form text. */
+export const WORDS_PER_MINUTE = 180
+
+/**
+ * Minutes to read a story: its words at 180 a minute, plus time to look at each photograph
+ * (12 seconds for the first, a second less for each one after, never under 3 seconds, as
+ * long-form publishers count it). The hero counts as the first photograph. Never less than 2.
+ */
+export function readingMinutes(blocks: Block[], { hero = true }: { hero?: boolean } = {}): number {
+  const photographs = photographCount(blocks) + (hero ? 1 : 0)
+  let seconds = (wordCount(blocks) / WORDS_PER_MINUTE) * 60
+  for (let i = 0; i < photographs; i++) seconds += Math.max(3, 12 - i)
+  return Math.max(2, Math.round(seconds / 60))
 }
 
 /** "6-minute read" */

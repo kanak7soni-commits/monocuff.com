@@ -124,3 +124,9 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* Drawn in place (ToastCard): no entrance, no shadow. */
+.still {
+  animation: none;
+  box-shadow: none;
+}

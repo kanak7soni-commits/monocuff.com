@@ -100,7 +100,7 @@ export interface JournalStory {
   category: JournalCategory
   /** Which side's journal the story belongs to; 'both' appears on Women and Men. */
   side: Side | 'both'
-  /** Reading time of the text, at about 200 words a minute. */
+  /** Reading time, worked out from the text and photographs by `readingMinutes()` in ./text.ts. */
   readMinutes: number
   author: string
   /** Who took the photographs, for the byline. Omitted when they come from several photographers. */

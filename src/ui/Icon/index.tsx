@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import styles from './Icon.module.css'
 
 /*
- * The Selvedge icon set: drawn on a 20 px grid with 1.4 px strokes and square (butt) ends,
- * matching the boards. Stroke and fill follow `currentColor`, so an icon takes the colour
- * of the text beside it.
+ * The Selvedge icon set: drawn on a 20 px grid with 1.3 px strokes and square (butt) ends,
+ * matching the boards (pass `strokeWidth={1.4}` for icons drawn below 16 px). Stroke and fill
+ * follow `currentColor`, so an icon takes the colour of the text beside it.
  */
 
 const filled = { fill: 'currentColor', stroke: 'none' } as const
@@ -202,9 +202,11 @@ export interface IconProps {
   className?: string
   /** A spoken name. Without it the icon is decorative and hidden from assistive technology. */
   title?: string
+  /** Stroke weight on the 20 px grid: 1.3 (default) or 1.4 for small sizes. */
+  strokeWidth?: 1.3 | 1.4
 }
 
-export function Icon({ name, size = 20, className, title }: IconProps) {
+export function Icon({ name, size = 20, className, title, strokeWidth = 1.3 }: IconProps) {
   const a11y = title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true as const }
   return (
     <svg
@@ -213,7 +215,7 @@ export function Icon({ name, size = 20, className, title }: IconProps) {
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.4}
+      strokeWidth={strokeWidth}
       focusable="false"
       className={className ? `${styles.icon} ${className}` : styles.icon}
       {...a11y}
