@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.sfield:focus-within{outline:2px solid #2F4A8A;outline-offset:2px}
+.sfield input::placeholder{color:#4A5470;opacity:1}
+.mlink{min-height:44px;display:flex;align-items:center;gap:10px;text-decoration:none;font-size:15px}
+.ulink{min-height:44px;display:inline-flex;align-items:center;font-size:14px}
+</style>
+</helmet>
+<div role="dialog" aria-modal="true" aria-label="Menu" style="width: 390px; height: 844px; min-height: 844px; overflow-y: auto; background: #F7F6F2; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif; display: flex; flex-direction: column">
+  <div class="selvedge" style="flex: none"></div>
+  <div style="height: 60px; padding: 0 8px 0 4px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; flex: none">
+    <a href="MHome.dc.html" style="justify-self: start; min-width: 44px; height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; text-decoration: none; font-size: 14px"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="#1A2238" stroke-width="1.5"></path></svg>Close</a>
+    <a href="MHome.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 22px; letter-spacing: .3em; margin-right: -.3em">TENTER</a>
+    <a href="MBag.dc.html" aria-label="Bag, 2 items" style="justify-self: end; height: 44px; padding: 0 12px; display: flex; align-items: center; background: #1A2238; color: #F7F6F2; text-decoration: none; font-size: 14px">Bag (2)</a>
+  </div>
+
+  <div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 12px; flex: none">
+    <form role="search" class="sfield" style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid #77809A; background: #F7F6F2">
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg>
+      <label for="mm-q" class="sr">Search</label>
+      <input id="mm-q" type="search" placeholder="Search" autocomplete="off" style="flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font-size: 15px; outline: none">
+    </form>
+    <div role="group" aria-label="Shop for" style="display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #77809A; height: 44px">
+      <button type="button" aria-pressed="{{isWomen}}" onClick="{{pickWomen}}" style="border: 0; background: {{wBg}}; color: {{wFg}}; font-size: 14px; font-weight: {{wWeight}}">Women</button>
+      <button type="button" aria-pressed="{{isMen}}" onClick="{{pickMen}}" style="border: 0; background: {{mBg}}; color: {{mFg}}; font-size: 14px; font-weight: {{mWeight}}">Men</button>
+    </div>
+  </div>
+
+  <nav aria-label="{{navLabel}}" style="padding: 8px 16px 0; flex: none">
+    <ul style="list-style: none; margin: 0; padding: 0">
+      <sc-for list="{{cats}}" as="c" hint-placeholder-count="9">
+        <li style="border-bottom: 1px solid #C8CCD4"><a href="{{c.href}}" style="text-decoration: none; min-height: 48px; display: flex; align-items: center; font-family: 'Baskervville', Georgia, serif; font-size: 23px; line-height: 1.2; color: {{c.color}}">{{c.name}}</a></li>
+      </sc-for>
+    </ul>
+  </nav>
+
+  <ul style="list-style: none; margin: 0; padding: 14px 16px 12px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; flex: none">
+    <li><a href="Journal.dc.html" class="mlink">Journal</a></li>
+    <li><a href="#" class="mlink">Gift cards</a></li>
+    <li><a href="#" class="mlink">Book a fitting</a></li>
+    <li><a href="#" class="mlink">Chat on WhatsApp</a></li>
+  </ul>
+
+  <div style="margin-top: auto; padding: 6px 16px 14px; border-top: 1px solid #C8CCD4; background: #F0F1F3; display: flex; flex-direction: column; gap: 2px; flex: none">
+    <div style="display: flex; flex-wrap: wrap; column-gap: 24px"><a href="Account.dc.html" class="ulink">Account</a><a href="Wishlist.dc.html" class="ulink">Wishlist (1)</a><a href="Account.dc.html" class="ulink">Track an order</a></div>
+    <span style="font-size: 13px; line-height: 1.4; color: #4A5470">Delivering across India. Prices in ₹, including GST.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'men' };
+  }
+  renderVals() {
+    const w = this.state.mode === 'women';
+    const women = [
+      { name: 'New in', href: '#' },
+      { name: 'Coats & jackets', href: 'MCollection.dc.html' },
+      { name: 'Knitwear', href: '#' },
+      { name: 'Shirts & blouses', href: '#' },
+      { name: 'Dresses', href: '#' },
+      { name: 'Trousers & skirts', href: '#' },
+      { name: 'Accessories', href: '#' },
+      { name: 'Fabrics', href: '#' },
+      { name: 'Sale', href: '#', sale: true }
+    ];
+    const men = [
+      { name: 'New in', href: '#' },
+      { name: 'Coats & jackets', href: '#' },
+      { name: 'Tailoring', href: '#' },
+      { name: 'Knitwear', href: '#' },
+      { name: 'Shirts', href: '#' },
+      { name: 'Trousers', href: '#' },
+      { name: 'Accessories', href: '#' },
+      { name: 'Fabrics', href: '#' },
+      { name: 'Sale', href: '#', sale: true }
+    ];
+    const cats = (w ? women : men).map((c) => ({ name: c.name, href: c.href, color: c.sale ? '#A3302A' : '#1A2238' }));
+    return {
+      cats: cats,
+      navLabel: w ? "Women's shop" : "Men's shop",
+      isWomen: w, isMen: !w,
+      wBg: w ? '#1A2238' : 'transparent', wFg: w ? '#F7F6F2' : '#1A2238', wWeight: w ? '500' : '400',
+      mBg: !w ? '#1A2238' : 'transparent', mFg: !w ? '#F7F6F2' : '#1A2238', mWeight: !w ? '500' : '400',
+      pickWomen: () => this.setState({ mode: 'women' }),
+      pickMen: () => this.setState({ mode: 'men' })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -374,7 +374,7 @@ The Components board on the canvas is the reference; build from it.
 - **Collection:**
   - Breadcrumb, H1 with count.
   - Filter toolbar and applied chips.
-  - Three-column grid of full cards, with one full-width "shop the look" row on the standard ground.
+  - Three-column grid of full cards, with one full-width "shop the look" row on the standard ground. Where a row would otherwise be short, an editorial tile ("Fittings at the atelier") fills the slot at the same size as a card, with no price.
   - "Load more" with a tape-measure progress bar. No infinite scroll.
 - **Product:**
   - Breadcrumb.
@@ -533,7 +533,7 @@ Everything else:
 - **Shoot style:** a consistent backdrop and seasonal set per collection, in natural or soft directional light. Models are captioned with height and size.
 - **Shots per product:** front, full length, back or side, a fabric close-up, a short film (16–24 s, no sound), and a technical flat.
 - **Rules:**
-  - One product, one image set.
+  - One product, one image set. Check every stock image against the garment, not just the file name: during this round two stock photos turned out to show the same coat under two product names, so one product (the Long Trench) was retired and another (the Market Tote, whose photo showed a coat pocket) was dropped.
   - Full length in grids.
   - At most three appearances of one model per screen.
   - Still lifes for accessories and gifts.
@@ -592,7 +592,7 @@ Example prices on the canvas, in rupees:
 - Brand name and wordmark (*Tenter*); the letter-spaced Baskervville wordmark is a placeholder until the logo is decided.
 
 **Products, prices and policies:**
-- Every product name, price, colour, size range, fabric origin and garment measurement. The current price list is in the canvas boards; the Ink Coat is ₹68,500.
+- Every product name, price, colour, size range, fabric origin and garment measurement. The stand-in range is 11 photographed products, from the Driving Gloves at ₹8,900 to the Ink Coat at ₹68,500, plus two text-only items in the order history; the boards hold the full list.
 - Policies:
   - return window (30 days);
   - complimentary alterations (30 days);

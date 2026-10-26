@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Filter and sort | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.fsec{padding:20px 16px 16px;border-bottom:1px solid #C8CCD4}
+.fsh{margin:0 0 10px;font-size:15px;font-weight:500;line-height:1.45}
+.frow{width:100%;min-height:44px;padding:0;border:0;background:transparent;display:flex;align-items:center;gap:12px;font-size:15px;text-align:left}
+.fbox{width:20px;height:20px;border:1px solid #77809A;display:grid;place-items:center;flex:none}
+.fradio{width:20px;height:20px;border:1.5px solid #77809A;border-radius:50%;display:grid;place-items:center;flex:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; min-height: 844px; position: relative; overflow: hidden; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+
+  <div aria-hidden="true" class="grain" style="position: absolute; left: 0; top: 0; width: 390px; height: 100%; overflow: hidden; background-color: #F0F1F3">
+    <div class="selvedge"></div>
+    <div style="padding: 8px 16px; font-size: 13px; line-height: 1.4; color: #4A5470; text-align: center; border-bottom: 1px solid #C8CCD4">Order by 3 November for delivery before Diwali</div>
+    <div style="height: 60px; padding: 0 8px 0 4px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center">
+      <span style="justify-self: start; height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 14px"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M2.5 6h15M2.5 10h15M2.5 14h15" stroke="#1A2238" stroke-width="1.4"></path></svg>Menu</span>
+      <span style="font-family: 'Baskervville', Georgia, serif; font-size: 22px; letter-spacing: .3em; margin-right: -.3em">TENTER</span>
+      <span style="justify-self: end; display: flex; align-items: center; gap: 2px"><span style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg></span><span style="height: 44px; padding: 0 12px; display: flex; align-items: center; background: #1A2238; color: #F7F6F2; font-size: 14px">Bag (2)</span></span>
+    </div>
+    <div style="padding: 14px 16px 0; border-top: 1px solid #C8CCD4">
+      <div style="font-family: 'Baskervville', Georgia, serif; font-size: 40px; line-height: 1.05; letter-spacing: -0.02em">Coats &amp; jackets</div>
+    </div>
+    <div style="margin: 40px 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <img src="/_blob/24ac1d809b19889106b858d98b912e68" alt="" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block">
+      <img src="/_blob/4d757bc0f069a8b2f001f887e11a1eda" alt="" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block">
+    </div>
+  </div>
+
+  <a href="MCollection.dc.html" tabindex="-1" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 390px; height: 100%; display: block; background: rgba(18,24,41,.56)"></a>
+
+  <div role="dialog" aria-modal="true" aria-labelledby="fs-h" style="position: absolute; left: 0; top: 184px; width: 390px; height: 660px; display: flex; flex-direction: column; background: #F7F6F2; box-shadow: 0 -18px 40px -20px rgba(18,24,41,.6)">
+    <div class="selvedge" style="flex: none"></div>
+    <div style="flex: none; height: 60px; padding: 0 4px 0 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #C8CCD4">
+      <h2 id="fs-h" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 23px; line-height: 1.2">Filter and sort</h2>
+      <a href="MCollection.dc.html" aria-label="Close filters" style="width: 44px; height: 44px; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="#1A2238" stroke-width="1.5"></path></svg></a>
+    </div>
+
+    <div style="flex: 1; min-height: 0; overflow-y: auto">
+      <section aria-labelledby="fs-sort" class="fsec" style="padding-bottom: 10px">
+        <h3 id="fs-sort" class="fsh" style="margin-bottom: 4px">Sort by</h3>
+        <div role="radiogroup" aria-labelledby="fs-sort">
+          <sc-for list="{{sorts}}" as="o" hint-placeholder-count="4">
+            <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" class="frow"><span class="fradio" style="border-color: {{o.ring}}"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{o.dot}}"></span></span><span style="flex: 1; font-weight: {{o.weight}}">{{o.label}}</span></button>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-labelledby="fs-size" class="fsec">
+        <div style="margin-top: -11px; display: flex; justify-content: space-between; align-items: center"><h3 id="fs-size" class="fsh" style="margin: 0">Size</h3><a href="#" style="min-height: 44px; display: inline-flex; align-items: center; font-size: 14px">Size guide</a></div>
+        <div role="group" aria-labelledby="fs-size" style="margin-top: 2px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{sizes}}" as="z" hint-placeholder-count="5">
+            <button type="button" aria-pressed="{{z.on}}" onClick="{{z.toggle}}" style="height: 48px; padding: 0; border: {{z.border}}; background: {{z.bg}}; color: {{z.fg}}; font-size: 15px; font-weight: {{z.weight}}">{{z.label}}</button>
+          </sc-for>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: #4A5470">{{sizeNote}}</p>
+      </section>
+
+      <section aria-labelledby="fs-colour" class="fsec">
+        <h3 id="fs-colour" class="fsh">Colour</h3>
+        <div role="group" aria-labelledby="fs-colour" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{colours}}" as="c" hint-placeholder-count="8">
+            <button type="button" aria-pressed="{{c.on}}" aria-disabled="{{c.off}}" onClick="{{c.toggle}}" style="min-height: 48px; padding: 0 12px 0 10px; border: {{c.border}}; background: transparent; display: flex; align-items: center; gap: 10px; text-align: left; color: {{c.fg}}"><span class="pinked" style="width: 24px; height: 28px; flex: none; border: 1px solid rgba(26,34,56,.2); background: {{c.swatch}}; opacity: {{c.fade}}"></span><span style="flex: 1; min-width: 0; font-size: 14px; font-weight: {{c.weight}}">{{c.name}}</span><span class="num" style="font-size: 13px; color: {{c.countFg}}">{{c.count}}</span></button>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-labelledby="fs-fabric" class="fsec" style="padding-bottom: 10px">
+        <h3 id="fs-fabric" class="fsh" style="margin-bottom: 4px">Fabric</h3>
+        <div role="group" aria-labelledby="fs-fabric">
+          <sc-for list="{{fabrics}}" as="f" hint-placeholder-count="7">
+            <button type="button" role="checkbox" aria-checked="{{f.on}}" aria-disabled="{{f.off}}" onClick="{{f.toggle}}" class="frow" style="color: {{f.fg}}"><span class="fbox" style="background: {{f.boxBg}}; border-color: {{f.boxBorder}}"><svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true" style="opacity: {{f.tick}}"><path d="M4.5 10.5 8.5 14.5 15.5 6" stroke="#F7F6F2" stroke-width="2.2" fill="none"></path></svg></span><span style="flex: 1">{{f.name}}</span><span class="num" style="font-size: 13px; color: {{f.countFg}}">{{f.count}}</span></button>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-labelledby="fs-price" class="fsec" style="padding-bottom: 10px">
+        <h3 id="fs-price" class="fsh" style="margin-bottom: 4px">Price</h3>
+        <div role="group" aria-labelledby="fs-price">
+          <sc-for list="{{prices}}" as="r" hint-placeholder-count="3">
+            <button type="button" role="checkbox" aria-checked="{{r.on}}" aria-disabled="{{r.off}}" onClick="{{r.toggle}}" class="frow" style="color: {{r.fg}}"><span class="fbox" style="background: {{r.boxBg}}; border-color: {{r.boxBorder}}"><svg width="12" height="12" viewBox="0 0 20 20" aria-hidden="true" style="opacity: {{r.tick}}"><path d="M4.5 10.5 8.5 14.5 15.5 6" stroke="#F7F6F2" stroke-width="2.2" fill="none"></path></svg></span><span class="price" style="flex: 1">{{r.name}}</span><span class="num" style="font-size: 13px; color: {{r.countFg}}">{{r.count}}</span></button>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-label="Sale" class="fsec" style="padding-top: 6px; padding-bottom: 6px; border-bottom: 0">
+        <button type="button" role="switch" aria-checked="{{saleOn}}" onClick="{{toggleSale}}" style="width: 100%; min-height: 56px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 12px; text-align: left"><span style="flex: 1; font-size: 15px; font-weight: 500">Sale only</span><span style="flex: none; width: 46px; height: 26px; position: relative; border: 1px solid {{trackBorder}}; background: {{trackBg}}"><span style="position: absolute; top: 3px; left: {{knobLeft}}; width: 18px; height: 18px; background: {{knobBg}}"></span></span></button>
+      </section>
+    </div>
+
+    <div style="flex: none; padding: 12px 16px 16px; border-top: 1px solid #C8CCD4; background: #F7F6F2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 10px">
+      <button type="button" onClick="{{clearAll}}" style="height: 50px; border: 1px solid #1A2238; background: transparent; font-size: 15px; font-weight: 500">Clear all</button>
+      <sc-if value="{{hasResults}}" hint-placeholder-val="{{ true }}">
+        <a href="MCollection.dc.html" style="height: 50px; display: flex; align-items: center; justify-content: center; background: #1A2238; color: #F7F6F2; text-decoration: none; font-size: 15px; font-weight: 500">{{showLabel}}</a>
+      </sc-if>
+      <sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}">
+        <button type="button" disabled style="height: 50px; border: 0; background: #77809A; color: #F7F6F2; font-size: 15px; font-weight: 500">No matching items</button>
+      </sc-if>
+      <span class="sr" role="status" aria-live="polite">{{liveText}}</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sort: 'rec', sizes: ['S'], colours: [], fabrics: [], prices: [], sale: false };
+  }
+  renderVals() {
+    const st = this.state;
+    const ink = '#1A2238';
+    const muted = '#4A5470';
+    const dim = '#8D95AA';
+    // The 24 women's coats and jackets (18 of them in stock in S): colours, fabric, price in rupees, sizes in stock, sale.
+    const items = [
+      { c: ['Ink', 'Loden', 'Tobacco'], f: 'Double-faced wool', p: 68500, z: ['XS', 'S', 'M', 'XL'] },
+      { c: ['Loden', 'Sand'], f: 'Waxed cotton', p: 42500, z: ['XS', 'S', 'M', 'L', 'XL'] },
+      { c: ['Brown check'], f: 'Shetland wool', p: 54000, z: ['S', 'M', 'L'] },
+      { c: ['Khaki'], f: 'Cotton gabardine', p: 46000, z: ['XS', 'S', 'M', 'L', 'XL'] },
+      { c: ['Ecru'], f: 'Undyed cotton', p: 44000, z: ['XS', 'S', 'M', 'L'] },
+      { c: ['Stone'], f: 'Cotton twill', p: 47500, z: ['S', 'M', 'L', 'XL'] },
+      { c: ['Ink'], f: 'Double-faced wool', p: 78000, z: ['XS', 'S', 'M', 'L'] },
+      { c: ['Tobacco'], f: 'Double-faced wool', p: 58000, z: ['S', 'M', 'L', 'XL'], sale: true },
+      { c: ['Ecru'], f: 'Double-faced wool', p: 64000, z: ['S', 'M', 'L'] },
+      { c: ['Ink'], f: 'Cotton gabardine', p: 38500, z: ['XS', 'S', 'M', 'L', 'XL'] },
+      { c: ['Sand'], f: 'Cotton gabardine', p: 44500, z: ['XS', 'S', 'M', 'L'] },
+      { c: ['Stone'], f: 'Cotton gabardine', p: 49000, z: ['S', 'M', 'L', 'XL'] },
+      { c: ['Loden'], f: 'Loden wool', p: 56000, z: ['S', 'M', 'L', 'XL'] },
+      { c: ['Loden'], f: 'Loden wool', p: 48500, z: ['XS', 'S', 'M'] },
+      { c: ['Ink'], f: 'Loden wool', p: 49500, z: ['S', 'M', 'L'] },
+      { c: ['Ink'], f: 'Waxed cotton', p: 36000, z: ['XS', 'S', 'M', 'L', 'XL'], sale: true },
+      { c: ['Sand', 'Khaki'], f: 'Waxed cotton', p: 34500, z: ['XS', 'S', 'M', 'L'], sale: true },
+      { c: ['Ink'], f: 'Cotton twill', p: 32000, z: ['S', 'M'] },
+      { c: ['Ink'], f: 'Double-faced wool', p: 72000, z: ['XS', 'M', 'L'] },
+      { c: ['Loden'], f: 'Loden wool', p: 52000, z: ['XS', 'M', 'L'] },
+      { c: ['Sand'], f: 'Waxed cotton', p: 39500, z: ['XS', 'M', 'L'] },
+      { c: ['Ink'], f: 'Cotton gabardine', p: 45000, z: ['XS', 'M', 'XL'] },
+      { c: ['Khaki'], f: 'Cotton twill', p: 41000, z: ['XS', 'L'] },
+      { c: ['Tobacco'], f: 'Double-faced wool', p: 66000, z: ['XL'], sale: true }
+    ];
+    const has = (arr, v) => arr.indexOf(v) !== -1;
+    const band = (p) => (p < 40000 ? 'low' : (p <= 60000 ? 'mid' : 'high'));
+    const match = (it, skip) =>
+      (skip === 'size' || st.sizes.length === 0 || st.sizes.some((z) => has(it.z, z))) &&
+      (skip === 'colour' || st.colours.length === 0 || st.colours.some((c) => has(it.c, c))) &&
+      (skip === 'fabric' || st.fabrics.length === 0 || has(st.fabrics, it.f)) &&
+      (skip === 'price' || st.prices.length === 0 || has(st.prices, band(it.p))) &&
+      (skip === 'sale' || !st.sale || it.sale === true);
+    const flip = (key, v) => {
+      const cur = this.state[key];
+      const next = {};
+      next[key] = has(cur, v) ? cur.filter((x) => x !== v) : cur.concat([v]);
+      this.setState(next);
+    };
+    const count = items.filter((it) => match(it, null)).length;
+
+    const sortDefs = [['rec', 'Recommended'], ['new', 'New in'], ['low', 'Price: low to high'], ['high', 'Price: high to low']];
+    const sorts = sortDefs.map((d) => {
+      const on = st.sort === d[0];
+      return { label: d[1], on: on, ring: on ? ink : '#77809A', dot: on ? ink : 'transparent', weight: on ? '500' : '400', pick: () => this.setState({ sort: d[0] }) };
+    });
+
+    const sizeDefs = [['XS', 'UK 6', 'EU 34'], ['S', 'UK 8', 'EU 36'], ['M', 'UK 10', 'EU 38'], ['L', 'UK 12', 'EU 40'], ['XL', 'UK 14', 'EU 42']];
+    const sizes = sizeDefs.map((d) => {
+      const on = has(st.sizes, d[0]);
+      return { label: d[0], on: on, border: on ? '1px solid #1A2238' : '1px solid #77809A', bg: on ? ink : 'transparent', fg: on ? '#F7F6F2' : ink, weight: on ? '600' : '400', toggle: () => flip('sizes', d[0]) };
+    });
+    const picked = sizeDefs.filter((d) => has(st.sizes, d[0]));
+    const sizeNote = picked.length > 0 && picked.length < 3
+      ? picked.map((d) => d[0] + ' is ' + d[1] + ' and ' + d[2] + '.').join(' ')
+      : 'XS to XL are UK 6 to 14 and EU 34 to 42.';
+
+    const colourDefs = [
+      ['Ink', '#22273A'], ['Loden', '#5B5E45'], ['Sand', '#B9A27E'], ['Khaki', '#8B7F5E'],
+      ['Ecru', '#E4DCC8'], ['Stone', '#C9BFA9'], ['Tobacco', '#7A5A3A'],
+      ['Brown check', 'repeating-linear-gradient(0deg, rgba(40,26,14,.3) 0 2px, transparent 2px 6px), repeating-linear-gradient(90deg, rgba(40,26,14,.3) 0 2px, transparent 2px 6px), #8A735A']
+    ];
+    const colours = colourDefs.map((d) => {
+      const n = items.filter((it) => match(it, 'colour') && has(it.c, d[0])).length;
+      const on = has(st.colours, d[0]);
+      const dis = !on && n === 0;
+      return {
+        name: d[0], count: n, on: on, off: dis, swatch: d[1], fade: dis ? '0.4' : '1',
+        border: on ? '1.5px solid #1A2238' : '1px solid #C8CCD4', fg: dis ? dim : ink, countFg: dis ? dim : muted, weight: on ? '500' : '400',
+        toggle: () => { if (!dis) flip('colours', d[0]); }
+      };
+    });
+
+    const row = (key, val, n, label) => {
+      const on = has(st[key], val);
+      const dis = !on && n === 0;
+      return {
+        name: label, count: n, on: on, off: dis, fg: dis ? dim : ink, countFg: dis ? dim : muted,
+        boxBg: on ? ink : 'transparent', boxBorder: on ? ink : (dis ? '#C8CCD4' : '#77809A'), tick: on ? '1' : '0',
+        toggle: () => { if (!dis) flip(key, val); }
+      };
+    };
+    const fabricDefs = ['Double-faced wool', 'Cotton gabardine', 'Loden wool', 'Waxed cotton', 'Cotton twill', 'Shetland wool', 'Undyed cotton'];
+    const fabrics = fabricDefs.map((f) => row('fabrics', f, items.filter((it) => match(it, 'fabric') && it.f === f).length, f));
+    const priceDefs = [['low', 'Under ₹40,000'], ['mid', '₹40,000 to ₹60,000'], ['high', 'Above ₹60,000']];
+    const prices = priceDefs.map((d) => row('prices', d[0], items.filter((it) => match(it, 'price') && band(it.p) === d[0]).length, d[1]));
+
+    return {
+      sorts: sorts, sizes: sizes, sizeNote: sizeNote, colours: colours, fabrics: fabrics, prices: prices,
+      saleOn: st.sale,
+      trackBg: st.sale ? ink : '#77809A', trackBorder: st.sale ? ink : '#77809A',
+      knobBg: '#F7F6F2', knobLeft: st.sale ? '23px' : '3px',
+      toggleSale: () => this.setState({ sale: !this.state.sale }),
+      showLabel: count === 1 ? 'Show 1 item' : 'Show ' + count + ' items',
+      liveText: count === 0 ? 'No items match these filters' : (count === 1 ? '1 item matches' : count + ' items match'),
+      hasResults: count > 0, noResults: count === 0,
+      clearAll: () => this.setState({ sizes: [], colours: [], fabrics: [], prices: [], sale: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

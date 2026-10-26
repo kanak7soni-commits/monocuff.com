@@ -9,5 +9,6 @@
   - **Other stores:** the same system re-coloured for ceramics, skincare and coffee.
 - [DESIGN.md](DESIGN.md) is the full specification: tokens, rules, components, page blueprints, motion, accessibility, imagery, voice and the re-skin guide.
 - [RESEARCH.md](RESEARCH.md) is the research behind the decisions, with sources.
+- [boards/](boards/README.md) holds the source of every canvas board.
 
 No production code has been written yet; this is the design stage.
