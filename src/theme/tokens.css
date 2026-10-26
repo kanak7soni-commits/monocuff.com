@@ -1,0 +1,134 @@
+/*
+ * Selvedge design tokens. See design/DESIGN.md §4–6.
+ *
+ * Three layers:
+ *   1. Named colours (the dye book). Another store swaps only these.
+ *   2. Roles. Components reference roles, never named colours.
+ *   3. Type, space, layout and motion scales.
+ */
+
+:root {
+  /* 1. Named colours */
+  --c-chambray: #f0f1f3;
+  --c-chambray-deep: #e1e4e8;
+  --c-calico: #f7f6f2;
+  --c-manila: #e7dcc3;
+  --c-rule: #c8ccd4;
+  --c-thread: #77809a;
+  --c-indigo: #1a2238;
+  --c-indigo-deep: #121829;
+  --c-washed-indigo: #4a5470;
+  --c-madder: #a3302a;
+  --c-loden: #3b5a45;
+  --c-chalk-blue: #2f4a8a;
+  --c-weld: #c9a13b;
+  --c-pattern-paper: #f3f1ea;
+  --c-scrim: rgb(18 24 41 / 0.5);
+
+  /* Inverse-only named colours (on indigo deep) */
+  --c-inv-text: #f7f6f2;
+  --c-inv-body: #c9ceda;
+  --c-inv-muted: #a9b0c2;
+  --c-inv-small: #8d95aa;
+  --c-inv-thread: #6b7590;
+  --c-inv-madder: #e8a898;
+  --c-inv-hairline: #3a4257;
+
+  /* 2. Roles */
+  --ground: var(--c-chambray);
+  --surface: var(--c-calico);
+  --surface-sunk: var(--c-chambray-deep);
+  --tag: var(--c-manila);
+  --ink: var(--c-indigo);
+  --ink-muted: var(--c-washed-indigo);
+  --line: var(--c-thread);
+  --hairline: var(--c-rule);
+  --thread: var(--c-madder);
+  --positive: var(--c-loden);
+  --negative: var(--c-madder);
+  --sale: var(--c-madder);
+  --chalk: var(--c-chalk-blue);
+  --inverse: var(--c-indigo-deep);
+  --inverse-text: var(--c-inv-text);
+  --inverse-body: var(--c-inv-body);
+  --inverse-muted: var(--c-inv-muted);
+  --inverse-small: var(--c-inv-small);
+  --inverse-line: var(--c-inv-thread);
+  --inverse-thread: var(--c-inv-madder);
+  --inverse-hairline: var(--c-inv-hairline);
+  --focus: var(--c-indigo);
+  --focus-inverse: var(--c-weld);
+  --scrim: var(--c-scrim);
+
+  /* Textures (files in /public/textures). Swap per store. */
+  --texture-grain: url('/textures/grain.png');
+  --texture-pattern-paper: url('/textures/dot-cross.svg');
+
+  /* 3a. Type. Fluid between a 390 px phone and a 1440 px desktop. */
+  --font-house-stack: var(--font-house), Georgia, 'Times New Roman', serif;
+  --font-shop-stack: var(--font-shop), system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+
+  --fs-display: clamp(52px, 35.66px + 4.19vw, 96px);
+  --fs-h1: clamp(40px, 31.09px + 2.286vw, 64px);
+  --fs-product: clamp(34px, 27.31px + 1.714vw, 52px);
+  --fs-h2: clamp(32px, 27.54px + 1.143vw, 44px);
+  --fs-h3: clamp(23px, 21.14px + 0.476vw, 28px);
+  --fs-card: clamp(17px, 15.51px + 0.381vw, 21px);
+  --fs-card-fabric: clamp(14px, 13.26px + 0.19vw, 16px);
+  --fs-editorial: clamp(19px, 18.26px + 0.19vw, 21px);
+  --fs-body: 15px;
+  --fs-body-long: 16px;
+  --fs-ui: 14px;
+  --fs-small: 13px;
+  --fs-label: 11px;
+
+  --lh-display: 0.95;
+  --lh-heading: 1.05;
+  --lh-body: 1.6;
+  --lh-editorial: 1.6;
+  --tracking-display: -0.025em;
+  --tracking-heading: -0.015em;
+  --tracking-label: 0.09em;
+  --tracking-wordmark: 0.34em;
+
+  /* 3b. Space */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+  --s-10: 120px;
+  --section-gap: clamp(64px, 40px + 6.15vw, 120px);
+
+  /* 3c. Layout */
+  --page-max: 1440px;
+  --gutter: clamp(16px, 4.5vw, 64px);
+  --header-row: 66px;
+  --nav-row: 50px;
+  --target-min: 44px;
+  --control-h: 48px;
+  --primary-h: 52px;
+
+  /* 3d. Shape and depth: corners are square; only drawers, dialogs and menus cast a shadow */
+  --radius: 0;
+  --shadow-overlay: 0 24px 48px -24px rgb(18 24 41 / 0.5);
+  --shadow-drawer: -24px 0 48px -24px rgb(18 24 41 / 0.6);
+
+  /* 3e. Motion: one signature moment (the thread), everything else quiet */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-quick: 120ms;
+  --dur-base: 240ms;
+  --dur-thread: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-quick: 0ms;
+    --dur-base: 0ms;
+    --dur-thread: 0ms;
+  }
+}

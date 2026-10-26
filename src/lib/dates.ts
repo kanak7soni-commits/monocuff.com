@@ -1,0 +1,70 @@
+/** Dates are reasoned about in India Standard Time and written in words ("Thursday 29 October"). */
+
+import { store } from '@/theme/store'
+
+const TZ = store.timeZone
+
+const dayMonth = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'long' })
+const weekdayDayMonth = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TZ,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
+const fullDate = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' })
+const timeOfDay = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true })
+
+/** "Thursday 29 October" (en-GB puts a comma after the weekday; the house style does not). */
+export function formatWeekdayDate(date: Date): string {
+  return weekdayDayMonth.format(date).replace(',', '')
+}
+
+/** "29 October" */
+export function formatDayMonth(date: Date): string {
+  return dayMonth.format(date)
+}
+
+/** "29 October 2026" */
+export function formatFullDate(date: Date): string {
+  return fullDate.format(date)
+}
+
+/** "8:12 am", "1 pm" */
+export function formatTime(date: Date): string {
+  const parts = timeOfDay.formatToParts(date)
+  const hour = parts.find((p) => p.type === 'hour')?.value ?? ''
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00'
+  const period = (parts.find((p) => p.type === 'dayPeriod')?.value ?? '').toLowerCase().replace(/\./g, '')
+  return minute === '00' ? `${hour} ${period}` : `${hour}:${minute} ${period}`
+}
+
+/** The calendar date in IST as y, m, d numbers, and the IST hour. */
+export function istParts(date: Date): { year: number; month: number; day: number; hour: number; weekday: number } {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    hour12: false,
+    weekday: 'short',
+  }).formatToParts(date)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  return {
+    year: Number(get('year')),
+    month: Number(get('month')),
+    day: Number(get('day')),
+    hour: Number(get('hour')) % 24,
+    weekday: weekdays.indexOf(get('weekday')),
+  }
+}
+
+/** Noon IST on the given IST calendar day, a safe anchor for adding whole days. */
+export function istNoon(year: number, month: number, day: number): Date {
+  return new Date(Date.UTC(year, month - 1, day, 6, 30))
+}
+
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * 86_400_000)
+}

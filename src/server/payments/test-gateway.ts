@@ -1,0 +1,39 @@
+import 'server-only'
+
+import { randomBytes } from 'node:crypto'
+import { store } from '@/theme/store'
+import type { PaymentProvider, StartPaymentInput } from './types'
+
+/**
+ * The built-in test gateway. It behaves like an Indian payment provider (UPI collect and QR,
+ * a hosted page for card, EMI and net banking) but no money moves. Approval and failure are
+ * triggered from clearly labelled test controls. Swap for a real provider by implementing
+ * PaymentProvider and setting PAYMENT_PROVIDER.
+ */
+
+const UPI_MINUTES = 5
+
+export const testGateway: PaymentProvider = {
+  id: 'test',
+  async start(input: StartPaymentInput) {
+    const providerRef = `pay_test_${randomBytes(9).toString('base64url')}`
+    const expiresAt = new Date(Date.now() + UPI_MINUTES * 60_000).toISOString()
+    const { choice } = input
+    if (choice.method === 'upi' && choice.flow === 'collect') {
+      return { providerRef, next: { kind: 'approve_in_upi_app', upiId: choice.upiId, expiresAt } }
+    }
+    if (choice.method === 'upi' && choice.flow === 'qr') {
+      const params = new URLSearchParams({
+        pa: 'tenteratelier@icici',
+        pn: store.legalName,
+        am: (input.amount / 100).toFixed(2),
+        cu: 'INR',
+        tn: `Order ${input.orderNumber}`,
+        tr: providerRef,
+      })
+      return { providerRef, next: { kind: 'scan_qr', qrPayload: `upi://pay?${params.toString()}`, expiresAt } }
+    }
+    if (choice.method === 'cod') return { providerRef, next: { kind: 'complete' } }
+    return { providerRef, next: { kind: 'redirect', url: `/pay/test/${input.paymentId}` } }
+  },
+}

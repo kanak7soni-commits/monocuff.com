@@ -1,0 +1,213 @@
+import 'server-only'
+
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { totals, type Totals } from '@/lib/pricing'
+import type { Paise } from '@/lib/money'
+import { sizeLabel } from '@/lib/sizes'
+import { db } from './db/client'
+import { cartLines, carts, productColours, productImages, products, variants } from './db/schema'
+import { getViewer, requireViewer, type Viewer } from './session'
+import { addToWishlist } from './wishlist'
+
+export const MAX_PER_LINE = 5
+
+export interface CartLineView {
+  id: number
+  variantId: number
+  productId: number
+  productSlug: string
+  href: string
+  name: string
+  fabricLine: string
+  colourName: string
+  size: string
+  sizeLabel: string
+  quantity: number
+  /** The most this line can hold: stock, capped at five. */
+  maxQuantity: number
+  stock: number
+  unitPrice: Paise
+  lineTotal: Paise
+  image: { src: string; width: number; height: number; alt: string }
+}
+
+export interface CartView {
+  id: string | null
+  lines: CartLineView[]
+  giftWrap: boolean
+  giftNote: string | null
+  totals: Totals
+}
+
+const EMPTY: CartView = { id: null, lines: [], giftWrap: false, giftNote: null, totals: totals([]) }
+
+async function findCart(viewer: Viewer) {
+  const where = viewer.userId ? eq(carts.userId, viewer.userId) : eq(carts.sessionId, viewer.sessionId)
+  const [cart] = await db.select().from(carts).where(where).limit(1)
+  return cart ?? null
+}
+
+async function findOrCreateCart(viewer: Viewer) {
+  const existing = await findCart(viewer)
+  if (existing) return existing
+  const [created] = await db
+    .insert(carts)
+    .values(viewer.userId ? { userId: viewer.userId } : { sessionId: viewer.sessionId })
+    .returning()
+  if (!created) throw new Error('Could not create a bag')
+  return created
+}
+
+/** The viewer's bag with live stock and totals. Request-time: use inside Suspense or actions. */
+export async function getCart(): Promise<CartView> {
+  const viewer = await getViewer()
+  if (!viewer) return EMPTY
+  const cart = await findCart(viewer)
+  if (!cart) return EMPTY
+  return loadCart(cart)
+}
+
+export async function getBagCount(): Promise<number> {
+  const cart = await getCart()
+  return cart.totals.itemCount
+}
+
+async function loadCart(cart: typeof carts.$inferSelect): Promise<CartView> {
+  const rows = await db
+    .select({ line: cartLines, variant: variants, product: products, colour: productColours })
+    .from(cartLines)
+    .innerJoin(variants, eq(variants.id, cartLines.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
+    .innerJoin(productColours, eq(productColours.id, variants.colourId))
+    .where(eq(cartLines.cartId, cart.id))
+    .orderBy(asc(cartLines.addedAt))
+  const productIds = [...new Set(rows.map((r) => r.product.id))]
+  const images = productIds.length
+    ? await db
+        .select()
+        .from(productImages)
+        .where(and(inArray(productImages.productId, productIds), eq(productImages.role, 'main')))
+    : []
+  const lines = rows.map(({ line, variant, product, colour }): CartLineView => {
+    const img = images.find((i) => i.productId === product.id)
+    return {
+      id: line.id,
+      variantId: variant.id,
+      productId: product.id,
+      productSlug: product.slug,
+      href: `/products/${product.slug}`,
+      name: product.name,
+      fabricLine: product.fabricLine,
+      colourName: colour.name,
+      size: variant.size,
+      sizeLabel: sizeLabel(product.sizeSystem, variant.size),
+      quantity: line.quantity,
+      maxQuantity: Math.min(MAX_PER_LINE, Math.max(variant.stock, line.quantity)),
+      stock: variant.stock,
+      unitPrice: product.price,
+      lineTotal: product.price * line.quantity,
+      image: img
+        ? { src: img.src, width: img.width, height: img.height, alt: img.alt }
+        : { src: '/images/products/placeholders/shirt.svg', width: 200, height: 300, alt: product.name },
+    }
+  })
+  const pricedInput = rows.map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
+  return { id: cart.id, lines, giftWrap: cart.giftWrap, giftNote: cart.giftNote, totals: totals(pricedInput) }
+}
+
+export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
+
+export async function addToBag(variantId: number, quantity = 1): Promise<BagResult> {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PER_LINE) {
+    return { ok: false, message: 'Please choose a quantity between 1 and 5.' }
+  }
+  const [variant] = await db
+    .select({ stock: variants.stock, size: variants.size, name: products.name })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(and(eq(variants.id, variantId), eq(products.status, 'active')))
+    .limit(1)
+  if (!variant) return { ok: false, message: 'This item is no longer available.' }
+  if (variant.stock < 1) return { ok: false, message: `Size ${variant.size} is sold out.` }
+
+  const viewer = await requireViewer()
+  const cart = await findOrCreateCart(viewer)
+  const [existing] = await db
+    .select()
+    .from(cartLines)
+    .where(and(eq(cartLines.cartId, cart.id), eq(cartLines.variantId, variantId)))
+    .limit(1)
+  const wanted = (existing?.quantity ?? 0) + quantity
+  const allowed = Math.min(MAX_PER_LINE, variant.stock)
+  if (wanted > allowed) {
+    return {
+      ok: false,
+      message:
+        allowed === MAX_PER_LINE
+          ? 'You can add up to 5 of each item. For larger orders, please contact client services.'
+          : `Only ${variant.stock} left in ${variant.size}, and your bag already holds ${existing?.quantity ?? 0}.`,
+    }
+  }
+  if (existing) {
+    await db.update(cartLines).set({ quantity: wanted }).where(eq(cartLines.id, existing.id))
+  } else {
+    await db.insert(cartLines).values({ cartId: cart.id, variantId, quantity })
+  }
+  return { ok: true, cart: await loadCart(cart) }
+}
+
+async function ownedLine(lineId: number) {
+  const viewer = await getViewer()
+  if (!viewer) return null
+  const cart = await findCart(viewer)
+  if (!cart) return null
+  const [line] = await db
+    .select({ line: cartLines, stock: variants.stock })
+    .from(cartLines)
+    .innerJoin(variants, eq(variants.id, cartLines.variantId))
+    .where(and(eq(cartLines.id, lineId), eq(cartLines.cartId, cart.id)))
+    .limit(1)
+  return line ? { cart, ...line } : null
+}
+
+export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {
+  const owned = await ownedLine(lineId)
+  if (!owned) return { ok: false, message: 'That item is no longer in your bag.' }
+  if (!Number.isInteger(quantity) || quantity < 0) return { ok: false, message: 'Please choose a valid quantity.' }
+  if (quantity === 0) {
+    await db.delete(cartLines).where(eq(cartLines.id, lineId))
+  } else {
+    const allowed = Math.min(MAX_PER_LINE, owned.stock)
+    if (quantity > allowed) {
+      return { ok: false, message: owned.stock < MAX_PER_LINE ? `Only ${owned.stock} left in this size.` : 'You can add up to 5 of each item.' }
+    }
+    await db.update(cartLines).set({ quantity }).where(eq(cartLines.id, lineId))
+  }
+  return { ok: true, cart: await loadCart(owned.cart) }
+}
+
+export async function removeLine(lineId: number): Promise<BagResult> {
+  return setLineQuantity(lineId, 0)
+}
+
+export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
+  const owned = await ownedLine(lineId)
+  if (!owned) return { ok: false, message: 'That item is no longer in your bag.' }
+  const [variant] = await db.select().from(variants).where(eq(variants.id, owned.line.variantId)).limit(1)
+  if (variant) await addToWishlist(variant.productId, { colourId: variant.colourId, size: variant.size })
+  await db.delete(cartLines).where(eq(cartLines.id, lineId))
+  return { ok: true, cart: await loadCart(owned.cart) }
+}
+
+export async function setGiftOptions(giftWrap: boolean, giftNote: string | null): Promise<BagResult> {
+  const viewer = await requireViewer()
+  const cart = await findOrCreateCart(viewer)
+  const note = giftNote?.trim().slice(0, 200) || null
+  await db.update(carts).set({ giftWrap, giftNote: giftWrap ? note : null }).where(eq(carts.id, cart.id))
+  return { ok: true, cart: await loadCart({ ...cart, giftWrap, giftNote: giftWrap ? note : null }) }
+}
+
+export async function emptyCart(cartId: string): Promise<void> {
+  await db.delete(cartLines).where(eq(cartLines.cartId, cartId))
+  await db.update(carts).set({ giftWrap: false, giftNote: null }).where(eq(carts.id, cartId))
+}

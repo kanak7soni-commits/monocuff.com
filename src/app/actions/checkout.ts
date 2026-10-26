@@ -1,0 +1,46 @@
+'use server'
+
+import { refresh } from 'next/cache'
+import { formatWeekdayDate } from '@/lib/dates'
+import { deliveryOptions } from '@/lib/delivery'
+import { placeOrder, retryPayment, type PlaceOrderResult } from '@/server/orders'
+import { lookupPinCode } from '@/server/pincode'
+
+export interface PinCheckResult {
+  ok: boolean
+  pin: string
+  city?: string
+  stateCode?: string
+  stateName?: string
+  /** "Thursday 29 October" */
+  standardArrives?: string
+  /** Present when next-day express delivery is offered at this PIN code. */
+  express?: { arrives: string; fee: number }
+  message?: string
+}
+
+/** PIN code lookup for the address form and the product page delivery check. */
+export async function checkPinAction(pin: string): Promise<PinCheckResult> {
+  const info = lookupPinCode(pin)
+  if (!info) return { ok: false, pin, message: 'We could not find that PIN code. Please check it.' }
+  const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date())
+  return {
+    ok: true,
+    pin: info.pin,
+    city: info.city,
+    stateCode: info.state.code,
+    stateName: info.state.name,
+    standardArrives: standard ? formatWeekdayDate(standard.arrives) : undefined,
+    express: express ? { arrives: formatWeekdayDate(express.arrives), fee: express.fee } : undefined,
+  }
+}
+
+export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult> {
+  const result = await placeOrder(input)
+  if (result.ok) refresh()
+  return result
+}
+
+export async function retryPaymentAction(orderNumber: string, payment: unknown): Promise<PlaceOrderResult> {
+  return retryPayment(orderNumber, payment)
+}

@@ -1,0 +1,517 @@
+import 'server-only'
+
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
+import { revalidateTag } from 'next/cache'
+import { z } from 'zod'
+import { deliveryOptions, isExpressEligible } from '@/lib/delivery'
+import { formatWeekdayDate } from '@/lib/dates'
+import { inclusiveBreakdown } from '@/lib/gst'
+import { totals } from '@/lib/pricing'
+import { sizeLabel } from '@/lib/sizes'
+import { stateByCode } from '@/lib/states'
+import { store } from '@/theme/store'
+import { formatMobile, normaliseMobile } from './auth'
+import { emptyCart, getCart } from './cart'
+import { db, type Tx } from './db/client'
+import {
+  addresses,
+  carts,
+  newsletterSubscribers,
+  orderLines,
+  orders,
+  payments,
+  products,
+  returns,
+  shipments,
+  users,
+  variants,
+  type AddressSnapshot,
+  type PaymentEvent,
+} from './db/schema'
+import { isTestPayments } from './env'
+import { sendOrderConfirmation } from './messages'
+import { lookupPinCode } from './pincode'
+import { getViewer, requireViewer } from './session'
+import { testGateway } from './payments/test-gateway'
+import { EMI_BANKS, NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
+
+const PAYMENT_WINDOW_MINUTES = 15
+
+/** Raised inside the order transaction when stock ran out; rolls the transaction back. */
+class StockShortage extends Error {}
+
+export function paymentProvider(): PaymentProvider {
+  return testGateway
+}
+
+/* ───────────────────────── Checkout input ───────────────────────── */
+
+const addressSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter the full name for delivery.').max(80),
+  pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit PIN code, for example 400050.'),
+  line1: z.string().trim().min(3, 'Enter the flat, house number and building.').max(120),
+  line2: z.string().trim().min(3, 'Enter the street, area or locality.').max(120),
+  landmark: z.string().trim().max(120).optional().nullable(),
+  city: z.string().trim().min(2, 'Enter the city.').max(60),
+  stateCode: z.string().refine((c) => !!stateByCode(c), 'Choose a state.'),
+})
+
+const paymentSchema = z.discriminatedUnion('method', [
+  z.object({
+    method: z.literal('upi'),
+    flow: z.enum(['collect', 'qr']),
+    upiId: z.string().trim().optional(),
+  }),
+  z.object({ method: z.literal('card') }),
+  z.object({ method: z.literal('netbanking'), bank: z.enum(NETBANKING_BANKS) }),
+  z.object({ method: z.literal('emi'), bank: z.enum(EMI_BANKS), months: z.coerce.number().int() }),
+  z.object({ method: z.literal('cod') }),
+])
+
+export const checkoutSchema = z.object({
+  mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
+  email: z.string().trim().toLowerCase().email('Enter an email address, for example name@example.in.'),
+  whatsappUpdates: z.boolean(),
+  newsletter: z.boolean(),
+  address: addressSchema,
+  billingSame: z.boolean(),
+  billingAddress: addressSchema.optional().nullable(),
+  gstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'Enter a 15-character GSTIN, for example 27ABCDE1234F1Z5.')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  deliveryMethod: z.enum(['standard', 'express']),
+  giftNote: z.string().trim().max(200).optional().nullable(),
+  payment: paymentSchema,
+})
+
+export type CheckoutInput = z.infer<typeof checkoutSchema>
+
+export type PlaceOrderResult =
+  | { ok: true; orderNumber: string; paymentId: string | null; next: NextStep }
+  | { ok: false; message: string; fieldErrors?: Record<string, string> }
+
+function snapshot(a: z.infer<typeof addressSchema>, mobile: string): AddressSnapshot {
+  return {
+    fullName: a.fullName,
+    mobile,
+    pin: a.pin,
+    line1: a.line1,
+    line2: a.line2,
+    landmark: a.landmark || null,
+    city: a.city,
+    stateCode: a.stateCode,
+    stateName: stateByCode(a.stateCode)!.name,
+  }
+}
+
+async function nextOrderNumber(tx: Tx): Promise<string> {
+  const [row] = (await tx.execute(sql`select nextval('order_number_seq')::int as n`)) as unknown as [{ n: number }]
+  return `TN-${String(row.n).padStart(4, '0')}`
+}
+
+/* ───────────────────────── Place an order ───────────────────────── */
+
+export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceOrderResult> {
+  const parsed = checkoutSchema.safeParse(raw)
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {}
+    for (const issue of parsed.error.issues) fieldErrors[issue.path.join('.')] ??= issue.message
+    return { ok: false, message: 'Please check the highlighted details.', fieldErrors }
+  }
+  const input = parsed.data
+  const mobile = normaliseMobile(input.mobile)!
+
+  const pinInfo = lookupPinCode(input.address.pin)
+  if (!pinInfo) {
+    return { ok: false, message: 'We could not find that PIN code.', fieldErrors: { 'address.pin': 'We could not find that PIN code. Please check it.' } }
+  }
+  if (pinInfo.state.code !== input.address.stateCode) {
+    return {
+      ok: false,
+      message: 'The PIN code and state do not match.',
+      fieldErrors: { 'address.stateCode': `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` },
+    }
+  }
+  if (input.deliveryMethod === 'express' && !isExpressEligible(pinInfo.pin)) {
+    return { ok: false, message: 'Express delivery is not available at this PIN code.', fieldErrors: { deliveryMethod: 'Express delivery is available in Mumbai, Delhi NCR and Bengaluru.' } }
+  }
+
+  const viewer = await requireViewer()
+  const cart = await getCart()
+  if (!cart.id || cart.lines.length === 0) return { ok: false, message: 'Your bag is empty.' }
+
+  const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now)
+  const chosen = options.find((o) => o.method === input.deliveryMethod) ?? options[0]!
+  const productRows = await db
+    .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn, sizeSystem: products.sizeSystem })
+    .from(products)
+    .where(inArray(products.id, cart.lines.map((l) => l.productId)))
+  const productById = new Map(productRows.map((p) => [p.id, p]))
+  const pricedInput = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: productById.get(l.productId)!.gstRule }))
+  const t = totals(pricedInput, { deliveryFee: chosen.fee, placeOfSupplyStateCode: pinInfo.state.code })
+
+  const choice = input.payment
+  if (choice.method === 'upi' && !t.upiAvailable) {
+    return { ok: false, message: 'UPI is available on orders up to ₹1,00,000. Please choose another way to pay.', fieldErrors: { payment: 'UPI is available on orders up to ₹1,00,000.' } }
+  }
+  if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) {
+    return { ok: false, message: 'Enter your UPI ID.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
+  }
+  if (choice.method === 'cod' && !t.codAvailable) {
+    return { ok: false, message: 'Cash on delivery is not available on orders above ₹50,000.', fieldErrors: { payment: 'Not available on orders above ₹50,000.' } }
+  }
+  const emiMonths: number[] = [...store.policies.emiNoCostMonths, ...store.policies.emiInterestMonths]
+  if (choice.method === 'emi' && (t.emiFrom === null || !emiMonths.includes(choice.months))) {
+    return { ok: false, message: 'Choose an EMI plan.', fieldErrors: { payment: 'EMI is available on orders above ₹15,000.' } }
+  }
+
+  const shipping = snapshot(input.address, mobile)
+  const billing = input.billingSame || !input.billingAddress ? null : snapshot(input.billingAddress, mobile)
+  const paymentChoice: PaymentChoice =
+    choice.method === 'upi'
+      ? choice.flow === 'collect'
+        ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() }
+        : { method: 'upi', flow: 'qr' }
+      : choice
+
+  // Reserve stock and write the order in one transaction.
+  const result = await db
+    .transaction(async (tx) => {
+    for (const line of cart.lines) {
+      const [ok] = await tx
+        .update(variants)
+        .set({ stock: sql`${variants.stock} - ${line.quantity}` })
+        .where(and(eq(variants.id, line.variantId), sql`${variants.stock} >= ${line.quantity}`))
+        .returning({ id: variants.id })
+      if (!ok) {
+        const [left] = await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, line.variantId))
+        const stock = left?.stock ?? 0
+        const size = line.sizeLabel.replace('Size ', 'size ')
+        throw new StockShortage(
+          stock === 0
+            ? `${line.name} in ${size} has just sold out. Please remove it from your bag.`
+            : `Only ${stock} of ${line.name} in ${size} ${stock === 1 ? 'is' : 'are'} left. Please change the quantity in your bag.`,
+        )
+      }
+    }
+    const number = await nextOrderNumber(tx)
+    const isCod = choice.method === 'cod'
+    const [order] = await tx
+      .insert(orders)
+      .values({
+        number,
+        userId: viewer.userId,
+        sessionId: viewer.sessionId,
+        email: input.email,
+        mobile,
+        status: isCod ? 'confirmed' : 'pending_payment',
+        paymentStatus: isCod ? 'cash_on_delivery' : 'pending',
+        paymentMethod: choice.method,
+        deliveryMethod: chosen.method,
+        deliveryFee: chosen.fee,
+        subtotal: t.subtotal,
+        taxTotal: t.tax,
+        cgst: t.split!.cgst,
+        sgst: t.split!.sgst,
+        igst: t.split!.igst,
+        total: t.total,
+        placeOfSupply: pinInfo.state.code,
+        shippingAddress: shipping,
+        billingAddress: billing,
+        gstin: input.gstin || null,
+        giftWrap: cart.giftWrap,
+        giftNote: cart.giftWrap ? (input.giftNote ?? cart.giftNote ?? null) : null,
+        whatsappUpdates: input.whatsappUpdates,
+        estimatedDelivery: chosen.arrives.toISOString().slice(0, 10),
+        paymentDueBy: isCod ? null : new Date(now.getTime() + PAYMENT_WINDOW_MINUTES * 60_000),
+        placedAt: isCod ? now : null,
+      })
+      .returning()
+    if (!order) throw new Error('Order insert failed')
+    await tx.insert(orderLines).values(
+      cart.lines.map((l) => {
+        const p = productById.get(l.productId)!
+        const b = inclusiveBreakdown(p.gstRule, l.unitPrice, l.quantity)
+        return {
+          orderId: order.id,
+          variantId: l.variantId,
+          productId: l.productId,
+          productSlug: l.productSlug,
+          name: l.name,
+          fabricLine: l.fabricLine,
+          colourName: l.colourName,
+          size: l.size,
+          sizeLabel: sizeLabel(p.sizeSystem, l.size),
+          imageSrc: l.image.src,
+          imageAlt: l.image.alt,
+          unitPrice: l.unitPrice,
+          quantity: l.quantity,
+          gstRate: b.ratePercent,
+          taxable: b.taxable,
+          tax: b.tax,
+          hsn: p.hsn,
+        }
+      }),
+    )
+    const [payment] = await tx
+      .insert(payments)
+      .values({
+        orderId: order.id,
+        provider: paymentProvider().id,
+        method: choice.method,
+        amount: t.total,
+        status: 'created',
+        upiId: paymentChoice.method === 'upi' && paymentChoice.flow === 'collect' ? paymentChoice.upiId : null,
+        emiMonths: choice.method === 'emi' ? choice.months : null,
+        emiBank: choice.method === 'emi' ? choice.bank : null,
+        events: [{ at: now.toISOString(), type: 'created' }],
+      })
+      .returning()
+
+    // Keep the customer's details for next time.
+    if (viewer.userId) {
+      const [user] = await tx.select().from(users).where(eq(users.id, viewer.userId))
+      if (user) {
+        await tx
+          .update(users)
+          .set({
+            name: user.name ?? input.address.fullName,
+            email: user.email ?? input.email,
+            mobile: user.mobile ?? mobile,
+            marketingWhatsappConsentAt: input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : user.marketingWhatsappConsentAt,
+          })
+          .where(eq(users.id, user.id))
+        const existing = await tx.select().from(addresses).where(eq(addresses.userId, user.id))
+        const same = existing.some((a) => a.pin === shipping.pin && a.line1 === shipping.line1)
+        if (!same) {
+          await tx.insert(addresses).values({ userId: user.id, ...input.address, landmark: input.address.landmark || null, mobile, isDefault: existing.length === 0 })
+        }
+      }
+    }
+    if (input.newsletter) {
+      await tx.insert(newsletterSubscribers).values({ email: input.email, source: 'checkout' }).onConflictDoNothing()
+    }
+    return { ok: true as const, order, payment: payment! }
+  })
+    .catch((error: unknown) => {
+      if (error instanceof StockShortage) return { ok: false as const, message: error.message }
+      throw error
+    })
+  if (!result.ok) return result
+
+  revalidateTag('stock', 'max')
+
+  if (choice.method === 'cod') {
+    await emptyCart(cart.id)
+    await sendOrderConfirmation({
+      email: input.email,
+      mobile,
+      whatsapp: input.whatsappUpdates,
+      name: input.address.fullName,
+      orderNumber: result.order.number,
+      total: t.total,
+      arrives: formatWeekdayDate(chosen.arrives),
+    })
+    return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
+  }
+
+  const started = await paymentProvider().start({
+    paymentId: result.payment.id,
+    orderNumber: result.order.number,
+    amount: t.total,
+    choice: paymentChoice,
+    customer: { name: input.address.fullName, email: input.email, mobile },
+  })
+  await db
+    .update(payments)
+    .set({
+      providerRef: started.providerRef,
+      status: 'pending',
+      expiresAt: 'expiresAt' in started.next ? new Date(started.next.expiresAt) : result.order.paymentDueBy,
+      events: sql`${payments.events} || ${JSON.stringify([{ at: new Date().toISOString(), type: 'started', detail: started.next.kind }])}::jsonb`,
+    })
+    .where(eq(payments.id, result.payment.id))
+  return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: started.next }
+}
+
+/* ───────────────────────── Payment outcomes ───────────────────────── */
+
+export type PaymentOutcome = { kind: 'captured'; detail?: string; cardLast4?: string } | { kind: 'failed'; reason: string } | { kind: 'cancelled' }
+
+/** Applies a provider's verdict. Idempotent: a payment already final is left alone. */
+export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOutcome): Promise<void> {
+  const confirmed = await db.transaction(async (tx) => {
+    const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for('update')
+    if (!payment || !['created', 'pending'].includes(payment.status)) return null
+    const [order] = await tx.select().from(orders).where(eq(orders.id, payment.orderId)).for('update')
+    if (!order || order.status !== 'pending_payment') return null
+    const event: PaymentEvent = {
+      at: new Date().toISOString(),
+      type: outcome.kind,
+      detail: outcome.kind === 'failed' ? outcome.reason : outcome.kind === 'captured' ? outcome.detail : undefined,
+    }
+    const events = sql`${payments.events} || ${JSON.stringify([event])}::jsonb`
+    if (outcome.kind === 'captured') {
+      await tx.update(payments).set({ status: 'captured', cardLast4: outcome.cardLast4 ?? payment.cardLast4, events }).where(eq(payments.id, payment.id))
+      await tx
+        .update(orders)
+        .set({ status: 'confirmed', paymentStatus: 'paid', paymentMethod: payment.method, placedAt: new Date(), paymentDueBy: null })
+        .where(eq(orders.id, order.id))
+      return order
+    }
+    await tx
+      .update(payments)
+      .set({ status: outcome.kind === 'failed' ? 'failed' : 'cancelled', failureReason: outcome.kind === 'failed' ? outcome.reason : 'Cancelled', events })
+      .where(eq(payments.id, payment.id))
+    await tx.update(orders).set({ paymentStatus: 'failed' }).where(eq(orders.id, order.id))
+    return null
+  })
+  if (!confirmed) return
+
+  // Empty the bag that placed the order and confirm by email and SMS or WhatsApp.
+  const cartRow = confirmed.userId
+    ? await db.select().from(carts).where(eq(carts.userId, confirmed.userId)).limit(1)
+    : confirmed.sessionId
+      ? await db.select().from(carts).where(eq(carts.sessionId, confirmed.sessionId)).limit(1)
+      : []
+  if (cartRow[0]) await emptyCart(cartRow[0].id)
+  await sendOrderConfirmation({
+    email: confirmed.email,
+    mobile: confirmed.mobile,
+    whatsapp: confirmed.whatsappUpdates,
+    name: confirmed.shippingAddress.fullName,
+    orderNumber: confirmed.number,
+    total: confirmed.total,
+    arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
+  })
+}
+
+/** Starts a fresh payment attempt for an order whose last attempt failed. */
+export async function retryPayment(orderNumber: string, raw: unknown): Promise<PlaceOrderResult> {
+  const parsed = paymentSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, message: 'Choose how you would like to pay.' }
+  const order = await getOrderForViewer(orderNumber)
+  if (!order || order.status !== 'pending_payment') return { ok: false, message: 'This order can no longer be paid for. Please check your bag.' }
+  if (order.paymentDueBy && order.paymentDueBy < new Date()) {
+    await expireStaleOrders()
+    return { ok: false, message: 'The time to pay for this order has run out, so we have released the items. Please check out again.' }
+  }
+  const choice = parsed.data
+  if (choice.method === 'cod') return { ok: false, message: 'Cash on delivery cannot be chosen after the order is placed.' }
+  if (choice.method === 'upi' && order.total > store.policies.upiMaxPerTransaction) return { ok: false, message: 'UPI is available on orders up to ₹1,00,000.' }
+  if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
+  const paymentChoice: PaymentChoice =
+    choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
+  const [payment] = await db
+    .insert(payments)
+    .values({
+      orderId: order.id,
+      provider: paymentProvider().id,
+      method: choice.method,
+      amount: order.total,
+      upiId: paymentChoice.method === 'upi' && paymentChoice.flow === 'collect' ? paymentChoice.upiId : null,
+      emiMonths: choice.method === 'emi' ? choice.months : null,
+      emiBank: choice.method === 'emi' ? choice.bank : null,
+      events: [{ at: new Date().toISOString(), type: 'created' }],
+    })
+    .returning()
+  await db.update(orders).set({ paymentStatus: 'pending', paymentMethod: choice.method }).where(eq(orders.id, order.id))
+  const started = await paymentProvider().start({
+    paymentId: payment!.id,
+    orderNumber: order.number,
+    amount: order.total,
+    choice: paymentChoice,
+    customer: { name: order.shippingAddress.fullName, email: order.email, mobile: order.mobile },
+  })
+  await db
+    .update(payments)
+    .set({ providerRef: started.providerRef, status: 'pending', expiresAt: 'expiresAt' in started.next ? new Date(started.next.expiresAt) : order.paymentDueBy })
+    .where(eq(payments.id, payment!.id))
+  return { ok: true, orderNumber: order.number, paymentId: payment!.id, next: started.next }
+}
+
+/** Cancels unpaid orders whose payment window has closed and puts their stock back. */
+export async function expireStaleOrders(): Promise<number> {
+  const stale = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.status, 'pending_payment'), lt(orders.paymentDueBy, sql`now()`)))
+  for (const { id } of stale) {
+    await db.transaction(async (tx) => {
+      const [order] = await tx.select().from(orders).where(eq(orders.id, id)).for('update')
+      if (!order || order.status !== 'pending_payment') return
+      const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, id))
+      for (const l of lines) {
+        if (l.variantId) await tx.update(variants).set({ stock: sql`${variants.stock} + ${l.quantity}` }).where(eq(variants.id, l.variantId))
+      }
+      await tx.update(orders).set({ status: 'cancelled', paymentStatus: 'failed', paymentDueBy: null }).where(eq(orders.id, id))
+      await tx
+        .update(payments)
+        .set({ status: 'expired' })
+        .where(and(eq(payments.orderId, id), inArray(payments.status, ['created', 'pending'])))
+    })
+  }
+  if (stale.length) revalidateTag('stock', 'max')
+  return stale.length
+}
+
+/* ───────────────────────── Reading orders ───────────────────────── */
+
+export type OrderView = NonNullable<Awaited<ReturnType<typeof getOrderForViewer>>>
+
+/** The order if the viewer placed it (signed in, or in this browser session). Request-time. */
+export async function getOrderForViewer(number: string) {
+  const viewer = await getViewer()
+  if (!viewer) return null
+  const owner = viewer.userId
+    ? or(eq(orders.userId, viewer.userId), eq(orders.sessionId, viewer.sessionId))
+    : eq(orders.sessionId, viewer.sessionId)
+  const [order] = await db.select().from(orders).where(and(eq(orders.number, number), owner)).limit(1)
+  if (!order) return null
+  const [lines, paymentRows, shipmentRows, returnRows] = await Promise.all([
+    db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id)),
+    db.select().from(payments).where(eq(payments.orderId, order.id)).orderBy(desc(payments.createdAt)),
+    db.select().from(shipments).where(eq(shipments.orderId, order.id)),
+    db.select().from(returns).where(eq(returns.orderId, order.id)),
+  ])
+  return { ...order, lines, payments: paymentRows, shipment: shipmentRows[0] ?? null, returns: returnRows }
+}
+
+export async function getPaymentForViewer(paymentId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(paymentId)) return null
+  const [payment] = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1)
+  if (!payment) return null
+  const [order] = await db.select({ number: orders.number }).from(orders).where(eq(orders.id, payment.orderId))
+  if (!order) return null
+  const viewable = await getOrderForViewer(order.number)
+  if (!viewable) return null
+  return { payment, order: viewable }
+}
+
+export async function listOrdersForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.userId, userId), sql`${orders.status} <> 'pending_payment'`))
+    .orderBy(desc(orders.createdAt))
+  if (!rows.length) return []
+  const ids = rows.map((o) => o.id)
+  const [lines, shipmentRows, returnRows] = await Promise.all([
+    db.select().from(orderLines).where(inArray(orderLines.orderId, ids)).orderBy(asc(orderLines.id)),
+    db.select().from(shipments).where(inArray(shipments.orderId, ids)),
+    db.select().from(returns).where(inArray(returns.orderId, ids)),
+  ])
+  return rows.map((o) => ({
+    ...o,
+    lines: lines.filter((l) => l.orderId === o.id),
+    shipment: shipmentRows.find((s) => s.orderId === o.id) ?? null,
+    returns: returnRows.filter((r) => r.orderId === o.id),
+  }))
+}
+
+export { formatMobile, isTestPayments }

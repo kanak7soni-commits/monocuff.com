@@ -1,0 +1,349 @@
+import 'server-only'
+
+import { and, asc, desc, eq, gt, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
+import { cacheLife, cacheTag } from 'next/cache'
+import type { Paise } from '@/lib/money'
+import type { SizeSystem } from '@/lib/sizes'
+import type { GstRule } from '@/lib/gst'
+import type { Side } from '@/theme/store'
+import { db } from './db/client'
+import {
+  categories,
+  fabrics,
+  productColours,
+  productImages,
+  products,
+  variants,
+  type ProductDetails,
+} from './db/schema'
+
+/**
+ * Catalogue reads. Product content is cached (tag "catalog") and becomes part of the static
+ * shell; stock is read at request time (getStock) or with a short life (card stock flags,
+ * tag "stock") so availability is never stale by more than a minute.
+ */
+
+export interface ImageData {
+  src: string
+  width: number
+  height: number
+  alt: string
+  caption?: string | null
+}
+
+export interface ProductCardData {
+  id: number
+  slug: string
+  href: string
+  name: string
+  fabricLine: string
+  side: 'women' | 'men' | 'unisex'
+  price: Paise
+  compareAtPrice: Paise | null
+  /** At most one woven label: "Low stock", "Sale", "New season" or "Hand-finished". */
+  label: string | null
+  image: ImageData
+  hoverImage: ImageData | null
+  colours: { name: string; hex: string }[]
+}
+
+export type SortKey = 'recommended' | 'new' | 'price-asc' | 'price-desc'
+
+export interface ListFilter {
+  side?: Side
+  category?: string
+  isNew?: boolean
+  onSale?: boolean
+  fabric?: string
+  slugs?: string[]
+  excludeSlug?: string
+  sort?: SortKey
+  limit?: number
+}
+
+const LOW_STOCK_TOTAL = 3
+
+export async function listProducts(filter: ListFilter): Promise<ProductCardData[]> {
+  'use cache'
+  cacheLife('minutes')
+  cacheTag('catalog', 'stock')
+
+  const where: SQL[] = [eq(products.status, 'active')]
+  if (filter.side) where.push(or(eq(products.side, filter.side), eq(products.side, 'unisex'))!)
+  if (filter.category) where.push(eq(categories.slug, filter.category))
+  if (filter.isNew) where.push(eq(products.isNew, true))
+  if (filter.onSale) where.push(sql`${products.compareAtPrice} is not null`)
+  if (filter.fabric) where.push(eq(fabrics.slug, filter.fabric))
+  if (filter.slugs?.length) where.push(inArray(products.slug, filter.slugs))
+  if (filter.excludeSlug) where.push(ne(products.slug, filter.excludeSlug))
+
+  const order =
+    filter.sort === 'price-asc'
+      ? [asc(products.price)]
+      : filter.sort === 'price-desc'
+        ? [desc(products.price)]
+        : filter.sort === 'new'
+          ? [desc(products.isNew), desc(products.createdAt)]
+          : [asc(products.sort)]
+
+  const rows = await db
+    .select({
+      id: products.id,
+      slug: products.slug,
+      name: products.name,
+      fabricLine: products.fabricLine,
+      side: products.side,
+      price: products.price,
+      compareAtPrice: products.compareAtPrice,
+      label: products.label,
+    })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
+    .where(and(...where))
+    .orderBy(...order)
+    .limit(filter.limit ?? 60)
+
+  return withCardExtras(rows, filter.slugs)
+}
+
+async function withCardExtras(
+  rows: { id: number; slug: string; name: string; fabricLine: string; side: 'women' | 'men' | 'unisex'; price: number; compareAtPrice: number | null; label: string | null }[],
+  keepOrderOf?: string[],
+): Promise<ProductCardData[]> {
+  if (!rows.length) return []
+  const ids = rows.map((r) => r.id)
+  const [images, colours, stock] = await Promise.all([
+    db
+      .select()
+      .from(productImages)
+      .where(and(inArray(productImages.productId, ids), inArray(productImages.role, ['main', 'alternate'])))
+      .orderBy(asc(productImages.sort)),
+    db.select().from(productColours).where(inArray(productColours.productId, ids)).orderBy(asc(productColours.sort)),
+    db
+      .select({ productId: variants.productId, total: sql<number>`sum(${variants.stock})::int` })
+      .from(variants)
+      .where(inArray(variants.productId, ids))
+      .groupBy(variants.productId),
+  ])
+  const cards = rows.map((r): ProductCardData => {
+    const main = images.find((i) => i.productId === r.id && i.role === 'main')
+    const alt = images.find((i) => i.productId === r.id && i.role === 'alternate')
+    if (!main) throw new Error(`Product ${r.slug} has no main image`)
+    const total = stock.find((s) => s.productId === r.id)?.total ?? 0
+    const label =
+      total > 0 && total <= LOW_STOCK_TOTAL ? 'Low stock' : r.compareAtPrice ? 'Sale' : (r.label ?? null)
+    return {
+      id: r.id,
+      slug: r.slug,
+      href: `/products/${r.slug}`,
+      name: r.name,
+      fabricLine: r.fabricLine,
+      side: r.side,
+      price: r.price,
+      compareAtPrice: r.compareAtPrice,
+      label,
+      image: toImage(main),
+      hoverImage: alt ? toImage(alt) : null,
+      colours: colours.filter((c) => c.productId === r.id).map((c) => ({ name: c.name, hex: c.hex })),
+    }
+  })
+  if (keepOrderOf?.length) cards.sort((a, b) => keepOrderOf.indexOf(a.slug) - keepOrderOf.indexOf(b.slug))
+  return cards
+}
+
+function toImage(i: typeof productImages.$inferSelect): ImageData {
+  return { src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption }
+}
+
+export interface ProductData {
+  id: number
+  slug: string
+  name: string
+  fabricLine: string
+  side: 'women' | 'men' | 'unisex'
+  price: Paise
+  compareAtPrice: Paise | null
+  gstRule: GstRule
+  hsn: string
+  sizeSystem: SizeSystem
+  summary: string
+  details: ProductDetails
+  label: string | null
+  rating: number | null
+  reviewCount: number
+  category: { side: 'women' | 'men' | 'unisex'; slug: string; name: string }
+  fabric: { slug: string; name: string; origin: string; weight: string | null; description: string; swatchImage: string } | null
+  colours: { id: number; name: string; hex: string }[]
+  /** Sizes in display order (from the first colour). */
+  sizes: string[]
+  variants: { id: number; colourId: number; size: string; sku: string }[]
+  images: (ImageData & { role: string })[]
+}
+
+export async function getProduct(slug: string): Promise<ProductData | null> {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('catalog', `product:${slug}`)
+
+  const [row] = await db
+    .select({ product: products, category: categories, fabric: fabrics })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
+    .where(and(eq(products.slug, slug), eq(products.status, 'active')))
+    .limit(1)
+  if (!row) return null
+  const p = row.product
+  const [colourRows, variantRows, imageRows] = await Promise.all([
+    db.select().from(productColours).where(eq(productColours.productId, p.id)).orderBy(asc(productColours.sort)),
+    db.select().from(variants).where(eq(variants.productId, p.id)).orderBy(asc(variants.colourId), asc(variants.sort)),
+    db.select().from(productImages).where(eq(productImages.productId, p.id)).orderBy(asc(productImages.sort)),
+  ])
+  const firstColour = colourRows[0]?.id
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    fabricLine: p.fabricLine,
+    side: p.side,
+    price: p.price,
+    compareAtPrice: p.compareAtPrice,
+    gstRule: p.gstRule,
+    hsn: p.hsn,
+    sizeSystem: p.sizeSystem,
+    summary: p.summary,
+    details: p.details,
+    label: p.label,
+    rating: p.rating,
+    reviewCount: p.reviewCount,
+    category: { side: row.category.side, slug: row.category.slug, name: row.category.name },
+    fabric: row.fabric
+      ? {
+          slug: row.fabric.slug,
+          name: row.fabric.name,
+          origin: row.fabric.origin,
+          weight: row.fabric.weight,
+          description: row.fabric.description,
+          swatchImage: row.fabric.swatchImage,
+        }
+      : null,
+    colours: colourRows.map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
+    sizes: variantRows.filter((v) => v.colourId === firstColour).map((v) => v.size),
+    variants: variantRows.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku })),
+    images: imageRows.map((i) => ({ ...toImage(i), role: i.role })),
+  }
+}
+
+/** Live stock by variant id. Request-time: call inside a Suspense boundary. */
+export async function getStock(productId: number): Promise<Record<number, number>> {
+  const rows = await db
+    .select({ id: variants.id, stock: variants.stock })
+    .from(variants)
+    .where(eq(variants.productId, productId))
+  return Object.fromEntries(rows.map((r) => [r.id, r.stock]))
+}
+
+/** Product ids with stock in a given size (for the Size filter). Request-time. */
+export async function productIdsInSize(size: string): Promise<number[]> {
+  const rows = await db
+    .selectDistinct({ productId: variants.productId })
+    .from(variants)
+    .where(and(eq(variants.size, size), gt(variants.stock, 0)))
+  return rows.map((r) => r.productId)
+}
+
+export async function getProductSlugs(): Promise<string[]> {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('catalog')
+  const rows = await db.select({ slug: products.slug }).from(products).where(eq(products.status, 'active'))
+  return rows.map((r) => r.slug)
+}
+
+export async function getCategory(side: 'women' | 'men', slug: string) {
+  'use cache'
+  cacheLife('days')
+  cacheTag('catalog')
+  const [row] = await db
+    .select()
+    .from(categories)
+    .where(and(eq(categories.side, side), eq(categories.slug, slug)))
+    .limit(1)
+  return row ?? null
+}
+
+export async function getCategories(side: 'women' | 'men') {
+  'use cache'
+  cacheLife('days')
+  cacheTag('catalog')
+  const rows = await db
+    .select({
+      slug: categories.slug,
+      name: categories.name,
+      count: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories.slug} and p.status = 'active' and (p.side = ${side} or p.side = 'unisex'))`,
+    })
+    .from(categories)
+    .where(eq(categories.side, side))
+    .orderBy(asc(categories.sort))
+  return rows
+}
+
+export async function getFabrics() {
+  'use cache'
+  cacheLife('days')
+  cacheTag('catalog')
+  const rows = await db
+    .select({
+      slug: fabrics.slug,
+      name: fabrics.name,
+      origin: fabrics.origin,
+      weight: fabrics.weight,
+      description: fabrics.description,
+      swatchImage: fabrics.swatchImage,
+      usedFor: fabrics.usedFor,
+      count: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics.id} and p.status = 'active')`,
+    })
+    .from(fabrics)
+    .orderBy(asc(fabrics.sort))
+  return rows
+}
+
+/** Full-text search across names, fabric lines and summaries, with a substring fallback. */
+export async function searchProducts(query: string, limit = 24): Promise<ProductCardData[]> {
+  'use cache'
+  cacheLife('minutes')
+  cacheTag('catalog', 'stock')
+  const q = query.trim().slice(0, 80)
+  if (q.length < 2) return []
+  const tsQuery = sql`websearch_to_tsquery('english', ${q})`
+  const like = `%${q.replace(/[%_]/g, '')}%`
+  const rows = await db
+    .select({
+      id: products.id,
+      slug: products.slug,
+      name: products.name,
+      fabricLine: products.fabricLine,
+      side: products.side,
+      price: products.price,
+      compareAtPrice: products.compareAtPrice,
+      label: products.label,
+    })
+    .from(products)
+    .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
+    .where(
+      and(
+        eq(products.status, 'active'),
+        or(
+          sql`${products.search} @@ ${tsQuery}`,
+          ilike(products.name, like),
+          ilike(products.fabricLine, like),
+          ilike(fabrics.name, like),
+          sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products.id} and pc.name ilike ${like})`,
+        ),
+      ),
+    )
+    .orderBy(sql`ts_rank(${products.search}, ${tsQuery}) desc`, asc(products.sort))
+    .limit(limit)
+  return withCardExtras(rows)
+}
