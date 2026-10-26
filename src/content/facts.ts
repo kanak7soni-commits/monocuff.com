@@ -80,12 +80,14 @@ export const standIn = {
   returnCheckDays: 2,
   /** Board (ReturnRequest, PaymentStates): refunds and failed-payment reversals. */
   refundWindow: '5 to 7 working days',
+  /** Refunds to UPI and to gift cards, counted from the day a return reaches us. */
+  fastRefundWindow: '3 working days',
   /** Board (footer): WhatsApp reply time. */
   whatsappReply: 'within the hour during opening times',
   /** Board (Checkout): gift note length. */
   giftNoteCharacters: 200,
-  /** Board (ReturnRequest): pickup hours. */
-  pickupHours: '10 am to 6 pm',
+  /** Board (ReturnRequest): pickup hours, as a phrase. */
+  pickupHours: 'between 10 am and 6 pm',
 
   emailReply: 'within one working day',
   /** Courier charge reimbursed when doorstep pickup is not available. Paise. */

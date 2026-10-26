@@ -152,13 +152,13 @@
     width: min(var(--drawer-width, 480px), 100%);
   }
 
+  /* As on the Bag board: 18/18/16/28 around a 44 px close button; body 20/24/24. */
   .header {
-    min-height: 72px;
-    padding: 14px 18px 14px 28px;
+    padding: 18px 18px 16px 28px;
   }
 
   .body {
-    padding: 24px 28px 28px;
+    padding: 20px 24px 24px;
   }
 
   .footer {

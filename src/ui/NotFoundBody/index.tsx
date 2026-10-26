@@ -1,0 +1,113 @@
+import Form from 'next/form'
+import Link from 'next/link'
+import { Button } from '@/ui/Button'
+import { Icon } from '@/ui/Icon'
+import { PatternPaper } from '@/ui/PatternPaper'
+import styles from './NotFoundBody.module.css'
+
+/** Four routes back into the shop, as on the approved NotFound board. */
+const HELPFUL_LINKS = [
+  { label: 'New in for women', href: '/women/new-in' },
+  { label: 'New in for men', href: '/men/new-in' },
+  { label: 'Women’s coats & jackets', href: '/women/coats-jackets' },
+  { label: 'Contact client services', href: '/help/contact' },
+] as const
+
+export interface NotFoundBodyProps {
+  className?: string
+}
+
+/**
+ * The body of the 404 page: a pattern piece on pattern paper (illustration only, no text on
+ * it), "We can’t find that page", a site search and four helpful links. Self-contained, so it
+ * can sit between any header and footer; the page supplies `<main>`.
+ */
+export function NotFoundBody({ className }: NotFoundBodyProps) {
+  return (
+    <div className={className ? `${styles.body} ${className}` : styles.body}>
+      <div className={styles.figure} aria-hidden="true">
+        <PatternPaper className={styles.paper}>
+          <PatternPiece />
+        </PatternPaper>
+      </div>
+
+      <div className={styles.text}>
+        <div className={styles.heading}>
+          <h1 className={styles.title}>We can’t find that page</h1>
+          <p className={styles.lede}>The link may be out of date, or the page may have moved.</p>
+        </div>
+
+        <Form action="/search" role="search" className={styles.search}>
+          <div className={styles.field}>
+            <label htmlFor="not-found-search" className="visually-hidden">
+              Search
+            </label>
+            <Icon name="search" size={16} strokeWidth={1.4} className={styles.searchIcon} />
+            <input
+              id="not-found-search"
+              className={styles.input}
+              type="search"
+              name="q"
+              placeholder="Search"
+              autoComplete="off"
+              enterKeyHint="search"
+            />
+          </div>
+          <Button type="submit" className={styles.submit}>
+            Search
+          </Button>
+        </Form>
+
+        <nav aria-labelledby="not-found-links" className={styles.links}>
+          <h2 id="not-found-links" className={styles.linksTitle}>
+            Helpful links
+          </h2>
+          <ul className={styles.list}>
+            {HELPFUL_LINKS.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className={styles.link}>
+                  {link.label}
+                  <Icon name="arrow-right" size={16} strokeWidth={1.4} className={styles.arrow} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A front bodice pattern piece as it lies on the cutting table: the cutting line, the dashed
+ * seam allowance, the grain arrow, a dart, notches, button marks and a tailor's chalk cross.
+ */
+function PatternPiece() {
+  return (
+    <svg className={styles.piece} viewBox="0 0 420 460" focusable="false">
+      <defs>
+        <filter id="not-found-chalk">
+          <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves={2} result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale={4} />
+        </filter>
+      </defs>
+      <path
+        className={styles.cut}
+        d="M150 28 L300 60 C292 106 298 158 328 194 L348 432 C262 440 172 442 86 438 L76 172 C104 144 132 92 150 28 Z"
+      />
+      <path
+        className={styles.seam}
+        d="M156 46 L284 73 C278 116 284 164 312 200 L330 418 C252 425 174 427 101 423 L92 178 C118 152 142 104 156 46 Z"
+      />
+      <path className={styles.mark} d="M206 148 V376" />
+      <path className={styles.mark} d="M198 162 206 146 214 162M198 362 206 378 214 362" />
+      <path className={styles.dart} d="M244 214 249 382 254 214" />
+      <path className={styles.notch} d="M336 300 324 301M332 330 320 331M84 300 96 300M302 104 290 106" />
+      <circle className={styles.mark} cx="116" cy="230" r="6" />
+      <circle className={styles.mark} cx="116" cy="300" r="6" />
+      <circle className={styles.mark} cx="116" cy="370" r="6" />
+      <path className={styles.chalk} d="M270 252 C282 263 296 277 308 290" filter="url(#not-found-chalk)" />
+      <path className={styles.chalk} d="M308 250 C296 263 282 278 270 292" filter="url(#not-found-chalk)" />
+    </svg>
+  )
+}

@@ -13,6 +13,14 @@
 .field > * {
   grid-column: 1 / -1;
   min-width: 0;
+}
+
+/*
+ * 6 px between the rows, as on the board. `:not(.label)` lifts the specificity above the
+ * controls' own `margin: 0` (TextInput, Select, Textarea), which would otherwise win or lose
+ * depending on stylesheet order and leave the control flush against its label.
+ */
+.field > :not(.label) {
   margin-top: 6px;
 }
 
@@ -36,7 +44,6 @@
   align-items: flex-start;
   gap: 8px;
   font-size: var(--fs-small);
-  font-weight: 500;
   line-height: 1.45;
   color: var(--negative);
 }

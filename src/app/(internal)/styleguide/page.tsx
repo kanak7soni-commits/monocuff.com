@@ -27,7 +27,7 @@ import { DeliveryChoiceDemo, DrawerDemo, PaymentMethodDemo, StepperDemo, SwitchD
 import styles from './styleguide.module.css'
 
 export const metadata: Metadata = {
-  title: 'Components',
+  title: { absolute: 'Components' },
   robots: { index: false, follow: false },
 }
 
@@ -125,9 +125,13 @@ export default function StyleguidePage() {
           <div className={`${styles.inversePanel} inverse`}>
             <div className={styles.inverseRow}>
               <p className={styles.inverseText}>Letters from the atelier, a monthly letter about fabric, making and new arrivals.</p>
-              <Button variant="inverse">Subscribe</Button>
+              <Button variant="inverse" className={styles.forceFocusInverse}>
+                Subscribe
+              </Button>
             </div>
-            <span className={styles.inverseCaption}>Inverse, on indigo grounds such as the footer. The focus ring turns weld.</span>
+            <span className={styles.inverseCaption}>
+              Inverse, on indigo grounds such as the footer, shown with keyboard focus: there the ring turns weld.
+            </span>
           </div>
         </Section>
 
@@ -383,8 +387,8 @@ export default function StyleguidePage() {
                   defaultOpen: true,
                   content: (
                     <p>
-                      A long coat with a deep collar that lies flat or turns up and fastens at the throat. The double-faced wool is
-                      woven in Biella, Italy, and every edge is turned and stitched by hand.
+                      A long, single-breasted coat in double-faced wool from Biella. The two faces are separated by hand at every
+                      edge and turned in, so the coat has no lining at the front and falls straight when worn open.
                     </p>
                   ),
                 },
@@ -393,7 +397,7 @@ export default function StyleguidePage() {
                   title: 'Fabric & care',
                   content: (
                     <>
-                      <p>Outer 100% virgin wool, 620 g per metre. Lining 100% cupro.</p>
+                      <p>Outer: 100% virgin wool, double-faced, 620 g per metre. Sleeve lining: 100% cupro.</p>
                       <ul className={styles.careList}>
                         <li>
                           <CareSymbol symbol="dry-clean" label="Dry clean only" />
@@ -411,7 +415,12 @@ export default function StyleguidePage() {
                 {
                   id: 'sg-size-fit',
                   title: 'Size & fit',
-                  content: <p>Relaxed fit. Take your usual size, or size down for a closer fit. The model is 5 ft 10 in (177 cm) and wears size S.</p>,
+                  content: (
+                    <p>
+                      Relaxed through the body, with room for a jumper underneath. Most customers take their usual size. The model is
+                      5 ft 10 in (177 cm) and wears size S.
+                    </p>
+                  ),
                 },
                 {
                   id: 'sg-delivery-returns',
@@ -439,14 +448,10 @@ export default function StyleguidePage() {
             bare
           >
             <div className={styles.stackWide}>
-              <Breadcrumbs items={[{ label: 'Women', href: '#breadcrumbs-messages' }, { label: 'Coats & jackets' }]} />
-              <Breadcrumbs
-                items={[
-                  { label: 'Women', href: '#breadcrumbs-messages' },
-                  { label: 'Coats & jackets', href: '#breadcrumbs-messages' },
-                  { label: 'The Ink Coat' },
-                ]}
-              />
+              {/* One breadcrumb per page: a second would repeat the "Breadcrumb" landmark. */}
+              <Demo caption="On a collection page. The current page is not a link.">
+                <Breadcrumbs items={[{ label: 'Women', href: '#breadcrumbs-messages' }, { label: 'Coats & jackets' }]} />
+              </Demo>
               <Notice tone="success">Thank you. We will email you when the Ink Coat is back in stock in size L.</Notice>
               <Notice tone="info">
                 Express delivery is not available to PIN code 403001. Standard delivery arrives Thursday 29 October.
@@ -545,8 +550,8 @@ export default function StyleguidePage() {
           </Section>
           <Section
             id="loading"
-            title="Loading placeholders"
-            lede="Quiet chambray blocks where content is still on its way, in the shape of what will arrive. They stay still when reduced motion is set."
+            title="Loading"
+            lede="Quiet chambray blocks in the shape of what is still on its way: a card, its name and price, a paragraph. Never a spinner over the whole page, and no shimmer when reduced motion is set."
             bare
           >
             <div className={styles.skeletonRow} aria-busy="true">

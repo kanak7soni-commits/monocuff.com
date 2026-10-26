@@ -88,7 +88,7 @@ export function ToastRegion() {
   const isOwner = useSyncExternalStore(subscribe, () => regionOwner === token, () => false)
   const list = useSyncExternalStore(subscribe, () => records, () => EMPTY)
   const said = useSyncExternalStore(subscribe, () => announcement, () => null)
-  const regionRef = useRef<HTMLDivElement>(null)
+  const regionRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (regionOwner === null) {
@@ -123,13 +123,14 @@ export function ToastRegion() {
       <div role="status" className="visually-hidden">
         {said ? <p key={said.id}>{said.text}</p> : null}
       </div>
-      <div ref={regionRef} popover="manual" className={styles.region} aria-label="Notifications">
+      {/* A named region landmark, so the toasts sit in a landmark and the name is allowed. */}
+      <section ref={regionRef} popover="manual" className={styles.region} aria-label="Notifications">
         <ol className={styles.list}>
           {list.map((record) => (
             <ToastView key={record.id} record={record} />
           ))}
         </ol>
-      </div>
+      </section>
     </>
   )
 }

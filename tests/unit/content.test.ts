@@ -206,6 +206,15 @@ describe('journal stories', () => {
     expect(getStory('what-happens-at-a-fitting')?.readMinutes).toBe(3)
   })
 
+  it('puts the home board’s journal band first: the four newest stories, in its order', () => {
+    expect(journalStories.slice(0, 4).map((s) => s.slug)).toEqual([
+      'packing-for-a-winter-city-break',
+      'making-the-reading-coat',
+      'wool-that-lasts',
+      'what-happens-at-a-fitting',
+    ])
+  })
+
   it('keeps the Reading Coat story to the board: Shop the story and Read next', () => {
     const s = getStory('making-the-reading-coat')!
     expect(s.side).toBe('men')
@@ -315,6 +324,38 @@ const BANNED: [RegExp, string][] = [
 ]
 
 describe('copy rules', () => {
+  const flagged = (t: string) => BANNED.some(([pattern]) => pattern.test(plainText(t)))
+
+  it('catches the mistakes they are meant to catch', () => {
+    const bad = [
+      'Size · 1',
+      'Order now!',
+      'Call us on [PHONE]',
+      'Lorem ipsum dolor',
+      'Delivery TBD',
+      'Free shipping on every order',
+      'Add to cart',
+      'Log in to continue',
+      'From Rs. 500',
+      'Order by 1pm',
+      'Arrives October 29',
+      'Arrives 29th October',
+      'Pick a color',
+      'Collected at 10:30 am',
+      'Hello ${name}',
+    ]
+    for (const t of bad) expect(flagged(t), t).toBe(true)
+    const good = [
+      'Order by 1 pm IST and it arrives on Thursday 29 October.',
+      'UPI is available on orders up to ₹1,00,000.',
+      'Sign in to see your orders.',
+      'Free returns within 30 days, with doorstep pickup.',
+      'Glove size 7.5 fits a hand measuring 7.5 in around the knuckles.',
+      'Read our [returns policy](/help/returns).',
+    ]
+    for (const t of good) expect(flagged(t), t).toBe(false)
+  })
+
   it.each(sources.map((s) => [s.where, s] as const))('%s follows the house rules', (_, s) => {
     for (const raw of s.strings) {
       const text = plainText(raw)
@@ -341,7 +382,7 @@ describe('copy rules', () => {
   it('writes amounts with Indian digit grouping', () => {
     for (const s of sources) {
       for (const t of s.strings) {
-        for (const amount of t.match(/₹[\d,]+/g) ?? []) {
+        for (const amount of t.match(/₹\d(?:[\d,]*\d)?/g) ?? []) {
           expect(amount, `${s.where}: ${amount}`).toMatch(/^₹(\d{1,3}|\d{1,2}(,\d{2})*,\d{3})$/)
         }
       }
@@ -366,12 +407,25 @@ describe('photographs', () => {
     expect(f.alt).not.toMatch(/\.(jpe?g|png|webp)$/i)
   })
 
-  it('credits every photograph from Pexels', () => {
-    const fromPexels = Object.entries(images as Record<string, { pexelsId: number }>).filter(([, v]) => v.pexelsId > 0)
-    expect(creditedPhotographs.map((p) => p.src).sort()).toEqual(fromPexels.map(([k]) => k).sort())
+  it('credits every photograph once, with a distinct label', () => {
+    const entries = Object.entries(images as Record<string, { pexelsId: number; credit: string }>)
+    const photographs = entries.filter(([, v]) => v.credit !== 'Tenter')
+    const pexelsIds = new Set(photographs.map(([, v]) => v.pexelsId).filter((id) => id > 0))
+    const unrecorded = photographs.filter(([, v]) => v.pexelsId === 0).map(([k]) => k)
+
+    const credited = creditedPhotographs.map((p) => p.src)
+    expect(new Set(credited).size).toBe(credited.length)
+    // Every Pexels photograph appears once, even when it is served at two paths.
+    const creditedIds = creditedPhotographs.flatMap((p) => (p.url ? [p.url.match(/\/photo\/(\d+)\/$/)![1]] : []))
+    expect(creditedIds.length).toBe(pexelsIds.size)
+    expect(new Set(creditedIds)).toEqual(new Set([...pexelsIds].map(String)))
+    for (const src of unrecorded) expect(credited, src).toContain(src)
+
+    const labels = creditedPhotographs.map((p) => p.label)
+    expect(new Set(labels).size, 'two photographs share a label').toBe(labels.length)
     for (const p of creditedPhotographs) {
       expect(p.label, p.src).not.toMatch(/^\//)
-      expect(p.url).toMatch(/^https:\/\/www\.pexels\.com\/photo\/\d+\/$/)
+      if (p.url !== null) expect(p.url).toMatch(/^https:\/\/www\.pexels\.com\/photo\/\d+\/$/)
     }
   })
 })

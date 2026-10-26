@@ -1,0 +1,56 @@
+'use client'
+
+import { useEffect } from 'react'
+import { pageTitle } from '@/lib/metadata'
+import { store } from '@/theme/store'
+import { Button } from '@/ui/Button'
+import { Selvedge } from '@/ui/Selvedge'
+import { houseFont, shopFont } from './fonts'
+import styles from './global-error.module.css'
+import './globals.css'
+
+/**
+ * Shown when the root layout itself fails. It replaces the whole document, so it brings its own
+ * <html>, fonts and styles, and depends on nothing that reads data. The wordmark is a plain link
+ * so that going home reloads the page in full.
+ */
+export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    console.error(error)
+  }, [error])
+
+  const digest =
+    typeof error === 'object' && error !== null && 'digest' in error && typeof error.digest === 'string' ? error.digest : null
+  const { phone, phoneHref } = store.clientServices
+
+  return (
+    <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable}`}>
+      <body className={styles.body}>
+        {/* This document replaces the layout's <head> too, so it restates the viewport for phones. */}
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{pageTitle('Something went wrong')}</title>
+        <meta name="robots" content="noindex" />
+        <Selvedge />
+        <header className={styles.header}>
+          <a href="/" className={styles.wordmark} aria-label={`${store.name}, home`}>
+            {store.wordmark}
+          </a>
+        </header>
+        <main id="main" className={styles.main}>
+          <h1 className={styles.title}>Something went wrong on our side</h1>
+          <p className={styles.text}>
+            Please try again, or contact client services on <a href={phoneHref}>{phone}</a>.
+          </p>
+          {digest ? (
+            <p className={styles.reference}>
+              If you call us, please quote reference <span className="num">{digest}</span>.
+            </p>
+          ) : null}
+          <div className={styles.actions}>
+            <Button onClick={() => retry()}>Try again</Button>
+          </div>
+        </main>
+      </body>
+    </html>
+  )
+}

@@ -281,7 +281,7 @@ export async function getCategories(side: 'women' | 'men') {
     .select({
       slug: categories.slug,
       name: categories.name,
-      count: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories.slug} and p.status = 'active' and (p.side = ${side} or p.side = 'unisex'))`,
+      count: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories}.${sql.identifier('slug')} and p.status = 'active' and (p.side = ${side} or p.side = 'unisex'))`,
     })
     .from(categories)
     .where(eq(categories.side, side))
@@ -302,7 +302,7 @@ export async function getFabrics() {
       description: fabrics.description,
       swatchImage: fabrics.swatchImage,
       usedFor: fabrics.usedFor,
-      count: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics.id} and p.status = 'active')`,
+      count: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
     })
     .from(fabrics)
     .orderBy(asc(fabrics.sort))
@@ -339,7 +339,7 @@ export async function searchProducts(query: string, limit = 24): Promise<Product
           ilike(products.name, like),
           ilike(products.fabricLine, like),
           ilike(fabrics.name, like),
-          sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products.id} and pc.name ilike ${like})`,
+          sql`exists (select 1 from ${productColours} pc where pc.product_id = ${products}.${sql.identifier('id')} and pc.name ilike ${like})`,
         ),
       ),
     )

@@ -36,7 +36,7 @@
   gap: 8px;
   margin: -4px 0 12px;
   font-size: var(--fs-small);
-  font-weight: 500;
+  line-height: 1.45;
   color: var(--negative);
 }
 

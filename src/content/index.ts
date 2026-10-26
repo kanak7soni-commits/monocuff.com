@@ -27,7 +27,7 @@ export function getContentPage(href: string): ContentPage | undefined {
   return contentPages.find((p) => p.href === href)
 }
 
-/** The pages of one section, in the order they are listed in the footer. */
+/** The pages of one section (help, legal or house). */
 export function pagesInSection(section: ContentSection): ContentPage[] {
   return contentPages.filter((p) => p.section === section)
 }

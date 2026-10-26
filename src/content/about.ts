@@ -20,13 +20,13 @@ const aboutPage: ContentPage = {
   section: 'house',
   title: 'About Tenter',
   description:
-    'Tenter makes coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal, Italy and Scotland, and looked after in Mumbai.',
+    'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal, Italy and Scotland, and looked after in Mumbai.',
   intro:
     'Tenter makes coats, knitwear and the pieces worn with them, for winter in India and travel abroad. We are based in Mumbai, at an atelier in Kala Ghoda.',
   blocks: [
     {
       type: 'p',
-      text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The cloth comes from mills that each do one thing well: double-faced wool from Biella, loden from the Tyrol, Shetland wool for our check, and tightly woven cotton for the trenches. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
+      text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well: double-faced wool from Biella, loden from the Tyrol, Shetland wool for our check, and tightly woven cotton for the trenches. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
     },
     {
       type: 'image',
@@ -50,7 +50,7 @@ const aboutPage: ContentPage = {
     { type: 'h2', text: 'How it is made', id: 'making' },
     {
       type: 'p',
-      text: 'Each coat is cut one layer at a time, so that the nap of the cloth runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit above thick cloth, and hems are finished by hand. [Notes from the cutting table](/journal/making-the-reading-coat) follows one coat from the mill to Mumbai.',
+      text: 'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand. [Notes from the cutting table](/journal/making-the-reading-coat) follows one coat from the mill to Mumbai.',
     },
 
     { type: 'h2', text: 'After you buy', id: 'service' },
@@ -103,7 +103,7 @@ const atelierPage: ContentPage = {
       type: 'image',
       layout: 'aside',
       src: '/images/editorial/atelier-tools.jpg',
-      alt: 'Hands laying a paper pattern on black cloth, beside a tape measure, a tray of pins, tailor’s chalk and gold shears',
+      alt: 'Hands pinning a paper pattern to black cloth, beside gold shears, tape measures and a tray of pins',
       title: 'Before the chalk.',
       caption: 'The pattern is laid flat on the cloth and checked against the direction of the nap.',
     },
@@ -113,13 +113,13 @@ const atelierPage: ContentPage = {
     },
     {
       type: 'p',
-      text: 'Every inside seam of a Tenter coat is bound in cotton tape, buttons are sewn on a thread shank tall enough to sit above the cloth, and hems are felled by hand. Each coat is steamed, hung overnight and checked against its pattern before it is sent to Mumbai.',
+      text: 'Every inside seam of a Tenter coat is bound in cotton tape, buttons are sewn on a thread shank tall enough to sit clear of the fabric, and hems are felled by hand. Each coat is steamed, hung overnight and checked against its pattern before it is sent to Mumbai.',
     },
 
     { type: 'h2', text: 'Fittings and repairs', id: 'services' },
     {
       type: 'p',
-      text: `Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery. After that, we alter and repair Tenter pieces for as long as you wear them, charging only for the work. Read about [fittings and repairs](/services/fittings).`,
+      text: `Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery. After that, we alter and repair Tenter pieces for as long as you wear them, charging only for materials and the tailor’s time. Read about [fittings and repairs](/services/fittings).`,
     },
   ],
 }
@@ -157,7 +157,7 @@ const fittingsPage: ContentPage = {
   href: '/services/fittings',
   section: 'house',
   title: 'Fittings & repairs',
-  description: `Fittings at our Mumbai atelier or by video from anywhere in India. Complimentary sleeve and hem alterations within ${f.alterationDays} days, and repairs for as long as you wear it.`,
+  description: `Fittings at our Mumbai atelier, or by video anywhere in India. Sleeve and hem alterations are complimentary within ${f.alterationDays} days, and we repair what we make.`,
   intro: `Fittings at our Mumbai atelier, or by video from anywhere in India. Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery, and we repair what we make for as long as you wear it.`,
   actions: [
     { label: 'Book on WhatsApp', href: f.whatsappHref },
@@ -231,7 +231,7 @@ const giftCardsPage: ContentPage = {
     { type: 'h2', text: 'Sending a gift card', id: 'sending' },
     {
       type: 'p',
-      text: `Choose any amount from ${f.giftCardFrom}. An e-gift card is emailed to the person you choose, with your message, as soon as you have paid. A gift box holds a printed card and your message, written by hand, and is delivered free with standard delivery, or by express delivery in ${f.expressCities}.`,
+      text: `Choose any amount from ${f.giftCardFrom}. An e-gift card is emailed to the person you choose, with your message, as soon as you have paid. A gift box holds a printed card and your message, written by hand, and is delivered free with standard delivery, or by express delivery for ${f.expressFee} in ${f.expressCities}.`,
     },
     {
       type: 'p',
@@ -241,7 +241,7 @@ const giftCardsPage: ContentPage = {
     { type: 'h2', text: 'Using a gift card', id: 'using' },
     {
       type: 'p',
-      text: 'At checkout, enter the 16-digit number from the back of the card, or from the email. The balance is taken off your order, and you can pay the rest by UPI, card, net banking or EMI. Anything left on the card stays there for your next order.',
+      text: 'In your bag or at checkout, enter the 16-digit number from the back of the card, or from the email. The balance is taken off your order, and you can pay the rest by UPI, card, net banking or EMI. Anything left on the card stays there for your next order.',
     },
     {
       type: 'p',
@@ -297,7 +297,7 @@ const VIEWS: Record<string, string> = {
   front: 'from the front',
   back: 'from the back',
   fabric: 'the fabric, up close',
-  fog: 'in fog',
+  fog: 'arms folded, in fog',
   'fog-full-length': 'full length, in fog',
   main: '',
   portrait: 'portrait',
@@ -318,8 +318,9 @@ const NAMED: Record<string, string> = {
   '/images/editorial/layered-for-evening.jpg': 'The Bias Slip, with a trench',
   '/images/editorial/reading-coat-newspaper.jpg': 'The Reading Coat, with a newspaper',
   '/images/editorial/reading-coat-wide.jpg': 'The Reading Coat, seated among dried grasses',
-  '/images/editorial/women-hero-fog.jpg': 'The Ink Coat, in fog',
+  '/images/editorial/women-hero-fog.jpg': 'The Ink Coat, in fog, seen from a distance',
   '/images/fabrics/double-faced-wool.jpg': 'Double-faced wool, up close',
+  '/images/fabrics/irish-linen.jpg': 'Irish linen, up close',
   '/images/fabrics/lambswool.jpg': 'Lambswool, up close',
   '/images/fabrics/loden.jpg': 'Loden, folded',
   '/images/fabrics/melton.jpg': 'Melton wool, up close',
@@ -338,14 +339,19 @@ export function photographLabel(src: string): string {
   return view ? `${name}, ${view}` : name
 }
 
-/** Photographs from Pexels: every entry in images.json with a Pexels id. */
+/**
+ * Every photograph in images.json not made by Tenter (the technical drawings are), one row per
+ * photograph: the same Pexels photograph served at two paths is credited once. `url` is null
+ * when images.json does not record the Pexels id.
+ */
 export const creditedPhotographs = Object.entries(images as Record<string, ImageEntry>)
-  .filter(([, v]) => v.pexelsId > 0)
+  .filter(([, v]) => v.credit !== 'Tenter')
+  .filter(([, v], i, all) => v.pexelsId === 0 || all.findIndex(([, w]) => w.pexelsId === v.pexelsId) === i)
   .map(([src, v]) => ({
     src,
     label: photographLabel(src),
     photographer: v.credit === 'cottonbro studio' ? 'cottonbro studio' : null,
-    url: `https://www.pexels.com/photo/${v.pexelsId}/`,
+    url: v.pexelsId > 0 ? `https://www.pexels.com/photo/${v.pexelsId}/` : null,
   }))
 
 const creditsPage: ContentPage = {
@@ -365,7 +371,10 @@ const creditsPage: ContentPage = {
       type: 'table',
       caption: 'Photographs used on this website',
       head: ['Photograph', 'Credit'],
-      rows: creditedPhotographs.map((p) => [p.label, `[${p.photographer ?? 'Pexels'}](${p.url})`]),
+      rows: creditedPhotographs.map((p) => {
+        const credit = p.photographer ?? 'Pexels'
+        return [p.label, p.url ? `[${credit}](${p.url})` : credit]
+      }),
     },
 
     { type: 'h2', text: 'PIN code data', id: 'pin-codes' },

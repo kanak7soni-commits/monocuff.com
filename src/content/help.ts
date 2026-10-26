@@ -11,6 +11,12 @@ const s = standIn
 const days = f.standardDays
 const whatsapp = (label: string) => `[${label}](${f.whatsappHref})`
 
+/** "3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India" */
+const standardTimes =
+  days.metro === days.sameState
+    ? `${days.metro} working days to ${f.expressCities.replace(' and ', ', ')} and the rest of Maharashtra, ${days.rest} to the rest of India`
+    : `${days.metro} working days to ${f.expressCities}, ${days.sameState} to the rest of Maharashtra, ${days.rest} to the rest of India`
+
 /* ------------------------------------------------------------------------------------------ */
 /* Size charts, as data. The size guide drawer can use these too.                              */
 /* ------------------------------------------------------------------------------------------ */
@@ -179,7 +185,7 @@ const deliveryPage: ContentPage = {
   title: 'Delivery',
   description: `Free standard delivery across India, and next-day express delivery in ${f.expressCities}. Dispatch times, delivery dates and handover.`,
   intro:
-    'Delivery is free on every order, to any PIN code we serve in India. Enter your PIN code on a product page or at checkout and we show the date your order will arrive.',
+    'Standard delivery is free on every order, to any PIN code we serve in India. Enter your PIN code on a product page or at checkout and we show the date your order will arrive.',
   blocks: [
     { type: 'h2', text: 'How long it takes', id: 'times' },
     {
@@ -274,7 +280,7 @@ const returnsPage: ContentPage = {
       items: [
         'Sign in and open [Orders & returns](/account). Choose the item you would like to return.',
         'Tell us the reason, and whether you would like a refund or another size.',
-        `Choose a pickup date. We offer the next three working days, between ${s.pickupHours}.`,
+        `Choose a pickup date. We offer the next three working days, ${s.pickupHours}.`,
         `Pack the item in its original bag with the tags attached. The ${f.carrier} courier brings the return label and checks the tags at your door.`,
       ],
     },
@@ -313,19 +319,27 @@ const returnsPage: ContentPage = {
     { type: 'h2', text: 'Refunds', id: 'refunds' },
     {
       type: 'p',
-      text: `Once your return reaches us, we check it within ${s.returnCheckDays} working days and issue your refund. Depending on your bank, it reaches you within ${s.refundWindow} of the item arriving with us. We email you when it is on its way.`,
+      text: `Once your return reaches us, we check it within ${s.returnCheckDays} working days and issue your refund. How soon it reaches you depends on how you paid; the times below are counted from the day the item arrives with us. We email you when your refund is on its way.`,
     },
     {
       type: 'table',
-      caption: 'Where your refund goes',
-      head: ['You paid by', 'We refund to'],
+      caption: 'Where your refund goes, and when',
+      head: ['You paid by', 'We refund to', 'It reaches you'],
       rows: [
-        ['UPI', 'The UPI account you paid from'],
-        ['Credit or debit card', 'The same card'],
-        ['Net banking', 'The same bank account'],
-        ['EMI', 'The same credit card. Your bank closes the EMI plan and refunds any interest under its own terms.'],
-        ['Cash on delivery', 'A UPI ID or bank account in your name, which you give us when you request the return'],
-        ['Gift card', 'The same gift card, or Tenter credit'],
+        ['UPI', 'The UPI account you paid from', `Within ${s.fastRefundWindow}`],
+        ['Credit or debit card', 'The same card', `Within ${s.refundWindow}, depending on your bank`],
+        ['Net banking', 'The same bank account', `Within ${s.refundWindow}, depending on your bank`],
+        [
+          'EMI',
+          'The same credit card. Your bank closes the EMI plan and refunds any interest under its own terms.',
+          `Within ${s.refundWindow}, depending on your bank`,
+        ],
+        [
+          'Cash on delivery',
+          'A UPI ID or bank account in your name, which you give us when you request the return',
+          `Within ${s.fastRefundWindow} to a UPI ID, or ${s.refundWindow} to a bank account`,
+        ],
+        ['Gift card', 'The same gift card, or Tenter credit', `Within ${s.fastRefundWindow}`],
       ],
     },
     {
@@ -484,7 +498,7 @@ const faqsPage: ContentPage = {
       items: [
         {
           question: 'When will my order arrive?',
-          answer: `Enter your PIN code on a product page or at checkout to see the date. Standard delivery is free and takes ${days.metro} working days to ${f.expressCities} and the rest of Maharashtra, and up to ${days.rest} working days elsewhere in India. Express delivery the next working day costs ${f.expressFee} in ${f.expressCities} when you order by ${f.expressCutoff}. [Read about delivery](/help/delivery).`,
+          answer: `Enter your PIN code on a product page or at checkout to see the date. Standard delivery is free and takes ${standardTimes}, and up to ${days.remote} to the North East, Jammu and Kashmir, Ladakh and the islands. Express delivery the next working day costs ${f.expressFee} in ${f.expressCities} when you order by ${f.expressCutoff}. [Read about delivery](/help/delivery).`,
         },
         {
           question: 'Do you deliver outside India?',
@@ -504,7 +518,7 @@ const faqsPage: ContentPage = {
       items: [
         {
           question: 'How do I return something?',
-          answer: `Request a return from [Orders & returns](/account) within ${f.returnDays} days of delivery and choose a pickup date; a courier collects it from your door at no charge. Refunds go back to your original payment method within ${s.refundWindow} of the item reaching us. [Read our returns policy](/help/returns).`,
+          answer: `Request a return from [Orders & returns](/account) within ${f.returnDays} days of delivery and choose a pickup date; a courier collects it from your door at no charge. Refunds go back to your original payment method: within ${s.fastRefundWindow} of the item reaching us for UPI, and within ${s.refundWindow} for cards, net banking and EMI. [Read our returns policy](/help/returns).`,
         },
         {
           question: 'How do I find my size?',

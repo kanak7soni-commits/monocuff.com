@@ -48,6 +48,8 @@
   --negative: var(--c-madder);
   --sale: var(--c-madder);
   --chalk: var(--c-chalk-blue);
+  --chalk-inverse: var(--c-weld);
+  --pattern-paper: var(--c-pattern-paper);
   --inverse: var(--c-indigo-deep);
   --inverse-text: var(--c-inv-text);
   --inverse-body: var(--c-inv-body);

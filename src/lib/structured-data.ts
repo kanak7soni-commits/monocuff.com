@@ -1,0 +1,397 @@
+/**
+ * Structured data (schema.org JSON-LD) for search engines. Pure builders: give them catalogue or
+ * content data and render the result with `<JsonLd data={…} />` from '@/ui/JsonLd'.
+ *
+ *   Root layout or home      siteJsonLd()                          Organization + WebSite (with search)
+ *   Product page             productJsonLd(product, { stock })     Product, Offer, AggregateRating
+ *   Any page with a trail    breadcrumbJsonLd(items)               BreadcrumbList (same items as <Breadcrumbs>)
+ *   Journal story            articleJsonLd(story)                  Article
+ *   FAQs                     faqJsonLd(items)                      FAQPage
+ *
+ * Every address is absolute, built from SITE_URL. Amounts go out as decimal strings in rupees
+ * ("68500.00"), never formatted. Company details, policies and delivery times come from
+ * src/theme/store.ts, so reskinning the store updates the structured data too.
+ */
+
+import { store } from '@/theme/store'
+import { absoluteUrl, canonicalUrl } from './metadata'
+import { assertPaise, type Paise } from './money'
+
+const SCHEMA = 'https://schema.org'
+
+/** A JSON-LD node. Fields left `undefined` are dropped when serialised. */
+export interface JsonLdNode {
+  '@type': string | string[]
+  '@id'?: string
+  [key: string]: unknown
+}
+
+/** A top-level JSON-LD document: one node with a context, or a `@graph` of nodes. */
+export type JsonLdDocument = (JsonLdNode & { '@context': typeof SCHEMA }) | { '@context': typeof SCHEMA; '@graph': JsonLdNode[] }
+
+/* ───────────────────────── Serialising ───────────────────────── */
+
+/**
+ * JSON for a `<script type="application/ld+json">` element. `<`, `>` and `&` are written as
+ * Unicode escapes so text from the catalogue can never close the script element or open a
+ * comment, and U+2028/U+2029 are escaped for older JavaScript parsers. The result is still the
+ * same JSON value.
+ */
+export function serializeJsonLd(data: JsonLdDocument | JsonLdDocument[]): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
+/* ───────────────────────── Small helpers ───────────────────────── */
+
+/** Paise as a decimal rupee string for structured data: 68_500_00 → "68500.00", 12_345_50 → "12345.50". */
+export function paiseToDecimal(amount: Paise): string {
+  assertPaise(amount)
+  const abs = Math.abs(amount)
+  return `${amount < 0 ? '-' : ''}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
+}
+
+/** At or below this many units in total, a product is offered as limited availability ("Low stock"). */
+export const LOW_STOCK_UNITS = 3
+
+export type Availability = 'InStock' | 'LimitedAvailability' | 'OutOfStock'
+
+/** Total units from a count or from `getStock()`'s map of variant id to units. */
+export function stockUnits(stock: number | Readonly<Record<number, number>>): number {
+  if (typeof stock === 'number') return Math.max(0, stock)
+  return Object.values(stock).reduce((total, units) => total + Math.max(0, units), 0)
+}
+
+/** OutOfStock at 0 units, LimitedAvailability up to LOW_STOCK_UNITS, otherwise InStock. */
+export function availabilityFor(units: number, lowStock = LOW_STOCK_UNITS): Availability {
+  if (units <= 0) return 'OutOfStock'
+  if (units <= lowStock) return 'LimitedAvailability'
+  return 'InStock'
+}
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
+
+function to24h(hour: string, minutes: string | undefined, meridiem: string): string {
+  let h = Number(hour) % 12
+  if (meridiem.toLowerCase() === 'pm') h += 12
+  return `${String(h).padStart(2, '0')}:${minutes ?? '00'}`
+}
+
+/**
+ * Opening hours from the house-style sentence in store.clientServices.hours:
+ * "Monday to Saturday, 10 am to 7 pm IST" → Monday…Saturday, 10:00 to 19:00.
+ * Returns null when the sentence is in another form, so the hours are simply left out.
+ */
+export function parseOpeningHours(text: string): { dayOfWeek: string[]; opens: string; closes: string } | null {
+  const day = WEEKDAYS.join('|')
+  const time = '(\\d{1,2})(?:[.:](\\d{2}))?\\s*(am|pm)'
+  const match = new RegExp(`^(${day}) to (${day}),?\\s+${time} to ${time}`, 'i').exec(text.trim())
+  if (!match) return null
+  const [, from, to, oh, om, omer, ch, cm, cmer] = match
+  const start = WEEKDAYS.findIndex((d) => d.toLowerCase() === from!.toLowerCase())
+  const end = WEEKDAYS.findIndex((d) => d.toLowerCase() === to!.toLowerCase())
+  const days: string[] = []
+  for (let i = start; ; i = (i + 1) % 7) {
+    days.push(WEEKDAYS[i]!)
+    if (i === end) break
+  }
+  return { dayOfWeek: days, opens: to24h(oh!, om, omer!), closes: to24h(ch!, cm, cmer!) }
+}
+
+/**
+ * A PostalAddress from an Indian address line ending "City, State 400001":
+ * "14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001". Other forms go in streetAddress whole.
+ */
+export function postalAddress(text: string, country = 'IN'): JsonLdNode {
+  const match = /^(.+),\s*([^,]+),\s*([^,]+?)\s+(\d{6})$/.exec(text.trim())
+  if (!match) return { '@type': 'PostalAddress', streetAddress: text.trim(), addressCountry: country }
+  const [, street, locality, region, postalCode] = match
+  return {
+    '@type': 'PostalAddress',
+    streetAddress: street!.trim(),
+    addressLocality: locality!.trim(),
+    addressRegion: region!.trim(),
+    postalCode,
+    addressCountry: country,
+  }
+}
+
+/* ───────────────────────── Organisation and website ───────────────────────── */
+
+/** Stable node ids, so other nodes can point at the organisation and website. */
+export const organizationId = () => `${absoluteUrl('/')}#organization`
+export const websiteId = () => `${absoluteUrl('/')}#website`
+
+/** A short reference to the organisation, for `seller`, `publisher` and `brand`. */
+function organizationRef(): JsonLdNode {
+  return { '@type': 'Organization', '@id': organizationId(), name: store.name }
+}
+
+/** The business: names, address, GSTIN, client services and the Grievance Officer. */
+export function organizationNode(): JsonLdNode {
+  const cs = store.clientServices
+  const hours = parseOpeningHours(cs.hours)
+  return {
+    '@type': 'Organization',
+    '@id': organizationId(),
+    name: store.name,
+    legalName: store.legalName,
+    url: absoluteUrl('/'),
+    email: cs.email,
+    telephone: cs.phone,
+    taxID: store.gstin,
+    address: postalAddress(store.registeredOffice),
+    areaServed: { '@type': 'Country', name: 'India' },
+    contactPoint: [
+      {
+        '@type': 'ContactPoint',
+        contactType: 'customer service',
+        telephone: cs.phone,
+        email: cs.email,
+        areaServed: 'IN',
+        availableLanguage: ['English'],
+        hoursAvailable: hours ? { '@type': 'OpeningHoursSpecification', ...hours } : undefined,
+      },
+      {
+        '@type': 'ContactPoint',
+        contactType: 'grievance officer',
+        name: store.grievanceOfficer.name,
+        telephone: store.grievanceOfficer.phone,
+        email: store.grievanceOfficer.email,
+        areaServed: 'IN',
+      },
+    ],
+  }
+}
+
+/** The website, with the site search (/search?q=…) as a SearchAction. */
+export function websiteNode(): JsonLdNode {
+  return {
+    '@type': 'WebSite',
+    '@id': websiteId(),
+    url: absoluteUrl('/'),
+    name: store.name,
+    inLanguage: 'en-IN',
+    publisher: { '@id': organizationId() },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: { '@type': 'EntryPoint', urlTemplate: `${absoluteUrl('/search')}?q={search_term_string}` },
+      'query-input': 'required name=search_term_string',
+    },
+  }
+}
+
+export function organizationJsonLd(): JsonLdDocument {
+  return { '@context': SCHEMA, ...organizationNode() }
+}
+
+export function websiteJsonLd(): JsonLdDocument {
+  return { '@context': SCHEMA, ...websiteNode() }
+}
+
+/** Organization and WebSite together, once per page (the root layout or the home pages). */
+export function siteJsonLd(): JsonLdDocument {
+  return { '@context': SCHEMA, '@graph': [organizationNode(), websiteNode()] }
+}
+
+/* ───────────────────────── Product ───────────────────────── */
+
+/** The fields of a catalogue product that structured data uses (ProductData satisfies it). */
+export interface ProductLdInput {
+  slug: string
+  name: string
+  fabricLine: string
+  summary: string
+  side: 'women' | 'men' | 'unisex'
+  price: Paise
+  compareAtPrice: Paise | null
+  /** In tenths of a star: 48 is 4.8 out of 5. */
+  rating: number | null
+  reviewCount: number
+  category: { name: string }
+  fabric: { name: string } | null
+  colours: readonly { name: string }[]
+  details: { styleCode: string; countryOfOrigin: string }
+  images: readonly { src: string; role: string }[]
+}
+
+export interface ProductLdOptions {
+  /**
+   * Units in stock across every size and colour, or `getStock()`'s map. Stock is read at
+   * request time, so render the product's JSON-LD inside the Suspense boundary that reads it.
+   * Leave it out when unknown and availability is omitted.
+   */
+  stock?: number | Readonly<Record<number, number>>
+  /** The product page's path; defaults to /products/<slug>. */
+  path?: string
+}
+
+const GENDER = { women: 'female', men: 'male', unisex: 'unisex' } as const
+
+/** Photographs only (no technical flats or SVGs), main image first, absolute URLs. */
+function productImageUrls(images: ProductLdInput['images']): string[] {
+  const photos = images.filter((i) => i.role !== 'flat' && !i.src.toLowerCase().endsWith('.svg'))
+  const ordered = [...photos.filter((i) => i.role === 'main'), ...photos.filter((i) => i.role !== 'main')]
+  return ordered.map((i) => absoluteUrl(i.src))
+}
+
+/** Free returns within the return window, collected from the door. */
+export function returnPolicyNode(): JsonLdNode {
+  return {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'IN',
+    returnPolicyCategory: `${SCHEMA}/MerchantReturnFiniteReturnWindow`,
+    merchantReturnDays: store.policies.returnDays,
+    returnMethod: `${SCHEMA}/ReturnByMail`,
+    returnFees: `${SCHEMA}/FreeReturn`,
+  }
+}
+
+/** Free standard delivery across India: dispatched within a day, then the standard transit times. */
+export function shippingDetailsNode(): JsonLdNode {
+  const days = Object.values(store.delivery.standardDays)
+  return {
+    '@type': 'OfferShippingDetails',
+    shippingRate: { '@type': 'MonetaryAmount', value: '0.00', currency: store.currency },
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+      transitTime: { '@type': 'QuantitativeValue', minValue: Math.min(...days), maxValue: Math.max(...days), unitCode: 'DAY' },
+    },
+  }
+}
+
+export function productJsonLd(product: ProductLdInput, options: ProductLdOptions = {}): JsonLdDocument {
+  const url = canonicalUrl(options.path ?? `/products/${product.slug}`)
+  const onSale = product.compareAtPrice != null && product.compareAtPrice > product.price
+  const priceSpecification: JsonLdNode[] = [
+    {
+      '@type': 'UnitPriceSpecification',
+      price: paiseToDecimal(product.price),
+      priceCurrency: store.currency,
+      valueAddedTaxIncluded: true,
+    },
+  ]
+  if (onSale) {
+    priceSpecification.push({
+      '@type': 'UnitPriceSpecification',
+      priceType: `${SCHEMA}/StrikethroughPrice`,
+      price: paiseToDecimal(product.compareAtPrice!),
+      priceCurrency: store.currency,
+      valueAddedTaxIncluded: true,
+    })
+  }
+
+  const offer: JsonLdNode = {
+    '@type': 'Offer',
+    url,
+    priceCurrency: store.currency,
+    price: paiseToDecimal(product.price),
+    priceSpecification,
+    availability: options.stock === undefined ? undefined : `${SCHEMA}/${availabilityFor(stockUnits(options.stock))}`,
+    itemCondition: `${SCHEMA}/NewCondition`,
+    seller: organizationRef(),
+    hasMerchantReturnPolicy: returnPolicyNode(),
+    shippingDetails: shippingDetailsNode(),
+  }
+
+  const rated = product.rating != null && product.rating > 0 && product.reviewCount > 0
+  return {
+    '@context': SCHEMA,
+    '@type': 'Product',
+    '@id': `${url}#product`,
+    name: product.name,
+    description: product.summary,
+    url,
+    sku: product.details.styleCode,
+    image: productImageUrls(product.images),
+    brand: { '@type': 'Brand', name: store.name },
+    category: product.category.name,
+    material: product.fabric?.name,
+    color: product.colours.length ? product.colours.map((c) => c.name).join(', ') : undefined,
+    countryOfOrigin: product.details.countryOfOrigin ? { '@type': 'Country', name: product.details.countryOfOrigin } : undefined,
+    audience: { '@type': 'PeopleAudience', suggestedGender: GENDER[product.side] },
+    offers: offer,
+    aggregateRating: rated
+      ? {
+          '@type': 'AggregateRating',
+          ratingValue: (product.rating! / 10).toFixed(1),
+          bestRating: '5',
+          worstRating: '1',
+          reviewCount: product.reviewCount,
+        }
+      : undefined,
+  }
+}
+
+/* ───────────────────────── Breadcrumbs ───────────────────────── */
+
+/** The same items as the <Breadcrumbs> component: "Women / Coats & jackets / The Ink Coat". */
+export function breadcrumbJsonLd(items: readonly { label: string; href?: string }[]): JsonLdDocument {
+  return {
+    '@context': SCHEMA,
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.label,
+      item: item.href ? canonicalUrl(item.href) : undefined,
+    })),
+  }
+}
+
+/* ───────────────────────── Journal ───────────────────────── */
+
+/** The fields of a journal story that structured data uses (JournalStory satisfies it). */
+export interface ArticleLdInput {
+  href: string
+  title: string
+  description: string
+  /** ISO date, "2026-10-16". */
+  date: string
+  /** ISO date of the last substantive change, when there was one. */
+  updated?: string
+  author: string
+  category?: string
+  hero: { src: string; alt?: string }
+}
+
+export function articleJsonLd(story: ArticleLdInput): JsonLdDocument {
+  const url = canonicalUrl(story.href)
+  return {
+    '@context': SCHEMA,
+    '@type': 'Article',
+    '@id': `${url}#article`,
+    headline: story.title.length > 110 ? `${story.title.slice(0, 109).trimEnd()}…` : story.title,
+    description: story.description,
+    url,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    image: [absoluteUrl(story.hero.src)],
+    datePublished: story.date,
+    dateModified: story.updated ?? story.date,
+    author: [{ '@type': 'Person', name: story.author }],
+    publisher: organizationRef(),
+    articleSection: story.category,
+    inLanguage: 'en-IN',
+  }
+}
+
+/* ───────────────────────── FAQs ───────────────────────── */
+
+/** Questions and answers as plain text (pass answers through plainText() to drop link markup). */
+export function faqJsonLd(items: readonly { question: string; answer: string }[]): JsonLdDocument {
+  return {
+    '@context': SCHEMA,
+    '@type': 'FAQPage',
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  }
+}

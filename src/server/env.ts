@@ -9,6 +9,14 @@ const schema = z.object({
   PAYMENT_PROVIDER: z.enum(['test']).default('test'),
   MESSAGE_PROVIDER: z.enum(['outbox']).default('outbox'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /**
+   * Bearer token for scheduled jobs (POST /api/cron/*). Optional: when it is unset or blank the
+   * cron endpoints refuse every request.
+   */
+  CRON_SECRET: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().min(32, 'CRON_SECRET must be at least 32 characters').optional(),
+  ),
 })
 
 export const env = schema.parse(process.env)

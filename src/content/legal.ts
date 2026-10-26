@@ -127,7 +127,7 @@ const termsPage: ContentPage = {
     { type: 'h2', text: 'Refunds', id: 'refunds' },
     {
       type: 'p',
-      text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. The refund reaches you within ${s.refundWindow} of the item reaching us, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name. Refunds for items bought with a gift card go back to that gift card, or as Tenter credit.`,
+      text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. Counted from the day the item reaches us, a refund reaches you within ${s.fastRefundWindow} for UPI and gift cards, and within ${s.refundWindow} for cards, net banking and EMI, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name. Refunds for items bought with a gift card go back to that gift card, or as Tenter credit.`,
     },
     {
       type: 'p',
@@ -355,7 +355,7 @@ const privacyPage: ContentPage = {
     { type: 'h2', text: 'Keeping it safe', id: 'security' },
     {
       type: 'p',
-      text: 'Your data travels over encrypted connections and is stored with access limited to the people who need it. Sign-in codes expire after 10 minutes, and we store the code that keeps you signed in only in a scrambled form. If a breach affects your data, we will tell you and the Data Protection Board of India without delay, as the Act requires.',
+      text: 'Your data travels over encrypted connections and is stored with access limited to the people who need it. Sign-in codes expire after 10 minutes. We keep your password, and the code that keeps you signed in, only in a form that cannot be turned back into the original. If a breach affects your data, we will tell you and the Data Protection Board of India without delay, as the Act requires.',
     },
 
     { type: 'h2', text: 'Your rights', id: 'rights' },
@@ -465,7 +465,7 @@ const accessibilityPage: ContentPage = {
     { type: 'h2', text: 'Our standard', id: 'standard' },
     {
       type: 'p',
-      text: 'We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA across the site. We design and check for it as we build, and test new pages using a keyboard alone, with screen readers on computers and phones, and at up to 400% zoom.',
+      text: 'We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA across the site. We design for it as we build, and check new pages with automated accessibility tests, with a keyboard alone, with screen readers on computers and phones, and at up to 400% zoom.',
     },
 
     { type: 'h2', text: 'What this means for you', id: 'features' },
@@ -473,12 +473,12 @@ const accessibilityPage: ContentPage = {
       type: 'list',
       items: [
         'Every page can be used with a keyboard alone, with a clear outline showing where you are.',
-        'Text and controls meet the AA contrast standard, and colour is never the only way information is given: a size that has sold out says Sold out, and a sale price is written out in words.',
+        'Text and controls meet the AA contrast standard, and colour is never the only way information is given: a size that has sold out says Sold out, and a reduced price is followed by the word “was” and the earlier price.',
         'Every form field has a visible label, and mistakes are explained in words and announced to screen readers.',
         'Photographs have text descriptions, and the care symbols on our labels are also written out.',
         'Pages reflow to a single column on small screens and at high zoom, without sideways scrolling.',
         'Links and controls are at least 44 pixels high on touch screens.',
-        'Movement is kept to a minimum and switched off when your device asks for reduced motion. Videos never play with sound, and nothing moves on its own.',
+        'Movement is kept to a minimum and switched off when your device asks for reduced motion. Videos never play with sound and always have a play control, and image galleries never move on their own.',
       ],
     },
 

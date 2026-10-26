@@ -7,7 +7,7 @@
 }
 
 :global(.inverse) .chalk {
-  --chalk-mark: var(--c-weld);
+  --chalk-mark: var(--chalk-inverse);
   --chalk-ground: var(--inverse);
 }
 

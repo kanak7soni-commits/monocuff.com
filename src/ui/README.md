@@ -24,7 +24,7 @@ Visual reference: `design/boards/Components.dc.html` (and `Details.dc.html`) plu
 | `Accordion` | `{ items: { id; title: string; content: ReactNode; defaultOpen?: boolean }[] }` | Built on `<details>`/`<summary>` so it works without JavaScript; hairline rows, plus/minus marker. |
 | `Breadcrumbs` | `{ items: { label: string; href?: string }[] }` | "Women / Coats & jackets"; last item `aria-current="page"`. |
 | `Drawer` **client** | `{ open; onClose; title: string; side?: 'right' \| 'bottom'; width?: number; children; footer?: ReactNode; labelledBy? }` | Modal dialog (`<dialog>` with `showModal`), focus trap, Esc and scrim click close, scroll lock, selvedge on the leading edge, the thread animation on open (respects reduced motion). Bottom sheet on phones when `side="bottom"`. |
-| `Toast` **client** | `useToast()` → `toast({ message, action? })`; `<ToastRegion />` once in the layout | Polite live region, bottom centre, 4 s. |
+| `Toast` **client** | `useToast()` → `toast({ message, action?, duration? })`, or the plain `toast()` / `dismissToast()`; `<ToastRegion />` once in the layout; `ToastCard` to show one in place | Polite live region in a labelled section, bottom centre, 6 s (as on the Components board). Behind an open drawer it is visible but not clickable, so drawers confirm inside themselves. |
 | `CareSymbol` | `{ symbol: CareInstruction['symbol']; label: string }` | Drawn ISO 3758 symbol plus the visible label. |
 | `ChalkUnderline` | `{ children: ReactNode }` | Hand-drawn tapered stroke under a word, chalk blue; editorial use only. |
 | `TapeMeasure` | `{ shown: number; total: number; label: string }` | Progress for "Showing 6 of 18 items": a tape scale with ticks every 10 % and a filled length. |
@@ -32,6 +32,10 @@ Visual reference: `design/boards/Components.dc.html` (and `Details.dc.html`) plu
 | `PatternPaper` | `{ children?; className? }` | Dot-and-cross background for illustrations only. |
 | `Skeleton` | `{ width?; height?; lines? }` | Quiet chambray-deep blocks, no shimmer when reduced motion. |
 | `Notice` | `{ tone: 'info' \| 'success' \| 'error'; title?: string; children }` | Hairline panel with an icon; success in loden, error in madder. |
+| `JsonLd` | `{ data: JsonLdDocument \| JsonLdDocument[] }` | Renders `<script type="application/ld+json">` with `<`, `>`, `&`, U+2028 and U+2029 escaped. Builders in `src/lib/structured-data.ts`. Product JSON-LD needs live stock, so render it inside the Suspense boundary that reads stock. |
+| `NotFoundBody` | none | The 404 body from the NotFound board: pattern piece on pattern paper, search, four links. |
+
+Additions beyond the first contract: icons `parcel`, `calendar`, `needle`, `share`, `star`, `expand`, `mobile`; `WovenLabel tone="sale"`; a plain `Radio`; `hint` and `error` on `RadioCardGroup`; `titleIcon` and `closeLabel` on `Drawer`; `priceParts` from `Price`.
 
 ## Commerce and shell components (wave 2)
 

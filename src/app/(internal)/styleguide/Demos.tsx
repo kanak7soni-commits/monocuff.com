@@ -122,18 +122,21 @@ export function SwitchDemo() {
   )
 }
 
+/** The bag's limit per line (MAX_PER_LINE in src/server/cart.ts), or the stock when that is lower. */
+const PER_LINE = 5
+
 export function StepperDemo() {
   const [coat, setCoat] = useState(1)
   const [slip, setSlip] = useState(2)
   return (
     <div className={styles.stepperRow}>
       <div className={styles.demo}>
-        <QuantityStepper value={coat} max={3} onChange={setCoat} label="Quantity of the Ink Coat" />
+        <QuantityStepper value={coat} max={PER_LINE} onChange={setCoat} label="Quantity of the Ink Coat" />
         <span className={styles.cap}>At the lowest quantity the minus is muted but stays in the tab order.</span>
       </div>
       <div className={styles.demo}>
         <QuantityStepper value={slip} max={2} onChange={setSlip} label="Quantity of the Bias Slip" />
-        <span className={styles.cap}>Only 2 left in S, so the plus stops at 2.</span>
+        <span className={styles.cap}>Only 2 left in Ink, size S, so the plus stops at 2.</span>
       </div>
       <div className={styles.demo}>
         <QuantityStepper value={1} max={4} onChange={() => undefined} label="Quantity of the Driving Gloves" disabled />
@@ -215,7 +218,7 @@ export function DrawerDemo() {
         <section aria-labelledby="sg-summary" className={styles.summary}>
           <div className={styles.summaryHead}>
             <h3 id="sg-summary">Order summary</h3>
-            <span>2 items</span>
+            <span>{quantities.coat + quantities.slip} items</span>
           </div>
           <BagLineDemo
             image="/images/products/ink-coat/1-full-length.jpg"
@@ -224,7 +227,7 @@ export function DrawerDemo() {
             variant="Ink, size S (UK 8)"
             amount={rupees(68_500)}
             quantity={quantities.coat}
-            max={3}
+            max={PER_LINE}
             onQuantity={(coat) => setQuantities((q) => ({ ...q, coat }))}
           />
           <BagLineDemo
@@ -234,7 +237,7 @@ export function DrawerDemo() {
             variant="Sage, size S (UK 8)"
             amount={rupees(19_800)}
             quantity={quantities.slip}
-            max={2}
+            max={PER_LINE}
             onQuantity={(slip) => setQuantities((q) => ({ ...q, slip }))}
           />
           <dl className={styles.totals}>

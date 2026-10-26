@@ -145,6 +145,11 @@
   outline-offset: 3px;
 }
 
+.forceFocusInverse {
+  outline: 2px solid var(--focus-inverse);
+  outline-offset: 3px;
+}
+
 .forceFocusField {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

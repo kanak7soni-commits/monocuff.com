@@ -59,7 +59,7 @@ const readingCoatBlocks: Block[] = [
       },
       {
         src: '/images/editorial/atelier-tools.jpg',
-        alt: 'Hands laying a paper pattern on black cloth, beside a tape measure, a tray of pins, tailor’s chalk and gold shears',
+        alt: 'Hands pinning a paper pattern to black cloth, beside gold shears, tape measures and a tray of pins',
         title: 'Before the chalk.',
         caption: 'The pattern is laid flat on the cloth and checked against the direction of the nap.',
       },
@@ -67,7 +67,7 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'A raglan sleeve runs in one piece from the collar to the cuff, with no seam across the top of the shoulder. That is why the Reading Coat has one: the arm moves freely, the coat sits on broad and sloping shoulders alike, and with a jacket underneath nothing pulls across the back when you reach forward. It is a harder sleeve to cut well, because its seam runs on a slant across the chest and back, where any wander in the line shows. The collar is cut in two parts, the collar itself and a stand beneath it, so that it can be turned up against the wind and folded flat again without a crease.',
+    text: 'The Reading Coat has raglan sleeves, which run in one piece from the collar to the cuff, with no seam across the top of the shoulder. The arm moves freely, the coat sits on broad and sloping shoulders alike, and with a jacket underneath nothing pulls across the back when you reach forward. A raglan is a harder sleeve to cut well, because its seam runs on a slant across the chest and back, where any wander in the line shows. The collar is cut in two parts, the collar itself and a stand beneath it, so that it can be turned up against the wind and folded flat again without a crease.',
   },
   {
     type: 'p',
@@ -112,7 +112,7 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'Loden is a coat for cold, damp air rather than deep frost: a Delhi December, with fog in the morning and single figures at night, a week in the hills in January, or a winter abroad. We make the Reading Coat in chest sizes 36 to 46, cut with room for a jacket underneath, so most people take their usual chest size. If you are between two sizes, a client advisor can help you choose, and the sleeves can be adjusted at a fitting.',
+    text: 'Loden is made for cold, damp air rather than deep frost: a Delhi December, with fog in the morning and single figures at night, a week in the hills in January, or a winter abroad. We make the Reading Coat in chest sizes 36 to 46, cut with room for a jacket underneath, so most people take their usual chest size. If you are between two sizes, a client advisor can help you choose, and the sleeves can be adjusted at a fitting.',
   },
   {
     type: 'p',
@@ -127,7 +127,7 @@ const readingCoatBlocks: Block[] = [
     images: [
       {
         src: '/images/products/reading-coat/5-seated.jpg',
-        alt: 'A man seated in the loden Reading Coat, holding the collar closed at his throat',
+        alt: 'A man seated in the loden Reading Coat, one arm across his chest, the fabric falling in heavy folds',
         title: 'Worn in.',
         caption: 'Loden softens and takes the shape of the wearer over a season.',
       },
@@ -249,7 +249,7 @@ const oneLayer: JournalStory = {
   side: 'both',
   readMinutes: readingMinutes(oneLayerBlocks),
   author: AUTHOR,
-  date: '2026-10-09',
+  date: '2026-09-18',
   hero: {
     src: '/images/fabrics/loden.jpg',
     alt: 'Lengths of olive-green wool cloth, folded and stacked one on another',
@@ -280,7 +280,7 @@ const woolBlocks: Block[] = [
     type: 'image',
     layout: 'aside',
     src: '/images/products/reading-coat/6-collar.jpg',
-    alt: 'A man in the loden Reading Coat holding the lapel, the collar turned up behind his neck',
+    alt: 'A man in the loden Reading Coat holding the front closed, the collar standing up behind his neck',
     title: 'Start at the collar.',
     caption: 'Dust and skin collect where the cloth meets the neck.',
   },
@@ -359,7 +359,7 @@ const wool: JournalStory = {
   side: 'both',
   readMinutes: readingMinutes(woolBlocks),
   author: AUTHOR,
-  date: '2026-09-18',
+  date: '2026-10-09',
   hero: {
     src: '/images/fabrics/wool-flannel.jpg',
     alt: 'Close-up of grey woven wool flannel, gathered in soft folds',
@@ -393,7 +393,7 @@ const fittingBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'Then the sleeves. With your arms relaxed, a coat sleeve should cover the cuff of a shirt or jumper and end around the base of your thumb. The tailor will ask you to reach forward, as if for a steering wheel or a bag, and checks that your wrist stays covered. Then the length: for a long coat, we look at it with you standing and sitting, in the shoes you will wear.',
+    text: 'Then the sleeves. With your arms relaxed, a coat sleeve should cover the cuff of a shirt or jumper and end around the base of your thumb. The tailor asks you to reach forward, as if for a steering wheel or a bag, and checks that your wrist stays covered. Then the length: for a long coat, we look at it with you standing and sitting, in the shoes you will wear.',
   },
   {
     type: 'image',
@@ -474,7 +474,7 @@ const travelBlocks: Block[] = [
   { type: 'h2', text: 'Start with the weather', id: 'weather' },
   {
     type: 'p',
-    text: 'London and Paris in December have daytime highs of about 8 degrees, and it rains on roughly one day in three. Berlin, Vienna and Prague are colder, with highs of two or three degrees and frost on most nights. Look at the forecast a week before you leave, and pack for the coldest evening rather than the average afternoon: on holiday you spend far more of the day outdoors than you do at home.',
+    text: 'London and Paris in December have daytime highs of about 8 degrees, and it rains on roughly one day in three. Berlin, Vienna and Prague are colder, with highs of three or four degrees and frost on many nights. Look at the forecast a week before you leave, and pack for the coldest evening rather than the average afternoon: on holiday you spend far more of the day outdoors than you do at home.',
   },
   { type: 'h2', text: 'Wear the coat', id: 'coat' },
   {
@@ -496,7 +496,7 @@ const travelBlocks: Block[] = [
   { type: 'h2', text: 'Knits for layering', id: 'knits' },
   {
     type: 'p',
-    text: 'Two or three fine knits do more than one heavy one. A fine merino roll-neck, such as [the Roll-neck](/products/the-roll-neck), sits flat under a coat, keeps your neck warm without a scarf, and can be worn two days running, because merino resists odour and recovers its shape overnight, folded over a chair. Roll knits rather than folding them: they take less room and arrive without creases. Keep them fine enough to wear under the coat without bunching at the armholes; a chunky jumper under a fitted coat pulls across the back and makes the sleeves look short.',
+    text: 'Two or three fine knits do more than one heavy one. [The Roll-neck](/products/the-roll-neck), in extra-fine merino, sits flat under a coat, keeps your neck warm on milder days without a scarf, and can be worn two days running, because merino resists odour and recovers its shape overnight, folded over a chair. Roll knits rather than folding them: they take less room and arrive without creases. Keep them fine enough to wear under the coat without bunching at the armholes; a chunky jumper under a fitted coat pulls across the back and makes the sleeves look short.',
   },
   { type: 'h2', text: 'Keep to three colours', id: 'colours' },
   {
