@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  // Lets several development servers run side by side (one build folder each).
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
@@ -10,10 +12,6 @@ const nextConfig: NextConfig = {
     qualities: [60, 75, 90],
     deviceSizes: [390, 640, 828, 1080, 1280, 1440, 1920, 2560],
     imageSizes: [48, 64, 96, 128, 256, 384],
-  },
-  experimental: {
-    // Server Actions carry form posts such as checkout; keep the default body limit explicit.
-    serverActions: { bodySizeLimit: '1mb' },
   },
 }
 
