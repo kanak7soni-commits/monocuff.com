@@ -1,0 +1,46 @@
+.nav {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* The separator is drawn, not read: "Women, link. Coats & jackets, current page." */
+.item + .item::before {
+  content: '/' / '';
+  padding: 0 8px;
+  color: var(--ink-muted);
+}
+
+.link {
+  position: relative;
+  color: var(--ink-muted);
+}
+
+.link:hover {
+  color: var(--thread);
+}
+
+/* 44 px targets on touch without changing the line. */
+@media (pointer: coarse) {
+  .link::after {
+    content: '';
+    position: absolute;
+    inset: -13px -4px;
+  }
+}
+
+.current {
+  color: var(--ink);
+}

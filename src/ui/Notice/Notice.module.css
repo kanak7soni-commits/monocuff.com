@@ -1,0 +1,46 @@
+.notice {
+  --tone: var(--ink);
+
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--tone);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.success {
+  --tone: var(--positive);
+}
+
+.error {
+  --tone: var(--negative);
+}
+
+.icon {
+  margin-top: 1px;
+  color: var(--tone);
+}
+
+.body {
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.body :where(a) {
+  color: inherit;
+}
+
+@media (forced-colors: active) {
+  .notice {
+    border: 1px solid CanvasText;
+    border-left-width: 3px;
+  }
+}

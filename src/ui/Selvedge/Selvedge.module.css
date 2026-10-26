@@ -1,0 +1,26 @@
+.selvedge {
+  flex: none;
+  width: 100%;
+  height: 5px;
+  background: linear-gradient(
+    var(--ink) 0 1px,
+    var(--surface) 1px 3px,
+    var(--thread) 3px 4px,
+    var(--surface) 4px 5px
+  );
+}
+
+.inverse {
+  background: linear-gradient(
+    var(--inverse-text) 0 1px,
+    transparent 1px 3px,
+    var(--inverse-thread) 3px 4px,
+    transparent 4px 5px
+  );
+}
+
+@media (forced-colors: active) {
+  .selvedge {
+    border-top: 1px solid CanvasText;
+  }
+}

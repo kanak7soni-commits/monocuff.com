@@ -1,0 +1,10 @@
+.paper {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  color: var(--ink);
+  background-color: var(--c-pattern-paper);
+  background-image: var(--texture-pattern-paper);
+  background-size: 48px 48px;
+  background-position: center;
+}

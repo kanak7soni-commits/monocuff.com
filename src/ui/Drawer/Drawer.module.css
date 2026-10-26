@@ -1,0 +1,215 @@
+/*
+ * The <dialog> covers the viewport and is the scrim; the panel sits inside it. A press that
+ * lands on the dialog itself is a press on the scrim.
+ */
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: transparent;
+}
+
+.dialog[open] {
+  display: block;
+  background: var(--scrim);
+}
+
+.dialog[data-state='open'] {
+  animation: scrim-in var(--dur-base) var(--ease) both;
+}
+
+.dialog[data-state='closing'] {
+  animation: scrim-out var(--dur-quick) var(--ease) both;
+}
+
+.panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--surface);
+  box-shadow: var(--shadow-drawer);
+}
+
+.dialog[data-state='open'] .panel {
+  animation: slide-in var(--dur-base) var(--ease) both;
+}
+
+.dialog[data-state='closing'] .panel {
+  animation: slide-out var(--dur-quick) var(--ease) both;
+}
+
+/* The selvedge on the leading (top) edge. After the slide, the thread runs along it like a seam. */
+.edge {
+  flex: none;
+  transform-origin: left center;
+}
+
+.dialog[data-state='open'] .edge {
+  animation: thread var(--dur-thread) var(--ease) var(--dur-base) both;
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 60px;
+  padding: 8px 4px 8px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-h3);
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--thread);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 16px 24px;
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+/* Phones: side="bottom" is a bottom sheet that rises from the foot of the screen. */
+@media (max-width: 767.98px) {
+  .dialog[data-side='bottom'] .panel {
+    top: auto;
+    left: 0;
+    max-height: calc(100dvh - var(--s-7));
+    box-shadow: 0 -18px 40px -20px var(--scrim);
+  }
+
+  .dialog[data-side='bottom'][data-state='open'] .panel {
+    animation-name: sheet-in;
+  }
+
+  .dialog[data-side='bottom'][data-state='closing'] .panel {
+    animation-name: sheet-out;
+  }
+}
+
+@media (min-width: 768px) {
+  .panel {
+    width: min(var(--drawer-width, 480px), 100%);
+  }
+
+  .header {
+    min-height: 72px;
+    padding: 14px 18px 14px 28px;
+  }
+
+  .body {
+    padding: 24px 28px 28px;
+  }
+
+  .footer {
+    padding: 18px 24px 20px;
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    background-color: transparent;
+  }
+}
+
+@keyframes scrim-out {
+  to {
+    background-color: transparent;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes thread {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (forced-colors: active) {
+  .panel {
+    border-left: 1px solid CanvasText;
+  }
+}

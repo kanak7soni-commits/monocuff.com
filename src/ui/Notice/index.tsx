@@ -1,0 +1,33 @@
+import type { ReactNode } from 'react'
+import { Icon, type IconName } from '@/ui/Icon'
+import styles from './Notice.module.css'
+
+export interface NoticeProps {
+  /** `success` in loden (announced politely), `error` in madder (announced at once), `info` in ink. */
+  tone: 'info' | 'success' | 'error'
+  /** A short first sentence in a heavier weight ("Your payment did not go through."). */
+  title?: string
+  children: ReactNode
+  className?: string
+}
+
+const icons: Record<NoticeProps['tone'], IconName> = {
+  info: 'info',
+  success: 'check-circle',
+  error: 'alert',
+}
+
+/** An inline message beside what it refers to, on calico, with an icon as well as a colour. */
+export function Notice({ tone, title, children, className }: NoticeProps) {
+  const role = tone === 'error' ? 'alert' : tone === 'success' ? 'status' : undefined
+  return (
+    <div role={role} className={[styles.notice, styles[tone], className].filter(Boolean).join(' ')}>
+      <Icon name={icons[tone]} size={18} className={styles.icon} />
+      <div className={styles.body}>
+        {title ? <strong className={styles.title}>{title}</strong> : null}
+        {title ? ' ' : null}
+        {children}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,213 @@
+/* Group: a fieldset with the cards in one ruled box. */
+.group {
+  min-width: 0;
+}
+
+.legend {
+  margin-bottom: 14px;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.box {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.group[data-invalid] .box {
+  border-color: var(--negative);
+}
+
+.box > * + * {
+  border-top: 1px solid var(--hairline);
+}
+
+.hint {
+  margin-top: 12px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--negative);
+}
+
+/* Card: the chosen card gets a 3 px ink bar on its leading edge. */
+.card {
+  position: relative;
+  min-width: 0;
+}
+
+.card:has(.input:checked) {
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: start;
+  padding: 16px;
+  cursor: pointer;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.note {
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.aside {
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.panel {
+  display: none;
+  padding: 0 16px 20px 48px;
+}
+
+.card:has(.input:checked) .panel {
+  display: block;
+}
+
+.card:has(.input:disabled) .row {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+@media (min-width: 768px) {
+  .row {
+    padding: 18px 20px;
+  }
+
+  .panel {
+    padding: 0 20px 22px 52px;
+  }
+}
+
+/* The radio ring, shared with the plain Radio row. */
+.ring {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.input:checked {
+  border-color: var(--ink);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.input:disabled {
+  border-color: var(--hairline);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.dot {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.input:checked + .dot {
+  opacity: 1;
+}
+
+/* Plain radio row. */
+.plain {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+  font-size: var(--fs-body);
+  line-height: 1.45;
+}
+
+.plainLabel {
+  cursor: pointer;
+}
+
+.plainLabel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+@media (pointer: coarse) {
+  .plainLabel::after {
+    inset: -11px 0;
+  }
+}
+
+.plainHint {
+  position: relative;
+  z-index: 1;
+  color: var(--ink-muted);
+}
+
+.plain:has(.input:disabled) .plainLabel {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .dot {
+    background: CanvasText;
+  }
+
+  .card:has(.input:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}

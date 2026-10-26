@@ -1,0 +1,46 @@
+.chalk {
+  --chalk-mark: var(--chalk);
+  --chalk-ground: var(--ground);
+
+  position: relative;
+  display: inline-block;
+}
+
+:global(.inverse) .chalk {
+  --chalk-mark: var(--c-weld);
+  --chalk-ground: var(--inverse);
+}
+
+/* Sits just under the baseline and runs a little past the word at each end, as a hand would. */
+.mark {
+  position: absolute;
+  left: -3%;
+  top: 100%;
+  width: 106%;
+  height: 0.24em;
+  margin-top: -0.1em;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.stroke {
+  fill: var(--chalk-mark);
+  opacity: 0.86;
+}
+
+/* Dry-brush gaps where the chalk skipped over the weave. */
+.dry {
+  stroke: var(--chalk-ground);
+  opacity: 0.55;
+}
+
+.grain {
+  stroke: var(--chalk-mark);
+  opacity: 0.45;
+}
+
+@media (forced-colors: active) {
+  .stroke {
+    fill: CanvasText;
+  }
+}

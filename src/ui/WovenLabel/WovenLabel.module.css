@@ -1,0 +1,40 @@
+/* Manila twill (a 135° hairline weave) with folded ends: a 3 px inset shade at each end. */
+.label {
+  --weave: color-mix(in srgb, var(--ink) 6%, transparent);
+  --fold: color-mix(in srgb, var(--ink) 9%, transparent);
+
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 11px;
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(135deg, var(--weave) 0 1px, transparent 1px 3px),
+    var(--tag);
+  box-shadow:
+    inset 3px 0 0 var(--fold),
+    inset -3px 0 0 var(--fold);
+}
+
+.sm {
+  height: 20px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.sale {
+  color: var(--sale);
+}
+
+@media (forced-colors: active) {
+  .label {
+    border: 1px solid CanvasText;
+  }
+}
