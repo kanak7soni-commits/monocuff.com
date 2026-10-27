@@ -34,6 +34,13 @@ export interface StartPaymentInput {
 export interface PaymentProvider {
   readonly id: string
   start(input: StartPaymentInput): Promise<{ providerRef: string; next: NextStep }>
+  /**
+   * The UPI link a QR code payment encodes, so the payment page can draw the code again after a
+   * reload. The same value `start` returned as `qrPayload`.
+   */
+  upiQrPayload?(input: { amount: Paise; orderNumber: string; providerRef: string }): string
+  /** The provider's secure page for a card, EMI or net banking payment (the `redirect` step's URL). */
+  hostedPageUrl?(paymentId: string): string
 }
 
 export const NETBANKING_BANKS = [

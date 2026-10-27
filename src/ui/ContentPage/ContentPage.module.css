@@ -67,6 +67,14 @@
   padding-top: clamp(32px, 20px + 2vw, 48px);
 }
 
+/* Below 1080 px "On this page" opens the text with its own rule, so the layout's rule would double it. */
+@media (max-width: 1079.98px) {
+  .layout:has(.tocMobile) {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
 .body {
   min-width: 0;
   max-width: 760px;

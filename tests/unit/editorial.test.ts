@@ -75,6 +75,26 @@ describe('fabric facts', () => {
     expect(itemCount(1)).toBe('1 item')
     expect(itemCount(6)).toBe('6 items')
   })
+
+  it('says what is made in a fabric only while something made in it is for sale', async () => {
+    const { FabricCard } = await import('@/ui/FabricCard')
+    const linen = {
+      slug: 'irish-linen',
+      name: 'Irish linen',
+      origin: 'Northern Ireland',
+      weight: '190 g per metre',
+      swatchImage: '/images/fabrics/irish-linen.jpg',
+      usedFor: 'Shirts and dresses',
+    }
+    const inStock = render(h(FabricCard, { fabric: { ...linen, count: 3 } }))
+    expect(inStock).toContain('3 items')
+    expect(inStock).toContain('Shirts and dresses')
+    expect(inStock).toContain('href="/fabrics/irish-linen"')
+    const none = render(h(FabricCard, { fabric: { ...linen, count: 0 } }))
+    expect(none).not.toContain('Shirts and dresses')
+    expect(none).not.toContain('items')
+    expect(none).toContain('Northern Ireland. 190 g per metre')
+  })
 })
 
 describe('content pages', () => {

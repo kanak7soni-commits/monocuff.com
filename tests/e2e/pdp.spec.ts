@@ -1,0 +1,302 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { expectProfessionalCopy, stockOf } from './helpers'
+
+/*
+ * The product page (Product and MProduct boards) and the wishlist (Wishlist board), at 1440 px
+ * (desktop project) and 390 px (phone project): Add to bag with and without a size, the bag
+ * drawer, colours, sold-out sizes and Notify me, the size guide, the delivery check, the phone's
+ * sticky bar, the rails, structured data, a real 404 for an unknown product, and the wishlist.
+ */
+
+const INK = '/products/the-ink-coat'
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
+
+async function axe(page: Page) {
+  // @axe-core/playwright types its Page against an older Playwright; the object is the same.
+  const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+async function openInk(page: Page) {
+  await page.goto(INK, { waitUntil: 'networkidle' })
+  await expect(page.getByRole('heading', { level: 1, name: /^The Ink Coat/ })).toBeVisible()
+}
+
+/** The buy box's own Add to bag (the phone's bar repeats it while it is out of view). */
+const mainAdd = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).first()
+const sizes = (page: Page) => page.getByRole('group', { name: /^Size(: \S+)?$/ })
+
+test.describe('product page', () => {
+  test('reads as the Product board, with structured data and an accessibility check', async ({ page }) => {
+    await openInk(page)
+    await expect(page).toHaveTitle('The Ink Coat in double-faced wool | Tenter')
+    const main = page.getByRole('main')
+    await expect(main.getByText('Made in Portugal').first()).toBeVisible()
+    await expect(main.getByText('in double-faced wool', { exact: true })).toBeVisible()
+    await expect(main.getByText('₹68,500').first()).toBeVisible()
+    await expect(main.getByText('Inclusive of all taxes')).toBeVisible()
+    await expect(main.getByText('No-cost EMI from ₹11,417 a month on select credit cards')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ink', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sizes(page).getByRole('button', { name: 'M Only 2 left' })).toBeVisible()
+    await expect(sizes(page).getByRole('button', { name: 'L Sold out' })).toBeVisible()
+
+    // The drawing is announced as a drawing, and the measurements beside it use its letters.
+    await expect(page.getByRole('button', { name: /^Enlarge the technical drawing/ })).toBeAttached()
+    await expect(page.getByRole('button', { name: /^Enlarge photograph 1 of 5/ })).toBeAttached()
+
+    // The accordions: description open; the care label, the model and the legal details.
+    await expect(main.getByText('Throat tab to fasten the collar when it is turned up')).toBeVisible()
+    await main.getByText('Product details', { exact: true }).click()
+    await expect(main.getByText('Imported and marketed by')).toBeVisible()
+    await expect(main.getByText('Tenter Atelier Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001')).toBeVisible()
+    await expect(main.getByText('The model is 5 ft 10 in (177 cm) and wears size S. The coat falls to her lower calf, about 30 cm below the knee.')).toBeAttached()
+
+    // Rails: the pieces chosen to wear with it, then the rest of the category with its real count.
+    const look = page.getByRole('list', { name: 'Complete the look' })
+    await expect(look.getByRole('listitem')).toHaveCount(3)
+    await expect(look.getByRole('link', { name: /The Roll-neck/ })).toBeVisible()
+    await expect(look.getByRole('link', { name: /The Driving Gloves/ })).toBeVisible()
+    await expect(look.getByRole('link', { name: /The Bias Slip/ })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'You may also like' }).getByRole('listitem')).toHaveCount(4)
+    await expect(page.getByRole('link', { name: 'All coats & jackets (5)' })).toHaveAttribute('href', '/women/coats-jackets')
+
+    // Structured data: the product with live availability (no rating, as no reviews are shown) and the breadcrumb.
+    const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text))
+    const product = ld.find((d) => d['@type'] === 'Product')
+    expect(product.name).toBe('The Ink Coat')
+    expect(product.offers.price).toBe('68500.00')
+    expect(product.offers.availability).toBe('https://schema.org/InStock')
+    expect(product.aggregateRating).toBeUndefined()
+    const crumbs = ld.find((d) => d['@type'] === 'BreadcrumbList')
+    expect(crumbs.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Women', 'Coats & jackets', 'The Ink Coat'])
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /1-full-length\.jpg$/)
+
+    await expectProfessionalCopy(page)
+    await axe(page)
+  })
+
+  test('an unknown product is a real 404 from the first request', async ({ page, request }) => {
+    const first = await request.get('/products/the-velvet-cape')
+    expect(first.status()).toBe(404)
+    const response = await page.goto('/products/the-velvet-cape-in-silk')
+    expect(response?.status()).toBe(404)
+    await expect(page.getByRole('heading', { level: 1, name: /find that page/ })).toBeVisible()
+  })
+
+  test('Add to bag asks for a size, then adds the Ink Coat and opens the bag', async ({ page }) => {
+    await openInk(page)
+    await expect(page.getByRole('link', { name: 'Bag, empty' }).first()).toBeAttached()
+
+    await mainAdd(page).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please select a size')
+    await expect(sizes(page).getByRole('button', { name: 'XS', exact: true })).toBeFocused()
+
+    await page.getByRole('button', { name: 'Ink', exact: true }).click()
+    await sizes(page).getByRole('button', { name: 'S', exact: true }).click()
+    await expect(page.getByRole('group', { name: 'Size: S' })).toBeVisible()
+    await expect(page.getByText('S is UK 8 and EU 36.')).toBeVisible()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+    await mainAdd(page).click()
+
+    const drawer = page.getByRole('dialog', { name: 'Added to your bag' })
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByRole('link', { name: /The Ink Coat/ })).toBeVisible()
+    await expect(drawer.getByText('Ink, size S (UK 8)')).toBeVisible()
+    await expect(drawer.getByText('Includes GST of ₹10,449')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Bag, 1 item' }).first()).toBeAttached()
+
+    await drawer.getByRole('button', { name: 'Increase quantity of the Ink Coat' }).click()
+    await expect(drawer.getByText('Quantity of the Ink Coat: 2')).toBeAttached()
+    await expect(drawer.getByText('₹1,37,000').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Bag, 2 items' }).first()).toBeAttached()
+    await expectProfessionalCopy(page)
+    await axe(page)
+
+    await drawer.getByRole('button', { name: 'Move to wishlist: the Ink Coat' }).click()
+    await expect(drawer.getByText('The Ink Coat is now in your wishlist.')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+    await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('link', { name: 'Bag, empty' }).first()).toBeAttached()
+  })
+
+  test('another colour shows its own sizes and says which colour is photographed', async ({ page }) => {
+    await openInk(page)
+    await expect(page.getByText('Colour: Ink')).toBeVisible()
+    await expect(page.getByText('Photographed in Ink.')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Loden', exact: true }).click()
+    await expect(page.getByText('Colour: Loden')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Loden', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    // The catalogue has photographs of the Ink colour only, so the gallery keeps them and says so.
+    await expect(page.getByText('Photographed in Ink.')).toBeVisible()
+    await expect(sizes(page).getByRole('button', { name: 'XL Sold out' })).toBeVisible()
+    await expect(sizes(page).getByRole('button', { name: 'L Only 1 left' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Tobacco', exact: true }).click()
+    await expect(sizes(page).getByRole('button', { name: 'XS Only 1 left' })).toBeVisible()
+    await page.getByRole('button', { name: 'Ink', exact: true }).click()
+    await expect(sizes(page).getByRole('button', { name: 'L Sold out' })).toBeVisible()
+    await expect(page.getByText('Photographed in Ink.')).toHaveCount(0)
+  })
+
+  test('a sold-out size offers Notify me instead of adding to the bag', async ({ page }) => {
+    expect(await stockOf('the-ink-coat', 'L')).toBe(0)
+    await openInk(page)
+    await sizes(page).getByRole('button', { name: 'L Sold out' }).click()
+    await expect(page.getByRole('group', { name: 'Size: L' })).toBeVisible()
+    const field = page.getByRole('textbox', { name: 'Email address or mobile number' })
+    await expect(field).toBeVisible()
+    await mainAdd(page).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please choose an available size')
+
+    await field.fill('ananya.rao@gmail.com')
+    await page.getByRole('main').getByRole('button', { name: 'Notify me', exact: true }).click()
+    await expect(page.getByText('Thank you. We will email you when size L is back in stock.')).toBeVisible()
+  })
+
+  test('the size guide opens with the board’s figures, chooses a size and closes with Esc', async ({ page }) => {
+    await openInk(page)
+    const opener = sizes(page).getByRole('button', { name: 'Size guide', exact: true })
+    await opener.click()
+    const guide = page.getByRole('dialog', { name: 'Size guide' })
+    await expect(guide).toBeVisible()
+    await expect(guide.getByText('The Ink Coat', { exact: true })).toBeVisible()
+    await expect(guide.getByRole('button', { name: 'Close the size guide' })).toBeVisible()
+    const table = guide.getByRole('table', { name: 'All measurements in centimetres' })
+    await expect(table.getByRole('columnheader', { name: 'A Chest' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'B Length' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'C Sleeve' })).toBeVisible()
+    await expect(table.getByRole('row', { name: /^S / })).toContainText(/58\s*130\s*61/)
+    await expect(guide.getByRole('img', { name: 'Drawing of the coat laid flat, marked A for chest, B for length and C for sleeve' })).toBeVisible()
+    await expect(guide.getByRole('status')).toContainText('We recommend size S.')
+    await expect(guide.getByRole('status')).toContainText('It will fall about 35 cm below your knee, just above the ankle.')
+
+    await guide.getByRole('button', { name: 'Choose size S' }).click()
+    await expect(guide).toBeHidden()
+    await expect(page.getByRole('group', { name: 'Size: S' })).toBeVisible()
+
+    await opener.click()
+    await expect(guide).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(guide).toBeHidden()
+    await expect(opener).toBeFocused()
+  })
+
+  test('the delivery check gives a date for a PIN code and remembers it', async ({ page }) => {
+    await openInk(page)
+    const delivery = page.getByRole('region', { name: 'Delivery and returns' })
+    await delivery.getByLabel('PIN code').fill('400050')
+    await delivery.getByRole('button', { name: 'Check' }).click()
+    await expect(delivery.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
+    await expect(delivery.getByText(/^Arrives [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+\. Free delivery\.$/)).toBeVisible()
+    await expect(delivery.getByText('Free returns within 30 days, with doorstep pickup.')).toBeVisible()
+    await expect(delivery.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
+
+    await page.reload({ waitUntil: 'networkidle' })
+    await expect(page.getByRole('region', { name: 'Delivery and returns' }).getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
+  })
+
+  test('on a phone, a bar with Add to bag stays in reach while the buy box is out of view', async ({ page }) => {
+    test.skip(!isPhone(page), 'The sticky bar is the phone layout')
+    await openInk(page)
+    const adds = page.getByRole('button', { name: 'Add to bag', exact: true })
+    // At the top the buy box's own button is below the fold, so the bar is up.
+    await expect(adds).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Add The Ink Coat to your wishlist' })).toBeVisible()
+
+    await mainAdd(page).scrollIntoViewIfNeeded()
+    await expect(adds).toHaveCount(1)
+
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(adds).toHaveCount(2)
+    await adds.last().click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please select a size')
+    await expect(sizes(page).getByRole('button', { name: 'XS', exact: true })).toBeFocused()
+    // With the sizes in view the buy box's own button is too, and the bar steps aside.
+    await expect(adds).toHaveCount(1)
+  })
+})
+
+test.describe('wishlist', () => {
+  test('an empty wishlist invites the shopper to sign in or carry on shopping', async ({ page }) => {
+    await page.goto('/wishlist', { waitUntil: 'networkidle' })
+    await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible()
+    await expect(page.getByText('0 items')).toBeVisible()
+    await expect(page.getByText('Your wishlist is empty.')).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Continue shopping' })).toHaveAttribute('href', '/women')
+    await expect(page.getByRole('main').getByRole('button', { name: 'Sign in' })).toBeVisible()
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    await expectProfessionalCopy(page)
+    await axe(page)
+  })
+
+  test('a heart on the product page saves it; the wishlist chooses a size and adds it to the bag', async ({ page }) => {
+    await openInk(page)
+    await page.getByRole('main').getByRole('button', { name: 'Add to wishlist' }).click()
+    await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
+
+    if (isPhone(page)) {
+      await page.goto('/wishlist', { waitUntil: 'networkidle' })
+    } else {
+      await page.getByRole('banner').getByRole('link', { name: 'Wishlist, 1 item' }).click()
+      await expect(page).toHaveURL(/\/wishlist$/)
+      await expect(page.getByRole('banner').getByRole('link', { name: 'Wishlist, 1 item' })).toHaveAttribute('aria-current', 'page')
+    }
+    await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible()
+    await expect(page.getByText('1 item', { exact: true })).toBeVisible()
+    await expect(page.getByText('Your wishlist is saved in this browser.')).toBeVisible()
+    const card = page.getByRole('article', { name: 'The Ink Coat' })
+    await expect(card.getByText('₹68,500')).toBeVisible()
+    await expect(card.getByText('Ink', { exact: true })).toBeVisible()
+
+    await card.getByRole('button', { name: 'Add to bag' }).click()
+    await expect(card.getByRole('alert')).toHaveText('Please select a size')
+    await expect(card.getByRole('button', { name: 'XS, UK 6' })).toBeFocused()
+
+    const group = card.getByRole('group', { name: 'Size, the Ink Coat' })
+    await group.getByRole('button', { name: 'M, UK 10, only 2 left' }).click()
+    await expect(card.getByText('Only 2 left in M')).toBeVisible()
+    await group.getByRole('button', { name: 'L, UK 12, sold out' }).click()
+    await expect(card.getByText('Size L is sold out')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Notify me' })).toBeVisible()
+    await expectProfessionalCopy(page)
+    await axe(page)
+
+    await group.getByRole('button', { name: 'S, UK 8' }).click()
+    await expect(group.getByRole('button', { name: 'S, UK 8' })).toHaveAttribute('aria-pressed', 'true')
+    await card.getByRole('button', { name: 'Add to bag' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Added to your bag' })
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByText('Ink, size S (UK 8)')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // The size chosen is kept with the piece.
+    await page.reload({ waitUntil: 'networkidle' })
+    await expect(page.getByRole('article', { name: 'The Ink Coat' }).getByRole('button', { name: 'S, UK 8' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('the heart removes a piece, with Undo', async ({ page }) => {
+    for (const slug of ['the-roll-neck', 'the-driving-gloves']) {
+      await page.goto(`/products/${slug}`, { waitUntil: 'networkidle' })
+      await page.getByRole('main').getByRole('button', { name: 'Add to wishlist' }).click()
+      await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toBeVisible()
+    }
+    await page.goto('/wishlist', { waitUntil: 'networkidle' })
+    await expect(page.getByText('2 items')).toBeVisible()
+    // Newest first.
+    await expect(page.getByRole('article').first()).toHaveAccessibleName('The Driving Gloves')
+
+    await page.getByRole('button', { name: 'Remove the Roll-neck from your wishlist' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'The Roll-neck has been removed from your wishlist.' })).toBeVisible()
+    await expect(page.getByText('1 item', { exact: true })).toBeVisible()
+    await expect(page.getByRole('article', { name: 'The Roll-neck' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: /^Undo/ }).click()
+    await expect(page.getByText('The Roll-neck has been added back to your wishlist.')).toBeVisible()
+    await expect(page.getByRole('article', { name: 'The Roll-neck' })).toBeVisible()
+    await expect(page.getByText('2 items')).toBeVisible()
+  })
+})

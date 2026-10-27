@@ -44,6 +44,8 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
   renderLine?: (line: L) => ReactNode
   /** Under the totals, inside the panel (for example "Redeem a gift card" on the checkout). */
   footer?: ReactNode
+  /** One more line under "Includes GST of ₹…", such as "Paid in full by UPI" on the confirmation. */
+  note?: ReactNode
   /** Id of the heading; give one when a page shows two summaries. */
   id?: string
   className?: string
@@ -80,6 +82,7 @@ export function OrderSummary<L extends SummaryLine>({
   editable = false,
   renderLine,
   footer,
+  note,
   id,
   className,
 }: OrderSummaryProps<L>) {
@@ -144,6 +147,7 @@ export function OrderSummary<L extends SummaryLine>({
             No-cost EMI from <Price amount={totals.emiFrom} size="sm" className={styles.inline} /> a month on select credit cards
           </span>
         ) : null}
+        {note ? <span>{note}</span> : null}
       </p>
 
       {footer ? <div className={styles.footer}>{footer}</div> : null}

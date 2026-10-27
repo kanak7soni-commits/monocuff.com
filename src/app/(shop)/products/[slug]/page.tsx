@@ -1,0 +1,417 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
+import { facts } from '@/content/facts'
+import { noCostEmiFrom } from '@/lib/emi'
+import { pageMetadata } from '@/lib/metadata'
+import { formatINR } from '@/lib/money'
+import { cardImageSizes, stockLine } from '@/lib/product-display'
+import {
+  careLabelLines,
+  careSummary,
+  deliveryParagraphs,
+  garmentWord,
+  madeInLabel,
+  netQuantity,
+  productCrumbs,
+} from '@/lib/product-page'
+import { modelNote } from '@/lib/size-chart'
+import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
+import { getProduct, getProductSlugs, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
+import { getCardStock } from '@/server/editorial'
+import { getCompleteTheLook, getImageColours, getYouMayAlsoLike } from '@/server/related'
+import { getSavedPin } from '@/server/shopper'
+import { getWishlistProductIds } from '@/server/wishlist'
+import { store } from '@/theme/store'
+import { Accordion, type AccordionItem } from '@/ui/Accordion'
+import { Breadcrumbs } from '@/ui/Breadcrumbs'
+import { BuyBox, ProductChoiceProvider, SizeGuideLink, type BuyBoxProduct } from '@/ui/BuyBox'
+import { CareSymbol } from '@/ui/CareSymbol'
+import { Icon } from '@/ui/Icon'
+import { JsonLd } from '@/ui/JsonLd'
+import { PinCheck } from '@/ui/PinCheck'
+import { Price } from '@/ui/Price'
+import { ProductCard } from '@/ui/ProductCard'
+import { ProductGrid } from '@/ui/ProductGrid'
+import { WovenLabel } from '@/ui/WovenLabel'
+import { OpenOnDesktop, ProductPhotos, type ProductPhoto } from './ProductPhotos'
+import styles from './product.module.css'
+
+/*
+ * A product page: /products/the-ink-coat (Product and MProduct boards).
+ *
+ * Every product is prerendered. The static shell holds the gallery, the name and price, the buy
+ * box (sizes without stock notes), the delivery and returns rows, the accordions and both rails.
+ * Live stock and the viewer's wishlist stream into the buy box, with the Product structured data
+ * (its availability needs stock); the PIN code of a signed-in customer's saved address streams
+ * into the delivery check. An unknown product is answered with a real 404: the slug is checked
+ * before anything streams, so the status can still be set (streaming guide, "Status codes").
+ */
+export const instant = false
+
+export async function generateStaticParams() {
+  const slugs = await getProductSlugs()
+  return slugs.map((slug) => ({ slug }))
+}
+
+type Params = Promise<{ slug: string }>
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params
+  const product = await getProduct(slug)
+  if (!product) return {}
+  const main = product.images.find((i) => i.role === 'main') ?? product.images[0]
+  return pageMetadata({
+    title: `${product.name} ${product.fabricLine}`,
+    description: product.summary,
+    path: `/products/${product.slug}`,
+    image: main ? { src: main.src, width: main.width, height: main.height, alt: main.alt } : undefined,
+  })
+}
+
+export default async function ProductPage({ params }: { params: Params }) {
+  const { slug } = await params
+  const product = await getProduct(slug)
+  if (!product) notFound()
+
+  const [look, alsoLike, imageColours] = await Promise.all([
+    getCompleteTheLook(product.slug),
+    getYouMayAlsoLike(product.slug),
+    getImageColours(product.id),
+  ])
+  const railStock = await getCardStock([...look, ...alsoLike.items].map((card) => card.id))
+
+  const crumbs = productCrumbs(product)
+  const garment = garmentWord(product.category.slug, product.sizeSystem)
+  const photos: ProductPhoto[] = product.images.map((image) => ({ ...image, colourId: imageColours[image.src] ?? null }))
+  const photographed = product.colours.map((c) => c.id).filter((id) => photos.some((p) => p.colourId === id))
+  const model = product.details.model ?? null
+  const measurements = product.details.measurements ?? null
+  const emi = noCostEmiFrom(product.price)
+  const box: BuyBoxProduct = {
+    id: product.id,
+    name: product.name,
+    price: product.price,
+    sizeSystem: product.sizeSystem,
+    sizes: product.sizes,
+    colours: product.colours,
+    variants: product.variants.map(({ id, colourId, size }) => ({ id, colourId, size })),
+    swatchImage: product.fabric?.swatchImage ?? null,
+    fitNote: product.details.fit ?? null,
+    guideNote: product.details.guideNote ?? null,
+    model: model ? { heightCm: model.heightCm, size: model.size } : null,
+    measurements,
+    garment,
+    photographedColourIds: photographed,
+    image: (product.images.find((i) => i.role === 'main') ?? product.images[0])?.src ?? '',
+  }
+  const sideCrumbs = crumbs.slice(0, -1)
+
+  return (
+    <ProductChoiceProvider initialColourId={product.colours[0]?.id ?? 0}>
+      <div className={`page-width ${styles.page}`}>
+        <JsonLd data={breadcrumbJsonLd(crumbs)} />
+        <Breadcrumbs items={crumbs} className={styles.crumbs} />
+
+        <div className={styles.layout}>
+          <ProductPhotos
+            productName={product.name}
+            photos={photos}
+            colourOrder={product.colours.map((c) => c.id)}
+            modelNote={modelNote(model)}
+            measurements={measurements}
+            measuredSize={model?.size ?? product.sizes[Math.floor((product.sizes.length - 1) / 2)] ?? null}
+            className={styles.gallery}
+          />
+
+          <div className={styles.buy}>
+            <div className={styles.head}>
+              <div className={styles.headRow}>
+                <nav aria-label="Breadcrumb" className={styles.phoneCrumbs}>
+                  {sideCrumbs.map((crumb, index) => (
+                    <span key={crumb.label}>
+                      {index > 0 ? <span aria-hidden="true"> / </span> : null}
+                      <Link href={crumb.href ?? '/'}>{crumb.label}</Link>
+                    </span>
+                  ))}
+                </nav>
+                <WovenLabel className={styles.woven}>{madeInLabel(product.details.countryOfOrigin)}</WovenLabel>
+              </div>
+              <h1 className={styles.name}>
+                {product.name}
+                <span className={styles.fabricLine}>{product.fabricLine}</span>
+              </h1>
+              <p className={styles.priceBlock}>
+                <Price amount={product.price} was={product.compareAtPrice} size="lg" className={styles.price} />
+                <span className={styles.small}>Inclusive of all taxes</span>
+                {emi ? (
+                  <span className={styles.small}>
+                    No-cost EMI from <span className="price">{formatINR(emi)}</span> a month on select credit cards
+                  </span>
+                ) : null}
+              </p>
+            </div>
+
+            <Suspense fallback={<BuyBox product={box} stock={null} />}>
+              <LiveBuyBox product={product} box={box} />
+            </Suspense>
+
+            <section aria-label="Delivery and returns" className={styles.service}>
+              <div className={styles.serviceRow}>
+                <Suspense fallback={<PinCheck />}>
+                  <SavedPinCheck />
+                </Suspense>
+              </div>
+              <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
+                <Icon name="return" size={20} className={styles.serviceIcon} />
+                <p className={styles.serviceText}>
+                  <span>Free returns within {facts.returnDays} days, with doorstep pickup.</span>
+                  {garment === 'Coat' || garment === 'Trousers' ? (
+                    <span className={styles.muted}>Complimentary sleeve and hem alterations within {facts.alterationDays} days.</span>
+                  ) : null}
+                </p>
+              </div>
+              <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
+                <Icon name="whatsapp" size={20} className={styles.serviceIcon} />
+                <a href={facts.whatsappHref} className={styles.serviceLink}>
+                  Chat with a client advisor on WhatsApp
+                </a>
+              </div>
+            </section>
+
+            <Accordion items={accordionItems(product, garment)} className={styles.accordion} />
+            <OpenOnDesktop ids={['fabric-care', 'size-fit']} />
+          </div>
+        </div>
+
+        {look.length ? (
+          <section aria-labelledby="complete-the-look" className={`${styles.rail} ${styles.look}`}>
+            <div className={styles.lookHead}>
+              <h2 id="complete-the-look" className={styles.h2}>
+                Complete the look
+              </h2>
+              <p className={styles.railNote}>Chosen to wear with {product.name.replace(/^The /, 'the ')}.</p>
+            </div>
+            <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 3 }} label="Complete the look" className={styles.railGrid}>
+              {look.map((card) => (
+                <RailCard key={card.id} card={card} stock={railStock} />
+              ))}
+            </ProductGrid>
+          </section>
+        ) : null}
+
+        {alsoLike.items.length ? (
+          <section aria-labelledby="you-may-also-like" className={styles.rail}>
+            <div className={styles.railHead}>
+              <h2 id="you-may-also-like" className={styles.h2}>
+                You may also like
+              </h2>
+              {alsoLike.category ? (
+                <Link href={alsoLike.category.href} className={styles.railLink}>
+                  {alsoLike.category.label}
+                </Link>
+              ) : null}
+            </div>
+            <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 4 }} label="You may also like" className={styles.railGrid}>
+              {alsoLike.items.map((card) => (
+                <RailCard key={card.id} card={card} stock={railStock} />
+              ))}
+            </ProductGrid>
+          </section>
+        ) : null}
+      </div>
+    </ProductChoiceProvider>
+  )
+}
+
+function RailCard({ card, stock }: { card: ProductCardData; stock: Awaited<ReturnType<typeof getCardStock>> }) {
+  const sizes = cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })
+  return <ProductCard product={card} stockLine={stockLine(stock[card.id] ?? [])} sizes={sizes} />
+}
+
+/** Request-time: live stock and the viewer's wishlist, with the Product structured data. */
+async function LiveBuyBox({ product, box }: { product: ProductData; box: BuyBoxProduct }) {
+  const [stock, saved] = await Promise.all([getStock(product.id), getWishlistProductIds()])
+  return (
+    <>
+      {/* No reviews are published on the page, so no rating is claimed for it either. */}
+      <JsonLd data={productJsonLd({ ...product, rating: null, reviewCount: 0 }, { stock })} />
+      <BuyBox product={box} stock={stock} inWishlist={saved.includes(product.id)} />
+    </>
+  )
+}
+
+/** Request-time: the delivery check starts from a signed-in customer's saved PIN code. */
+async function SavedPinCheck() {
+  const pin = await getSavedPin()
+  return <PinCheck initialPin={pin} />
+}
+
+/** Description, Fabric & care, Size & fit, Delivery & returns and Product details (Product board). */
+function accordionItems(product: ProductData, garment: string): AccordionItem[] {
+  const d = product.details
+  const model = d.model
+  const measurements = d.measurements ?? []
+  const measuredSize = model?.size ?? product.sizes[Math.floor((product.sizes.length - 1) / 2)]
+  const measured = measuredSize ? measurements.filter((m) => m.bySize[measuredSize] != null) : []
+  const care = careSummary(d.care)
+  const items: AccordionItem[] = [
+    {
+      id: 'description',
+      title: 'Description',
+      defaultOpen: true,
+      content: (
+        <>
+          {d.description.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          {d.features?.length ? (
+            <ul className={styles.features}>
+              {d.features.map((feature) => (
+                <li key={feature}>{feature}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      id: 'fabric-care',
+      title: 'Fabric & care',
+      content: (
+        <div className={styles.fabric}>
+          <div className={styles.satin} aria-hidden="true">
+            <span className={styles.satinMark}>{store.wordmark}</span>
+            <span>
+              {careLabelLines(d).map((line, index) => (
+                <span key={line} className={styles.satinLine}>
+                  {index > 0 ? <br /> : null}
+                  {line}
+                </span>
+              ))}
+            </span>
+            <span>{madeInLabel(d.countryOfOrigin)}</span>
+          </div>
+          <div className={styles.fabricText}>
+            <dl className={styles.facts}>
+              <dt>Outer</dt>
+              <dd>{d.outer ?? d.composition}</dd>
+              {d.lining ? (
+                <>
+                  <dt>Lining</dt>
+                  <dd>{d.lining}</dd>
+                </>
+              ) : null}
+              {care ? (
+                <>
+                  <dt>Care</dt>
+                  <dd>{care}</dd>
+                </>
+              ) : null}
+            </dl>
+            <ul aria-label="Care symbols" className={styles.care}>
+              {d.care.map((instruction) => (
+                <li key={instruction.symbol}>
+                  <CareSymbol symbol={instruction.symbol} label={instruction.label} />
+                </li>
+              ))}
+            </ul>
+            {d.careNote ? <p className={styles.muted}>{d.careNote}</p> : null}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'size-fit',
+      title: 'Size & fit',
+      content: (
+        <>
+          {model ? <p>{[modelNote(model), model.note].filter(Boolean).join(' ')}</p> : null}
+          {d.fit ? <p>{d.fit}</p> : null}
+          {measured.length && measuredSize ? (
+            <dl className={styles.measures}>
+              {measured.map((m) => (
+                <div key={m.point} className={styles.measure}>
+                  <dt>
+                    {m.label}, size {measuredSize}
+                  </dt>
+                  <dd>
+                    <span className="num">{m.bySize[measuredSize]}</span> cm
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {product.sizeSystem !== 'one-size' ? <SizeGuideLink /> : null}
+        </>
+      ),
+    },
+    {
+      id: 'delivery-returns',
+      title: 'Delivery & returns',
+      content: (
+        <>
+          {deliveryParagraphs(product.price, garment).map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <p>
+            More about <Link href="/help/delivery">delivery</Link> and <Link href="/help/returns">returns</Link>.
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'product-details',
+      title: 'Product details',
+      content: (
+        <dl className={styles.details}>
+          <div>
+            <dt>Country of origin</dt>
+            <dd>{d.countryOfOrigin}</dd>
+          </div>
+          <div>
+            <dt>Imported and marketed by</dt>
+            <dd>
+              {store.legalName}, {store.registeredOffice}
+            </dd>
+          </div>
+          <div>
+            <dt>MRP</dt>
+            <dd>
+              <span className="price">{formatINR(product.compareAtPrice ?? product.price)}</span> inclusive of all taxes
+            </dd>
+          </div>
+          <div>
+            <dt>Net quantity</dt>
+            <dd>{netQuantity(product.sizeSystem)}</dd>
+          </div>
+          {d.importMonth ? (
+            <div>
+              <dt>Month and year of import</dt>
+              <dd>{d.importMonth}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt>Style number</dt>
+            <dd>{d.styleCode}</dd>
+          </div>
+          <div>
+            <dt>Customer care</dt>
+            <dd>
+              <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>, {store.clientServices.hours}
+            </dd>
+          </div>
+          <div>
+            <dt>Grievance Officer</dt>
+            <dd>
+              {store.grievanceOfficer.name}, <a href={`mailto:${store.grievanceOfficer.email}`}>{store.grievanceOfficer.email}</a>,{' '}
+              {store.grievanceOfficer.phone}
+            </dd>
+          </div>
+        </dl>
+      ),
+    },
+  ]
+  return items
+}

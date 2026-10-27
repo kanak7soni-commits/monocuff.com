@@ -326,7 +326,8 @@ test.describe('before the page is interactive', () => {
     await page.goto('/women/coats-jackets')
     if (isPhone(page)) {
       await page.locator('summary', { hasText: 'Filter and sort' }).click()
-      await page.locator('details[open] form').getByText('L', { exact: true }).click()
+      // The whole size tile is the checkbox's target.
+      await page.locator('details[open] form').getByRole('checkbox', { name: 'L', exact: true }).check()
       await page.locator('details[open] form').getByRole('button', { name: 'Show 5 items' }).click()
     } else {
       await page.locator('summary', { hasText: 'Size' }).click()

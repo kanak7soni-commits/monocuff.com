@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
-import { arrangeGallery, frameKind } from './layout'
+import { arrangeGallery, frameKind, frameNames, photoPosition } from './layout'
 import { Lightbox } from './Lightbox'
 import styles from './ProductGallery.module.css'
 
@@ -94,6 +94,8 @@ export function ProductGallery({
   // the measurements when the photographs fill their rows (see ./layout).
   const { images, flatLayout } = arrangeGallery(given, Boolean(flatAside))
   const total = images.length
+  const names = frameNames(images)
+  const position = photoPosition(images, current)
   const mainIndex = Math.max(
     0,
     images.findIndex((image) => image.role === 'main'),
@@ -119,7 +121,7 @@ export function ProductGallery({
       const index = Math.min(total - 1, Math.max(0, Math.round(track.scrollLeft / track.clientWidth)))
       if (index !== current) {
         setCurrent(index)
-        setSpoken(`Photograph ${index + 1} of ${total}`)
+        setSpoken(names[index] ?? '')
         keepThumbInView(index)
       }
     })
@@ -198,7 +200,7 @@ export function ProductGallery({
                   aria-haspopup="dialog"
                 >
                   <span className="visually-hidden">
-                    Enlarge photograph {index + 1} of {total}:{' '}
+                    {flat ? 'Enlarge the technical drawing: ' : `Enlarge ${names[index]?.toLowerCase()}: `}
                   </span>
                   {flat ? <PatternPaper className={styles.paper}>{picture}</PatternPaper> : picture}
                   <span className={styles.enlarge} aria-hidden="true">
@@ -220,14 +222,20 @@ export function ProductGallery({
         {total > 1 ? (
           <>
             <p className={styles.count} aria-hidden="true">
-              <span className="num">{current + 1}</span> of <span className="num">{total}</span>
+              {position ? (
+                <>
+                  <span className="num">{position.number}</span> of <span className="num">{position.of}</span>
+                </>
+              ) : (
+                'Drawing'
+              )}
             </p>
             <div ref={thumbsRef} role="group" aria-label="Photographs" className={styles.thumbs} data-fill={total >= 5 || undefined}>
               {images.map((image, index) => (
                 <button
                   key={image.src}
                   type="button"
-                  aria-label={`Photograph ${index + 1} of ${total}`}
+                  aria-label={names[index]}
                   aria-current={index === current ? 'true' : undefined}
                   onClick={() => goTo(index)}
                   className={styles.thumb}

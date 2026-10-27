@@ -472,6 +472,8 @@ async function LiveSizeGuides(products: GuideProducts) {
  */
 function boardGallery(product: ProductData): ProductData['images'] {
   const byRole = (role: string) => product.images.filter((image) => image.role === role)
+  // The catalogue now holds the board's gallery, landscape photograph included.
+  if (product.images.some((image) => image.src.endsWith('/5-fog.jpg'))) return product.images
   return [
     ...byRole('gallery').slice(0, 1),
     ...byRole('main'),

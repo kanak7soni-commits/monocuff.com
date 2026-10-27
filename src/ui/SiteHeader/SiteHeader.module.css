@@ -127,6 +127,14 @@
   text-underline-offset: 4px;
 }
 
+/* The page shown (Wishlist on /wishlist): underlined in madder, as the current section in the nav row. */
+.textLinks a[aria-current='page'] {
+  text-decoration: underline;
+  text-decoration-color: var(--thread);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+
 /* Touch screens wide enough for the desktop header (a tablet held sideways): 44 px targets. */
 @media (pointer: coarse) {
   .textLinks a,

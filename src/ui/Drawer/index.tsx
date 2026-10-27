@@ -36,6 +36,11 @@ export interface DrawerProps {
   /** Spoken name of the close button. Default "Close". */
   closeLabel?: string
   /**
+   * `plain` (default): a bare 44 px close button. `outlined`: a 44 px square with a thread border,
+   * as on the SizeGuide board.
+   */
+  closeStyle?: 'plain' | 'outlined'
+  /**
    * Replaces the title row (the phone menu's "Close, wordmark, Bag" bar). The title is then
    * visually hidden but still names the dialog; the custom header must offer its own close button.
    */
@@ -106,6 +111,7 @@ export function Drawer({
   labelledBy,
   titleIcon,
   closeLabel = 'Close',
+  closeStyle = 'plain',
   header,
   subtitle,
   className,
@@ -263,8 +269,13 @@ export function Drawer({
                 {title}
               </h2>
             )}
-            <button type="button" className={styles.close} aria-label={closeLabel} onClick={onClose}>
-              <Icon name="close" size={18} />
+            <button
+              type="button"
+              className={closeStyle === 'outlined' ? `${styles.close} ${styles.outlined}` : styles.close}
+              aria-label={closeLabel}
+              onClick={onClose}
+            >
+              <Icon name="close" size={closeStyle === 'outlined' ? 16 : 18} />
             </button>
           </div>
         )}

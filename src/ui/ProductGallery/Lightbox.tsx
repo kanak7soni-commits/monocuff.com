@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react'
 import { Icon } from '@/ui/Icon'
 import type { GalleryImage } from './index'
+import { frameNames } from './layout'
 import styles from './ProductGallery.module.css'
 
 interface LightboxProps {
@@ -32,6 +33,7 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
   const open = index !== null
   const total = images.length
   const image = index !== null ? images[index] : undefined
+  const name = index !== null ? (frameNames(images)[index] ?? '') : ''
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -113,7 +115,7 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
         <div className={styles.zoomPanel}>
           <div className={styles.zoomBar}>
             <p className={styles.zoomCount}>
-              Photograph <span className="num">{index + 1}</span> of <span className="num">{total}</span>
+              <Figures text={name} />
             </p>
             <button ref={closeRef} type="button" className={styles.zoomButton} aria-label="Close" onClick={close}>
               <Icon name="close" size={16} strokeWidth={1.4} />
@@ -121,7 +123,7 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
           </div>
           <div className={styles.zoomBody}>
             {total > 1 ? (
-              <button type="button" className={`${styles.zoomButton} ${styles.zoomStep}`} aria-label="Previous photograph" onClick={() => step(-1)}>
+              <button type="button" className={`${styles.zoomButton} ${styles.zoomStep}`} aria-label="Previous" onClick={() => step(-1)}>
                 <Icon name="chevron-left" size={18} strokeWidth={1.4} />
               </button>
             ) : (
@@ -149,7 +151,7 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
               />
             </div>
             {total > 1 ? (
-              <button type="button" className={`${styles.zoomButton} ${styles.zoomStep}`} aria-label="Next photograph" onClick={() => step(1)}>
+              <button type="button" className={`${styles.zoomButton} ${styles.zoomStep}`} aria-label="Next" onClick={() => step(1)}>
                 <Icon name="chevron-right" size={18} strokeWidth={1.4} />
               </button>
             ) : (
@@ -158,10 +160,27 @@ export function Lightbox({ label, images, index, onIndexChange, onClose }: Light
           </div>
           <p className={styles.zoomCaption}>{image.caption ?? ''}</p>
           <p aria-live="polite" className="visually-hidden">
-            {`Photograph ${index + 1} of ${total}. ${image.alt}`}
+            {`${name}. ${image.alt}`}
           </p>
         </div>
       ) : null}
     </dialog>
+  )
+}
+
+/** "Photograph 2 of 5" with its digits in tabular figures. */
+function Figures({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\d+)/).map((part, i) =>
+        /^\d+$/.test(part) ? (
+          <span key={i} className="num">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
   )
 }

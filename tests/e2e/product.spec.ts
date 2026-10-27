@@ -209,20 +209,21 @@ test.describe('commerce components', () => {
 
   test('a photograph opens enlarged, moves with the arrow keys and closes with Esc', async ({ page }) => {
     await open(page)
-    const first = page.getByRole('button', { name: /^Enlarge photograph 1 of 6/ }).first()
+    const first = page.getByRole('button', { name: /^Enlarge photograph 1 of 5/ }).first()
     await first.click()
 
     const dialog = page.getByRole('dialog', { name: 'Photographs of The Ink Coat' })
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Photograph 1 of 6', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Photograph 1 of 5', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
-    await expect(dialog.getByRole('img')).toHaveAttribute('alt', /ink-black wool coat/)
+    await expect(dialog.getByRole('img')).toHaveAttribute('alt', /Ink Coat over a black roll-neck/)
 
     await page.keyboard.press('ArrowRight')
-    await expect(dialog.getByText('Photograph 2 of 6', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Photograph 2 of 5', { exact: true })).toBeVisible()
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
-    await expect(dialog.getByText('Photograph 6 of 6', { exact: true })).toBeVisible()
+    // The last frame is the technical drawing, named as such rather than counted as a photograph.
+    await expect(dialog.getByText('Technical drawing', { exact: true })).toBeVisible()
 
     // Focus stays inside while it is open.
     for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
@@ -230,7 +231,7 @@ test.describe('commerce components', () => {
 
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('button', { name: /^Enlarge photograph 6 of 6/ }).first()).toBeFocused()
+    await expect(page.getByRole('button', { name: /^Enlarge the technical drawing/ }).first()).toBeFocused()
   })
 
   test('on a phone, the thumbnails move the photograph and the position is read out', async ({ page }, testInfo) => {
@@ -238,11 +239,11 @@ test.describe('commerce components', () => {
     await open(page)
     const gallery = page.getByRole('region', { name: 'Photographs of The Ink Coat', exact: true })
     const thumbs = gallery.getByRole('group', { name: 'Photographs' })
-    await expect(thumbs.getByRole('button', { name: 'Photograph 1 of 6' })).toHaveAttribute('aria-current', 'true')
-    await thumbs.getByRole('button', { name: 'Photograph 3 of 6' }).click()
-    await expect(thumbs.getByRole('button', { name: 'Photograph 3 of 6' })).toHaveAttribute('aria-current', 'true')
-    await expect(gallery.getByText('Photograph 3 of 6', { exact: true }).last()).toBeAttached()
-    await expect(gallery.getByText(/^3\s*of\s*6$/)).toBeVisible()
+    await expect(thumbs.getByRole('button', { name: 'Photograph 1 of 5' })).toHaveAttribute('aria-current', 'true')
+    await thumbs.getByRole('button', { name: 'Photograph 3 of 5' }).click()
+    await expect(thumbs.getByRole('button', { name: 'Photograph 3 of 5' })).toHaveAttribute('aria-current', 'true')
+    await expect(gallery.getByText('Photograph 3 of 5', { exact: true }).last()).toBeAttached()
+    await expect(gallery.getByText(/^3\s*of\s*5$/)).toBeVisible()
   })
 
   test('the size guide shows the chart in centimetres or inches and closes with Esc', async ({ page }) => {

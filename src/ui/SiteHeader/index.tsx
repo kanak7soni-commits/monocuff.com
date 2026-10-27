@@ -14,6 +14,7 @@ import { SearchButton, SearchDialog, type SearchCategory } from '@/ui/SearchDial
 import { Selvedge } from '@/ui/Selvedge'
 import { HomeSideSwitch, SideHomeLink, SideSwitch } from '@/ui/SideSwitch'
 import { WishlistSync } from '@/ui/WishlistButton'
+import { CurrentPageLink } from './CurrentPageLink'
 import { MenuSignInLink } from './MenuSignInLink'
 import styles from './SiteHeader.module.css'
 
@@ -231,7 +232,7 @@ async function WishlistCount() {
   const items = await wishlist()
   return (
     <>
-      <WishlistLink count={items.length} />
+      <WishlistLink count={items.length} current />
       <WishlistSync productIds={items.map((item) => item.productId)} />
     </>
   )
@@ -246,9 +247,18 @@ function firstNameOf(name: string | null | undefined): string | null {
   return name?.trim().split(/\s+/)[0] || null
 }
 
-function WishlistLink({ count }: { count: number }) {
+/** `current`: inside the request-time boundary, the link is marked as the page when it is (Wishlist board). */
+function WishlistLink({ count, current = false }: { count: number; current?: boolean }) {
+  const label = count ? `Wishlist, ${count} ${count === 1 ? 'item' : 'items'}` : undefined
+  if (current) {
+    return (
+      <CurrentPageLink href="/wishlist" aria-label={label}>
+        Wishlist
+      </CurrentPageLink>
+    )
+  }
   return (
-    <Link href="/wishlist" aria-label={count ? `Wishlist, ${count} ${count === 1 ? 'item' : 'items'}` : undefined}>
+    <Link href="/wishlist" aria-label={label}>
       Wishlist
     </Link>
   )

@@ -119,9 +119,23 @@
   color: var(--thread);
 }
 
+/* closeStyle="outlined": a 44 px square with a thread border (SizeGuide board). */
+.outlined {
+  border: 1px solid var(--line);
+}
+
+.outlined:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
 .close:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+
+.outlined:focus-visible {
+  outline-offset: 2px;
 }
 
 .body {

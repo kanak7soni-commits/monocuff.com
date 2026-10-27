@@ -36,8 +36,8 @@ export function itemCount(count: number): string {
 
 /**
  * "Shop by fabric": a photographed swatch with a pinked lower edge, named beneath, with where it
- * is woven, its weight, how many items are made in it and what they are. The name is the link;
- * its hit area covers the card.
+ * is woven, its weight, and, while anything made in it is for sale, how many items and what they
+ * are. The name is the link; its hit area covers the card.
  */
 export function FabricCard({ fabric, sizes = '(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw', headingLevel = 3, className }: FabricCardProps) {
   const image = staticImage(fabric.swatchImage)
@@ -55,9 +55,10 @@ export function FabricCard({ fabric, sizes = '(min-width: 1440px) 245px, (min-wi
         </Heading>
         <p className={styles.facts}>{fabricFacts(fabric)}</p>
       </div>
-      {fabric.count > 0 || fabric.usedFor ? (
+      {/* What we make from it is shown only while something made in it is for sale. */}
+      {fabric.count > 0 ? (
         <p className={styles.meta}>
-          {fabric.count > 0 ? <span>{itemCount(fabric.count)}</span> : null}
+          <span>{itemCount(fabric.count)}</span>
           {fabric.usedFor ? <span className={styles.usedFor}>{fabric.usedFor}</span> : null}
         </p>
       ) : null}

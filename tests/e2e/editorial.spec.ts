@@ -73,6 +73,7 @@ for (const side of ['women', 'men'] as const) {
     await page.goto(`/${side}`, { waitUntil: 'networkidle' })
     const main = page.locator('main')
     await expect(main.getByRole('heading', { level: 1 })).toHaveText(side === 'women' ? 'Coats for winter and travel' : 'The loden coat')
+    await expect(page).toHaveTitle(side === 'women' ? 'Women’s clothing | Tenter' : 'Men’s clothing | Tenter')
     for (const name of ['Shop by category', 'New in', 'Diwali gifts', 'Finished by hand', 'Shop by fabric', 'From the journal']) {
       await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
     }

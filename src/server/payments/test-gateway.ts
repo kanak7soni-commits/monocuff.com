@@ -13,8 +13,26 @@ import type { PaymentProvider, StartPaymentInput } from './types'
 
 const UPI_MINUTES = 5
 
+function upiQrPayload(input: { amount: number; orderNumber: string; providerRef: string }): string {
+  const params = new URLSearchParams({
+    pa: 'tenteratelier@icici',
+    pn: store.legalName,
+    am: (input.amount / 100).toFixed(2),
+    cu: 'INR',
+    tn: `Order ${input.orderNumber}`,
+    tr: input.providerRef,
+  })
+  return `upi://pay?${params.toString()}`
+}
+
+function hostedPageUrl(paymentId: string): string {
+  return `/pay/test/${paymentId}`
+}
+
 export const testGateway: PaymentProvider = {
   id: 'test',
+  upiQrPayload,
+  hostedPageUrl,
   async start(input: StartPaymentInput) {
     const providerRef = `pay_test_${randomBytes(9).toString('base64url')}`
     const expiresAt = new Date(Date.now() + UPI_MINUTES * 60_000).toISOString()
@@ -23,17 +41,10 @@ export const testGateway: PaymentProvider = {
       return { providerRef, next: { kind: 'approve_in_upi_app', upiId: choice.upiId, expiresAt } }
     }
     if (choice.method === 'upi' && choice.flow === 'qr') {
-      const params = new URLSearchParams({
-        pa: 'tenteratelier@icici',
-        pn: store.legalName,
-        am: (input.amount / 100).toFixed(2),
-        cu: 'INR',
-        tn: `Order ${input.orderNumber}`,
-        tr: providerRef,
-      })
-      return { providerRef, next: { kind: 'scan_qr', qrPayload: `upi://pay?${params.toString()}`, expiresAt } }
+      const qrPayload = upiQrPayload({ amount: input.amount, orderNumber: input.orderNumber, providerRef })
+      return { providerRef, next: { kind: 'scan_qr', qrPayload, expiresAt } }
     }
     if (choice.method === 'cod') return { providerRef, next: { kind: 'complete' } }
-    return { providerRef, next: { kind: 'redirect', url: `/pay/test/${input.paymentId}` } }
+    return { providerRef, next: { kind: 'redirect', url: hostedPageUrl(input.paymentId) } }
   },
 }

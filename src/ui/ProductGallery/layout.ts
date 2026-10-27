@@ -67,3 +67,26 @@ export function arrangeGallery<T extends GalleryFrame>(images: readonly T[], has
   const ordered = odd && waiting.length ? [...placed, flat, ...waiting, ...otherFlats] : [...placed, ...waiting, flat, ...otherFlats]
   return { images: ordered, flatLayout }
 }
+
+/**
+ * How each frame is announced: photographs are counted among the photographs ("Photograph 2 of
+ * 5"); the technical drawing is named as a drawing ("Technical drawing"), never counted as a
+ * photograph.
+ */
+export function frameNames(images: readonly Pick<GalleryFrame, 'role'>[]): string[] {
+  const photos = images.filter((image) => image.role !== 'flat').length
+  let seen = 0
+  return images.map((image) => {
+    if (image.role === 'flat') return 'Technical drawing'
+    seen += 1
+    return `Photograph ${seen} of ${photos}`
+  })
+}
+
+/** A photograph's place among the photographs ({ number: 2, of: 5 }); null for the drawing. */
+export function photoPosition(images: readonly Pick<GalleryFrame, 'role'>[], index: number): { number: number; of: number } | null {
+  const image = images[index]
+  if (!image || image.role === 'flat') return null
+  const photos = images.filter((i) => i.role !== 'flat')
+  return { number: images.slice(0, index + 1).filter((i) => i.role !== 'flat').length, of: photos.length }
+}

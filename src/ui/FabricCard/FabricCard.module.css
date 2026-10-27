@@ -5,6 +5,8 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  /* Fill the grid cell, so the item count lines up across a row when a name or origin wraps. */
+  height: 100%;
 }
 
 /* A photographed cut of cloth with a pinked (zigzag) lower edge. */
@@ -67,6 +69,7 @@
 }
 
 .meta {
+  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

@@ -1,0 +1,307 @@
+/* The checkout form: three numbered sections ruled apart, fields in one and two columns. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 0 32px;
+}
+
+.section + .section {
+  padding-top: 28px;
+  border-top: 1px solid var(--hairline);
+}
+
+.section:last-child {
+  padding-bottom: 0;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 24px;
+}
+
+.h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+
+/* Section numbers: a real sequence (DESIGN.md §3). */
+.step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.h3 {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.account {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.account a,
+.account button {
+  color: var(--ink);
+}
+
+.pair,
+.pairWide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 14px;
+  align-items: start;
+}
+
+.pairWide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Each consent row is a 44 px target on touch screens. */
+.checks > * {
+  padding: 12px 0;
+}
+
+.pinRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.pinPlace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  /* Level with the field, below its label. */
+  margin-top: 26px;
+  font-size: var(--fs-ui);
+  line-height: 1.35;
+  color: var(--positive);
+}
+
+.pinIcon {
+  flex: none;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.extras {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.extras > * {
+  width: 100%;
+}
+
+.billing {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 0 12px;
+}
+
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  text-align: left;
+}
+
+.disclosureLabel {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.disclosure:hover .disclosureLabel {
+  color: var(--thread);
+}
+
+.gst {
+  padding-bottom: 4px;
+}
+
+.methods {
+  margin-top: 14px;
+}
+
+.gift {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.giftRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.free {
+  font-size: var(--fs-body);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.recap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 28px;
+  margin-top: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.recap dt {
+  color: var(--ink-muted);
+}
+
+.recap dd > span {
+  display: block;
+}
+
+.formError:focus {
+  outline: none;
+}
+
+.errorList {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+
+/* The button and terms stay in reach at the foot of the screen until the form ends (phones and tablets). */
+.payBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 14px var(--gutter) 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--hairline);
+}
+
+:global(html):has(.payBar) {
+  scroll-padding-bottom: 150px;
+}
+
+.buttonPrice {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.terms {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.terms a {
+  color: var(--ink);
+}
+
+@media (min-width: 768px) {
+  .pairWide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pair,
+  .pairWide,
+  .pinRow {
+    column-gap: 20px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .section {
+    gap: 20px;
+    padding: 0 0 40px;
+  }
+
+  .section + .section {
+    padding-top: 36px;
+  }
+
+  .h2 {
+    gap: 14px;
+    line-height: 1.1;
+  }
+
+  .checks > * {
+    padding: 4px 0;
+  }
+
+  .payBar {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border-top: 0;
+  }
+
+  :global(html):has(.payBar) {
+    scroll-padding-bottom: 96px;
+  }
+
+  .terms {
+    margin-top: 4px;
+  }
+}

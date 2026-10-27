@@ -130,6 +130,7 @@ export function SizeGuideDrawer({
       side="bottom"
       width={760}
       closeLabel="Close the size guide"
+      closeStyle="outlined"
       className={styles.drawer}
     >
       <div className={styles.content}>

@@ -54,12 +54,12 @@ function asSide(value: string): Side | null {
 
 const DESCRIPTIONS: Record<Side, { title: string; description: string }> = {
   women: {
-    title: 'Women’s coats, knitwear and dresses',
+    title: 'Women’s clothing',
     description:
       'Coats for winter and travel, knitwear and silk, made in Portugal and finished by hand. Complimentary delivery and returns across India.',
   },
   men: {
-    title: 'Men’s coats, tailoring and knitwear',
+    title: 'Men’s clothing',
     description:
       'Loden and wool coats, tailoring and knitwear for men, made in Portugal and finished by hand. Complimentary delivery and returns across India.',
   },
@@ -208,7 +208,15 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
       {newShown.length ? (
         <section
           aria-labelledby="home-new"
-          className={`page-width ${styles.section} ${styles.newIn} ${newShown.length < 4 ? styles.newShort : ''}`}
+          className={[
+            'page-width',
+            styles.section,
+            styles.newIn,
+            newShown.length < 4 ? styles.newShort : null,
+            newShown.length === 2 ? styles.newTwo : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           style={{ '--new-count': newShown.length, '--new-head': newHeadSpan } as CSSProperties}
         >
           <div className={styles.sectionHead}>
@@ -231,7 +239,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
                 width={featureImage.width}
                 height={featureImage.height}
                 alt=""
-                sizes="(min-width: 1440px) 644px, 45vw"
+                sizes="(min-width: 1440px) 644px, (min-width: 1080px) 45vw, 62vw"
                 className={styles.newFeatureImage}
               />
             </Link>

@@ -72,18 +72,32 @@ export interface CareInstruction {
 
 export interface ProductDetails {
   composition: string
+  /** The outer fabric in full, for "Fabric & care": "100% virgin wool, double-faced, from Biella, Italy, 620 g per metre". */
+  outer?: string
   lining?: string
   care: CareInstruction[]
+  /** How to look after it between cleans ("Brush after wearing…"). */
+  careNote?: string
   countryOfOrigin: string
+  /** For imported goods (Legal Metrology): "September 2026". */
+  importMonth?: string
   styleCode: string
+  /** Under the size buttons and in "Size & fit": "Relaxed fit. Take your usual size, or size down for a closer fit." */
   fit?: string
+  /** The size guide's note on ease: "The coat has about 30 cm of room at the chest in every size, so it fits over knitwear." */
+  guideNote?: string
   /** Paragraphs for the Description accordion. */
   description: string[]
+  /** The points listed under the description ("Relaxed fit with a dropped shoulder"). */
+  features?: string[]
   /** Short "how it is made" lines. */
   making?: string[]
+  /** `note` says where the piece falls on the model ("The coat falls to her lower calf, about 30 cm below the knee."). */
   model?: { heightCm: number; size: string; note?: string }
   /** Garment measurements in cm, by size, for the size guide. */
   measurements?: { label: string; point: string; bySize: Record<string, number> }[]
+  /** "Complete the look": slugs of pieces chosen to wear with this one, in order. */
+  completeTheLook?: string[]
 }
 
 export const products = pgTable(

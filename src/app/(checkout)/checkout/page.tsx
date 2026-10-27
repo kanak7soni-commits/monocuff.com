@@ -1,0 +1,96 @@
+import { connection } from 'next/server'
+import { Suspense } from 'react'
+import { checkPinAction } from '@/app/actions/checkout'
+import { pageMetadata } from '@/lib/metadata'
+import { getCart } from '@/server/cart'
+import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
+import { EMI_BANKS, NETBANKING_BANKS } from '@/server/payments/types'
+import { Skeleton } from '@/ui/Skeleton'
+import { CheckoutForm, type PaymentMethodKey } from './CheckoutForm'
+import { EmptyBagRedirect } from './EmptyBag'
+import styles from './checkout-page.module.css'
+
+export const metadata = pageMetadata({
+  title: 'Checkout',
+  description: 'Contact details, delivery address and payment for your order, with the total including GST.',
+  path: '/checkout',
+  noIndex: true,
+})
+
+const METHODS: readonly PaymentMethodKey[] = ['upi', 'card', 'netbanking', 'emi', 'cod']
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
+
+/**
+ * Checkout (Checkout and MCheckout boards): one page with three numbered sections (contact,
+ * delivery, payment) and the order summary beside it from 1080 px, or behind "Show order
+ * summary" on smaller screens. Everything here reads the shopper's bag and details, so it
+ * streams inside Suspense behind a placeholder of the same shape.
+ */
+export default function CheckoutPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <Suspense fallback={<CheckoutPlaceholder />}>
+      <CheckoutContent searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function CheckoutContent({ searchParams }: { searchParams: SearchParams }) {
+  // Delivery dates depend on the time of the request.
+  await connection()
+  const [cart, defaults, query] = await Promise.all([getCart(), getCheckoutDefaults(), searchParams])
+  if (cart.lines.length === 0) return <EmptyBagRedirect />
+
+  const pin = defaults.address?.pin
+  const [totalsByMethod, pinInfo] = await Promise.all([getDeliveryTotals(cart), pin ? checkPinAction(pin) : null])
+  const asked = typeof query.pay === 'string' ? query.pay : null
+  const initialMethod = METHODS.find((m) => m === asked) ?? null
+
+  return (
+    <CheckoutForm
+      // A shopper who signs in part-way starts again from their saved details.
+      key={defaults.userId ?? 'guest'}
+      cart={cart}
+      totalsByMethod={totalsByMethod}
+      defaults={defaults}
+      initialPin={pinInfo?.ok ? pinInfo : null}
+      initialMethod={initialMethod}
+      netbankingBanks={[...NETBANKING_BANKS]}
+      emiBanks={[...EMI_BANKS]}
+      now={new Date().toISOString()}
+    />
+  )
+}
+
+/** The page's shape while the bag and details load: the phone summary bar, the title and quiet blocks. */
+function CheckoutPlaceholder() {
+  return (
+    <div aria-busy="true">
+      <div className={styles.barPlaceholder}>
+        <Skeleton width={170} height={16} />
+        <Skeleton width={80} height={16} />
+      </div>
+      <div className={styles.page}>
+        <h1 className={styles.title}>Checkout</h1>
+        <div className={styles.layout}>
+          <div className={styles.placeholderForm}>
+            <Skeleton width={200} height={28} />
+            <div className={styles.placeholderPair}>
+              <Skeleton height={48} />
+              <Skeleton height={48} />
+            </div>
+            <Skeleton width="60%" height={20} />
+            <Skeleton width="55%" height={20} />
+            <Skeleton width={200} height={28} />
+            <Skeleton height={48} />
+            <Skeleton height={48} />
+            <Skeleton height={48} />
+          </div>
+          <div className={styles.placeholderAside}>
+            <Skeleton height={420} />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

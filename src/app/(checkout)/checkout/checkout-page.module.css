@@ -1,0 +1,170 @@
+/* Checkout page frame (Checkout and MCheckout boards): one column, then the order summary alongside from 1080 px. */
+
+.page {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px var(--gutter) 40px;
+}
+
+.title {
+  margin-bottom: 4px;
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.aside {
+  display: none;
+}
+
+/* ───────── "Show order summary" bar, below 1080 px ───────── */
+
+.summaryBar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.summaryToggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 0 var(--gutter);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  text-align: left;
+}
+
+.summaryToggle:focus-visible {
+  outline-offset: -3px;
+}
+
+.summaryToggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chevron {
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.summaryToggle[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.summaryTotal {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.summaryPanel {
+  border-top: 1px solid var(--hairline);
+}
+
+.summaryPanel > section {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.returns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 0 48px;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-top: 40px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .summaryBar,
+  .barPlaceholder {
+    display: none;
+  }
+
+  .page {
+    padding: 44px var(--gutter) 96px;
+  }
+
+  .title {
+    margin-bottom: 36px;
+  }
+
+  /* 641 : 407 at 1440 px, as on the Checkout board. */
+  .layout {
+    grid-template-columns: minmax(0, 1.575fr) minmax(0, 1fr);
+    gap: 64px;
+  }
+
+  .aside {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+}
+
+/* ───────── Placeholder while the bag loads ───────── */
+
+.barPlaceholder {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 var(--gutter);
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.placeholderForm {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.placeholderPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.placeholderAside {
+  display: none;
+}
+
+@media (min-width: 1080px) {
+  .placeholderForm {
+    padding-top: 0;
+  }
+
+  .placeholderAside {
+    display: block;
+  }
+}
