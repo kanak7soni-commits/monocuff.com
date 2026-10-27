@@ -16,6 +16,8 @@ export interface ProductGridProps {
 
 export interface ProductGridRowProps {
   children: ReactNode
+  /** A class for the row's list item, for example to show it at some widths only. */
+  className?: string
 }
 
 /** A full-width row inside the grid, such as the "Layered for evening" shop-the-look row. */
@@ -23,8 +25,24 @@ export function ProductGridRow({ children }: ProductGridRowProps) {
   return <>{children}</>
 }
 
+export interface ProductGridItemProps {
+  children: ReactNode
+  /** A class for the cell's list item, for example to show an editorial tile at some widths only. */
+  className?: string
+}
+
+/** One cell the size of a card, when its list item needs a class of its own. */
+export function ProductGridItem({ children }: ProductGridItemProps) {
+  return <>{children}</>
+}
+
 function isRow(child: ReactNode): child is ReactElement<ProductGridRowProps> {
   return isValidElement(child) && child.type === ProductGridRow
+}
+
+function itemClass(child: ReactNode): string | undefined {
+  if (!isValidElement<{ className?: string }>(child)) return undefined
+  return child.type === ProductGridRow || child.type === ProductGridItem ? child.props.className : undefined
 }
 
 /**
@@ -43,7 +61,10 @@ export function ProductGrid({ children, columns, label, className }: ProductGrid
     // role="list" keeps the list semantics that Safari drops when list-style is none.
     <ul role="list" className={className ? `${styles.grid} ${className}` : styles.grid} style={style} aria-label={label}>
       {Children.toArray(children).map((child, index) => (
-        <li key={isValidElement(child) && child.key != null ? child.key : index} className={isRow(child) ? styles.row : styles.cell}>
+        <li
+          key={isValidElement(child) && child.key != null ? child.key : index}
+          className={[isRow(child) ? styles.row : styles.cell, itemClass(child)].filter(Boolean).join(' ')}
+        >
           {child}
         </li>
       ))}

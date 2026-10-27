@@ -24,6 +24,8 @@ export interface ProductCardProps {
   priority?: boolean
   /** The image `sizes` for the grid the card sits in; `cardImageSizes(columns)` builds it. */
   sizes?: string
+  /** A short muted line above the name, such as who a gift is for ("Women and men", "Men"). */
+  kicker?: string | null
   className?: string
 }
 
@@ -43,6 +45,7 @@ export function ProductCard({
   stockLine,
   priority = false,
   sizes,
+  kicker,
   className,
 }: ProductCardProps) {
   const label = cardLabel(product.label)
@@ -85,6 +88,7 @@ export function ProductCard({
           </span>
         ) : null}
         <span className={styles.title}>
+          {kicker ? <span className={styles.kicker}>{kicker} </span> : null}
           <span className={styles.name}>{product.name}</span> <span className={styles.fabric}>{product.fabricLine}</span>
         </span>
         <span className={styles.meta}>

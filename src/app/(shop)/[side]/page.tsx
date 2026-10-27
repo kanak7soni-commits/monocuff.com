@@ -1,22 +1,46 @@
 import type { Metadata } from 'next'
+import type { CSSProperties } from 'react'
+import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { journalStories, storiesForSide } from '@/content'
+import { staticImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
-import { getCategories } from '@/server/catalog'
-import type { Side } from '@/theme/store'
+import { formatINR, type Paise } from '@/lib/money'
+import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { heightLabel } from '@/lib/sizes'
+import { siteJsonLd } from '@/lib/structured-data'
+import { getCategories, getFabrics, getProduct, listProducts, type ProductCardData } from '@/server/catalog'
+import { getCardStock, getLookPieces } from '@/server/editorial'
+import { store, type Side } from '@/theme/store'
+import { Button } from '@/ui/Button'
+import { ChalkUnderline } from '@/ui/ChalkUnderline'
+import { FabricCard } from '@/ui/FabricCard'
+import { Icon } from '@/ui/Icon'
+import { JsonLd } from '@/ui/JsonLd'
+import { ProductCard } from '@/ui/ProductCard'
+import { ProductGrid } from '@/ui/ProductGrid'
+import { Selvedge } from '@/ui/Selvedge'
+import { ShopTheLook } from '@/ui/ShopTheLook'
+import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
+import { StoryCard } from '@/ui/StoryCard'
+import { WovenLabel } from '@/ui/WovenLabel'
+import { atelier, campaigns, photoCredit, type Campaign } from './campaign'
 import styles from './home.module.css'
 
 /*
- * Provisional side home, so the shop frame can be seen and tested. A later wave replaces the
- * body with the Home and MHome boards; keep generateStaticParams and the notFound() for any other
- * value. (`dynamicParams = false` is not allowed with Cache Components, so an unknown first segment
- * such as /kids reaches this page and is answered with the 404 here.)
+ * The Women and Men home pages (Home and MHome boards). Everything here is catalogue content,
+ * cached and prerendered with the static shell: categories and their counts, new arrivals, the
+ * fabrics, the look in the photograph and the gifts. The viewer's own state (wishlist hearts, the
+ * bag) is filled in by the shop frame, so nothing on this page waits for the request.
  */
 
 /**
  * The side is checked before anything streams so that an unknown first segment answers with a real
  * 404 status; that read of params blocks a navigation by design, so instant validation is off here.
  * Both real sides are prerendered, so navigations to them are served from the static shell anyway.
+ * (`dynamicParams = false` is not allowed with Cache Components, so an unknown first segment such
+ * as /kids reaches this page and is answered with notFound().)
  */
 export const instant = false
 
@@ -28,43 +52,489 @@ function asSide(value: string): Side | null {
   return value === 'women' || value === 'men' ? value : null
 }
 
+const DESCRIPTIONS: Record<Side, { title: string; description: string }> = {
+  women: {
+    title: 'Women’s coats, knitwear and dresses',
+    description:
+      'Coats for winter and travel, knitwear and silk, made in Portugal and finished by hand. Complimentary delivery and returns across India.',
+  },
+  men: {
+    title: 'Men’s coats, tailoring and knitwear',
+    description:
+      'Loden and wool coats, tailoring and knitwear for men, made in Portugal and finished by hand. Complimentary delivery and returns across India.',
+  },
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ side: string }> }): Promise<Metadata> {
   const side = asSide((await params).side)
   if (!side) return {}
+  const hero = staticImage(campaigns[side].hero.src)
   return pageMetadata({
-    title: side === 'men' ? 'Menswear' : 'Womenswear',
-    description:
-      side === 'men'
-        ? 'Loden and wool coats, tailoring and knitwear for men, made in Portugal and finished by hand.'
-        : 'Coats, knitwear and dresses for women, made in Portugal and finished by hand.',
+    ...DESCRIPTIONS[side],
     path: `/${side}`,
+    image: { ...hero, alt: campaigns[side].hero.alt },
   })
 }
+
+/** "Women and men", "Men", "Women": who a gift is for. */
+function forWhom(side: ProductCardData['side']): string {
+  return side === 'unisex' ? 'Women and men' : side === 'men' ? 'Men' : 'Women'
+}
+
+const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
 
 export default async function SideHome({ params }: { params: Promise<{ side: string }> }) {
   // Checked before anything streams, so an unknown first segment (/kids) answers with a 404 status.
   const side = asSide((await params).side)
   if (!side) notFound()
-  const categories = (await getCategories(side)).filter((c) => c.count > 0)
+  const campaign = campaigns[side]
+
+  const [categories, newIn, fabrics, lookPieces, lead, feature, gifts] = await Promise.all([
+    getCategories(side),
+    listProducts({ side, isNew: true }),
+    getFabrics(),
+    getLookPieces(campaign.look),
+    getProduct(campaign.look[0]!),
+    getProduct(campaign.categoryFeature.slug),
+    listProducts({ slugs: campaign.gifts }),
+  ])
+  const newShown = newIn.slice(0, 4)
+  // A single new arrival is shown beside a second photograph of it, so the row reads as a feature.
+  const [stock, newFeature] = await Promise.all([
+    getCardStock([...newShown, ...gifts].map((p) => p.id)),
+    newShown.length === 1 ? getProduct(newShown[0]!.slug) : null,
+  ])
+  const featureImage = newFeature?.images.find((i) => i.role === 'gallery') ?? null
+  const newHeadSpan = featureImage ? 1 : 4 - newShown.length
+  const lineFor = (p: ProductCardData) => (stock[p.id] ? stockLine(stock[p.id]!) : null)
+
+  const shownCategories = categories.filter((c) => c.count > 0)
+  const shownFabrics = fabrics.filter((f) => f.count > 0)
+  const giftFrom = Math.min(store.policies.giftCardFrom, ...gifts.map((g) => g.price)) as Paise
+
+  const model = lead?.details.model
+  const heroCaption = [model ? `The model is ${heightLabel(model.heightCm)} and wears size ${model.size}.` : null, photoCredit(campaign.hero.src)]
+    .filter(Boolean)
+    .join(' ')
+
+  const leadStory = storiesForSide(side)[0] ?? journalStories[0]!
+  const moreStories = journalStories.filter((s) => s.slug !== leadStory.slug).slice(0, 3)
+  const giftLine = `${store.announcement.text.split('. ')[0]?.replace(/\.$/, '')}.`
 
   return (
-    <div className={`page-width ${styles.home}`}>
-      <h1 className={styles.title}>{side === 'men' ? 'Men' : 'Women'}</h1>
-      <section aria-labelledby="home-categories" className={styles.section}>
-        <h2 id="home-categories" className={styles.subtitle}>
+    <div className={styles.home}>
+      <JsonLd data={siteJsonLd()} />
+
+      {/* ───────── Campaign ───────── */}
+      <section aria-labelledby="home-title" className={styles.campaign}>
+        <figure className={styles.hero}>
+          <HeroPicture campaign={campaign} />
+          <figcaption className={`page-width ${styles.heroCaption}`}>
+            <span>
+              <i className={styles.heroTitle}>{campaign.heroTitle}</i> {heroCaption}
+            </span>
+            {lookPieces.length > 1 ? (
+              <ShopTheLook
+                pieces={lookPieces}
+                title="Shop the look"
+                label={`Shop the look (${items(lookPieces.length)})`}
+                fallbackHref={lookPieces[0]!.href}
+                className={styles.captionLink}
+              />
+            ) : lookPieces[0] ? (
+              <Link href={lookPieces[0].href} className={styles.captionLink}>
+                Shop {inSentence(lookPieces[0].name)}
+              </Link>
+            ) : null}
+          </figcaption>
+        </figure>
+
+        <div className={`page-width ${styles.intro}`}>
+          <div className={styles.headline}>
+            <WovenLabel>{store.season}</WovenLabel>
+            <h1 id="home-title" className={styles.display}>
+              <Headline text={campaign.headline.text} chalk={campaign.headline.chalk} />
+            </h1>
+          </div>
+          <div className={styles.introText}>
+            <p className={styles.introParagraph}>{campaign.intro}</p>
+            <div className={styles.introActions}>
+              <Button href={campaign.primary.href} className={styles.primary}>
+                {campaign.primary.label}
+              </Button>
+              <Link href={campaign.secondary.href} className={styles.textLink}>
+                {campaign.secondary.label}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────── Shop by category ───────── */}
+      <section aria-labelledby="home-categories" className={`page-width ${styles.section}`}>
+        <h2 id="home-categories" className={`${styles.h2} ${styles.categoriesTitle}`}>
           Shop by category
         </h2>
-        <ul className={styles.list}>
-          {categories.map((c) => (
-            <li key={c.slug}>
-              <Link href={`/${side}/${c.slug}`} className={styles.row}>
-                <span className={styles.name}>{c.name}</span>
-                <span className={styles.meta}>{c.count === 1 ? '1 item' : `${c.count} items`}</span>
-              </Link>
+        <div className={styles.categories} style={{ '--category-rows': shownCategories.length + (gifts.length ? 1 : 0) } as CSSProperties}>
+          <ul className={styles.categoryList}>
+            {shownCategories.map((c) => (
+              <li key={c.slug}>
+                <Link href={`/${side}/${c.slug}`} className={styles.categoryRow}>
+                  <span className={styles.categoryName}>{c.name}</span>
+                  <span className={styles.categoryMeta}>
+                    {items(c.count)}
+                    <Icon name="chevron-right" size={16} className={styles.chevron} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+            {gifts.length ? (
+              <li>
+                <a href="#home-gifts" className={styles.categoryRow}>
+                  <span className={styles.categoryName}>Diwali gifts &amp; gift cards</span>
+                  <span className={styles.categoryMeta}>
+                    <span className="price">From {formatINR(giftFrom)}</span>
+                    <Icon name="chevron-right" size={16} className={styles.chevron} />
+                  </span>
+                </a>
+              </li>
+            ) : null}
+          </ul>
+          {feature ? <CategoryFeature product={feature} position={campaign.categoryFeature.position} /> : null}
+        </div>
+      </section>
+
+      {/* ───────── New in ───────── */}
+      {newShown.length ? (
+        <section
+          aria-labelledby="home-new"
+          className={`page-width ${styles.section} ${styles.newIn} ${newShown.length < 4 ? styles.newShort : ''}`}
+          style={{ '--new-count': newShown.length, '--new-head': newHeadSpan } as CSSProperties}
+        >
+          <div className={styles.sectionHead}>
+            <h2 id="home-new" className={styles.h2}>
+              New in
+            </h2>
+            {newShown.length < 4 ? (
+              <p className={styles.newNote}>
+                New for {store.season}: {pieceList(newShown.map((p) => p.name))}.
+              </p>
+            ) : null}
+            <Link href={`/${side}/new-in`} className={styles.textLink}>
+              Shop all new arrivals ({newIn.length})
+            </Link>
+          </div>
+          {featureImage && newFeature ? (
+            <Link href={`/products/${newFeature.slug}`} className={styles.newFeature} tabIndex={-1} aria-hidden="true">
+              <Image
+                src={featureImage.src}
+                width={featureImage.width}
+                height={featureImage.height}
+                alt=""
+                sizes="(min-width: 1440px) 644px, 45vw"
+                className={styles.newFeatureImage}
+              />
+            </Link>
+          ) : null}
+          <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 4 }} label="New in" className={styles.newCards}>
+            {newShown.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                stockLine={lineFor(product)}
+                sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })}
+              />
+            ))}
+          </ProductGrid>
+        </section>
+      ) : null}
+
+      {/* ───────── Diwali gifts ───────── */}
+      {gifts.length ? (
+        <section aria-labelledby="home-gifts-title" id="home-gifts" className={`page-width ${styles.section} ${styles.gifts}`}>
+          <div className={styles.sectionHead}>
+            <div className={styles.giftsHead}>
+              <h2 id="home-gifts-title" className={styles.h2}>
+                Diwali gifts
+              </h2>
+              <p className={styles.giftsText}>
+                <span>{giftLine}</span>
+                <span className={styles.muted}>
+                  Gift wrapping and a handwritten card are complimentary. We never include prices in a gift parcel.
+                </span>
+              </p>
+            </div>
+          </div>
+          <ul role="list" className={styles.giftGrid} aria-label="Diwali gifts">
+            {gifts.map((product, index) => (
+              <li key={product.id} className={index === 0 ? styles.giftWide : undefined}>
+                <ProductCard
+                  product={product}
+                  kicker={forWhom(product.side)}
+                  stockLine={lineFor(product)}
+                  className={index === 0 ? styles.wideCard : undefined}
+                  sizes={
+                    index === 0
+                      ? '(min-width: 1440px) 644px, (min-width: 1080px) 45vw, 92vw'
+                      : '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, 46vw'
+                  }
+                />
+              </li>
+            ))}
+            <li>
+              <GiftCardTile from={store.policies.giftCardFrom as Paise} />
             </li>
-          ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* ───────── The atelier ───────── */}
+      <section aria-labelledby="home-atelier" className={`inverse ${styles.atelier}`}>
+        <Selvedge inverse />
+        <div className={`page-width ${styles.atelierInner}`}>
+          <figure className={styles.atelierFigure}>
+            <AtelierImage />
+            <figcaption className={styles.atelierCaption}>
+              {atelier.caption} {photoCredit(atelier.image.src)}
+            </figcaption>
+          </figure>
+          <div className={styles.atelierText}>
+            <p className={styles.atelierKicker}>The atelier</p>
+            <h2 id="home-atelier" className={styles.h2}>
+              {atelier.title}
+            </h2>
+            <p className={styles.atelierIntro}>{atelier.intro}</p>
+            <dl className={styles.atelierList}>
+              {atelier.details.map((d) => (
+                <div key={d.term} className={styles.atelierRow}>
+                  <dt>{d.term}</dt>
+                  <dd>{d.text}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className={styles.atelierServices}>{atelier.services}</p>
+            <div className={styles.atelierActions}>
+              <Button href="/about/atelier" variant="secondary" className={styles.atelierButton}>
+                Inside the atelier
+              </Button>
+              <Link href="/services/fittings" className={styles.textLink}>
+                Book a fitting
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────── Shop by fabric ───────── */}
+      {shownFabrics.length ? (
+        <section aria-labelledby="home-fabrics" className={`page-width ${styles.section}`}>
+          <div className={styles.sectionHead}>
+            <h2 id="home-fabrics" className={styles.h2}>
+              Shop by fabric
+            </h2>
+            <Link href="/fabrics" className={styles.textLink}>
+              All fabrics ({fabrics.length})
+            </Link>
+          </div>
+          <ul role="list" className={styles.fabricGrid}>
+            {shownFabrics.map((fabric) => (
+              <li key={fabric.slug}>
+                <FabricCard fabric={fabric} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* ───────── From the journal ───────── */}
+      <section aria-labelledby="home-journal" className={`page-width ${styles.section}`}>
+        <div className={styles.sectionHead}>
+          <h2 id="home-journal" className={styles.h2}>
+            From the journal
+          </h2>
+          <Link href="/journal" className={styles.textLink}>
+            All stories
+          </Link>
+        </div>
+        <div className={styles.journal}>
+          <StoryCard story={leadStory} variant="lead" side={side} className={styles.leadStory} />
+          <ul role="list" className={styles.storyList}>
+            {moreStories.map((story) => (
+              <li key={story.slug}>
+                <StoryCard story={story} variant="row" side={side} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ───────── Services ───────── */}
+      <section aria-labelledby="home-services" className={`page-width ${styles.services}`}>
+        <h2 id="home-services" className={styles.servicesTitle}>
+          Our services
+        </h2>
+        <div className={styles.servicesWide}>
+          <p className={styles.servicesSentence}>
+            Delivery and returns are complimentary across India, as are sleeve and hem alterations within{' '}
+            {store.policies.alterationDays}&nbsp;days. We repair what we make for as long as you wear&nbsp;it.
+          </p>
+          <p className={styles.servicesLinks}>
+            <Link href="/services/fittings">Book a fitting</Link>
+            <a href={store.clientServices.whatsappHref}>Chat with a client advisor on WhatsApp</a>
+          </p>
+        </div>
+        <ul className={styles.servicesList}>
+          <li>
+            <Link href="/help/delivery" className={styles.serviceRow}>
+              <span className={styles.serviceText}>
+                <span className={styles.serviceName}>Delivery and returns</span>
+                <span className={styles.serviceDetail}>
+                  Complimentary across India. Free returns within {store.policies.returnDays}&nbsp;days, with doorstep pickup.
+                </span>
+              </span>
+              <Icon name="chevron-right" size={16} />
+            </Link>
+          </li>
+          <li>
+            <Link href="/services/fittings#alterations" className={styles.serviceRow}>
+              <span className={styles.serviceText}>
+                <span className={styles.serviceName}>Alterations</span>
+                <span className={styles.serviceDetail}>
+                  Complimentary sleeve and hem alterations within {store.policies.alterationDays}&nbsp;days.
+                </span>
+              </span>
+              <Icon name="chevron-right" size={16} />
+            </Link>
+          </li>
+          <li>
+            <Link href="/services/fittings#repairs" className={styles.serviceRow}>
+              <span className={styles.serviceText}>
+                <span className={styles.serviceName}>Repairs</span>
+                <span className={styles.serviceDetail}>For everything we make, for as long as you own it.</span>
+              </span>
+              <Icon name="chevron-right" size={16} />
+            </Link>
+          </li>
         </ul>
       </section>
     </div>
+  )
+}
+
+/** The headline, with the tailor's chalk under one word. */
+function Headline({ text, chalk }: { text: string; chalk: string }) {
+  const at = text.indexOf(chalk)
+  if (at < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, at)}
+      <ChalkUnderline>{chalk}</ChalkUnderline>
+      {text.slice(at + chalk.length)}
+    </>
+  )
+}
+
+/**
+ * The campaign photograph: the landscape frame from 768 px and, where the campaign has one, a
+ * taller frame for phones (art direction with <picture>). Only the frame that fits is fetched.
+ */
+function HeroPicture({ campaign }: { campaign: Campaign }) {
+  const wide = staticImage(campaign.hero.src)
+  const tall = staticImage(campaign.phoneHero.src)
+  const common = { alt: campaign.hero.alt, sizes: '100vw', quality: 75 }
+  const {
+    props: { srcSet: wideSet },
+  } = getImageProps({ ...common, src: wide.src, width: wide.width, height: wide.height })
+  const {
+    props: { srcSet: tallSet, ...img },
+  } = getImageProps({ ...common, src: tall.src, width: tall.width, height: tall.height })
+  return (
+    <picture className={styles.heroPicture}>
+      <source media="(min-width: 768px)" srcSet={wideSet} sizes="100vw" />
+      {/* eslint-disable-next-line jsx-a11y/alt-text -- art direction from getImageProps; the alt is in the props */}
+      <img
+        {...img}
+        srcSet={tallSet}
+        loading="eager"
+        fetchPriority="high"
+        className={styles.heroImage}
+        style={
+          {
+            '--hero-position': campaign.hero.position ?? '50% 50%',
+            '--hero-position-phone': campaign.phoneHero.position ?? '50% 50%',
+          } as CSSProperties
+        }
+      />
+    </picture>
+  )
+}
+
+/** The photograph beside "Shop by category", with "Shop the Ecru Trench". */
+function CategoryFeature({ product, position }: { product: NonNullable<Awaited<ReturnType<typeof getProduct>>>; position?: string }) {
+  const image = product.images.find((i) => i.role === 'main') ?? product.images[0]
+  if (!image) return null
+  return (
+    <figure className={styles.feature}>
+      <div className={styles.featureFrame}>
+        <Image
+          src={image.src}
+          width={image.width}
+          height={image.height}
+          alt={image.alt}
+          sizes="(min-width: 1440px) 470px, (min-width: 1080px) 33vw, 92vw"
+          className={styles.featureImage}
+          style={position ? { objectPosition: position } : undefined}
+        />
+      </div>
+      <figcaption className={styles.featureCaption}>
+        <i className={styles.heroTitle}>
+          {product.name} {product.fabricLine}.
+        </i>
+        <Link href={`/products/${product.slug}`} className={styles.captionLink}>
+          Shop {inSentence(product.name)}
+        </Link>
+      </figcaption>
+    </figure>
+  )
+}
+
+function AtelierImage() {
+  const { src, width, height } = staticImage(atelier.image.src)
+  return (
+    <Image
+      src={src}
+      width={width}
+      height={height}
+      alt={atelier.image.alt}
+      sizes="(min-width: 1440px) 680px, (min-width: 1080px) 48vw, 100vw"
+      className={styles.atelierImage}
+    />
+  )
+}
+
+/** The gift card, drawn as the card itself: indigo, the wordmark and the inverse selvedge. */
+function GiftCardTile({ from }: { from: Paise }) {
+  return (
+    <article className={styles.giftCard}>
+      <div className={styles.giftCardMedia} aria-hidden="true">
+        <span className={styles.giftCardFace}>
+          <WovenLabel size="sm" className={styles.giftCardLabel}>
+            Gift card
+          </WovenLabel>
+          <span className={styles.giftCardMark}>{store.wordmark}</span>
+          <Selvedge inverse className={styles.giftCardEdge} />
+        </span>
+      </div>
+      <div className={styles.giftCardWords}>
+        <span className={styles.giftCardKicker}>Women and men</span>
+        <h3 className={styles.giftCardName}>
+          <Link href="/gift-cards" className={styles.giftCardLink}>
+            Gift cards
+          </Link>
+        </h3>
+        <span className={styles.giftCardFabric}>by email or in a gift box</span>
+        <span className={`price ${styles.giftCardPrice}`}>From {formatINR(from)}</span>
+      </div>
+    </article>
   )
 }

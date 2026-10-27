@@ -1,0 +1,161 @@
+import type { Metadata } from 'next'
+import Image from 'next/image'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { staticImage } from '@/lib/images'
+import { pageMetadata } from '@/lib/metadata'
+import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { breadcrumbJsonLd } from '@/lib/structured-data'
+import { getFabrics, listProducts } from '@/server/catalog'
+import { getCardStock } from '@/server/editorial'
+import { Breadcrumbs } from '@/ui/Breadcrumbs'
+import { FabricCard, itemCount } from '@/ui/FabricCard'
+import { JsonLd } from '@/ui/JsonLd'
+import { ProductCard } from '@/ui/ProductCard'
+import { ProductGrid } from '@/ui/ProductGrid'
+import styles from '../fabrics.module.css'
+
+/*
+ * One fabric: where it is woven, its weight, what it is like, a photograph of it, and the pieces
+ * made in it. Prerendered for every fabric in the catalogue; an unknown slug is a 404.
+ */
+export const instant = false
+
+export async function generateStaticParams() {
+  const fabrics = await getFabrics()
+  return fabrics.map((fabric) => ({ slug: fabric.slug }))
+}
+
+async function fabricFor(slug: string) {
+  const fabrics = await getFabrics()
+  return fabrics.find((f) => f.slug === slug) ?? null
+}
+
+/** Up to 155 characters, ending on a full word. */
+function clip(text: string, max = 155): string {
+  if (text.length <= max) return text
+  return `${text.slice(0, text.lastIndexOf(' ', max - 1)).replace(/[,;:]$/, '')}…`
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const fabric = await fabricFor((await params).slug)
+  if (!fabric) return {}
+  const swatch = staticImage(fabric.swatchImage)
+  return pageMetadata({
+    title: `${fabric.name}, from ${fabric.origin}`,
+    description: clip(`${fabric.name} from ${fabric.origin}. ${fabric.description}`),
+    path: `/fabrics/${fabric.slug}`,
+    image: { ...swatch, alt: `${fabric.name}, close up` },
+  })
+}
+
+const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const
+
+/** Words that keep their capital inside a sentence ("Irish linen", "Shetland check"). */
+const PROPER = /^(Irish|Shetland|Harris|Scottish|Italian|Portuguese|Tyrolean|Indian)\b/
+
+/** "Double-faced wool" → "double-faced wool", "Irish linen" stays as it is. */
+function inSentence(name: string): string {
+  return PROPER.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1)
+}
+
+export default async function FabricPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
+  const [fabrics, products] = await Promise.all([getFabrics(), listProducts({ fabric: slug })])
+  const fabric = fabrics.find((f) => f.slug === slug)
+  if (!fabric) notFound()
+  const stock = await getCardStock(products.map((p) => p.id))
+  const others = fabrics.filter((f) => f.slug !== fabric.slug)
+  const swatch = staticImage(fabric.swatchImage)
+  const crumbs = [{ label: 'Fabrics', href: '/fabrics' }, { label: fabric.name, href: `/fabrics/${fabric.slug}` }]
+
+  return (
+    <div className={`page-width ${styles.page}`}>
+      <JsonLd data={breadcrumbJsonLd(crumbs)} />
+      <Breadcrumbs items={crumbs} />
+
+      <article className={styles.story}>
+        <div className={styles.swatch}>
+          <Image
+            src={swatch.src}
+            width={swatch.width}
+            height={swatch.height}
+            alt={`${fabric.name}, close up`}
+            sizes="(min-width: 1440px) 640px, (min-width: 1080px) 45vw, 92vw"
+            preload
+            className={styles.swatchImage}
+          />
+        </div>
+        <div className={styles.storyText}>
+          <p className={styles.kicker}>Fabric</p>
+          <h1 className={styles.title}>{fabric.name}</h1>
+          <p className={styles.description}>{fabric.description}</p>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Woven in</dt>
+              <dd>{fabric.origin}</dd>
+            </div>
+            {fabric.weight ? (
+              <div>
+                <dt>Weight</dt>
+                <dd>{fabric.weight}</dd>
+              </div>
+            ) : null}
+            {fabric.usedFor && products.length ? (
+              <div>
+                <dt>We make</dt>
+                <dd>{fabric.usedFor}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+      </article>
+
+      <section aria-labelledby="fabric-pieces" className={styles.section}>
+        <div className={styles.sectionHead}>
+          <h2 id="fabric-pieces" className={styles.h2}>
+            Made in {inSentence(fabric.name)}
+          </h2>
+          {products.length ? <p className={styles.count}>{itemCount(products.length)}</p> : null}
+        </div>
+        {products.length ? (
+          <ProductGrid columns={COLUMNS} label={`Made in ${inSentence(fabric.name)}`}>
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                stockLine={stock[product.id] ? stockLine(stock[product.id]!) : null}
+                sizes={cardImageSizes(COLUMNS)}
+              />
+            ))}
+          </ProductGrid>
+        ) : (
+          <p className={styles.empty}>
+            We have nothing in {inSentence(fabric.name)} in the collection at the moment.{' '}
+            <Link href="/fabrics">See the other fabrics</Link>, or <Link href="/help/contact">ask a client advisor</Link>.
+          </p>
+        )}
+      </section>
+
+      {others.length ? (
+        <section aria-labelledby="fabric-others" className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2 id="fabric-others" className={styles.h2}>
+              Other fabrics
+            </h2>
+            <Link href="/fabrics" className={styles.textLink}>
+              All fabrics ({fabrics.length})
+            </Link>
+          </div>
+          <ul role="list" className={styles.grid}>
+            {others.map((other) => (
+              <li key={other.slug}>
+                <FabricCard fabric={other} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  )
+}

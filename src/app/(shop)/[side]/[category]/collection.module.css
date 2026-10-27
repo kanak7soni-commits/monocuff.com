@@ -1,0 +1,483 @@
+/* The collection page, from the Collection (1440 px) and MCollection (390 px) boards. */
+
+.page {
+  padding-bottom: 0;
+}
+
+.breadcrumbs {
+  padding-top: 24px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px 64px;
+  padding: 2px 0 20px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title {
+  font-size: var(--fs-h1);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.count {
+  min-height: 24px;
+  font-size: var(--fs-body);
+  color: var(--ink-muted);
+}
+
+.intro {
+  display: none;
+  max-width: 31em;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+}
+
+@media (min-width: 768px) {
+  .breadcrumbs {
+    padding-top: 24px;
+  }
+
+  .header {
+    padding: 22px 0 36px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .heading {
+    gap: 12px;
+  }
+
+  .title {
+    line-height: 1;
+  }
+
+  .intro {
+    display: block;
+  }
+}
+
+/* ───────────── Grid ───────────── */
+
+/* The board sets 56 px between rows from 1080 px (the shared grid's 40 px elsewhere). */
+@media (min-width: 1080px) {
+  .grid.grid {
+    row-gap: 56px;
+  }
+}
+
+/* The look row is placed twice: after four items on phones and after three from 768 px. */
+.onlyWide {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .onlyWide {
+    display: block;
+  }
+
+  .onlyPhone {
+    display: none;
+  }
+}
+
+/* ───────────── Shop the look ───────────── */
+
+.look {
+  display: flex;
+  flex-direction: column;
+  margin: 4px calc(-1 * var(--gutter));
+}
+
+.lookImage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  object-position: 40% 50%;
+  background: var(--surface-sunk);
+}
+
+.lookText {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px var(--gutter) 0;
+}
+
+.lookEyebrow {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.lookTitle {
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.lookCaption {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+}
+
+.lookPieces {
+  margin-top: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.lookPieces li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.lookPiece {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 44px;
+  padding: 12px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.lookPiece:hover {
+  color: inherit;
+}
+
+.lookPiece:hover .lookPieceName {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.lookName {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lookPieceName {
+  font-family: var(--font-house-stack);
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.lookFabric {
+  font-family: var(--font-house-stack);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.lookPiece :global(.price) {
+  font-weight: 500;
+}
+
+.lookAction {
+  align-self: flex-start;
+  margin-top: 4px;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .look {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    align-items: end;
+    margin: 0;
+  }
+
+  .lookImage {
+    grid-column: span 2;
+  }
+
+  .lookText {
+    gap: 16px;
+    padding: 0 8px 4px 0;
+  }
+
+  .lookTitle {
+    line-height: 1.05;
+    letter-spacing: var(--tracking-heading);
+  }
+
+  .lookPieces {
+    margin-top: 8px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .lookText {
+    padding: 0 8px 4px 24px;
+  }
+}
+
+/* ───────────── Fittings tile ───────────── */
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tileMedia {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: var(--inverse);
+}
+
+.tileImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The words sit on a solid indigo fade, never on the busy part of the photograph. */
+.tileOverlay {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 72px 10px 12px;
+  background: linear-gradient(color-mix(in srgb, var(--inverse) 0%, transparent), color-mix(in srgb, var(--inverse) 92%, transparent) 50%);
+  color: var(--inverse-text);
+}
+
+.tileEyebrow {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tag);
+}
+
+.tileTitle {
+  font-size: 19px;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+}
+
+.tileBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tileText {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-muted);
+  text-wrap: balance;
+}
+
+.tileLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: -10px;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .tileOverlay {
+    gap: 10px;
+    padding: 120px 28px 28px;
+  }
+
+  .tileTitle {
+    font-size: var(--fs-h3);
+  }
+
+  .tileText {
+    font-size: var(--fs-body);
+    line-height: 1.5;
+  }
+
+  .tileLink {
+    min-height: 0;
+    margin-top: 0;
+  }
+}
+
+/* ───────────── Empty views ───────────── */
+
+.empty {
+  display: grid;
+  gap: 24px;
+  margin: 24px 0 var(--section-gap);
+  padding: 24px;
+  background: var(--surface);
+}
+
+.emptyText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.emptyTitle {
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+.emptyLede {
+  max-width: 36em;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+}
+
+.emptyAction {
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--control-h);
+  margin-top: 8px;
+  padding: 0 24px;
+  border: 1px solid var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.emptyAction:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.emptyNav {
+  width: 100%;
+  max-width: 420px;
+  margin-top: 12px;
+}
+
+.emptyNavTitle {
+  margin-bottom: 4px;
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.emptyLinks {
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.emptyLinks li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.emptyLink {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-body);
+  text-decoration: none;
+}
+
+.emptyCount {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.emptyFigure {
+  max-width: 280px;
+}
+
+.emptyPaper {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 6;
+}
+
+.emptyDrawing {
+  width: 62%;
+  height: auto;
+  color: var(--ink);
+}
+
+.chalk {
+  color: var(--chalk);
+}
+
+@media (min-width: 768px) {
+  .empty {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    align-items: center;
+    gap: 48px;
+    margin-top: 32px;
+    padding: 48px;
+  }
+
+  .emptyFigure {
+    max-width: none;
+  }
+}
+
+/* ───────────── Placeholder while the view loads ───────────── */
+
+.skeletonBar {
+  display: none;
+}
+
+.skeletonFilters {
+  display: flex;
+  gap: 8px;
+}
+
+.skeletonPhoneBar {
+  display: flex;
+  align-items: center;
+  margin: 0 calc(-1 * var(--gutter)) 20px;
+  padding: 10px var(--gutter);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeletonImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  height: auto;
+}
+
+@media (min-width: 768px) {
+  .skeletonPhoneBar {
+    display: none;
+  }
+
+  .skeletonBar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 0 46px;
+  }
+}

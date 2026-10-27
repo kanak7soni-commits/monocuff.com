@@ -52,12 +52,12 @@ const POPULAR: { label: string; query?: string; href?: string }[] = [
 
 const DEBOUNCE_MS = 250
 const MIN_QUERY = 2
-/** searchAction returns at most this many; when it does, there may be more on the results page. */
-const QUICK_LIMIT = 6
-
 interface Results {
   query: string
+  /** The first few products found (searchAction returns at most six). */
   products: ProductCardData[]
+  /** Every product the search finds; the results page lists them all. */
+  total: number
 }
 
 /**
@@ -143,7 +143,7 @@ export function SearchDialog({ categories, fabrics, newIn }: SearchDialogProps) 
       try {
         const found = await searchAction(q)
         if (request.current !== id) return
-        setResults({ query: found.query, products: found.products })
+        setResults({ query: found.query, products: found.products, total: Math.max(found.total ?? 0, found.products.length) })
         setError(false)
       } catch {
         if (request.current === id) setError(true)
@@ -208,9 +208,7 @@ export function SearchDialog({ categories, fabrics, newIn }: SearchDialogProps) 
       : showing
         ? showing.products.length === 0
           ? `No results for ${showing.query}`
-          : showing.products.length >= QUICK_LIMIT
-            ? `Top ${showing.products.length} results for ${showing.query}`
-            : `${showing.products.length} ${showing.products.length === 1 ? 'result' : 'results'} for ${showing.query}`
+          : `${resultCount(showing.total)} for ${showing.query}`
         : ''
 
   return (
@@ -358,7 +356,6 @@ function Found({
   const words = tokens(results.query)
   const matchingCategories = categories.filter((c) => matchesWords(c.label, words)).slice(0, 4)
   const matchingFabrics = fabrics.filter((f) => matchesWords(f.name, words)).slice(0, 3)
-  const capped = results.products.length >= QUICK_LIMIT
   const seeAll = `/search?q=${encodeURIComponent(results.query)}`
 
   return (
@@ -401,7 +398,7 @@ function Found({
             Products
           </h2>
           <Link href={seeAll} className={styles.seeAll}>
-            {capped ? 'See all results' : `See all ${results.products.length} ${results.products.length === 1 ? 'result' : 'results'}`}
+            See all {resultCount(results.total)}
           </Link>
         </div>
         <ul className={styles.cards}>
@@ -607,6 +604,11 @@ function Colours({ colours, words }: { colours: ProductCardData['colours']; word
 }
 
 /* ───────────────────────── Text helpers ───────────────────────── */
+
+/** "1 result", "12 results" */
+function resultCount(n: number): string {
+  return n === 1 ? '1 result' : `${n} results`
+}
 
 function tokens(query: string): string[] {
   return query

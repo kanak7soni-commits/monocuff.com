@@ -1,0 +1,302 @@
+/*
+ * The journal: the Journal board for a story (its seasonal ground, display title, standfirst and
+ * byline, full-width photograph, text, "Shop the story" and "Read next"), and the index.
+ */
+
+/* ───────── Story ───────── */
+
+.themed {
+  background-color: var(--story-ground, var(--ground));
+  background-image: var(--texture-grain);
+  background-size: 256px 256px;
+}
+
+.storyHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding-top: 32px;
+}
+
+.storyTitleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kicker {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin: -10px 0;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  color: var(--story-meta, var(--ink-muted));
+  text-decoration: none;
+}
+
+.kicker:hover {
+  text-decoration: underline;
+}
+
+.storyTitle {
+  max-width: 1240px;
+  font-size: var(--fs-display);
+  line-height: 1;
+  letter-spacing: -0.028em;
+}
+
+.standfirstRow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 4px;
+}
+
+.standfirst {
+  max-width: 760px;
+  font-family: var(--font-house-stack);
+  font-size: clamp(21px, 17.6px + 0.9vw, 28px);
+  font-style: italic;
+  line-height: 1.35;
+}
+
+.byline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--story-hairline, var(--hairline));
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--story-caption, var(--ink-muted));
+}
+
+.storyHero img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.storyBody {
+  padding-top: 48px;
+}
+
+@media (min-width: 768px) {
+  .storyHeader {
+    gap: 48px;
+    padding-top: 64px;
+  }
+
+  .storyTitleBlock {
+    gap: 22px;
+  }
+
+  .standfirstRow {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 24px 80px;
+    margin-top: 6px;
+  }
+
+  .standfirst {
+    flex: 7 1 520px;
+  }
+
+  .byline {
+    flex: 3 1 300px;
+  }
+
+  .storyHero img {
+    aspect-ratio: auto;
+    height: clamp(420px, 47vw, 680px);
+  }
+
+  .storyBody {
+    padding-top: 88px;
+  }
+}
+
+/* ───────── Shop the story and Read next ───────── */
+
+.shopStory {
+  padding-top: clamp(72px, 40px + 8vw, 128px);
+  padding-bottom: clamp(64px, 40px + 6vw, 120px);
+}
+
+.h2 {
+  margin-bottom: 20px;
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-heading);
+}
+
+.shopGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.shopCards {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.shopFooter {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding-top: 24px;
+  border-top: 1px solid var(--story-hairline, var(--hairline));
+}
+
+.shopNote {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--story-caption, var(--ink-muted));
+}
+
+.shopOne {
+  font-size: var(--fs-body);
+}
+
+.readNext {
+  padding-top: 32px;
+  border-top: 1px solid var(--story-hairline, var(--hairline));
+}
+
+/* Phones: Read next as a row beside a small portrait; from 768 px a portrait above the title. */
+.readNextCard {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .h2 {
+    margin-bottom: 32px;
+  }
+
+  .shopFooter {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px 32px;
+  }
+
+  .shopFooter > :last-child {
+    padding-inline: 28px;
+  }
+
+  .readNextCard {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .shopGrid {
+    display: grid;
+    grid-template-columns: repeat(var(--cards, 3), minmax(0, 1fr)) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .shopCards {
+    grid-column: 1 / span var(--cards, 3);
+  }
+
+  .readNext {
+    padding-top: 0;
+    padding-left: 24px;
+    border-top: 0;
+    border-left: 1px solid var(--story-hairline, var(--hairline));
+    align-self: stretch;
+  }
+
+  .readNextCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .readNextCard > :first-child img {
+    aspect-ratio: 2 / 3;
+  }
+}
+
+/* ───────── Index ───────── */
+
+.index {
+  padding-top: clamp(32px, 20px + 3vw, 64px);
+  padding-bottom: var(--section-gap);
+}
+
+.indexHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: clamp(32px, 20px + 3vw, 56px);
+}
+
+.indexTitle {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-heading);
+}
+
+.indexIntro {
+  max-width: 36em;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-editorial);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.indexLead {
+  padding-bottom: clamp(48px, 30px + 4vw, 96px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.indexGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 12px;
+  padding-top: clamp(40px, 30px + 3vw, 72px);
+  list-style: none;
+}
+
+.indexGrid > li {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .indexGrid {
+    gap: 48px 24px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .indexLead {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 48px;
+    align-items: end;
+  }
+
+  .indexGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The newest story leads the index at the size of a section heading. */
+.indexLead h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+}

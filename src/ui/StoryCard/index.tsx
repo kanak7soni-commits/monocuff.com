@@ -1,0 +1,94 @@
+import Image from 'next/image'
+import Link from 'next/link'
+import { readTimeLabel } from '@/content/text'
+import type { Figure, JournalStory } from '@/content/types'
+import { staticImage } from '@/lib/images'
+import type { Side } from '@/theme/store'
+import styles from './StoryCard.module.css'
+
+export interface StoryCardProps {
+  story: Pick<JournalStory, 'href' | 'title' | 'category' | 'side' | 'readMinutes' | 'hero' | 'teaser' | 'standfirst'>
+  /**
+   * `lead`: the large 3 : 2 story of a band (home, journal). `row`: a 136 px portrait beside the
+   * title, in a list. `tile`: a portrait above the title, in a grid or as "Read next".
+   */
+  variant?: 'lead' | 'row' | 'tile'
+  /** The side the page is for: a story from the other side is introduced as "Men's journal". */
+  side?: Side
+  /** The line above the title; defaults to `storyKicker(story, side)`. */
+  kicker?: string
+  /** Heading level for the title (default 3). */
+  headingLevel?: 2 | 3
+  /** Load the photograph at once (only for the largest image above the fold). */
+  preload?: boolean
+  /** Show the story's italic standfirst under the title. */
+  standfirst?: boolean
+  className?: string
+}
+
+/** "Men’s journal", "Women’s journal", or the category for a story written for both. */
+export function journalLabel(story: Pick<JournalStory, 'category' | 'side'>): string {
+  if (story.side === 'men') return 'Men’s journal'
+  if (story.side === 'women') return 'Women’s journal'
+  return story.category
+}
+
+/**
+ * The line above a story's title: its category ("Travel", "Care"), or "Men's journal" and
+ * "Women's journal" for a story written for the other side, as on the Home board.
+ */
+export function storyKicker(story: Pick<JournalStory, 'category' | 'side'>, side?: Side): string {
+  if (side && story.side !== 'both' && story.side !== side) return story.side === 'men' ? 'Men’s journal' : 'Women’s journal'
+  return story.category
+}
+
+const SIZES = {
+  lead: '(min-width: 1440px) 790px, (min-width: 1080px) 56vw, 92vw',
+  row: '136px',
+  tile: '(min-width: 1440px) 420px, (min-width: 1080px) 30vw, (min-width: 768px) 46vw, 92vw',
+} as const
+
+/**
+ * A journal story as a card: the photograph, the category, the title in the house serif and the
+ * reading time. The title is the link and its hit area covers the whole card, so the photograph
+ * keeps its own description.
+ */
+export function StoryCard({
+  story,
+  variant = 'tile',
+  side,
+  kicker,
+  headingLevel = 3,
+  preload = false,
+  standfirst = false,
+  className,
+}: StoryCardProps) {
+  const figure: Figure = story.teaser ?? story.hero
+  const image = staticImage(figure.src)
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  return (
+    <article className={[styles.card, styles[variant], className].filter(Boolean).join(' ')}>
+      <div className={styles.media}>
+        <Image
+          src={image.src}
+          width={image.width}
+          height={image.height}
+          alt={figure.alt}
+          sizes={SIZES[variant]}
+          className={styles.image}
+          preload={preload}
+        />
+      </div>
+      <div className={styles.text}>
+        <p className={styles.kicker}>{kicker ?? storyKicker(story, side)}</p>
+        <Heading className={styles.title}>
+          <Link href={story.href} className={styles.link}>
+            {story.title}
+          </Link>
+        </Heading>
+        {standfirst ? <p className={styles.standfirst}>{story.standfirst}</p> : null}
+        <p className={styles.meta}>{readTimeLabel(story.readMinutes)}</p>
+      </div>
+    </article>
+  )
+}

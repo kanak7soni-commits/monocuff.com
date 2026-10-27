@@ -1,0 +1,66 @@
+import Image from 'next/image'
+import Link from 'next/link'
+import { staticImage } from '@/lib/images'
+import styles from './FabricCard.module.css'
+
+export interface FabricCardData {
+  slug: string
+  name: string
+  origin: string
+  weight: string | null
+  swatchImage: string
+  /** What we make from it: "Coats", "Shirts and dresses". */
+  usedFor: string | null
+  /** Products made in it. */
+  count: number
+}
+
+export interface FabricCardProps {
+  fabric: FabricCardData
+  /** The image `sizes` for the grid the card sits in. */
+  sizes?: string
+  /** Heading level for the name (default 3). */
+  headingLevel?: 2 | 3
+  className?: string
+}
+
+/** "Biella, Italy. 620 g per metre" */
+export function fabricFacts(fabric: Pick<FabricCardData, 'origin' | 'weight'>): string {
+  return fabric.weight ? `${fabric.origin}. ${fabric.weight}` : fabric.origin
+}
+
+/** "1 item", "6 items" */
+export function itemCount(count: number): string {
+  return count === 1 ? '1 item' : `${count} items`
+}
+
+/**
+ * "Shop by fabric": a photographed swatch with a pinked lower edge, named beneath, with where it
+ * is woven, its weight, how many items are made in it and what they are. The name is the link;
+ * its hit area covers the card.
+ */
+export function FabricCard({ fabric, sizes = '(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw', headingLevel = 3, className }: FabricCardProps) {
+  const image = staticImage(fabric.swatchImage)
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  return (
+    <article className={className ? `${styles.card} ${className}` : styles.card}>
+      <div className={styles.swatch}>
+        <Image src={image.src} width={image.width} height={image.height} alt={`${fabric.name}, close up`} sizes={sizes} className={styles.image} />
+      </div>
+      <div className={styles.words}>
+        <Heading className={styles.name}>
+          <Link href={`/fabrics/${fabric.slug}`} className={styles.link}>
+            {fabric.name}
+          </Link>
+        </Heading>
+        <p className={styles.facts}>{fabricFacts(fabric)}</p>
+      </div>
+      {fabric.count > 0 || fabric.usedFor ? (
+        <p className={styles.meta}>
+          {fabric.count > 0 ? <span>{itemCount(fabric.count)}</span> : null}
+          {fabric.usedFor ? <span className={styles.usedFor}>{fabric.usedFor}</span> : null}
+        </p>
+      ) : null}
+    </article>
+  )
+}

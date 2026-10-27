@@ -225,13 +225,19 @@ const giftCardsPage: ContentPage = {
   href: '/gift-cards',
   section: 'house',
   title: 'Gift cards',
-  description: `A Tenter gift card from ${f.giftCardFrom}, sent by email or in a gift box, to spend online or at our Mumbai atelier within ${s.giftCardValidityMonths} months.`,
-  intro: `A Tenter gift card, from ${f.giftCardFrom}, sent by email or in a gift box. It can be spent online or at our atelier in Mumbai.`,
+  description: `A Tenter gift card from ${f.giftCardFrom}, sent by email or in a gift box, to spend with our client advisors or at our Mumbai atelier within ${s.giftCardValidityMonths} months.`,
+  intro: `A Tenter gift card, from ${f.giftCardFrom}, sent by email or in a gift box. Our client advisors arrange gift cards by phone and on WhatsApp, and they can be spent on orders placed with them or at our atelier in Mumbai.`,
+  // Gift cards are not yet sold or redeemed in the online checkout, so the page sends shoppers to
+  // client services, which can do both (the terms cover orders by phone and WhatsApp).
+  actions: [
+    { label: 'Order a gift card on WhatsApp', href: f.whatsappHref },
+    { label: `Call ${f.phone}`, href: f.phoneHref },
+  ],
   blocks: [
     { type: 'h2', text: 'Sending a gift card', id: 'sending' },
     {
       type: 'p',
-      text: `Choose any amount from ${f.giftCardFrom}. An e-gift card is emailed to the person you choose, with your message, as soon as you have paid. A gift box holds a printed card and your message, written by hand, and is delivered free with standard delivery, or by express delivery for ${f.expressFee} in ${f.expressCities}.`,
+      text: `Tell a client advisor the amount, from ${f.giftCardFrom}, who the card is for and your message, and pay by UPI, card or net banking. An e-gift card is emailed to the person you choose, with your message, as soon as you have paid. A gift box holds a printed card and your message, written by hand, and is delivered free with standard delivery, or by express delivery for ${f.expressFee} in ${f.expressCities}.`,
     },
     {
       type: 'p',
@@ -241,11 +247,11 @@ const giftCardsPage: ContentPage = {
     { type: 'h2', text: 'Using a gift card', id: 'using' },
     {
       type: 'p',
-      text: 'In your bag or at checkout, enter the 16-digit number from the back of the card, or from the email. The balance is taken off your order, and you can pay the rest by UPI, card, net banking or EMI. Anything left on the card stays there for your next order.',
+      text: `To pay with a gift card, place your order with a client advisor on ${f.phoneLink} or on ${whatsapp('WhatsApp')} and give them the 16-digit number from the back of the card, or from the email. The balance is taken off your order, and you can pay the rest by UPI, card, net banking or EMI. Anything left on the card stays there for your next order.`,
     },
     {
       type: 'p',
-      text: 'At the atelier, show the card or the email to a client advisor. To check a balance, enter the number at checkout or ask a client advisor.',
+      text: 'At the atelier, show the card or the email to a client advisor. To check a balance, ask a client advisor.',
     },
 
     { type: 'h2', text: 'Good to know', id: 'terms' },

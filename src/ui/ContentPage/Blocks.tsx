@@ -1,0 +1,372 @@
+import Image from 'next/image'
+import Link from 'next/link'
+import { Fragment, type CSSProperties } from 'react'
+import { isSitePath, parseInline } from '@/content/text'
+import type { Block, Figure } from '@/content/types'
+import { staticImage } from '@/lib/images'
+import type { ProductCardData } from '@/server/catalog'
+import { Accordion } from '@/ui/Accordion'
+import { Button } from '@/ui/Button'
+import { Notice } from '@/ui/Notice'
+import { Price } from '@/ui/Price'
+import styles from './Blocks.module.css'
+
+/* ───────────────────────── Inline text ───────────────────────── */
+
+export interface InlineTextProps {
+  /** Text that may hold links written as [label](href). */
+  text: string
+}
+
+/**
+ * Text with its [label](href) links: site paths as `<Link>`, and https:, tel: and mailto:
+ * addresses as plain `<a>` (https: links open in the same tab).
+ */
+export function InlineText({ text }: InlineTextProps) {
+  return (
+    <>
+      {parseInline(text).map((run, index) =>
+        run.kind === 'text' ? (
+          <Fragment key={index}>{run.text}</Fragment>
+        ) : isSitePath(run.href) ? (
+          <Link key={index} href={run.href}>
+            {run.text}
+          </Link>
+        ) : (
+          <a key={index} href={run.href}>
+            {run.text}
+          </a>
+        ),
+      )}
+    </>
+  )
+}
+
+/* ───────────────────────── Blocks ───────────────────────── */
+
+export interface ContentBlocksProps {
+  blocks: Block[]
+  /**
+   * `page`: help, legal and house pages, set in the shop face for reading at 16 px.
+   * `story`: journal stories, editorial text in the house serif at 21 px with a drop cap, a
+   * right-hand column for asides and the product, and photographs across the page.
+   */
+  variant?: 'page' | 'story'
+  /** Catalogue cards for `product` blocks, by slug. A block whose product is missing is left out. */
+  products?: Record<string, ProductCardData>
+  className?: string
+}
+
+/** "The Reading Coat" → "Shop the Reading Coat" */
+export function shopLabel(name: string): string {
+  return `Shop ${name.startsWith('The ') ? `the ${name.slice(4)}` : name}`
+}
+
+/** A stable anchor for a question ("How long does delivery take?" → "how-long-does-delivery-take"). */
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .slice(0, 64)
+}
+
+const isAside = (block: Block) => block.type === 'product' || (block.type === 'image' && block.layout === 'aside')
+const isWide = (block: Block) =>
+  block.type === 'gallery' || block.type === 'quote' || (block.type === 'image' && block.layout !== 'aside')
+
+/**
+ * Renders the content model (src/content/types.ts). Every block is plain semantic HTML: headings
+ * with anchors, lists, tables with captions that scroll inside their own box on phones, notes,
+ * term lists, questions as an accordion, captioned photographs and the pull quote.
+ */
+export function ContentBlocks({ blocks, variant = 'page', products = {}, className }: ContentBlocksProps) {
+  if (variant === 'story') return <StoryBlocks blocks={blocks} products={products} className={className} />
+  return (
+    <div className={className ? `${styles.page} ${className}` : styles.page}>
+      {blocks.map((block, index) => (
+        <BlockView key={index} block={block} variant="page" products={products} />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Journal stories: text runs sit in a 700 px column on the right of the page, with asides (a
+ * photograph or the product) in the column beside them; galleries, wide photographs and the pull
+ * quote break across the page between runs, as on the Journal board.
+ */
+function StoryBlocks({ blocks, products, className }: { blocks: Block[]; products: Record<string, ProductCardData>; className?: string }) {
+  const segments: { wide: boolean; blocks: Block[] }[] = []
+  for (const block of blocks) {
+    const last = segments.at(-1)
+    if (isWide(block)) segments.push({ wide: true, blocks: [block] })
+    else if (last && !last.wide) last.blocks.push(block)
+    else segments.push({ wide: false, blocks: [block] })
+  }
+  let firstParagraph = true
+  let gallery = 0
+
+  return (
+    <div className={className ? `${styles.story} ${className}` : styles.story}>
+      {segments.map((segment, segmentIndex) => {
+        if (segment.wide) {
+          const block = segment.blocks[0]!
+          const uneven = block.type === 'gallery' ? gallery++ % 2 === 1 : false
+          return <BlockView key={segmentIndex} block={block} variant="story" products={products} uneven={uneven} />
+        }
+        const textCount = segment.blocks.filter((b) => !isAside(b)).length
+        let textBefore = 0
+        let asides = 0
+        return (
+          <div key={segmentIndex} className={styles.run}>
+            {segment.blocks.map((block, index) => {
+              if (isAside(block)) {
+                // The first aside of a run sits at its top, as on the Journal board; a later one sits
+                // beside the text that follows it. Each runs down to the end of the run.
+                const start = asides++ === 0 ? 1 : Math.min(textBefore, Math.max(textCount - 1, 0)) + 1
+                const span = Math.max(1, textCount - start + 1)
+                return (
+                  <div key={index} className={styles.asideCell} style={{ '--row': `${start} / span ${span}` } as CSSProperties}>
+                    <BlockView block={block} variant="story" products={products} />
+                  </div>
+                )
+              }
+              textBefore += 1
+              const lede = block.type === 'p' && firstParagraph
+              if (lede) firstParagraph = false
+              return <BlockView key={index} block={block} variant="story" products={products} lede={lede} />
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+interface BlockViewProps {
+  block: Block
+  variant: 'page' | 'story'
+  products: Record<string, ProductCardData>
+  lede?: boolean
+  uneven?: boolean
+}
+
+function BlockView({ block, variant, products, lede = false, uneven = false }: BlockViewProps) {
+  const story = variant === 'story'
+  switch (block.type) {
+    case 'p':
+      return (
+        <p className={lede ? `${styles.p} ${styles.lede}` : styles.p}>
+          <InlineText text={block.text} />
+        </p>
+      )
+    case 'h2':
+      return (
+        <h2 id={block.id} className={styles.h2}>
+          {block.text}
+        </h2>
+      )
+    case 'h3':
+      return (
+        <h3 id={block.id} className={styles.h3}>
+          {block.text}
+        </h3>
+      )
+    case 'list': {
+      const items = block.items.map((item, i) => (
+        <li key={i}>
+          <InlineText text={item} />
+        </li>
+      ))
+      return block.ordered ? <ol className={styles.list}>{items}</ol> : <ul className={styles.list}>{items}</ul>
+    }
+    case 'table':
+      return <ContentTable block={block} />
+    case 'note':
+      return (
+        <Notice tone="info" className={styles.note}>
+          <InlineText text={block.text} />
+        </Notice>
+      )
+    case 'dl':
+      return (
+        <dl className={styles.dl}>
+          {block.items.map((item, i) => (
+            <div key={i} className={styles.dlRow}>
+              <dt>{item.term}</dt>
+              <dd>
+                <InlineText text={item.text} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )
+    case 'faq':
+      return (
+        <Accordion
+          className={styles.faq}
+          items={block.items.map((item) => ({
+            id: slugify(item.question),
+            title: item.question,
+            content: (
+              <p className={styles.answer}>
+                <InlineText text={item.answer} />
+              </p>
+            ),
+          }))}
+        />
+      )
+    case 'image': {
+      const layout = block.layout ?? 'wide'
+      const sizes = story
+        ? layout === 'aside'
+          ? '(min-width: 1080px) 340px, (min-width: 768px) 680px, 92vw'
+          : layout === 'full'
+            ? '(min-width: 1440px) 1312px, 92vw'
+            : '(min-width: 1440px) 1120px, (min-width: 1080px) 78vw, 92vw'
+        : layout === 'aside'
+          ? '(min-width: 1080px) 300px, 92vw'
+          : '(min-width: 1080px) 720px, 92vw'
+      return <FigureView figure={block} sizes={sizes} className={styles[`image-${layout}`]} />
+    }
+    case 'gallery':
+      return (
+        <div className={uneven ? `${styles.gallery} ${styles.uneven}` : styles.gallery}>
+          {block.images.map((figure, i) => (
+            <FigureView
+              key={i}
+              figure={figure}
+              sizes={story ? '(min-width: 1440px) 656px, (min-width: 768px) 46vw, 92vw' : '(min-width: 1080px) 350px, (min-width: 768px) 46vw, 92vw'}
+              className={styles.galleryFigure}
+            />
+          ))}
+        </div>
+      )
+    case 'quote':
+      return (
+        <figure className={styles.quote}>
+          <ChalkBracket />
+          <blockquote className={styles.quoteText}>
+            <p>{block.text}</p>
+          </blockquote>
+          {block.cite ? <figcaption className={styles.cite}>{block.cite}</figcaption> : null}
+        </figure>
+      )
+    case 'product': {
+      const product = products[block.slug]
+      if (!product) return null
+      const image = product.hoverImage ?? product.image
+      return (
+        <aside aria-label={product.name} className={styles.product}>
+          <Link href={product.href} tabIndex={-1} aria-hidden="true" className={styles.productImage}>
+            <Image src={image.src} width={image.width} height={image.height} alt="" sizes="(min-width: 1080px) 340px, 40vw" />
+          </Link>
+          <div className={styles.productBody}>
+            <p className={styles.productTitle}>
+              <span className={styles.productName}>{product.name}</span>
+              <span className={styles.productFabric}>{product.fabricLine}</span>
+            </p>
+            <Price amount={product.price} was={product.compareAtPrice} />
+            <Button href={product.href} variant={story ? 'primary' : 'secondary'} fullWidth className={styles.productButton}>
+              {shopLabel(product.name)}
+            </Button>
+          </div>
+        </aside>
+      )
+    }
+  }
+}
+
+function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
+  const captionId = `table-${slugify(block.caption)}`
+  const numeric = (i: number) => Boolean(block.numeric?.[i])
+  return (
+    // A region that can be scrolled with the keyboard, named by the table's caption.
+    <div className={styles.tableScroll} role="region" aria-labelledby={captionId} tabIndex={0}>
+      <table className={styles.table}>
+        <caption id={captionId} className={styles.caption}>
+          {block.caption}
+        </caption>
+        <thead>
+          <tr>
+            {block.head.map((cell, i) => (
+              <th key={i} scope="col" className={numeric(i) ? styles.numeric : undefined}>
+                {cell}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {block.rows.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, i) =>
+                i === 0 ? (
+                  <th key={i} scope="row">
+                    <InlineText text={cell} />
+                  </th>
+                ) : (
+                  <td key={i} className={numeric(i) ? `${styles.numeric} num` : undefined}>
+                    <InlineText text={cell} />
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export interface FigureViewProps {
+  figure: Figure
+  sizes: string
+  className?: string
+  /** Load at once: only for the largest photograph above the fold. */
+  preload?: boolean
+}
+
+/** A captioned photograph: the title in italic, then the caption, as on the boards. */
+export function FigureView({ figure, sizes, className, preload = false }: FigureViewProps) {
+  const { src, width, height } = staticImage(figure.src)
+  return (
+    <figure className={className ? `${styles.figure} ${className}` : styles.figure}>
+      <div className={styles.frame}>
+        <Image src={src} width={width} height={height} alt={figure.alt} sizes={sizes} preload={preload} />
+      </div>
+      {figure.title || figure.caption ? (
+        <figcaption className={styles.figcaption}>
+          {figure.title ? <i className={styles.figureTitle}>{figure.title}</i> : null}
+          {figure.title && figure.caption ? ' ' : null}
+          {figure.caption ?? null}
+        </figcaption>
+      ) : null}
+    </figure>
+  )
+}
+
+/** The tailor's chalk bracket beside a pull quote: chalk blue, hand-drawn. */
+function ChalkBracket() {
+  return (
+    <svg className={styles.bracket} viewBox="0 0 40 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path
+        d="M34 4 C14 6 9 20 9 100 C9 180 14 194 34 196"
+        fill="none"
+        strokeWidth="5"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M31 9 C17 12 13 30 12.5 100 C13 168 17 188 31 191"
+        fill="none"
+        strokeWidth="1.2"
+        strokeDasharray="22 9 40 6 12 14"
+        vectorEffect="non-scaling-stroke"
+        className={styles.bracketDry}
+      />
+    </svg>
+  )
+}

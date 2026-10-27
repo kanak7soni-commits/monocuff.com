@@ -1,0 +1,717 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type FormEvent,
+  type MouseEvent,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react'
+import {
+  appliedFilters,
+  FACET_PARAM,
+  FACET_TITLE,
+  filterCount,
+  listingHref,
+  showingLabel,
+  showItemsLabel,
+  sizeConversionNote,
+  SORT_OPTIONS,
+  sortLabel,
+  withFacetValue,
+  withoutFacet,
+  withoutFilters,
+  withSale,
+  withSort,
+  type FacetKey,
+  type FacetOption,
+  type Facets,
+  type ListingQuery,
+} from '@/lib/listing'
+import { Button } from '@/ui/Button'
+import { Drawer } from '@/ui/Drawer'
+import { Icon } from '@/ui/Icon'
+import { Radio } from '@/ui/RadioCard'
+import { TapeMeasure } from '@/ui/TapeMeasure'
+import styles from './ListingControls.module.css'
+
+/*
+ * The collection's filters, sort and "Load more". The address is the state: every control is a
+ * link or part of a GET form, so the page works before (and without) JavaScript. Once the page is
+ * interactive, a change applies at once (the grid and the counts follow from the server), the
+ * first change while a panel or the phone sheet is open adds a history entry and later ones in
+ * the same panel replace it, so the back button steps back one decision at a time.
+ */
+
+const SIZE_GUIDE_HREF = '/help/size-guide'
+
+const noop = () => () => {}
+/** False on the server and while hydrating, true once the page is interactive. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  )
+}
+
+interface ListingContextValue {
+  path: string
+  /** The view shown, or the one being loaded while a change is under way. */
+  query: ListingQuery
+  pending: boolean
+  go: (next: ListingQuery, options?: { replace?: boolean }) => void
+}
+
+const ListingContext = createContext<ListingContextValue | null>(null)
+
+function useListing(): ListingContextValue {
+  const value = use(ListingContext)
+  if (!value) throw new Error('Listing controls must be rendered inside <ListingFrame>.')
+  return value
+}
+
+export interface ListingFrameProps {
+  /** The collection's address without a query: "/women/coats-jackets". */
+  path: string
+  query: ListingQuery
+  /** Read out after each change: "Showing 12 of 18 items". */
+  announcement: string
+  children: ReactNode
+}
+
+/** Holds the view being shown and changes it; marks the results as busy while a change loads. */
+export function ListingFrame({ path, query, announcement, children }: ListingFrameProps) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
+  const [optimistic, setOptimistic] = useOptimistic(query)
+
+  const go = useCallback(
+    (next: ListingQuery, { replace = false }: { replace?: boolean } = {}) => {
+      const href = listingHref(path, next)
+      startTransition(() => {
+        setOptimistic(next)
+        if (replace) router.replace(href, { scroll: false })
+        else router.push(href, { scroll: false })
+      })
+    },
+    [path, router, setOptimistic],
+  )
+
+  return (
+    <ListingContext value={{ path, query: optimistic, pending, go }}>
+      <div className={styles.frame} data-pending={pending || undefined} aria-busy={pending || undefined}>
+        {children}
+      </div>
+      <p role="status" className="visually-hidden">
+        {announcement}
+      </p>
+    </ListingContext>
+  )
+}
+
+interface FilterLinkProps {
+  query: ListingQuery
+  /** Replace the current history entry instead of adding one. */
+  replace?: boolean
+  onNavigate?: () => void
+  className?: string
+  children: ReactNode
+  'aria-label'?: string
+  'aria-current'?: 'true'
+}
+
+/** A link to another view of the collection; once interactive it changes the view in place. */
+export function FilterLink({ query, replace, onNavigate, children, ...rest }: FilterLinkProps) {
+  const { path, go } = useListing()
+  function click(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    go(query, { replace })
+    onNavigate?.()
+  }
+  return (
+    <a href={listingHref(path, query)} onClick={click} {...rest}>
+      {children}
+    </a>
+  )
+}
+
+/* ───────────────────────── Filters ───────────────────────── */
+
+export interface FilterControlsProps {
+  facets: Facets
+  /** Items in the view. */
+  total: number
+}
+
+/**
+ * The toolbar from 768 px (Size, Colour, Fabric, Price, Sale and Sort, each panel a disclosure),
+ * the applied filters with "Clear all", and on phones the sticky "Filter and sort (1)" button
+ * that opens the filter sheet.
+ */
+export function FilterControls({ facets, total }: FilterControlsProps) {
+  const { query, go } = useListing()
+  const hydrated = useHydrated()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // True once a change has added a history entry in the panel or sheet that is open now.
+  const session = useRef(false)
+  const startSession = useCallback(() => {
+    session.current = false
+  }, [])
+
+  const change = useCallback(
+    (next: ListingQuery, inSession = true) => {
+      go(next, { replace: inSession && session.current })
+      session.current = inSession
+    },
+    [go],
+  )
+
+  const chips = appliedFilters(query, facets)
+  const count = filterCount(query)
+
+  return (
+    <>
+      <FilterBar facets={facets} total={total} hydrated={hydrated} change={change} onPanelOpen={startSession} />
+
+      {chips.length > 0 ? (
+        <div className={styles.applied}>
+          <h2 className="visually-hidden">Filters</h2>
+          <ul className={styles.chips}>
+            {chips.map((chip) => (
+              <li key={`${chip.key}-${chip.value}`}>
+                <FilterLink query={chip.query} className={styles.chip} aria-label={chip.removeLabel}>
+                  <ChipText label={chip.label} />
+                  <Icon name="close" size={10} strokeWidth={1.4} />
+                </FilterLink>
+              </li>
+            ))}
+          </ul>
+          <FilterLink query={withoutFilters(query)} className={styles.clearAll}>
+            Clear all
+          </FilterLink>
+        </div>
+      ) : null}
+
+      <div className={styles.phoneBar}>
+        {hydrated ? (
+          <button
+            type="button"
+            className={styles.sheetTrigger}
+            aria-haspopup="dialog"
+            onClick={() => {
+              startSession()
+              setSheetOpen(true)
+            }}
+          >
+            <Icon name="filter" size={18} />
+            <span>
+              Filter and sort{count > 0 ? <span className="num"> ({count})</span> : null}
+            </span>
+          </button>
+        ) : (
+          <details className={styles.sheetFallback}>
+            <summary className={styles.sheetTrigger}>
+              <Icon name="filter" size={18} />
+              <span>
+                Filter and sort{count > 0 ? <span className="num"> ({count})</span> : null}
+              </span>
+            </summary>
+            <SheetForm facets={facets} total={total} change={change} hydrated={false} />
+          </details>
+        )}
+        {chips.length > 0 ? (
+          <ul className={styles.phoneChips} aria-label="Filters">
+            {chips.map((chip) => (
+              <li key={`${chip.key}-${chip.value}`}>
+                <FilterLink query={chip.query} className={styles.phoneChip} aria-label={chip.removeLabel}>
+                  <ChipText label={chip.label} />
+                  <Icon name="close" size={10} strokeWidth={1.4} />
+                </FilterLink>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
+      {hydrated ? (
+        <Drawer
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title="Filter and sort"
+          side="bottom"
+          closeLabel="Close filters"
+          bodyClassName={styles.sheetBody}
+          footerClassName={styles.sheetFooter}
+          footer={<SheetFooter total={total} count={count} onDone={() => setSheetOpen(false)} hydrated />}
+        >
+          <SheetForm facets={facets} total={total} change={change} hydrated />
+        </Drawer>
+      ) : null}
+    </>
+  )
+}
+
+/** "Price: Under ₹20,000" keeps its amount in the shop face as a price. */
+function ChipText({ label }: { label: string }) {
+  const [title, ...rest] = label.split(': ')
+  if (!rest.length) return <span>{label}</span>
+  return (
+    <span>
+      {title}: <span className="price">{rest.join(': ')}</span>
+    </span>
+  )
+}
+
+interface ChangeProps {
+  change: (next: ListingQuery, inSession?: boolean) => void
+  hydrated: boolean
+}
+
+/* ───────────── The toolbar (768 px and up) ───────────── */
+
+function FilterBar({
+  facets,
+  total,
+  hydrated,
+  change,
+  onPanelOpen,
+}: { facets: Facets; total: number; onPanelOpen: () => void } & ChangeProps) {
+  const { path, query } = useListing()
+  const formRef = useRef<HTMLFormElement>(null)
+
+  // Esc and a press outside close the open panel.
+  useEffect(() => {
+    const form = formRef.current
+    if (!form) return
+    function onPointerDown(event: PointerEvent) {
+      for (const details of form!.querySelectorAll('details[open]')) {
+        if (!details.contains(event.target as Node)) (details as HTMLDetailsElement).open = false
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      const open = form!.querySelector<HTMLDetailsElement>('details[open]')
+      if (!open) return
+      event.preventDefault()
+      open.open = false
+      open.querySelector('summary')?.focus()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    form.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      form.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    if (!hydrated) return
+    // The changes are already shown; "Show 18 items" closes the panel.
+    event.preventDefault()
+    const submitter = (event.nativeEvent as SubmitEvent).submitter
+    const details = submitter?.closest('details')
+    if (details) {
+      details.open = false
+      details.querySelector('summary')?.focus()
+    }
+  }
+
+  const newSession = (event: SyntheticEvent<HTMLDetailsElement>) => {
+    if (event.currentTarget.open) onPanelOpen()
+  }
+
+  const facetsShown = (['sizes', 'colours', 'fabrics', 'prices'] as const).filter((key) => facets[key].length > 0)
+
+  return (
+    <form ref={formRef} method="get" action={path} className={styles.bar} onSubmit={submit} aria-label="Filter and sort">
+      <div className={styles.barFilters} role="group" aria-label="Filters">
+        {facetsShown.map((key) => (
+          <FacetPanel key={key} facetKey={key} options={facets[key]} total={total} change={change} onToggle={newSession} />
+        ))}
+        {facets.sale ? (
+          <label className={styles.toggle}>
+            <input
+              type="checkbox"
+              name="sale"
+              value="1"
+              checked={query.sale}
+              onChange={(event) => change(withSale(query, event.currentTarget.checked), false)}
+              className={styles.hiddenInput}
+            />
+            Sale
+          </label>
+        ) : null}
+        {query.sort !== 'recommended' ? <input type="hidden" name="sort" value={query.sort} /> : null}
+        <noscript>
+          <button type="submit" className={styles.noscriptApply}>
+            {showItemsLabel(total)}
+          </button>
+        </noscript>
+      </div>
+
+      <details name="listing-panel" className={`${styles.panelHost} ${styles.sortHost}`} onToggle={newSession}>
+        <summary className={styles.sortButton}>
+          <span>
+            Sort: <b className={styles.sortValue}>{sortLabel(query.sort)}</b>
+          </span>
+          <Icon name="chevron-down" size={12} strokeWidth={1.4} className={styles.chevron} />
+        </summary>
+        <div className={`${styles.panel} ${styles.sortPanel}`}>
+          <ul className={styles.options} aria-label="Sort by">
+            {SORT_OPTIONS.map((option) => {
+              const current = query.sort === option.value
+              return (
+                <li key={option.value}>
+                  <FilterLink
+                    query={withSort(query, option.value)}
+                    className={styles.sortOption}
+                    aria-current={current ? 'true' : undefined}
+                    onNavigate={() => {
+                      const details = formRef.current?.querySelector<HTMLDetailsElement>(`.${styles.sortHost}`)
+                      if (details) {
+                        details.open = false
+                        details.querySelector('summary')?.focus()
+                      }
+                    }}
+                  >
+                    {option.label}
+                    {current ? <Icon name="check" size={14} strokeWidth={1.4} /> : null}
+                  </FilterLink>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </details>
+    </form>
+  )
+}
+
+function FacetPanel({
+  facetKey,
+  options,
+  total,
+  change,
+  onToggle,
+}: {
+  facetKey: FacetKey
+  options: FacetOption[]
+  total: number
+  change: (next: ListingQuery, inSession?: boolean) => void
+  onToggle: (event: SyntheticEvent<HTMLDetailsElement>) => void
+}) {
+  const { query } = useListing()
+  const title = FACET_TITLE[facetKey]
+  const chosen = query[facetKey].length
+  return (
+    <details name="listing-panel" className={styles.panelHost} onToggle={onToggle}>
+      <summary className={chosen ? `${styles.filterButton} ${styles.filterOn}` : styles.filterButton}>
+        <span>
+          {title}
+          {chosen ? <span className="num"> ({chosen})</span> : null}
+        </span>
+        <Icon name="chevron-down" size={12} strokeWidth={1.4} className={styles.chevron} />
+      </summary>
+      <div className={styles.panel} role="group" aria-label={title}>
+        {facetKey === 'sizes' ? (
+          <p className={styles.panelGuide}>
+            <a href={SIZE_GUIDE_HREF}>Size guide</a>
+          </p>
+        ) : null}
+        <ul className={styles.options}>
+          {options.map((option) => (
+            <li key={option.value}>
+              <OptionRow facetKey={facetKey} option={option} change={change} />
+            </li>
+          ))}
+        </ul>
+        <div className={styles.panelFooter}>
+          {chosen ? (
+            <FilterLink query={withoutFacet(query, facetKey)} replace className={styles.panelClear}>
+              Clear<span className="visually-hidden"> {title.toLowerCase()}</span>
+            </FilterLink>
+          ) : (
+            <span />
+          )}
+          <button type="submit" className={styles.panelShow} disabled={total === 0}>
+            {total === 0 ? 'No matching items' : showItemsLabel(total)}
+          </button>
+        </div>
+      </div>
+    </details>
+  )
+}
+
+function Count({ n }: { n: number }) {
+  return (
+    <span className={`num ${styles.count}`}>
+      {n}
+      <span className="visually-hidden">{n === 1 ? ' item' : ' items'}</span>
+    </span>
+  )
+}
+
+/** One choice in a panel or the sheet: a real checkbox in a row with a box, the label, a note and the count. */
+function OptionRow({
+  facetKey,
+  option,
+  change,
+}: {
+  facetKey: FacetKey
+  option: FacetOption
+  change: (next: ListingQuery, inSession?: boolean) => void
+}) {
+  const { query } = useListing()
+  const checked = query[facetKey].includes(option.value)
+  const disabled = !checked && option.count === 0
+  return (
+    <label className={styles.option} data-disabled={disabled || undefined}>
+      <input
+        type="checkbox"
+        name={FACET_PARAM[facetKey]}
+        value={option.value}
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => change(withFacetValue(query, facetKey, option.value, event.currentTarget.checked))}
+        className={styles.hiddenInput}
+      />
+      <span className={styles.box} aria-hidden="true">
+        <Icon name="check" size={12} strokeWidth={1.4} />
+      </span>
+      {facetKey === 'colours' && option.hex ? (
+        <span className={styles.swatch} style={{ backgroundColor: option.hex }} aria-hidden="true" />
+      ) : null}
+      <span className={facetKey === 'sizes' ? styles.sizeLabel : styles.optionLabel}>
+        {facetKey === 'prices' ? <span className="price">{option.label}</span> : option.label}
+      </span>
+      {facetKey === 'sizes' ? <span className={styles.optionNote}>{option.note ?? ''}</span> : null}
+      <Count n={option.count} />
+    </label>
+  )
+}
+
+/* ───────────── The phone sheet ───────────── */
+
+function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total: number } & ChangeProps) {
+  const { path, query } = useListing()
+  const sizeNote = sizeConversionNote(facets.sizes.map((o) => ({ ...o, selected: query.sizes.includes(o.value) })))
+
+  return (
+    <form
+      method="get"
+      action={path}
+      className={styles.sheetForm}
+      onSubmit={(event) => {
+        if (hydrated) event.preventDefault()
+      }}
+    >
+      <fieldset className={styles.sheetSection}>
+        <legend className={styles.sheetHeading}>Sort by</legend>
+        <div className={styles.sortRadios}>
+          {SORT_OPTIONS.map((option) => (
+            <Radio
+              key={option.value}
+              name="sort"
+              value={option.value}
+              label={option.label}
+              checked={query.sort === option.value}
+              onChange={() => change(withSort(query, option.value))}
+              className={styles.sortRadio}
+            />
+          ))}
+        </div>
+      </fieldset>
+
+      {facets.sizes.length ? (
+        <fieldset className={styles.sheetSection}>
+          <legend className={styles.sheetHeading}>Size</legend>
+          <a href={SIZE_GUIDE_HREF} className={styles.sheetGuide}>
+            Size guide
+          </a>
+          <div className={styles.sizeTiles}>
+            {facets.sizes.map((option) => {
+              const checked = query.sizes.includes(option.value)
+              const disabled = !checked && option.count === 0
+              return (
+                <label key={option.value} className={styles.sizeTile} data-disabled={disabled || undefined}>
+                  <input
+                    type="checkbox"
+                    name="size"
+                    value={option.value}
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={(event) => change(withFacetValue(query, 'sizes', option.value, event.currentTarget.checked))}
+                    className={styles.hiddenInput}
+                  />
+                  <span className="num">{option.value}</span>
+                  {disabled ? <span className="visually-hidden">, none in this view</span> : null}
+                </label>
+              )
+            })}
+          </div>
+          {sizeNote ? <p className={styles.sizeNote}>{sizeNote}</p> : null}
+        </fieldset>
+      ) : null}
+
+      {facets.colours.length ? (
+        <fieldset className={styles.sheetSection}>
+          <legend className={styles.sheetHeading}>Colour</legend>
+          <div className={styles.colourTiles}>
+            {facets.colours.map((option) => {
+              const checked = query.colours.includes(option.value)
+              const disabled = !checked && option.count === 0
+              return (
+                <label key={option.value} className={styles.colourTile} data-disabled={disabled || undefined}>
+                  <input
+                    type="checkbox"
+                    name="colour"
+                    value={option.value}
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={(event) => change(withFacetValue(query, 'colours', option.value, event.currentTarget.checked))}
+                    className={styles.hiddenInput}
+                  />
+                  <span className={styles.pinked} style={{ backgroundColor: option.hex }} aria-hidden="true" />
+                  <span className={styles.optionLabel}>{option.label}</span>
+                  <Count n={option.count} />
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+      ) : null}
+
+      {(['fabrics', 'prices'] as const).map((key) =>
+        facets[key].length ? (
+          <fieldset key={key} className={styles.sheetSection}>
+            <legend className={styles.sheetHeading}>{FACET_TITLE[key]}</legend>
+            <ul className={styles.sheetOptions}>
+              {facets[key].map((option) => (
+                <li key={option.value}>
+                  <OptionRow facetKey={key} option={option} change={change} />
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        ) : null,
+      )}
+
+      {facets.sale ? (
+        <div className={`${styles.sheetSection} ${styles.saleSection}`}>
+          <label className={styles.saleSwitch}>
+            <span>Sale only</span>
+            <input
+              type="checkbox"
+              role="switch"
+              name="sale"
+              value="1"
+              checked={query.sale}
+              onChange={(event) => change(withSale(query, event.currentTarget.checked))}
+              className={styles.switchInput}
+            />
+            <span className={styles.track} aria-hidden="true" />
+          </label>
+        </div>
+      ) : null}
+
+      {hydrated ? null : <SheetFooter total={total} count={filterCount(query)} hydrated={false} />}
+    </form>
+  )
+}
+
+function SheetFooter({ total, count, onDone, hydrated }: { total: number; count: number; onDone?: () => void; hydrated: boolean }) {
+  const { query } = useListing()
+  return (
+    <div className={styles.sheetActions}>
+      {count > 0 ? (
+        <FilterLink query={withoutFilters(query)} replace={hydrated} className={styles.sheetClear}>
+          Clear all
+        </FilterLink>
+      ) : (
+        <button type="button" className={styles.sheetClear} disabled>
+          Clear all
+        </button>
+      )}
+      {total === 0 ? (
+        <button type="button" className={styles.sheetShow} disabled>
+          No matching items
+        </button>
+      ) : hydrated ? (
+        <button type="button" className={styles.sheetShow} onClick={onDone}>
+          {showItemsLabel(total)}
+        </button>
+      ) : (
+        <button type="submit" className={styles.sheetShow}>
+          {showItemsLabel(total)}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/* ───────────────────────── Load more ───────────────────────── */
+
+export interface LoadMoreProps {
+  shown: number
+  total: number
+  /** The id of the product grid, to move focus to the first new item. */
+  gridId: string
+}
+
+/**
+ * "Showing 12 of 18 items" on the tape measure, and "Load more": a link to ?page=2 without
+ * JavaScript; once interactive it adds the next items in place and moves focus to the first of them.
+ */
+export function LoadMore({ shown, total, gridId }: LoadMoreProps) {
+  const { path, query, pending, go } = useListing()
+  const hydrated = useHydrated()
+  // The number of items shown when "Load more" was pressed, until the new ones arrive.
+  const [loadingFrom, setLoadingFrom] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (loadingFrom == null || shown <= loadingFrom) return
+    const links = document.querySelectorAll<HTMLElement>(`#${gridId} article > a[href]`)
+    links[loadingFrom]?.focus()
+    // Focus has moved to the first new item; the button is ready for the next page.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoadingFrom(null)
+  }, [shown, gridId, loadingFrom])
+
+  const next = { ...query, page: query.page + 1 }
+  return (
+    <div className={styles.loadMore}>
+      <TapeMeasure shown={shown} total={total} label={showingLabel(shown, total)} className={styles.tape} />
+      {shown < total ? (
+        hydrated ? (
+          <Button
+            variant="secondary"
+            className={styles.loadMoreButton}
+            loading={pending && loadingFrom != null}
+            loadingLabel="Loading more items"
+            onClick={() => {
+              setLoadingFrom(shown)
+              go(next, { replace: true })
+            }}
+          >
+            Load more
+          </Button>
+        ) : (
+          <Button variant="secondary" href={listingHref(path, next)} className={styles.loadMoreButton}>
+            Load more
+          </Button>
+        )
+      ) : null}
+    </div>
+  )
+}

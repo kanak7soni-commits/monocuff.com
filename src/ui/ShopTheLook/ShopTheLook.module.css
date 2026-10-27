@@ -1,0 +1,136 @@
+/*
+ * "Shop the look" panel: each piece on its own hairline row with a 64 × 96 photograph, the name
+ * and fabric, the price, then the colour and size choices. The footer holds the one filled button.
+ */
+.list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.piece {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 0 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.piece:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.thumb {
+  display: block;
+  width: 64px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card);
+  line-height: 1.2;
+}
+
+.name a {
+  text-decoration: none;
+}
+
+.name a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.fabric {
+  margin-bottom: 6px;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card-fabric);
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.added {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  color: var(--positive);
+}
+
+.soldOut {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.retry {
+  min-height: var(--target-min);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.promise {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}

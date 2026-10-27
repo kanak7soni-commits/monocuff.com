@@ -34,6 +34,19 @@
   --c-inv-madder: #e8a898;
   --c-inv-hairline: #3a4257;
 
+  /*
+   * Seasonal grounds a journal story may borrow from its photographs (DESIGN.md §4.5). Internal
+   * names; shop pages, the bag and checkout never use them.
+   */
+  --c-slate-ground: #e3e7eb;
+  --c-slate-meta: #4e5d72;
+  --c-sage-ground: #e6e9e1;
+  --c-sage-meta: #55644f;
+  --c-rust-ground: #efe7df;
+  --c-rust-meta: #8a4325;
+  --c-rust-caption: #6b5a4e;
+  --c-rust-hairline: #d5c8bb;
+
   /* 2. Roles */
   --ground: var(--c-chambray);
   --surface: var(--c-calico);

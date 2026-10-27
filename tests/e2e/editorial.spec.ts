@@ -1,0 +1,286 @@
+import { existsSync } from 'node:fs'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import postgres from 'postgres'
+import { expectProfessionalCopy } from './helpers'
+
+/*
+ * The editorial pages: the Women and Men home pages, the journal, the fabrics and the help, legal
+ * and house pages. Runs in both projects (desktop 1440 px and phone 390 px). Counts and prices are
+ * read from the test database, so the pages are checked against the real catalogue rather than the
+ * boards' sample numbers.
+ */
+
+const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+
+test.afterAll(async () => {
+  await db.end()
+})
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
+const inr = (paise: number) => `₹${new Intl.NumberFormat('en-IN').format(Math.round(paise / 100))}`
+
+/** Site paths listed in /sitemap.xml, which is built from the content and the catalogue. */
+async function sitemapPaths(page: Page): Promise<string[]> {
+  const xml = await (await page.request.get('/sitemap.xml')).text()
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]!).pathname)
+}
+
+const isContentPage = (path: string) => /^\/(help|legal|about|services)(\/|$)|^\/(gift-cards|credits)$/.test(path)
+
+async function axe(page: Page) {
+  // @axe-core/playwright types its Page against an older Playwright; the object is the same.
+  const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+/** Categories with something in them, and their counts, as the home page should show them. */
+async function categoryCounts(side: 'women' | 'men') {
+  return db<{ name: string; slug: string; count: number }[]>`
+    select c.name, c.slug, count(p.id)::int as count
+    from categories c
+    join products p on p.category_id in (select id from categories where slug = c.slug)
+      and p.status = 'active' and (p.side = ${side} or p.side = 'unisex')
+    where c.side = ${side}
+    group by c.name, c.slug, c.sort
+    having count(p.id) > 0
+    order by c.sort`
+}
+
+/**
+ * Every link inside the page's main content must lead somewhere. Product pages are built by
+ * another part of the site; until their route exists, links to them are left for that build.
+ */
+async function expectInternalLinksResolve(page: Page) {
+  const hrefs = await page.locator('main a[href^="/"]').evaluateAll((links) => [
+    ...new Set(links.map((a) => (a as HTMLAnchorElement).getAttribute('href')!.split('#')[0]!).filter(Boolean)),
+  ])
+  expect(hrefs.length).toBeGreaterThan(10)
+  const productRouteBuilt = existsSync('src/app/(shop)/products')
+  const failures: string[] = []
+  for (const href of hrefs) {
+    if (href.startsWith('/products/') && !productRouteBuilt) continue
+    const response = await page.request.get(href, { maxRedirects: 0 })
+    if (response.status() >= 400) failures.push(`${href} ${response.status()}`)
+  }
+  expect(failures).toEqual([])
+}
+
+for (const side of ['women', 'men'] as const) {
+  test(`the ${side} home page shows the real catalogue, and every link in it resolves`, async ({ page }) => {
+    await page.goto(`/${side}`, { waitUntil: 'networkidle' })
+    const main = page.locator('main')
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText(side === 'women' ? 'Coats for winter and travel' : 'The loden coat')
+    for (const name of ['Shop by category', 'New in', 'Diwali gifts', 'Finished by hand', 'Shop by fabric', 'From the journal']) {
+      await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
+    }
+
+    // Shop by category: each category with its real count, linking to its collection.
+    const categories = main.getByRole('region', { name: 'Shop by category' })
+    for (const c of await categoryCounts(side)) {
+      const link = categories.getByRole('link', { name: new RegExp(`^${escape(c.name)}\\s+${items(c.count)}$`) })
+      await expect(link).toHaveAttribute('href', `/${side}/${c.slug}`)
+    }
+    await expect(categories.getByRole('link', { name: /^Diwali gifts & gift cards\s+From ₹5,000$/ })).toHaveAttribute('href', '#home-gifts')
+
+    // New in: the side's new arrivals, and the count of all of them.
+    const [newRow] = await db<{ count: number }[]>`
+      select count(*)::int as count from products where is_new and status = 'active' and (side = ${side} or side = 'unisex')`
+    const newCount = newRow!.count
+    await expect(main.getByRole('link', { name: `Shop all new arrivals (${newCount})` })).toHaveAttribute('href', `/${side}/new-in`)
+    const newIn = main.getByRole('list', { name: 'New in' })
+    await expect(newIn.getByRole('listitem')).toHaveCount(Math.min(newCount, 4))
+
+    // Shop by fabric: every fabric with something made in it, and the number of fabrics.
+    const fabrics = await db<{ name: string; count: number }[]>`
+      select f.name, count(p.id)::int as count from fabrics f left join products p on p.fabric_id = f.id and p.status = 'active'
+      group by f.name, f.sort order by f.sort`
+    await expect(main.getByRole('link', { name: `All fabrics (${fabrics.length})` })).toHaveAttribute('href', '/fabrics')
+    const fabricSection = main.getByRole('region', { name: 'Shop by fabric' })
+    for (const f of fabrics) {
+      const card = fabricSection.getByRole('link', { name: f.name, exact: true })
+      if (f.count > 0) await expect(card).toBeVisible()
+      else await expect(card).toHaveCount(0)
+    }
+
+    // The campaign: the look in the photograph, and the season's story.
+    if (side === 'women') await expect(main.getByRole('button', { name: 'Shop the look (2 items)' })).toBeVisible()
+    else await expect(main.getByRole('link', { name: 'Shop the Reading Coat' }).first()).toHaveAttribute('href', '/products/the-reading-coat')
+    await expect(main.getByRole('link', { name: side === 'women' ? 'Shop women’s coats' : 'Shop men’s coats' })).toHaveAttribute(
+      'href',
+      `/${side}/coats-jackets`,
+    )
+
+    // Services: a list of three rows on phones (MHome), one sentence with two links from 768 px (Home).
+    if (isPhone(page)) {
+      await expect(main.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
+      await expect(main.getByRole('link', { name: /^Repairs/ })).toHaveAttribute('href', '/services/fittings#repairs')
+    } else {
+      await expect(main.getByText(/^Delivery and returns are complimentary across India/)).toBeVisible()
+      await expect(main.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
+    }
+
+    // Structured data for the site.
+    const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents()
+    expect(jsonLd.join(' ')).toContain('"Organization"')
+    expect(jsonLd.join(' ')).toContain('"WebSite"')
+
+    await expectProfessionalCopy(page)
+    await axe(page)
+    await expectInternalLinksResolve(page)
+  })
+}
+
+test('Shop the look asks for a size for each piece, then puts the whole look in the bag', async ({ page }) => {
+  await page.goto('/women', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Shop the look (2 items)' }).click()
+  const panel = page.getByRole('dialog', { name: 'Shop the look' })
+  await expect(panel).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'The Ink Coat' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'The Roll-neck' })).toBeVisible()
+  const sizes = panel.getByRole('group', { name: /^Size/ })
+  await expect(sizes).toHaveCount(2)
+
+  await panel.getByRole('button', { name: 'Add both to bag' }).click()
+  await expect(panel.getByRole('alert').filter({ hasText: 'Please select a size' })).toHaveCount(2)
+  await expect(sizes.nth(0).getByRole('button').first()).toBeFocused()
+  await axe(page)
+
+  await sizes.nth(0).getByRole('button', { name: /^S\b/ }).click()
+  await sizes.nth(1).getByRole('button', { name: /^S\b/ }).click()
+  await panel.getByRole('button', { name: 'Add both to bag' }).click()
+  const bag = page.getByRole('dialog', { name: /Added to your bag/ })
+  await expect(bag).toBeVisible()
+  await expect(bag.getByRole('link', { name: /^The Ink Coat/ })).toBeVisible()
+  await expect(bag.getByRole('link', { name: /^The Roll-neck/ })).toBeVisible()
+  await expect(panel).toBeHidden()
+})
+
+test('a journal story reads as on the Journal board and offers its pieces', async ({ page }) => {
+  await page.goto('/journal/making-the-reading-coat', { waitUntil: 'networkidle' })
+  const main = page.locator('main')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Notes from the cutting table: making the Reading Coat')
+  await expect(main.getByRole('link', { name: 'Men’s journal' })).toHaveAttribute('href', '/journal')
+  await expect(main.getByText('Words by Meera Iyer. Photographs by cottonbro studio.')).toBeVisible()
+  await expect(main.getByText('8-minute read').first()).toBeVisible()
+  await expect(main.locator('blockquote')).toContainText('That is why we bind every seam.')
+  await expect(main.getByRole('link', { name: 'Shop the Reading Coat' })).toHaveAttribute('href', '/products/the-reading-coat')
+
+  const shop = main.getByRole('region', { name: 'Shop the story' })
+  const productSlugs = ['the-reading-coat', 'the-moss-crew', 'the-driving-gloves']
+  const rows = await db<{ slug: string; price: number }[]>`select slug, price from products where slug in ${db(productSlugs)}`
+  await expect(shop.getByRole('list', { name: 'Shop the story' }).getByRole('listitem')).toHaveCount(productSlugs.length)
+  const total = rows.reduce((sum, r) => sum + r.price, 0)
+  await expect(shop.getByRole('button', { name: `Shop all three, ${inr(total)}` })).toBeVisible()
+  const next = shop.getByRole('complementary', { name: 'Read next' }).getByRole('link')
+  await expect(next).toHaveText('Wool that lasts: brushing, airing and storing a coat through the monsoon')
+  await expect(next).toHaveAttribute('href', '/journal/wool-that-lasts')
+
+  const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join(' ')
+  expect(ld).toContain('"Article"')
+  expect(ld).toContain('"BreadcrumbList"')
+
+  await expectProfessionalCopy(page)
+  await axe(page)
+
+  const stories = (await sitemapPaths(page)).filter((path) => path.startsWith('/journal/'))
+  expect(stories.length).toBeGreaterThanOrEqual(5)
+  await page.goto('/journal', { waitUntil: 'networkidle' })
+  await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
+  const listed = await page.locator('main a[href^="/journal/"]').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
+  expect(new Set(listed)).toEqual(new Set(stories))
+  await expectProfessionalCopy(page)
+  await axe(page)
+
+  // Every story opens with its title as the page's heading and document title.
+  for (const path of stories) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' })
+    const title = (await page.getByRole('heading', { level: 1 }).textContent())!.trim()
+    await expect(page).toHaveTitle(`${title} | Tenter`)
+    await expect(page.getByRole('heading', { level: 2, name: 'Shop the story' })).toBeVisible()
+  }
+})
+
+test('the fabrics show where each is woven and the pieces made in it', async ({ page }) => {
+  await page.goto('/fabrics', { waitUntil: 'networkidle' })
+  await expect(page.getByRole('heading', { level: 1, name: 'Fabrics' })).toBeVisible()
+  const fabrics = await db<{ slug: string; name: string }[]>`select slug, name from fabrics order by sort`
+  for (const f of fabrics) await expect(page.locator('main').getByRole('link', { name: f.name, exact: true })).toHaveAttribute('href', `/fabrics/${f.slug}`)
+  await expectProfessionalCopy(page)
+  await axe(page)
+
+  await page.locator('main').getByRole('link', { name: 'Loden', exact: true }).click()
+  await expect(page).toHaveURL(/\/fabrics\/loden$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Loden' })).toBeVisible()
+  await expect(page.getByText('Tyrol, Austria', { exact: true })).toBeVisible()
+  const made = await db<{ name: string }[]>`
+    select p.name from products p join fabrics f on f.id = p.fabric_id where f.slug = 'loden' and p.status = 'active' order by p.sort`
+  const list = page.getByRole('list', { name: 'Made in loden' })
+  await expect(list.getByRole('listitem')).toHaveCount(made.length)
+  for (const p of made) await expect(list.getByRole('link', { name: new RegExp(`${escape(p.name)} in`) })).toBeVisible()
+  await expectProfessionalCopy(page)
+  await axe(page)
+})
+
+test('every help, legal and house page loads with its title', async ({ page }) => {
+  test.setTimeout(240_000)
+  const paths = (await sitemapPaths(page)).filter(isContentPage)
+  // Every page the footer links to (other than order tracking) is among them.
+  for (const path of ['/help/contact', '/help/delivery', '/help/returns', '/help/size-guide', '/help/faqs', '/gift-cards', '/about', '/about/atelier', '/about/careers', '/services/fittings', '/legal/terms', '/legal/privacy', '/legal/cookies', '/legal/accessibility', '/legal/grievance', '/credits']) {
+    expect(paths).toContain(path)
+  }
+  for (const path of paths) {
+    const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
+    expect(response?.status(), path).toBe(200)
+    const heading = page.getByRole('heading', { level: 1 })
+    await expect(heading, path).toHaveCount(1)
+    const title = (await heading.textContent())!.trim()
+    expect(title.length, path).toBeGreaterThan(2)
+    await expect(page).toHaveTitle(`${title} | Tenter`)
+    if (path.startsWith('/legal/')) await expect(page.getByText(/^Last updated \d{1,2} \w+ \d{4}$/), path).toBeVisible()
+    await expectProfessionalCopy(page)
+    await axe(page)
+  }
+})
+
+test('help pages list the other help pages, and an unknown page is a 404', async ({ page }) => {
+  await page.goto('/help/returns')
+  const nav = page.getByRole('navigation', { name: 'Client services pages' }).filter({ visible: true })
+  await expect(nav.getByRole('link', { name: 'Returns & exchanges' })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Delivery' })).toHaveAttribute('href', '/help/delivery')
+  await expect(nav.getByRole('link', { name: 'FAQs' })).toHaveAttribute('href', '/help/faqs')
+
+  // With partial prefetching the very first visit to an unlisted address streams from the shell, so
+  // its status can be 200 (Next.js marks it noindex); later visits get the stored 404.
+  for (const href of ['/help/nothing-here', '/legal/nothing-here', '/journal/nothing-here', '/fabrics/nothing-here', '/about/nothing-here']) {
+    await page.goto(href)
+    await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' }), href).toBeVisible()
+    await expect(page.locator('meta[name="robots"][content*="noindex"]').first(), href).toBeAttached()
+    const again = await page.goto(href)
+    expect(again?.status(), href).toBe(404)
+  }
+})
+
+test('the FAQs open and close from the keyboard', async ({ page }) => {
+  await page.goto('/help/faqs', { waitUntil: 'networkidle' })
+  const item = page.locator('main details').filter({ has: page.locator('summary', { hasText: 'Can I pay with UPI?' }) })
+  const question = item.locator('summary')
+  await expect(item).not.toHaveAttribute('open', '')
+  await question.focus()
+  await expect(question).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(item).toHaveAttribute('open', '')
+  await expect(item.getByText(/UPI/).last()).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(item).not.toHaveAttribute('open', '')
+
+  // Tab moves on to the next question.
+  await page.keyboard.press('Tab')
+  await expect(page.locator('main summary').filter({ hasText: 'Do you offer cash on delivery?' })).toBeFocused()
+
+  const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join(' ')
+  expect(ld).toContain('"FAQPage"')
+  expect(ld).toContain('Can I pay with UPI?')
+})
