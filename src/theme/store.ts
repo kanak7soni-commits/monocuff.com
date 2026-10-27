@@ -109,7 +109,7 @@ export const store = {
           { label: 'Contact us', href: '/help/contact' },
           { label: 'Delivery', href: '/help/delivery' },
           { label: 'Returns & exchanges', href: '/help/returns' },
-          { label: 'Track an order', href: '/account' },
+          { label: 'Track an order', href: '/track' },
           { label: 'Size guide', href: '/help/size-guide' },
           { label: 'Gift cards', href: '/gift-cards' },
           { label: 'FAQs', href: '/help/faqs' },
