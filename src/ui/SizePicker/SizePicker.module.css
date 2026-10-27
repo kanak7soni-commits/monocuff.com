@@ -11,6 +11,8 @@
     'sizes sizes'
     'lines lines'
     'notify notify';
+  /* Rows keep their own height when a parent stretches the picker (a grid or flex column). */
+  align-content: start;
   column-gap: 16px;
   min-width: 0;
   container-type: inline-size;

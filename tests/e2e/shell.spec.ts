@@ -72,6 +72,15 @@ test.describe('header', () => {
     await expectProfessionalCopy(page)
   })
 
+  test('on a page outside either side, the side shown still leads to its home', async ({ page }) => {
+    test.skip(isPhone(page), 'On phones the switch sits in the menu and on the two home pages')
+    await page.goto('/bag', { waitUntil: 'networkidle' })
+    const women = page.getByRole('group', { name: 'Shop for' }).getByRole('button', { name: 'Women', exact: true })
+    await expect(women).toHaveAttribute('aria-pressed', 'true')
+    await women.click()
+    await expect(page).toHaveURL(/\/women$/)
+  })
+
   test('marks the current section with aria-current', async ({ page }) => {
     test.skip(isPhone(page), 'The navigation row is shown from 1080 px')
     await page.goto('/women/coats-jackets')
@@ -170,7 +179,9 @@ test.describe('phone menu', () => {
     const menu = page.getByRole('dialog', { name: 'Menu' })
     await expect(menu).toBeVisible()
     await expect(menu.getByRole('navigation', { name: 'Women’s shop' }).getByRole('link', { name: /Coats & jackets/ })).toBeVisible()
-    await expect(menu.getByRole('link', { name: 'Track an order' })).toBeVisible()
+    // On phones the footer's columns are closed accordions, so read the link from the markup.
+    const footerTrack = await page.getByRole('contentinfo').locator('a', { hasText: 'Track an order' }).first().getAttribute('href')
+    await expect(menu.getByRole('link', { name: 'Track an order' })).toHaveAttribute('href', footerTrack!)
 
     await menu.getByRole('button', { name: 'Men', exact: true }).click()
     await expect(menu.getByRole('button', { name: 'Men', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -182,6 +193,13 @@ test.describe('phone menu', () => {
     await menu.getByRole('button', { name: /Close/ }).click()
     await expect(menu).toBeHidden()
     await expect(menuButton).toBeFocused()
+
+    // A link to the page already shown closes the menu too.
+    await menuButton.click()
+    await expect(menu).toBeVisible()
+    await menu.getByRole('link', { name: 'Tenter, home' }).click()
+    await expect(menu).toBeHidden()
+    await expect(page).toHaveURL(/\/women$/)
   })
 })
 
@@ -265,6 +283,20 @@ test.describe('without JavaScript', () => {
     await page.goto('/women')
     await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).click()
     await expect(page).toHaveURL(/\/bag$/)
+  })
+
+  test('the full-page bag lists the items; the newsletter waits for JavaScript rather than sending the address in the URL', async ({ page }) => {
+    await sessionWithBag(page)
+    await page.goto('/women')
+    // The count streams in after the page's static shell, so without JavaScript it reads "Bag".
+    await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).click()
+    await expect(page).toHaveURL(/\/bag$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Your bag (2)' })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Items in your bag' }).getByRole('listitem')).toHaveCount(2)
+    await expect(page.getByText('₹88,300').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Go to checkout' })).toHaveAttribute('href', '/checkout')
+
+    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Subscribe' })).toBeDisabled()
   })
 })
 

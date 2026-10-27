@@ -161,6 +161,8 @@ export function Drawer({
       dialog.removeEventListener('animationend', onAnimationEnd)
       window.clearTimeout(fallback)
     }
+    // finishClose reads only refs, so the effect needs to rerun only when `open` changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   // If the drawer unmounts while open, release the scroll lock and return focus.
@@ -169,6 +171,7 @@ export function Drawer({
     return () => {
       if (dialog) finishClose(dialog)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on unmount
   }, [])
 
   function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {

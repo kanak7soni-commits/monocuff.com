@@ -176,9 +176,12 @@ export function PinCheck({ initialPin, className }: PinCheckProps) {
       <Icon name="parcel" size={20} className={styles.icon} />
       <div className={styles.body} aria-busy={phase === 'starting' || undefined}>
         {phase === 'starting' ? (
+          // The three lines of the promise it becomes ("Delivering to…", "Arrives…", express), at
+          // their height, so nothing below moves when a remembered or saved PIN code is checked.
           <span className={styles.loading}>
-            <Skeleton width="70%" height={14} />
-            <Skeleton width="85%" height={14} />
+            <Skeleton width="62%" height={14} />
+            <Skeleton width="78%" height={14} />
+            <Skeleton width="86%" height={14} />
           </span>
         ) : null}
 

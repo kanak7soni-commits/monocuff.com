@@ -18,6 +18,13 @@
   cursor: pointer;
 }
 
+/* Touch screens wide enough for the desktop header: 44 px, as the header's own links. */
+@media (pointer: coarse) {
+  .account {
+    min-height: var(--target-min);
+  }
+}
+
 .account:hover {
   color: var(--ink);
   text-decoration: underline;

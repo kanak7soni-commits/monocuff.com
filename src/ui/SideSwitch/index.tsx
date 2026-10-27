@@ -45,7 +45,12 @@ export function SideSwitch({ variant = 'compact', value, onChange, className }: 
   }, [pathname, onChange])
 
   function choose(side: Side) {
-    if (side === pressed) return
+    if (side === pressed) {
+      // The side already shown: on any other page it still leads to that side's home, as it does
+      // without JavaScript, rather than doing nothing.
+      if (!onChange && pathname !== `/${side}`) router.push(`/${side}`)
+      return
+    }
     rememberSide(side)
     void setSideAction(side)
     if (onChange) onChange(side)

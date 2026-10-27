@@ -48,7 +48,8 @@
     align-items: center;
     justify-content: center;
     gap: 4px 12px;
-    min-height: 34px;
+    /* 34 px with the hairline under it, as on the Home board. */
+    min-height: 33px;
     padding: 6px 16px;
   }
 

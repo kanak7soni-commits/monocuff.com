@@ -16,7 +16,7 @@ const { WishlistButton } = await import('@/ui/WishlistButton')
 const { SizePicker } = await import('@/ui/SizePicker')
 const { ColourPicker } = await import('@/ui/ColourPicker')
 const { TrackingTimeline } = await import('@/ui/TrackingTimeline')
-const { MeasurementsPanel } = await import('@/ui/ProductGallery')
+const { MeasurementsPanel, ProductGallery } = await import('@/ui/ProductGallery')
 const { NotifyMe } = await import('@/ui/NotifyMe')
 const { SizeGuideDrawer } = await import('@/ui/SizeGuideDrawer')
 
@@ -210,6 +210,39 @@ describe('TrackingTimeline', () => {
   })
 })
 
+describe('ProductGallery', () => {
+  const photo = (name: string, caption: string | null, role = 'gallery') => ({
+    src: `/images/products/ink-coat/${name}.jpg`,
+    width: 1600,
+    height: 2400,
+    alt: `The Ink Coat, ${name}`,
+    caption,
+    role,
+  })
+  const captions = (html: string) => [...html.matchAll(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/g)].map((m) => m[1]!)
+  const note = 'The model is 5 ft 10 in (177 cm) and wears size S.'
+
+  it('sets what the frame shows in ink and the model note after it in muted', () => {
+    const html = renderToStaticMarkup(
+      h(ProductGallery, {
+        productName: 'The Ink Coat',
+        modelNote: note,
+        images: [photo('front', 'From the front.', 'main'), photo('length', 'Full length. On the model, it falls to the lower calf.')],
+      }),
+    )
+    const [main, second] = captions(html)
+    expect(main).toMatch(new RegExp(`^<span class="[^"]*">From the front\\.</span> ${note.replace(/[.()]/g, '\\$&')}$`))
+    expect(second).toMatch(/^<span class="[^"]*">Full length\.<\/span> On the model, it falls to the lower calf\.$/)
+  })
+
+  it('keeps the model note muted on a photograph with no caption of its own', () => {
+    const html = renderToStaticMarkup(
+      h(ProductGallery, { productName: 'The Reading Coat', modelNote: note, images: [photo('main', null, 'main'), photo('front', 'From the front.')] }),
+    )
+    expect(captions(html)[0]).toBe(note)
+  })
+})
+
 describe('MeasurementsPanel', () => {
   it('lists the garment laid flat for a size', () => {
     const html = renderToStaticMarkup(
@@ -273,5 +306,8 @@ describe('SizeGuideDrawer', () => {
     )
     expect(html).toContain('Around the knuckles')
     expect(html).not.toContain('Find your size')
+    // Tabular figures on the digits only: the point keeps its own width ("7.5", not "7 . 5").
+    expect(html).toContain('<span class="num">7</span>.<span class="num">5</span>')
+    expect(html).not.toMatch(/class="num">7\.5</)
   })
 })

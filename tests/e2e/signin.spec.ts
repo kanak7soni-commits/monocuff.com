@@ -80,12 +80,21 @@ test.describe('the sign-in page', () => {
       await expect(page.getByRole('banner').getByRole('link', { name: 'Account, signed in as Ananya' })).toHaveAttribute('href', '/account')
     }
 
-    // Signed in, the sign-in page sends the visitor straight on, and only ever to this site.
-    await page.goto('/sign-in?next=/men')
-    await expect(page).toHaveURL(/\/men$/)
-    for (const next of ['//evil.example/women', 'https://evil.example', '/\\evil.example']) {
-      await page.goto(`/sign-in?next=${encodeURIComponent(next)}`)
-      await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/account$/)
+    // Signed in, the sign-in page sends the visitor straight on, and only ever to this site. Each
+    // visit has its own tab: the redirect streams in after the page has started, so Next.js changes
+    // the address before the page it leads to has loaded, and a visit made meantime is cut short.
+    const account = /^http:\/\/localhost:\d+\/account$/
+    const visits: [string, RegExp][] = [
+      ['/men', /^http:\/\/localhost:\d+\/men$/],
+      ...['//evil.example/women', 'https://evil.example', '/\\evil.example', '/.//evil.example', '/women/..//evil.example'].map(
+        (next): [string, RegExp] => [next, account],
+      ),
+    ]
+    for (const [next, landing] of visits) {
+      const tab = await page.context().newPage()
+      await tab.goto(`/sign-in?next=${encodeURIComponent(next)}`)
+      await expect(tab, next).toHaveURL(landing)
+      await tab.close()
     }
   })
 
@@ -121,6 +130,42 @@ test.describe('the sign-in page', () => {
     const field = page.getByLabel('Mobile number')
     await expect(field).toBeFocused()
     await expect(field).toHaveValue(`${mobile.typed.slice(0, 5)} ${mobile.typed.slice(5)}`)
+  })
+
+  test('a number typed or sent before the page is interactive is kept', async ({ page }) => {
+    // Hold the page's scripts back, as a slow connection would (routing also bypasses the cache).
+    let release = () => {}
+    let scripts = Promise.resolve()
+    const holdScripts = () => {
+      scripts = new Promise<void>((resolve) => (release = resolve))
+    }
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await scripts
+      await route.continue()
+    })
+
+    // Sent before the page is interactive: the press is kept and acted on once it is, and the
+    // number never goes into the address (which would also lose ?next=).
+    const first = freshMobile()
+    holdScripts()
+    await page.goto('/sign-in?next=/men', { waitUntil: 'domcontentloaded' })
+    await sendCode(page, first)
+    release()
+    await expect(page.getByLabel('6-digit code')).toBeFocused()
+    await expect(page.getByText(`Sent to ${first.shown}`)).toBeVisible()
+    await expect(page).toHaveURL(/\/sign-in\?next=\/men$/)
+
+    // Typed before, sent after: the number in the field is the one sent.
+    const second = freshMobile()
+    holdScripts()
+    await page.goto('/sign-in?next=/men', { waitUntil: 'domcontentloaded' })
+    await page.getByLabel('Mobile number').fill(second.typed)
+    release()
+    await expect
+      .poll(() => page.getByLabel('Mobile number').evaluate((input) => Object.keys(input).some((key) => key.startsWith('__reactFiber'))))
+      .toBe(true)
+    await page.getByRole('button', { name: 'Send code' }).click()
+    await expect(page.getByText(`Sent to ${second.shown}`)).toBeVisible()
   })
 
   test('an invalid mobile number is explained by the field', async ({ page }) => {
@@ -173,8 +218,15 @@ test.describe('the sign-in page', () => {
     await expect(page.getByRole('main').getByRole('alert').first()).toHaveText('Please enter your email address.')
     await expect(email).toBeFocused()
 
-    await email.fill('ananya.rao@gmail.com')
+    // Not an email address: said before anything is sent.
+    await email.fill('ananya.rao')
     await page.getByLabel('Password').fill('not-her-password')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Enter an email address in the form name@example.com.')
+    await expect(email).toBeFocused()
+    await expect(email).toHaveAttribute('aria-invalid', 'true')
+
+    await email.fill('ananya.rao@gmail.com')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email address or password is not right.')
     await expect(page.getByLabel('Password')).toBeFocused()

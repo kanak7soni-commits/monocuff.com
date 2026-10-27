@@ -18,7 +18,7 @@
 
   .footer {
     gap: 14px;
-    padding: 18px 28px 26px;
+    padding: 20px 28px 26px;
   }
 }
 
@@ -103,4 +103,34 @@
 
 .textButton:hover {
   color: var(--thread);
+}
+
+/*
+ * SignInLink: an inline, underlined "Sign in", the same whether it is the link (before the page
+ * is interactive) or the button that opens the drawer. 44 px tall on touch screens.
+ */
+.signInLink {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.signInLink:hover {
+  color: var(--thread);
+}
+
+@media (pointer: coarse) {
+  .signInLink {
+    min-height: var(--target-min);
+  }
 }

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from 'react'
 import { passwordSignInAction, sendCodeAction, verifyCodeAction } from '@/app/actions/auth'
 import { displayMobile, formatCountdown, formatMobileInput, mobileDigits, safeReturnPath } from '@/lib/sign-in'
+import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -36,7 +37,10 @@ type Busy = 'send' | 'resend' | 'verify' | 'password' | null
 type FocusTarget = 'mobile' | 'code' | 'email' | 'password'
 type Message = { tone: 'status' | 'alert'; text: string }
 
-const OFFLINE = 'We could not reach Tenter just now. Please check your connection and try again.'
+const OFFLINE = `We could not reach ${store.name} just now. Please check your connection and try again.`
+
+/** Enough of an email address to be worth asking the server about: something@something.something. */
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
  * Sign in or create an account (the SignIn board): a mobile number and a 6-digit code sent by
@@ -72,20 +76,30 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
 
   const loading = (kind: Busy) => isPending && busy === kind
 
-  // Move focus once the step or error it belongs to is on screen.
+  // Move focus once the step or error it belongs to is on screen. A render that commits before
+  // the new step does (effects left over from hydrating the page, say) leaves the request in place.
   useEffect(() => {
     const request = focusNext.current
     if (!request) return
-    focusNext.current = null
     const refs = { mobile: mobileRef, code: codeRef, email: emailRef, password: passwordRef }
     const element = refs[request.target].current
-    element?.focus()
-    if (request.select) element?.select()
+    if (!element) return
+    focusNext.current = null
+    element.focus()
+    if (request.select) element.select()
   })
 
   useEffect(() => {
     onStepChange?.(step)
   }, [step, onStepChange])
+
+  // On the sign-in page the field is drawn before the page is interactive. A number typed (or
+  // filled in by the browser) by then is in the field but not yet in state: take it up, so the
+  // next render does not clear it.
+  useEffect(() => {
+    const typed = mobileRef.current?.value
+    if (typed) setMobile((current) => current || typed)
+  }, [])
 
   // The resend countdown. Only whole-second changes re-render.
   useEffect(() => {
@@ -135,8 +149,8 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
 
   /* ───────── Step 1: mobile number ───────── */
 
-  function sendCode(kind: 'send' | 'resend') {
-    const number = kind === 'resend' && sentTo ? sentTo : mobile
+  function sendCode(kind: 'send' | 'resend', typed: string = mobile) {
+    const number = kind === 'resend' && sentTo ? sentTo : typed
     const digits = mobileDigits(number)
     if (kind === 'send') setMobileError(null)
     setCodeMessage(null)
@@ -177,16 +191,24 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
     )
   }
 
-  function onMobileSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    sendCode('send')
+  /**
+   * The mobile step is a form action rather than a submit handler: pressed before the page is
+   * interactive, the form is not sent the browser's way (which would put the number in the
+   * address and lose `?next=`); React keeps the press and replays it once the page is ready.
+   */
+  function onMobileAction(formData: FormData) {
+    if (isPending) return
+    const typed = String(formData.get('mobile') ?? mobile)
+    setMobile(typed)
+    sendCode('send', typed)
   }
 
   /* ───────── Step 2: the code ───────── */
 
   function onCodeSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!sentTo) return
+    // Enter in the field submits the form even while the button is busy: send only once.
+    if (!sentTo || isPending) return
     setCodeMessage(null)
     if (code.length !== 6) {
       setCodeError('Please enter all 6 digits of the code.')
@@ -221,12 +243,18 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
 
   function onPasswordSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const missingEmail = email.trim() ? null : 'Please enter your email address.'
-    const missingPassword = password ? null : 'Please enter your password.'
-    setEmailError(missingEmail)
-    setPasswordError(missingPassword)
-    if (missingEmail || missingPassword) {
-      ;(missingEmail ? emailRef : passwordRef).current?.focus()
+    if (isPending) return
+    const trimmed = email.trim()
+    const emailProblem = !trimmed
+      ? 'Please enter your email address.'
+      : EMAIL_SHAPE.test(trimmed)
+        ? null
+        : 'Enter an email address in the form name@example.com.'
+    const passwordProblem = password ? null : 'Please enter your password.'
+    setEmailError(emailProblem)
+    setPasswordError(passwordProblem)
+    if (emailProblem || passwordProblem) {
+      ;(emailProblem ? emailRef : passwordRef).current?.focus()
       return
     }
     run(
@@ -406,7 +434,7 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
 
   return (
     <div className={rootClass} data-sign-in-form="">
-      <form className={styles.form} onSubmit={onMobileSubmit} noValidate>
+      <form className={styles.form} action={onMobileAction} noValidate>
         <Field id={`${id}-mobile`} label="Mobile number" hint="We will send a 6-digit code by SMS." error={mobileError ?? undefined}>
           {(field) => (
             <TextInput

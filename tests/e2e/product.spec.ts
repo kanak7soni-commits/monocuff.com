@@ -116,6 +116,47 @@ test.describe('commerce components', () => {
     await expect(page.locator('#pin-known').getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
   })
 
+  test('changing the PIN code can be abandoned with Esc or Cancel, back on Change', async ({ page }) => {
+    await open(page)
+    const section = page.locator('#pin-known')
+    const change = section.getByRole('button', { name: 'Change the PIN code' })
+    await change.click()
+    const pin = section.getByLabel('PIN code')
+    await expect(pin).toBeFocused()
+    await pin.press('Escape')
+    await expect(pin).toHaveCount(0)
+    await expect(change).toBeFocused()
+    await expect(section.getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
+
+    await change.click()
+    await section.getByRole('button', { name: 'Cancel' }).click()
+    await expect(change).toBeFocused()
+  })
+
+  test('the delivery check keeps its height while a saved PIN code is checked', async ({ browser, page }, testInfo) => {
+    // As the server sends it, before the page is interactive: a placeholder for the promise.
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = testInfo.project.use
+    const still = await browser.newContext({
+      viewport,
+      userAgent,
+      deviceScaleFactor,
+      isMobile,
+      hasTouch,
+      baseURL: baseURL ?? `http://localhost:${process.env.E2E_PORT ?? 3200}`,
+      javaScriptEnabled: false,
+    })
+    const before = await still.newPage()
+    await before.goto('/styleguide/commerce')
+    const placeholder = await before.locator('#pin-known > *').first().boundingBox()
+    await still.close()
+
+    await open(page)
+    const known = page.locator('#pin-known')
+    await expect(known.getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
+    const promise = await known.locator('> *').first().boundingBox()
+    expect(placeholder && promise ? Math.abs(promise.height - placeholder.height) : Infinity).toBeLessThanOrEqual(1)
+  })
+
   test('Notify me takes an email address and confirms in place', async ({ page }) => {
     await open(page)
     const section = page.locator('#delivery')
@@ -123,6 +164,13 @@ test.describe('commerce components', () => {
     await section.getByRole('button', { name: 'Notify me' }).click()
     await expect(section.getByRole('alert')).toHaveText('Enter your email address or mobile number.')
     await expect(field).toBeFocused()
+
+    // Neither an email address nor a mobile number: the server says so by the field.
+    await field.fill('ananya.rao')
+    await section.getByRole('button', { name: 'Notify me' }).click()
+    await expect(section.getByRole('alert')).toHaveText('Enter a mobile number or an email address.')
+    await expect(field).toBeFocused()
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
 
     await field.fill('ananya.rao@gmail.com')
     await section.getByRole('button', { name: 'Notify me' }).click()

@@ -14,7 +14,8 @@ const BASE = 'https://tenter.invalid'
  * Only paths on this site are accepted: the value must begin with "/" but not "//" or "/\"
  * (browsers read both as another site), may not hold control characters or backslashes (a tab
  * or newline is dropped by URL parsers, so "/\t/evil.example" would become "//evil.example"),
- * and may not point back at the sign-in page itself. Anything else gives the fallback.
+ * and may not point back at the sign-in page itself. The path is checked again once dot
+ * segments are resolved. Anything else gives the fallback.
  *
  *   safeReturnPath('/women?sort=new') → '/women?sort=new'
  *   safeReturnPath('//evil.example')  → '/account'
@@ -32,6 +33,9 @@ export function safeReturnPath(raw: unknown, fallback: string = DEFAULT_RETURN_P
     return fallback
   }
   if (url.origin !== BASE) return fallback
+  // Removing dot segments can itself produce "//": "/.//evil.example" and "/a/..//evil.example"
+  // both normalise to "//evil.example", which a browser would read as another site.
+  if (url.pathname.startsWith('//')) return fallback
   if (url.pathname === '/sign-in' || url.pathname.startsWith('/sign-in/')) return fallback
   return `${url.pathname}${url.search}${url.hash}`
 }

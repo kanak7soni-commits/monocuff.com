@@ -30,8 +30,9 @@
   line-height: 1.4;
 }
 
+/* 44 px rows, hairline included, as on the board. */
 .benefits li {
-  padding: 12px 0;
+  padding: 11px 0;
   border-bottom: 1px solid var(--hairline);
 }
 

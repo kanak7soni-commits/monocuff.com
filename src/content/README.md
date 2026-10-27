@@ -11,7 +11,8 @@ Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks t
 | `types.ts` | The block model (`Block`), `ContentPage`, `JournalStory` |
 | `index.ts` | Import everything from here (`@/content`): `contentPages`, `getContentPage(href)`, `pagesInSection()`, `storiesForSide(side)` and the exports below |
 | `legal.ts` | `legalPages`, `getLegalPage(slug)` |
-| `help.ts` | `helpPages`, `getHelpPage(slug)`, `sizeCharts` (women, men's coats, men's knitwear, gloves) for the size guide drawer too |
+| `help.ts` | `helpPages`, `getHelpPage(slug)`; re-exports `sizeCharts` |
+| `size-charts.ts` | `sizeCharts` (women, men’s coats, men’s knitwear, gloves) and `toHalfInch`, for the size guide page and drawer without the help text |
 | `about.ts` | `housePages`, `getHousePage(slug)`, `creditedPhotographs` |
 | `journal.ts` | `journalStories` (newest first), `getStory(slug)`, `journalIndex` (title, description and intro for `/journal`) |
 | `facts.ts` | Facts derived from `src/theme/store.ts` (`facts`) and stand-in policies not yet in the store config (`standIn`) |

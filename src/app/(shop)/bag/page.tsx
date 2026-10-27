@@ -1,10 +1,8 @@
-import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/sizes'
 import { getCart } from '@/server/cart'
 import { getProduct, getStock, listProducts } from '@/server/catalog'
 import { getWishlist } from '@/server/wishlist'
-import { Skeleton } from '@/ui/Skeleton'
 import { BagView, type BagWishlistItem } from './BagView'
 import styles from './bag.module.css'
 
@@ -15,23 +13,27 @@ export const metadata = pageMetadata({
   noIndex: true,
 })
 
+/*
+ * The bag is read before anything streams, so this route blocks on the server (instant = false)
+ * instead of streaming the bag into a Suspense placeholder. This page is the bag for anyone
+ * without JavaScript (Bag (n) in the header leads here), and content streamed into a Suspense
+ * boundary is only revealed by a script: inside one, a shopper without JavaScript would see the
+ * placeholder for ever. The read is two small queries, so the wait is short. The header's own
+ * request-time parts keep their Suspense boundaries.
+ */
+export const instant = false
+
 /**
  * The full-page bag (MBag board): for phones, and for anyone without JavaScript, where the
- * header's Bag (n) leads here instead of opening the drawer. Request-time, inside Suspense.
+ * header's Bag (n) leads here instead of opening the drawer.
  */
-export default function BagPage() {
+export default async function BagPage() {
+  const [cart, wishlist] = await Promise.all([getCart(), wishlistForBag()])
   return (
     <div className={styles.page}>
-      <Suspense fallback={<BagPageSkeleton />}>
-        <BagContents />
-      </Suspense>
+      <BagView initialCart={cart} wishlist={wishlist} />
     </div>
   )
-}
-
-async function BagContents() {
-  const [cart, wishlist] = await Promise.all([getCart(), wishlistForBag()])
-  return <BagView initialCart={cart} wishlist={wishlist} />
 }
 
 /** The wishlist under the bag, with the size saved for each piece, so it can move straight to the bag. */
@@ -64,21 +66,4 @@ async function wishlistForBag(): Promise<BagWishlistItem[]> {
     }),
   )
   return items.filter((item): item is BagWishlistItem => item !== null)
-}
-
-function BagPageSkeleton() {
-  return (
-    <div className={styles.skeleton} aria-busy="true">
-      <span role="status" className="visually-hidden">
-        Loading your bag
-      </span>
-      <Skeleton width={220} height={40} />
-      {[0, 1].map((row) => (
-        <div key={row} className={styles.skeletonRow}>
-          <Skeleton width={96} height={144} />
-          <Skeleton lines={3} height={14} />
-        </div>
-      ))}
-    </div>
-  )
 }

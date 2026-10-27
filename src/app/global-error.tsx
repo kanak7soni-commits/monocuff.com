@@ -32,6 +32,8 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
         <meta name="robots" content="noindex" />
         <Selvedge />
         <header className={styles.header}>
+          {/* A full page load, not client navigation: the app has failed at its root. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/" className={styles.wordmark} aria-label={`${store.name}, home`}>
             {store.wordmark}
           </a>

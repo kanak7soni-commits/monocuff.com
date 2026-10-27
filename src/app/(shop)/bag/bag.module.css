@@ -202,20 +202,6 @@
   margin-top: 1px;
 }
 
-/* ───────── Placeholder while the bag loads ───────── */
-
-.skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.skeletonRow {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 14px;
-}
-
 @media (min-width: 1080px) {
   .page {
     padding-top: 44px;

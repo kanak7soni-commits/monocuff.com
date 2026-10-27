@@ -220,7 +220,13 @@ function Feature({ feature }: { feature: MegaMenuFeature }) {
   return (
     <div className={styles.feature}>
       <Link href={feature.href} tabIndex={-1} aria-hidden="true" className={styles.featureImage}>
-        <Image src={feature.image.src} alt={feature.image.alt} width={feature.image.width} height={feature.image.height} sizes="232px" />
+        <Image
+          src={feature.image.src}
+          alt={feature.image.alt}
+          width={feature.image.width}
+          height={feature.image.height}
+          sizes="(min-width: 1280px) 232px, 160px"
+        />
       </Link>
       <div className={styles.featureText}>
         <span className={styles.featureName}>{feature.name}</span>

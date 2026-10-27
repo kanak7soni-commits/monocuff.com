@@ -14,6 +14,7 @@ import { SearchButton, SearchDialog, type SearchCategory } from '@/ui/SearchDial
 import { Selvedge } from '@/ui/Selvedge'
 import { HomeSideSwitch, SideHomeLink, SideSwitch } from '@/ui/SideSwitch'
 import { WishlistSync } from '@/ui/WishlistButton'
+import { MenuSignInLink } from './MenuSignInLink'
 import styles from './SiteHeader.module.css'
 
 const SIDES: Side[] = ['women', 'men']
@@ -23,6 +24,12 @@ const SERVICES: MegaMenuLink[] = [
   { label: 'Book a fitting', href: '/services/fittings#book' },
   { label: 'Repairs', href: '/services/fittings#repairs' },
 ]
+
+/** "Track an order" goes where the footer's Client services column sends it (store.ts). */
+const FOOTER_LINKS: readonly { label: string; href: string }[] = store.footer.columns.flatMap(
+  (column): readonly { label: string; href: string }[] => column.links,
+)
+const TRACK_ORDER_HREF = FOOTER_LINKS.find((link) => link.label === 'Track an order')?.href ?? '/track'
 
 const MENU_LINKS: MobileMenuEntry[] = [
   { label: 'Journal', href: '/journal' },
@@ -250,10 +257,9 @@ function WishlistLink({ count }: { count: number }) {
 function MenuAccountLinks({ signedIn, wishlistCount }: { signedIn: boolean; wishlistCount: number }) {
   return (
     <div className={styles.menuAccount}>
-      {signedIn ? <Link href="/account">Account</Link> : <Link href="/sign-in">Sign in</Link>}
+      {signedIn ? <Link href="/account">Account</Link> : <MenuSignInLink />}
       <Link href="/wishlist">{wishlistCount ? `Wishlist (${wishlistCount})` : 'Wishlist'}</Link>
-      {/* Orders are tracked from the account, as in the footer's Client services column (store.ts). */}
-      <Link href="/account">Track an order</Link>
+      <Link href={TRACK_ORDER_HREF}>Track an order</Link>
     </div>
   )
 }

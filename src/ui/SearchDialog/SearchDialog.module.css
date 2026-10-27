@@ -242,8 +242,9 @@
 }
 
 @media (min-width: 1080px) {
+  /* The field centred as on the Search board; the side columns never narrower than the wordmark and Close. */
   .bar {
-    grid-template-columns: 1fr minmax(0, 760px) 1fr;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 760px) minmax(max-content, 1fr);
     gap: 24px;
     padding-block: 16px;
   }

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 import { getLegalPage } from '@/content'
 import {
   DEFAULT_RETURN_PATH,
@@ -10,6 +12,21 @@ import {
   signInHref,
 } from '@/lib/sign-in'
 import { ACCOUNT_BENEFITS, SIGN_IN_TERMS_LINKS } from '@/ui/SignInForm/notes'
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/women',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
+vi.mock('@/app/actions/auth', () => ({
+  sendCodeAction: vi.fn(),
+  verifyCodeAction: vi.fn(),
+  passwordSignInAction: vi.fn(),
+  signOutAction: vi.fn(),
+}))
+
+const { SignInForm } = await import('@/ui/SignInForm')
+const { AccountButton } = await import('@/ui/AccountButton')
+const { SignInLink } = await import('@/ui/SignInDrawer/SignInLink')
 
 describe('safeReturnPath', () => {
   it('keeps paths on this site, with their query and fragment', () => {
@@ -60,6 +77,14 @@ describe('safeReturnPath', () => {
   it('normalises dot segments without leaving the site', () => {
     expect(safeReturnPath('/women/../men')).toBe('/men')
     expect(safeReturnPath('/../../etc')).toBe('/etc')
+  })
+
+  it('refuses dot segments that resolve to another site', () => {
+    for (const value of ['/.//evil.example', '/..//evil.example', '/women/..//evil.example', '/%2e//evil.example', '/%2E%2E//evil.example/women']) {
+      expect(safeReturnPath(value), value).toBe('/account')
+    }
+    // Encoded slashes stay encoded, so the path stays on this site.
+    expect(safeReturnPath('/./%2F/evil.example')).toBe('/%2F/evil.example')
   })
 })
 
@@ -128,5 +153,39 @@ describe('sign-in notes', () => {
 
   it('lists the three benefits from the SignIn board', () => {
     expect(ACCOUNT_BENEFITS).toEqual(['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'])
+  })
+})
+
+describe('sign-in components, as first drawn', () => {
+  it('starts with the mobile number, +91 and the SMS hint', () => {
+    const html = renderToStaticMarkup(h(SignInForm, { variant: 'page' }))
+    expect(html).toContain('>Mobile number</label>')
+    expect(html).toContain('>+91</span>')
+    expect(html).toMatch(/type="tel"[^>]*inputMode="numeric"[^>]*autoComplete="tel-national"/)
+    expect(html).toContain('We will send a 6-digit code by SMS.')
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>.*Send code/)
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Use email and password instead<\/button>/)
+    // A form action, not a plain form: pressed before the page is interactive, React keeps the
+    // press for later instead of the browser sending the number in the address.
+    expect(html).toMatch(/<form[^>]*action="javascript:throw/)
+    expect(html).not.toMatch(/<form[^>]*method="get"/i)
+    // The page lets the browser place focus; only the drawer marks its first field.
+    expect(html).not.toContain('data-autofocus')
+    expect(renderToStaticMarkup(h(SignInForm, { variant: 'drawer' }))).toContain('data-autofocus')
+  })
+
+  it('draws Account alike signed out (a button for the drawer) and signed in (a link)', () => {
+    const out = renderToStaticMarkup(h(AccountButton, { signedIn: false }))
+    expect(out).toMatch(/^<button type="button" class="([^"]+)" aria-haspopup="dialog" aria-expanded="false">Account<\/button>$/)
+    const signedIn = renderToStaticMarkup(h(AccountButton, { signedIn: true, firstName: 'Ananya' }))
+    expect(signedIn).toMatch(/^<a class="([^"]+)" aria-label="Account, signed in as Ananya" href="\/account">Account<\/a>$/)
+    expect(out.match(/class="([^"]+)"/)?.[1]).toBe(signedIn.match(/class="([^"]+)"/)?.[1])
+    expect(renderToStaticMarkup(h(AccountButton, { signedIn: true }))).not.toContain('aria-label')
+  })
+
+  it('renders Sign in as a link to the sign-in page until the page is interactive', () => {
+    const html = renderToStaticMarkup(h(SignInLink, { next: '/checkout' }))
+    expect(html).toMatch(/^<a class="[^"]+" href="\/sign-in\?next=%2Fcheckout">Sign in<\/a>$/)
+    expect(renderToStaticMarkup(h(SignInLink, { next: '/checkout' }, 'Sign in to your account'))).toContain('>Sign in to your account</a>')
   })
 })

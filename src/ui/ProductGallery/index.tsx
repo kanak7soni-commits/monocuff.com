@@ -44,14 +44,19 @@ function isSvg(src: string) {
   return src.toLowerCase().endsWith('.svg')
 }
 
-/** The first sentence in ink, the rest in muted, as the boards set captions. */
-function Caption({ text }: { text: string }) {
-  const match = text.match(/^(.+?[.!?])(\s+[\s\S]*)?$/)
-  if (!match) return <span className={styles.lead}>{text}</span>
+/**
+ * What the frame shows in ink (its first sentence), then the rest and the model's height and
+ * size in muted, as the boards set captions. A frame with no caption of its own keeps the model
+ * note muted.
+ */
+function Caption({ text, note }: { text?: string | null; note?: string | null }) {
+  const lead = text?.trim()
+  const match = lead?.match(/^(.+?[.!?])(\s+[\s\S]*)?$/)
   return (
     <>
-      <span className={styles.lead}>{match[1]}</span>
-      {match[2] ?? null}
+      {lead ? <span className={styles.lead}>{match ? match[1] : lead}</span> : null}
+      {match?.[2] ?? null}
+      {note ? (lead ? ` ${note}` : note) : null}
     </>
   )
 }
@@ -97,8 +102,12 @@ export function ProductGallery({
 
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
+  function noteFor(index: number) {
+    return index === mainIndex ? modelNote?.trim() || null : null
+  }
+
   function captionFor(image: GalleryImage, index: number) {
-    const parts = [image.caption?.trim(), index === mainIndex ? modelNote?.trim() : null].filter(Boolean)
+    const parts = [image.caption?.trim(), noteFor(index)].filter(Boolean)
     return parts.length ? parts.join(' ') : null
   }
 
@@ -198,7 +207,7 @@ export function ProductGallery({
                 </button>
                 {caption && !(flat && flatLayout === 'beside') ? (
                   <figcaption className={styles.caption}>
-                    <Caption text={caption} />
+                    <Caption text={image.caption} note={noteFor(index)} />
                   </figcaption>
                 ) : null}
                 {flat && flatLayout === 'beside' ? <div className={styles.aside}>{flatAside}</div> : null}

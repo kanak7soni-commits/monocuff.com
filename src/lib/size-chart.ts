@@ -7,7 +7,7 @@
  * each product.
  */
 
-import { sizeCharts } from '@/content/help'
+import { sizeCharts } from '@/content/size-charts'
 import { heightLabel, sizeConversionLine, type SizeSystem } from './sizes'
 import { LOW_SIZE_STOCK } from './product-display'
 

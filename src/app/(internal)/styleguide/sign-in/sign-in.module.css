@@ -22,3 +22,14 @@
   flex-wrap: wrap;
   gap: var(--s-4);
 }
+
+.subtitle {
+  margin-top: var(--s-6);
+  font-size: var(--fs-h3);
+  line-height: var(--lh-heading);
+}
+
+.prompt {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}

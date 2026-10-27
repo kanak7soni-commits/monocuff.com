@@ -190,18 +190,15 @@ export function SizeGuideDrawer({
                     const current = row.size === marked
                     return (
                       <tr key={row.size} className={current ? styles.current : undefined}>
-                        <th scope="row" className={`${styles.sticky} num`}>
-                          {row.cells[0]}
+                        <th scope="row" className={styles.sticky}>
+                          <Figures text={row.cells[0] ?? row.size} />
                           {current ? (
                             <span className="visually-hidden">{selected ? ' (your size)' : ' (recommended)'}</span>
                           ) : null}
                         </th>
                         {row.cells.slice(1).map((cell, index) => (
-                          <td
-                            key={index}
-                            className={['num', startsGroup(table, index + 1) ? styles.groupStart : null].filter(Boolean).join(' ')}
-                          >
-                            {cell}
+                          <td key={index} className={startsGroup(table, index + 1) ? styles.groupStart : undefined}>
+                            <Figures text={cell} />
                           </td>
                         ))}
                       </tr>
@@ -295,6 +292,27 @@ export function SizeGuideDrawer({
         </p>
       </div>
     </Drawer>
+  )
+}
+
+/**
+ * Tabular figures for the digits only (DESIGN.md §5.2): "7.5", "33½" and "36–38" keep a
+ * proportional point, fraction and dash, so they do not print as "7 . 5".
+ */
+function Figures({ text }: { text: string }) {
+  if (/^\d+$/.test(text)) return <span className="num">{text}</span>
+  return (
+    <>
+      {text.split(/(\d+)/).map((part, index) =>
+        /^\d+$/.test(part) ? (
+          <span key={index} className="num">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
   )
 }
 

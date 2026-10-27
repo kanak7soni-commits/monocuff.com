@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { store, type Side } from '@/theme/store'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
@@ -54,6 +54,11 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
     setOpen(false)
   }, [pathname])
 
+  /** Following any link in the menu closes it, also one to the page already shown or to a section of it. */
+  function closeOnLink(event: MouseEvent<HTMLElement>) {
+    if ((event.target as HTMLElement).closest('a[href]')) setOpen(false)
+  }
+
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const q = new FormData(event.currentTarget).get('q')?.toString().trim() ?? ''
@@ -63,7 +68,7 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
   }
 
   const bar = (
-    <div className={styles.bar}>
+    <div className={styles.bar} onClick={closeOnLink}>
       <button type="button" className={styles.close} onClick={() => setOpen(false)}>
         <Icon name="close" size={18} strokeWidth={1.4} />
         Close<span className="visually-hidden"> menu</span>
@@ -101,7 +106,7 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
         footerClassName={styles.footer}
         footer={
           <>
-            {account}
+            <div onClick={closeOnLink}>{account}</div>
             <p className={styles.region}>{store.footer.regionLine}</p>
           </>
         }
@@ -116,14 +121,7 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
 
         <SideSwitch variant="full" value={side} onChange={setChosen} className={styles.switch} />
 
-        {/* A link to the page already shown changes nothing else, so any link press closes the menu. */}
-        <nav
-          aria-label={side === 'men' ? 'Men’s shop' : 'Women’s shop'}
-          className={styles.sections}
-          onClick={(event) => {
-            if ((event.target as HTMLElement).closest('a')) setOpen(false)
-          }}
-        >
+        <nav aria-label={side === 'men' ? 'Men’s shop' : 'Women’s shop'} className={styles.sections} onClick={closeOnLink}>
           <ul>
             {sections[side].map((entry) => (
               <li key={entry.href}>
@@ -144,7 +142,7 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
           </ul>
         </nav>
 
-        <ul className={styles.links}>
+        <ul className={styles.links} onClick={closeOnLink}>
           {links.map((entry) => (
             <li key={entry.href}>
               {entry.href.startsWith('/') ? (

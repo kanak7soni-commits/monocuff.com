@@ -1,20 +1,31 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useRef, useState, useTransition, type FormEvent } from 'react'
+import { useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react'
 import { subscribeAction } from '@/app/actions/subscriptions'
 import { store } from '@/theme/store'
 import { Icon } from '@/ui/Icon'
 import styles from './SiteFooter.module.css'
 
+const subscribeNothing = () => () => {}
+
 /**
  * "Letters from the atelier": a labelled email field and Subscribe. The consent line sits under
  * the field (opt-in, nothing pre-ticked). The result is announced: the thank-you politely, an
  * error at once with the field marked invalid.
+ *
+ * Subscribe stays disabled until the page is interactive. Sent natively, the form would put the
+ * address in the URL (a GET to the page), and a POST to a prerendered page is not answered with
+ * the page under Cache Components, so there is no useful way to send it before then.
  */
 export function NewsletterForm() {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
+  const interactive = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  )
   const [pending, startTransition] = useTransition()
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
 
@@ -64,7 +75,7 @@ export function NewsletterForm() {
             if (result) setResult(null)
           }}
         />
-        <button type="submit" className={styles.subscribe} aria-disabled={pending || undefined}>
+        <button type="submit" className={styles.subscribe} disabled={!interactive} aria-disabled={pending || undefined}>
           {pending ? 'Subscribing' : 'Subscribe'}
         </button>
       </div>

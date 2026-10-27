@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Selvedge } from '@/ui/Selvedge'
-import { SignInDrawerDemo } from './Demo'
+import { SignInDrawerDemo, SignInLinkDemo } from './Demo'
 import styles from './sign-in.module.css'
 
 export const metadata: Metadata = {
@@ -26,6 +26,8 @@ export default function SignInStyleguidePage() {
           &ldquo;Continue as a guest&rdquo; leads back to checkout. The page version is at /sign-in.
         </p>
         <SignInDrawerDemo />
+        <h2 className={styles.subtitle}>Sign in from checkout</h2>
+        <SignInLinkDemo />
       </main>
     </>
   )
