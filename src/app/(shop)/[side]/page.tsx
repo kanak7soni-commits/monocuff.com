@@ -214,6 +214,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
             styles.newIn,
             newShown.length < 4 ? styles.newShort : null,
             newShown.length === 2 ? styles.newTwo : null,
+            featureImage ? styles.newOne : null,
           ]
             .filter(Boolean)
             .join(' ')}
@@ -239,7 +240,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
                 width={featureImage.width}
                 height={featureImage.height}
                 alt=""
-                sizes="(min-width: 1440px) 644px, (min-width: 1080px) 45vw, 62vw"
+                sizes="(min-width: 1440px) 644px, (min-width: 1080px) 45vw, (min-width: 768px) 62vw, 46vw"
                 className={styles.newFeatureImage}
               />
             </Link>

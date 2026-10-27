@@ -1,0 +1,215 @@
+'use client'
+
+import Link from 'next/link'
+import { useRef, useState, type FormEvent } from 'react'
+import { updateDetailsAction } from '@/app/actions/account'
+import { store } from '@/theme/store'
+import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { Switch } from '@/ui/Switch'
+import { TextInput } from '@/ui/TextInput'
+import styles from '../forms.module.css'
+
+export interface DetailsValue {
+  name: string
+  email: string
+  whatsappUpdates: boolean
+  newsletter: boolean
+  hasPassword: boolean
+}
+
+/**
+ * The customer's name and email address (saved together), and the two communication choices,
+ * each saved as soon as it is switched. Consent is never on until the customer turns it on.
+ */
+export function DetailsForm({ initial, mobile }: { initial: DetailsValue; mobile: string | null }) {
+  const [saved, setSaved] = useState(initial)
+  const [name, setName] = useState(initial.name)
+  const [email, setEmail] = useState(initial.email)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [status, setStatus] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const [consentStatus, setConsentStatus] = useState('')
+  const [consentError, setConsentError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'whatsappUpdates' | 'newsletter' | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    setStatus(null)
+    const local: Record<string, string> = {}
+    if (name.trim().length < 2) local.name = 'Enter your full name.'
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) local.email = 'Enter an email address, for example name@example.in.'
+    if (Object.keys(local).length) {
+      setErrors(local)
+      ;(local.name ? nameRef : emailRef).current?.focus()
+      return
+    }
+    setPending(true)
+    try {
+      const result = await updateDetailsAction({ name, email })
+      if (result.ok) {
+        setSaved({ ...result.details })
+        setName(result.details.name)
+        setEmail(result.details.email)
+        setErrors({})
+        setStatus('Your details are saved.')
+      } else {
+        setErrors(result.fieldErrors ?? {})
+        if (result.fieldErrors?.name) nameRef.current?.focus()
+        else if (result.fieldErrors?.email) emailRef.current?.focus()
+        else setStatus(null)
+        if (!result.fieldErrors) setErrors({ form: result.message })
+      }
+    } catch {
+      setErrors({ form: 'We could not save your details just now. Please try again.' })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function setConsent(key: 'whatsappUpdates' | 'newsletter', on: boolean) {
+    if (busy) return
+    setBusy(key)
+    setConsentError(null)
+    const before = saved
+    setSaved({ ...saved, [key]: on })
+    try {
+      const result = await updateDetailsAction({ [key]: on })
+      if (result.ok) {
+        setSaved((current) => ({ ...current, whatsappUpdates: result.details.whatsappUpdates, newsletter: result.details.newsletter }))
+        setConsentStatus(
+          key === 'whatsappUpdates'
+            ? on
+              ? 'Order updates will come on WhatsApp.'
+              : 'Order updates will come by SMS.'
+            : on
+              ? `You are subscribed to ${store.footer.newsletter.title}.`
+              : `You are unsubscribed from ${store.footer.newsletter.title}.`,
+        )
+      } else {
+        setSaved(before)
+        setConsentError(result.fieldErrors?.email ?? result.message)
+      }
+    } catch {
+      setSaved(before)
+      setConsentError('We could not save that change just now. Please try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className={styles.stack}>
+      <section aria-labelledby="h-details" className={styles.section}>
+        <h2 id="h-details" className={styles.h2}>
+          Your details
+        </h2>
+        <form className={styles.form} onSubmit={save} noValidate>
+          <Field id="ad-name" label="Full name" error={errors.name}>
+            {(p) => (
+              <TextInput
+                {...p}
+                ref={nameRef}
+                value={name}
+                onChange={(e) => {
+                  setName(e.currentTarget.value)
+                  setStatus(null)
+                }}
+                autoComplete="name"
+                maxLength={80}
+              />
+            )}
+          </Field>
+          <Field id="ad-email" label="Email address" error={errors.email} hint="For order confirmations, GST invoices and signing in with a password.">
+            {(p) => (
+              <TextInput
+                {...p}
+                ref={emailRef}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                spellCheck={false}
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.currentTarget.value)
+                  setStatus(null)
+                }}
+                maxLength={254}
+              />
+            )}
+          </Field>
+          <div className={styles.readOnly}>
+            <span className={styles.readOnlyLabel} id="ad-mobile-label">
+              Mobile number
+            </span>
+            <span className={`${styles.readOnlyValue} num`} aria-labelledby="ad-mobile-label">
+              {mobile ?? 'Not added'}
+            </span>
+            <span className={styles.hint}>
+              You sign in with this number. To change it, please call client services on{' '}
+              <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>.
+            </span>
+          </div>
+          <div className={styles.formActions}>
+            <Button type="submit" loading={pending} loadingLabel="Saving">
+              Save changes
+            </Button>
+            <p className={styles.status} role="status">
+              {status ? (
+                <>
+                  <Icon name="check-circle" size={18} />
+                  {status}
+                </>
+              ) : null}
+            </p>
+          </div>
+          {errors.form ? (
+            <p role="alert" className={styles.error}>
+              <Icon name="alert" size={16} />
+              {errors.form}
+            </p>
+          ) : null}
+        </form>
+      </section>
+
+      <section aria-labelledby="h-prefs" className={styles.section}>
+        <h2 id="h-prefs" className={styles.h2}>
+          Communication preferences
+        </h2>
+        <p className={styles.intro}>
+          We always send order confirmations and delivery updates. These choices are yours to change at any time.
+        </p>
+        <div className={styles.switches}>
+          <Switch
+            checked={saved.whatsappUpdates}
+            onChange={(on) => setConsent('whatsappUpdates', on)}
+            label="Order updates on WhatsApp"
+            description="Delivery updates and your delivery code on WhatsApp instead of by SMS."
+          />
+          <Switch
+            checked={saved.newsletter}
+            onChange={(on) => setConsent('newsletter', on)}
+            label={store.footer.newsletter.title}
+            description={`${store.footer.newsletter.text} By email to ${saved.email || 'your email address'}.`}
+          />
+        </div>
+        <p className="visually-hidden" role="status">
+          {consentStatus}
+        </p>
+        {consentError ? (
+          <p role="alert" className={styles.error}>
+            <Icon name="alert" size={16} />
+            {consentError}
+          </p>
+        ) : null}
+        <p className={styles.small}>
+          Read how we look after your details in our <Link href="/legal/privacy">privacy policy</Link>.
+        </p>
+      </section>
+    </div>
+  )
+}

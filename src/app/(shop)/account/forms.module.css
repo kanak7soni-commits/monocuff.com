@@ -1,0 +1,279 @@
+/* Account details and saved addresses: plain forms in the account frame. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-8);
+  max-width: 720px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.h2 {
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+.h2:focus {
+  outline: none;
+}
+
+.h3 {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.intro {
+  margin-top: calc(var(--s-2) * -1);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.small,
+.muted {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.hint {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.form,
+.addressForm {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.addressForm {
+  padding: var(--s-5) var(--s-4);
+  background: var(--surface);
+}
+
+.readOnly {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.readOnlyLabel {
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.readOnlyValue {
+  font-size: var(--fs-body);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-1);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-ui);
+  color: var(--positive);
+}
+
+.status:empty {
+  display: none;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  color: var(--negative);
+}
+
+.error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.switches {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline);
+}
+
+.switches > * {
+  padding: var(--s-4) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.addButton {
+  align-self: flex-start;
+}
+
+/* ───────────── Addresses ───────────── */
+
+.addressList {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.addressItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.addressText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.addressName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-4);
+  font-weight: 600;
+}
+
+.addressName:focus {
+  outline: none;
+}
+
+.defaultMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  color: var(--positive);
+}
+
+.addressActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+}
+
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--fs-body);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.textButton:hover {
+  color: var(--thread);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.confirmText {
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.empty {
+  padding: var(--s-5) var(--s-4);
+  background: var(--surface);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.newAddress {
+  margin-top: var(--s-2);
+}
+
+.pinRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-2);
+  align-items: end;
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 24px;
+  font-size: var(--fs-ui);
+  color: var(--positive);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+@media (min-width: 768px) {
+  .addressForm {
+    padding: var(--s-6);
+  }
+
+  .pinRow {
+    grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+    gap: var(--s-4);
+  }
+
+  .place {
+    min-height: var(--control-h);
+  }
+
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+
+  .addressItem {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--s-6);
+  }
+
+  .addressItem:has(form) {
+    display: block;
+  }
+
+  .addressActions {
+    justify-content: flex-end;
+  }
+
+  .confirm {
+    align-items: flex-end;
+  }
+}

@@ -132,6 +132,7 @@ export function SizeGuideDrawer({
       closeLabel="Close the size guide"
       closeStyle="outlined"
       className={styles.drawer}
+      headerClassName={styles.header}
     >
       <div className={styles.content}>
         <section aria-labelledby={`${id}-measurements`} className={styles.section}>

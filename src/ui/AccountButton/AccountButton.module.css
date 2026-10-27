@@ -32,9 +32,11 @@
   text-underline-offset: 4px;
 }
 
-/* While the sign-in drawer is open, the madder underline of the current item (SignIn board). */
+/* While the sign-in drawer is open, and in the account, the madder underline of the current item (SignIn and Account boards). */
 .account[aria-expanded='true'],
-.account[aria-expanded='true']:hover {
+.account[aria-expanded='true']:hover,
+.account[aria-current],
+.account[aria-current]:hover {
   text-decoration: underline;
   text-decoration-color: var(--thread);
   text-decoration-thickness: 2px;

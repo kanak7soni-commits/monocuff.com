@@ -1,0 +1,197 @@
+/* One order in the account. */
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-7);
+  min-width: 0;
+}
+
+/* The order summary beside the delivery address, payment and invoice. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  align-items: start;
+}
+
+/* ───────────── Where the order is ───────────── */
+
+.status {
+  background: var(--surface);
+}
+
+.statusBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'head'
+    'timeline'
+    'code';
+  gap: var(--s-6);
+  padding: var(--s-5) var(--s-4) var(--s-6);
+}
+
+.statusHead {
+  grid-area: head;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--fs-body);
+}
+
+.headline {
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+}
+
+.timeline {
+  grid-area: timeline;
+}
+
+.code {
+  grid-area: code;
+  align-self: start;
+}
+
+/* ───────────── Returns, details ───────────── */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.body {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  max-width: 40em;
+}
+
+.returnOpen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+
+.returns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--s-4);
+}
+
+.finished {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--hairline);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hairline);
+  min-width: 0;
+}
+
+.factLabel {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.factValue {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.factNote {
+  display: block;
+  margin-top: var(--s-1);
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.giftNote {
+  display: block;
+  margin-top: var(--s-2);
+  font-family: var(--font-house-stack);
+  font-style: italic;
+  font-size: var(--fs-card-fabric);
+}
+
+.inline {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.help {
+  font-size: var(--fs-ui);
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.placeholderPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-height: 420px;
+  padding: var(--s-6) var(--s-4);
+  background: var(--surface);
+}
+
+@media (min-width: 768px) {
+  .statusBody {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    grid-template-areas:
+      'head timeline'
+      'code timeline';
+    align-items: start;
+    gap: var(--s-5) var(--s-7);
+    padding: var(--s-6);
+  }
+
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s-6);
+  }
+}
+
+@media (min-width: 1080px) {
+  .statusBody {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    column-gap: 56px;
+    padding: var(--s-6) 36px 36px;
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-7);
+  }
+
+  .split .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split .fact:first-child {
+    padding-top: 0;
+  }
+
+  .split .facts {
+    border-top: 0;
+  }
+}

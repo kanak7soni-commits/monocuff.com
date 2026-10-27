@@ -1,0 +1,59 @@
+import { pageMetadata } from '@/lib/metadata'
+import { store } from '@/theme/store'
+import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
+import { TrackForm } from './TrackForm'
+import styles from './track.module.css'
+
+export const metadata = pageMetadata({
+  title: 'Track an order',
+  description: 'Follow your order with its order number and the mobile number you gave at checkout, without signing in.',
+  path: '/track',
+})
+
+/**
+ * Track an order (from the SignIn board's "Ordered as a guest?"): the order number and the mobile
+ * number given at checkout show where an order is, without an account. Static: the look-up
+ * happens in a Server Action, limited to ten an hour for each browser session.
+ */
+export default function TrackPage() {
+  return (
+    <div className={styles.page}>
+      <noscript>
+        <style>{'[data-track-form]{display:none}'}</style>
+      </noscript>
+      <h1 className={styles.title}>Track an order</h1>
+      <div className={styles.layout}>
+        <div className={styles.main}>
+          <noscript>
+            <p className={styles.noscript}>
+              Tracking an order needs JavaScript. Please turn it on in your browser and reload this page, or call client services on{' '}
+              {store.clientServices.phone}.
+            </p>
+          </noscript>
+          <TrackForm phone={store.clientServices.phone} phoneHref={store.clientServices.phoneHref} whatsappHref={store.clientServices.whatsappHref} />
+        </div>
+        <aside className={styles.aside} aria-label="More ways to follow an order">
+          <section aria-labelledby="h-account" className={styles.note}>
+            <h2 id="h-account" className={styles.noteTitle}>
+              Have an account?
+            </h2>
+            <p className={styles.noteText}>Sign in to see all your orders, follow returns and refunds, and download GST invoices.</p>
+            <SignInLink next="/account" className={styles.noteLink} />
+          </section>
+          <section aria-labelledby="h-help" className={styles.note}>
+            <h2 id="h-help" className={styles.noteTitle}>
+              Cannot find your order number?
+            </h2>
+            <p className={styles.noteText}>
+              It begins with TN and is in your order confirmation email. A client advisor can also find it for you, {store.clientServices.hours}.
+            </p>
+            <p className={styles.noteText}>
+              <a href={store.clientServices.whatsappHref}>Chat with a client advisor on WhatsApp</a> or call{' '}
+              <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>
+            </p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  )
+}

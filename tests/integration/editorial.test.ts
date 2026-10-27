@@ -6,8 +6,9 @@ import { stockLine } from '@/lib/product-display'
 import { getProduct, getStock } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
-import { products, variants } from '@/server/db/schema'
+import { fabrics, products, variants } from '@/server/db/schema'
 import { getCardStock, getLookPieces, getVariantStock, MAX_PRODUCTS_PER_READ } from '@/server/editorial'
+import { readEditorialPaths } from '@/server/editorial-paths'
 
 beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
@@ -107,6 +108,31 @@ describe('getLookPieces', () => {
     } finally {
       await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-moss-crew'))
     }
+  })
+})
+
+describe('readEditorialPaths', () => {
+  it('lists the journal, every fabric and every written page, for the proxy to answer the rest with a 404', async () => {
+    const paths = await readEditorialPaths()
+    for (const path of [
+      '/journal',
+      '/journal/making-the-reading-coat',
+      '/fabrics',
+      '/help/faqs',
+      '/legal/terms',
+      '/about',
+      '/about/atelier',
+      '/services/fittings',
+      '/gift-cards',
+      '/credits',
+    ]) {
+      expect(paths).toContain(path)
+    }
+    const rows = await db.select({ slug: fabrics.slug }).from(fabrics)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) expect(paths).toContain(`/fabrics/${row.slug}`)
+    for (const missing of ['/help', '/legal', '/services', '/journal/', '/about/']) expect(paths).not.toContain(missing)
+    expect(new Set(paths).size).toBe(paths.length)
   })
 })
 

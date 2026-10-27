@@ -1,4 +1,7 @@
-/* The wishlist (Wishlist board): heading row over a hairline, then four cards to a row. */
+/*
+ * The wishlist (Wishlist board): heading row over a hairline, then four cards to a row on a
+ * desktop. Phones and tablets show two, so a row of five sizes keeps 44 px targets on a tablet.
+ */
 .page {
   padding-bottom: var(--section-gap);
 }
@@ -405,9 +408,12 @@
   }
 
   .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 48px 24px;
     margin-top: 36px;
+  }
+
+  .sizes {
+    grid-template-columns: var(--size-cols, repeat(auto-fill, minmax(44px, 1fr)));
   }
 
   .reserved {
@@ -426,10 +432,6 @@
 }
 
 @media (min-width: 1080px) {
-  .sizes {
-    grid-template-columns: var(--size-cols, repeat(auto-fill, minmax(44px, 1fr)));
-  }
-
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 48px 20px;

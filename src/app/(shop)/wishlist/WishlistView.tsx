@@ -220,7 +220,7 @@ function WishlistCard({
             width={piece.image.width}
             height={piece.image.height}
             alt={piece.image.alt}
-            sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })}
+            sizes={cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })}
             className={styles.image}
             {...(priority ? { loading: 'eager' as const, fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
           />

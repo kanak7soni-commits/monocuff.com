@@ -37,6 +37,11 @@
 
 .grid > li {
   min-width: 0;
+  /* A subgrid of three rows for the card inside (the swatch, the words and the count). */
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 14px;
 }
 
 .footnote {

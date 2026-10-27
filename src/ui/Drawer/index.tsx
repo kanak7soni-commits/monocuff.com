@@ -48,6 +48,8 @@ export interface DrawerProps {
   /** A muted line under the title ("The Ink Coat" under "Size guide"); it also describes the dialog. */
   subtitle?: string
   className?: string
+  /** Extra class on the title row (for example the size guide's wider padding). */
+  headerClassName?: string
   /** Extra class on the scrolling body (for example a different ground or padding). */
   bodyClassName?: string
   /** Extra class on the sticky footer. */
@@ -115,6 +117,7 @@ export function Drawer({
   header,
   subtitle,
   className,
+  headerClassName,
   bodyClassName,
   footerClassName,
   returnFocusRef,
@@ -252,7 +255,7 @@ export function Drawer({
             {header}
           </>
         ) : (
-          <div className={styles.header}>
+          <div className={headerClassName ? `${styles.header} ${headerClassName}` : styles.header}>
             {subtitle ? (
               <div className={styles.heading}>
                 <h2 id={titleId} className={styles.title}>

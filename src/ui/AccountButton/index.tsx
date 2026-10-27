@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { useShopPathname } from '@/ui/SideSwitch/side'
 import { SignInDrawer } from '@/ui/SignInDrawer'
 import styles from './AccountButton.module.css'
 
@@ -23,6 +24,12 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
   // The drawer is mounted on first use and then kept, so its steps survive closing and reopening.
   const [used, setUsed] = useState(false)
   const linkRef = useRef<HTMLAnchorElement>(null)
+  // In the account the link is marked as the current place, with the madder underline (Account board).
+  // Only once hydrated: on an address with a dynamic segment (/account/orders/TN-0396) the server
+  // renders the header without the path, so marking it earlier would not match.
+  const pathname = useShopPathname()
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false)
+  const inAccount = !hydrated ? undefined : pathname === '/account' ? 'page' : pathname?.startsWith('/account/') ? 'true' : undefined
 
   return (
     <>
@@ -31,6 +38,7 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
           ref={linkRef}
           href="/account"
           className={styles.account}
+          aria-current={inAccount}
           aria-label={firstName ? `Account, signed in as ${firstName}` : undefined}
         >
           Account
@@ -59,4 +67,8 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
         : null}
     </>
   )
+}
+
+function subscribeNothing() {
+  return () => {}
 }

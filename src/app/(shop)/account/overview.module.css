@@ -1,0 +1,557 @@
+/* Orders & returns (Account board). */
+
+.kicker {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.h2 {
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+.body {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  max-width: 38em;
+}
+
+.small {
+  font-size: var(--fs-ui);
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+/* ───────────── The order on its way, and other orders in progress ───────────── */
+
+.current {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.featured {
+  background: var(--surface);
+}
+
+.featuredBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'head'
+    'timeline'
+    'main';
+  gap: var(--s-6);
+  padding: var(--s-5) var(--s-4) var(--s-6);
+}
+
+.featuredHead {
+  grid-area: head;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.headline {
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+}
+
+.shipping {
+  font-size: var(--fs-body);
+}
+
+.timeline {
+  grid-area: timeline;
+}
+
+.featuredMain {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  padding: 20px var(--s-4);
+  background: var(--surface);
+}
+
+.thumbs {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.thumb {
+  width: 40px;
+  height: 60px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+  font-size: var(--fs-ui);
+}
+
+.rowHeading {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rowPrice {
+  grid-column: 2;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.row > :last-child {
+  grid-column: 2;
+}
+
+/* ───────────── Returns and refunds ───────────── */
+
+.returns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.refund {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  padding: var(--s-5) var(--s-4);
+  background: var(--surface);
+}
+
+.refundText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-2);
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+
+.progress > li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Completed steps carry the selvedge; steps to come a single thread line. */
+.stepBar {
+  display: block;
+  height: 5px;
+  background: linear-gradient(var(--ink) 0 1px, var(--surface) 1px 3px, var(--thread) 3px 4px, var(--surface) 4px 5px);
+}
+
+.step_upcoming {
+  color: var(--ink-muted);
+}
+
+.step_upcoming .stepBar {
+  background: none;
+  border-top: 1px solid var(--line);
+}
+
+.step_current .stepLabel {
+  font-weight: 600;
+}
+
+.stepText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stepWhen {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+/* ───────────── Earlier orders ───────────── */
+
+.past {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/*
+ * Phones: each order reads as a block (the table keeps its roles, so it is still read as a table).
+ * From 768 px: the table on the board.
+ */
+.table {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.table tbody {
+  display: block;
+  border-top: 1px solid var(--ink);
+}
+
+.tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'order total'
+    'placed placed'
+    'items items'
+    'status status'
+    'actions actions';
+  gap: 6px var(--s-4);
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tr > * {
+  display: block;
+  padding: 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.cellOrder {
+  grid-area: order;
+  font-weight: 600;
+}
+
+.cellPlaced {
+  grid-area: placed;
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+}
+
+.cellItems {
+  grid-area: items;
+}
+
+.cellTotal {
+  grid-area: total;
+  text-align: right;
+}
+
+.cellStatus {
+  grid-area: status;
+}
+
+.cellActions {
+  grid-area: actions;
+}
+
+.itemName,
+.statusNote {
+  display: block;
+}
+
+.statusNote {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.cellStatus .statusNote {
+  display: inline;
+}
+
+.cellStatus .statusNote::before {
+  content: '. ';
+}
+
+.actionList {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+  padding-top: var(--s-1);
+}
+
+.actionList a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}
+
+.invoiceLink {
+  font-size: var(--fs-ui);
+}
+
+.phoneLabel {
+  display: inline;
+}
+
+/* ───────────── Fittings and repairs ───────────── */
+
+.fit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fitArt {
+  display: grid;
+  place-items: center;
+  padding: var(--s-6) var(--s-5);
+  color: var(--ink);
+}
+
+.fitArt svg {
+  width: 140px;
+  height: auto;
+}
+
+.fitText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: var(--s-6) var(--s-4);
+  background: var(--surface);
+}
+
+.fitButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: 10px;
+}
+
+/* ───────────── No orders yet, and the placeholder ───────────── */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-6) var(--s-4);
+  background: var(--surface);
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.placeholderPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-height: 420px;
+  padding: var(--s-6) var(--s-4);
+  background: var(--surface);
+}
+
+@media (min-width: 768px) {
+  .featuredBody {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+    grid-template-areas:
+      'head timeline'
+      'main timeline';
+    align-items: start;
+    gap: var(--s-6) var(--s-7);
+    padding: var(--s-6) var(--s-6) 36px;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4) var(--s-6);
+    padding: 20px var(--s-6);
+  }
+
+  .rowText {
+    flex: 1 1 260px;
+  }
+
+  .refund {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: var(--s-6) var(--s-7);
+    padding: var(--s-6) var(--s-6);
+  }
+
+  .progress {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s-2);
+  }
+
+  .progressTwo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .table {
+    display: table;
+  }
+
+  .thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    display: table-header-group;
+  }
+
+  .thead tr {
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .thead th {
+    padding: 0 var(--s-4) var(--s-3) 0;
+    font-size: var(--fs-small);
+    font-weight: 400;
+    color: var(--ink-muted);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .table tbody {
+    display: table-row-group;
+    border-top: 0;
+  }
+
+  .tr {
+    display: table-row;
+  }
+
+  .tr > * {
+    display: table-cell;
+    padding: 22px var(--s-4) 22px 0;
+    vertical-align: top;
+  }
+
+  .cellOrder {
+    font-weight: 400;
+  }
+
+  .cellPlaced {
+    color: inherit;
+    font-size: inherit;
+    white-space: nowrap;
+  }
+
+  .phoneLabel {
+    display: none;
+  }
+
+  .colOrder {
+    width: 96px;
+  }
+
+  .colPlaced {
+    width: 112px;
+  }
+
+  .colTotal,
+  .cellTotal {
+    width: 96px;
+    text-align: right !important;
+  }
+
+  .colStatus,
+  .cellStatus {
+    width: 190px;
+    padding-left: var(--s-6) !important;
+  }
+
+  .colActions {
+    width: 200px;
+  }
+
+  .cellActions {
+    padding-right: 0 !important;
+    text-align: right;
+  }
+
+  .cellStatus .statusNote {
+    display: block;
+  }
+
+  .cellStatus .statusNote::before {
+    content: none;
+  }
+
+  .actionList {
+    align-items: flex-end;
+    padding-top: 0;
+  }
+
+  .actionList a {
+    min-height: 24px;
+  }
+
+  .invoiceLink {
+    margin-top: var(--s-2);
+  }
+
+  .fit {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .fitArt svg {
+    width: 200px;
+  }
+
+  .fitText {
+    padding: 40px 44px;
+  }
+
+  .empty {
+    padding: var(--s-6);
+  }
+}
+
+@media (min-width: 1080px) {
+  .featuredBody {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    column-gap: 56px;
+    padding: var(--s-6) 36px 36px;
+  }
+
+  .row,
+  .refund {
+    padding-inline: 36px;
+  }
+}

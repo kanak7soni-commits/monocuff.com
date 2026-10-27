@@ -16,11 +16,12 @@ import {
   paymentMethodName,
 } from '@/lib/order-summary'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { signInHref } from '@/lib/sign-in'
 import { getProduct, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
+import { getCompleteTheLook, sideOf } from '@/server/related'
 import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
-import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { Price } from '@/ui/Price'
@@ -111,7 +112,10 @@ async function Confirmation({ order }: { order: OrderView }) {
     <div className={styles.page}>
       <div className={styles.intro}>
         <p className={styles.confirmed}>
-          <Icon name="check-circle" size={20} />
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className={styles.tick}>
+            <circle cx="10" cy="10" r="9" />
+            <path d="M6.2 10.2 8.7 12.6 13.8 7.6" />
+          </svg>
           Order confirmed
         </p>
         <h1 className={styles.title}>{firstName ? `Thank you, ${firstName}` : 'Thank you'}</h1>
@@ -176,9 +180,8 @@ async function Confirmation({ order }: { order: OrderView }) {
             </p>
             <p className={styles.factLine}>
               {isCod ? 'Cash on delivery. Please keep the amount ready when your parcel arrives.' : null}
-              {paymentLines.map((line, i) => (
+              {paymentLines.map((line) => (
                 <span key={line} className={styles.block}>
-                  {i === 0 && isCod ? null : null}
                   {line}
                 </span>
               ))}
@@ -201,7 +204,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 <span className={styles.stepText}>
                   <span className={styles.stepTitle}>{order.giftWrap ? 'We pack and gift-wrap your order' : 'We pack your order'}</span>
                   <span className={styles.stepBody}>
-                    {names} {plural ? 'are' : 'is'} wrapped in tissue and packed in a {store.name} box
+                    {names} {plural ? 'are' : 'is'} folded in tissue and packed in a {store.name} box
                     {order.giftWrap ? ', with your card on top' : ''}. We dispatch {plural ? 'them' : 'it'} on {dispatch}.
                   </span>
                 </span>
@@ -222,7 +225,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 <span className={styles.stepText}>
                   <span className={styles.stepTitle}>Share the delivery code with the courier</span>
                   <span className={styles.stepBody}>
-                    On {arrives} we send a one-time code to <span className="num">{mobile}</span>. The courier hands over the parcel once you
+                    On the day of delivery we send a one-time code to <span className="num">{mobile}</span>. The courier hands over the parcel once you
                     share it{isCod ? ` and pay ${formatINR(order.total)} in cash` : ''}.
                   </span>
                 </span>
@@ -235,8 +238,8 @@ async function Confirmation({ order }: { order: OrderView }) {
                   <span className={styles.stepTitle}>Free returns within {store.policies.returnDays} days, with doorstep pickup</span>
                   <span className={styles.stepBody}>
                     {signedIn
-                      ? 'If something is not right, request a return from Orders & returns and choose a pickup date that suits you.'
-                      : 'If something is not right, contact client services and we will arrange a pickup on a day that suits you.'}
+                      ? 'If something is not right, request a return from your account and choose a pickup date that suits you.'
+                      : 'If something is not right, call or message client services and we will arrange a pickup on a day that suits you.'}
                   </span>
                 </span>
               </li>
@@ -275,7 +278,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 Create an account with your mobile number to check out faster and keep your wishlist on every device. We send a 6-digit
                 code; there is no password to remember.
               </p>
-              <Link href="/sign-in" className={styles.textLink}>
+              <Link href={signInHref()} className={styles.textLink}>
                 Create an account
               </Link>
             </section>
@@ -330,12 +333,22 @@ async function Confirmation({ order }: { order: OrderView }) {
   )
 }
 
-/** Four pieces from the same side as the order, not already in it, with their low-stock lines. */
+/**
+ * Four pieces to go with the order: first those chosen to wear with what was bought ("Complete the
+ * look" on their product pages), then others from the same side, never anything already ordered.
+ */
 async function youMayAlsoLike(order: OrderView): Promise<{ product: ProductCardData; stock: string | null }[]> {
   const slugs = [...new Set(order.lines.map((l) => l.productSlug))]
-  const ordered = await listProducts({ slugs })
-  const side = ordered.find((p) => p.side !== 'unisex')?.side ?? 'women'
-  const candidates = (await listProducts({ side: side === 'unisex' ? 'women' : side, limit: 16 })).filter((p) => !slugs.includes(p.slug)).slice(0, 4)
+  const [ordered, looks] = await Promise.all([listProducts({ slugs }), Promise.all(slugs.map((slug) => getCompleteTheLook(slug)))])
+  const side = sideOf(ordered.find((p) => p.side !== 'unisex')?.side ?? 'women')
+  const sameSide = await listProducts({ side, limit: 16 })
+  const seen = new Set(slugs)
+  const candidates: ProductCardData[] = []
+  for (const product of [...looks.flat(), ...sameSide]) {
+    if (seen.has(product.slug) || candidates.length === 4) continue
+    seen.add(product.slug)
+    candidates.push(product)
+  }
   return Promise.all(
     candidates.map(async (product) => {
       const [detail, stock] = await Promise.all([getProduct(product.slug), getStock(product.id)])

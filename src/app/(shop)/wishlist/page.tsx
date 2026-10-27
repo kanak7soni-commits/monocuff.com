@@ -2,8 +2,9 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
-import { cardImageSizes } from '@/lib/product-display'
+import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { listProducts, type ProductCardData } from '@/server/catalog'
+import { getCardStock } from '@/server/editorial'
 import { getYouMayAlsoLike } from '@/server/related'
 import { getWishlistView } from '@/server/shopper'
 import type { Side } from '@/theme/store'
@@ -66,30 +67,38 @@ function WishlistFallback() {
   )
 }
 
-/** Request-time: more from the category of the piece saved last, else what is new on the side last browsed. */
+/** "You may also like" fills one row of four on a desktop. */
+const RAIL_LENGTH = 4
+
+/**
+ * Request-time: more from the category of the piece saved last, topped up with the newest pieces
+ * on the same side; with nothing saved, the newest pieces on the side last browsed.
+ */
 async function AlsoLike() {
   const [view, side] = await Promise.all([getWishlistView(), rememberedSide()])
   const saved = new Set(view.pieces.map((p) => p.slug))
-  let cards: ProductCardData[]
-  let link: { label: string; href: string } | null
   const latest = view.pieces[0]
+  let cards: ProductCardData[] = []
+  let link: { label: string; href: string } | null
+  let railSide: Side = side
   if (latest) {
-    const related = await getYouMayAlsoLike(latest.slug, 8)
+    const related = await getYouMayAlsoLike(latest.slug, RAIL_LENGTH * 2)
     cards = related.items.filter((card) => !saved.has(card.slug))
     link = related.category
-    // A short row is topped up with what is new on the same side.
-    if (cards.length < 4) {
-      const shown = new Set([...saved, ...cards.map((c) => c.slug)])
-      const railSide: Side = related.category?.href.startsWith('/men/') ? 'men' : 'women'
-      const extra = await listProducts({ side: railSide, isNew: true, limit: 12 })
-      cards = [...cards, ...extra.filter((c) => !shown.has(c.slug))]
-    }
-    cards = cards.slice(0, 4)
+    if (related.category?.href.startsWith('/men/')) railSide = 'men'
+    else if (related.category) railSide = 'women'
   } else {
-    cards = (await listProducts({ side, isNew: true, limit: 8 })).slice(0, 4)
     link = { label: side === 'men' ? "Shop men's new in" : "Shop women's new in", href: `/${side}/new-in` }
   }
+  // A short row is topped up with the newest pieces on the same side.
+  if (cards.length < RAIL_LENGTH) {
+    const shown = new Set([...saved, ...cards.map((c) => c.slug)])
+    const newest = await listProducts({ side: railSide, sort: 'new', limit: 24 })
+    cards = [...cards, ...newest.filter((c) => !shown.has(c.slug))]
+  }
+  cards = cards.slice(0, RAIL_LENGTH)
   if (!cards.length) return null
+  const stock = await getCardStock(cards.map((card) => card.id))
   return (
     <section aria-labelledby="you-may-also-like" className={styles.rail}>
       <div className={styles.railHead}>
@@ -102,9 +111,14 @@ async function AlsoLike() {
           </Link>
         ) : null}
       </div>
-      <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 4 }} label="You may also like">
+      <ProductGrid columns={{ phone: 2, tablet: 2, desktop: 4 }} label="You may also like">
         {cards.map((card) => (
-          <ProductCard key={card.id} product={card} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+          <ProductCard
+            key={card.id}
+            product={card}
+            stockLine={stockLine(stock[card.id] ?? [])}
+            sizes={cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })}
+          />
         ))}
       </ProductGrid>
     </section>

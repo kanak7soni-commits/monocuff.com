@@ -6,6 +6,7 @@ import { getProduct, getStock, listProducts } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
 import { productColours, products, users, variants } from '@/server/db/schema'
+import { readProductSlugs } from '@/server/product-paths'
 import { getCompleteTheLook, getImageColours, getYouMayAlsoLike, sideOf } from '@/server/related'
 import { signInAs } from '@/server/session'
 import { getSavedPin, getWishlistView } from '@/server/shopper'
@@ -128,6 +129,21 @@ describe('getYouMayAlsoLike', () => {
 
   it('returns nothing for an unknown product', async () => {
     expect(await getYouMayAlsoLike('the-velvet-cape')).toEqual({ items: [], category: null })
+  })
+})
+
+describe('readProductSlugs', () => {
+  it('lists every product on sale, for the proxy to answer any other address with a 404', async () => {
+    const slugs = await readProductSlugs()
+    expect(new Set(slugs)).toEqual(new Set(PRODUCTS.map((p) => p.slug)))
+    await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-bias-slip'))
+    try {
+      const after = await readProductSlugs()
+      expect(after).not.toContain('the-bias-slip')
+      expect(after).toContain('the-ink-coat')
+    } finally {
+      await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-bias-slip'))
+    }
   })
 })
 

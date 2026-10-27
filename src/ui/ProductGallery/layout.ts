@@ -1,5 +1,5 @@
 /**
- * How the product photographs sit in the two-column grid from 768 px (Product board): portrait
+ * How the product photographs sit in the two-column grid from 1080 px (Product board): portrait
  * photographs one to a cell, landscape photographs across both columns ("Worn closed"), and the
  * technical drawing last, beside the measurements when the photographs fill their rows.
  */

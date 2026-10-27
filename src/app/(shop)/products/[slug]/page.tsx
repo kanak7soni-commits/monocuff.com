@@ -45,8 +45,9 @@ import styles from './product.module.css'
  * box (sizes without stock notes), the delivery and returns rows, the accordions and both rails.
  * Live stock and the viewer's wishlist stream into the buy box, with the Product structured data
  * (its availability needs stock); the PIN code of a signed-in customer's saved address streams
- * into the delivery check. An unknown product is answered with a real 404: the slug is checked
- * before anything streams, so the status can still be set (streaming guide, "Status codes").
+ * into the delivery check. An unknown product is answered with a real 404 by src/proxy.ts, before
+ * the shared shell could go out with a 200 (streaming guide, "Status codes"); the check here
+ * covers a product withdrawn within the proxy's minute.
  */
 export const instant = false
 
@@ -213,7 +214,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 </Link>
               ) : null}
             </div>
-            <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 4 }} label="You may also like" className={styles.railGrid}>
+            <ProductGrid columns={{ phone: 2, tablet: 2, desktop: 4 }} label="You may also like" className={styles.railGrid}>
               {alsoLike.items.map((card) => (
                 <RailCard key={card.id} card={card} stock={railStock} />
               ))}
@@ -226,7 +227,7 @@ export default async function ProductPage({ params }: { params: Params }) {
 }
 
 function RailCard({ card, stock }: { card: ProductCardData; stock: Awaited<ReturnType<typeof getCardStock>> }) {
-  const sizes = cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })
+  const sizes = cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })
   return <ProductCard product={card} stockLine={stockLine(stock[card.id] ?? [])} sizes={sizes} />
 }
 

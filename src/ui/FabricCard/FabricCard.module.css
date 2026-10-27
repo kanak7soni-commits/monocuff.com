@@ -1,12 +1,18 @@
 /* The fabric swatch card from the Home board's "Shop by fabric". */
+/*
+ * Three rows: the swatch, the words and the count. In a grid whose list items are subgrids of
+ * three rows (both "Shop by fabric" grids), the rows are shared across the line of cards, so the
+ * names and the counts line up when a name, an origin or the count line wraps. On its own the card
+ * is an ordinary stack.
+ */
 .card {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-content: start;
   gap: 14px;
   min-width: 0;
-  /* Fill the grid cell, so the item count lines up across a row when a name or origin wraps. */
-  height: 100%;
 }
 
 /* A photographed cut of cloth with a pinked (zigzag) lower edge. */
@@ -69,7 +75,7 @@
 }
 
 .meta {
-  margin-top: auto;
+  align-self: start;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

@@ -36,7 +36,7 @@ test.describe('product page', () => {
     await expect(main.getByText('Made in Portugal').first()).toBeVisible()
     await expect(main.getByText('in double-faced wool', { exact: true })).toBeVisible()
     await expect(main.getByText('₹68,500').first()).toBeVisible()
-    await expect(main.getByText('Inclusive of all taxes')).toBeVisible()
+    await expect(main.getByText('Inclusive of all taxes', { exact: true })).toBeVisible()
     await expect(main.getByText('No-cost EMI from ₹11,417 a month on select credit cards')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ink', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(sizes(page).getByRole('button', { name: 'M Only 2 left' })).toBeVisible()
@@ -108,16 +108,18 @@ test.describe('product page', () => {
     await expect(page.getByRole('link', { name: 'Bag, 1 item' }).first()).toBeAttached()
 
     await drawer.getByRole('button', { name: 'Increase quantity of the Ink Coat' }).click()
-    await expect(drawer.getByText('Quantity of the Ink Coat: 2')).toBeAttached()
-    await expect(drawer.getByText('₹1,37,000').first()).toBeVisible()
+    // Once its contents change, the drawer is simply the bag.
+    const bag = page.getByRole('dialog', { name: /^(Added to your bag|Your bag)/ })
+    await expect(bag.getByText('Quantity of the Ink Coat: 2')).toBeAttached()
+    await expect(bag.getByText('₹1,37,000').first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Bag, 2 items' }).first()).toBeAttached()
     await expectProfessionalCopy(page)
     await axe(page)
 
-    await drawer.getByRole('button', { name: 'Move to wishlist: the Ink Coat' }).click()
-    await expect(drawer.getByText('The Ink Coat is now in your wishlist.')).toBeVisible()
+    await bag.getByRole('button', { name: 'Move to wishlist: the Ink Coat' }).click()
+    await expect(bag.getByText('The Ink Coat is now in your wishlist.')).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(drawer).toBeHidden()
+    await expect(bag).toBeHidden()
     await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('link', { name: 'Bag, empty' }).first()).toBeAttached()
   })
@@ -199,6 +201,23 @@ test.describe('product page', () => {
     await expect(page.getByRole('region', { name: 'Delivery and returns' }).getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
   })
 
+  test('on a tablet, the gallery sits beside the buy box with the breadcrumb above', async ({ page }) => {
+    test.skip(isPhone(page), 'The tablet layout is checked from the desktop project')
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await openInk(page)
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Coats & jackets' })).toBeVisible()
+    const gallery = await page.getByRole('region', { name: 'Photographs of The Ink Coat' }).boundingBox()
+    const name = await page.getByRole('heading', { level: 1, name: /^The Ink Coat/ }).boundingBox()
+    expect(gallery && name).toBeTruthy()
+    // Side by side, and the name and price are on the first screen.
+    expect(name!.x).toBeGreaterThan(gallery!.x + gallery!.width - 1)
+    expect(name!.y).toBeLessThan(400)
+    await expect(mainAdd(page)).toBeInViewport()
+    // One photograph at a time, with thumbnails; the drawing is named as a drawing.
+    await expect(page.getByRole('group', { name: 'Photographs' }).getByRole('button', { name: 'Technical drawing' })).toBeVisible()
+    await axe(page)
+  })
+
   test('on a phone, a bar with Add to bag stays in reach while the buy box is out of view', async ({ page }) => {
     test.skip(!isPhone(page), 'The sticky bar is the phone layout')
     await openInk(page)
@@ -224,13 +243,23 @@ test.describe('wishlist', () => {
   test('an empty wishlist invites the shopper to sign in or carry on shopping', async ({ page }) => {
     await page.goto('/wishlist', { waitUntil: 'networkidle' })
     await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible()
-    await expect(page.getByText('0 items')).toBeVisible()
+    await expect(page.getByRole('main').getByText('0 items', { exact: true })).toBeVisible()
     await expect(page.getByText('Your wishlist is empty.')).toBeVisible()
     await expect(page.getByRole('main').getByRole('link', { name: 'Continue shopping' })).toHaveAttribute('href', '/women')
     await expect(page.getByRole('main').getByRole('button', { name: 'Sign in' })).toBeVisible()
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    // Something to start from: a full row of the newest pieces.
+    await expect(page.getByRole('list', { name: 'You may also like' }).getByRole('listitem')).toHaveCount(4)
     await expectProfessionalCopy(page)
     await axe(page)
+
+    // Signing in keeps the wishlist on every device: the drawer opens over the page.
+    await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Sign in or create an account' })
+    await expect(drawer).toBeVisible()
+    await expect(drawer.getByRole('textbox', { name: 'Mobile number' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
   })
 
   test('a heart on the product page saves it; the wishlist chooses a size and adds it to the bag', async ({ page }) => {
@@ -246,11 +275,16 @@ test.describe('wishlist', () => {
       await expect(page.getByRole('banner').getByRole('link', { name: 'Wishlist, 1 item' })).toHaveAttribute('aria-current', 'page')
     }
     await expect(page.getByRole('heading', { level: 1, name: 'Wishlist' })).toBeVisible()
-    await expect(page.getByText('1 item', { exact: true })).toBeVisible()
+    await expect(page.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
     await expect(page.getByText('Your wishlist is saved in this browser.')).toBeVisible()
     const card = page.getByRole('article', { name: 'The Ink Coat' })
     await expect(card.getByText('₹68,500')).toBeVisible()
     await expect(card.getByText('Ink', { exact: true })).toBeVisible()
+    // More from the coats, without the piece already saved.
+    const rail = page.getByRole('list', { name: 'You may also like' })
+    await expect(rail.getByRole('listitem')).toHaveCount(4)
+    await expect(rail.getByRole('link', { name: /The Ink Coat/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'All coats & jackets (5)' })).toBeVisible()
 
     await card.getByRole('button', { name: 'Add to bag' }).click()
     await expect(card.getByRole('alert')).toHaveText('Please select a size')
@@ -285,18 +319,18 @@ test.describe('wishlist', () => {
       await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toBeVisible()
     }
     await page.goto('/wishlist', { waitUntil: 'networkidle' })
-    await expect(page.getByText('2 items')).toBeVisible()
+    await expect(page.getByRole('main').getByText('2 items', { exact: true })).toBeVisible()
     // Newest first.
     await expect(page.getByRole('article').first()).toHaveAccessibleName('The Driving Gloves')
 
     await page.getByRole('button', { name: 'Remove the Roll-neck from your wishlist' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'The Roll-neck has been removed from your wishlist.' })).toBeVisible()
-    await expect(page.getByText('1 item', { exact: true })).toBeVisible()
+    await expect(page.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
     await expect(page.getByRole('article', { name: 'The Roll-neck' })).toHaveCount(0)
 
     await page.getByRole('button', { name: /^Undo/ }).click()
     await expect(page.getByText('The Roll-neck has been added back to your wishlist.')).toBeVisible()
     await expect(page.getByRole('article', { name: 'The Roll-neck' })).toBeVisible()
-    await expect(page.getByText('2 items')).toBeVisible()
+    await expect(page.getByRole('main').getByText('2 items', { exact: true })).toBeVisible()
   })
 })

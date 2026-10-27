@@ -1,7 +1,8 @@
 /*
- * The product page (Product board from 1080 px, MProduct board on phones). Phones and tablets: the
- * gallery runs to the edges, then the name, the buy box, delivery and the accordions. From
- * 1080 px: the gallery and the buy box side by side (761 and 495 px at 1440), the breadcrumb above.
+ * The product page (Product board from 1080 px, MProduct board on phones). Phones: the gallery
+ * runs to the edges, then the name, the buy box, delivery and the accordions. Tablets: the
+ * swiped gallery beside the buy box, held in view while the buy box scrolls. From 1080 px: the
+ * gallery grid and the buy box side by side (761 and 495 px at 1440), the breadcrumb above.
  */
 .page {
   padding-top: 8px;
@@ -317,7 +318,13 @@
 
 @media (min-width: 768px) {
   .page {
-    padding-top: 24px;
+    padding-top: 20px;
+  }
+
+  /* The trail sits above the gallery from 768 px; phones show it beside the woven label. */
+  .crumbs {
+    display: flex;
+    margin: 0 0 20px;
   }
 
   .gallery {
@@ -326,10 +333,6 @@
 
   .layout {
     gap: 40px;
-  }
-
-  .buy {
-    max-width: 640px;
   }
 
   .headRow {
@@ -353,13 +356,32 @@
   }
 }
 
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .layout {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 32px;
+  }
+
+  .gallery {
+    position: sticky;
+    top: 24px;
+    flex: 11 1 0;
+    min-width: 0;
+  }
+
+  .buy {
+    flex: 9 1 0;
+    min-width: 0;
+  }
+}
+
 @media (min-width: 1080px) {
   .page {
     padding-top: 0;
   }
 
   .crumbs {
-    display: flex;
     margin: 24px 0;
   }
 

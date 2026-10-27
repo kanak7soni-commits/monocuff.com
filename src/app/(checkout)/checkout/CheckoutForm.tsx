@@ -235,8 +235,17 @@ export function CheckoutForm({
     })
   }
 
+  /*
+   * The sign-in drawer is drawn into the page body, but React passes its events up through this
+   * form all the same; they belong to the drawer's own form and are left alone.
+   */
+  function fromThisForm(event: { target: EventTarget; currentTarget: HTMLFormElement }) {
+    return event.target instanceof Node && event.currentTarget.contains(event.target)
+  }
+
   // Enter in a field moves on rather than placing the order: only the button places it.
   function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (!fromThisForm(event)) return
     const target = event.target as HTMLElement
     if (event.key === 'Enter' && target instanceof HTMLInputElement && target.type !== 'checkbox' && target.type !== 'radio') {
       event.preventDefault()
@@ -260,6 +269,7 @@ export function CheckoutForm({
   }
 
   function placeOrder(event: FormEvent<HTMLFormElement>) {
+    if (event.target !== event.currentTarget) return
     event.preventDefault()
     if (placing) return
     setFormError(null)

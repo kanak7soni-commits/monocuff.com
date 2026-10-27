@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import { lookStockAction } from '@/app/actions/editorial'
-import { formatINR, type Paise } from '@/lib/money'
+import { formatINR, sum } from '@/lib/money'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
@@ -107,7 +107,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
   const stockOf = (variantId: number) => (stock.status === 'ready' ? (stock.stock[variantId] ?? 0) : 0)
   const soldOut = (piece: LookPiece) => stock.status === 'ready' && piece.variants.every((v) => stockOf(v.id) <= 0)
   const pending = pieces.filter((p) => !state[p.id]?.added && !soldOut(p))
-  const pendingTotal = pending.reduce((sum, p) => sum + p.price, 0) as Paise
+  const pendingTotal = sum(pending.map((p) => p.price))
 
   function update(id: number, patch: Partial<PieceState>) {
     setState((current) => ({ ...current, [id]: { ...current[id]!, ...patch } }))
@@ -150,7 +150,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
       openBag(cart, { added: true })
       return
     }
-    if (cart) setNotice(`Some of the look is in your bag. ${pieceList(failed)} could not be added; see the note by ${failed.length > 1 ? 'each' : 'it'}.`)
+    if (cart) setNotice(`Some of the look is in your bag. ${pieceList(failed)} could not be added, for the reason shown beside ${failed.length > 1 ? 'each' : 'it'}.`)
     void loadStock()
   }
 
@@ -229,7 +229,10 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                   </p>
                 ) : soldOut(piece) ? (
                   <p className={styles.soldOut}>
-                    Sold out. <Link href={piece.href}>Notify me when it is back</Link>
+                    Sold out.{' '}
+                    <Link href={piece.href}>
+                      Notify me<span className="visually-hidden"> when {piece.name} is back in stock</span>
+                    </Link>
                   </p>
                 ) : (
                   <div className={styles.choices}>

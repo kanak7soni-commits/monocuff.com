@@ -6,6 +6,12 @@
     font-size: var(--fs-h2);
     line-height: 1;
   }
+
+  /* The board's title row: 28/40/22 around the title, the close square level with its top. */
+  .drawer .header {
+    align-items: flex-start;
+    padding: 28px 40px 22px;
+  }
 }
 
 .content {

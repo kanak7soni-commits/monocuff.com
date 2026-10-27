@@ -157,7 +157,7 @@ export function TestGateway({ paymentId, method, amount, merchant, emi, returnUr
 
       {step === 'returning' ? (
         <p className={styles.status} role="status">
-          Returning you to {merchant}…
+          Returning you to {merchant}.
         </p>
       ) : method === 'netbanking' ? (
         <section className={styles.section} aria-labelledby="gw-nb">

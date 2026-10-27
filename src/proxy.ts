@@ -69,6 +69,56 @@ async function collectionSlugs(): Promise<Record<'women' | 'men', Set<string>> |
   return loading
 }
 
+/*
+ * Products (/products/the-ink-coat) are prerendered too, and an unknown one would likewise be
+ * served the shared shell with a 200 first, so it is answered here from the products on sale,
+ * kept for a minute in the same way.
+ */
+let products: { at: number; slugs: Set<string> } | null = null
+let loadingProducts: Promise<Set<string> | null> | null = null
+
+async function productSlugs(): Promise<Set<string> | null> {
+  if (products && Date.now() - products.at < COLLECTIONS_TTL_MS) return products.slugs
+  loadingProducts ??= import('@/server/product-paths')
+    .then(({ readProductSlugs }) => readProductSlugs())
+    .then((found) => {
+      const slugs = new Set(found)
+      products = { at: Date.now(), slugs }
+      return slugs
+    })
+    .catch(() => products?.slugs ?? null)
+    .finally(() => {
+      loadingProducts = null
+    })
+  return loadingProducts
+}
+
+/*
+ * The journal, the fabrics and the help, legal and house pages are prerendered too, and any other
+ * address in those sections (/help/nothing-here, /services/kids) would likewise be served a shell
+ * with a 200 first, so the whole path is checked here against the pages that exist (src/content
+ * and the catalogue's fabrics), kept for a minute in the same way.
+ */
+const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'services', 'gift-cards', 'credits'])
+let editorial: { at: number; paths: Set<string> } | null = null
+let loadingEditorial: Promise<Set<string> | null> | null = null
+
+async function editorialPaths(): Promise<Set<string> | null> {
+  if (editorial && Date.now() - editorial.at < COLLECTIONS_TTL_MS) return editorial.paths
+  loadingEditorial ??= import('@/server/editorial-paths')
+    .then(({ readEditorialPaths }) => readEditorialPaths())
+    .then((found) => {
+      const paths = new Set(found)
+      editorial = { at: Date.now(), paths }
+      return paths
+    })
+    .catch(() => editorial?.paths ?? null)
+    .finally(() => {
+      loadingEditorial = null
+    })
+  return loadingEditorial
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   // The bare address opens the side the shopper last browsed, Women by default.
@@ -83,6 +133,20 @@ export async function proxy(request: NextRequest) {
   if ((first === 'women' || first === 'men') && segments.length === 2) {
     const known = await collectionSlugs()
     if (known && !known[first].has(decodeSegment(segments[1]!))) {
+      return NextResponse.rewrite(new URL('/_not-found', request.url))
+    }
+  }
+
+  if (first === 'products' && segments.length === 2) {
+    const known = await productSlugs()
+    if (known && !known.has(decodeSegment(segments[1]!))) {
+      return NextResponse.rewrite(new URL('/_not-found', request.url))
+    }
+  }
+
+  if (EDITORIAL_SECTIONS.has(first)) {
+    const known = await editorialPaths()
+    if (known && !known.has(`/${segments.map(decodeSegment).join('/')}`)) {
       return NextResponse.rewrite(new URL('/_not-found', request.url))
     }
   }

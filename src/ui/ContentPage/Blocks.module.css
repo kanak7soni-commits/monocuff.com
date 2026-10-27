@@ -224,6 +224,11 @@
   white-space: nowrap;
 }
 
+/* Measurements: as wide as the columns need, so a table that fits a phone does not scroll. */
+.table.measurements {
+  min-width: 0;
+}
+
 .page .image-wide,
 .page .image-full {
   margin-top: 32px;

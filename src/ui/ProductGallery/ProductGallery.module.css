@@ -1,7 +1,8 @@
 /*
  * Phones (MProduct board): the gallery runs to the left edge; one photograph at a time (3:4) is
  * swiped sideways, with a 44 px column of thumbnails on the right and the position over the
- * photograph. From 768 px (Product board): a two-column grid of 2:3 photographs with captions.
+ * photograph. Tablets keep the swipe, beside the buy box. From 1080 px (Product board): a
+ * two-column grid of 2:3 photographs with captions.
  */
 .gallery {
   position: relative;
@@ -71,7 +72,7 @@
   padding: 32px 24px;
 }
 
-/* A landscape photograph: whole on a phone (the 3:4 frame would cut its sides), across both columns from 768 px. */
+/* A landscape photograph: whole below 1080 px (the 3:4 frame would cut its sides), across both columns from 1080 px. */
 .wide .photo {
   object-fit: contain;
 }
@@ -183,10 +184,20 @@
   display: none;
 }
 
+/* Tablets: the gallery no longer runs to the page's edges, so it needs no inset of its own. */
 @media (min-width: 768px) {
   .stage {
-    display: block;
     padding-right: 0;
+  }
+
+  .caption {
+    padding: 0;
+  }
+}
+
+@media (min-width: 1080px) {
+  .stage {
+    display: block;
   }
 
   .track {

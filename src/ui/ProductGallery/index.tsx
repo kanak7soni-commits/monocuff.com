@@ -29,16 +29,16 @@ export interface ProductGalleryProps {
   images: GalleryImage[]
   /** Added to the main photograph's caption: "The model is 5 ft 10 in (177 cm) and wears size S." */
   modelNote?: string | null
-  /** Beside the technical drawing from 768 px: the garment's measurements for a size. */
+  /** Beside the technical drawing from 1080 px: the garment's measurements for a size. */
   flatAside?: ReactNode
   /** The image `sizes`; the default suits the product page's seven-of-twelve column. */
   sizes?: string
   className?: string
 }
 
-const DEFAULT_SIZES = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw, (min-width: 768px) 46vw, calc(100vw - 68px)'
+const DEFAULT_SIZES = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw, (min-width: 768px) 48vw, calc(100vw - 68px)'
 /** A landscape photograph across both columns. */
-const WIDE_SIZES = '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 92vw, calc(100vw - 68px)'
+const WIDE_SIZES = '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 48vw, calc(100vw - 68px)'
 
 function isSvg(src: string) {
   return src.toLowerCase().endsWith('.svg')
@@ -66,9 +66,9 @@ function prefersReducedMotion() {
 }
 
 /**
- * The product photographs. Phones (MProduct board): one photograph at a time, swiped sideways,
- * with a column of thumbnails and the position ("2 of 6"), which is announced. From 768 px
- * (Product board): a two-column grid with captions, ending with the technical drawing on
+ * The product photographs. Phones and tablets (MProduct board): one photograph at a time, swiped
+ * sideways, with a column of thumbnails and the position ("2 of 6"), which is announced. From
+ * 1080 px (Product board): a two-column grid with captions, ending with the technical drawing on
  * pattern paper beside the measurements. Pressing any photograph opens it enlarged in a dialog
  * (Esc closes, arrow keys move).
  */
@@ -90,7 +90,7 @@ export function ProductGallery({
   const [zoom, setZoom] = useState<number | null>(null)
   const frame = useRef(0)
 
-  // Landscape photographs run across both columns from 768 px; the drawing comes last, beside
+  // Landscape photographs run across both columns from 1080 px; the drawing comes last, beside
   // the measurements when the photographs fill their rows (see ./layout).
   const { images, flatLayout } = arrangeGallery(given, Boolean(flatAside))
   const total = images.length

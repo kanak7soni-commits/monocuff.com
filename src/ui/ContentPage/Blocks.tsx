@@ -280,13 +280,19 @@ function BlockView({ block, variant, products, lede = false, uneven = false }: B
   }
 }
 
+/** Digits only ("84", "1 200"): the only cells set in tabular figures (DESIGN.md §5.2). "31.5" and "36–38" keep proportional figures. */
+const DIGITS_ONLY = /^[\d\s]+$/
+
 function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
   const captionId = `table-${slugify(block.caption)}`
   const numeric = (i: number) => Boolean(block.numeric?.[i])
+  // A table of measurements keeps its natural width, so it scrolls on a phone only when its
+  // columns do not fit; a table of sentences keeps a minimum width so its columns stay readable.
+  const measurements = block.numeric?.some(Boolean) ?? false
   return (
     // A region that can be scrolled with the keyboard, named by the table's caption.
     <div className={styles.tableScroll} role="region" aria-labelledby={captionId} tabIndex={0}>
-      <table className={styles.table}>
+      <table className={measurements ? `${styles.table} ${styles.measurements}` : styles.table}>
         <caption id={captionId} className={styles.caption}>
           {block.caption}
         </caption>
@@ -308,7 +314,7 @@ function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
                     <InlineText text={cell} />
                   </th>
                 ) : (
-                  <td key={i} className={numeric(i) ? `${styles.numeric} num` : undefined}>
+                  <td key={i} className={numeric(i) ? (DIGITS_ONLY.test(cell) ? `${styles.numeric} num` : styles.numeric) : undefined}>
                     <InlineText text={cell} />
                   </td>
                 ),

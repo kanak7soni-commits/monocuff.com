@@ -6,7 +6,7 @@ import { getStory, journalStories, readTimeLabel } from '@/content'
 import type { JournalStory } from '@/content/types'
 import { staticImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
-import { formatINR, type Paise } from '@/lib/money'
+import { formatINR, sum } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
@@ -78,7 +78,7 @@ export default async function JournalStoryPage({ params }: { params: Promise<{ s
   const shopCards = story.productSlugs.flatMap((slug) => (bySlug[slug] ? [bySlug[slug]] : []))
   const stock = await getCardStock(shopCards.map((c) => c.id))
   const next = getStory(story.readNext)
-  const total = pieces.reduce((sum, p) => sum + p.price, 0) as Paise
+  const total = sum(pieces.map((p) => p.price))
   const columns = { phone: 2, tablet: 3, desktop: shopCards.length >= 4 ? 4 : 3 } as const
 
   return (

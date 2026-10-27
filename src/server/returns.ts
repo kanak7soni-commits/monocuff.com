@@ -18,14 +18,17 @@ export const RETURN_REASONS = [
   'Wrong item sent',
 ] as const
 
+/** The parts of an order the return window depends on (an OrderView or an order from listOrdersForUser). */
+type DeliveryFacts = Pick<OrderView, 'status' | 'estimatedDelivery'> & { shipment: Pick<NonNullable<OrderView['shipment']>, 'events'> | null }
+
 /** The day the order was delivered (from tracking), or null if it has not been. */
-export function deliveredOn(order: OrderView): Date | null {
+export function deliveredOn(order: DeliveryFacts): Date | null {
   if (order.status !== 'delivered') return null
   const delivered = order.shipment?.events.find((e) => e.label === 'Delivered')
   return delivered ? new Date(delivered.at) : new Date(`${order.estimatedDelivery}T12:00:00+05:30`)
 }
 
-export function returnsCloseOn(order: OrderView): Date | null {
+export function returnsCloseOn(order: DeliveryFacts): Date | null {
   const d = deliveredOn(order)
   return d ? addDays(d, store.policies.returnDays) : null
 }

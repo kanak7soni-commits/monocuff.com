@@ -253,14 +253,25 @@ test('help pages list the other help pages, and an unknown page is a 404', async
   await expect(nav.getByRole('link', { name: 'Delivery' })).toHaveAttribute('href', '/help/delivery')
   await expect(nav.getByRole('link', { name: 'FAQs' })).toHaveAttribute('href', '/help/faqs')
 
-  // With partial prefetching the very first visit to an unlisted address streams from the shell, so
-  // its status can be 200 (Next.js marks it noindex); later visits get the stored 404.
-  for (const href of ['/help/nothing-here', '/legal/nothing-here', '/journal/nothing-here', '/fabrics/nothing-here', '/about/nothing-here']) {
-    await page.goto(href)
+  // Even the very first visit to an address that has never been asked for answers 404 (the proxy
+  // checks it before the prerendered shell can stream with a 200), including addresses beside the
+  // single pages and the sections that have no page of their own.
+  const fresh = `nothing-${Date.now().toString(36)}`
+  for (const href of [
+    `/help/${fresh}`,
+    `/legal/${fresh}`,
+    `/journal/${fresh}`,
+    `/fabrics/${fresh}`,
+    `/about/${fresh}`,
+    `/services/${fresh}`,
+    `/gift-cards/${fresh}`,
+    '/help',
+    '/fabrics/LODEN',
+  ]) {
+    const response = await page.goto(href)
+    expect(response?.status(), href).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' }), href).toBeVisible()
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first(), href).toBeAttached()
-    const again = await page.goto(href)
-    expect(again?.status(), href).toBe(404)
   }
 })
 

@@ -119,15 +119,20 @@ export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: Payme
   // The countdown, once a second; when it reaches zero the server is asked at once.
   useEffect(() => {
     if (!open || !expiresAt) return
-    const tick = setInterval(() => setNow(Date.now() + skew), 1000)
+    const deadline = Date.parse(expiresAt)
+    let asked = false
+    const tick = setInterval(() => {
+      const serverNow = Date.now() + skew
+      setNow(serverNow)
+      if (!asked && serverNow >= deadline) {
+        asked = true
+        void poll()
+      }
+    }, 1000)
     return () => clearInterval(tick)
-  }, [open, expiresAt, skew])
+  }, [open, expiresAt, skew, poll])
 
   const secondsLeft = expiresAt ? Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000)) : null
-  const timeUp = open && secondsLeft === 0
-  useEffect(() => {
-    if (timeUp) void poll()
-  }, [timeUp, poll])
 
   // A change of state (approved, declined, expired) moves focus to the new heading, which announces it.
   useEffect(() => {

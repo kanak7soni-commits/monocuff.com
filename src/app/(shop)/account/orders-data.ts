@@ -1,0 +1,115 @@
+import 'server-only'
+
+import { store } from '@/theme/store'
+import { addDays } from '@/lib/dates'
+import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import type { TrackingEvent } from '@/lib/tracking'
+import type { AccountReturn } from '@/server/account'
+import { getProduct } from '@/server/catalog'
+import type { listOrdersForUser, OrderView } from '@/server/orders'
+import { deliveredOn, returnsCloseOn } from '@/server/returns'
+import type { LineItemData } from './shared'
+
+/**
+ * Turns the customer's orders into what the account pages show: each line with a link while the
+ * piece is still sold, what can still be returned and until when, the delivery headline, the
+ * tracking steps and whether a piece can be altered. Pure apart from cached catalogue reads.
+ */
+
+type ListedOrder = Awaited<ReturnType<typeof listOrdersForUser>>[number]
+type AnyOrder = ListedOrder | OrderView
+
+export interface AccountOrder {
+  id: string
+  number: string
+  status: OrderStatus
+  placedAt: Date
+  total: number
+  estimatedDelivery: string
+  lines: (LineItemData & { orderLineId: number; productSlug: string })[]
+  returns: AccountReturn[]
+  /** Lines with something left to return, and how many. */
+  returnable: { orderLineId: number; name: string; quantity: number }[]
+  deliveredAt: Date | null
+  /** The last day of the return window; null until delivered. */
+  returnsCloseOn: Date | null
+  returnsOpen: boolean
+  /** "Arrives Tuesday 27 October", "Delivered on Tuesday 6 October" */
+  headline: string
+  /** "Confirmed. Arrives Thursday 29 October." */
+  sentence: string
+  timeline: { events: TrackingEvent[]; upcoming: string[] | undefined } | null
+  carrier: string | null
+  awb: string | null
+  deliveryCode: string | null
+  /** The first piece that can be altered at the atelier, by name, or null. */
+  alterable: string | null
+  /** Sleeve and hem alterations are complimentary until this day (30 days from delivery), or while on its way. */
+  alterationsOpen: boolean
+}
+
+export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
+  const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
+  const products = await Promise.all(order.lines.map((l) => (l.productId ? getProduct(l.productSlug) : Promise.resolve(null))))
+  const lines = order.lines.map((l, i) => ({
+    id: l.id,
+    orderLineId: l.id,
+    productSlug: l.productSlug,
+    name: l.name,
+    fabricLine: l.fabricLine,
+    colourName: l.colourName,
+    sizeLabel: l.sizeLabel,
+    quantity: l.quantity,
+    unitPrice: l.unitPrice,
+    image: { src: l.imageSrc, alt: l.imageAlt },
+    href: products[i] ? `/products/${l.productSlug}` : null,
+  }))
+  const returnable = order.lines
+    .map((l) => {
+      const taken = returns.flatMap((r) => r.lines).filter((rl) => rl.orderLineId === l.id).reduce((n, rl) => n + rl.quantity, 0)
+      return { orderLineId: l.id, name: l.name, quantity: l.quantity - taken }
+    })
+    .filter((l) => l.quantity > 0)
+  const deliveredAt = deliveredOn(order)
+  const closes = returnsCloseOn(order)
+  const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt }
+  const alterableIndex = products.findIndex((p) => p && p.category.slug !== 'accessories' && p.sizeSystem !== 'one-size')
+  const alterationsUntil = deliveredAt ? addDays(deliveredAt, store.policies.alterationDays) : null
+  return {
+    id: order.id,
+    number: order.number,
+    status: order.status,
+    placedAt: order.placedAt ?? order.createdAt,
+    total: order.total,
+    estimatedDelivery: order.estimatedDelivery,
+    lines,
+    returns,
+    returnable,
+    deliveredAt,
+    returnsCloseOn: closes,
+    returnsOpen: Boolean(closes && closes > now),
+    headline: deliveryHeadline(state, now),
+    sentence: statusSentence(state, now),
+    timeline: timelineFor({
+      status: order.status,
+      placedAt: order.placedAt,
+      createdAt: order.createdAt,
+      estimatedDelivery: order.estimatedDelivery,
+      shipmentEvents: order.shipment?.events,
+    }),
+    carrier: order.shipment?.carrier ?? null,
+    awb: order.shipment?.awb ?? null,
+    deliveryCode: order.shipment?.deliveryCode ?? null,
+    alterable: alterableIndex >= 0 ? order.lines[alterableIndex]!.name : null,
+    alterationsOpen: order.status !== 'cancelled' && (alterationsUntil === null || alterationsUntil > now),
+  }
+}
+
+/** A return still worth showing at the top of the account: not cancelled, and not yet credited. */
+export function isActiveReturn(ret: AccountReturn, now = new Date()): boolean {
+  if (ret.status === 'cancelled') return false
+  if (ret.status === 'exchanged') return false
+  if (ret.status !== 'refunded') return true
+  if (ret.refundExpectedBy) return new Date(`${ret.refundExpectedBy}T23:59:59+05:30`) >= now
+  return Boolean(ret.refundedAt && addDays(ret.refundedAt, 14) >= now)
+}
