@@ -22,10 +22,14 @@ function subscribe(listener: () => void) {
   }
 }
 
-/** Opens the search dialog. Focus returns to the control that was focused when it closes. */
-export function openSearch() {
+/**
+ * Opens the search dialog. When it closes, focus returns to `from` (the control pressed), or else
+ * to whatever was focused. Safari does not focus a button when it is clicked, so header controls
+ * pass themselves.
+ */
+export function openSearch(from?: HTMLElement | null) {
   if (open) return
-  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  opener = from ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null)
   open = true
   emit()
 }

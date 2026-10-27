@@ -29,6 +29,11 @@
 }
 
 @media (pointer: coarse) {
+  /* The 44 px targets already space the rows. */
+  .links {
+    row-gap: 0;
+  }
+
   .links > a {
     display: inline-flex;
     align-items: center;

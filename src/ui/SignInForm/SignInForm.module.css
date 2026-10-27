@@ -1,0 +1,140 @@
+/* The SignIn board: 20 px between a step's rows, 32 px before the help that follows a step. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* 52 px fields, as on the board (the shared field is 48 px). */
+.root .input {
+  height: var(--primary-h);
+}
+
+/* The code: one field, large and evenly spaced, so a pasted or filled-in code reads at a glance. */
+.root .code {
+  height: 60px;
+  padding: 0 14px 0 calc(14px + 0.32em);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.32em;
+  text-align: center;
+}
+
+.number {
+  color: var(--ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* "Resend code in 0:24" and "Change number" share a row; messages about a new code sit under it. */
+.codeMeta {
+  display: flex;
+  flex-direction: column;
+  margin-top: -8px;
+}
+
+.codeActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s-4);
+}
+
+.message {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.message:empty {
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--negative);
+}
+
+.alert svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Small actions inside the form: underlined, 44 px tall so they are easy to reach on touch screens. */
+.textButton {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  color: var(--thread);
+}
+
+.textButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* While a new code cannot be asked for yet: muted, not underlined, the seconds counting down. */
+.textButton:disabled,
+.textButton:disabled:hover {
+  color: var(--ink-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* "Not received your code?" under the code step. */
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}
+
+.helpTitle {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.helpText {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.help .textButton {
+  margin-top: -4px;
+}

@@ -5,8 +5,15 @@ import { useId, useState } from 'react'
 import { facts } from '@/content/facts'
 import {
   bodyMeasureNotes,
+  defaultHeightBand,
   defaultUnit,
+  garmentLength,
+  hasSizeFinder,
+  HEIGHT_BANDS,
+  lengthNote,
+  measurePointNote,
   modelNote,
+  recommendSize,
   sizeGuideTable,
   type GarmentMeasurement,
   type Unit,
@@ -15,6 +22,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import { Drawer } from '@/ui/Drawer'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { CoatFlat } from './CoatFlat'
+import { SizeFinder, type SizeFinderState } from './SizeFinder'
 import styles from './SizeGuideDrawer.module.css'
 
 export type { GarmentMeasurement }
@@ -37,6 +45,16 @@ export interface SizeGuideDrawerProps {
   model?: { heightCm: number; size: string } | null
   /** What the garment is called in "Coat, laid flat". Default "Garment". */
   garment?: string
+  /**
+   * Live stock by size for the colour shown. The size finder then never recommends a sold-out
+   * size and says when one is low; without it every size counts as available.
+   */
+  stock?: Readonly<Record<string, number>> | null
+  /**
+   * Chooses the recommended size in the buy box ("Choose size S"); the drawer then closes. The
+   * button is left out when this is not given.
+   */
+  onChoose?: (size: string) => void
 }
 
 /**
@@ -56,10 +74,45 @@ export function SizeGuideDrawer({
   fitNote,
   model,
   garment = 'Garment',
+  stock,
+  onChoose,
 }: SizeGuideDrawerProps) {
   const id = useId()
   const [unit, setUnit] = useState<Unit>(() => defaultUnit(system))
   const table = sizeGuideTable({ system, sizes, measurements, unit, garment })
+  const order = sizes?.length ? [...sizes] : (table?.rows.map((row) => row.size) ?? [])
+
+  // Find your size: the size usually worn starts at the size chosen, else the model's.
+  const [finder, setFinder] = useState<SizeFinderState>(() => ({
+    heightBand: defaultHeightBand(system).id,
+    usual: [selected, model?.size].find((size) => size && order.includes(size)) ?? order[Math.floor((order.length - 1) / 2)] ?? '',
+    fit: 'regular',
+  }))
+  // Each time the guide opens, start from the size chosen in the buy box since it was last open.
+  const [shown, setShown] = useState(open)
+  if (open !== shown) {
+    setShown(open)
+    if (open && selected && order.includes(selected) && selected !== finder.usual) setFinder({ ...finder, usual: selected })
+  }
+  const showFinder = hasSizeFinder(system, order)
+  const recommendation = showFinder ? recommendSize({ sizes: order, usual: finder.usual, fit: finder.fit, stock }) : null
+  const length = garmentLength(measurements)
+  const middle = order[Math.floor((order.length - 1) / 2)]
+  const lengthFor = (size: string | undefined, heightCm: number) => {
+    const cm = size ? length?.bySize[size] : undefined
+    return cm == null ? null : lengthNote({ lengthCm: cm, heightCm, unit })
+  }
+  // Height is asked for only where it changes the advice: a piece long enough for the knee to be a guide.
+  const askHeight = showFinder && lengthFor(middle, defaultHeightBand(system).cm) !== null
+  const band = HEIGHT_BANDS.find((b) => b.id === finder.heightBand) ?? defaultHeightBand(system)
+  const fall = askHeight && recommendation ? lengthFor(recommendation.size, band.cm) : null
+  // The row marked in the chart: the size chosen in the buy box, else the one recommended.
+  const marked = selected ?? recommendation?.size ?? null
+
+  function choose(size: string) {
+    onChoose?.(size)
+    onClose()
+  }
   const points = (measurements ?? []).filter((m) => sizes?.some((s) => m.bySize[s] != null) ?? true)
   const notes = bodyMeasureNotes(system)
   const model_ = modelNote(model)
@@ -134,12 +187,14 @@ export function SizeGuideDrawer({
                 </thead>
                 <tbody>
                   {table.rows.map((row) => {
-                    const current = row.size === selected
+                    const current = row.size === marked
                     return (
                       <tr key={row.size} className={current ? styles.current : undefined}>
                         <th scope="row" className={`${styles.sticky} num`}>
                           {row.cells[0]}
-                          {current ? <span className="visually-hidden"> (your size)</span> : null}
+                          {current ? (
+                            <span className="visually-hidden">{selected ? ' (your size)' : ' (recommended)'}</span>
+                          ) : null}
                         </th>
                         {row.cells.slice(1).map((cell, index) => (
                           <td
@@ -167,6 +222,19 @@ export function SizeGuideDrawer({
           ) : null}
         </section>
 
+        {showFinder ? (
+          <SizeFinder
+            system={system}
+            sizes={order}
+            state={finder}
+            onState={setFinder}
+            recommendation={recommendation}
+            length={fall}
+            askHeight={askHeight}
+            onChoose={onChoose ? choose : undefined}
+          />
+        ) : null}
+
         {notes.length || points.length ? (
           <section aria-labelledby={`${id}-how`} className={`${styles.section} ${styles.ruled}`}>
             <h3 id={`${id}-how`} className={styles.h3}>
@@ -183,12 +251,23 @@ export function SizeGuideDrawer({
                   <div className={styles.block}>
                     <span className={styles.subhead}>{garment}, laid flat</span>
                     <dl className={styles.points}>
-                      {points.map((p) => (
-                        <div key={p.point} className={styles.pointRow}>
-                          <dt className={styles.point}>{p.point}</dt>
-                          <dd>{p.label}</dd>
-                        </div>
-                      ))}
+                      {points.map((p) => {
+                        const note = measurePointNote(p.label)
+                        return (
+                          <div key={p.point} className={styles.pointRow}>
+                            <dt className={styles.point}>{p.point}</dt>
+                            <dd>
+                              {note ? (
+                                <>
+                                  <b className={styles.term}>{note.name}:</b> {note.text}
+                                </>
+                              ) : (
+                                p.label
+                              )}
+                            </dd>
+                          </div>
+                        )
+                      })}
                     </dl>
                   </div>
                 ) : null}

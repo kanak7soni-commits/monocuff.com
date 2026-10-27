@@ -137,17 +137,18 @@ export function standardDeliveryLine(arrives: string): string {
 
 /**
  * The express line under the delivery promise, from the PIN check's express option:
- * "Express for ₹750 arrives tomorrow, Tuesday 27 October, if you order by 1 pm." before the
- * cut-off, "Express for ₹750 arrives Wednesday 28 October." after it, and a plain sentence where
- * express is not offered. `fee` is the formatted amount; `cutoff` the time ("1 pm").
+ * "Express next day for ₹750 if you order by 1 pm." (the Product board) when it would arrive
+ * tomorrow; "Express for ₹750 arrives Monday 2 November if you order by 1 pm." when the next
+ * working day is further off (a Saturday order); "Express for ₹750 arrives Wednesday 28 October."
+ * once the cut-off has passed; and a plain sentence where express is not offered. `fee` is the
+ * formatted amount; `cutoff` the time ("1 pm").
  */
 export function expressDeliveryLine(
   express: { arrives: string; fee: string } | null | undefined,
   options: { tomorrow: string; beforeCutoff: boolean; cutoff: string },
 ): string {
   if (!express) return 'Express delivery is not available to this PIN code.'
-  const when = express.arrives === options.tomorrow ? `tomorrow, ${express.arrives}` : express.arrives
-  return options.beforeCutoff
-    ? `Express for ${express.fee} arrives ${when}, if you order by ${options.cutoff}.`
-    : `Express for ${express.fee} arrives ${express.arrives}.`
+  if (!options.beforeCutoff) return `Express for ${express.fee} arrives ${express.arrives}.`
+  if (express.arrives === options.tomorrow) return `Express next day for ${express.fee} if you order by ${options.cutoff}.`
+  return `Express for ${express.fee} arrives ${express.arrives} if you order by ${options.cutoff}.`
 }

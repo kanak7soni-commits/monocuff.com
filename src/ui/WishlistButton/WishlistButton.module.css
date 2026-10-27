@@ -62,6 +62,31 @@
   }
 }
 
+/* Beside Add to bag in the phone's sticky bar: a 52 px square with a thread edge. */
+.square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.square:hover {
+  border-color: var(--ink);
+}
+
+.square:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 @media (forced-colors: active) {
   .plate {
     border: 1px solid ButtonText;

@@ -206,7 +206,13 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
 export function EmptyBag({ side, compact = false }: { side: Side; compact?: boolean }) {
   return (
     <div className={compact ? `${styles.empty} ${styles.emptyCompact}` : styles.empty}>
-      <p className={styles.emptyText}>Your bag is empty.</p>
+      <div className={styles.emptyPanel}>
+        <p className={styles.emptyTitle}>Your bag is empty.</p>
+        <p className={styles.emptyText}>
+          Standard delivery across India is free, and returns are free within {store.policies.returnDays} days, with doorstep
+          pickup.
+        </p>
+      </div>
       <Button href={`/${side}/new-in`} size="lg" fullWidth>
         {side === 'men' ? 'Shop new in for men' : 'Shop new in for women'}
       </Button>

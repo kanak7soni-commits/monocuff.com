@@ -118,26 +118,21 @@
   color: var(--thread);
 }
 
-/* Sold out: dashed and struck through, and it says so. */
+/*
+ * Sold out: dashed, struck through and it says so. The strike is a hairline corner to corner, as
+ * on the Wishlist board and the sold-out swatch, rather than through the letters, where a struck
+ * "L" would read as "Ł".
+ */
 .soldOut {
   border-style: dashed;
   color: var(--ink-muted);
-}
-
-/* The strike runs past the letters, so a struck "L" cannot be read as "Ł". */
-.soldOut .label {
-  position: relative;
-  padding: 0 4px;
-}
-
-.soldOut .label::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  /* Through the middle of a capital or a figure. */
-  top: 46%;
-  border-top: 1px solid currentColor;
+  background-image: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.5px),
+    var(--hairline) calc(50% - 0.5px),
+    var(--hairline) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
 }
 
 .size.pressed {

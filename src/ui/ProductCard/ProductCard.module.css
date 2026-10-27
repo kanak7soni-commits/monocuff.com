@@ -34,7 +34,8 @@
   color: inherit;
 }
 
-.card:hover .name {
+/* The link covers the card, so this is any hover on the card except over the heart. */
+.link:hover .name {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;

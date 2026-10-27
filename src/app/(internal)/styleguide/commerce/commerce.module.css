@@ -78,6 +78,22 @@
   align-items: start;
 }
 
+/* Side by side, each caption sits on the same line and the demos beneath it start level. */
+.cards > .demo,
+.grid2 > .demo,
+.grid3 > .demo {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 12px;
+}
+
+.cards > .demo > .cap,
+.grid2 > .demo > .cap,
+.grid3 > .demo > .cap {
+  align-self: end;
+}
+
 .phoneFrame {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -113,6 +129,15 @@
   height: 120px;
   padding: 6px;
   background: var(--surface-sunk);
+}
+
+/* The ground of the phone's sticky add bar, for the square heart. */
+.stickyBar {
+  display: flex;
+  max-width: 390px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
 }
 
 .rows {
@@ -200,7 +225,6 @@
 
 @media (min-width: 768px) {
   .cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 40px 24px;
   }
 
@@ -223,6 +247,10 @@
 }
 
 @media (min-width: 1080px) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .productLayout {
     flex-direction: row;
     align-items: flex-start;

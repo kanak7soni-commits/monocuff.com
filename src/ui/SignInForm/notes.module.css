@@ -1,0 +1,60 @@
+/* As on the SignIn board: a 15 px heading, 14 px muted text, benefits on hairline rows. */
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guest {
+  gap: 6px;
+}
+
+.title {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.text {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.benefits {
+  margin-top: 6px;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+}
+
+.benefits li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* 44 px tall for touch, drawn as the board's underlined 14 px link. */
+.link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin: -6px 0;
+  font-size: var(--fs-ui);
+}
+
+.terms {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.terms a {
+  color: var(--ink);
+}
+
+.terms a:hover {
+  color: var(--thread);
+}

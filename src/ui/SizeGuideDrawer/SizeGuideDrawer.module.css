@@ -265,6 +265,134 @@
   line-height: 1.6;
 }
 
+/* Find your size (SizeGuide board): height, the size usually worn and the fit, then the advice. */
+.height {
+  max-width: 420px;
+}
+
+.finderRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 32px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.choiceLabel {
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.segment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: var(--target-min);
+  height: 52px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+/* Up to six sizes in one row on a phone: each 52 to 60 px wide. */
+.usual {
+  flex: 1 1 52px;
+  min-width: 52px;
+  max-width: 60px;
+  padding: 0;
+}
+
+.segmentNote {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.segment:hover {
+  border-color: var(--ink);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.segment[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.segment[aria-pressed='true'] .segmentNote {
+  color: var(--inverse-body);
+}
+
+.advice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ink);
+}
+
+.adviceText {
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+
+.adviceTitle {
+  font-weight: 600;
+}
+
+.adviceNote {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.adviceButton {
+  flex: none;
+}
+
+@media (max-width: 767.98px) {
+  .adviceButton {
+    flex: 1 1 100%;
+  }
+}
+
+@media (forced-colors: active) {
+  .segment[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+
 @media (min-width: 768px) {
   .content {
     gap: 40px;

@@ -1,12 +1,15 @@
 /**
  * The size guide as data: conversion lines under the size buttons, the summary line before a
- * size is chosen, and the size guide table in centimetres or inches. Body measurements come from
- * the size charts in src/content/help.ts (the same figures as /help/size-guide); garment
- * measurements come from each product.
+ * size is chosen, the size guide table in centimetres or inches, how each point is measured, and
+ * Find your size (a recommendation from the size usually worn and the fit preferred, and where a
+ * long garment falls for a height). Body measurements come from the size charts in
+ * src/content/help.ts (the same figures as /help/size-guide); garment measurements come from
+ * each product.
  */
 
 import { sizeCharts } from '@/content/help'
 import { heightLabel, sizeConversionLine, type SizeSystem } from './sizes'
+import { LOW_SIZE_STOCK } from './product-display'
 
 export type Unit = 'cm' | 'in'
 
@@ -268,6 +271,35 @@ export interface MeasureNote {
   text: string
 }
 
+/** How each lettered point on the drawing is measured on the garment laid flat (SizeGuide board). */
+const POINT_NOTES: Record<string, string> = {
+  chest: 'across the front, from armpit to armpit.',
+  sleeve: 'from the shoulder seam to the end of the cuff.',
+  shoulder: 'straight across the back, from one shoulder seam to the other.',
+  waist: 'straight across the waistband.',
+  hip: 'straight across, at the widest point.',
+  hem: 'straight across the hem.',
+}
+
+/**
+ * "Chest: across the front, from armpit to armpit." for a garment measurement's label; null for
+ * a measurement this guide does not describe, which is then shown by its own label.
+ */
+export function measurePointNote(label: string): MeasureNote | null {
+  const name = garmentColumnLabel(label)
+  const key = name.toLowerCase()
+  if (key === 'length') {
+    return {
+      name,
+      text: /centre back/i.test(label)
+        ? 'from the centre back of the collar to the hem.'
+        : 'from the top of the shoulder, beside the collar, to the hem.',
+    }
+  }
+  const text = POINT_NOTES[key]
+  return text ? { name, text } : null
+}
+
 /** How to take the body measurements a size system is charted by (wording as /help/size-guide). */
 export function bodyMeasureNotes(system: SizeSystem): MeasureNote[] {
   switch (system) {
@@ -290,4 +322,166 @@ export function bodyMeasureNotes(system: SizeSystem): MeasureNote[] {
     default:
       return []
   }
+}
+
+/* ───────────────────────── Find your size ───────────────────────── */
+
+/** How the shopper likes a piece to fit, from the size finder (SizeGuide board). */
+export type FitPreference = 'closer' | 'regular' | 'relaxed'
+
+export const FIT_PREFERENCES: { value: FitPreference; label: string }[] = [
+  { value: 'closer', label: 'Closer' },
+  { value: 'regular', label: 'Regular' },
+  { value: 'relaxed', label: 'Relaxed' },
+]
+
+export interface HeightBand {
+  id: string
+  /** "5 ft 5 in to 5 ft 7 in (165 to 170 cm)" */
+  label: string
+  /** The middle of the band, used for the length estimate. */
+  cm: number
+}
+
+/** Height bands in feet and inches first, with centimetres in brackets (DESIGN.md §12). */
+export const HEIGHT_BANDS: HeightBand[] = [
+  { id: 'under-160', label: 'Under 5 ft 3 in (160 cm)', cm: 156 },
+  { id: '160-165', label: '5 ft 3 in to 5 ft 5 in (160 to 165 cm)', cm: 162.5 },
+  { id: '165-170', label: '5 ft 5 in to 5 ft 7 in (165 to 170 cm)', cm: 167.5 },
+  { id: '170-175', label: '5 ft 7 in to 5 ft 9 in (170 to 175 cm)', cm: 172.5 },
+  { id: '175-180', label: '5 ft 9 in to 5 ft 11 in (175 to 180 cm)', cm: 177.5 },
+  { id: '180-185', label: '5 ft 11 in to 6 ft 1 in (180 to 185 cm)', cm: 182.5 },
+  { id: '185-190', label: '6 ft 1 in to 6 ft 3 in (185 to 190 cm)', cm: 187.5 },
+  { id: 'over-190', label: 'Over 6 ft 3 in (190 cm)', cm: 193 },
+]
+
+/** The band the finder starts on: the middle of the usual range for women's or men's sizes. */
+export function defaultHeightBand(system: SizeSystem): HeightBand {
+  const id = system === 'women-letter' ? '165-170' : '175-180'
+  return HEIGHT_BANDS.find((band) => band.id === id)!
+}
+
+/** Whether a size system has a scale to step along: letters and chest sizes do, gloves and one size do not. */
+export function hasSizeFinder(system: SizeSystem, sizes: readonly string[]): boolean {
+  return (system === 'women-letter' || system === 'men-chest' || system === 'men-letter') && sizes.length > 1
+}
+
+/** The sizes a shopper can say they usually wear, each with its equivalent beneath ("S", "UK 8"). */
+export function usualSizeOptions(system: SizeSystem, sizes: readonly string[]): { size: string; note: string | null }[] {
+  return sizes.map((size) => {
+    switch (system) {
+      case 'women-letter': {
+        const row = sizeCharts.women.find((r) => r.size === size)
+        return { size, note: row ? `UK ${row.uk}` : null }
+      }
+      case 'men-chest': {
+        const row = sizeCharts.menCoats.find((r) => r.size === size)
+        return { size, note: row ? `EU ${row.eu}` : null }
+      }
+      case 'men-letter': {
+        const row = knitwearRow(size)
+        return { size, note: row ? `${row.chestIn[0]}–${row.chestIn[1]} in` : null }
+      }
+      default:
+        return { size, note: null }
+    }
+  })
+}
+
+export interface SizeRecommendation {
+  /** The size to choose. */
+  size: string
+  /** "We recommend size S.", "We recommend size M. Only 2 left.", "Size L is sold out, so we recommend size M." */
+  title: string
+}
+
+/**
+ * The size finder: the size the shopper usually wears, one size down for a closer fit or one up
+ * for a relaxed fit, kept within the product's sizes. When that size is sold out it offers the
+ * nearest size in stock (towards the shopper's usual size when two are as near); null when
+ * nothing is left in any size. `stock` is by size for the colour shown; without it every size
+ * counts as available.
+ */
+export function recommendSize({
+  sizes,
+  usual,
+  fit,
+  stock,
+}: {
+  sizes: readonly string[]
+  usual: string
+  fit: FitPreference
+  stock?: Readonly<Record<string, number>> | null
+}): SizeRecommendation | null {
+  const from = sizes.indexOf(usual)
+  if (from < 0) return null
+  const shift = fit === 'closer' ? -1 : fit === 'relaxed' ? 1 : 0
+  const ideal = Math.min(sizes.length - 1, Math.max(0, from + shift))
+  const left = (index: number) => (stock ? Math.max(0, stock[sizes[index]!] ?? 0) : Infinity)
+  const lowNote = (index: number) => {
+    const count = left(index)
+    return count <= LOW_SIZE_STOCK ? ` Only ${count} left.` : ''
+  }
+
+  if (left(ideal) > 0) {
+    return { size: sizes[ideal]!, title: `We recommend size ${sizes[ideal]}.${lowNote(ideal)}` }
+  }
+  for (let distance = 1; distance < sizes.length; distance++) {
+    const candidates = [ideal - distance, ideal + distance]
+      .filter((index) => index >= 0 && index < sizes.length && left(index) > 0)
+      // Nearer the shopper's usual size first; the smaller size when both are as near.
+      .sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b)
+    const next = candidates[0]
+    if (next !== undefined) {
+      return {
+        size: sizes[next]!,
+        title: `Size ${sizes[ideal]} is sold out, so we recommend size ${sizes[next]}.${lowNote(next)}`,
+      }
+    }
+  }
+  return null
+}
+
+/** The garment's length (point B, "Length from the shoulder"), if the product gives one. */
+export function garmentLength(measurements: readonly GarmentMeasurement[] | null | undefined): GarmentMeasurement | null {
+  return measurements?.find((m) => /^length\b/i.test(m.label.trim())) ?? null
+}
+
+/*
+ * Body proportions for the length estimate, as fractions of height: the base of the neck, where
+ * a garment's length is measured from, and the knee. Average adult proportions; the estimate is
+ * rounded and worded as "about".
+ */
+const NECK_BASE = 0.85
+const KNEE = 0.285
+/** A hem closer to the floor than this reaches the ankle and wants shortening. */
+const ANKLE_CLEARANCE = 9
+/** Where a shortened hem should sit, above the floor. */
+const SHORTENED_HEM = 12
+
+function lengthIn(cm: number, unit: Unit): string {
+  return unit === 'cm' ? `${Math.max(1, Math.round(cm))} cm` : `${formatInches(Math.max(0.5, cmToHalfInch(cm)))} in`
+}
+
+/**
+ * Where a long garment will fall on someone of this height: "It will fall about 23 cm below
+ * your knee, at the lower calf.", "It will finish about 6 cm above your knee.", "It will reach
+ * your ankle. We suggest shortening the hem by about 4 cm." Null for pieces that finish well
+ * above the knee (jackets, knitwear), where the knee is no guide.
+ */
+export function lengthNote({ lengthCm, heightCm, unit }: { lengthCm: number; heightCm: number; unit: Unit }): string | null {
+  const hem = NECK_BASE * heightCm - lengthCm
+  const knee = KNEE * heightCm
+  const below = knee - hem
+  if (below < -20) return null
+  if (hem < ANKLE_CLEARANCE) {
+    return `It will reach your ankle. We suggest shortening the hem by about ${lengthIn(SHORTENED_HEM - hem, unit)}.`
+  }
+  if (below < -3) return `It will finish about ${lengthIn(-below, unit)} above your knee.`
+  if (below <= 3) return 'It will finish at your knee.'
+  if (below < 10) return 'It will finish just below your knee.'
+  // Down the calf, as a share of the way from the floor to the knee.
+  const rise = hem / knee
+  const where = rise > 0.75 ? 'at the upper calf' : rise > 0.55 ? 'at mid-calf' : rise > 0.3 ? 'at the lower calf' : 'just above the ankle'
+  return `It will fall about ${lengthIn(below, unit)} below your knee, ${where}.`
 }

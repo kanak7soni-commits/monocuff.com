@@ -119,13 +119,13 @@ describe('delivery promise', () => {
   it('dates standard delivery', () => {
     expect(standardDeliveryLine('Thursday 29 October')).toBe('Arrives Thursday 29 October. Free delivery.')
   })
-  it('offers express by the cut-off, naming tomorrow', () => {
+  it('offers express next day by the cut-off, and dates it when the next working day is further off', () => {
     const express = { arrives: 'Tuesday 27 October', fee: '₹750' }
     expect(expressDeliveryLine(express, { ...options, beforeCutoff: true })).toBe(
-      'Express for ₹750 arrives tomorrow, Tuesday 27 October, if you order by 1 pm.',
+      'Express next day for ₹750 if you order by 1 pm.',
     )
     expect(expressDeliveryLine({ ...express, arrives: 'Monday 2 November' }, { ...options, beforeCutoff: true })).toBe(
-      'Express for ₹750 arrives Monday 2 November, if you order by 1 pm.',
+      'Express for ₹750 arrives Monday 2 November if you order by 1 pm.',
     )
   })
   it('gives the later date after the cut-off, and says when express is not offered', () => {

@@ -18,6 +18,7 @@ const { ColourPicker } = await import('@/ui/ColourPicker')
 const { TrackingTimeline } = await import('@/ui/TrackingTimeline')
 const { MeasurementsPanel } = await import('@/ui/ProductGallery')
 const { NotifyMe } = await import('@/ui/NotifyMe')
+const { SizeGuideDrawer } = await import('@/ui/SizeGuideDrawer')
 
 const inkCoat = {
   id: 1,
@@ -99,6 +100,12 @@ describe('ProductGrid', () => {
 })
 
 describe('WishlistButton', () => {
+  it('as the square beside Add to bag, is named after the product and pressed when saved', () => {
+    const html = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Reading Coat', initiallySaved: true, variant: 'square' }))
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Remove The Reading Coat from your wishlist"/)
+    expect(html).toContain('width="20"')
+  })
+
   it('as the buy box button, names itself by its visible words', () => {
     const off = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Ink Coat', initiallySaved: false, variant: 'button' }))
     expect(off).toContain('aria-pressed="false"')
@@ -210,5 +217,61 @@ describe('MeasurementsPanel', () => {
     )
     expect(html).toContain('Measurements, size S')
     expect(html).toContain('<span class="num">56</span> cm')
+  })
+})
+
+describe('SizeGuideDrawer', () => {
+  const measurements = [
+    { label: 'Chest, measured flat', point: 'A', bySize: { XS: 54, S: 56, M: 58, L: 60, XL: 62 } },
+    { label: 'Length from the shoulder', point: 'B', bySize: { XS: 116, S: 118, M: 120, L: 122, XL: 124 } },
+  ]
+  const base = {
+    open: false,
+    onClose: () => {},
+    productName: 'The Ink Coat',
+    system: 'women-letter' as const,
+    sizes: ['XS', 'S', 'M', 'L', 'XL'],
+    measurements,
+    model: { heightCm: 177, size: 'S' },
+    garment: 'Coat',
+  }
+
+  it('charts the sizes with the coat laid flat and marks the size chosen', () => {
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: 'M' }))
+    expect(html).toContain('All measurements in centimetres')
+    expect(html).toContain('Coat, laid flat')
+    expect(html).toMatch(/M<span class="visually-hidden"> \(your size\)<\/span>/)
+    expect(html).toContain('<b class="')
+    expect(html).toContain('across the front, from armpit to armpit.')
+  })
+
+  it('finds a size from the size usually worn, the fit and the height, and offers to choose it', () => {
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, stock: { XS: 4, S: 6, M: 2, L: 0, XL: 3 }, onChoose: () => {} }))
+    expect(html).toContain('Find your size')
+    expect(html).toMatch(/<label[^>]*>Your height<\/label>/)
+    expect(html).toContain('5 ft 5 in to 5 ft 7 in (165 to 170 cm)')
+    expect(html).toMatch(/role="group" aria-labelledby="[^"]+"[^>]*><span[^>]*>Size you usually wear/)
+    // The model's size is the starting point; Regular is pressed.
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span>S<\/span><span[^>]*>UK 8<\/span>/)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Regular/)
+    expect(html).toMatch(/role="status"[^>]*><b[^>]*>We recommend size S\.<\/b><span>It will fall about 23 cm below your knee, at the lower calf\.<\/span>/)
+    expect(html).toContain('Choose size S')
+    // Before a size is chosen, the chart marks the size recommended.
+    expect(html).toMatch(/S<span class="visually-hidden"> \(recommended\)<\/span>/)
+  })
+
+  it('leaves out the button with nothing to choose into, and height where the knee is no guide', () => {
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, measurements: [measurements[0]!] }))
+    expect(html).toContain('Find your size')
+    expect(html).not.toContain('Your height')
+    expect(html).not.toContain('Choose size')
+  })
+
+  it('has no size finder for gloves', () => {
+    const html = renderToStaticMarkup(
+      h(SizeGuideDrawer, { ...base, system: 'glove' as const, sizes: ['7', '7.5', '8'], measurements: null, garment: 'Glove' }),
+    )
+    expect(html).toContain('Around the knuckles')
+    expect(html).not.toContain('Find your size')
   })
 })

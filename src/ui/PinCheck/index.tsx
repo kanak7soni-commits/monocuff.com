@@ -112,7 +112,7 @@ export function PinCheck({ initialPin, className }: PinCheckProps) {
 
   async function check() {
     if (busy) return
-    const pin = draft.replace(/\s/g, '')
+    const pin = draft
     if (!PIN_PATTERN.test(pin)) {
       setError(FORMAT_ERROR)
       inputRef.current?.focus()
@@ -202,9 +202,9 @@ export function PinCheck({ initialPin, className }: PinCheckProps) {
                   ref={inputRef}
                   inputMode="numeric"
                   autoComplete="postal-code"
-                  maxLength={6}
+                  // Digits only, the first six: a pasted "400 050" still reads as 400050.
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value.replace(/[^\d\s]/g, ''))}
+                  onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))}
                   onKeyDown={onKeyDown}
                   className={`${styles.input} num`}
                 />

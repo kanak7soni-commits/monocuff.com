@@ -144,6 +144,12 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
         fitNote={product.fitNote}
         model={product.model}
         garment={product.garment}
+        stock={Object.fromEntries(sizes.map((s) => [s.size, s.stock]))}
+        onChoose={(next) => {
+          setSize(next)
+          setError(null)
+          setAdded(null)
+        }}
       />
     </div>
   )
@@ -185,8 +191,18 @@ export function ColourPickerState({ colours, swatchImage }: { colours: ColourOpt
   return <ColourPicker colours={colours} value={value} onChange={setValue} swatchImage={swatchImage} />
 }
 
-/** Opens the size guide for a product. */
-export function SizeGuideDemo({ product, label, selected = null }: { product: DemoProduct; label: string; selected?: string | null }) {
+/** Opens the size guide for a product, with live stock when it is known. */
+export function SizeGuideDemo({
+  product,
+  label,
+  selected = null,
+  stock = null,
+}: {
+  product: DemoProduct
+  label: string
+  selected?: string | null
+  stock?: Record<string, number> | null
+}) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -204,6 +220,7 @@ export function SizeGuideDemo({ product, label, selected = null }: { product: De
         fitNote={product.fitNote}
         model={product.model}
         garment={product.garment}
+        stock={stock}
       />
     </>
   )

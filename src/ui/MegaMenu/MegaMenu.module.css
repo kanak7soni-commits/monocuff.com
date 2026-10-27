@@ -12,7 +12,7 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  column-gap: 14px;
+  column-gap: 26px;
   row-gap: 0;
   max-width: var(--page-max);
   min-height: var(--nav-row);
@@ -26,20 +26,17 @@
     column-gap: 34px;
     font-size: var(--fs-body);
   }
-
-  .chevron {
-    width: 24px;
-  }
 }
 
 .item {
   display: flex;
 }
 
+/* The chevron sits in the gap after its link, so it never moves the row (Home board). */
 .trigger {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0;
 }
 
 .link {
@@ -73,11 +70,14 @@
 }
 
 .chevron {
+  position: absolute;
+  top: 50%;
+  left: 100%;
   display: grid;
   place-items: center;
-  width: 22px;
+  width: 24px;
   height: 36px;
-  margin: 0;
+  margin: -18px 0 0 1px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -86,6 +86,37 @@
 
 .chevron:hover {
   color: var(--thread);
+}
+
+.chevron:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/*
+ * With a mouse the panels open on hover, so the chevron stays out of sight until the pointer or
+ * keyboard focus reaches its item, or its panel is open (Home and MegaMenu boards). On touch
+ * screens it is always shown, as the only way to open a panel without leaving the page.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .chevron {
+    opacity: 0;
+    transition: opacity var(--dur-quick) var(--ease);
+  }
+
+  .item:hover .chevron,
+  .chevron:focus-visible,
+  .chevron[aria-expanded='true'] {
+    opacity: 1;
+  }
+}
+
+/* Touch: as tall as the row allows; the width stays within the gap so it never covers the next item. */
+@media (pointer: coarse) {
+  .chevron {
+    height: var(--target-min);
+    margin-top: -22px;
+  }
 }
 
 .chevronIcon {

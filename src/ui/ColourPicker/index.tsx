@@ -48,46 +48,59 @@ export function ColourPicker({ colours, value, onChange, swatchImage, className 
       ...(swatchImage ? { '--cloth': `url("${swatchImage}")` } : {}),
     }) as CSSProperties
 
-  return (
-    <fieldset className={className ? `${styles.picker} ${className}` : styles.picker}>
-      <legend className={styles.legend}>
-        Colour: <span className={styles.value}>{chosen.name}</span>
-      </legend>
-      {colours.length === 1 ? (
+  const classes = className ? `${styles.picker} ${className}` : styles.picker
+  const legend = (
+    <>
+      Colour: <span className={styles.value}>{chosen.name}</span>
+    </>
+  )
+
+  // One colour: nothing to choose, so a plain line and the swatch rather than an empty group.
+  if (colours.length === 1) {
+    return (
+      <div className={classes}>
+        <p className={styles.legend}>{legend}</p>
         <div className={`${styles.swatch} ${styles.chosen} ${styles.only}`}>
           <span className={styles.cloth} style={cloth(chosen)} aria-hidden="true" />
-          <span className={styles.name}>{chosen.name}</span>
+          <span className={styles.name} aria-hidden="true">
+            {chosen.name}
+          </span>
           <Check />
         </div>
-      ) : (
-        <div className={styles.list}>
-          {colours.map((colour) => {
-            const pressed = colour.id === chosen.id
-            return (
-              <button
-                key={colour.id}
-                type="button"
-                aria-pressed={pressed}
-                onClick={() => onChange(colour.id)}
-                className={[styles.swatch, pressed ? styles.chosen : null, colour.soldOut ? styles.soldOut : null]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                <span className={styles.cloth} style={cloth(colour)} aria-hidden="true" />
-                <span className={styles.name}>
-                  {colour.name}
-                  {colour.soldOut ? (
-                    <span className={styles.note}>
-                      <span className="visually-hidden">, </span>Sold out
-                    </span>
-                  ) : null}
-                </span>
-                {pressed ? <Check /> : null}
-              </button>
-            )
-          })}
-        </div>
-      )}
+      </div>
+    )
+  }
+
+  return (
+    <fieldset className={classes}>
+      <legend className={styles.legend}>{legend}</legend>
+      <div className={styles.list}>
+        {colours.map((colour) => {
+          const pressed = colour.id === chosen.id
+          return (
+            <button
+              key={colour.id}
+              type="button"
+              aria-pressed={pressed}
+              onClick={() => onChange(colour.id)}
+              className={[styles.swatch, pressed ? styles.chosen : null, colour.soldOut ? styles.soldOut : null]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              <span className={styles.cloth} style={cloth(colour)} aria-hidden="true" />
+              <span className={styles.name}>
+                {colour.name}
+                {colour.soldOut ? (
+                  <span className={styles.note}>
+                    <span className="visually-hidden">, </span>Sold out
+                  </span>
+                ) : null}
+              </span>
+              {pressed ? <Check /> : null}
+            </button>
+          )
+        })}
+      </div>
     </fieldset>
   )
 }

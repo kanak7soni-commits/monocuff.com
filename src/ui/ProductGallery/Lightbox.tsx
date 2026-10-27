@@ -7,7 +7,8 @@ import type { GalleryImage } from './index'
 import styles from './ProductGallery.module.css'
 
 interface LightboxProps {
-  productName: string
+  /** "Photographs of The Ink Coat" */
+  label: string
   /** Captions already joined with the model note. */
   images: GalleryImage[]
   /** The photograph shown, or null when closed. */
@@ -24,7 +25,7 @@ const SWIPE = 48
  * previous and next, the photograph at the largest size that fits, and its caption. Esc closes,
  * the arrow keys and a swipe move, and Tab stays inside.
  */
-export function Lightbox({ productName, images, index, onIndexChange, onClose }: LightboxProps) {
+export function Lightbox({ label, images, index, onIndexChange, onClose }: LightboxProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const pointerStart = useRef<number | null>(null)
@@ -103,7 +104,7 @@ export function Lightbox({ productName, images, index, onIndexChange, onClose }:
     <dialog
       ref={dialogRef}
       className={`${styles.lightbox} inverse`}
-      aria-label={`Photographs of ${productName}`}
+      aria-label={label}
       onCancel={onCancel}
       onClose={onNativeClose}
       onKeyDown={onKeyDown}

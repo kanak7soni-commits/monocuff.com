@@ -22,11 +22,13 @@ vi.mock('@/app/actions/bag', () => ({
 }))
 vi.mock('@/app/actions/subscriptions', () => ({ setSideAction: vi.fn(), subscribeAction: vi.fn() }))
 vi.mock('@/app/actions/search', () => ({ searchAction: vi.fn() }))
+vi.mock('@/app/actions/wishlist', () => ({ toggleWishlistAction: vi.fn(async () => true) }))
 vi.mock('@/app/actions/checkout', () => ({ checkPinAction: vi.fn() }))
 
 const { sideFromPath, isSideHome } = await import('@/ui/SideSwitch/side')
 const { SideSwitch } = await import('@/ui/SideSwitch')
 const { MegaMenu, isCurrentPath } = await import('@/ui/MegaMenu')
+const { MobileMenu } = await import('@/ui/MobileMenu')
 const { OrderSummary, lineDetail, itemCountLabel } = await import('@/ui/OrderSummary')
 const { BagLine, inSentence } = await import('@/ui/BagLine')
 const { BagButton } = await import('@/ui/BagDrawer')
@@ -103,6 +105,28 @@ describe('MegaMenu', () => {
     expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-coats-jackets" aria-label="Coats &amp; jackets menu"/)
     expect(html).toMatch(/id="mega-women-coats-jackets"[^>]*hidden/)
     expect(html).toContain('5<span class="visually-hidden"> items</span>')
+  })
+})
+
+describe('MobileMenu', () => {
+  const sections = {
+    women: [
+      { label: 'Coats & jackets', href: '/women/coats-jackets', count: 5 },
+      { label: 'Fabrics', href: '/fabrics' },
+      { label: 'Sale', href: '/women/sale', sale: true },
+    ],
+    men: [{ label: 'Tailoring', href: '/men/tailoring', count: 2 }],
+  }
+
+  it('lists the side in the path with counts, and marks the current section as the desktop row does', () => {
+    pathname = '/fabrics/loden'
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null }))
+    expect(html).toContain('aria-haspopup="dialog"')
+    expect(html).toContain('aria-label="Women’s shop"')
+    expect(html).toMatch(/aria-current="page" href="\/fabrics"/)
+    expect(html).not.toMatch(/aria-current="page" href="\/women\/coats-jackets"/)
+    expect(html).toContain('5 items')
+    expect(html).not.toContain('Tailoring')
   })
 })
 

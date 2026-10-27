@@ -10,11 +10,12 @@ export const metadata: Metadata = {
 
 /**
  * The 404 page, for unknown addresses and for notFound() in any route. It renders inside the root
- * layout only, so it brings the shop's header and footer with it.
+ * layout only, so it brings the shop's header and footer with it. One page serves every unknown
+ * address, so the header follows the address once it has hydrated (deferPath).
  */
 export default function NotFound() {
   return (
-    <ShopFrame>
+    <ShopFrame deferPath>
       <NotFoundBody />
     </ShopFrame>
   )

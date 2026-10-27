@@ -2,15 +2,30 @@ import { Suspense, type ReactNode } from 'react'
 import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
 import { SiteFooter } from '@/ui/SiteFooter'
 import { SiteHeader } from '@/ui/SiteHeader'
+import { DeferPath } from '@/ui/SideSwitch/side'
 import { ToastRegion } from '@/ui/Toast'
 import styles from './ShopFrame.module.css'
+
+export interface ShopFrameProps {
+  children: ReactNode
+  /**
+   * For a page served at many addresses (the 404 page): the header follows the address only once
+   * the page has hydrated, so its cached HTML never claims a section or side it is not showing.
+   */
+  deferPath?: boolean
+}
 
 /**
  * Every shop page's frame: "Skip to content", the site header, <main id="main">, the footer,
  * the bag drawer (BagProvider, so any page can call useBag().openBag) and the toast region.
  * Used by the (shop) layout and by the 404 page, which renders outside that layout.
  */
-export function ShopFrame({ children }: { children: ReactNode }) {
+export function ShopFrame({ children, deferPath = false }: ShopFrameProps) {
+  const frame = <Frame>{children}</Frame>
+  return deferPath ? <DeferPath>{frame}</DeferPath> : frame
+}
+
+function Frame({ children }: { children: ReactNode }) {
   return (
     <BagProvider>
       <div className={styles.frame}>

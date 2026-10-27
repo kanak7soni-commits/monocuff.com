@@ -1,14 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useEffect, type FormEvent, type ReactNode } from 'react'
 import { setSideAction } from '@/app/actions/subscriptions'
 import { store, type Side } from '@/theme/store'
-import { isSideHome, rememberSide, sideFromPath, useSide } from './side'
+import { isSideHome, rememberSide, sideFromPath, useShopPathname, useSide } from './side'
 import styles from './SideSwitch.module.css'
 
-export { isSideHome, sideFromPath, useSide, rememberSide, useRememberedSide } from './side'
+export { DeferPath, isSideHome, sideFromPath, useShopPathname, useSide, rememberSide, useRememberedSide } from './side'
 
 const SIDES: { side: Side; label: string }[] = [
   { side: 'women', label: 'Women' },
@@ -34,7 +34,7 @@ export interface SideSwitchProps {
  */
 export function SideSwitch({ variant = 'compact', value, onChange, className }: SideSwitchProps) {
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = useShopPathname()
   const current = useSide()
   const pressed = value ?? current
 
@@ -83,7 +83,7 @@ export function SideSwitch({ variant = 'compact', value, onChange, className }: 
 
 /** The phone switch under the header, shown on the two side home pages only (as on the MHome board). */
 export function HomeSideSwitch({ className }: { className?: string }) {
-  const pathname = usePathname()
+  const pathname = useShopPathname()
   if (!isSideHome(pathname)) return null
   return <SideSwitch variant="full" className={className} />
 }

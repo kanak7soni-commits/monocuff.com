@@ -145,14 +145,30 @@
   gap: 10px;
 }
 
+/* Empty states put their words on calico (DESIGN.md §8). */
+.emptyPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 20px 18px 22px;
+  background: var(--surface);
+}
+
 .emptyCompact {
-  padding: 24px 4px;
+  padding-top: 8px;
+}
+
+.emptyTitle {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card);
+  line-height: 1.25;
 }
 
 .emptyText {
-  margin-bottom: 14px;
-  font-size: var(--fs-body);
-  line-height: 1.5;
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  color: var(--ink-muted);
 }
 
 .skeleton {
@@ -181,7 +197,7 @@
   align-items: center;
   justify-content: center;
   /* Wide enough for "Bag (9)", so the count arriving never moves the header. */
-  min-width: 78px;
+  min-width: 70px;
   height: var(--target-min);
   padding: 0 12px;
   background: var(--ink);
@@ -208,6 +224,7 @@
 
 @media (min-width: 1080px) and (pointer: fine) {
   .bagButton {
+    min-width: 74px;
     height: 38px;
     padding: 0 14px;
   }

@@ -1,0 +1,69 @@
+/**
+ * How the product photographs sit in the two-column grid from 768 px (Product board): portrait
+ * photographs one to a cell, landscape photographs across both columns ("Worn closed"), and the
+ * technical drawing last, beside the measurements when the photographs fill their rows.
+ */
+
+export interface GalleryFrame {
+  width: number
+  height: number
+  /** main, gallery, detail, alternate or flat (the technical drawing). */
+  role?: string | null
+}
+
+export type FrameKind = 'cell' | 'wide' | 'flat'
+
+/** Landscape frames at least this much wider than tall run across both columns. */
+const WIDE_RATIO = 1.2
+
+/**
+ * A cell, a wide frame or the drawing. Close-ups of the fabric stay in a cell whatever their
+ * shape: the weave crops without losing anything.
+ */
+export function frameKind(image: GalleryFrame): FrameKind {
+  if (image.role === 'flat') return 'flat'
+  if (image.role !== 'detail' && image.width / image.height >= WIDE_RATIO) return 'wide'
+  return 'cell'
+}
+
+export type FlatLayout = 'beside' | 'below' | 'cell'
+
+export interface GalleryArrangement<T> {
+  /** The frames in the order shown everywhere (grid, phone track, enlarged view). */
+  images: T[]
+  /**
+   * Where the drawing goes: `beside` the measurements across both columns when the cells fill
+   * their rows; in the free `cell` with the measurements `below` when they do not; a plain
+   * `cell` when there is nothing to put beside it. Null without a drawing.
+   */
+  flatLayout: FlatLayout | null
+}
+
+/**
+ * Keeps the given order, except that a wide frame waits until the cells before it fill their
+ * row, so the grid has no holes; the drawing comes last (or fills the last free cell, when wide
+ * frames are still waiting).
+ */
+export function arrangeGallery<T extends GalleryFrame>(images: readonly T[], hasAside: boolean): GalleryArrangement<T> {
+  const placed: T[] = []
+  const waiting: T[] = []
+  const flats: T[] = []
+  let cells = 0
+  for (const image of images) {
+    const kind = frameKind(image)
+    if (kind === 'flat') flats.push(image)
+    else if (kind === 'wide') (cells % 2 === 0 ? placed : waiting).push(image)
+    else {
+      placed.push(image)
+      cells += 1
+      if (cells % 2 === 0) placed.push(...waiting.splice(0))
+    }
+  }
+
+  const [flat, ...otherFlats] = flats
+  if (!flat) return { images: [...placed, ...waiting], flatLayout: null }
+  const odd = cells % 2 === 1
+  const flatLayout: FlatLayout = !hasAside ? 'cell' : odd ? 'below' : 'beside'
+  const ordered = odd && waiting.length ? [...placed, flat, ...waiting, ...otherFlats] : [...placed, ...waiting, flat, ...otherFlats]
+  return { images: ordered, flatLayout }
+}

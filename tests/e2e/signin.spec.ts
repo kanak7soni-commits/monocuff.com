@@ -1,0 +1,276 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import postgres from 'postgres'
+import { expectProfessionalCopy, latestCode } from './helpers'
+
+/*
+ * Signing in: the /sign-in page (phones, links, no JavaScript) and the drawer the header's
+ * Account button opens (desktop). A 6-digit code by SMS, read here from the message outbox;
+ * email and password as the alternative. Runs in both projects; the header drawer only from
+ * 1080 px.
+ */
+
+const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+
+test.afterAll(async () => {
+  await db.end()
+})
+
+const ANANYA = { typed: '98200 41873', e164: '+919820041873', shown: '+91 98200 41873' }
+const KABIR = { typed: '9811027364', e164: '+919811027364', shown: '+91 98110 27364' }
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
+
+/** A mobile number no one has used, so each test starts clear of the resend and hourly limits. */
+function freshMobile() {
+  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
+  return { typed: digits, e164: `+91${digits}`, shown: `+91 ${digits.slice(0, 5)} ${digits.slice(5)}` }
+}
+
+/** Forget earlier codes for a seeded customer, so the 30-second resend wait from another test does not apply. */
+async function clearCodes(e164: string) {
+  await db`delete from otp_challenges where mobile = ${e164}`
+}
+
+async function axe(page: Page, include: string) {
+  // @axe-core/playwright types its Page against an older Playwright; the object is the same.
+  const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] })
+    .include(include)
+    .analyze()
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+async function sendCode(scope: Page | Locator, mobile: { typed: string }) {
+  await scope.getByLabel('Mobile number').fill(mobile.typed)
+  await scope.getByRole('button', { name: 'Send code' }).click()
+}
+
+test.describe('the sign-in page', () => {
+  test('signs in with a code by SMS and returns to the page asked for', async ({ page }) => {
+    await clearCodes(ANANYA.e164)
+    await page.goto('/sign-in?next=/women')
+    await expect(page).toHaveTitle('Sign in | Tenter')
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in or create an account' })).toBeVisible()
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    await expect(page.getByText('We will send a 6-digit code by SMS.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'New to Tenter?' })).toBeVisible()
+    const main = page.getByRole('main')
+    await expect(main.getByRole('link', { name: 'Track an order' })).toHaveAttribute('href', '/track')
+    await expect(main.getByRole('link', { name: 'Terms of sale' })).toHaveAttribute('href', '/legal/terms')
+    await expect(main.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/legal/privacy')
+    // Continue as a guest goes back where the visitor was heading.
+    await expect(main.getByRole('link', { name: 'Continue as a guest' })).toHaveAttribute('href', '/women')
+    await expectProfessionalCopy(page)
+    await axe(page, 'main')
+
+    await sendCode(page, ANANYA)
+    const code = page.getByLabel('6-digit code')
+    await expect(code).toBeFocused()
+    await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+    await expect(code).toHaveAttribute('inputmode', 'numeric')
+    await expect(code).toHaveAttribute('maxlength', '6')
+    await expect(page.getByText(`Sent to ${ANANYA.shown}`)).toBeVisible()
+    await expectProfessionalCopy(page)
+    await axe(page, 'main')
+
+    await code.fill(await latestCode(ANANYA.e164))
+    await page.getByRole('button', { name: 'Verify and sign in' }).click()
+    await expect(page).toHaveURL(/\/women$/)
+    if (!isPhone(page)) {
+      await expect(page.getByRole('banner').getByRole('link', { name: 'Account, signed in as Ananya' })).toHaveAttribute('href', '/account')
+    }
+
+    // Signed in, the sign-in page sends the visitor straight on, and only ever to this site.
+    await page.goto('/sign-in?next=/men')
+    await expect(page).toHaveURL(/\/men$/)
+    for (const next of ['//evil.example/women', 'https://evil.example', '/\\evil.example']) {
+      await page.goto(`/sign-in?next=${encodeURIComponent(next)}`)
+      await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/account$/)
+    }
+  })
+
+  test('a wrong code is explained by the field, which keeps the focus', async ({ page }) => {
+    const mobile = freshMobile()
+    await page.goto('/sign-in')
+    await sendCode(page, mobile)
+    const code = page.getByLabel('6-digit code')
+    await expect(code).toBeFocused()
+
+    // Too short: said before anything is sent.
+    await code.fill('123')
+    await page.getByRole('button', { name: 'Verify and sign in' }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please enter all 6 digits of the code.')
+    await expect(code).toBeFocused()
+    await expect(code).toHaveAttribute('aria-invalid', 'true')
+
+    // Wrong: the server's answer, with the tries left; the code is selected to type over.
+    const real = await latestCode(mobile.e164)
+    const wrong = real === '000000' ? '111111' : '000000'
+    await code.fill(wrong)
+    await page.getByRole('button', { name: 'Verify and sign in' }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('That code is not right. 4 tries left.')
+    await expect(code).toBeFocused()
+    await expect(code).toHaveAttribute('aria-invalid', 'true')
+    expect(await code.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 6])
+    await expectProfessionalCopy(page)
+
+    // Typing clears the error; Change number goes back with the number kept.
+    await code.press('Backspace')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Change number' }).click()
+    const field = page.getByLabel('Mobile number')
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue(`${mobile.typed.slice(0, 5)} ${mobile.typed.slice(5)}`)
+  })
+
+  test('an invalid mobile number is explained by the field', async ({ page }) => {
+    await page.goto('/sign-in')
+    await sendCode(page, { typed: '12345' })
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Enter a 10-digit mobile number, for example 98200 41873.')
+    await expect(page.getByLabel('Mobile number')).toBeFocused()
+    await expect(page.getByLabel('Mobile number')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('the resend button counts down, then sends a new code', async ({ page }) => {
+    const mobile = freshMobile()
+    await page.clock.install()
+    await page.goto('/sign-in?next=/men')
+    await sendCode(page, mobile)
+    await expect(page.getByLabel('6-digit code')).toBeFocused()
+
+    const waiting = page.getByRole('button', { name: /^Resend code in 0:(30|29)$/ })
+    await expect(waiting).toBeDisabled()
+    await page.clock.fastForward(10_000)
+    await expect(page.getByRole('button', { name: /^Resend code in 0:(20|19)$/ })).toBeDisabled()
+    await page.clock.fastForward(21_000)
+    const resend = page.getByRole('button', { name: 'Resend code', exact: true })
+    await expect(resend).toBeEnabled()
+
+    // The server's own 30 seconds have not passed in real time; age the first code instead.
+    const first = await latestCode(mobile.e164)
+    await db`update otp_challenges set created_at = created_at - interval '1 minute' where mobile = ${mobile.e164}`
+    await resend.click()
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: `We have sent a new code to ${mobile.shown}.` })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Resend code in 0:(30|29)$/ })).toBeDisabled()
+    await expect(page.getByLabel('6-digit code')).toBeFocused()
+
+    let second = first
+    await expect.poll(async () => (second = await latestCode(mobile.e164))).not.toBe(first)
+    await page.getByLabel('6-digit code').fill(second)
+    await page.getByRole('button', { name: 'Verify and sign in' }).click()
+    await expect(page).toHaveURL(/\/men$/)
+  })
+
+  test('email and password: missing details and a wrong password are explained', async ({ page }) => {
+    await page.goto('/sign-in')
+    await page.getByRole('button', { name: 'Use email and password instead' }).click()
+    const email = page.getByLabel('Email', { exact: true })
+    await expect(email).toBeFocused()
+    await expect(email).toHaveAttribute('autocomplete', 'email')
+    await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password')
+
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByRole('main').getByRole('alert').first()).toHaveText('Please enter your email address.')
+    await expect(email).toBeFocused()
+
+    await email.fill('ananya.rao@gmail.com')
+    await page.getByLabel('Password').fill('not-her-password')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email address or password is not right.')
+    await expect(page.getByLabel('Password')).toBeFocused()
+    await expect(page.getByLabel('Password')).toHaveAttribute('aria-invalid', 'true')
+    await expectProfessionalCopy(page)
+    await axe(page, 'main')
+
+    // An unknown address gets exactly the same answer.
+    await email.fill('no-one@example.com')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('The email address or password is not right.')
+
+    await page.getByRole('button', { name: 'Use mobile number instead' }).click()
+    await expect(page.getByLabel('Mobile number')).toBeFocused()
+  })
+})
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('the page says that signing in needs JavaScript and keeps its other routes', async ({ page }) => {
+    await page.goto('/sign-in')
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in or create an account' })).toBeVisible()
+    // Text inside <noscript> is left out of Playwright's text matching, so read the page's own text.
+    await expect.poll(() => page.locator('main').evaluate((main: HTMLElement) => main.innerText)).toContain('Signing in needs JavaScript.')
+    await expect(page.getByRole('button', { name: 'Send code' })).toBeHidden()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Track an order' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Continue as a guest' })).toBeVisible()
+  })
+})
+
+test.describe('the sign-in drawer', () => {
+  test.beforeEach(({ page }) => {
+    test.skip(page.viewportSize()!.width < 1080, 'The header Account button is shown from 1080 px')
+  })
+
+  test('opens from the header Account button and closes on Esc', async ({ page }) => {
+    await page.goto('/women')
+    const account = page.getByRole('banner').getByRole('button', { name: 'Account' })
+    await expect(account).toHaveAttribute('aria-haspopup', 'dialog')
+    await account.click()
+
+    const drawer = page.getByRole('dialog', { name: 'Sign in or create an account' })
+    await expect(drawer).toBeVisible()
+    await expect(account).toHaveAttribute('aria-expanded', 'true')
+    await expect(drawer.getByLabel('Mobile number')).toBeFocused()
+    await expect(drawer.getByText('We will send a 6-digit code by SMS.')).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Send code' })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Use email and password instead' })).toBeVisible()
+    await expect(drawer.getByRole('heading', { name: 'New to Tenter?' })).toBeVisible()
+    await expect(drawer.getByRole('listitem')).toHaveText(['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'])
+    await expect(drawer.getByRole('heading', { name: 'Ordered as a guest?' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'Track an order' })).toHaveAttribute('href', '/track')
+    await expect(drawer.getByRole('button', { name: 'Continue as a guest' })).toBeVisible()
+    await expect(drawer.getByRole('link', { name: 'Terms of sale' })).toHaveAttribute('href', '/legal/terms')
+    await expect(drawer.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/legal/privacy')
+    await expectProfessionalCopy(page)
+    await axe(page, 'dialog[open]')
+
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+    await expect(account).toBeFocused()
+    await expect(account).toHaveAttribute('aria-expanded', 'false')
+
+    // Continue as a guest closes it too.
+    await account.click()
+    await expect(drawer).toBeVisible()
+    await drawer.getByRole('button', { name: 'Continue as a guest' }).click()
+    await expect(drawer).toBeHidden()
+  })
+
+  test('signs in inside the drawer, which then says so', async ({ page }) => {
+    await clearCodes(KABIR.e164)
+    await page.goto('/women')
+    await page.getByRole('banner').getByRole('button', { name: 'Account' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Sign in or create an account' })
+    await sendCode(drawer, KABIR)
+    await expect(drawer.getByText(`Sent to ${KABIR.shown}`)).toBeVisible()
+    // The notes for new customers give way to help with the code.
+    await expect(drawer.getByRole('heading', { name: 'New to Tenter?' })).toBeHidden()
+    await expect(drawer.getByRole('heading', { name: 'Not received your code?' })).toBeVisible()
+
+    await drawer.getByLabel('6-digit code').fill(await latestCode(KABIR.e164))
+    await drawer.getByRole('button', { name: 'Verify and sign in' }).click()
+
+    const done = page.getByRole('dialog', { name: 'You are signed in' })
+    await expect(done.getByRole('status')).toHaveText('Welcome back, Kabir. Your bag and wishlist are saved to your account.')
+    await expect(done.getByRole('status')).toBeFocused()
+    await expect(done.getByRole('link', { name: 'Go to your account' })).toHaveAttribute('href', '/account')
+    await expectProfessionalCopy(page)
+
+    await done.getByRole('button', { name: 'Continue shopping' }).click()
+    await expect(done).toBeHidden()
+    // The header's Account is now a link to the account, and has the focus back.
+    const account = page.getByRole('banner').getByRole('link', { name: 'Account, signed in as Kabir' })
+    await expect(account).toHaveAttribute('href', '/account')
+    await expect(account).toBeFocused()
+  })
+})

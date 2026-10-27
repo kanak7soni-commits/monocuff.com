@@ -126,6 +126,14 @@
   text-underline-offset: 4px;
 }
 
+/* Touch screens wide enough for the desktop header (a tablet held sideways): 44 px targets. */
+@media (pointer: coarse) {
+  .textLinks a,
+  .textLinks :where(button) {
+    min-height: var(--target-min);
+  }
+}
+
 @media (min-width: 1080px) {
   .bar {
     gap: 16px;
@@ -216,7 +224,7 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  column-gap: 14px;
+  column-gap: 26px;
   max-width: var(--page-max);
   min-height: var(--nav-row);
   margin: 0 auto;
@@ -239,16 +247,6 @@
 
 .navPlaceholder .sale {
   color: var(--sale);
-}
-
-.chevronSpace {
-  width: 22px;
-}
-
-@media (min-width: 1280px) {
-  .chevronSpace {
-    width: 24px;
-  }
 }
 
 @media (min-width: 1280px) {

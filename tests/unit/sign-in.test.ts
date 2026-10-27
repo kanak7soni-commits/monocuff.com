@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest'
+import { getLegalPage } from '@/content'
+import {
+  DEFAULT_RETURN_PATH,
+  displayMobile,
+  formatCountdown,
+  formatMobileInput,
+  mobileDigits,
+  safeReturnPath,
+  signInHref,
+} from '@/lib/sign-in'
+import { ACCOUNT_BENEFITS, SIGN_IN_TERMS_LINKS } from '@/ui/SignInForm/notes'
+
+describe('safeReturnPath', () => {
+  it('keeps paths on this site, with their query and fragment', () => {
+    expect(safeReturnPath('/women')).toBe('/women')
+    expect(safeReturnPath('/checkout')).toBe('/checkout')
+    expect(safeReturnPath('/women/coats-jackets?size=S&sort=new#grid')).toBe('/women/coats-jackets?size=S&sort=new#grid')
+    expect(safeReturnPath('/account/orders/TN-0396')).toBe('/account/orders/TN-0396')
+  })
+
+  it('falls back to the account when there is nothing to return to', () => {
+    expect(DEFAULT_RETURN_PATH).toBe('/account')
+    expect(safeReturnPath(undefined)).toBe('/account')
+    expect(safeReturnPath(null)).toBe('/account')
+    expect(safeReturnPath('')).toBe('/account')
+    expect(safeReturnPath(42)).toBe('/account')
+  })
+
+  it('refuses other sites, however they are written', () => {
+    for (const value of [
+      'https://evil.example',
+      'http://evil.example/women',
+      '//evil.example',
+      '//evil.example/women',
+      '/\\evil.example',
+      '/\\/evil.example',
+      '/\t/evil.example',
+      '/\n/evil.example',
+      'javascript:alert(1)',
+      'women',
+      ' /women',
+      '\\\\evil.example',
+    ]) {
+      expect(safeReturnPath(value), value).toBe('/account')
+    }
+  })
+
+  it('never returns to the sign-in page itself', () => {
+    expect(safeReturnPath('/sign-in')).toBe('/account')
+    expect(safeReturnPath('/sign-in?next=/women')).toBe('/account')
+    expect(safeReturnPath('/sign-inside')).toBe('/sign-inside')
+  })
+
+  it('takes the first of repeated values and honours a custom fallback', () => {
+    expect(safeReturnPath(['/men', '/women'])).toBe('/men')
+    expect(safeReturnPath('//evil.example', '/')).toBe('/')
+  })
+
+  it('normalises dot segments without leaving the site', () => {
+    expect(safeReturnPath('/women/../men')).toBe('/men')
+    expect(safeReturnPath('/../../etc')).toBe('/etc')
+  })
+})
+
+describe('signInHref', () => {
+  it('carries a safe return path', () => {
+    expect(signInHref('/checkout')).toBe('/sign-in?next=%2Fcheckout')
+    expect(signInHref('/women?sort=new')).toBe('/sign-in?next=%2Fwomen%3Fsort%3Dnew')
+  })
+
+  it('leaves out the default and anything unsafe', () => {
+    expect(signInHref()).toBe('/sign-in')
+    expect(signInHref('/account')).toBe('/sign-in')
+    expect(signInHref('//evil.example')).toBe('/sign-in')
+  })
+})
+
+describe('mobile numbers', () => {
+  it('reads ten-digit Indian mobile numbers however they are typed', () => {
+    expect(mobileDigits('9820041873')).toBe('9820041873')
+    expect(mobileDigits('98200 41873')).toBe('9820041873')
+    expect(mobileDigits('+91 98200-41873')).toBe('9820041873')
+    expect(mobileDigits('919820041873')).toBe('9820041873')
+    expect(mobileDigits('09820041873')).toBe('9820041873')
+  })
+
+  it('refuses numbers that are not mobile numbers', () => {
+    expect(mobileDigits('')).toBeNull()
+    expect(mobileDigits('982004187')).toBeNull()
+    expect(mobileDigits('5820041873')).toBeNull()
+    expect(mobileDigits('022 6900 0418')).toBeNull()
+  })
+
+  it('formats a number for the field and for "Sent to"', () => {
+    expect(formatMobileInput('+919820041873')).toBe('98200 41873')
+    expect(formatMobileInput('98200')).toBe('98200')
+    expect(displayMobile('9820041873')).toBe('+91 98200 41873')
+    expect(displayMobile('123')).toBeNull()
+  })
+})
+
+describe('formatCountdown', () => {
+  it('shows minutes and two-digit seconds', () => {
+    expect(formatCountdown(30)).toBe('0:30')
+    expect(formatCountdown(24)).toBe('0:24')
+    expect(formatCountdown(9)).toBe('0:09')
+    expect(formatCountdown(65)).toBe('1:05')
+  })
+
+  it('rounds part seconds up and never goes below zero', () => {
+    expect(formatCountdown(23.2)).toBe('0:24')
+    expect(formatCountdown(0)).toBe('0:00')
+    expect(formatCountdown(-3)).toBe('0:00')
+  })
+})
+
+describe('sign-in notes', () => {
+  it('links the terms line to legal pages that exist, by their own titles', () => {
+    for (const link of Object.values(SIGN_IN_TERMS_LINKS)) {
+      const slug = link.href.replace(/^\/legal\//, '')
+      const page = getLegalPage(slug)
+      expect(page, link.href).toBeDefined()
+      expect(page?.href).toBe(link.href)
+      expect(page?.title).toBe(link.label)
+    }
+  })
+
+  it('lists the three benefits from the SignIn board', () => {
+    expect(ACCOUNT_BENEFITS).toEqual(['Track orders and returns', 'Keep your wishlist on every device', 'Check out faster'])
+  })
+})

@@ -1,0 +1,99 @@
+/*
+ * The SignIn drawer's content on a page. Phones and tablets: one column, as in the drawer.
+ * From 1080 px: the form on the left, who an account is for on the right.
+ */
+.page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--s-6) var(--gutter) var(--s-8);
+}
+
+.title {
+  font-size: var(--fs-h2);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-heading);
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+  margin-top: var(--s-6);
+}
+
+.main {
+  min-width: 0;
+}
+
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+/* "Continue as a guest" and the terms, under a hairline as in the drawer's footer. */
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.guest {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin: -6px 0;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.noscript {
+  padding: var(--s-4);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-top: var(--s-8);
+    padding-bottom: var(--s-9);
+  }
+}
+
+@media (min-width: 1080px) {
+  .page {
+    max-width: calc(1000px + 2 * var(--gutter));
+    padding-bottom: var(--s-10);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    grid-template-areas:
+      'main aside'
+      'foot aside';
+    align-items: start;
+    column-gap: var(--s-9);
+    row-gap: var(--s-7);
+    margin-top: var(--s-7);
+  }
+
+  .main {
+    grid-area: main;
+  }
+
+  .aside {
+    grid-area: aside;
+    padding-left: var(--s-7);
+    border-left: 1px solid var(--hairline);
+  }
+
+  .foot {
+    grid-area: foot;
+  }
+}

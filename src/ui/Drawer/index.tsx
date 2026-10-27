@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
 } from 'react'
 import { Icon } from '@/ui/Icon'
@@ -46,6 +47,11 @@ export interface DrawerProps {
   bodyClassName?: string
   /** Extra class on the sticky footer. */
   footerClassName?: string
+  /**
+   * Where focus goes on closing when the control that opened the drawer is no longer on the page
+   * (the header's Account button becomes a link once the customer signs in inside the drawer).
+   */
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 const FOCUSABLE = [
@@ -105,6 +111,7 @@ export function Drawer({
   className,
   bodyClassName,
   footerClassName,
+  returnFocusRef,
 }: DrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -121,7 +128,8 @@ export function Drawer({
     unlockScroll()
     const opener = openerRef.current
     openerRef.current = null
-    if (opener?.isConnected) opener.focus({ preventScroll: true })
+    const target = opener?.isConnected ? opener : returnFocusRef?.current
+    if (target?.isConnected) target.focus({ preventScroll: true })
   }
 
   useEffect(() => {
@@ -171,7 +179,9 @@ export function Drawer({
 
   function handleNativeClose(event: SyntheticEvent<HTMLDialogElement>) {
     // The browser closed the dialog itself (for example a second Esc): bring the owner into line.
-    if (shownRef.current) {
+    // The close event is queued, so a drawer mounted already open can see one from React's
+    // development remount after it has been shown again; a dialog that is open now is left alone.
+    if (shownRef.current && !event.currentTarget.open) {
       finishClose(event.currentTarget)
       onClose()
     }

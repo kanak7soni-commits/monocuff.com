@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useSyncExternalStore } from 'react'
+import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import type { Side } from '@/theme/store'
 
 /*
@@ -24,6 +24,12 @@ export function sideFromPath(pathname: string | null | undefined): Side | null {
 /** True on the two side home pages, /women and /men. */
 export function isSideHome(pathname: string | null | undefined): boolean {
   return pathname === '/women' || pathname === '/men'
+}
+
+/** True when the path is the navigation item's page or below it (the desktop row and the phone menu agree). */
+export function isCurrentPath(href: string, pathname: string | null | undefined): boolean {
+  if (!pathname) return false
+  return pathname === href || pathname.startsWith(`${href}/`)
 }
 
 const listeners = new Set<() => void>()
@@ -52,8 +58,35 @@ export function useRememberedSide(): Side | null {
   return useSyncExternalStore(subscribe, readRemembered, () => null)
 }
 
-export function useSide(): Side {
+/*
+ * The 404 page is one page served at every unknown address, so its HTML cannot know the address
+ * it is shown at. Inside <DeferPath> the header renders as on a neutral page first (on the server
+ * and while the page hydrates, so the two agree) and then follows the address in the browser.
+ * Without this, attributes such as aria-pressed and aria-current would keep whatever the cached
+ * HTML said, because hydration does not correct attributes.
+ */
+const DeferPathContext = createContext(false)
+
+export function DeferPath({ children }: { children: ReactNode }) {
+  return createElement(DeferPathContext.Provider, { value: true }, children)
+}
+
+const subscribeNothing = () => () => {}
+
+/** usePathname(), or null inside <DeferPath> until the page has hydrated. */
+export function useShopPathname(): string | null {
   const pathname = usePathname()
+  const defer = useContext(DeferPathContext)
+  const hydrated = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  )
+  return defer && !hydrated ? null : pathname
+}
+
+export function useSide(): Side {
+  const pathname = useShopPathname()
   const remembered = useRememberedSide()
   return sideFromPath(pathname) ?? remembered ?? 'women'
 }

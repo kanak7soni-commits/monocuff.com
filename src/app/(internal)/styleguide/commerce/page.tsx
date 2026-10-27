@@ -87,7 +87,7 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.cards}>
             {field ? (
               <Demo caption="Full card">
-                <ProductCard product={field} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+                <ProductCard product={field} priority sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
               </Demo>
             ) : null}
             {inkCard ? (
@@ -127,8 +127,8 @@ export default async function CommerceStyleguidePage() {
         >
           <Demo caption="Women, three columns">
             <ProductGrid label="Women">
-              {women.map((product, index) => (
-                <ProductCard key={product.id} product={product} priority={index < 3} />
+              {women.map((product) => (
+                <ProductCard key={product.id} product={product} />
               ))}
             </ProductGrid>
           </Demo>
@@ -174,6 +174,25 @@ export default async function CommerceStyleguidePage() {
               </Suspense>
             </div>
           </div>
+          <Demo caption="With a landscape photograph, as on the Product board: it runs across both columns, and the drawing sits beside the measurements">
+            <div className={styles.galleryOnly}>
+              <ProductGallery
+                productName={ink.name}
+                label="Photographs of The Ink Coat, worn closed"
+                images={boardGallery(ink)}
+                modelNote={modelNote(ink.details.model)}
+                flatAside={
+                  inkFlat.length ? (
+                    <MeasurementsPanel
+                      size={ink.details.model?.size ?? 'S'}
+                      measurements={inkFlat}
+                      action={<Link href="/help/size-guide">See all sizes in the size guide</Link>}
+                    />
+                  ) : null
+                }
+              />
+            </div>
+          </Demo>
           <Demo caption="Men's gallery: six photographs, no drawing">
             <div className={styles.galleryOnly}>
               <ProductGallery productName={reading.name} images={reading.images} modelNote={modelNote(reading.details.model)} />
@@ -215,9 +234,9 @@ export default async function CommerceStyleguidePage() {
         <Section
           id="wishlist"
           title="Wishlist button"
-          lede="A 44 px heart over the photograph, and the full-width button of the buy box. Both change at once, follow the server, and confirm with a toast that offers Undo."
+          lede="A 44 px heart over the photograph, the full-width button of the buy box, and the square beside Add to bag on phones. Each changes at once, follows the server, and confirms with a toast that offers Undo."
         >
-          <div className={styles.grid3}>
+          <div className={styles.grid2}>
             <Demo caption="On a card: a 44 px calico plate">
               <div className={styles.swatchGround}>
                 <WishlistButton productId={slip.id} productName={slip.name} initiallySaved={false} image={{ src: slip.images[0]?.src ?? '' }} />
@@ -231,6 +250,11 @@ export default async function CommerceStyleguidePage() {
             <Demo caption="In the buy box">
               <WishlistButton productId={moss.id} productName={moss.name} initiallySaved={false} variant="button" />
             </Demo>
+            <Demo caption="Beside Add to bag in the phone's sticky bar: a 52 px square">
+              <div className={styles.stickyBar}>
+                <WishlistButton productId={reading.id} productName={reading.name} initiallySaved={false} variant="square" />
+              </div>
+            </Demo>
           </div>
         </Section>
 
@@ -241,8 +265,13 @@ export default async function CommerceStyleguidePage() {
         >
           <div className={styles.grid2}>
             <Demo caption="Delivery check. Try 400050, then 403001, then 12345.">
-              <div className={styles.rows}>
+              <div className={styles.rows} id="pin-check">
                 <PinCheck />
+              </div>
+            </Demo>
+            <Demo caption="A PIN code from a saved address, checked as the page opens">
+              <div className={styles.rows} id="pin-known">
+                <PinCheck initialPin="110017" />
               </div>
             </Demo>
             <Demo caption="Notify me for a sold-out size, on its own">
@@ -256,12 +285,9 @@ export default async function CommerceStyleguidePage() {
           title="Size guide"
           lede="The chart for the product's sizes with UK, India and EU equivalents, body measurements and the garment laid flat, in centimetres or inches; how to measure beside the drawing on pattern paper; and where to ask."
         >
-          <div className={styles.buttons}>
-            <SizeGuideDemo product={demoProduct(ink, {})} label="Women's coat, size S marked" selected="S" />
-            <SizeGuideDemo product={demoProduct(reading, {})} label="Men's coat, by chest" />
-            <SizeGuideDemo product={demoProduct(moss, {})} label="Men's knitwear" />
-            <SizeGuideDemo product={demoProduct(gloves, {})} label="Gloves" />
-          </div>
+          <Suspense fallback={<SizeGuides ink={ink} reading={reading} moss={moss} gloves={gloves} />}>
+            <LiveSizeGuides ink={ink} reading={reading} moss={moss} gloves={gloves} />
+          </Suspense>
         </Section>
 
         <Section
@@ -409,6 +435,58 @@ async function SizeStates({ ink, reading, moss, gloves }: { ink: ProductData; re
       </Demo>
     </div>
   )
+}
+
+type GuideProducts = { ink: ProductData; reading: ProductData; moss: ProductData; gloves: ProductData }
+
+/** The size guides; with live stock the size finder passes over sold-out sizes. */
+function SizeGuides({ ink, reading, moss, gloves, stock = {} }: GuideProducts & { stock?: Record<number, Record<number, number>> }) {
+  const bySize = (product: ProductData) => {
+    const live = stock[product.id]
+    if (!live) return null
+    const colour = product.colours[0]?.id
+    return Object.fromEntries(product.variants.filter((v) => v.colourId === colour).map((v) => [v.size, live[v.id] ?? 0]))
+  }
+  return (
+    <div className={styles.buttons}>
+      <SizeGuideDemo product={demoProduct(ink, {})} label="Women's coat, size S marked" selected="S" stock={bySize(ink)} />
+      <SizeGuideDemo product={demoProduct(ink, {})} label="Women's coat, before a size is chosen" stock={bySize(ink)} />
+      <SizeGuideDemo product={demoProduct(reading, {})} label="Men's coat, by chest" stock={bySize(reading)} />
+      <SizeGuideDemo product={demoProduct(moss, {})} label="Men's knitwear" stock={bySize(moss)} />
+      <SizeGuideDemo product={demoProduct(gloves, {})} label="Gloves" stock={bySize(gloves)} />
+    </div>
+  )
+}
+
+/** Request-time: the size guides with live stock. */
+async function LiveSizeGuides(products: GuideProducts) {
+  const ids = [products.ink.id, products.reading.id, products.moss.id, products.gloves.id]
+  const stock = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await getStock(id)] as const)))
+  return <SizeGuides {...products} stock={stock} />
+}
+
+/**
+ * The Ink Coat as the Product board lays it out: front, full length, back and the fabric in
+ * cells, then the coat worn closed in landscape across both columns, then the drawing. The
+ * landscape photograph is from the Ink Coat's own set.
+ */
+function boardGallery(product: ProductData): ProductData['images'] {
+  const byRole = (role: string) => product.images.filter((image) => image.role === role)
+  return [
+    ...byRole('gallery').slice(0, 1),
+    ...byRole('main'),
+    ...byRole('gallery').slice(1),
+    ...byRole('detail'),
+    {
+      src: '/images/products/ink-coat/5-fog.jpg',
+      width: 1600,
+      height: 1067,
+      alt: 'A woman in the Ink Coat over a black roll-neck, arms wrapped around herself, among dried stems in mist',
+      caption: 'Worn closed.',
+      role: 'gallery',
+    },
+    ...byRole('flat'),
+  ]
 }
 
 function Section({ id, title, lede, children }: { id: string; title: string; lede: string; children: ReactNode }) {

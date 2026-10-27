@@ -2,15 +2,16 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Paise } from '@/lib/money'
 import type { Side } from '@/theme/store'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
-import { useSide } from '@/ui/SideSwitch/side'
+import { isCurrentPath, useShopPathname, useSide } from '@/ui/SideSwitch/side'
 import styles from './MegaMenu.module.css'
+
+export { isCurrentPath } from '@/ui/SideSwitch/side'
 
 export interface MegaMenuLink {
   label: string
@@ -47,12 +48,6 @@ const OPEN_DELAY = 180
 const SWITCH_DELAY = 60
 const CLOSE_DELAY = 260
 
-/** True when the path is the item's page or below it. */
-export function isCurrentPath(href: string, pathname: string | null): boolean {
-  if (!pathname) return false
-  return pathname === href || pathname.startsWith(`${href}/`)
-}
-
 /**
  * The desktop navigation row (from 1080 px) with the MegaMenu board's panels. Each category is a
  * link with a separate chevron button (a disclosure: aria-expanded, aria-controls). A panel opens
@@ -63,7 +58,7 @@ export function isCurrentPath(href: string, pathname: string | null): boolean {
  */
 export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
   const side = useSide()
-  const pathname = usePathname()
+  const pathname = useShopPathname()
   const [openId, setOpenId] = useState<string | null>(null)
   const openRef = useRef<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
@@ -172,7 +167,7 @@ export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
                     setOpen(open ? null : id)
                   }}
                 >
-                  <Icon name="chevron-down" size={12} strokeWidth={1.4} className={styles.chevronIcon} />
+                  <Icon name="chevron-down" size={11} strokeWidth={1.4} className={styles.chevronIcon} />
                 </button>
               </span>
               <div id={id} className={styles.panel} hidden={!open}>

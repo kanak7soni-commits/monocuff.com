@@ -1,11 +1,62 @@
 'use client'
 
 import Link from 'next/link'
+import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { SignInDrawer } from '@/ui/SignInDrawer'
+import styles from './AccountButton.module.css'
+
+export interface AccountButtonProps {
+  signedIn: boolean
+  /** The signed-in customer's first name, for screen readers ("Account, signed in as Ananya") and the drawer's welcome. */
+  firstName?: string | null
+}
 
 /**
- * Header account control. Signed out it opens the sign-in drawer; signed in it links to the
- * account. Provisional version: the sign-in wave replaces the body, keeping these props.
+ * The header's "Account". Signed out it is a button that opens the sign-in drawer; signed in it
+ * links to the account. Both look exactly like the placeholder link the header shows while the
+ * signed-in state streams in, so nothing moves. When the customer signs in inside the drawer, the
+ * drawer stays open to say so while the button turns into the link beneath it.
  */
-export function AccountButton({ signedIn }: { signedIn: boolean; firstName?: string | null }) {
-  return <Link href={signedIn ? '/account' : '/sign-in'}>Account</Link>
+export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
+  const [open, setOpen] = useState(false)
+  // The drawer is mounted on first use and then kept, so its steps survive closing and reopening.
+  const [used, setUsed] = useState(false)
+  const linkRef = useRef<HTMLAnchorElement>(null)
+
+  return (
+    <>
+      {signedIn ? (
+        <Link
+          ref={linkRef}
+          href="/account"
+          className={styles.account}
+          aria-label={firstName ? `Account, signed in as ${firstName}` : undefined}
+        >
+          Account
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className={styles.account}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => {
+            setUsed(true)
+            setOpen(true)
+          }}
+        >
+          Account
+        </button>
+      )}
+      {/* Rendered at the end of the page, not inside the header, so the header's own link and
+          button styles do not reach the drawer's contents. Mounted only after a press, in the browser. */}
+      {used
+        ? createPortal(
+            <SignInDrawer open={open} onClose={() => setOpen(false)} firstName={firstName} returnFocusRef={linkRef} />,
+            document.body,
+          )
+        : null}
+    </>
+  )
 }

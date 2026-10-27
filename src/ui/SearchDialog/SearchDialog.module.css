@@ -122,6 +122,13 @@
   animation: drop-in var(--dur-base) var(--ease) both;
 }
 
+/* Phones: the whole screen, so the page never shows between the results and the keyboard. */
+@media (max-width: 767.98px) {
+  .panel {
+    bottom: 0;
+  }
+}
+
 .bar {
   flex: none;
   display: grid;
@@ -418,7 +425,15 @@
 }
 
 @media (pointer: coarse) {
-  .pill {
+  .pill,
+  .clear {
+    min-height: var(--target-min);
+  }
+
+  .seeAll,
+  .advisorLink {
+    display: inline-flex;
+    align-items: center;
     min-height: var(--target-min);
   }
 }
@@ -517,8 +532,18 @@
   min-width: 0;
 }
 
+.cardMedia {
+  position: relative;
+}
+
 .cardImageLink {
   display: block;
+}
+
+.cardHeart.cardHeart {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 
 .cardImage {

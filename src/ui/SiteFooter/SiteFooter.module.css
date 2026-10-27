@@ -180,6 +180,20 @@
   text-decoration-thickness: 1px;
 }
 
+/* Touch: each link a 44 px target, the rows closing up so the columns keep their length. */
+@media (pointer: coarse) {
+  .column ul,
+  .accordionLinks {
+    gap: 0;
+  }
+
+  .footer .columnLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}
+
 .quick {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -439,5 +453,19 @@
   .grievance {
     display: inline;
     margin: 0;
+  }
+}
+
+/* Tablets and small laptops: the sign-up across the top, then the three link columns side by side. */
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  .top {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 48px 32px;
+  }
+
+  .newsletter {
+    grid-column: 1 / -1;
+    max-width: 560px;
   }
 }

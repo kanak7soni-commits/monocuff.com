@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { cache, Suspense } from 'react'
 import { getBagCount } from '@/server/cart'
 import { getCategories, getFabrics, listProducts, type ProductCardData } from '@/server/catalog'
 import { getSignedInUser } from '@/server/session'
@@ -13,6 +13,7 @@ import { MobileMenu, type MobileMenuEntry } from '@/ui/MobileMenu'
 import { SearchButton, SearchDialog, type SearchCategory } from '@/ui/SearchDialog'
 import { Selvedge } from '@/ui/Selvedge'
 import { HomeSideSwitch, SideHomeLink, SideSwitch } from '@/ui/SideSwitch'
+import { WishlistSync } from '@/ui/WishlistButton'
 import styles from './SiteHeader.module.css'
 
 const SIDES: Side[] = ['women', 'men']
@@ -204,8 +205,12 @@ export async function SiteHeader() {
 
 /* ───────────── Request-time pieces (each inside its own Suspense boundary) ───────────── */
 
+/* The header and the phone menu both show the bag count and the wishlist: one query each per request. */
+const bagCount = cache(() => getBagCount())
+const wishlist = cache(() => getWishlist())
+
 async function BagCount({ mode }: { mode?: 'auto' | 'link' }) {
-  const count = await getBagCount()
+  const count = await bagCount()
   return <BagButton count={count} mode={mode} />
 }
 
@@ -214,14 +219,20 @@ async function Account() {
   return <AccountButton signedIn={Boolean(user)} firstName={firstNameOf(user?.name)} />
 }
 
+/** The Wishlist link, and the viewer's saved products for every heart on the page (search results, cards). */
 async function WishlistCount() {
-  const items = await getWishlist()
-  return <WishlistLink count={items.length} />
+  const items = await wishlist()
+  return (
+    <>
+      <WishlistLink count={items.length} />
+      <WishlistSync productIds={items.map((item) => item.productId)} />
+    </>
+  )
 }
 
 async function MenuAccount() {
-  const [user, wishlist] = await Promise.all([getSignedInUser(), getWishlist()])
-  return <MenuAccountLinks signedIn={Boolean(user)} wishlistCount={wishlist.length} />
+  const [user, saved] = await Promise.all([getSignedInUser(), wishlist()])
+  return <MenuAccountLinks signedIn={Boolean(user)} wishlistCount={saved.length} />
 }
 
 function firstNameOf(name: string | null | undefined): string | null {
@@ -241,7 +252,8 @@ function MenuAccountLinks({ signedIn, wishlistCount }: { signedIn: boolean; wish
     <div className={styles.menuAccount}>
       {signedIn ? <Link href="/account">Account</Link> : <Link href="/sign-in">Sign in</Link>}
       <Link href="/wishlist">{wishlistCount ? `Wishlist (${wishlistCount})` : 'Wishlist'}</Link>
-      <Link href="/track">Track an order</Link>
+      {/* Orders are tracked from the account, as in the footer's Client services column (store.ts). */}
+      <Link href="/account">Track an order</Link>
     </div>
   )
 }
@@ -276,7 +288,6 @@ function NavPlaceholder({ items }: { items: MegaMenuItem[] }) {
             <Link href={item.href} className={item.sale ? styles.sale : undefined}>
               {item.label}
             </Link>
-            {item.panel ? <span className={styles.chevronSpace} aria-hidden="true" /> : null}
           </li>
         ))}
       </ul>

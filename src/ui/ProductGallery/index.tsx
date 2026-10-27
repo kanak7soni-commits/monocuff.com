@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { arrangeGallery, frameKind } from './layout'
 import { Lightbox } from './Lightbox'
 import styles from './ProductGallery.module.css'
 
@@ -20,8 +21,10 @@ export interface GalleryImage {
 }
 
 export interface ProductGalleryProps {
-  /** "The Ink Coat": names the gallery and the enlarged view. */
+  /** "The Ink Coat": names the gallery and the enlarged view ("Photographs of The Ink Coat"). */
   productName: string
+  /** A different name for the gallery and the enlarged view, where a page shows two for one product. */
+  label?: string
   /** In order; the first is the main photograph. */
   images: GalleryImage[]
   /** Added to the main photograph's caption: "The model is 5 ft 10 in (177 cm) and wears size S." */
@@ -34,6 +37,8 @@ export interface ProductGalleryProps {
 }
 
 const DEFAULT_SIZES = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw, (min-width: 768px) 46vw, calc(100vw - 68px)'
+/** A landscape photograph across both columns. */
+const WIDE_SIZES = '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 92vw, calc(100vw - 68px)'
 
 function isSvg(src: string) {
   return src.toLowerCase().endsWith('.svg')
@@ -62,24 +67,33 @@ function prefersReducedMotion() {
  * pattern paper beside the measurements. Pressing any photograph opens it enlarged in a dialog
  * (Esc closes, arrow keys move).
  */
-export function ProductGallery({ productName, images, modelNote, flatAside, sizes = DEFAULT_SIZES, className }: ProductGalleryProps) {
+export function ProductGallery({
+  productName,
+  label,
+  images: given,
+  modelNote,
+  flatAside,
+  sizes = DEFAULT_SIZES,
+  className,
+}: ProductGalleryProps) {
+  const name = label ?? `Photographs of ${productName}`
   const trackRef = useRef<HTMLDivElement>(null)
+  const thumbsRef = useRef<HTMLDivElement>(null)
   const frameRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [current, setCurrent] = useState(0)
   const [spoken, setSpoken] = useState('')
   const [zoom, setZoom] = useState<number | null>(null)
   const frame = useRef(0)
 
+  // Landscape photographs run across both columns from 768 px; the drawing comes last, beside
+  // the measurements when the photographs fill their rows (see ./layout).
+  const { images, flatLayout } = arrangeGallery(given, Boolean(flatAside))
   const total = images.length
   const mainIndex = Math.max(
     0,
     images.findIndex((image) => image.role === 'main'),
   )
-  const photoCount = images.filter((image) => image.role !== 'flat').length
-  const flatIndex = images.findIndex((image) => image.role === 'flat')
-  // The drawing shares a row with the aside when the photographs fill their rows; otherwise it
-  // takes the free cell and the aside runs beneath.
-  const flatLayout = flatIndex < 0 ? null : !flatAside ? 'cell' : photoCount % 2 === 0 ? 'beside' : 'below'
+  const wideSizes = sizes === DEFAULT_SIZES ? WIDE_SIZES : sizes
 
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
@@ -97,8 +111,21 @@ export function ProductGallery({ productName, images, modelNote, flatAside, size
       if (index !== current) {
         setCurrent(index)
         setSpoken(`Photograph ${index + 1} of ${total}`)
+        keepThumbInView(index)
       }
     })
+  }
+
+  /** With more thumbnails than fit beside the photograph, scroll the column to the one shown. */
+  function keepThumbInView(index: number) {
+    const column = thumbsRef.current
+    const thumb = column?.children[index]
+    if (!column || !(thumb instanceof HTMLElement) || column.scrollHeight <= column.clientHeight) return
+    const top = thumb.offsetTop - column.offsetTop
+    if (top < column.scrollTop) column.scrollTo({ top })
+    else if (top + thumb.offsetHeight > column.scrollTop + column.clientHeight) {
+      column.scrollTo({ top: top + thumb.offsetHeight - column.clientHeight })
+    }
   }
 
   function goTo(index: number) {
@@ -121,11 +148,12 @@ export function ProductGallery({ productName, images, modelNote, flatAside, size
   if (total === 0) return null
 
   return (
-    <section aria-label={`Photographs of ${productName}`} className={className ? `${styles.gallery} ${className}` : styles.gallery}>
+    <section aria-label={name} className={className ? `${styles.gallery} ${className}` : styles.gallery}>
       <div className={styles.stage}>
         <div ref={trackRef} className={styles.track} onScroll={onScroll}>
           {images.map((image, index) => {
-            const flat = image.role === 'flat'
+            const kind = frameKind(image)
+            const flat = kind === 'flat'
             const caption = captionFor(image, index)
             const picture = (
               <Image
@@ -133,7 +161,7 @@ export function ProductGallery({ productName, images, modelNote, flatAside, size
                 width={image.width}
                 height={image.height}
                 alt={image.alt}
-                sizes={sizes}
+                sizes={kind === 'wide' ? wideSizes : sizes}
                 className={flat ? styles.drawing : styles.photo}
                 unoptimized={isSvg(image.src)}
                 {...(index === 0 ? { preload: true } : { loading: 'lazy' as const })}
@@ -144,6 +172,7 @@ export function ProductGallery({ productName, images, modelNote, flatAside, size
                 key={image.src}
                 className={[
                   styles.figure,
+                  kind === 'wide' ? styles.wide : null,
                   flat ? styles.flatFigure : null,
                   flat && flatLayout === 'beside' ? styles.beside : null,
                 ]
@@ -184,7 +213,7 @@ export function ProductGallery({ productName, images, modelNote, flatAside, size
             <p className={styles.count} aria-hidden="true">
               <span className="num">{current + 1}</span> of <span className="num">{total}</span>
             </p>
-            <div role="group" aria-label="Photographs" className={styles.thumbs}>
+            <div ref={thumbsRef} role="group" aria-label="Photographs" className={styles.thumbs} data-fill={total >= 5 || undefined}>
               {images.map((image, index) => (
                 <button
                   key={image.src}
@@ -216,7 +245,7 @@ export function ProductGallery({ productName, images, modelNote, flatAside, size
       </p>
 
       <Lightbox
-        productName={productName}
+        label={name}
         images={images.map((image, index) => ({ ...image, caption: captionFor(image, index) }))}
         index={zoom}
         onIndexChange={setZoom}

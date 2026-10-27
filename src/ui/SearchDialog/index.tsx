@@ -12,6 +12,7 @@ import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
+import { WishlistButton } from '@/ui/WishlistButton'
 import { closeSearch, openSearch, takeOpener, useSearchOpen } from './store'
 import styles from './SearchDialog.module.css'
 
@@ -306,7 +307,7 @@ export function SearchButton({ className }: { className?: string }) {
       className={className ? `${styles.trigger} ${className}` : styles.trigger}
       onSubmit={(event) => {
         event.preventDefault()
-        openSearch()
+        openSearch(event.currentTarget.querySelector('button'))
       }}
     >
       <button type="submit" className={styles.triggerButton} aria-haspopup="dialog">
@@ -536,16 +537,26 @@ function CategoryList({ items }: { items: SearchCategory[] }) {
 function ResultCard({ product, words }: { product: ProductCardData; words: string[] }) {
   return (
     <article className={styles.card}>
-      <Link href={product.href} tabIndex={-1} aria-hidden="true" className={styles.cardImageLink}>
-        <Image
-          src={product.image.src}
-          alt={product.image.alt}
-          width={product.image.width}
-          height={product.image.height}
-          sizes="(min-width: 1080px) 22vw, 30vw"
-          className={styles.cardImage}
+      <div className={styles.cardMedia}>
+        <Link href={product.href} tabIndex={-1} aria-hidden="true" className={styles.cardImageLink}>
+          <Image
+            src={product.image.src}
+            alt={product.image.alt}
+            width={product.image.width}
+            height={product.image.height}
+            sizes="(min-width: 1080px) 22vw, 30vw"
+            className={styles.cardImage}
+          />
+        </Link>
+        {/* Inside the modal dialog a toast cannot be reached, so the heart confirms by voice. */}
+        <WishlistButton
+          productId={product.id}
+          productName={product.name}
+          initiallySaved={false}
+          toastOnChange={false}
+          className={styles.cardHeart}
         />
-      </Link>
+      </div>
       <div className={styles.cardName}>
         <Link href={product.href} className={styles.cardLink}>
           {product.name}

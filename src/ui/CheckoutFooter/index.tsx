@@ -26,7 +26,6 @@ export async function CheckoutFooter() {
           <Link href="/legal/terms">Terms of sale</Link>
           <Link href="/legal/privacy">Privacy policy</Link>
           <Link href="/help/returns">Returns &amp; exchanges</Link>
-          <Link href="/legal/grievance">Grievance redressal</Link>
           <a href={clientServices.whatsappHref}>Chat on WhatsApp</a>
           <span>
             {clientServices.phone}, {clientServices.hours}

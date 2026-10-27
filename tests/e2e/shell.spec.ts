@@ -98,6 +98,22 @@ test.describe('header', () => {
     await expect(panel).toBeHidden()
   })
 
+  test('opens a panel when the pointer rests on a category, and closes it when the pointer leaves', async ({ page }) => {
+    test.skip(isPhone(page), 'The navigation row is shown from 1080 px')
+    await page.goto('/women', { waitUntil: 'networkidle' })
+    const nav = page.getByRole('navigation', { name: 'Women’s shop' })
+    const chevron = nav.getByRole('button', { name: 'Knitwear menu' })
+    await expect(chevron).toHaveAttribute('aria-expanded', 'false')
+    await nav.getByRole('link', { name: 'Knitwear', exact: true }).hover()
+    await expect(chevron).toHaveAttribute('aria-expanded', 'true')
+    const panel = page.locator(`#${await chevron.getAttribute('aria-controls')}`)
+    await panel.getByRole('link', { name: 'Book a fitting' }).hover()
+    await expect(chevron).toHaveAttribute('aria-expanded', 'true')
+    await page.mouse.move(700, 880)
+    await expect(chevron).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toBeHidden()
+  })
+
   test('the header has no accessibility violations', async ({ page }) => {
     await page.goto('/women')
     await axe(page)
@@ -210,7 +226,15 @@ test.describe('bag', () => {
 
   test('the full-page bag lists the items with the order summary', async ({ page }) => {
     await sessionWithBag(page)
-    await page.goto('/bag', { waitUntil: 'networkidle' })
+    if (isPhone(page)) {
+      // On phones Bag (n) in the header opens this page rather than the drawer.
+      await page.goto('/women', { waitUntil: 'networkidle' })
+      await page.getByRole('banner').getByRole('link', { name: 'Bag, 2 items' }).click()
+      await expect(page).toHaveURL(/\/bag$/)
+      await expect(page.getByRole('dialog', { name: 'Your bag' })).toBeHidden()
+    } else {
+      await page.goto('/bag', { waitUntil: 'networkidle' })
+    }
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (2)' })).toBeVisible()
     const items = page.getByRole('list', { name: 'Items in your bag' })
     await expect(items.getByRole('listitem')).toHaveCount(2)
@@ -222,6 +246,25 @@ test.describe('bag', () => {
     await expect(items.getByRole('listitem')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (1)' })).toBeVisible()
     await expectProfessionalCopy(page)
+  })
+})
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('the Women / Men switch, the search control and Bag (n) still lead somewhere', async ({ page }) => {
+    await page.goto('/women')
+    const header = page.getByRole('banner')
+    await header.getByRole('button', { name: 'Men', exact: true }).click()
+    await expect(page).toHaveURL(/\/men\??$/)
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Men', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    await page.getByRole('banner').getByRole('button', { name: 'Search' }).click()
+    await expect(page).toHaveURL(/\/search\??$/)
+
+    await page.goto('/women')
+    await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).click()
+    await expect(page).toHaveURL(/\/bag$/)
   })
 })
 
@@ -246,8 +289,9 @@ test.describe('footer', () => {
 
 test.describe('page not found', () => {
   test('shows the shop header and footer once around the 404 body', async ({ page }) => {
-    const response = await page.goto('/the-old-autumn-lookbook')
-    expect(response?.status()).toBe(404)
+    // An address that matches no route at all: a real 404 status.
+    const deep = await page.goto('/women/coats-jackets/old/lookbook')
+    expect(deep?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
     await expect(page.getByRole('banner')).toHaveCount(1)
     await expect(page.getByRole('contentinfo')).toHaveCount(1)
@@ -255,9 +299,22 @@ test.describe('page not found', () => {
     await expect(page.getByRole('link', { name: 'Skip to content' })).toBeAttached()
     await expectProfessionalCopy(page)
 
-    const deep = await page.goto('/women/coats-jackets/old/lookbook')
-    expect(deep?.status()).toBe(404)
-    await expect(page.getByRole('banner')).toHaveCount(1)
+    // One page serves every unknown address; once hydrated, its header follows the address shown.
+    if (!isPhone(page)) {
+      await page.goto('/men/old-lookbook')
+      const shopFor = page.getByRole('group', { name: 'Shop for' })
+      await expect(shopFor.getByRole('button', { name: 'Men', exact: true })).toHaveAttribute('aria-pressed', 'true')
+      await expect(shopFor.getByRole('button', { name: 'Women', exact: true })).toHaveAttribute('aria-pressed', 'false')
+      await expect(page.getByRole('navigation', { name: 'Men’s shop' })).toBeVisible()
+    }
+
+    // An unknown side (/kids) reaches the side home, which answers with the same page. With partial
+    // prefetching the very first visit to an unlisted address streams from the shell, so its status
+    // can be 200; Next.js marks that response noindex, and later visits get the stored 404.
+    await page.goto('/the-old-autumn-lookbook')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
+    await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
+    await expect(page.getByRole('banner')).toHaveCount(1)
+    await expect(page.getByRole('main')).toHaveCount(1)
   })
 })

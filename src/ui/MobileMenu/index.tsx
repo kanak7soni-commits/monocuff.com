@@ -1,13 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { store, type Side } from '@/theme/store'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SideSwitch } from '@/ui/SideSwitch'
-import { useSide } from '@/ui/SideSwitch/side'
+import { isCurrentPath, useShopPathname, useSide } from '@/ui/SideSwitch/side'
 import styles from './MobileMenu.module.css'
 
 export interface MobileMenuEntry {
@@ -40,7 +40,7 @@ export interface MobileMenuProps {
  */
 export function MobileMenu({ sections, links, bag, account, className }: MobileMenuProps) {
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = useShopPathname()
   const current = useSide()
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState<Side | null>(null)
@@ -130,7 +130,7 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
                 <Link
                   href={entry.href}
                   className={entry.sale ? `${styles.section} ${styles.sale}` : styles.section}
-                  aria-current={pathname === entry.href ? 'page' : undefined}
+                  aria-current={isCurrentPath(entry.href, pathname) ? 'page' : undefined}
                 >
                   <span>{entry.label}</span>
                   {entry.count ? (
