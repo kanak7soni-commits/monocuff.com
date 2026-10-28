@@ -154,7 +154,7 @@ export function AddressBook({
                       {a.city}, {a.stateName} <span className="num">{a.pin}</span>
                     </p>
                     <p className={styles.muted}>
-                      {a.landmark ? `Landmark: ${a.landmark}. ` : ''}Mobile <span className="num">+91 {typed(a.mobile)}</span>
+                      {a.landmark ? `Landmark: ${a.landmark}. ` : ''}Mobile <span className={`num ${styles.phone}`}>+91 {typed(a.mobile)}</span>
                     </p>
                   </div>
                   {confirming === a.id ? (

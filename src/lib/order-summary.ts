@@ -97,6 +97,9 @@ export function itemNames(names: readonly string[]): string {
   return `${lowered.slice(0, -1).join(', ')} and ${lowered.at(-1)}`
 }
 
+/** The reason stored on a payment attempt closed because the shopper checked out the same bag again. */
+export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'
+
 export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'emi' | 'cod'
 
 /** "UPI", "card", "net banking", "EMI", "cash on delivery": for "Paid ₹88,300 by UPI". */

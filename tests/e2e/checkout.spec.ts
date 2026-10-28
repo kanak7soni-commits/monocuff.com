@@ -129,6 +129,8 @@ test.describe('checkout', () => {
     await expect(page.getByRole('radio', { name: 'UPI' })).toBeChecked()
     await expect(placeButton(page)).toHaveText('Place order and pay ₹19,800')
     if ((page.viewportSize()?.width ?? 1440) < 1080) {
+      // The button waits at the foot of the screen from the first field (MCheckout board).
+      await expect(placeButton(page)).toBeInViewport()
       const toggle = page.getByRole('button', { name: /Show order summary/ })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await toggle.click()
@@ -420,6 +422,61 @@ test.describe('checkout', () => {
     expect(page.url()).not.toContain(paymentId)
     await testPanel(page).getByRole('button', { name: 'Approve payment' }).click()
     await expectConfirmation(page, 'Meera')
+  })
+
+  test('going back from a UPI request to pay by card replaces the earlier order', async ({ page }) => {
+    const before = await stockOf('the-driving-gloves', '8.5')
+    const drawer = await addToBag(page, 'the-driving-gloves', '8.5')
+    await goToCheckout(page, drawer)
+    await fillContactAndAddress(page)
+    await main(page).getByLabel('UPI ID').fill('meera@okhdfcbank')
+    await placeButton(page).click()
+    await page.waitForURL(/\/checkout\/pay\//)
+    await expect(page.getByRole('heading', { name: 'Approve the payment in your UPI app' })).toBeVisible()
+    const upiPage = page.url()
+
+    // The shopper goes back and pays by card instead: the items are held once, not twice.
+    await page.goBack()
+    await page.waitForURL(/\/checkout$/)
+    await page.getByRole('radio', { name: 'Credit or debit card' }).check()
+    await placeButton(page).click()
+    await page.waitForURL(/\/pay\/test\//)
+    expect(await stockOf('the-driving-gloves', '8.5')).toBe(before - 1)
+
+    // The UPI request left open is withdrawn, so approving it later cannot charge twice.
+    await page.goto(upiPage)
+    await expect(page.getByRole('heading', { name: 'You placed this order again' })).toBeVisible()
+    await expect(testPanel(page)).toHaveCount(0)
+    await check(page)
+  })
+
+  test('a guest who creates an account from the confirmation keeps the order', async ({ page }) => {
+    const shopper = { ...GUEST, mobile: '91234 56789' }
+    const e164 = '+919123456789'
+    await db`delete from otp_challenges where mobile = ${e164}`
+    await db`delete from outbox where recipient = ${e164} and template = 'sign-in-code'`
+    const drawer = await addToBag(page, 'the-driving-gloves', '7')
+    await goToCheckout(page, drawer)
+    await fillContactAndAddress(page, shopper)
+    await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+    await placeButton(page).click()
+    const number = await expectConfirmation(page, 'Meera')
+    await expect(main(page).getByText(/Create an account with \+91 91234 56789 to keep this order in your account/)).toBeVisible()
+
+    await page.getByRole('link', { name: 'Create an account' }).click()
+    await page.waitForURL(/\/sign-in/)
+    const form = main(page)
+    await form.getByLabel('Mobile number').fill(shopper.mobile)
+    await form.getByRole('button', { name: 'Send code' }).click()
+    await form.getByLabel('6-digit code').fill(await latestCode(e164))
+    await form.getByRole('button', { name: 'Verify and sign in' }).click()
+    await page.waitForURL(/\/account/)
+
+    // Signed in, the confirmation is still there, now with tracking in the account.
+    await page.goto(`/order/${number}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Thank you, Meera' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Track your order' })).toHaveAttribute('href', `/account/orders/${number}`)
+    await expect(page.getByRole('link', { name: 'Create an account' })).toHaveCount(0)
   })
 
   test('payment, gateway and order pages for unknown payments and orders are the 404 page', async ({ page }) => {

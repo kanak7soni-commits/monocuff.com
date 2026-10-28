@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { Suspense } from 'react'
+import { cache, Suspense } from 'react'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
@@ -64,8 +64,8 @@ export default function OrderPage({ params }: { params: Params }) {
   )
 }
 
-async function loadOrder(params: Params) {
-  const { number } = await params
+/** The heading and the content both read the order; once per request. */
+const orderFor = cache(async (number: string) => {
   await requireAccount(`/account/orders/${number}`)
   if (!ORDER_NUMBER.test(number)) notFound()
   const order = await getOrderForViewer(number)
@@ -73,6 +73,11 @@ async function loadOrder(params: Params) {
   // An order still waiting for payment is finished on its confirmation page, which sends it on to pay.
   if (order.status === 'pending_payment') redirect(`/order/${number}`)
   return order
+})
+
+async function loadOrder(params: Params) {
+  const { number } = await params
+  return orderFor(number)
 }
 
 async function OrderHeading({ params }: { params: Params }) {
@@ -193,13 +198,21 @@ async function OrderContent({ params }: { params: Params }) {
               <dt className={styles.factLabel}>Payment</dt>
               <dd className={styles.factValue}>
                 {order.paymentMethod === 'cod' ? (
-                  <>
-                    {order.status === 'delivered' ? 'Paid' : 'To pay'} <Price amount={order.total} className={styles.inline} /> in cash on delivery
-                  </>
-                ) : (
+                  order.status === 'cancelled' ? (
+                    'Cash on delivery. Nothing was paid.'
+                  ) : (
+                    <>
+                      {order.status === 'delivered' ? 'Paid' : 'To pay'} <Price amount={order.total} className={styles.inline} /> in cash on
+                      delivery
+                    </>
+                  )
+                ) : paid ? (
                   <>
                     Paid <Price amount={order.total} className={styles.inline} /> by {paymentMethodName(order.paymentMethod)}
                   </>
+                ) : (
+                  // An order cancelled because the time to pay ran out: nothing was taken.
+                  'Not paid. No money was taken.'
                 )}
                 {paid && paid.method !== 'cod' ? <span className={styles.factNote}>{paymentMethodDetail(paid)}</span> : null}
               </dd>
@@ -255,7 +268,7 @@ function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
             <p>This order was cancelled. If you have a question about it, please chat with a client advisor.</p>
           ) : view.carrier && view.awb ? (
             <p>
-              {view.status === 'delivered' ? 'Delivered' : view.status === 'out_for_delivery' ? 'Out for delivery' : 'Shipped'} by{' '}
+              {view.status === 'delivered' ? 'Delivered by' : view.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
               {view.carrier}, AWB <span className="num">{view.awb}</span>
             </p>
           ) : view.status === 'delivered' ? null : (
@@ -329,7 +342,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
     )
   }
   if (view.returnsOpen) {
-    return <p className={styles.body}>Every item in this order is already being returned.</p>
+    return <p className={styles.body}>Every item in this order has been returned or is on its way back to us.</p>
   }
   return (
     <div className={styles.returnOpen}>

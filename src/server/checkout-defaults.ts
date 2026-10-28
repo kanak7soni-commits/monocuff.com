@@ -9,9 +9,10 @@ import { addresses, orders, products, users } from './db/schema'
 import { getViewer } from './session'
 
 /**
- * What the checkout form starts with: a signed-in customer's saved details and default address,
- * or, for a guest, the details from the last order placed in this browser (a payment that did not
- * go through, say). Request-time: render inside Suspense.
+ * What the checkout form starts with: a signed-in customer's saved details and default address
+ * (or, without one, the address of their last order), or, for a guest, the details from the last
+ * order placed in this browser (a payment that did not go through, say). Request-time: render
+ * inside Suspense.
  */
 
 export interface CheckoutAddress {
@@ -74,25 +75,33 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
       .where(eq(addresses.userId, user.id))
       .orderBy(desc(addresses.isDefault), desc(addresses.createdAt))
       .limit(1)
-    // An account made with a mobile number alone has no email yet; the last order may hold one.
-    const [lastOrder] = user.email
-      ? []
-      : await db.select({ email: orders.email }).from(orders).where(eq(orders.userId, user.id)).orderBy(desc(orders.createdAt)).limit(1)
+    // An account made with a mobile number alone has no email or address yet; the last order
+    // (one placed as a guest before the account was made, say) may hold them.
+    const [lastOrder] =
+      user.email && saved
+        ? []
+        : await db
+            .select({ email: orders.email, address: orders.shippingAddress })
+            .from(orders)
+            .where(eq(orders.userId, user.id))
+            .orderBy(desc(orders.createdAt))
+            .limit(1)
+    const address = saved ?? lastOrder?.address ?? null
     return {
       userId: user.id,
-      firstName: firstNameOf(user.name) ?? firstNameOf(saved?.fullName),
+      firstName: firstNameOf(user.name) ?? firstNameOf(address?.fullName),
       mobile: typedMobile(user.mobile ?? saved?.mobile),
       email: user.email ?? lastOrder?.email ?? '',
       whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
-      address: saved
+      address: address
         ? {
-            fullName: saved.fullName,
-            pin: saved.pin,
-            line1: saved.line1,
-            line2: saved.line2,
-            landmark: saved.landmark ?? '',
-            city: saved.city,
-            stateCode: saved.stateCode,
+            fullName: address.fullName,
+            pin: address.pin,
+            line1: address.line1,
+            line2: address.line2,
+            landmark: address.landmark ?? '',
+            city: address.city,
+            stateCode: address.stateCode,
           }
         : null,
       source: 'account',

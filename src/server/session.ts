@@ -5,7 +5,7 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { db, type Tx } from './db/client'
-import { cartLines, carts, sessions, users, wishlistItems } from './db/schema'
+import { cartLines, carts, orders, sessions, users, wishlistItems } from './db/schema'
 import { env } from './env'
 
 /**
@@ -77,7 +77,8 @@ export async function requireViewer(): Promise<Viewer> {
 
 /**
  * Attach the browser to an account. The token is rotated (no session fixation) and the
- * anonymous bag and wishlist are merged into the account's.
+ * anonymous bag and wishlist are merged into the account's, as are orders placed as a guest in
+ * this browser with the account's own mobile number.
  */
 export async function signInAs(userId: string): Promise<void> {
   const previous = await getViewer()
@@ -122,4 +123,14 @@ async function mergeIntoUser(tx: Tx, sessionId: string, userId: string) {
       .onConflictDoNothing()
   }
   await tx.delete(wishlistItems).where(and(eq(wishlistItems.sessionId, sessionId), isNull(wishlistItems.userId)))
+
+  // The session is deleted on sign-in, so a guest order would otherwise be out of reach (its
+  // confirmation, payment and tracking). Only orders given the account's mobile number move.
+  const [user] = await tx.select({ mobile: users.mobile }).from(users).where(eq(users.id, userId)).limit(1)
+  if (user?.mobile) {
+    await tx
+      .update(orders)
+      .set({ userId })
+      .where(and(eq(orders.sessionId, sessionId), isNull(orders.userId), eq(orders.mobile, user.mobile)))
+  }
 }

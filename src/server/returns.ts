@@ -1,11 +1,11 @@
 import 'server-only'
 
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
 import { store } from '@/theme/store'
 import { db } from './db/client'
-import { returnLines, returns } from './db/schema'
+import { returnLines, returns, variants } from './db/schema'
 import { sendReturnScheduled } from './messages'
 import { getOrderForViewer, type OrderView } from './orders'
 
@@ -54,12 +54,12 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
   if (!order) return null
   const closes = returnsCloseOn(order)
   const open = !!closes && closes > now
-  const existing = order.returns.length
-    ? await db.select().from(returnLines).where(inArray(returnLines.returnId, order.returns.map((r) => r.id)))
-    : []
+  // A cancelled return gives its items back: they can be returned again.
+  const live = order.returns.filter((r) => r.status !== 'cancelled')
+  const existing = live.length ? await db.select().from(returnLines).where(inArray(returnLines.returnId, live.map((r) => r.id))) : []
   const lines: ReturnableLine[] = order.lines.map((l) => {
     const returned = existing.filter((r) => r.orderLineId === l.id)
-    const ret = returned[0] ? order.returns.find((r) => r.id === returned[0]!.returnId) : undefined
+    const ret = returned[0] ? live.find((r) => r.id === returned[0]!.returnId) : undefined
     return {
       orderLineId: l.id,
       name: l.name,
@@ -117,10 +117,19 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   if (!info) return { ok: false, message: 'We could not find that order.' }
   if (!info.open) return { ok: false, message: 'The 30-day return window for this order has closed. We can still repair it for you.' }
   if (!info.pickupDates.includes(input.pickupDate)) return { ok: false, message: 'Choose one of the pickup dates shown.' }
+  // One entry per item: the same item twice could otherwise return more than was bought.
+  if (new Set(input.lines.map((l) => l.orderLineId)).size !== input.lines.length) {
+    return { ok: false, message: 'One of the items can no longer be returned.' }
+  }
   for (const line of input.lines) {
     const available = info.lines.find((l) => l.orderLineId === line.orderLineId)
     if (!available || line.quantity > available.quantity) return { ok: false, message: 'One of the items can no longer be returned.' }
-    if (line.resolution === 'exchange' && !line.exchangeSize) return { ok: false, message: 'Choose the size you would like instead.' }
+    if (line.resolution === 'exchange') {
+      if (!line.exchangeSize) return { ok: false, message: 'Choose the size you would like instead.' }
+      if (!(await exchangeInStock(info.order, line.orderLineId, line.exchangeSize))) {
+        return { ok: false, message: `Size ${line.exchangeSize} is no longer in stock. Please choose another size or a refund.` }
+      }
+    }
   }
   const refundAmount = input.lines
     .filter((l) => l.resolution === 'refund')
@@ -154,6 +163,20 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   const pickup = formatWeekdayDate(new Date(`${input.pickupDate}T12:00:00+05:30`))
   await sendReturnScheduled({ mobile: info.order.mobile, email: info.order.email, returnNumber: number, pickup })
   return { ok: true, returnNumber: number, pickup }
+}
+
+/** Another size of the same piece in the same colour, in stock now: what an exchange can send. */
+async function exchangeInStock(order: OrderView, orderLineId: number, size: string): Promise<boolean> {
+  const line = order.lines.find((l) => l.id === orderLineId)
+  if (!line?.productId || !line.variantId || size === line.size) return false
+  const [bought] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, line.variantId)).limit(1)
+  if (!bought) return false
+  const [other] = await db
+    .select({ id: variants.id })
+    .from(variants)
+    .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), gt(variants.stock, 0)))
+    .limit(1)
+  return Boolean(other)
 }
 
 export async function getReturnByNumber(number: string) {

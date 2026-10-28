@@ -1,9 +1,9 @@
 import { execSync } from 'node:child_process'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
-import { addresses, newsletterSubscribers, users } from '@/server/db/schema'
+import { addresses, newsletterSubscribers, orders, returns, users } from '@/server/db/schema'
 import {
   deleteAddress,
   getAccountDetails,
@@ -16,8 +16,9 @@ import {
   updateDetails,
 } from '@/server/account'
 import { listOrdersForUser } from '@/server/orders'
-import { returnsCloseOn } from '@/server/returns'
-import { signInAs } from '@/server/session'
+import { privatePathVerdict } from '@/server/private-paths'
+import { getReturnable, requestReturn, returnsCloseOn } from '@/server/returns'
+import { requireViewer, signInAs } from '@/server/session'
 import { NOT_FOUND_MESSAGE, normaliseOrderNumber, TRACK_LIMIT, trackOrder } from '@/server/track'
 
 const env = { ...process.env }
@@ -322,5 +323,122 @@ describe('guest order tracking', () => {
     expect(later.ok).toBe(true)
     jar.clear()
     expect((await trackOrder('TN-0396', '98200 41873', now)).ok).toBe(true)
+  })
+})
+
+describe('private pages, before they render (src/proxy.ts)', () => {
+  /** The request's cookies, as the proxy passes them. */
+  const cookies = { get: (name: string) => (jar.has(name) ? { value: jar.get(name)! } : undefined) }
+  const verdict = (path: string) => privatePathVerdict(path.split('/').filter(Boolean), cookies)
+
+  it('sends a signed-out visitor to sign in, and answers another customer’s order with not found', async () => {
+    jar.clear()
+    expect(await verdict('/account')).toBe('sign-in')
+    expect(await verdict('/account/addresses')).toBe('sign-in')
+    expect(await verdict('/account/orders/TN-0396')).toBe('sign-in')
+    expect(await verdict('/invoice/TN-0396')).toBe('sign-in')
+    expect(await verdict('/invoice/not-an-order')).toBe('not-found')
+    expect(await verdict('/women/coats-jackets')).toBe('allow')
+    // A browser session without an account is still signed out.
+    await requireViewer()
+    expect(await verdict('/account')).toBe('sign-in')
+    expect(await verdict('/invoice/TN-0396')).toBe('sign-in')
+
+    await signIn(ANANYA)
+    for (const path of ['/account', '/account/details', '/account/orders/TN-0396', '/account/orders/TN-0371/return', '/invoice/TN-0396']) {
+      expect(await verdict(path)).toBe('allow')
+    }
+    expect(await verdict('/account/orders/TN-9999')).toBe('not-found')
+    expect(await verdict('/account/orders/tn-0396')).toBe('not-found')
+    expect(await verdict('/invoice/TN-9999')).toBe('not-found')
+
+    await signIn(KABIR)
+    expect(await verdict('/account')).toBe('allow')
+    expect(await verdict('/account/orders/TN-0396')).toBe('not-found')
+    expect(await verdict('/account/orders/TN-0371/return')).toBe('not-found')
+    expect(await verdict('/invoice/TN-0396')).toBe('not-found')
+
+    // An expired session counts as signed out.
+    await db.execute(sql`update sessions set expires_at = now() - interval '1 minute'`)
+    expect(await verdict('/account')).toBe('sign-in')
+  })
+
+  it('opens the invoice for an order placed as a guest in this browser session', async () => {
+    jar.clear()
+    const guest = await requireViewer()
+    const [order] = await db.select({ id: orders.id, sessionId: orders.sessionId }).from(orders).where(eq(orders.number, 'TN-0287'))
+    await db.update(orders).set({ sessionId: guest.sessionId }).where(eq(orders.id, order!.id))
+    try {
+      expect(await verdict('/invoice/TN-0287')).toBe('allow')
+      expect(await verdict('/invoice/TN-0396')).toBe('sign-in')
+    } finally {
+      await db.update(orders).set({ sessionId: order!.sessionId }).where(eq(orders.id, order!.id))
+    }
+  })
+})
+
+describe('return requests', () => {
+  const tn0371Open = new Date('2026-10-26T06:00:00Z')
+
+  it('refuses another customer’s order and the same item twice in one request', async () => {
+    await signIn(ANANYA)
+    const info = await getReturnable('TN-0371', tn0371Open)
+    const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
+    const line = { orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }
+    const request = { orderNumber: 'TN-0371', lines: [line], pickupDate: info!.pickupDates[0], refundTo: 'original' }
+
+    const twice = await requestReturn({ ...request, lines: [line, line] }, tn0371Open)
+    expect(twice).toEqual({ ok: false, message: 'One of the items can no longer be returned.' })
+
+    await signIn(KABIR)
+    expect(await requestReturn(request, tn0371Open)).toEqual({ ok: false, message: 'We could not find that order.' })
+    expect(await getReturnable('TN-0371', tn0371Open)).toBeNull()
+  })
+
+  it('gives a cancelled return’s items back, to be returned again', async () => {
+    await signIn(ANANYA)
+    const info = await getReturnable('TN-0371', tn0371Open)
+    const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
+    const done = await requestReturn(
+      { orderNumber: 'TN-0371', lines: [{ orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Changed my mind', resolution: 'refund' }], pickupDate: info!.pickupDates[1], refundTo: 'original' },
+      tn0371Open,
+    )
+    expect(done.ok).toBe(true)
+    if (!done.ok) return
+    expect((await getReturnable('TN-0371', tn0371Open))!.lines.find((l) => l.name === 'The Pinafore')).toMatchObject({ quantity: 0, inReturn: { number: done.returnNumber } })
+
+    await db.update(returns).set({ status: 'cancelled' }).where(eq(returns.number, done.returnNumber))
+    expect((await getReturnable('TN-0371', tn0371Open))!.lines.find((l) => l.name === 'The Pinafore')).toMatchObject({ quantity: 1, inReturn: null })
+    await db.delete(returns).where(eq(returns.number, done.returnNumber))
+  })
+
+  it('exchanges only for another size of the same piece and colour that is in stock', async () => {
+    // TN-0322 (the Check Overcoat in brown check, size S) was delivered on 18 August.
+    const inWindow = new Date('2026-09-01T06:00:00Z')
+    await signIn(ANANYA)
+    const info = await getReturnable('TN-0322', inWindow)
+    expect(info!.open).toBe(true)
+    const coat = info!.lines[0]!
+    const ask = (exchangeSize: string) =>
+      requestReturn(
+        {
+          orderNumber: 'TN-0322',
+          lines: [{ orderLineId: coat.orderLineId, quantity: 1, reason: 'Too small', resolution: 'exchange', exchangeSize }],
+          pickupDate: info!.pickupDates[0],
+          refundTo: 'original',
+        },
+        inWindow,
+      )
+    // L is sold out in brown check; S is the size bought; XXL is not made.
+    for (const size of ['L', 'S', 'XXL']) {
+      expect(await ask(size)).toEqual({ ok: false, message: `Size ${size} is no longer in stock. Please choose another size or a refund.` })
+    }
+    const exchanged = await ask('M')
+    expect(exchanged.ok).toBe(true)
+    if (exchanged.ok) {
+      const [row] = await db.select().from(returns).where(eq(returns.number, exchanged.returnNumber))
+      expect(row).toMatchObject({ resolution: 'exchange', refundAmount: 0 })
+      await db.delete(returns).where(eq(returns.number, exchanged.returnNumber))
+    }
   })
 })

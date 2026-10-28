@@ -165,6 +165,12 @@ describe('getSavedPin', () => {
     await signInAs(ananya!.id)
     expect(await getSavedPin()).toBe('400050')
   })
+
+  it('never offers another customer’s PIN code', async () => {
+    const [kabir] = await db.select().from(users).where(eq(users.mobile, '+919811027364'))
+    await signInAs(kabir!.id)
+    expect(await getSavedPin()).toBe('110017')
+  })
 })
 
 describe('getWishlistView', () => {
@@ -242,6 +248,25 @@ describe('getWishlistView', () => {
     expect((await getWishlistView()).pieces.map((p) => [p.name, p.size])).toEqual([['The Ink Coat', 'M']])
     expect(await restoreWishlistAction(-4)).toBe(false)
     expect(await restoreWishlistAction(1.5)).toBe(false)
+  })
+
+  it('keeps each visitor’s wishlist to themselves', async () => {
+    const ink = await productId('the-ink-coat')
+    expect(await toggleWishlist(ink)).toBe(true)
+    const first = new Map(jar)
+
+    // Another browser sees nothing of it and cannot change it.
+    jar.clear()
+    expect((await getWishlistView()).pieces).toEqual([])
+    await toggleWishlist(await productId('the-driving-gloves'))
+    await setWishlistSize(ink, 'S')
+    expect((await getWishlistView()).pieces.map((p) => p.name)).toEqual(['The Driving Gloves'])
+
+    jar.clear()
+    for (const [name, value] of first) jar.set(name, value)
+    const [coat] = (await getWishlistView()).pieces
+    expect(coat?.name).toBe('The Ink Coat')
+    expect(coat?.size).toBeNull()
   })
 
   it('says when the shopper is signed in', async () => {

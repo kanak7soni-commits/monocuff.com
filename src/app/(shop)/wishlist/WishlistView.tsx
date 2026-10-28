@@ -214,17 +214,18 @@ function WishlistCard({
   return (
     <article className={styles.card} aria-labelledby={`${id}-name`}>
       <div className={styles.media}>
-        <Link href={piece.href} tabIndex={-1} aria-hidden="true" className={styles.imageLink}>
-          <Image
-            src={piece.image.src}
-            width={piece.image.width}
-            height={piece.image.height}
-            alt={piece.image.alt}
-            sizes={cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })}
-            className={styles.image}
-            {...(priority ? { loading: 'eager' as const, fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
-          />
-        </Link>
+        <Image
+          src={piece.image.src}
+          width={piece.image.width}
+          height={piece.image.height}
+          alt={piece.image.alt}
+          sizes={cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })}
+          className={styles.image}
+          {...(priority ? { loading: 'eager' as const, fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
+        />
+        {/* The photograph opens the piece too, for a pointer; the name is the link a keyboard or a
+            screen reader uses, so the photograph keeps its description outside any link. */}
+        <Link href={piece.href} tabIndex={-1} aria-hidden="true" className={styles.imageLink} />
         <button
           type="button"
           aria-pressed="true"

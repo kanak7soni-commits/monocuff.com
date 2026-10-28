@@ -37,7 +37,9 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: `npx next build && npx next start -p ${PORT}`,
+    // The build prerenders catalogue pages, so the database is prepared first; the server starts
+    // before global setup, which prepares it again for the tests themselves.
+    command: `npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts && npx tsx tests/e2e/fixtures.ts && npx next build && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/api/health`,
     timeout: 300_000,
     reuseExistingServer: !process.env.CI,

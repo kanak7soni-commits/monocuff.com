@@ -42,7 +42,7 @@ export async function sendOrderConfirmation(input: {
 }
 
 export async function sendReturnScheduled(input: { mobile: string; email: string; returnNumber: string; pickup: string }) {
-  const text = `Your return ${input.returnNumber} is booked. A courier will collect it ${input.pickup}, between 10 am and 6 pm. Please pack the item in its original bag with the tags attached.`
+  const text = `Your return ${input.returnNumber} is booked. A courier will collect it on ${input.pickup}, between 10 am and 6 pm. Please pack the item in its original bag with the tags attached.`
   await queue('email', input.email, 'return-scheduled', text, `Your return ${input.returnNumber} is booked`)
   await queue('sms', input.mobile, 'return-scheduled', text)
 }

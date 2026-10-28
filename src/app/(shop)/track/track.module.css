@@ -88,6 +88,12 @@
   color: var(--ink-muted);
 }
 
+/* A telephone number is read as one: never broken across lines. */
+.noteText a[href^='tel:'],
+.error a[href^='tel:'] {
+  white-space: nowrap;
+}
+
 .noteLink {
   align-self: flex-start;
   font-size: var(--fs-body);

@@ -497,9 +497,13 @@ export function appliedFilters(query: ListingQuery, facets: Facets): AppliedFilt
   return chips
 }
 
-/** The low-stock line under a card, for the size the shopper filtered by when there is exactly one. */
+/**
+ * The low-stock line under a card, for the size the shopper filtered by when there is exactly one,
+ * counting only the colours chosen when the view is filtered by colour (as the filters do).
+ */
 export function cardStockLine(item: ListingItem, query: ListingQuery): string | null {
-  const rows: SizeStock[] = item.variants.map((v) => ({ size: v.size, stock: v.stock }))
+  const inColour = query.colours.length ? item.variants.filter((v) => query.colours.includes(v.colour)) : item.variants
+  const rows: SizeStock[] = inColour.map((v) => ({ size: v.size, stock: v.stock }))
   return stockLine(rows, {
     size: query.sizes.length === 1 ? query.sizes[0] : null,
     oneSize: item.sizeSystem === 'one-size',

@@ -208,7 +208,7 @@ export function PaymentOptions({
         description={
           noCostFrom !== null ? (
             <>
-              No-cost EMI from <Price amount={noCostFrom} size="sm" className={styles.inlinePrice} /> a month on select credit cards
+              No-cost EMI from <span className="price">{formatINR(noCostFrom)}</span> a month on select credit cards
             </>
           ) : undefined
         }

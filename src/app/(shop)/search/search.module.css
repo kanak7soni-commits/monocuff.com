@@ -1,6 +1,8 @@
 /* The search results page, from the Search board (the dialog's results and no-results states as a page). */
 
 .page {
+  /* The view streams in; at least a screen tall, so the footer never moves into sight as it arrives. */
+  min-height: 100svh;
   padding-top: 24px;
   padding-bottom: var(--section-gap);
 }

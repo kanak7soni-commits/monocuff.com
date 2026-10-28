@@ -27,8 +27,8 @@ const ORDER_NUMBER = /^TN-\d{4,}$/
  * page does): a tax invoice is a document to print or save as a PDF, so it should arrive whole and
  * print without waiting for scripts. The read is a handful of small queries, and the plain frame
  * has nothing to show while it waits. That frame is the prerendered shell and is sent first, so
- * anyone who did not place the order gets the not-found page (with noindex) under a 200 status;
- * nothing of the order is ever in it.
+ * src/proxy.ts answers a signed-out visitor (a 307 to sign in) and anyone who did not place the
+ * order (a 404, ../unavailable) before this page renders; the checks below are kept for safety.
  */
 export const instant = false
 
@@ -274,7 +274,9 @@ function Invoice({ order, back }: { order: OrderView; back: string }) {
             <p>{amountInWords(order.total)}</p>
             <p className={styles.small}>
               {order.paymentMethod === 'cod'
-                ? `Paid in cash on delivery.`
+                ? order.status === 'delivered'
+                  ? 'Paid in cash on delivery.'
+                  : 'To be paid in cash on delivery.'
                 : `Paid by ${paymentMethodName(order.paymentMethod)} on ${formatFullDate(placed)}${paid?.providerRef ? `, payment reference ${paid.providerRef}` : ''}.`}{' '}
               Prices include GST.
             </p>

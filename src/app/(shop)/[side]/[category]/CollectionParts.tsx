@@ -189,7 +189,7 @@ export async function EmptyCollection({ collection }: { collection: Collection }
         </h2>
         <p className={styles.emptyLede}>
           {collection.kind === 'sale'
-            ? 'Sale pieces appear here when a sale begins.'
+            ? 'Sale items appear here when a sale begins.'
             : collection.kind === 'new-in'
               ? 'New pieces appear here as they arrive.'
               : `We have no ${noun} for ${owner} in the shop yet.`}
@@ -268,7 +268,7 @@ export async function LookRow({ look, side, copy = 'all' }: { look: LookRowConte
         width={image.width}
         height={image.height}
         alt={look.image.alt}
-        sizes="(min-width: 1440px) 872px, (min-width: 768px) 61vw, 100vw"
+        sizes="(min-width: 1440px) 872px, (min-width: 1080px) 61vw, 100vw"
         quality={75}
         className={styles.lookImage}
       />
@@ -344,10 +344,11 @@ function FittingsTile() {
 /* ───────────────────────── The quiet placeholder ───────────────────────── */
 
 /**
- * What the static shell shows while the view streams in: the toolbar's outline, the cards' shapes
- * and the look row in its place, so nothing moves when the results arrive.
+ * What the static shell shows while the view streams in: the toolbar's outline, the cards' shapes,
+ * the look row in its place and the tape measure's room (with "Load more" when the collection runs
+ * to a second page), so nothing moves when the results arrive.
  */
-export function ResultsSkeleton({ count, renderLook }: { count: number; renderLook: RenderLook | null }) {
+export function ResultsSkeleton({ count, renderLook, more }: { count: number; renderLook: RenderLook | null; more: boolean }) {
   const cards = Array.from({ length: count }, (_, index) => (
     <div key={index} className={styles.skeletonCard} aria-hidden="true">
       <Skeleton className={styles.skeletonImage} />
@@ -371,6 +372,14 @@ export function ResultsSkeleton({ count, renderLook }: { count: number; renderLo
         <Skeleton width={168} height={44} />
       </div>
       <ProductGrid className={styles.grid}>{withLook(cards, renderLook)}</ProductGrid>
+      <div className={styles.skeletonMore} aria-hidden="true">
+        <div className={styles.skeletonTape}>
+          <Skeleton width={150} className={styles.skeletonLine} />
+          <Skeleton className={styles.skeletonScale} />
+          <Skeleton className={styles.skeletonLine} />
+        </div>
+        {more ? <Skeleton className={styles.skeletonButton} /> : null}
+      </div>
     </div>
   )
 }

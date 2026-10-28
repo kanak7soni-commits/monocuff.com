@@ -83,6 +83,7 @@ async function resetAnanya() {
 
 test.describe('Orders & returns', () => {
   test('signed out, the account asks to sign in and shows the order on its way', async ({ page }) => {
+    await resetTN0371()
     // The account is where signing in leads by default, so the address needs no return path.
     await page.goto('/account')
     await expect(page).toHaveURL(/\/sign-in$/)
@@ -135,7 +136,7 @@ test.describe('Orders & returns', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Order TN-0396' })).toBeVisible()
     await expect(main(page).getByText('Placed on Wednesday 21 October')).toBeVisible()
     const status = main(page).getByRole('region').filter({ has: page.getByRole('heading', { name: 'Tracking updates' }) })
-    await expect(status).toContainText('Shipped by Blue Dart, AWB 77312045881')
+    await expect(status).toContainText('Shipped with Blue Dart, AWB 77312045881')
     await expect(status).toContainText('Your delivery code is 4821')
     const summary = main(page).getByRole('region', { name: 'Order summary' })
     await expect(summary).toContainText('The Field Trench')
@@ -258,7 +259,7 @@ test.describe('Orders & returns', () => {
     await expect(booked).toContainText(`Return ${returnNumber} from order TN-0371`)
     await expect(booked).toContainText(`A courier collects the Pinafore on ${day}, between 10 am and 6 pm.`)
     await expect(booked).toContainText('refund ₹18,500 to your card ending 4417')
-    await expect(main(page)).toContainText('Every item in this order is already being returned.')
+    await expect(main(page)).toContainText('Every item in this order has been returned or is on its way back to us.')
     await check(page)
 
     // With nothing left to return, the return page says where each item has got to.
@@ -392,6 +393,16 @@ test.describe('details and addresses', () => {
     await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Faddresses$/)
     await page.goto('/invoice/TN-0396')
     await expect(page).toHaveURL(/\/sign-in\?next=%2Finvoice%2FTN-0396$/)
+    // Real redirects, before anything is rendered, so they work without JavaScript too.
+    for (const [path, to] of [
+      ['/account', '/sign-in'],
+      ['/account/orders/TN-0396', '/sign-in?next=%2Faccount%2Forders%2FTN-0396'],
+      ['/invoice/TN-0396', '/sign-in?next=%2Finvoice%2FTN-0396'],
+    ] as const) {
+      const response = await page.request.get(path, { maxRedirects: 0 })
+      expect(response.status(), path).toBe(307)
+      expect(response.headers()['location'], path).toBe(to)
+    }
   })
 })
 
@@ -401,18 +412,23 @@ test.describe('privacy', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, Kabir' })).toBeVisible()
     await expect(main(page)).not.toContainText('TN-0396')
 
-    await page.goto('/account/orders/TN-0396')
+    // Answered with a real 404 before anything renders: the same as an order that does not exist.
+    const order = await page.goto('/account/orders/TN-0396')
+    expect(order?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible()
     await expect(main(page)).not.toContainText('Field Trench')
     await expect(main(page)).not.toContainText('4821')
+    expect(await page.content()).not.toContain('77312045881')
 
-    await page.goto('/account/orders/TN-0371/return')
+    const ret = await page.goto('/account/orders/TN-0371/return')
+    expect(ret?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible()
     await expect(main(page)).not.toContainText('Pinafore')
+    expect((await page.goto('/account/orders/TN-9999'))?.status()).toBe(404)
 
-    // The invoice's frame is sent before the order is read, so the answer is the not-found page
-    // with noindex rather than a 404 status; nothing of the order is in it.
-    await page.goto('/invoice/TN-0396')
+    // The invoice keeps its plain frame.
+    const invoice = await page.goto('/invoice/TN-0396')
+    expect(invoice?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that invoice' })).toBeVisible()
     await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute('content', /noindex/)
     await expect(page.getByRole('link', { name: 'Go to Orders & returns' })).toHaveAttribute('href', '/account')

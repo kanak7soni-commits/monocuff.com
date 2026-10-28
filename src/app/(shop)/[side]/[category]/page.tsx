@@ -92,7 +92,7 @@ export default async function CollectionPage({ params, searchParams }: { params:
       {items.length === 0 ? (
         <EmptyCollection collection={collection} />
       ) : (
-        <Suspense fallback={<ResultsSkeleton count={Math.min(items.length, PAGE_SIZE)} renderLook={renderLook} />}>
+        <Suspense fallback={<ResultsSkeleton count={Math.min(items.length, PAGE_SIZE)} renderLook={renderLook} more={items.length > PAGE_SIZE} />}>
           <CollectionResults collection={collection} searchParams={searchParams} renderLook={renderLook} />
         </Suspense>
       )}

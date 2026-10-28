@@ -498,9 +498,52 @@
   min-height: 89px;
 }
 
+/* The room "Load more" takes (ListingControls.module.css .loadMore): the tape's label, scale and figures. */
+.skeletonMore {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 56px 0 72px;
+}
+
+.skeletonTape {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 280px;
+}
+
+.skeletonMore .skeletonLine {
+  height: 18px;
+}
+
+.skeletonMore .skeletonScale {
+  height: 24px;
+}
+
+.skeletonMore .skeletonButton {
+  width: 100%;
+  height: var(--control-h);
+}
+
 @media (min-width: 768px) {
   .skeletonPhoneBar {
     display: none;
+  }
+
+  .skeletonMore {
+    padding: 80px 0 112px;
+  }
+
+  .skeletonMore .skeletonScale {
+    height: 30px;
+  }
+
+  .skeletonMore .skeletonButton {
+    width: 148px;
   }
 
   /* The toolbar's height (18 + 40 + 14 px), so the grid starts where it will once the view arrives. */

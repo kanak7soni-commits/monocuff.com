@@ -17,9 +17,9 @@ const INTRODUCTIONS: Record<string, string> = {
 
 /** The paragraph beside the collection's heading. */
 export function collectionIntroduction(side: Side, kind: CollectionKind, slug: string, description: string | null): string | null {
-  if (kind === 'new-in') return `The newest pieces for ${store.season}, as they arrive from our workshops.`
+  if (kind === 'new-in') return `The newest pieces for ${store.season}, as they arrive from our workshop in Portugal.`
   if (kind === 'sale') {
-    return `Pieces from this and earlier seasons at sale prices. Sale pieces can be returned within ${store.policies.returnDays} days, with doorstep pickup, like everything we sell.`
+    return `Pieces from this and earlier seasons at sale prices. Sale items can be returned within ${store.policies.returnDays} days, with doorstep pickup, like everything we sell.`
   }
   return INTRODUCTIONS[`${side}/${slug}`] ?? description
 }

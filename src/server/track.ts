@@ -38,6 +38,14 @@ function recent(key: string, now: number): number[] {
   return kept
 }
 
+/** Forgets sessions whose last look-up is over an hour old, so the count cannot grow without end. */
+function sweep(now: number) {
+  if (attempts.size < 1000) return
+  for (const [key, times] of attempts) {
+    if (now - (times.at(-1) ?? 0) >= WINDOW_MS) attempts.delete(key)
+  }
+}
+
 export const NOT_FOUND_MESSAGE =
   'We could not find an order with that order number and mobile number. Please check both and try again.'
 
@@ -105,6 +113,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
 
   const viewer = await requireViewer()
   const at = now.getTime()
+  sweep(at)
   const tried = recent(viewer.sessionId, at)
   if (tried.length >= TRACK_LIMIT) {
     const minutes = Math.max(1, Math.ceil((tried[0]! + WINDOW_MS - at) / 60_000))

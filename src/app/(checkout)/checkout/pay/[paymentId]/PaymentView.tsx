@@ -7,6 +7,7 @@ import { retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction, testPaymentOutcomeAction, type PaymentStatusView } from '@/app/actions/payments'
 import { standIn } from '@/content/facts'
 import { formatINR } from '@/lib/money'
+import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { formatCountdown } from '@/lib/sign-in'
 import type { PaymentPageView } from '@/server/payment-page'
 import { store } from '@/theme/store'
@@ -205,6 +206,21 @@ export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: Payme
         <Link href={`/order/${view.order.number}`} className={styles.textLink}>
           View your order
         </Link>
+      </Panel>
+    )
+  } else if (!orderPayable && failureReason === REPLACED_BY_NEW_ORDER) {
+    panel = (
+      <Panel headingRef={headingRef} title="You placed this order again">
+        <p className={styles.p}>
+          This payment request has been withdrawn and no money has been taken for order {view.order.number}. Please pay for your newer
+          order instead.
+        </p>
+        <div className={styles.actions}>
+          <Button href="/checkout" fullWidth>
+            Return to checkout
+          </Button>
+        </div>
+        {help}
       </Panel>
     )
   } else if (!orderPayable) {

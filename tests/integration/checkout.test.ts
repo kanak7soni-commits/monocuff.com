@@ -7,8 +7,9 @@ import { orders, payments, products, users, variants } from '@/server/db/schema'
 import { addToBag, getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
-import { applyPaymentOutcome, placeOrder } from '@/server/orders'
+import { applyPaymentOutcome, getOrderForViewer, listOrdersForUser, placeOrder, REFUND_DUE } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
+import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { signInAs } from '@/server/session'
 
 const env = { ...process.env }
@@ -228,5 +229,83 @@ describe('setOrderWhatsappUpdates', () => {
 
     await db.update(orders).set({ status: 'delivered' }).where(eq(orders.number, placed.orderNumber))
     expect((await setOrderWhatsappUpdates(placed.orderNumber, false)).ok).toBe(false)
+  })
+})
+
+describe('creating an account after a guest order', () => {
+  it('keeps the order with an account made with the mobile number it was placed with', async () => {
+    const gloves = await variantId('the-driving-gloves', '7.5')
+    await addToBag(gloves.id)
+    const placed = await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56780' }))
+    if (!placed.ok) throw new Error(placed.message)
+
+    // As on the confirmation page's "Create an account": a new account with the same number.
+    const [meera] = await db.insert(users).values({ mobile: '+919123456780' }).returning()
+    await signInAs(meera!.id)
+
+    const order = await getOrderForViewer(placed.orderNumber)
+    expect(order?.userId).toBe(meera!.id)
+    expect((await listOrdersForUser(meera!.id)).map((o) => o.number)).toContain(placed.orderNumber)
+    // The next checkout starts from the order's details.
+    expect(await getCheckoutDefaults()).toMatchObject({
+      userId: meera!.id,
+      firstName: 'Meera',
+      mobile: '91234 56780',
+      email: 'meera.iyer@example.in',
+      source: 'account',
+      address: { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', city: 'Bengaluru', stateCode: '29' },
+    })
+  })
+
+  it('does not hand a guest order to someone else who signs in on the same browser', async () => {
+    const gloves = await variantId('the-driving-gloves', '7.5')
+    await addToBag(gloves.id)
+    const placed = await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56781' }))
+    if (!placed.ok) throw new Error(placed.message)
+
+    const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
+    await signInAs(ananya!.id)
+
+    expect(await getOrderForViewer(placed.orderNumber)).toBeNull()
+    const [row] = await db.select({ userId: orders.userId }).from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(row!.userId).toBeNull()
+  })
+})
+
+describe('checking out the same bag again', () => {
+  it('withdraws the earlier unpaid order, so the items are held and paid for once', async () => {
+    const gloves = await variantId('the-driving-gloves', '9')
+    await addToBag(gloves.id)
+    const first = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    if (!first.ok) throw new Error(first.message)
+    // The shopper goes back from the UPI request and pays by card instead.
+    const second = await placeOrder(checkout({ method: 'card' }))
+    if (!second.ok) throw new Error(second.message)
+
+    const [after] = await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, gloves.id))
+    expect(after!.stock).toBe(gloves.stock - 1)
+    expect(await getOrderForViewer(first.orderNumber)).toMatchObject({ status: 'cancelled', paymentDueBy: null })
+    expect(await getPaymentPage(first.paymentId!)).toMatchObject({
+      status: 'cancelled',
+      failureReason: REPLACED_BY_NEW_ORDER,
+      order: { payable: false },
+    })
+    // Approving the withdrawn UPI request later confirms nothing, and marks the money for a refund.
+    await applyPaymentOutcome(first.paymentId!, { kind: 'captured' })
+    expect((await getOrderForViewer(first.orderNumber))!.status).toBe('cancelled')
+    expect((await getOrderForViewer(second.orderNumber))!.status).toBe('pending_payment')
+    const [late] = await db.select().from(payments).where(eq(payments.id, first.paymentId!))
+    expect(late!.status).toBe('cancelled')
+    expect(late!.events.map((e) => e.type)).toEqual(expect.arrayContaining(['captured', REFUND_DUE]))
+  })
+
+  it('keeps the earlier order open when the new one is refused', async () => {
+    const gloves = await variantId('the-driving-gloves', '9')
+    await addToBag(gloves.id)
+    const first = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    if (!first.ok) throw new Error(first.message)
+    const refused = await placeOrder(checkout({ method: 'card' }, { address: { ...address, stateCode: '27' } }))
+    expect(refused.ok).toBe(false)
+    expect((await getOrderForViewer(first.orderNumber))!.status).toBe('pending_payment')
   })
 })

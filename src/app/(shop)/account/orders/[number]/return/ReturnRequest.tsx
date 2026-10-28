@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { formatINR } from '@/lib/money'
 import { Button } from '@/ui/Button'
@@ -102,6 +102,12 @@ function sizeName(line: ReturnLineOption, size: string | null): string {
   return line.exchangeSizes.find((s) => s.size === size)?.label.replace(/^Size /, '') ?? size ?? ''
 }
 
+/** "XS (UK 6), M (UK 12) and XL (UK 16)" */
+function sizeList(line: ReturnLineOption): string {
+  const labels = line.exchangeSizes.map((s) => s.label.replace(/^Size /, ''))
+  return labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`
+}
+
 /** "the Pinafore", "the Pinafore and the Atelier Shirt" */
 function names(list: string[]): string {
   const lowered = list.map((n) => `the ${n}`)
@@ -128,6 +134,12 @@ export function ReturnRequest(props: ReturnRequestProps) {
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const doneRef = useRef<HTMLDivElement>(null)
+
+  // The confirmation takes the focus once it is on screen (and keeps it while the page refreshes).
+  const doneNumber = done?.returnNumber
+  useEffect(() => {
+    if (doneNumber) doneRef.current?.focus()
+  }, [doneNumber])
 
   const open = lines.filter((l) => l.available > 0)
   const rows = done?.rows ?? open.filter((l) => chosen[l.orderLineId]).map((line) => ({ line, choice: chosen[line.orderLineId]! }))
@@ -268,7 +280,6 @@ export function ReturnRequest(props: ReturnRequestProps) {
       })
       if (result.ok) {
         setDone({ returnNumber: result.returnNumber, pickup: result.pickup, rows })
-        requestAnimationFrame(() => doneRef.current?.focus())
       } else {
         setFormError(result.message)
       }
@@ -421,7 +432,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                           description={
                             line.exchangeSizes.length === 1
                               ? `Size ${sizeName(line, line.exchangeSizes[0]!.size)} is in stock. We deliver it when we collect the ${line.shortName}.`
-                              : `${line.exchangeSizes.map((s) => s.label.replace(/^Size /, '')).join(', ')} in stock. We deliver the new size when we collect the ${line.shortName}.`
+                              : `Sizes ${sizeList(line)} are in stock. We deliver the new size when we collect the ${line.shortName}.`
                           }
                           disabled={line.exchangeSizes.length === 0}
                           disabledReason={line.exchangeNote ?? undefined}

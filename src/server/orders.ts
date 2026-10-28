@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { deliveryOptions, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { inclusiveBreakdown } from '@/lib/gst'
+import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
 import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
@@ -169,6 +170,11 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   if (choice.method === 'emi' && (t.emiFrom === null || !emiMonths.includes(choice.months))) {
     return { ok: false, message: 'Choose an EMI plan.', fieldErrors: { payment: 'EMI is available on orders above ₹15,000.' } }
   }
+
+  // Checking out again replaces an earlier order still waiting for payment (a UPI request left
+  // open when the shopper went back to choose another way to pay, say), so the same items are
+  // never held, or paid for, twice.
+  await releaseUnpaidOrdersOf(viewer)
 
   const shipping = snapshot(input.address, mobile)
   const billing = input.billingSame || !input.billingAddress ? null : snapshot(input.billingAddress, mobile)
@@ -341,13 +347,33 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
 /* ───────────────────────── Payment outcomes ───────────────────────── */
 
+/** Payment event marking money taken for an order that no longer exists; it must be refunded. */
+export const REFUND_DUE = 'refund_due'
+
 export type PaymentOutcome = { kind: 'captured'; detail?: string; cardLast4?: string } | { kind: 'failed'; reason: string } | { kind: 'cancelled' }
 
 /** Applies a provider's verdict. Idempotent: a payment already final is left alone. */
 export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOutcome): Promise<void> {
   const confirmed = await db.transaction(async (tx) => {
     const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).for('update')
-    if (!payment || !['created', 'pending'].includes(payment.status)) return null
+    if (!payment) return null
+    if (outcome.kind === 'captured' && (payment.status === 'cancelled' || payment.status === 'expired')) {
+      // The money arrived after the order was released (its time ran out, or the shopper checked
+      // out again). Nothing is confirmed and the stock stays released; the payment keeps its status
+      // so the shopper's pages stay consistent, and is marked for a refund.
+      const at = new Date().toISOString()
+      const late: PaymentEvent[] = [
+        { at, type: 'captured', detail: outcome.detail },
+        { at, type: REFUND_DUE, detail: 'Payment received after the order was cancelled' },
+      ]
+      await tx
+        .update(payments)
+        .set({ events: sql`${payments.events} || ${JSON.stringify(late)}::jsonb` })
+        .where(eq(payments.id, payment.id))
+      console.error(`[payments] ${payment.id} was captured after its order was cancelled; refund due`)
+      return null
+    }
+    if (!['created', 'pending'].includes(payment.status)) return null
     const [order] = await tx.select().from(orders).where(eq(orders.id, payment.orderId)).for('update')
     if (!order || order.status !== 'pending_payment') return null
     const event: PaymentEvent = {
@@ -435,29 +461,42 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
   return { ok: true, orderNumber: order.number, paymentId: payment!.id, next: started.next }
 }
 
+/** Cancels one order still waiting for payment, puts its stock back and closes its open payment attempts. */
+async function releaseUnpaidOrder(id: string, paymentStatus: 'expired' | 'cancelled'): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.id, id)).for('update')
+    if (!order || order.status !== 'pending_payment') return
+    const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, id))
+    for (const l of lines) {
+      if (l.variantId) await tx.update(variants).set({ stock: sql`${variants.stock} + ${l.quantity}` }).where(eq(variants.id, l.variantId))
+    }
+    await tx.update(orders).set({ status: 'cancelled', paymentStatus: 'failed', paymentDueBy: null }).where(eq(orders.id, id))
+    await tx
+      .update(payments)
+      .set(paymentStatus === 'cancelled' ? { status: 'cancelled', failureReason: REPLACED_BY_NEW_ORDER } : { status: 'expired' })
+      .where(and(eq(payments.orderId, id), inArray(payments.status, ['created', 'pending'])))
+  })
+}
+
 /** Cancels unpaid orders whose payment window has closed and puts their stock back. */
 export async function expireStaleOrders(): Promise<number> {
   const stale = await db
     .select({ id: orders.id })
     .from(orders)
     .where(and(eq(orders.status, 'pending_payment'), lt(orders.paymentDueBy, sql`now()`)))
-  for (const { id } of stale) {
-    await db.transaction(async (tx) => {
-      const [order] = await tx.select().from(orders).where(eq(orders.id, id)).for('update')
-      if (!order || order.status !== 'pending_payment') return
-      const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, id))
-      for (const l of lines) {
-        if (l.variantId) await tx.update(variants).set({ stock: sql`${variants.stock} + ${l.quantity}` }).where(eq(variants.id, l.variantId))
-      }
-      await tx.update(orders).set({ status: 'cancelled', paymentStatus: 'failed', paymentDueBy: null }).where(eq(orders.id, id))
-      await tx
-        .update(payments)
-        .set({ status: 'expired' })
-        .where(and(eq(payments.orderId, id), inArray(payments.status, ['created', 'pending'])))
-    })
-  }
+  for (const { id } of stale) await releaseUnpaidOrder(id, 'expired')
   if (stale.length) revalidateTag('stock', 'max')
   return stale.length
+}
+
+/** Cancels the shopper's orders still waiting for payment (this browser's, or the account's) and puts their stock back. */
+async function releaseUnpaidOrdersOf(viewer: { sessionId: string; userId: string | null }): Promise<number> {
+  const owner = viewer.userId
+    ? or(eq(orders.userId, viewer.userId), eq(orders.sessionId, viewer.sessionId))
+    : eq(orders.sessionId, viewer.sessionId)
+  const open = await db.select({ id: orders.id }).from(orders).where(and(eq(orders.status, 'pending_payment'), owner))
+  for (const { id } of open) await releaseUnpaidOrder(id, 'cancelled')
+  return open.length
 }
 
 /* ───────────────────────── Reading orders ───────────────────────── */

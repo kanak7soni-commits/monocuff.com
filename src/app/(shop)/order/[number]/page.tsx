@@ -14,6 +14,7 @@ import {
   orderSummaryRows,
   orderTotals,
   paymentMethodName,
+  REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
@@ -70,8 +71,15 @@ async function OrderContent({ params }: { params: Params }) {
     if (latest) redirect(`/checkout/pay/${latest.id}`)
     notFound()
   }
-  if (order.status === 'cancelled' && order.paymentStatus !== 'paid') return <NotCompleted />
-  if (!PLACED.includes(order.status) && order.status !== 'cancelled') notFound()
+  if (order.status === 'cancelled') {
+    const reason = order.placedAt
+      ? 'cancelled'
+      : order.payments.some((p) => p.failureReason === REPLACED_BY_NEW_ORDER)
+        ? 'replaced'
+        : 'expired'
+    return <NotCompleted number={order.number} reason={reason} />
+  }
+  if (!PLACED.includes(order.status)) notFound()
 
   return <Confirmation order={order} />
 }
@@ -275,8 +283,8 @@ async function Confirmation({ order }: { order: OrderView }) {
                 Save your details for next time
               </h2>
               <p className={styles.muted}>
-                Create an account with your mobile number to check out faster and keep your wishlist on every device. We send a 6-digit
-                code; there is no password to remember.
+                Create an account with <span className="num">{mobile}</span> to keep this order in your account, check out faster next
+                time and keep your wishlist on every device. We send a 6-digit code; there is no password to remember.
               </p>
               <Link href={signInHref()} className={styles.textLink}>
                 Create an account
@@ -358,15 +366,32 @@ async function youMayAlsoLike(order: OrderView): Promise<{ product: ProductCardD
   )
 }
 
-/** An order whose payment window closed: nothing was charged and the items went back on sale. */
-function NotCompleted() {
+/**
+ * An order that will not be delivered: its payment window closed or the shopper checked out the
+ * same bag again (nothing was charged and the items went back on sale), or it was cancelled
+ * after it was placed.
+ */
+function NotCompleted({ number, reason }: { number: string; reason: 'expired' | 'replaced' | 'cancelled' }) {
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
-        <h1 className={styles.title}>This order was not completed</h1>
+        <h1 className={styles.title}>{reason === 'cancelled' ? 'This order has been cancelled' : 'This order was not completed'}</h1>
         <p className={styles.lead}>
-          The time to pay ran out, so no money was taken and we released the items we were holding. Anything still in your bag is ready
-          to check out again. If your bank shows a deduction, it will be reversed within {standIn.refundWindow}.
+          {reason === 'cancelled' ? (
+            <>
+              Order {number} has been cancelled. Anything you paid is refunded to the way you paid within {standIn.refundWindow}.
+              Questions? Call client services on <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>,{' '}
+              {store.clientServices.hours}.
+            </>
+          ) : (
+            <>
+              {reason === 'replaced'
+                ? 'You placed this order again, so we cancelled this one and no money was taken for it.'
+                : 'The time to pay ran out, so no money was taken and we released the items we were holding.'}{' '}
+              Anything still in your bag is ready to check out. If your bank shows a deduction, it will be reversed within{' '}
+              {standIn.refundWindow}.
+            </>
+          )}
         </p>
         <div className={styles.buttons}>
           <Button href="/bag">Go to your bag</Button>

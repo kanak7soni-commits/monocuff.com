@@ -28,6 +28,17 @@ async function openInk(page: Page) {
 const mainAdd = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).first()
 const sizes = (page: Page) => page.getByRole('group', { name: /^Size(: \S+)?$/ })
 
+/**
+ * Presses the buy box's "Add to wishlist" and waits for the server to confirm it (the toast is
+ * announced once the save is stored). The heart fills at once, before the save is stored, so
+ * leaving the page on that alone can abandon the save.
+ */
+async function saveToWishlist(page: Page, name: string) {
+  await page.getByRole('main').getByRole('button', { name: 'Add to wishlist' }).click()
+  await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('status').filter({ hasText: `Added to your wishlist. ${name}` })).toHaveCount(1)
+}
+
 test.describe('product page', () => {
   test('reads as the Product board, with structured data and an accessibility check', async ({ page }) => {
     await openInk(page)
@@ -265,8 +276,7 @@ test.describe('wishlist', () => {
 
   test('a heart on the product page saves it; the wishlist chooses a size and adds it to the bag', async ({ page }) => {
     await openInk(page)
-    await page.getByRole('main').getByRole('button', { name: 'Add to wishlist' }).click()
-    await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
+    await saveToWishlist(page, 'The Ink Coat')
 
     if (isPhone(page)) {
       await page.goto('/wishlist', { waitUntil: 'networkidle' })
@@ -315,10 +325,12 @@ test.describe('wishlist', () => {
   })
 
   test('the heart removes a piece, with Undo', async ({ page }) => {
-    for (const slug of ['the-roll-neck', 'the-driving-gloves']) {
+    for (const [slug, name] of [
+      ['the-roll-neck', 'The Roll-neck'],
+      ['the-driving-gloves', 'The Driving Gloves'],
+    ] as const) {
       await page.goto(`/products/${slug}`, { waitUntil: 'networkidle' })
-      await page.getByRole('main').getByRole('button', { name: 'Add to wishlist' }).click()
-      await expect(page.getByRole('main').getByRole('button', { name: 'In your wishlist' })).toBeVisible()
+      await saveToWishlist(page, name)
     }
     await page.goto('/wishlist', { waitUntil: 'networkidle' })
     await expect(page.getByRole('main').getByText('2 items', { exact: true })).toBeVisible()

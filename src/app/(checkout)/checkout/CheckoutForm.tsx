@@ -154,6 +154,9 @@ export function CheckoutForm({
   const delivery = usePinLookup(initialPin)
   const billingLookup = usePinLookup(null)
 
+  // A bag to check out: an earlier cash-on-delivery order no longer stands in for the empty-bag redirect.
+  useEffect(() => markOrderPlaced(false), [])
+
   // A PIN code checked on a product page (remembered in this browser) fills in the address.
   useEffect(() => {
     if (defaults.address?.pin) return
@@ -287,7 +290,8 @@ export function CheckoutForm({
       payment: paymentInput(payment, method),
     }
     startPlacing(async () => {
-      markOrderPlaced(true)
+      // Only cash on delivery empties the bag at once (see EmptyBag).
+      markOrderPlaced(method === 'cod')
       let result: Awaited<ReturnType<typeof placeOrderAction>>
       try {
         result = await placeOrderAction(input)
@@ -640,23 +644,25 @@ export function CheckoutForm({
                   </Notice>
                 </div>
               ) : null}
-              <div className={styles.payBar}>
-                <Button
-                  type="submit"
-                  size="lg"
-                  fullWidth
-                  loading={placing}
-                  loadingLabel="Placing your order"
-                  icon={<Icon name="lock" size={16} />}
-                >
-                  {payLabel}
-                </Button>
-                <p id="co-terms" className={styles.terms}>
-                  By placing your order you agree to our <Link href="/legal/terms">Terms of sale</Link> and{' '}
-                  <Link href="/legal/privacy">Privacy policy</Link>.
-                </p>
-              </div>
             </section>
+
+            {/* Below 1080 px the button stays at the foot of the screen while the form is in view (MCheckout board). */}
+            <div className={styles.payBar}>
+              <Button
+                type="submit"
+                size="lg"
+                fullWidth
+                loading={placing}
+                loadingLabel="Placing your order"
+                icon={<Icon name="lock" size={16} />}
+              >
+                {payLabel}
+              </Button>
+              <p id="co-terms" className={styles.terms}>
+                By placing your order you agree to our <Link href="/legal/terms">Terms of sale</Link> and{' '}
+                <Link href="/legal/privacy">Privacy policy</Link>.
+              </p>
+            </div>
           </form>
 
           <aside aria-label="Your order" className={pageStyles.aside}>

@@ -384,12 +384,12 @@
 
 @media (min-width: 768px) {
   .featuredBody {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+    grid-template-columns: minmax(0, 1fr) 240px;
     grid-template-areas:
       'head timeline'
       'main timeline';
     align-items: start;
-    gap: var(--s-6) var(--s-7);
+    gap: var(--s-6);
     padding: var(--s-6) var(--s-6) 36px;
   }
 
@@ -464,6 +464,7 @@
 
   .cellOrder {
     font-weight: 400;
+    white-space: nowrap;
   }
 
   .cellPlaced {
@@ -476,28 +477,36 @@
     display: none;
   }
 
+  /*
+   * Columns in proportion to the table, as on the board at 1440 px (96, 112, 96, 190 and 200 px of
+   * about 1,000), so the items keep room for their names on tablets and at 1080 px too.
+   */
   .colOrder {
-    width: 96px;
+    width: 10%;
   }
 
   .colPlaced {
-    width: 112px;
+    width: 12%;
   }
 
   .colTotal,
   .cellTotal {
-    width: 96px;
+    width: 10%;
     text-align: right !important;
   }
 
   .colStatus,
   .cellStatus {
-    width: 190px;
-    padding-left: var(--s-6) !important;
+    width: 19%;
+    padding-left: var(--s-5) !important;
   }
 
   .colActions {
-    width: 200px;
+    width: 20%;
+  }
+
+  .actionList a {
+    white-space: nowrap;
   }
 
   .cellActions {
@@ -565,5 +574,10 @@
     grid-template-columns: minmax(0, 1fr) 300px;
     column-gap: 56px;
     padding: var(--s-6) 36px 36px;
+  }
+
+  .colStatus,
+  .cellStatus {
+    padding-left: var(--s-6) !important;
   }
 }

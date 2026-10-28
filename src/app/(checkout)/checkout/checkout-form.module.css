@@ -18,8 +18,9 @@
   border-top: 1px solid var(--hairline);
 }
 
-.section:last-child {
-  padding-bottom: 0;
+/* The payment section ends at the button. */
+.section:last-of-type {
+  padding-bottom: 24px;
 }
 
 .sectionHead {
@@ -223,7 +224,10 @@
   margin-top: 6px;
 }
 
-/* The button and terms stay in reach at the foot of the screen until the form ends (phones and tablets). */
+/*
+ * The button and terms stay in reach at the foot of the screen from the first field to the end of
+ * the form (phones and tablets, as on the MCheckout board); from 1080 px they follow the payment.
+ */
 .payBar {
   position: sticky;
   bottom: 0;

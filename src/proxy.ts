@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { signInHref } from '@/lib/sign-in'
 
 /**
  * Every first path segment the shop answers to. Anything else is answered with the 404 page here,
@@ -148,6 +149,23 @@ export async function proxy(request: NextRequest) {
     const known = await editorialPaths()
     if (known && !known.has(`/${segments.map(decodeSegment).join('/')}`)) {
       return NextResponse.rewrite(new URL('/_not-found', request.url))
+    }
+  }
+
+  /*
+   * The account and invoices stream a shell before they read the session, so a signed-out visitor
+   * is sent to sign in here with a real redirect, and another customer's order, return or invoice
+   * gets a real 404 (src/server/private-paths.ts). Page loads only: Server Actions answer for themselves.
+   */
+  if ((first === 'account' || first === 'invoice') && (request.method === 'GET' || request.method === 'HEAD')) {
+    const verdict = await import('@/server/private-paths')
+      .then(({ privatePathVerdict }) => privatePathVerdict(segments.map(decodeSegment), request.cookies))
+      // If the database cannot be read, let the page answer for itself.
+      .catch(() => 'allow' as const)
+    if (verdict === 'sign-in') return NextResponse.redirect(new URL(signInHref(pathname), request.url), 307)
+    if (verdict === 'not-found') {
+      // An invoice keeps the plain print frame ("We can't find that invoice"); the account, the shop's 404.
+      return NextResponse.rewrite(new URL(first === 'invoice' ? '/invoice/unavailable' : '/_not-found', request.url))
     }
   }
   return NextResponse.next()

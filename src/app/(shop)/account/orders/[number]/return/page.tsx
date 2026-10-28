@@ -202,7 +202,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
 /** Why a line cannot be chosen: it is already part of a return, said by where that return has got to. */
 function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[], orderNumber: string): ReturnLineOption['note'] {
   if (line.available > 0) return null
-  const ret = returns.find((r) => r.orderNumber === orderNumber && r.lines.some((l) => l.orderLineId === line.orderLineId))
+  const ret = returns.find((r) => r.orderNumber === orderNumber && r.status !== 'cancelled' && r.lines.some((l) => l.orderLineId === line.orderLineId))
   if (!ret) return { text: 'Already returned.', link: null }
   const pickup = ret.pickupDate ? formatWeekdayDate(new Date(`${ret.pickupDate}T12:00:00+05:30`)) : null
   const exchanged = ret.lines.find((l) => l.orderLineId === line.orderLineId)?.exchangeSize

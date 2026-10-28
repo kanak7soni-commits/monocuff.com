@@ -275,6 +275,18 @@ describe('words', () => {
     expect(cardStockLine(ecruTrench, q({ sizes: ['S'] }))).toBe('Only 1 left in S')
     expect(cardStockLine(fieldTrench, q({ sizes: ['M'] }))).toBeNull()
     expect(cardStockLine(ecruTrench, EMPTY_QUERY)).toBe('Only 2 left, in XS and S')
+    // Filtered by colour too, the line counts that colour only: one left in L in Loden, none in Ink.
+    const lCoat = item({
+      id: 9,
+      colours: inkCoat.colours,
+      variants: [
+        { colour: 'ink', size: 'L', stock: 5 },
+        { colour: 'loden', size: 'L', stock: 1 },
+      ],
+    })
+    expect(cardStockLine(lCoat, q({ sizes: ['L'] }))).toBeNull()
+    expect(cardStockLine(lCoat, q({ sizes: ['L'], colours: ['loden'] }))).toBe('Only 1 left in L')
+    expect(cardStockLine(lCoat, q({ sizes: ['L'], colours: ['ink', 'loden'] }))).toBeNull()
   })
 
   it('matches category names to a search, allowing plurals', () => {

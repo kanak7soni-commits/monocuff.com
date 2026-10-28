@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { SHIRTS } from './fixtures'
 import { expectProfessionalCopy } from './helpers'
 
 /*
@@ -9,16 +10,13 @@ import { expectProfessionalCopy } from './helpers'
  * and a real 404 for an unknown collection. Runs in both projects (desktop 1440 px, phone 390 px);
  * steps that only exist at one size check the project first.
  *
- * The seeded catalogue has five women's coats and nothing reduced, so the spec adds what it needs:
- * fourteen men's shirts (more than one page) and two reduced pieces. Catalogue reads are cached
- * for a minute, so the first run after a reseed waits until the site shows them.
+ * The seeded catalogue has five women's coats and nothing reduced, so tests/e2e/fixtures.ts adds
+ * what this spec needs (fourteen men's shirts and two reduced pieces) before the build and again
+ * before the tests. The spec still waits until the site shows them, in case a server is reused.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const BASE = `http://localhost:${process.env.E2E_PORT ?? 3200}`
-
-const SHIRTS = 14
-const REDUCED: Record<string, number> = { 'the-swing-trench': 55_000_00, 'the-moss-crew': 18_500_00 }
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
 
@@ -26,42 +24,6 @@ async function axe(page: Page) {
   // @axe-core/playwright types its Page against an older Playwright; the object is the same.
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
-}
-
-async function addFixtures() {
-  for (const [slug, was] of Object.entries(REDUCED)) {
-    await db`update products set compare_at_price = ${was} where slug = ${slug} and compare_at_price is distinct from ${was}`
-  }
-  const [existing] = await db<{ count: number }[]>`select count(*)::int as count from products where slug like 'the-oxford-shirt-%'`
-  if (existing?.count === SHIRTS) return
-  await db`delete from products where slug like 'the-oxford-shirt-%'`
-  const [category] = await db<{ id: number }[]>`select id from categories where side = 'men' and slug = 'shirts'`
-  const [image] = await db<{ src: string; width: number; height: number }[]>`
-    select i.src, i.width, i.height from product_images i join products p on p.id = i.product_id
-    where p.slug = 'the-merino-crew' and i.role = 'main'`
-  for (let n = 1; n <= SHIRTS; n++) {
-    const number = String(n).padStart(2, '0')
-    const colour = n % 2 ? { name: 'Blue', hex: '#9DB2CF' } : { name: 'White', hex: '#F2F1EC' }
-    const [product] = await db<{ id: number }[]>`
-      insert into products (slug, name, fabric_line, side, category_id, price, gst_rule, hsn, size_system, summary, details, sort)
-      values (${`the-oxford-shirt-${number}`}, ${`The Oxford Shirt ${number}`}, 'in cotton oxford', 'men', ${category!.id},
-        ${(9_000 + n * 250) * 100}, ${db.json({ kind: 'apparel' })}, '6205', 'men-letter',
-        'A button-down shirt in cotton oxford.',
-        ${db.json({ composition: '100% cotton.', care: [], countryOfOrigin: 'Portugal', styleCode: `9${number}-01`, description: ['A button-down shirt in cotton oxford.'] })},
-        ${100 + n})
-      returning id`
-    const [row] = await db<{ id: number }[]>`
-      insert into product_colours (product_id, name, hex, sort) values (${product!.id}, ${colour.name}, ${colour.hex}, 0) returning id`
-    await db`
-      insert into product_images (product_id, colour_id, role, src, width, height, alt, sort)
-      values (${product!.id}, ${row!.id}, 'main', ${image!.src}, ${image!.width}, ${image!.height},
-        ${`A man in a ${colour.name.toLowerCase()} cotton oxford shirt against a pale wall`}, 0)`
-    for (const [index, size] of ['S', 'M', 'L', 'XL'].entries()) {
-      await db`
-        insert into variants (product_id, colour_id, size, sku, stock, sort)
-        values (${product!.id}, ${row!.id}, ${size}, ${`9${number}-01-${size}`}, 4, ${index})`
-    }
-  }
 }
 
 /** Catalogue reads are cached for a minute: wait until the site shows the added pieces. */
@@ -80,7 +42,6 @@ async function waitForCatalogue() {
 
 test.beforeAll(async ({}, testInfo) => {
   testInfo.setTimeout(200_000)
-  await addFixtures()
   await waitForCatalogue()
 })
 

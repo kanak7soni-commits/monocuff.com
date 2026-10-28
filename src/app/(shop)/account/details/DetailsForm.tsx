@@ -143,12 +143,8 @@ export function DetailsForm({ initial, mobile }: { initial: DetailsValue; mobile
             )}
           </Field>
           <div className={styles.readOnly}>
-            <span className={styles.readOnlyLabel} id="ad-mobile-label">
-              Mobile number
-            </span>
-            <span className={`${styles.readOnlyValue} num`} aria-labelledby="ad-mobile-label">
-              {mobile ?? 'Not added'}
-            </span>
+            <span className={styles.readOnlyLabel}>Mobile number</span>
+            <span className={`${styles.readOnlyValue} num`}>{mobile ?? 'Not added'}</span>
             <span className={styles.hint}>
               You sign in with this number. To change it, please call client services on{' '}
               <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>.
