@@ -1,3 +1,80 @@
-# e-com
+# Tenter storefront
 
-Design stage: see [design/](design/README.md) for the Selvedge storefront design system (canvas link, specification and research).
+A luxury clothing shop for India (prices in ₹, GST included), built on the Selvedge design system. "Tenter" is a stand-in name.
+
+- **Design:** [design/](design/README.md) holds the design system (`DESIGN.md`) and the 29 approved boards.
+- **Code:** Next.js 16, React 19, TypeScript, PostgreSQL 16 with Drizzle ORM, CSS Modules. Project rules are in [CLAUDE.md](CLAUDE.md).
+
+## See the site on your computer
+
+You need **Node.js 20.9 or later** (22 recommended) and **PostgreSQL 16**.
+
+1. Get the code and install packages:
+
+   ```bash
+   git clone https://github.com/chandanvsharma00/e-com.git
+   cd e-com
+   npm install
+   ```
+
+2. Create the database (run in a terminal where `psql` works as an administrator, for example `sudo -u postgres psql` on Linux or `psql postgres` on a Mac with Homebrew):
+
+   ```sql
+   CREATE ROLE tenter LOGIN PASSWORD 'tenter';
+   CREATE DATABASE tenter OWNER tenter;
+   ```
+
+3. Copy the settings file and set a secret:
+
+   ```bash
+   cp .env.example .env.local
+   # then edit .env.local and replace SESSION_SECRET with a long random string,
+   # for example the output of: openssl rand -base64 48
+   ```
+
+4. Create the tables and load the sample catalogue and two sample customers:
+
+   ```bash
+   npm run db:migrate
+   npm run db:seed
+   ```
+
+5. Start the site and open <http://localhost:3000>:
+
+   ```bash
+   npm run dev
+   ```
+
+   For the speed of the real site, use a production build instead: `npm run build` then `npm start`.
+
+### Trying it out
+
+- **Shop:** add something to the bag and check out. Payments use the built-in **test gateway**, so no money moves:
+  - **UPI:** the payment page has a "Test payment" panel with Approve and Decline.
+  - **Card:** `4111 1111 1111 1111` succeeds, `4000 0000 0000 0002` is declined; any future expiry and any CVV; the one-time password is `123456`.
+  - **Cash on delivery:** confirms at once, on orders up to ₹50,000.
+- **Sign in** as the sample customer Ananya Rao with mobile **98200 41873**. No SMS is sent: messages are stored in the `outbox` table, so read the code with:
+
+  ```bash
+  psql postgres://tenter:tenter@127.0.0.1:5432/tenter -c "select body from outbox order by created_at desc limit 1"
+  ```
+
+  Her account has past orders, a parcel in transit (TN-0396), a return and GST invoices.
+- **Phone layout:** open your browser's developer tools and switch to a phone-sized view, or open `http://<your computer's local IP>:3000` on a phone on the same Wi-Fi.
+- **Components:** <http://localhost:3000/styleguide> shows every component (development only).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server on port 3000 |
+| `npm run build` / `npm start` | Production build and server |
+| `npm run typecheck` / `npm run lint` | TypeScript and ESLint |
+| `npm test` | Unit tests |
+| `npm run test:integration` | Database tests (uses a `tenter_test` database owned by `tenter`) |
+| `npm run test:e2e` | Browser tests with Playwright on a production build |
+| `npm run db:migrate` / `npm run db:seed` | Create tables / reset the sample data |
+
+## Putting it online
+
+The site needs a Node.js host and a PostgreSQL database, for example Vercel with Neon, Supabase or another managed Postgres. Set the variables from `.env.example` on the host (with `SITE_URL` set to the real address), run `npm run db:migrate` against the production database, and schedule `POST /api/cron/expire-orders` every few minutes with the `CRON_SECRET` bearer token. Before taking real orders, connect a real payment provider and SMS/email sender in place of the test gateway and the outbox.
