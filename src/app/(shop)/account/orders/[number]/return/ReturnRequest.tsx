@@ -140,6 +140,50 @@ export function ReturnRequest(props: ReturnRequestProps) {
   const pieces = names(rows.map((r) => r.line.shortName))
   const firstCheckbox = `${uid}-line-${open[0]?.orderLineId ?? 0}`
 
+  // Nothing left to return (everything is on its way back or refunded): no form, just where each
+  // item has got to. After the last item's pickup is booked the confirmation stays instead.
+  if (open.length === 0 && !done) {
+    return (
+      <div className={styles.nothing}>
+        <p className={styles.lead}>Every item in this order has been returned or is already on its way back to us.</p>
+        <ul className={styles.items}>
+          {lines.map((line) => (
+            <li key={line.orderLineId} className={`${styles.item} ${styles.itemDisabled}`}>
+              <div className={`${styles.itemRow} ${styles.itemRowPlain}`}>
+                <Image
+                  src={line.image.src}
+                  alt={line.image.alt}
+                  width={64}
+                  height={96}
+                  sizes="64px"
+                  quality={75}
+                  className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}
+                />
+                <div className={styles.itemText}>
+                  <span className={styles.itemName}>{line.name}</span>
+                  <span className={styles.itemFabric}>{line.fabricLine}</span>
+                  <span className={styles.itemMeta}>{lineDetail(line)}</span>
+                  {line.note ? (
+                    <span className={styles.itemNote}>
+                      {line.note.text} {line.note.link ? <Link href={line.note.link.href}>{line.note.link.label}</Link> : null}
+                    </span>
+                  ) : null}
+                </div>
+                <span className={`price ${styles.itemPrice}`}>{formatINR(line.unitPrice * line.ordered)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.closedActions}>
+          <Button href={`/account/orders/${props.orderNumber}`}>Back to order {props.orderNumber}</Button>
+          <a href={props.helpHref} className={styles.textLink}>
+            Chat with a client advisor on WhatsApp
+          </a>
+        </div>
+      </div>
+    )
+  }
+
   function update(id: number, change: Partial<Choice>) {
     setChosen((current) => {
       const before = current[id]
@@ -410,9 +454,6 @@ export function ReturnRequest(props: ReturnRequestProps) {
               )
             })}
           </ul>
-          {open.length === 0 && !done ? (
-            <p className={styles.allReturned}>Every item in this order is already on its way back to us, or has been returned.</p>
-          ) : null}
         </section>
 
         <section aria-labelledby={`${uid}-h-pickup`} className={styles.section}>

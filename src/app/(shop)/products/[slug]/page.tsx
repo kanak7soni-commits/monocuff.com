@@ -85,7 +85,11 @@ export default async function ProductPage({ params }: { params: Params }) {
 
   const crumbs = productCrumbs(product)
   const garment = garmentWord(product.category.slug, product.sizeSystem)
-  const photos: ProductPhoto[] = product.images.map((image) => ({ ...image, colourId: imageColours[image.src] ?? null }))
+  // The drawing shows the cut, not a colour, so it stays in the gallery whichever colour is chosen.
+  const photos: ProductPhoto[] = product.images.map((image) => ({
+    ...image,
+    colourId: image.role === 'flat' ? null : (imageColours[image.src] ?? null),
+  }))
   const photographed = product.colours.map((c) => c.id).filter((id) => photos.some((p) => p.colourId === id))
   const model = product.details.model ?? null
   const measurements = product.details.measurements ?? null
@@ -140,7 +144,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 <WovenLabel className={styles.woven}>{madeInLabel(product.details.countryOfOrigin)}</WovenLabel>
               </div>
               <h1 className={styles.name}>
-                {product.name}
+                {product.name}{' '}
                 <span className={styles.fabricLine}>{product.fabricLine}</span>
               </h1>
               <p className={styles.priceBlock}>
@@ -196,7 +200,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             </div>
             <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 3 }} label="Complete the look" className={styles.railGrid}>
               {look.map((card) => (
-                <RailCard key={card.id} card={card} stock={railStock} />
+                <RailCard key={card.id} card={card} stock={railStock} sizes={LOOK_SIZES} />
               ))}
             </ProductGrid>
           </section>
@@ -216,7 +220,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             </div>
             <ProductGrid columns={{ phone: 2, tablet: 2, desktop: 4 }} label="You may also like" className={styles.railGrid}>
               {alsoLike.items.map((card) => (
-                <RailCard key={card.id} card={card} stock={railStock} />
+                <RailCard key={card.id} card={card} stock={railStock} sizes={ALSO_LIKE_SIZES} />
               ))}
             </ProductGrid>
           </section>
@@ -226,8 +230,14 @@ export default async function ProductPage({ params }: { params: Params }) {
   )
 }
 
-function RailCard({ card, stock }: { card: ProductCardData; stock: Awaited<ReturnType<typeof getCardStock>> }) {
-  const sizes = cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })
+/*
+ * Image widths for the rails. "Complete the look" has three columns on a tablet and, on a desktop,
+ * three of the four columns beside its heading, so each card is a quarter of the row.
+ */
+const LOOK_SIZES = cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })
+const ALSO_LIKE_SIZES = cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })
+
+function RailCard({ card, stock, sizes }: { card: ProductCardData; stock: Awaited<ReturnType<typeof getCardStock>>; sizes: string }) {
   return <ProductCard product={card} stockLine={stockLine(stock[card.id] ?? [])} sizes={sizes} />
 }
 

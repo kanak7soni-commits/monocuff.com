@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useId, useRef, useState, type CSSProperties } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
-import { setWishlistSizeAction, toggleWishlistAction } from '@/app/actions/wishlist'
+import { restoreWishlistAction, setWishlistSizeAction, toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
 import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
 import type { SizeSystem } from '@/lib/sizes'
@@ -102,8 +102,8 @@ export function WishlistView({ pieces, signedIn, shopHref }: WishlistViewProps) 
 
   async function undo(piece: WishlistCardData, size: string | null) {
     try {
-      const saved = await toggleWishlistAction(piece.productId)
-      if (saved && size) await setWishlistSizeAction(piece.productId, size)
+      // Back with its colour and size in one step, so the redrawn wishlist shows the size chosen.
+      await restoreWishlistAction(piece.productId, { colourId: piece.colour.id, size })
       setRemoved((list) => list.filter((id) => id !== piece.productId))
       setNotice({ kind: 'info', text: `${hasOrHave(piece.name)} been added back to your wishlist.` })
     } catch {
@@ -130,22 +130,22 @@ export function WishlistView({ pieces, signedIn, shopHref }: WishlistViewProps) 
 
       {!signedIn ? (
         <p className={styles.signIn}>
-          {shown.length ? 'Your wishlist is saved in this browser. ' : 'Saved pieces on another device? '}
+          {shown.length ? 'Your wishlist is saved in this browser. ' : 'Have a wishlist on another device? '}
           <SignInLink next="/wishlist" />
-          {shown.length ? ' to keep it on every device.' : ' to see them here.'}
+          {shown.length ? ' to keep it on every device.' : ' to see it here.'}
         </p>
       ) : null}
 
       {shown.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyText}>Your wishlist is empty.</p>
-          <p className={styles.emptyHint}>Pieces you save will appear here, with the sizes still in stock.</p>
+          <p className={styles.emptyHint}>Anything you add to your wishlist will appear here, with the sizes still in stock.</p>
           <Link href={shopHref} className={styles.textLink}>
             Continue shopping
           </Link>
         </div>
       ) : (
-        <ul role="list" className={styles.grid} aria-label="Saved pieces">
+        <ul role="list" className={styles.grid} aria-label="Items in your wishlist">
           {shown.map((piece, index) => (
             <li key={piece.productId} className={styles.cell}>
               <WishlistCard piece={piece} priority={index < 2} onRemove={(size) => void remove(piece, size)} />

@@ -1,12 +1,13 @@
 import 'server-only'
 
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { SizeStock } from '@/lib/product-display'
+import type { Side } from '@/theme/store'
 import type { LookPiece } from '@/ui/ShopTheLook/types'
 import { getProduct } from './catalog'
 import { db } from './db/client'
-import { products, variants } from './db/schema'
+import { categories, products, variants } from './db/schema'
 
 /**
  * Reads for the editorial pages (the two home pages, the journal and the fabric pages). Kept out
@@ -50,6 +51,24 @@ export async function getCardStock(productIds: number[]): Promise<Record<number,
   const byProduct: Record<number, SizeStock[]> = {}
   for (const row of rows) (byProduct[row.productId] ??= []).push({ size: row.size, stock: row.stock })
   return byProduct
+}
+
+/**
+ * How many new arrivals a side has, unisex pieces included, counted as its "New in" collection
+ * (/women/new-in) lists them: for "Shop all new arrivals (18)" on the home page, which shows only
+ * the first few. Cached for a minute under the "catalog" tag, like the cards.
+ */
+export async function countNewArrivals(side: Side): Promise<number> {
+  'use cache'
+  cacheLife('minutes')
+  cacheTag('catalog')
+
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .where(and(eq(products.status, 'active'), eq(products.isNew, true), or(eq(products.side, side), eq(products.side, 'unisex'))))
+  return row?.count ?? 0
 }
 
 /**

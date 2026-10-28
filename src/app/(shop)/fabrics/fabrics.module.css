@@ -167,6 +167,15 @@
   text-decoration: underline;
 }
 
+/* Touch screens keep a 44 px target. */
+@media (pointer: coarse) {
+  .textLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}
+
 .empty {
   max-width: 40em;
   padding: 24px;

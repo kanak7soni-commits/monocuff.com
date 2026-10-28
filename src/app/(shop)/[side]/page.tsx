@@ -11,7 +11,7 @@ import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { heightLabel } from '@/lib/sizes'
 import { siteJsonLd } from '@/lib/structured-data'
 import { getCategories, getFabrics, getProduct, listProducts, type ProductCardData } from '@/server/catalog'
-import { getCardStock, getLookPieces } from '@/server/editorial'
+import { countNewArrivals, getCardStock, getLookPieces } from '@/server/editorial'
 import { store, type Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
@@ -89,16 +89,16 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
   if (!side) notFound()
   const campaign = campaigns[side]
 
-  const [categories, newIn, fabrics, lookPieces, lead, feature, gifts] = await Promise.all([
+  const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, gifts] = await Promise.all([
     getCategories(side),
-    listProducts({ side, isNew: true }),
+    listProducts({ side, isNew: true, limit: 4 }),
+    countNewArrivals(side),
     getFabrics(),
     getLookPieces(campaign.look),
     getProduct(campaign.look[0]!),
     getProduct(campaign.categoryFeature.slug),
     listProducts({ slugs: campaign.gifts }),
   ])
-  const newShown = newIn.slice(0, 4)
   // A single new arrival is shown beside a second photograph of it, so the row reads as a feature.
   const [stock, newFeature] = await Promise.all([
     getCardStock([...newShown, ...gifts].map((p) => p.id)),
@@ -120,6 +120,34 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
   const leadStory = storiesForSide(side)[0] ?? journalStories[0]!
   const moreStories = journalStories.filter((s) => s.slug !== leadStory.slug).slice(0, 3)
   const giftLine = `${store.announcement.text.split('. ')[0]?.replace(/\.$/, '')}.`
+
+  // The category index, shown once: after "New in" on phones (MHome) and before it from 768 px (Home).
+  const categoryIndex = (
+    <ul className={styles.categoryList}>
+      {shownCategories.map((c) => (
+        <li key={c.slug}>
+          <Link href={`/${side}/${c.slug}`} className={styles.categoryRow}>
+            <span className={styles.categoryName}>{c.name}</span>
+            <span className={styles.categoryMeta}>
+              {items(c.count)}
+              <Icon name="chevron-right" size={16} className={styles.chevron} />
+            </span>
+          </Link>
+        </li>
+      ))}
+      {gifts.length ? (
+        <li>
+          <a href="#home-gifts" className={styles.categoryRow}>
+            <span className={styles.categoryName}>Diwali gifts &amp; gift cards</span>
+            <span className={styles.categoryMeta}>
+              <span className="price">From {formatINR(giftFrom)}</span>
+              <Icon name="chevron-right" size={16} className={styles.chevron} />
+            </span>
+          </a>
+        </li>
+      ) : null}
+    </ul>
+  )
 
   return (
     <div className={styles.home}>
@@ -170,36 +198,13 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
         </div>
       </section>
 
-      {/* ───────── Shop by category ───────── */}
-      <section aria-labelledby="home-categories" className={`page-width ${styles.section}`}>
+      {/* ───────── Shop by category (from 768 px: first, beside the photograph, as on Home) ───────── */}
+      <section aria-labelledby="home-categories" className={`page-width ${styles.section} ${styles.categoriesWide}`}>
         <h2 id="home-categories" className={`${styles.h2} ${styles.categoriesTitle}`}>
           Shop by category
         </h2>
         <div className={styles.categories} style={{ '--category-rows': shownCategories.length + (gifts.length ? 1 : 0) } as CSSProperties}>
-          <ul className={styles.categoryList}>
-            {shownCategories.map((c) => (
-              <li key={c.slug}>
-                <Link href={`/${side}/${c.slug}`} className={styles.categoryRow}>
-                  <span className={styles.categoryName}>{c.name}</span>
-                  <span className={styles.categoryMeta}>
-                    {items(c.count)}
-                    <Icon name="chevron-right" size={16} className={styles.chevron} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-            {gifts.length ? (
-              <li>
-                <a href="#home-gifts" className={styles.categoryRow}>
-                  <span className={styles.categoryName}>Diwali gifts &amp; gift cards</span>
-                  <span className={styles.categoryMeta}>
-                    <span className="price">From {formatINR(giftFrom)}</span>
-                    <Icon name="chevron-right" size={16} className={styles.chevron} />
-                  </span>
-                </a>
-              </li>
-            ) : null}
-          </ul>
+          {categoryIndex}
           {feature ? <CategoryFeature product={feature} position={campaign.categoryFeature.position} /> : null}
         </div>
       </section>
@@ -230,7 +235,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
               </p>
             ) : null}
             <Link href={`/${side}/new-in`} className={styles.textLink}>
-              Shop all new arrivals ({newIn.length})
+              Shop all new arrivals ({newCount})
             </Link>
           </div>
           {featureImage && newFeature ? (
@@ -257,6 +262,14 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
           </ProductGrid>
         </section>
       ) : null}
+
+      {/* ───────── Shop by category (phones: after New in, as on MHome) ───────── */}
+      <section aria-labelledby="home-categories-phone" className={`page-width ${styles.section} ${styles.categoriesPhone}`}>
+        <h2 id="home-categories-phone" className={`${styles.h2} ${styles.categoriesTitle}`}>
+          Shop by category
+        </h2>
+        {categoryIndex}
+      </section>
 
       {/* ───────── Diwali gifts ───────── */}
       {gifts.length ? (

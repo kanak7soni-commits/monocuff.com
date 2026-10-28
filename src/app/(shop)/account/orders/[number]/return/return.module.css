@@ -307,9 +307,22 @@
   margin-top: var(--s-1);
 }
 
-.allReturned {
-  font-size: var(--fs-body);
-  color: var(--ink-muted);
+/* Nothing left to return. */
+.nothing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  max-width: 760px;
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}
+
+.itemRowPlain {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.itemRowPlain .itemPrice {
+  grid-column: 2;
 }
 
 /* ───────────── 2. Pickup ───────────── */
@@ -631,6 +644,14 @@
   }
 
   .itemPrice {
+    grid-column: auto;
+  }
+
+  .itemRowPlain {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+
+  .itemRowPlain .itemPrice {
     grid-column: auto;
   }
 

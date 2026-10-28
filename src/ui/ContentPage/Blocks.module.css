@@ -134,6 +134,18 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * Touch screens: the one link of a row or a table cell (a phone number, "Chat with a client
+ * advisor", a photographer's name) gets a 44 px target. Vertical padding on an inline box widens
+ * what can be tapped without moving a line.
+ */
+@media (pointer: coarse) {
+  .dlRow dd > a:only-child,
+  .table td > a:only-child {
+    padding-block: 13px;
+  }
+}
+
 @media (min-width: 768px) {
   .dlRow {
     grid-template-columns: 200px minmax(0, 1fr);

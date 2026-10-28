@@ -197,7 +197,8 @@ test.describe('product page', () => {
     await expect(delivery.getByText('Free returns within 30 days, with doorstep pickup.')).toBeVisible()
     await expect(delivery.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
 
-    await page.reload({ waitUntil: 'networkidle' })
+    // Not 'networkidle': after a reload the header's prefetches can stay queued for about 30 s.
+    await page.reload()
     await expect(page.getByRole('region', { name: 'Delivery and returns' }).getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
   })
 
@@ -308,7 +309,8 @@ test.describe('wishlist', () => {
     await page.keyboard.press('Escape')
 
     // The size chosen is kept with the piece.
-    await page.reload({ waitUntil: 'networkidle' })
+    // Not 'networkidle': after a reload the header's prefetches can stay queued for about 30 s.
+    await page.reload()
     await expect(page.getByRole('article', { name: 'The Ink Coat' }).getByRole('button', { name: 'S, UK 8' })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -323,14 +325,22 @@ test.describe('wishlist', () => {
     // Newest first.
     await expect(page.getByRole('article').first()).toHaveAccessibleName('The Driving Gloves')
 
+    // A size chosen on the wishlist comes back with the piece.
+    const rollNeck = page.getByRole('article', { name: 'The Roll-neck' })
+    await rollNeck.getByRole('button', { name: 'M, UK 10' }).click()
+    await expect(rollNeck.getByRole('button', { name: 'M, UK 10' })).toHaveAttribute('aria-pressed', 'true')
+
     await page.getByRole('button', { name: 'Remove the Roll-neck from your wishlist' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'The Roll-neck has been removed from your wishlist.' })).toBeVisible()
     await expect(page.getByRole('main').getByText('1 item', { exact: true })).toBeVisible()
     await expect(page.getByRole('article', { name: 'The Roll-neck' })).toHaveCount(0)
+    if (!isPhone(page)) await expect(page.getByRole('banner').getByRole('link', { name: 'Wishlist, 1 item' })).toBeVisible()
 
     await page.getByRole('button', { name: /^Undo/ }).click()
     await expect(page.getByText('The Roll-neck has been added back to your wishlist.')).toBeVisible()
-    await expect(page.getByRole('article', { name: 'The Roll-neck' })).toBeVisible()
+    await expect(rollNeck).toBeVisible()
+    await expect(rollNeck.getByRole('button', { name: 'M, UK 10' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('main').getByText('2 items', { exact: true })).toBeVisible()
+    if (!isPhone(page)) await expect(page.getByRole('banner').getByRole('link', { name: 'Wishlist, 2 items' })).toBeVisible()
   })
 })

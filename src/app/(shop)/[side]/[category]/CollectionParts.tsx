@@ -179,6 +179,8 @@ export async function EmptyCollection({ collection }: { collection: Collection }
   const categories = (await getCategories(collection.side)).filter((c) => c.count > 0 && c.slug !== collection.slug)
   const owner = collection.side === 'men' ? 'men' : 'women'
   const title = collection.kind === 'sale' ? 'The sale is not on at the moment' : 'Nothing here at the moment'
+  // "We have no tailoring for men in the shop yet." reads correctly for plural and mass nouns alike.
+  const noun = collection.name.toLowerCase().replace(' & ', ' or ')
   return (
     <section className={styles.empty} aria-labelledby="empty-collection">
       <div className={styles.emptyText}>
@@ -187,10 +189,10 @@ export async function EmptyCollection({ collection }: { collection: Collection }
         </h2>
         <p className={styles.emptyLede}>
           {collection.kind === 'sale'
-            ? 'Reduced pieces appear here when a sale begins.'
+            ? 'Sale pieces appear here when a sale begins.'
             : collection.kind === 'new-in'
               ? 'New pieces appear here as they arrive.'
-              : `There are no ${collection.name.toLowerCase().replace(' & ', ' or ')} in the collection for ${owner} at the moment.`}
+              : `We have no ${noun} for ${owner} in the shop yet.`}
         </p>
         {categories.length ? (
           <nav aria-labelledby="empty-categories" className={styles.emptyNav}>
@@ -349,8 +351,10 @@ export function ResultsSkeleton({ count, renderLook }: { count: number; renderLo
   const cards = Array.from({ length: count }, (_, index) => (
     <div key={index} className={styles.skeletonCard} aria-hidden="true">
       <Skeleton className={styles.skeletonImage} />
-      <Skeleton lines={2} height={14} />
-      <Skeleton width="34%" height={14} />
+      <div className={styles.skeletonText}>
+        <Skeleton lines={2} height={14} />
+        <Skeleton width="34%" height={14} />
+      </div>
     </div>
   ))
   return (

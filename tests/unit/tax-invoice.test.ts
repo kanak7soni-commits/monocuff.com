@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { inclusiveBreakdown, splitTax } from '@/lib/gst'
-import { DELIVERY_SAC, halfRate, invoiceRows } from '@/lib/tax-invoice'
+import { DELIVERY_SAC, formatInvoiceAmount, halfRate, invoiceRows } from '@/lib/tax-invoice'
 
 function line(description: string, unitPrice: number, quantity = 1, hsn = '6204') {
   const b = inclusiveBreakdown({ kind: 'apparel' }, unitPrice, quantity)
@@ -53,5 +53,16 @@ describe('GST tax invoice rows', () => {
     expect(halfRate(18)).toBe('9%')
     expect(halfRate(5)).toBe('2.5%')
     expect(halfRate(12)).toBe('6%')
+  })
+})
+
+describe('amounts on the tax invoice', () => {
+  it('always shows paise, with Indian digit grouping', () => {
+    expect(formatInvoiceAmount(1_084_746)).toBe('₹10,847.46')
+    expect(formatInvoiceAmount(1_280_000)).toBe('₹12,800.00')
+    expect(formatInvoiceAmount(14_800_000)).toBe('₹1,48,000.00')
+    expect(formatInvoiceAmount(5)).toBe('₹0.05')
+    expect(formatInvoiceAmount(0)).toBe('₹0.00')
+    expect(() => formatInvoiceAmount(1.5)).toThrow()
   })
 })

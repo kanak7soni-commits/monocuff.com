@@ -133,3 +133,14 @@ export function halfRate(rate: number): string {
   const half = rate / 2
   return `${Number.isInteger(half) ? half : half.toFixed(1)}%`
 }
+
+const twoPlaces = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/**
+ * An amount on the tax invoice, always to the paisa so the columns read alike: "₹10,847.46",
+ * "₹12,800.00". Everywhere else in the shop whole rupees drop the paise (`formatINR`).
+ */
+export function formatInvoiceAmount(amount: Paise): string {
+  if (!Number.isSafeInteger(amount)) throw new Error(`Amount must be a whole number of paise, got ${amount}`)
+  return `${amount < 0 ? '−' : ''}₹${twoPlaces.format(Math.abs(amount) / 100)}`
+}

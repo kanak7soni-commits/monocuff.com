@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { trackOrderAction, type TrackedOrder } from '@/app/actions/track'
 import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
@@ -35,6 +35,15 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
   const numberRef = useRef<HTMLInputElement>(null)
   const mobileRef = useRef<HTMLInputElement>(null)
   const resultRef = useRef<HTMLHeadingElement>(null)
+  const shown = useRef(false)
+
+  // Focus follows the view once it is on screen: the order's headline when it appears, the order
+  // number field when the visitor goes back to track another.
+  useEffect(() => {
+    if (order) resultRef.current?.focus()
+    else if (shown.current) numberRef.current?.focus()
+    shown.current = Boolean(order)
+  }, [order])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -53,7 +62,6 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
       const result = await trackOrderAction(number, mobile)
       if (result.ok) {
         setOrder(result.order)
-        requestAnimationFrame(() => resultRef.current?.focus())
       } else {
         setErrors(result.fieldErrors ?? {})
         setFormError(result.fieldErrors ? null : result.message)
@@ -149,7 +157,6 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
                 onClick={() => {
                   setOrder(null)
                   setNumber('')
-                  requestAnimationFrame(() => numberRef.current?.focus())
                 }}
               >
                 Track another order

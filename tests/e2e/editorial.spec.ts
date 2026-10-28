@@ -85,6 +85,12 @@ for (const side of ['women', 'men'] as const) {
       await expect(link).toHaveAttribute('href', `/${side}/${c.slug}`)
     }
     await expect(categories.getByRole('link', { name: /^Diwali gifts & gift cards\s+From ₹5,000$/ })).toHaveAttribute('href', '#home-gifts')
+    // One index is shown: after New in on phones (MHome), before it from 768 px (Home).
+    await expect(main.getByRole('region', { name: 'Shop by category' })).toHaveCount(1)
+    const categoriesTop = (await categories.boundingBox())!.y
+    const newInTop = (await main.getByRole('region', { name: 'New in' }).boundingBox())!.y
+    if (isPhone(page)) expect(categoriesTop).toBeGreaterThan(newInTop)
+    else expect(categoriesTop).toBeLessThan(newInTop)
 
     // New in: the side's new arrivals, and the count of all of them.
     const [newRow] = await db<{ count: number }[]>`
@@ -272,6 +278,38 @@ test('help pages list the other help pages, and an unknown page is a 404', async
     expect(response?.status(), href).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' }), href).toBeVisible()
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first(), href).toBeAttached()
+  }
+})
+
+/**
+ * On a touch screen every link and button in the page's content is at least 44 px tall, except
+ * links inside running text, and links stretched over their whole card.
+ */
+async function smallTouchTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const small: string[] = []
+    for (const el of document.querySelectorAll<HTMLElement>('main a[href], main button, main summary')) {
+      const box = el.getBoundingClientRect()
+      if (!box.width || !box.height) continue
+      const parent = el.parentElement
+      const inText =
+        getComputedStyle(el).display === 'inline' &&
+        !!parent &&
+        /^(P|LI|SPAN|FIGCAPTION)$/.test(parent.tagName) &&
+        (parent.textContent ?? '').trim().length > (el.textContent ?? '').trim().length + 3
+      const after = getComputedStyle(el, '::after')
+      const stretched = after.content !== 'none' && after.position === 'absolute'
+      if (!inText && !stretched && box.height < 44) small.push(`${(el.textContent ?? '').trim().slice(0, 40)} (${Math.round(box.height)} px)`)
+    }
+    return small
+  })
+}
+
+test('links and buttons are at least 44 px tall on a touch screen', async ({ page }) => {
+  test.skip(!isPhone(page), 'The phone project is the touch screen.')
+  for (const path of ['/women', '/men', '/journal/making-the-reading-coat', '/fabrics/loden', '/about/atelier', '/help/contact', '/credits']) {
+    await page.goto(path, { waitUntil: 'networkidle' })
+    expect(await smallTouchTargets(page), path).toEqual([])
   }
 })
 

@@ -11,6 +11,7 @@ import { getCompleteTheLook, getImageColours, getYouMayAlsoLike, sideOf } from '
 import { signInAs } from '@/server/session'
 import { getSavedPin, getWishlistView } from '@/server/shopper'
 import { setWishlistSize, toggleWishlist } from '@/server/wishlist'
+import { restoreWishlistAction } from '@/app/actions/wishlist'
 
 beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
@@ -216,6 +217,31 @@ describe('getWishlistView', () => {
     } finally {
       await db.update(products).set({ status: 'active' }).where(eq(products.id, ink))
     }
+  })
+
+  it('puts a removed piece back with its colour and size in one step (Undo)', async () => {
+    const ink = await productId('the-ink-coat')
+    const [loden] = await db
+      .select({ id: productColours.id })
+      .from(productColours)
+      .where(and(eq(productColours.productId, ink), eq(productColours.name, 'Loden')))
+    expect(await toggleWishlist(ink)).toBe(true)
+    expect(await toggleWishlist(ink)).toBe(false)
+    expect((await getWishlistView()).pieces).toEqual([])
+
+    expect(await restoreWishlistAction(ink, { colourId: loden!.id, size: 'M' })).toBe(true)
+    const [coat] = (await getWishlistView()).pieces
+    expect(coat?.colour.name).toBe('Loden')
+    expect(coat?.size).toBe('M')
+    // Its sizes are the colour saved.
+    const lodenVariants = await db.select({ id: variants.id }).from(variants).where(eq(variants.colourId, loden!.id))
+    expect(coat!.sizes.every((s) => lodenVariants.some((v) => v.id === s.variantId))).toBe(true)
+
+    // Already there: nothing changes. Nonsense is refused.
+    expect(await restoreWishlistAction(ink, { size: 'XL' })).toBe(true)
+    expect((await getWishlistView()).pieces.map((p) => [p.name, p.size])).toEqual([['The Ink Coat', 'M']])
+    expect(await restoreWishlistAction(-4)).toBe(false)
+    expect(await restoreWishlistAction(1.5)).toBe(false)
   })
 
   it('says when the shopper is signed in', async () => {

@@ -7,7 +7,7 @@ import { getProduct, getStock } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
 import { fabrics, products, variants } from '@/server/db/schema'
-import { getCardStock, getLookPieces, getVariantStock, MAX_PRODUCTS_PER_READ } from '@/server/editorial'
+import { countNewArrivals, getCardStock, getLookPieces, getVariantStock, MAX_PRODUCTS_PER_READ } from '@/server/editorial'
 import { readEditorialPaths } from '@/server/editorial-paths'
 
 beforeAll(() => {
@@ -107,6 +107,23 @@ describe('getLookPieces', () => {
       expect(pieces.map((p) => p.slug)).toEqual(['the-ink-coat'])
     } finally {
       await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-moss-crew'))
+    }
+  })
+})
+
+describe('countNewArrivals', () => {
+  it('counts every active new arrival of a side, unisex pieces included, beyond the cards the home page shows', async () => {
+    for (const side of ['women', 'men'] as const) {
+      const expected = PRODUCTS.filter((p) => p.isNew && (p.side === side || p.side === 'unisex')).length
+      expect(await countNewArrivals(side)).toBe(expected)
+    }
+    const field = await productId('the-field-trench')
+    await db.update(products).set({ status: 'archived' }).where(eq(products.id, field))
+    try {
+      const expected = PRODUCTS.filter((p) => p.isNew && p.slug !== 'the-field-trench' && (p.side === 'women' || p.side === 'unisex')).length
+      expect(await countNewArrivals('women')).toBe(expected)
+    } finally {
+      await db.update(products).set({ status: 'active' }).where(eq(products.id, field))
     }
   })
 })

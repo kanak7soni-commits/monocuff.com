@@ -192,10 +192,11 @@ test.describe('a collection', () => {
     await expectCount(page, '1 item')
     expect(await gridNames(page)).toEqual(['The Ecru Trench'])
 
-    // A chip removes its filter.
+    // A chip removes its filter, and focus moves to the chip left in its place.
     await page.getByRole('link', { name: 'Remove filter: colour ecru' }).click()
     await expect(page).toHaveURL(/\/women\/coats-jackets\?size=L$/)
     await expect(page.locator('#collection-grid article')).toHaveCount(4)
+    await expect(page.getByRole('link', { name: 'Remove filter: size L' })).toBeFocused()
 
     // The back button restores the previous filter, and forward returns.
     await page.goBack()
@@ -209,10 +210,14 @@ test.describe('a collection', () => {
       const sheet = await openSheet(page)
       await sheet.getByRole('link', { name: 'Clear all' }).click()
       await expect(page).toHaveURL(/\/women\/coats-jackets$/)
+      // "Clear all" is now a disabled button; focus moves to "Show 5 items" instead of leaving the sheet.
+      await expect(sheet.getByRole('button', { name: 'Show 5 items' })).toBeFocused()
       await sheet.getByRole('button', { name: 'Show 5 items' }).click()
     } else {
       await page.getByRole('link', { name: 'Clear all', exact: true }).click()
       await expect(page).toHaveURL(/\/women\/coats-jackets$/)
+      // With no chips left, focus moves to the first filter rather than being lost.
+      await expect(page.getByRole('form', { name: 'Filter and sort' }).locator('summary').first()).toBeFocused()
     }
     await expect(page.locator('#collection-grid article')).toHaveCount(5)
     await expectCount(page, '5 items')
@@ -264,6 +269,21 @@ test.describe('a collection', () => {
     await expect(page.locator('#collection-grid article')).toHaveCount(SHIRTS)
     await expectProfessionalCopy(page)
     await axe(page)
+  })
+
+  test('on a tablet the look row sets its words under the photograph, and the fittings tile stays legible', async ({ page }) => {
+    test.skip(isPhone(page), 'A tablet-width check, run once from the desktop project.')
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await page.goto('/women/coats-jackets', { waitUntil: 'networkidle' })
+    const look = page.locator('section', { has: page.getByRole('heading', { name: 'Layered for evening' }) }).first()
+    const photo = await look.getByRole('img').boundingBox()
+    const heading = await look.getByRole('heading', { name: 'Layered for evening' }).boundingBox()
+    expect(heading!.y).toBeGreaterThan(photo!.y + photo!.height)
+    // The tile's heading keeps to the photograph's lower part rather than covering it.
+    const tile = page.locator('aside', { has: page.getByRole('heading', { name: /Complimentary sleeve/ }) })
+    const tilePhoto = await tile.getByRole('img').boundingBox()
+    const tileHeading = await tile.getByRole('heading').boundingBox()
+    expect(tileHeading!.height).toBeLessThan(tilePhoto!.height / 3)
   })
 
   test('the Sale collection shows only reduced pieces', async ({ page }) => {
@@ -326,6 +346,9 @@ test.describe('before the page is interactive', () => {
     await page.goto('/women/coats-jackets')
     if (isPhone(page)) {
       await page.locator('summary', { hasText: 'Filter and sort' }).click()
+      // Open in place, the form scrolls with the page (a pinned bar would hide its lower half).
+      const bar = page.locator('details[open]').locator('xpath=..')
+      expect(await bar.evaluate((el) => getComputedStyle(el).position)).not.toBe('sticky')
       // The whole size tile is the checkbox's target.
       await page.locator('details[open] form').getByRole('checkbox', { name: 'L', exact: true }).check()
       await page.locator('details[open] form').getByRole('button', { name: 'Show 5 items' }).click()
@@ -362,6 +385,7 @@ test.describe('unknown and empty collections', () => {
     await page.goto('/women/shirts-blouses', { waitUntil: 'networkidle' })
     await expectCount(page, '0 items')
     await expect(page.getByRole('heading', { name: 'Nothing here at the moment' })).toBeVisible()
+    await expect(page.getByText('We have no shirts or blouses for women in the shop yet.')).toBeVisible()
     await expect(page.getByRole('link', { name: /Coats & jackets/ }).last()).toHaveAttribute('href', '/women/coats-jackets')
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
     await expectProfessionalCopy(page)
@@ -398,6 +422,16 @@ test.describe('search', () => {
     await expect(page.getByRole('heading', { name: 'Shop by category' })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
+
+    // A popular search, then the back button: the field always shows the query the results are for.
+    const field = form.getByRole('searchbox', { name: 'Search' })
+    await page.getByRole('link', { name: 'Trench coat' }).click()
+    await expect(page).toHaveURL(/\/search\?q=trench$/)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results for “trench”')
+    await expect(field).toHaveValue('trench')
+    await page.goBack()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('No results for “qwzx”')
+    await expect(field).toHaveValue('qwzx')
   })
 
   test('the header search gives the full count and the results page agrees', async ({ page }) => {

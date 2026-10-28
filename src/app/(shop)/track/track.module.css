@@ -234,12 +234,6 @@
   }
 
   .resultBody {
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
-    grid-template-areas:
-      'head timeline'
-      'main timeline';
-    align-items: start;
-    gap: var(--s-6) var(--s-7);
     padding: var(--s-6);
   }
 }
@@ -270,5 +264,34 @@
   .note:first-child {
     padding-top: 0;
     border-top: 0;
+  }
+
+  /* With an order shown, it takes the full width and the notes sit side by side beneath it. */
+  .layout:has(.result) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s-8);
+  }
+
+  .layout:has(.result) .aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s-7);
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .layout:has(.result) .note:first-child {
+    padding-top: var(--s-5);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .resultBody {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-areas:
+      'head timeline'
+      'main timeline';
+    align-items: start;
+    gap: var(--s-6) 56px;
+    padding: var(--s-6) 36px 36px;
   }
 }

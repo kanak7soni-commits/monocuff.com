@@ -13,6 +13,7 @@ import { Icon } from '@/ui/Icon'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { Skeleton } from '@/ui/Skeleton'
+import { SearchField } from './SearchField'
 import styles from './search.module.css'
 
 /*
@@ -147,12 +148,12 @@ function SearchForm({ query }: { query: string }) {
           Search
         </label>
         <Icon name="search" size={20} strokeWidth={1.4} className={styles.fieldIcon} />
-        <input
+        <SearchField
           id="search-page-field"
           className={styles.input}
           type="search"
           name="q"
-          defaultValue={query}
+          query={query}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -249,7 +250,7 @@ async function Suggestions({ query }: { query: string | null }) {
           </h2>
           <ProductGrid label="New this week" columns={{ phone: 2, tablet: 3, desktop: 3 }}>
             {newIn.map((product) => (
-              <ProductCard key={product.id} product={product} variant="compact" sizes="(min-width: 1080px) 18vw, (min-width: 768px) 30vw, 46vw" />
+              <ProductCard key={product.id} product={product} sizes="(min-width: 1440px) 230px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw" />
             ))}
           </ProductGrid>
         </section>
@@ -265,8 +266,12 @@ function SearchSkeleton() {
         <Skeleton height={52} />
       </div>
       <div className={styles.header} aria-hidden="true">
-        <Skeleton width="min(520px, 80%)" height={48} />
-        <Skeleton width={80} height={18} />
+        <div className={styles.skeletonTitle}>
+          <Skeleton width="min(520px, 80%)" height="100%" />
+        </div>
+        <div className={styles.skeletonCount}>
+          <Skeleton width={80} height={16} />
+        </div>
       </div>
       <div className={styles.skeletonGrid} aria-hidden="true">
         {[0, 1, 2].map((n) => (

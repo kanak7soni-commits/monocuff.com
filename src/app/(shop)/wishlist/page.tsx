@@ -16,7 +16,7 @@ import styles from './wishlist.module.css'
 
 export const metadata = pageMetadata({
   title: 'Wishlist',
-  description: 'The pieces you have saved, with the sizes still in stock.',
+  description: 'Your wishlist, with the sizes still in stock.',
   path: '/wishlist',
   noIndex: true,
 })

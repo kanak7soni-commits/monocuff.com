@@ -100,8 +100,14 @@
 @media (pointer: coarse) {
   .filterButton,
   .toggle,
-  .sortButton {
+  .sortButton,
+  .panelShow,
+  .noscriptApply {
     height: 44px;
+  }
+
+  .panelClear {
+    min-height: 44px;
   }
 }
 
@@ -365,6 +371,10 @@
   .chip {
     height: 44px;
   }
+
+  .clearAll {
+    min-height: 44px;
+  }
 }
 
 .clearAll {
@@ -439,6 +449,11 @@
 
 .sheetFallback[open] {
   flex-basis: 100%;
+}
+
+/* Open in place, the form is taller than the screen: a pinned bar would hide its lower half and "Show 5 items". */
+.phoneBar:has(> .sheetFallback[open]) {
+  position: relative;
 }
 
 .sheetFallback[open] > .sheetForm {

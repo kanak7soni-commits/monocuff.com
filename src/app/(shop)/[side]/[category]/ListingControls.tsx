@@ -180,6 +180,26 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
   const chips = appliedFilters(query, facets)
   const count = filterCount(query)
 
+  // A removed chip takes its link with it: focus moves to the chip now in its place, or, when
+  // none are left, to the first filter (from 768 px) or the "Filter and sort" button (phones).
+  const phoneBarRef = useRef<HTMLDivElement>(null)
+  const refocus = useRef<{ area: 'bar' | 'phone'; index: number } | null>(null)
+  const chipsKey = chips.map((chip) => `${chip.key}:${chip.value}`).join('|')
+  useEffect(() => {
+    const target = refocus.current
+    const frame = phoneBarRef.current?.parentElement
+    refocus.current = null
+    if (!target || !frame) return
+    const links = frame.querySelectorAll<HTMLElement>(`.${target.area === 'phone' ? styles.phoneChip : styles.chip}`)
+    const next =
+      links[Math.min(target.index, links.length - 1)] ??
+      frame.querySelector<HTMLElement>(target.area === 'phone' ? `.${styles.sheetTrigger}` : `.${styles.bar} summary`)
+    next?.focus()
+  }, [chipsKey])
+  const removing = useCallback((area: 'bar' | 'phone', index: number) => {
+    refocus.current = { area, index }
+  }, [])
+
   return (
     <>
       <FilterBar facets={facets} total={total} hydrated={hydrated} change={change} onPanelOpen={startSession} />
@@ -188,22 +208,22 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
         <div className={styles.applied}>
           <h2 className="visually-hidden">Filters</h2>
           <ul className={styles.chips}>
-            {chips.map((chip) => (
+            {chips.map((chip, index) => (
               <li key={`${chip.key}-${chip.value}`}>
-                <FilterLink query={chip.query} className={styles.chip} aria-label={chip.removeLabel}>
+                <FilterLink query={chip.query} className={styles.chip} aria-label={chip.removeLabel} onNavigate={() => removing('bar', index)}>
                   <ChipText label={chip.label} />
                   <Icon name="close" size={10} strokeWidth={1.4} />
                 </FilterLink>
               </li>
             ))}
           </ul>
-          <FilterLink query={withoutFilters(query)} className={styles.clearAll}>
+          <FilterLink query={withoutFilters(query)} className={styles.clearAll} onNavigate={() => removing('bar', chips.length)}>
             Clear all
           </FilterLink>
         </div>
       ) : null}
 
-      <div className={styles.phoneBar}>
+      <div className={styles.phoneBar} ref={phoneBarRef}>
         {hydrated ? (
           <button
             type="button"
@@ -232,9 +252,9 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
         )}
         {chips.length > 0 ? (
           <ul className={styles.phoneChips} aria-label="Filters">
-            {chips.map((chip) => (
+            {chips.map((chip, index) => (
               <li key={`${chip.key}-${chip.value}`}>
-                <FilterLink query={chip.query} className={styles.phoneChip} aria-label={chip.removeLabel}>
+                <FilterLink query={chip.query} className={styles.phoneChip} aria-label={chip.removeLabel} onNavigate={() => removing('phone', index)}>
                   <ChipText label={chip.label} />
                   <Icon name="close" size={10} strokeWidth={1.4} />
                 </FilterLink>
@@ -414,6 +434,14 @@ function FacetPanel({
   const { query } = useListing()
   const title = FACET_TITLE[facetKey]
   const chosen = query[facetKey].length
+  // "Clear" goes once nothing is chosen; focus moves to the first choice instead of being lost.
+  const panelRef = useRef<HTMLDivElement>(null)
+  const cleared = useRef(false)
+  useEffect(() => {
+    if (!cleared.current || chosen > 0) return
+    cleared.current = false
+    panelRef.current?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus()
+  }, [chosen])
   return (
     <details name="listing-panel" className={styles.panelHost} onToggle={onToggle}>
       <summary className={chosen ? `${styles.filterButton} ${styles.filterOn}` : styles.filterButton}>
@@ -423,7 +451,7 @@ function FacetPanel({
         </span>
         <Icon name="chevron-down" size={12} strokeWidth={1.4} className={styles.chevron} />
       </summary>
-      <div className={styles.panel} role="group" aria-label={title}>
+      <div className={styles.panel} role="group" aria-label={title} ref={panelRef}>
         {facetKey === 'sizes' ? (
           <p className={styles.panelGuide}>
             <a href={SIZE_GUIDE_HREF}>Size guide</a>
@@ -438,7 +466,14 @@ function FacetPanel({
         </ul>
         <div className={styles.panelFooter}>
           {chosen ? (
-            <FilterLink query={withoutFacet(query, facetKey)} replace className={styles.panelClear}>
+            <FilterLink
+              query={withoutFacet(query, facetKey)}
+              replace
+              className={styles.panelClear}
+              onNavigate={() => {
+                cleared.current = true
+              }}
+            >
               Clear<span className="visually-hidden"> {title.toLowerCase()}</span>
             </FilterLink>
           ) : (
@@ -555,7 +590,7 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
                     className={styles.hiddenInput}
                   />
                   <span className="num">{option.value}</span>
-                  {disabled ? <span className="visually-hidden">, none in this view</span> : null}
+                  {disabled ? <span className="visually-hidden">, no matching items</span> : null}
                 </label>
               )
             })}
@@ -632,10 +667,25 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
 
 function SheetFooter({ total, count, onDone, hydrated }: { total: number; count: number; onDone?: () => void; hydrated: boolean }) {
   const { query } = useListing()
+  // "Clear all" becomes a disabled button once nothing is chosen; focus moves to "Show 18 items".
+  const showRef = useRef<HTMLButtonElement>(null)
+  const cleared = useRef(false)
+  useEffect(() => {
+    if (!cleared.current || count > 0) return
+    cleared.current = false
+    showRef.current?.focus()
+  }, [count])
   return (
     <div className={styles.sheetActions}>
       {count > 0 ? (
-        <FilterLink query={withoutFilters(query)} replace={hydrated} className={styles.sheetClear}>
+        <FilterLink
+          query={withoutFilters(query)}
+          replace={hydrated}
+          className={styles.sheetClear}
+          onNavigate={() => {
+            cleared.current = true
+          }}
+        >
           Clear all
         </FilterLink>
       ) : (
@@ -648,7 +698,7 @@ function SheetFooter({ total, count, onDone, hydrated }: { total: number; count:
           No matching items
         </button>
       ) : hydrated ? (
-        <button type="button" className={styles.sheetShow} onClick={onDone}>
+        <button ref={showRef} type="button" className={styles.sheetShow} onClick={onDone}>
           {showItemsLabel(total)}
         </button>
       ) : (

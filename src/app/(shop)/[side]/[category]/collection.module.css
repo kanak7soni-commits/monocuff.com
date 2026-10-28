@@ -37,6 +37,8 @@
 
 .intro {
   display: none;
+  /* A fixed measure, so a one-line description starts where a long introduction would. */
+  flex: 0 1 31em;
   max-width: 31em;
   font-size: var(--fs-body);
   line-height: var(--lh-body);
@@ -193,22 +195,16 @@
   font-weight: 500;
 }
 
+/* Tablets: a card column is too narrow for the heading, so the words sit under the photograph. */
 @media (min-width: 768px) {
   .look {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px;
-    align-items: end;
     margin: 0;
-  }
-
-  .lookImage {
-    grid-column: span 2;
   }
 
   .lookText {
     gap: 16px;
-    padding: 0 8px 4px 0;
+    max-width: 34em;
+    padding: 24px 0 0;
   }
 
   .lookTitle {
@@ -221,8 +217,21 @@
   }
 }
 
+/* From 1080 px, as on the Collection board: the photograph across two columns, the words in the third. */
 @media (min-width: 1080px) {
+  .look {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    align-items: end;
+  }
+
+  .lookImage {
+    grid-column: span 2;
+  }
+
   .lookText {
+    max-width: none;
     padding: 0 8px 4px 24px;
   }
 }
@@ -296,14 +305,15 @@
   font-weight: 500;
 }
 
+/* Tablets have three narrow columns: the card name's size keeps the heading to three lines. */
 @media (min-width: 768px) {
   .tileOverlay {
-    gap: 10px;
-    padding: 120px 28px 28px;
+    gap: 8px;
+    padding: 96px 16px 16px;
   }
 
   .tileTitle {
-    font-size: var(--fs-h3);
+    font-size: 21px;
   }
 
   .tileText {
@@ -314,6 +324,17 @@
   .tileLink {
     min-height: 0;
     margin-top: 0;
+  }
+}
+
+@media (min-width: 1080px) {
+  .tileOverlay {
+    gap: 10px;
+    padding: 120px 28px 28px;
+  }
+
+  .tileTitle {
+    font-size: var(--fs-h3);
   }
 }
 
@@ -401,8 +422,9 @@
   color: var(--ink-muted);
 }
 
+/* On phones the drawing stays small, so the way out comes first. */
 .emptyFigure {
-  max-width: 280px;
+  max-width: 200px;
 }
 
 .emptyPaper {
@@ -468,16 +490,29 @@
   height: auto;
 }
 
+/* As tall as a card's name, fabric line and price, so the rows below do not move when the cards arrive. */
+.skeletonText {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 89px;
+}
+
 @media (min-width: 768px) {
   .skeletonPhoneBar {
     display: none;
   }
 
+  /* The toolbar's height (18 + 40 + 14 px), so the grid starts where it will once the view arrives. */
   .skeletonBar {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 18px 0 46px;
+    padding: 18px 0 14px;
+  }
+
+  .skeletonText {
+    min-height: 82px;
   }
 }

@@ -1,17 +1,18 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { formatFullDate } from '@/lib/dates'
 import { amountInWords, invoiceNumber } from '@/lib/invoice'
 import { pageMetadata } from '@/lib/metadata'
-import { formatINR } from '@/lib/money'
 import { isDispatched } from '@/lib/order-status'
 import { paymentMethodName } from '@/lib/order-summary'
+import { signInHref } from '@/lib/sign-in'
 import { stateByCode } from '@/lib/states'
-import { halfRate, invoiceRows } from '@/lib/tax-invoice'
+import { formatInvoiceAmount, halfRate, invoiceRows } from '@/lib/tax-invoice'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot } from '@/server/db/schema'
 import { getOrderForViewer, type OrderView } from '@/server/orders'
+import { getSignedInUser } from '@/server/session'
 import { store } from '@/theme/store'
 import { Selvedge } from '@/ui/Selvedge'
 import { PrintButton } from './PrintButton'
@@ -22,11 +23,12 @@ type Params = Promise<{ number: string }>
 const ORDER_NUMBER = /^TN-\d{4,}$/
 
 /*
- * The invoice is read before anything is sent, so this route blocks on the server instead of
- * streaming into a Suspense placeholder (as the bag page does). A tax invoice is a document to
- * print or save as a PDF: it should arrive whole, print without waiting for scripts, and answer
- * anyone who did not place the order with a real 404 status. The read is a handful of small
- * queries, and the page has no shop frame to show while it waits.
+ * The invoice is read in one piece instead of streaming into a Suspense placeholder (as the bag
+ * page does): a tax invoice is a document to print or save as a PDF, so it should arrive whole and
+ * print without waiting for scripts. The read is a handful of small queries, and the plain frame
+ * has nothing to show while it waits. That frame is the prerendered shell and is sent first, so
+ * anyone who did not place the order gets the not-found page (with noindex) under a 200 status;
+ * nothing of the order is ever in it.
  */
 export const instant = false
 
@@ -44,14 +46,19 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 /**
  * The GST tax invoice for an order: seller and buyer, invoice and order numbers, place of supply,
  * each item with its HSN, taxable value and CGST and SGST (or IGST), the delivery charge, the
- * total in words. Only the customer who placed the order can open it; it is issued once the
- * order has been dispatched.
+ * total in words. Only the customer who placed the order can open it (a visitor who is signed
+ * out is asked to sign in first); it is issued once the order has been dispatched.
  */
 export default async function InvoicePage({ params }: { params: Params }) {
   const { number } = await params
   if (!ORDER_NUMBER.test(number)) notFound()
   const order = await getOrderForViewer(number)
-  if (!order || order.status === 'pending_payment') notFound()
+  if (!order || order.status === 'pending_payment') {
+    // From an email or a bookmark while signed out: sign in, then come back. Whether the order
+    // exists is not given away, since every signed-out visitor is asked the same.
+    if (!(await getSignedInUser())) redirect(signInHref(`/invoice/${number}`))
+    notFound()
+  }
 
   const back = order.userId ? `/account/orders/${order.number}` : `/order/${order.number}`
   if (!isDispatched(order.status)) {
@@ -120,7 +127,7 @@ function Invoice({ order, back }: { order: OrderView; back: string }) {
     interState,
     cgst: order.cgst,
   })
-  const money = (amount: number) => <span className="price">{formatINR(amount)}</span>
+  const money = (amount: number) => <span className="price">{formatInvoiceAmount(amount)}</span>
 
   return (
     <>

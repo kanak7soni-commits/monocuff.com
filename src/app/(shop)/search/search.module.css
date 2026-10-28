@@ -148,6 +148,7 @@
   flex-direction: column;
   gap: 32px;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .pills {
@@ -236,7 +237,10 @@
   .header {
     padding: 40px 0 32px;
   }
+}
 
+/* Women's and men's categories side by side only where both names fit on one line. */
+@container (min-width: 480px) {
   .sideColumns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -249,7 +253,17 @@
   }
 }
 
-/* Placeholder while the results load */
+/* Placeholder while the results load: the heading and count take the room they will fill. */
+
+.skeletonTitle {
+  height: calc(var(--fs-h1) * 1.05);
+}
+
+.skeletonCount {
+  display: flex;
+  align-items: center;
+  height: calc(var(--fs-body) * var(--lh-body));
+}
 
 .skeletonGrid {
   display: grid;

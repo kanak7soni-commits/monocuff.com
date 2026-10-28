@@ -545,13 +545,25 @@
 
 @media (min-width: 1080px) {
   .featuredBody {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    column-gap: 56px;
-    padding: var(--s-6) 36px 36px;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    column-gap: var(--s-6);
+    padding: var(--s-6) var(--s-6) 36px;
+  }
+
+  .headline {
+    font-size: clamp(32px, 3.1vw, var(--fs-h2));
   }
 
   .row,
   .refund {
     padding-inline: 36px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .featuredBody {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    column-gap: 56px;
+    padding: var(--s-6) 36px 36px;
   }
 }

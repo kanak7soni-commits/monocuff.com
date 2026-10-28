@@ -5,6 +5,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
+import { invoiceNumber } from '@/lib/invoice'
 import { isDispatched, isInTransit } from '@/lib/order-status'
 import { arrivalLabel, deliveryRowLabel, orderTotals, paymentMethodDetail, paymentMethodName } from '@/lib/order-summary'
 import { listAccountReturns } from '@/server/account'
@@ -138,7 +139,13 @@ async function OrderContent({ params }: { params: Params }) {
         <OrderSummary
           lines={view.lines.map((l) => ({ ...l, href: l.href ?? undefined }))}
           totals={orderTotals(order)}
-          deliveryLabel={order.status === 'delivered' || order.status === 'cancelled' ? (order.deliveryMethod === 'express' ? 'Express delivery' : 'Delivery') : deliveryRowLabel(order.deliveryMethod, arrives)}
+          deliveryLabel={
+            order.status === 'delivered' || order.status === 'cancelled' || view.headline === 'Running late'
+              ? order.deliveryMethod === 'express'
+                ? 'Express delivery'
+                : 'Delivery'
+              : deliveryRowLabel(order.deliveryMethod, arrives)
+          }
           giftWrap={order.giftWrap}
         />
 
@@ -201,9 +208,14 @@ async function OrderContent({ params }: { params: Params }) {
               <dt className={styles.factLabel}>GST invoice</dt>
               <dd className={styles.factValue}>
                 {isDispatched(order.status) ? (
-                  <Link href={`/invoice/${order.number}`} prefetch={false}>
-                    Download GST invoice
-                  </Link>
+                  <>
+                    Invoice {invoiceNumber(order.number, order.placedAt ?? order.createdAt)}
+                    <span className={styles.factNote}>
+                      <Link href={`/invoice/${order.number}`} prefetch={false}>
+                        View and print<span className="visually-hidden"> the GST invoice for order {order.number}</span>
+                      </Link>
+                    </span>
+                  </>
                 ) : order.status === 'cancelled' ? (
                   'There is no invoice for a cancelled order.'
                 ) : (
@@ -256,9 +268,6 @@ function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
           ) : null}
         </div>
 
-        {view.timeline ? (
-          <TrackingTimeline events={view.timeline.events} upcoming={view.timeline.upcoming} now={new Date()} className={styles.timeline} />
-        ) : null}
 
         {isInTransit(view.status) ? (
           <p className={`${shared.note} ${styles.code}`}>
@@ -278,6 +287,21 @@ function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
             </span>
           </p>
         ) : null}
+
+        {view.timeline ? (
+          <TrackingTimeline events={view.timeline.events} upcoming={view.timeline.upcoming} now={new Date()} className={styles.timeline} />
+        ) : null}
+
+        <div className={`${shared.actions} ${styles.statusActions}`}>
+          {isDispatched(view.status) ? (
+            <Button href={`/invoice/${view.number}`} variant="secondary">
+              Download GST invoice
+            </Button>
+          ) : null}
+          <a href={helpHref(view.number)} className={shared.textLink}>
+            Get help with this order
+          </a>
+        </div>
       </div>
     </section>
   )

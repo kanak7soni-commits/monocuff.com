@@ -49,6 +49,16 @@
   }
 }
 
+/* Touch screens (phones, and tablets from 768 px) keep 44 px targets for the links between blocks. */
+@media (pointer: coarse) {
+  .textLink,
+  .captionLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}
+
 /* ───────── Campaign ───────── */
 
 .hero {
@@ -201,11 +211,29 @@
 
   .introActions .textLink {
     order: 0;
+    align-self: center;
     margin-top: 0;
   }
 }
 
 /* ───────── Shop by category ───────── */
+
+/*
+ * The index is rendered twice and one copy is shown: on phones after "New in" (MHome), from
+ * 768 px before it, beside the photograph (Home). The hidden copy is out of the reading and tab
+ * order, so the order a screen reader or the keyboard follows is the order on screen.
+ */
+@media (max-width: 767.98px) {
+  .categoriesWide {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .categoriesPhone {
+    display: none;
+  }
+}
 
 .categoriesTitle {
   margin-bottom: 16px;
@@ -885,6 +913,10 @@
     gap: 14px 28px;
     margin-top: 4px;
   }
+
+  .atelierActions .textLink {
+    align-self: center;
+  }
 }
 
 /* ───────── Shop by fabric ───────── */
@@ -1059,6 +1091,14 @@
 
   .servicesLinks a {
     text-underline-offset: 0.2em;
+  }
+
+  @media (pointer: coarse) {
+    .servicesLinks a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--target-min);
+    }
   }
 
   .servicesList {
