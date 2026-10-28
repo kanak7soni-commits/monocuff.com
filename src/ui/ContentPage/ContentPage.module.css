@@ -31,7 +31,7 @@
 }
 
 .intro {
-  max-width: 40em;
+  max-width: 32em;
   font-size: 18px;
   line-height: 1.55;
 }
@@ -56,6 +56,12 @@
   .actions {
     flex-direction: column;
     align-self: stretch;
+  }
+
+  /* A long label ("Chat with a client advisor on WhatsApp") wraps rather than run off a 320 px screen. */
+  .actions > :is(a, button) {
+    padding-block: 12px;
+    white-space: normal;
   }
 }
 

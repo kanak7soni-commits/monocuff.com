@@ -97,7 +97,7 @@ const termsPage: ContentPage = {
     },
     {
       type: 'p',
-      text: `No-cost EMI over ${f.emiNoCostMonths} months is offered with ${s.noCostEmiBanks} credit cards. The interest your bank charges is given back to you as an instant discount, so the total you repay equals the order total. EMI over ${f.emiInterestMonths} months carries interest at your bank's rate. Your EMI agreement is with your bank, under its terms.`,
+      text: `No-cost EMI over ${f.emiNoCostMonths} months is offered with ${s.noCostEmiBanks} credit cards. The interest your bank charges is given back to you as an instant discount, so the total you repay equals the order total. EMI over ${f.emiInterestMonths} months carries interest at your bank’s rate. Your EMI agreement is with your bank, under its terms.`,
     },
     {
       type: 'p',

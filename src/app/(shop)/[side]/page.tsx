@@ -110,6 +110,14 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
 
   const shownCategories = categories.filter((c) => c.count > 0)
   const shownFabrics = fabrics.filter((f) => f.count > 0)
+  // The swatches share the row (auto-fit), so their width follows how many fabrics are shown.
+  const fabricColumns = Math.min(Math.max(shownFabrics.length, 1), 6)
+  const fabricSizes = [
+    `(min-width: 1440px) ${Math.ceil((1312 - (fabricColumns - 1) * 24) / fabricColumns)}px`,
+    `(min-width: 1080px) ${Math.ceil(91 / Math.min(fabricColumns, 4))}vw`,
+    `(min-width: 768px) ${Math.ceil(91 / Math.min(fabricColumns, 4))}vw`,
+    '46vw',
+  ].join(', ')
   const giftFrom = Math.min(store.policies.giftCardFrom, ...gifts.map((g) => g.price)) as Paise
 
   const model = lead?.details.model
@@ -361,7 +369,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
           <ul role="list" className={styles.fabricGrid}>
             {shownFabrics.map((fabric) => (
               <li key={fabric.slug}>
-                <FabricCard fabric={fabric} />
+                <FabricCard fabric={fabric} sizes={fabricSizes} />
               </li>
             ))}
           </ul>

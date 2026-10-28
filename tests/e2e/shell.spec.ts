@@ -101,6 +101,10 @@ test.describe('header', () => {
     await expect(panel.getByRole('heading', { name: 'Shop by fabric' })).toBeVisible()
     await expect(panel.getByRole('link', { name: /Knitwear/ })).toBeVisible()
     await expect(panel.getByRole('link', { name: 'See the Ink Coat' })).toBeVisible()
+    // The feature's words start 24 px from its photograph, as on the MegaMenu board.
+    const photo = (await panel.locator('img').boundingBox())!
+    const featureName = (await panel.getByText('The Ink Coat', { exact: true }).boundingBox())!
+    expect(Math.round(featureName.x - (photo.x + photo.width))).toBe(24)
     await page.keyboard.press('Escape')
     await expect(chevron).toHaveAttribute('aria-expanded', 'false')
     await expect(chevron).toBeFocused()
@@ -142,6 +146,13 @@ test.describe('search', () => {
 
     await field.fill('ink coat')
     await expect(dialog.getByRole('link', { name: /The Ink Coat/ }).first()).toBeVisible()
+    if (!isPhone(page)) {
+      // The heart's 44 px plate sits 6 px in from the photograph's corner, as on every product card.
+      const card = dialog.locator('article').first()
+      const [photo, heart] = await Promise.all([card.locator('img').boundingBox(), card.getByRole('button', { name: /wishlist/ }).boundingBox()])
+      expect(Math.round(heart!.y - photo!.y)).toBe(6)
+      expect(Math.round(photo!.x + photo!.width - (heart!.x + heart!.width))).toBe(6)
+    }
     await expect(dialog.getByRole('link', { name: /^See all/ })).toHaveAttribute('href', '/search?q=ink%20coat')
     await expectProfessionalCopy(page)
     await axe(page)
@@ -160,8 +171,16 @@ test.describe('search', () => {
       await expect(dialog).toBeVisible({ timeout: 1000 })
     }).toPass()
     await dialog.getByRole('searchbox', { name: 'Search' }).fill('parka')
-    await expect(dialog.getByRole('heading', { name: 'No results for “parka”' })).toBeVisible()
-    await expect(dialog.getByText('Check the spelling, or try a broader word such as coat or jacket.')).toBeVisible()
+    const noResults = dialog.getByRole('heading', { name: 'No results for “parka”' })
+    await expect(noResults).toBeVisible()
+    const hint = dialog.getByText('Check the spelling, or try a broader word such as coat or jacket.')
+    await expect(hint).toBeVisible()
+    // Spaced as on the Search board: 20 px to the hint, then 32 px to the popular searches.
+    const [headingBox, hintBox, popularBox] = await Promise.all(
+      [noResults, hint, dialog.getByRole('heading', { name: 'Popular searches' })].map(async (l) => (await l.boundingBox())!),
+    )
+    expect(Math.round(hintBox!.y - (headingBox!.y + headingBox!.height))).toBe(20)
+    expect(Math.round(popularBox!.y - (hintBox!.y + hintBox!.height))).toBe(32)
     await dialog.getByRole('button', { name: 'Loden' }).click()
     await expect(dialog.getByRole('searchbox', { name: 'Search' })).toHaveValue('loden')
     await expect(dialog.getByRole('link', { name: /The Reading Coat/ }).first()).toBeVisible()

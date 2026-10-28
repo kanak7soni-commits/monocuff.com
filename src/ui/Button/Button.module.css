@@ -40,6 +40,11 @@
   outline-offset: 3px;
 }
 
+/* On an inverse ground (the footer, the atelier band) the ring is weld, as everywhere else there. */
+:global(.inverse) .button:focus-visible {
+  outline-color: var(--focus-inverse);
+}
+
 /* Primary: ink fill. Hover deepens the ink and underlines the label. */
 .primary {
   min-height: var(--primary-h);

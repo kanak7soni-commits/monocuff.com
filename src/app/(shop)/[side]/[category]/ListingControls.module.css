@@ -462,6 +462,17 @@
   background: var(--surface);
 }
 
+/*
+ * Phones: the sheet rises to about four-fifths of the screen (top at 184 of 844 px on the
+ * MFilterSheet board), so the collection's heading stays in view behind the scrim. The doubled
+ * class outranks the Drawer's own bottom-sheet height.
+ */
+@media (max-width: 767.98px) {
+  .sheetDialog.sheetDialog[data-side='bottom'] > div {
+    max-height: min(78dvh, calc(100dvh - var(--s-7)));
+  }
+}
+
 .sheetBody {
   padding: 0;
 }
@@ -491,14 +502,33 @@
   clear: both;
 }
 
+/* Sort, Fabric and Price: their 44 px rows carry their own space, so the heading and the foot close up (board). */
+.rowsSection {
+  padding-bottom: 10px;
+}
+
+.rowsSection .sheetHeading {
+  margin-bottom: 4px;
+}
+
 .sortRadios {
   clear: both;
   display: flex;
   flex-direction: column;
 }
 
-.sortRadio {
+/* Each choice is a 44 px row with the ring and the words centred in it; the chosen one in 500. */
+.sortRadios .sortRadio {
   min-height: 44px;
+  align-items: center;
+}
+
+.sortRadios .sortRadio label::after {
+  inset: 0;
+}
+
+.sortRadios .sortRadio:has(input:checked) label {
+  font-weight: 500;
 }
 
 .sheetGuide {

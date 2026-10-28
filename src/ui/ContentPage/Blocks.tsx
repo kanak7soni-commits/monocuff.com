@@ -62,6 +62,17 @@ export function shopLabel(name: string): string {
   return `Shop ${name.startsWith('The ') ? `the ${name.slice(4)}` : name}`
 }
 
+/**
+ * A pull quote's sentences, each set on a line of its own as on the Journal board ("…looking
+ * inside it. / That is why we bind every seam."). Text with one sentence stays whole.
+ */
+export function quoteLines(text: string): string[] {
+  return text
+    .split(/(?<=[.?!’”])\s+(?=[A-Z‘“])/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
 /** A stable anchor for a question ("How long does delivery take?" → "how-long-does-delivery-take"). */
 export function slugify(text: string): string {
   return text
@@ -250,7 +261,14 @@ function BlockView({ block, variant, products, lede = false, uneven = false }: B
         <figure className={styles.quote}>
           <ChalkBracket />
           <blockquote className={styles.quoteText}>
-            <p>{block.text}</p>
+            <p>
+              {quoteLines(block.text).map((line, i) => (
+                <Fragment key={i}>
+                  {i > 0 ? <br /> : null}
+                  {line}
+                </Fragment>
+              ))}
+            </p>
           </blockquote>
           {block.cite ? <figcaption className={styles.cite}>{block.cite}</figcaption> : null}
         </figure>

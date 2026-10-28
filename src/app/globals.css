@@ -25,7 +25,12 @@ body {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   font-kerning: normal;
-  font-variant-numeric: lining-nums proportional-nums;
+  /*
+   * Proportional figures, in each face's own style: lining in the shop face, old-style in the house
+   * serif ("within 30 days", "Arrives Tuesday 27 October"), as on the boards. Amounts set their own
+   * lining figures (.price).
+   */
+  font-variant-numeric: proportional-nums;
   -webkit-font-smoothing: antialiased;
 }
 

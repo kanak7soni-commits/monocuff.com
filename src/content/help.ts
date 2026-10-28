@@ -29,21 +29,21 @@ const standardTimes =
 const range = ([a, b]: [number, number]) => `${a}–${b}`
 
 const sizeGuideBlocks: Block[] = [
-  { type: 'h2', text: "Women's clothing", id: 'women' },
+  { type: 'h2', text: 'Women’s clothing', id: 'women' },
   {
     type: 'p',
     text: 'Coats, dresses, knitwear, shirts and trousers share one size scale. The measurements below are of the body, not the garment.',
   },
   {
     type: 'table',
-    caption: "Women's sizes, body measurements in centimetres",
+    caption: 'Women’s sizes, body measurements in centimetres',
     head: ['Size', 'UK and India', 'EU', 'Bust', 'Waist', 'Hip'],
     rows: sizeCharts.women.map((r) => [r.size, r.uk, r.eu, r.bust, r.waist, r.hip].map(String)),
     numeric: [false, true, true, true, true, true],
   },
   {
     type: 'table',
-    caption: "Women's sizes, body measurements in inches",
+    caption: 'Women’s sizes, body measurements in inches',
     head: ['Size', 'UK and India', 'EU', 'Bust', 'Waist', 'Hip'],
     rows: sizeCharts.women.map((r) =>
       [r.size, r.uk, r.eu, toHalfInch(r.bust), toHalfInch(r.waist), toHalfInch(r.hip)].map(String),
@@ -55,23 +55,23 @@ const sizeGuideBlocks: Block[] = [
     text: 'Our coats are cut with room for knitwear underneath. Each product page has a note on fit, for example where a style is generous and you may prefer the smaller size.',
   },
 
-  { type: 'h2', text: "Men's coats and tailoring", id: 'men-coats' },
+  { type: 'h2', text: 'Men’s coats and tailoring', id: 'men-coats' },
   {
     type: 'p',
     text: 'Coats and jackets are sized by chest measurement in inches: a 40 fits a 40 in chest. Our coats are cut with room for a jacket underneath, so take your usual chest size.',
   },
   {
     type: 'table',
-    caption: "Men's coat and jacket sizes",
+    caption: 'Men’s coat and jacket sizes',
     head: ['Size', 'Chest (in)', 'Chest (cm)', 'EU'],
     rows: sizeCharts.menCoats.map((r) => [r.size, r.chestIn, r.chestCm, r.eu].map(String)),
     numeric: [false, true, true, true],
   },
 
-  { type: 'h2', text: "Men's knitwear", id: 'men-knitwear' },
+  { type: 'h2', text: 'Men’s knitwear', id: 'men-knitwear' },
   {
     type: 'table',
-    caption: "Men's knitwear sizes",
+    caption: 'Men’s knitwear sizes',
     head: ['Size', 'Chest (in)', 'Chest (cm)'],
     rows: sizeCharts.menKnitwear.map((r) => [
       r.size,
@@ -352,9 +352,9 @@ const sizeGuidePage: ContentPage = {
   section: 'help',
   title: 'Size guide',
   description:
-    "Women's sizes with UK, India and EU equivalents, men's coat and knitwear sizes, glove sizes, and how to measure yourself and a garment.",
+    'Women’s sizes with UK, India and EU equivalents, men’s coat and knitwear sizes, glove sizes, and how to measure yourself and a garment.',
   intro:
-    "Women's sizes follow UK and Indian numbering; men's coats are sized by chest in inches. Each product page also gives the garment's own measurements, and the model's height and size.",
+    'Women’s sizes follow UK and Indian numbering; men’s coats are sized by chest in inches. Each product page also gives the garment’s own measurements, and the model’s height and size.',
   blocks: sizeGuideBlocks,
 }
 
@@ -446,7 +446,7 @@ const faqsPage: ContentPage = {
         },
         {
           question: 'Can I pay in instalments?',
-          answer: `Yes. No-cost EMI over ${f.emiNoCostMonths} months is available on orders of ${f.emiMin} or more with ${s.noCostEmiBanks} credit cards: the bank's interest comes back to you as an instant discount, so you pay the order total and nothing more. Plans over ${f.emiInterestMonths} months are also available, with interest charged by your bank. You choose your card and plan at checkout.`,
+          answer: `Yes. No-cost EMI over ${f.emiNoCostMonths} months is available on orders of ${f.emiMin} or more with ${s.noCostEmiBanks} credit cards: the bank’s interest comes back to you as an instant discount, so you pay the order total and nothing more. Plans over ${f.emiInterestMonths} months are also available, with interest charged by your bank. You choose your card and plan at checkout.`,
         },
         {
           question: 'Can I change or cancel my order?',
@@ -486,7 +486,7 @@ const faqsPage: ContentPage = {
         {
           question: 'How do I find my size?',
           answer:
-            "Each product page gives the garment's measurements and the model's height and size, and our [size guide](/help/size-guide) explains how to measure. If you are between sizes, a client advisor can help on WhatsApp, or you can book a video fitting.",
+            'Each product page gives the garment’s measurements and the model’s height and size, and our [size guide](/help/size-guide) explains how to measure. If you are between sizes, a client advisor can help on WhatsApp, or you can book a video fitting.',
         },
         {
           question: 'Can you alter what I buy?',

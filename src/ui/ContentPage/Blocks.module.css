@@ -53,9 +53,12 @@
 
 /* ───────────── Pages (help, legal, house) ───────────── */
 
+/*
+ * Block flow rather than a flex column, so a photograph set aside floats beside the text that
+ * follows it (from 1080 px) and the next heading clears it.
+ */
 .page {
-  display: flex;
-  flex-direction: column;
+  display: flow-root;
   min-width: 0;
   font-size: var(--fs-body-long);
   line-height: 1.65;
@@ -91,14 +94,15 @@
 }
 
 .page .p {
-  max-width: 68ch;
+  /* About 70 characters a line, the longest the house rules allow (Type board: 55 to 70). */
+  max-width: 32em;
 }
 
 .list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 66ch;
+  max-width: 32em;
   padding-left: 1.25em;
 }
 
@@ -107,7 +111,7 @@
 }
 
 .note {
-  max-width: 68ch;
+  max-width: 36em;
 }
 
 .dl {
@@ -162,7 +166,7 @@
 }
 
 .answer {
-  max-width: 64ch;
+  max-width: 32em;
   padding-bottom: 8px;
   font-size: var(--fs-body);
   line-height: 1.6;
@@ -244,7 +248,8 @@
 .page .image-wide,
 .page .image-full {
   margin-top: 32px;
-  margin-bottom: 12px;
+  /* Padding rather than margin: it adds to the space before the next block instead of merging into it. */
+  padding-bottom: 12px;
 }
 
 .page .image-aside {

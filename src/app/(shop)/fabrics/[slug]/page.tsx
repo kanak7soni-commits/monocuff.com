@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { staticImage } from '@/lib/images'
+import { coverSizes, staticImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
@@ -67,6 +67,11 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
   const stock = await getCardStock(products.map((p) => p.id))
   const others = fabrics.filter((f) => f.slug !== fabric.slug)
   const swatch = staticImage(fabric.swatchImage)
+  // The swatch is square from 1080 px (seven twelfths of the page beside the facts) and 4 : 3 below.
+  const swatchSizes = [
+    coverSizes('(min-width: 1440px) 728px, (min-width: 1080px) calc(53vw - 37px)', swatch, 1),
+    coverSizes('92vw', swatch, 4 / 3),
+  ].join(', ')
   const crumbs = [{ label: 'Fabrics', href: '/fabrics' }, { label: fabric.name, href: `/fabrics/${fabric.slug}` }]
 
   return (
@@ -81,7 +86,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
             width={swatch.width}
             height={swatch.height}
             alt={`${fabric.name}, close up`}
-            sizes="(min-width: 1440px) 640px, (min-width: 1080px) 45vw, 92vw"
+            sizes={swatchSizes}
             preload
             className={styles.swatchImage}
           />

@@ -212,12 +212,25 @@
     grid-column: 1 / span var(--cards, 3);
   }
 
+  /*
+   * Read next is a column as wide as a card (Journal board), so its portrait lines up with theirs;
+   * the hairline runs down the middle of the gap before it.
+   */
   .readNext {
+    position: relative;
     padding-top: 0;
-    padding-left: 24px;
     border-top: 0;
-    border-left: 1px solid var(--story-hairline, var(--hairline));
     align-self: stretch;
+  }
+
+  .readNext::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -12.5px;
+    width: 1px;
+    background: var(--story-hairline, var(--hairline));
   }
 
   .readNextCard {

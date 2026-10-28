@@ -247,6 +247,23 @@ test.describe('a collection', () => {
     expect(tileHeading!.height).toBeLessThan(tilePhoto!.height / 3)
   })
 
+  test('on a phone the trail, the grid and the fittings tile follow the MCollection board', async ({ page }) => {
+    test.skip(!isPhone(page), 'A phone layout check.')
+    await page.goto('/women/coats-jackets', { waitUntil: 'networkidle' })
+    // The trail sits in its own row under the header, clear of the heading.
+    const trail = (await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Women' }).boundingBox())!
+    const heading = (await page.getByRole('heading', { level: 1, name: 'Coats & jackets' }).boundingBox())!
+    expect(heading.y - (trail.y + trail.height)).toBeGreaterThanOrEqual(12)
+    // 32 px between rows of cards.
+    const cards = page.locator('#collection-grid article')
+    const [first, second, third] = await Promise.all([0, 1, 2].map(async (n) => (await cards.nth(n).boundingBox())!))
+    expect(Math.round(third!.y - Math.max(first!.y + first!.height, second!.y + second!.height))).toBe(32)
+    // The tile's heading is set at the compact card name's size, its words at 13 px.
+    const tile = page.locator('aside', { has: page.getByRole('heading', { name: /Complimentary sleeve/ }) })
+    await expect(tile.getByRole('heading')).toHaveCSS('font-size', '17px')
+    await expect(tile.getByText(/^In person at our Mumbai atelier/)).toHaveCSS('font-size', '13px')
+  })
+
   test('the Sale collection shows only reduced pieces', async ({ page }) => {
     await page.goto('/women/sale', { waitUntil: 'networkidle' })
     await expect(page.getByRole('heading', { level: 1, name: 'Sale' })).toBeVisible()
@@ -274,6 +291,23 @@ test.describe('the phone filter sheet', () => {
     await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
     const sheet = await openSheet(page)
     await expect(sheet.getByRole('heading', { name: 'Filter and sort' })).toBeVisible()
+
+    // As on the MFilterSheet board: the sheet rises to about four-fifths of the screen, so the
+    // collection's heading stays in view above it.
+    await expect(sheet.getByRole('button', { name: 'Close filters' })).toBeInViewport()
+    // Measured once the sheet has finished rising.
+    await sheet.evaluate((dialog) => Promise.all(dialog.getAnimations({ subtree: true }).map((a) => a.finished)))
+    const panel = (await sheet.locator(':scope > div').first().boundingBox())!
+    const pageHeading = (await page.getByRole('heading', { level: 1, name: 'Coats & jackets' }).boundingBox())!
+    expect(panel.height).toBeLessThanOrEqual(page.viewportSize()!.height * 0.8)
+    expect(pageHeading.y).toBeLessThan(panel.y)
+    // Each sort choice is a 44 px row with its ring centred on the words; the chosen one is set in 500.
+    const sortBy = sheet.getByRole('group', { name: 'Sort by' })
+    expect(await sortBy.locator('label').evaluateAll((labels) => labels.map((l) => getComputedStyle(l).fontWeight))).toEqual(['500', '400', '400', '400'])
+    const ring = (await sortBy.getByRole('radio', { name: 'New in' }).boundingBox())!
+    const words = (await sortBy.getByText('New in', { exact: true }).boundingBox())!
+    expect(Math.abs(ring.y + ring.height / 2 - (words.y + words.height / 2))).toBeLessThanOrEqual(2)
+
     await expect(sheet.getByRole('button', { name: 'Clear all' })).toBeDisabled()
     await expect(sheet.getByText('XS to XL are UK 6 to 14 and EU 34 to 42.')).toBeVisible()
     await axe(page)

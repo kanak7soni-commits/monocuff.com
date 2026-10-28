@@ -422,7 +422,7 @@ function Found({
 
 function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCardData[]; onPick: (q: string) => void }) {
   return (
-    <div className={styles.split}>
+    <div className={`${styles.split} ${styles.noResults}`}>
       <div className={styles.aside}>
         <h2 className={styles.noResultsTitle}>No results for “{query}”</h2>
         <p className={styles.lede}>Check the spelling, or try a broader word such as coat or jacket.</p>

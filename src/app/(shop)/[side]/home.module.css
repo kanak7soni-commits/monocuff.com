@@ -1,9 +1,9 @@
 /*
  * The home pages: Home board at 1440 px, MHome board at 390 px. Sections sit 136 px apart on the
- * desktop board and 56–64 px apart on the phone.
+ * desktop board and 56–64 px apart on the phone: 56 px at 390 rising to 136 px at 1440.
  */
 .home {
-  --home-gap: clamp(56px, 30px + 6.7vw, 136px);
+  --home-gap: clamp(56px, 26.3px + 7.62vw, 136px);
 
   padding-bottom: 0;
 }
@@ -317,6 +317,8 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 6px 16px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
 }
 
 /* Phones keep the index first and the photograph out of the way: the menu already lists it. */

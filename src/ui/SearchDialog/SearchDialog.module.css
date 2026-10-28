@@ -468,10 +468,35 @@
 }
 
 .lede {
-  margin-top: -12px;
   font-size: var(--fs-body-long);
   line-height: 1.6;
   color: var(--ink-muted);
+}
+
+/*
+ * No results (Search board): 20 px from the heading to the hint, 32 px to the popular searches
+ * and 36 px to the advisor's line; from 1080 px the heading sits 40 px under the bar.
+ */
+.noResults > .aside {
+  gap: 20px;
+}
+
+.noResults .lede + .section {
+  margin-top: 12px;
+}
+
+.noResults .ruled {
+  margin-top: 16px;
+}
+
+.noResults > .section > .sectionTitle {
+  margin-bottom: 14px;
+}
+
+@media (min-width: 1080px) {
+  .noResults {
+    padding-top: 8px;
+  }
 }
 
 .error {
@@ -541,10 +566,11 @@
   display: block;
 }
 
+/* As on the product card and the Search board: the 44 px plate 6 px in from the corner. */
 .cardHeart.cardHeart {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 6px;
+  right: 6px;
 }
 
 .cardImage {

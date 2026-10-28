@@ -334,3 +334,87 @@ test('the FAQs open and close from the keyboard', async ({ page }) => {
   expect(ld).toContain('"FAQPage"')
   expect(ld).toContain('Can I pay with UPI?')
 })
+
+/** Characters on each full line of an element's text (its last line left out). */
+async function charactersPerLine(page: Page, selector: string): Promise<number[]> {
+  return page.locator(selector).first().evaluate((el) => {
+    const lines = new Map<number, number>()
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node as Text
+      for (let i = 0; i < text.length; i++) {
+        const range = document.createRange()
+        range.setStart(text, i)
+        range.setEnd(text, i + 1)
+        const rect = range.getClientRects()[0]
+        if (rect) lines.set(Math.round(rect.top), (lines.get(Math.round(rect.top)) ?? 0) + 1)
+      }
+    }
+    return [...lines.values()].slice(0, -1)
+  })
+}
+
+test('the editorial pages keep the boards’ finishing', async ({ page }) => {
+  // The pull quote sets each sentence on a line of its own (Journal board).
+  await page.goto('/journal/making-the-reading-coat', { waitUntil: 'networkidle' })
+  const quote = page.locator('main blockquote p')
+  await expect(quote.locator('br')).toHaveCount(1)
+  expect(await quote.evaluate((p) => (p as HTMLElement).innerText.split('\n').at(-1))).toBe('That is why we bind every seam.')
+  // The house serif keeps its old-style figures ("540 grams", "since 2014"); amounts keep lining figures.
+  expect(await page.locator('main p').filter({ hasText: '540 grams' }).evaluate((p) => getComputedStyle(p).fontVariantNumeric)).not.toContain('lining')
+  expect(await page.locator('main .price').first().evaluate((p) => getComputedStyle(p).fontVariantNumeric)).toContain('lining-nums')
+
+  // A fabric swatch fetches a file wide enough for the photograph it crops (3 : 2 in a square or 4 : 3 frame).
+  await page.goto('/fabrics/loden', { waitUntil: 'networkidle' })
+  const swatch = page.locator('main article img').first()
+  await expect.poll(() => swatch.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  const drawn = await swatch.evaluate((img: HTMLImageElement) => {
+    const box = img.getBoundingClientRect()
+    // object-fit: cover draws the 3 : 2 photograph at the frame's height, so it is wider than the frame.
+    const width = Math.max(box.width, box.height * (img.naturalWidth / img.naturalHeight))
+    // The width of the file chosen from the srcset (naturalWidth reports the width the sizes asked for).
+    return { needed: Math.min(1200, width * devicePixelRatio), fetched: Number(new URL(img.currentSrc).searchParams.get('w')) }
+  })
+  expect(drawn.fetched).toBeGreaterThanOrEqual(drawn.needed * 0.9)
+
+  // Help, legal and house text runs 55 to 70 characters a line (Type board).
+  await page.goto('/help/delivery', { waitUntil: 'networkidle' })
+  if (!isPhone(page)) {
+    const lines = await charactersPerLine(page, 'main h2 + p')
+    expect(Math.max(...lines)).toBeLessThanOrEqual(74)
+    expect(lines.reduce((a, b) => a + b, 0) / lines.length).toBeLessThanOrEqual(70)
+  }
+
+  // A photograph set aside on a house page sits beside the text that follows it from 1080 px.
+  await page.goto('/about/atelier', { waitUntil: 'networkidle' })
+  const aside = page.locator('main figure').filter({ hasText: 'Before the chalk.' })
+  const next = page.locator('main p').filter({ hasText: /^Our coats are cut and sewn in Guimarães/ })
+  const [figureBox, textBox] = [(await aside.boundingBox())!, (await next.boundingBox())!]
+  if (isPhone(page)) {
+    expect(figureBox.y + figureBox.height).toBeLessThanOrEqual(textBox.y)
+    expect(Math.abs(figureBox.x - textBox.x)).toBeLessThan(2)
+  } else {
+    expect(figureBox.x).toBeGreaterThan(textBox.x + 300)
+    expect(figureBox.y).toBeLessThan(textBox.y + 40)
+    // The next heading clears the photograph.
+    const heading = (await page.getByRole('heading', { level: 2, name: 'Fittings and repairs' }).boundingBox())!
+    expect(heading.y).toBeGreaterThan(figureBox.y + figureBox.height)
+  }
+
+  // On the atelier band (an inverse ground) the focus ring of its button is weld, not ink.
+  await page.goto('/women', { waitUntil: 'networkidle' })
+  const atelierButton = page.getByRole('link', { name: 'Inside the atelier' })
+  await atelierButton.focus()
+  expect(await atelierButton.evaluate((a) => getComputedStyle(a).outlineColor)).toBe('rgb(201, 161, 59)')
+})
+
+test('the shop frame and the editorial pages reflow at 320 px without scrolling sideways', async ({ page }) => {
+  test.skip(isPhone(page), 'Run once, at a 320 px viewport.')
+  await page.setViewportSize({ width: 320, height: 700 })
+  for (const path of ['/women', '/journal/making-the-reading-coat', '/fabrics/loden', '/help/contact', '/legal/terms']) {
+    await page.goto(path, { waitUntil: 'networkidle' })
+    const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }))
+    expect(widths.page, path).toBeLessThanOrEqual(widths.viewport)
+    await expect(page.getByRole('banner').getByRole('link', { name: /^Bag/ }), path).toBeInViewport({ ratio: 1 })
+  }
+})

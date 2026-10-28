@@ -194,4 +194,12 @@ describe('content blocks', () => {
     expect(html).toContain('<figcaption')
     expect(html.indexOf('One.')).toBeLessThan(html.indexOf('A man reading'))
   })
+
+  it('sets each sentence of a pull quote on a line of its own, as on the Journal board', () => {
+    const quote = (text: string) => render(h(ContentBlocks, { blocks: [{ type: 'quote', text }], variant: 'story' }))
+    expect(quote('You can tell how well a coat is made by looking inside it. That is why we bind every seam.')).toContain(
+      '<p>You can tell how well a coat is made by looking inside it.<br/>That is why we bind every seam.</p>',
+    )
+    expect(quote('One sentence, with a comma.')).toContain('<p>One sentence, with a comma.</p>')
+  })
 })

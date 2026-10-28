@@ -76,7 +76,7 @@ const atelierPage: ContentPage = {
   title: 'The atelier',
   description:
     'Our atelier on Rampart Row, Kala Ghoda, Mumbai, where we fit, alter and repair Tenter pieces, and the family workshop in Guimarães that makes our coats.',
-  intro: `${f.atelierName} at ${f.atelierShortAddress} is where we fit, alter and repair Tenter pieces, and where you can try the season's coats before you buy.`,
+  intro: `${f.atelierName} at ${f.atelierShortAddress} is where we fit, alter and repair Tenter pieces, and where you can try the season’s coats before you buy.`,
   actions: [{ label: 'Book a fitting', href: '/services/fittings' }],
   blocks: [
     { type: 'h2', text: 'In Mumbai', id: 'mumbai' },

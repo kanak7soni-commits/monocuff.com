@@ -271,6 +271,7 @@ export function FilterControls({ facets, total }: FilterControlsProps) {
           title="Filter and sort"
           side="bottom"
           closeLabel="Close filters"
+          className={styles.sheetDialog}
           bodyClassName={styles.sheetBody}
           footerClassName={styles.sheetFooter}
           footer={<SheetFooter total={total} count={count} onDone={() => setSheetOpen(false)} hydrated />}
@@ -551,7 +552,7 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
         if (hydrated) event.preventDefault()
       }}
     >
-      <fieldset className={styles.sheetSection}>
+      <fieldset className={`${styles.sheetSection} ${styles.rowsSection}`}>
         <legend className={styles.sheetHeading}>Sort by</legend>
         <div className={styles.sortRadios}>
           {SORT_OPTIONS.map((option) => (
@@ -629,7 +630,7 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
 
       {(['fabrics', 'prices'] as const).map((key) =>
         facets[key].length ? (
-          <fieldset key={key} className={styles.sheetSection}>
+          <fieldset key={key} className={`${styles.sheetSection} ${styles.rowsSection}`}>
             <legend className={styles.sheetHeading}>{FACET_TITLE[key]}</legend>
             <ul className={styles.sheetOptions}>
               {facets[key].map((option) => (

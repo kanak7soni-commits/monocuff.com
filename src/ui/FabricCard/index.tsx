@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { staticImage } from '@/lib/images'
+import { coverSizes, staticImage } from '@/lib/images'
 import styles from './FabricCard.module.css'
 
 export interface FabricCardData {
@@ -17,7 +17,7 @@ export interface FabricCardData {
 
 export interface FabricCardProps {
   fabric: FabricCardData
-  /** The image `sizes` for the grid the card sits in. */
+  /** The image `sizes` for the grid the card sits in: the width of the square swatch. */
   sizes?: string
   /** Heading level for the name (default 3). */
   headingLevel?: 2 | 3
@@ -45,7 +45,15 @@ export function FabricCard({ fabric, sizes = '(min-width: 1440px) 245px, (min-wi
   return (
     <article className={className ? `${styles.card} ${className}` : styles.card}>
       <div className={styles.swatch}>
-        <Image src={image.src} width={image.width} height={image.height} alt={`${fabric.name}, close up`} sizes={sizes} className={styles.image} />
+        {/* The swatch is square and most fabric photographs are 3 : 2, so the file fetched is wider than the swatch. */}
+        <Image
+          src={image.src}
+          width={image.width}
+          height={image.height}
+          alt={`${fabric.name}, close up`}
+          sizes={coverSizes(sizes, image)}
+          className={styles.image}
+        />
       </div>
       <div className={styles.words}>
         <Heading className={styles.name}>

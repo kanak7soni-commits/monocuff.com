@@ -162,6 +162,25 @@
   }
 }
 
+/*
+ * The narrowest phones (below 360 px): Menu, the wordmark, and Search with Bag do not fit three
+ * equal columns, so the side columns take what they need and a slightly smaller wordmark centres
+ * in the space between them. Nothing scrolls sideways at 320 px.
+ */
+@media (max-width: 359.98px) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+
+  .wordmark {
+    justify-self: center;
+    margin-right: -0.22em;
+    font-size: 17px;
+    letter-spacing: 0.22em;
+  }
+}
+
 /* Phones: the switch under the header on the two side home pages. */
 .homeSwitch.homeSwitch {
   display: grid;
