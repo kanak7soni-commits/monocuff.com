@@ -68,7 +68,7 @@ export function SizeFinder({ system, sizes, state, onState, recommendation, leng
           <span id={`${id}-usual`} className={styles.choiceLabel}>
             Size you usually wear
           </span>
-          <div className={styles.segments}>
+          <div className={styles.segments} data-count={usual.length}>
             {usual.map((option) => (
               <button
                 key={option.size}

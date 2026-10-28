@@ -257,7 +257,7 @@ function EmiChooser({
   const rate = `${Math.round(policies.emiAnnualInterestRate * 100)}% interest a year`
 
   return (
-    <div className={styles.panel}>
+    <div className={`${styles.panel} ${styles.emi}`}>
       <Field id={`${idPrefix}-emi-bank`} label="Credit card issued by" className={styles.bankField}>
         {(control) => (
           <Select {...control} value={value.emiBank} onChange={(event) => onChange({ emiBank: event.target.value })}>
@@ -285,31 +285,28 @@ function EmiChooser({
         </div>
         {plans.map((plan) => (
           <label key={plan.months} className={styles.plan} data-chosen={plan.months === chosen.months || undefined}>
-            <span className={styles.planName}>
-              <span className={styles.ring}>
-                <input
-                  type="radio"
-                  name={`${idPrefix}-emi-months`}
-                  value={plan.months}
-                  checked={plan.months === chosen.months}
-                  onChange={() => onChange({ emiMonths: plan.months })}
-                  aria-label={`${plan.months} months, ${formatINR(plan.monthly)} a month, ${plan.noCost ? 'no-cost' : `${formatINR(plan.interest)} interest`}`}
-                  className={styles.radio}
-                />
-                <span className={styles.dot} aria-hidden="true" />
+            <span className={styles.ring}>
+              <input
+                type="radio"
+                name={`${idPrefix}-emi-months`}
+                value={plan.months}
+                checked={plan.months === chosen.months}
+                onChange={() => onChange({ emiMonths: plan.months })}
+                aria-label={`${plan.months} months, ${formatINR(plan.monthly)} a month, ${plan.noCost ? 'no-cost' : `${formatINR(plan.interest)} interest`}`}
+                className={styles.radio}
+              />
+              <span className={styles.dot} aria-hidden="true" />
+            </span>
+            <span className={styles.months}>
+              <span>
+                <span className="num">{plan.months}</span> months
               </span>
-              <span className={styles.planText}>
-                <span className={styles.months}>
-                  <span>
-                    <span className="num">{plan.months}</span> months
-                  </span>
-                  {plan.noCost ? <WovenLabel size="sm">No-cost</WovenLabel> : null}
-                </span>
-                {plan.noCost ? null : <span className={styles.rate}>{rate}</span>}
-              </span>
+              {plan.noCost ? <WovenLabel size="sm">No-cost</WovenLabel> : null}
             </span>
             <span className={`price ${styles.amount} ${styles.monthly}`}>{formatINR(plan.monthly)}</span>
-            <span className={`price ${styles.amount}`}>{formatINR(plan.interest)}</span>
+            <span className={`price ${styles.amount} ${styles.interest}`}>{formatINR(plan.interest)}</span>
+            {/* Under the duration; on phones it runs on under the amounts rather than wrapping in a narrow column. */}
+            {plan.noCost ? null : <span className={styles.rate}>{rate}</span>}
           </label>
         ))}
       </fieldset>

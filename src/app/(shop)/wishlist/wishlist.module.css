@@ -456,4 +456,9 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 48px 20px;
   }
+
+  /* The rail's cards line up with the saved ones above: four to a row, 20 px apart. */
+  .page .railGrid {
+    column-gap: 20px;
+  }
 }

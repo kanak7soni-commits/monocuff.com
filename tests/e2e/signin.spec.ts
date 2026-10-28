@@ -316,6 +316,8 @@ test.describe('the sign-in drawer', () => {
     await expect(done.getByRole('status')).toHaveText('Welcome back, Kabir. Your bag and wishlist are saved to your account.')
     await expect(done.getByRole('status')).toBeFocused()
     await expect(done.getByRole('link', { name: 'Go to your account' })).toHaveAttribute('href', '/account')
+    // Kabir has not ordered yet, so there is no latest order to show.
+    await expect(done.getByRole('heading', { name: 'Your latest order' })).toHaveCount(0)
     await expectProfessionalCopy(page)
 
     await done.getByRole('button', { name: 'Continue shopping' }).click()
@@ -324,5 +326,29 @@ test.describe('the sign-in drawer', () => {
     const account = page.getByRole('banner').getByRole('link', { name: 'Account, signed in as Kabir' })
     await expect(account).toHaveAttribute('href', '/account')
     await expect(account).toBeFocused()
+  })
+
+  test('a returning customer sees their latest order under the welcome (SignIn board)', async ({ page }) => {
+    await clearCodes(ANANYA.e164)
+    await page.goto('/women')
+    await page.getByRole('banner').getByRole('button', { name: 'Account' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Sign in or create an account' })
+    await sendCode(drawer, ANANYA)
+    await drawer.getByLabel('6-digit code').fill(await latestCode(ANANYA.e164))
+    await drawer.getByRole('button', { name: 'Verify and sign in' }).click()
+
+    const done = page.getByRole('dialog', { name: 'You are signed in' })
+    const latest = done.getByRole('region', { name: 'Your latest order' })
+    await expect(latest).toBeVisible()
+    await expect(latest.getByText('The Field Trench in Loden, size S (UK 8)', { exact: true })).toBeVisible()
+    await expect(latest.getByText(/^Order TN-0396, placed 21 October\. /)).toBeVisible()
+    await expect(latest.getByRole('link', { name: 'Track this order' })).toHaveAttribute('href', '/account/orders/TN-0396')
+    await expectProfessionalCopy(page)
+    await axe(page, 'dialog[open]')
+
+    // Following it closes the drawer on the way to the order.
+    await latest.getByRole('link', { name: 'Track this order' }).click()
+    await page.waitForURL(/\/account\/orders\/TN-0396$/)
+    await expect(done).toBeHidden()
   })
 })

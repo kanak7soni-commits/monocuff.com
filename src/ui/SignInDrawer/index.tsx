@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { latestOrderAction } from '@/app/actions/auth'
+import type { LatestOrderNote } from '@/lib/latest-order'
 import { safeReturnPath } from '@/lib/sign-in'
 import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
@@ -37,6 +39,7 @@ const TITLE = 'Sign in or create an account'
 export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }: SignInDrawerProps) {
   const [step, setStep] = useState<SignInStep>('mobile')
   const [done, setDone] = useState<SignInSuccess | null>(null)
+  const [latest, setLatest] = useState<LatestOrderNote | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
   const doneRef = useRef<HTMLDivElement>(null)
 
@@ -45,6 +48,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
     setWasOpen(open)
     if (open && done) {
       setDone(null)
+      setLatest(null)
       setStep('mobile')
     }
   }
@@ -58,8 +62,17 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
 
   const onSuccess = useCallback(
     (result: SignInSuccess) => {
-      if (returnPath) onClose()
-      else setDone(result)
+      if (returnPath) {
+        onClose()
+        return
+      }
+      setDone(result)
+      // A returning customer sees their newest order under the welcome, as on the SignIn board.
+      if (!result.isNewCustomer) {
+        latestOrderAction()
+          .then(setLatest)
+          .catch(() => setLatest(null))
+      }
     },
     [returnPath, onClose],
   )
@@ -116,6 +129,18 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
           <button type="button" className={styles.textButton} onClick={onClose}>
             Continue shopping
           </button>
+          {latest ? (
+            <section aria-labelledby="sign-in-latest-order" className={styles.latest}>
+              <h3 id="sign-in-latest-order" className={styles.latestTitle}>
+                Your latest order
+              </h3>
+              <p className={styles.latestItem}>{latest.item}</p>
+              <p className={styles.latestMeta}>{latest.meta}</p>
+              <Link href={latest.href} className={styles.latestLink} onClick={closeOnNavigate}>
+                {latest.linkLabel}
+              </Link>
+            </section>
+          ) : null}
         </div>
       ) : (
         <div className={styles.content}>

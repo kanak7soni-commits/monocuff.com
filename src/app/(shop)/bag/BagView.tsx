@@ -49,13 +49,9 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
     <div className={styles.layout}>
       <div className={styles.primary}>
         <h1 className={styles.title}>
+          {/* The count in the serif's own old-style figures, as on the MBag board. */}
           Your bag
-          {hasItems ? (
-            <>
-              {' '}
-              (<span className="num">{count}</span>)
-            </>
-          ) : null}
+          {hasItems ? ` (${count})` : null}
         </h1>
 
         <div className={styles.notices}>
@@ -102,7 +98,7 @@ function WishlistSection({ items, onCart }: { items: BagWishlistItem[]; onCart: 
   return (
     <section aria-labelledby="bag-wishlist" className={styles.wishlist}>
       <h2 id="bag-wishlist" className={styles.wishlistTitle}>
-        Your wishlist (<span className="num">{shown.length}</span>)
+        Your wishlist ({shown.length})
       </h2>
       <ul aria-label="Items in your wishlist" className={styles.wishlistItems}>
         {shown.map((item) => (

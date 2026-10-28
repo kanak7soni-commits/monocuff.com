@@ -89,12 +89,21 @@
   color: var(--negative);
 }
 
+/*
+ * One grid per row: the ring, the duration, the monthly figure and the interest, with the rate
+ * ("15% interest a year") on a second line. The header's first cell covers the ring and the
+ * duration, so the columns line up with the same gap.
+ */
 .planHead,
 .plan {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 92px 72px;
-  gap: 10px;
+  grid-template-columns: 18px minmax(0, 1fr) 64px 50px;
+  column-gap: 10px;
   align-items: center;
+}
+
+.planHead > :first-child {
+  grid-column: 1 / 3;
 }
 
 .planHead {
@@ -110,6 +119,7 @@
 }
 
 .plan {
+  row-gap: 2px;
   min-height: 56px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--hairline);
@@ -127,38 +137,46 @@
   font-weight: 600;
 }
 
-.planName {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.planText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .months {
+  grid-column: 2;
+  grid-row: 1;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
+  min-width: 0;
   white-space: nowrap;
 }
 
+.monthly {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.interest {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+/* Phones: under the duration and on across the amounts, so it reads on one line. */
 .rate {
+  grid-column: 2 / -1;
+  grid-row: 2;
   font-size: var(--fs-small);
   color: var(--ink-muted);
 }
 
 .ring {
   position: relative;
+  grid-row: 1;
   flex: none;
   width: 18px;
   height: 18px;
+}
+
+/* The ring sits level with both lines of a plan with a rate. */
+.plan:has(.rate) .ring {
+  grid-row: 1 / span 2;
 }
 
 .radio {
@@ -199,16 +217,40 @@
   opacity: 1;
 }
 
-@media (min-width: 768px) {
-  .planHead,
-  .plan {
-    grid-template-columns: minmax(0, 1fr) 120px 100px;
-    gap: 12px;
+/*
+ * The narrowest screens (320 px): the plans take the width of the whole option, rings in line
+ * with the option's own, so the duration still has room beside the amounts.
+ */
+.emi {
+  container-type: inline-size;
+}
+
+@container (max-width: 252px) {
+  .plans {
+    margin-left: -32px;
   }
 
   .planHead,
   .plan {
+    column-gap: 8px;
+  }
+}
+
+@media (min-width: 768px) {
+  /* As on the PaymentStates board: the amounts centred beside both lines of the plan. */
+  .planHead,
+  .plan {
+    grid-template-columns: 18px minmax(0, 1fr) 120px 100px;
+    column-gap: 12px;
     padding-inline: 16px;
+  }
+
+  .rate {
+    grid-column: 2;
+  }
+
+  .plan:has(.rate) .amount {
+    grid-row: 1 / span 2;
   }
 }
 

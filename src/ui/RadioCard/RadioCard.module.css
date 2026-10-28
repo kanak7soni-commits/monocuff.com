@@ -141,8 +141,10 @@
   outline-offset: 2px;
 }
 
+/* Unavailable: a dashed ring, as on the Checkout boards (cash on delivery above ₹50,000). */
 .input:disabled {
-  border-color: var(--hairline);
+  border-style: dashed;
+  border-color: var(--line);
   background: transparent;
   cursor: not-allowed;
 }

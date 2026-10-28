@@ -187,6 +187,15 @@ test.describe('product page', () => {
     await expect(guide.getByRole('status')).toContainText('We recommend size S.')
     await expect(guide.getByRole('status')).toContainText('It will fall about 35 cm below your knee, just above the ankle.')
 
+    if (!isPhone(page)) {
+      // The board's 60 px buttons for the size usually worn, with the fit beside them.
+      const usual = guide.getByRole('group', { name: 'Size you usually wear' }).getByRole('button')
+      await expect(usual).toHaveCount(5)
+      for (const button of await usual.all()) expect(Math.round((await button.boundingBox())!.width)).toBe(60)
+      const fit = await guide.getByRole('group', { name: 'Preferred fit' }).boundingBox()
+      expect(fit!.y).toBeLessThan((await usual.first().boundingBox())!.y)
+    }
+
     await guide.getByRole('button', { name: 'Choose size S' }).click()
     await expect(guide).toBeHidden()
     await expect(page.getByRole('group', { name: 'Size: S' })).toBeVisible()
@@ -228,6 +237,48 @@ test.describe('product page', () => {
     // One photograph at a time, with thumbnails; the drawing is named as a drawing.
     await expect(page.getByRole('group', { name: 'Photographs' }).getByRole('button', { name: 'Technical drawing' })).toBeVisible()
     await axe(page)
+  })
+
+  test('a piece with one photograph shows it across the whole gallery, with no empty column beside it', async ({ page }) => {
+    await page.goto('/products/the-moss-crew', { waitUntil: 'networkidle' })
+    const gallery = page.getByRole('region', { name: 'Photographs of The Moss Crew' })
+    const frame = gallery.getByRole('button', { name: /^Enlarge photograph 1 of 1/ })
+    await expect(frame).toBeVisible()
+    await expect(gallery.getByRole('group', { name: 'Photographs' })).toHaveCount(0)
+    const [area, photo] = [await gallery.boundingBox(), await frame.boundingBox()]
+    expect(Math.abs(area!.width - photo!.width)).toBeLessThan(2)
+    if (isPhone(page)) {
+      // Edge to edge on a phone.
+      expect(photo!.x).toBeLessThan(1)
+      expect(photo!.width).toBeGreaterThan(page.viewportSize()!.width - 2)
+    } else {
+      // Across both of the gallery's columns, beside the buy box.
+      expect(photo!.width).toBeGreaterThan(700)
+    }
+  })
+
+  test('the rails are laid out as on the boards: two columns on a phone, four 20 px apart on a desktop', async ({ page }) => {
+    await openInk(page)
+    const look = page.getByRole('list', { name: 'Complete the look' })
+    const cards = look.getByRole('listitem')
+    await expect(cards).toHaveCount(3)
+    const [a, b, c] = await Promise.all([0, 1, 2].map(async (i) => (await cards.nth(i).boundingBox())!))
+    expect(Math.round(b!.y)).toBe(Math.round(a!.y))
+    if (isPhone(page)) {
+      // MProduct: the photograph starts right under the header, and the rail is a grid, not a sideways scroller.
+      const header = (await page.getByRole('banner').boundingBox())!
+      const photo = (await page.getByRole('button', { name: /^Enlarge photograph 1 of 5/ }).boundingBox())!
+      expect(Math.abs(photo.y - (header.y + header.height))).toBeLessThan(1)
+      expect(c!.y).toBeGreaterThan(a!.y + a!.height)
+      expect(Math.round(c!.x)).toBe(Math.round(a!.x))
+      expect(await look.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true)
+    } else {
+      expect(Math.round(b!.x - (a!.x + a!.width))).toBe(20)
+      expect(Math.round(c!.y)).toBe(Math.round(a!.y))
+      const also = page.getByRole('list', { name: 'You may also like' }).getByRole('listitem')
+      const [d, e] = await Promise.all([0, 1].map(async (i) => (await also.nth(i).boundingBox())!))
+      expect(Math.round(e!.x - (d!.x + d!.width))).toBe(20)
+    }
   })
 
   test('on a phone, a bar with Add to bag stays in reach while the buy box is out of view', async ({ page }) => {
@@ -295,6 +346,11 @@ test.describe('wishlist', () => {
     const rail = page.getByRole('list', { name: 'You may also like' })
     await expect(rail.getByRole('listitem')).toHaveCount(4)
     await expect(rail.getByRole('link', { name: /The Ink Coat/ })).toHaveCount(0)
+    if (!isPhone(page)) {
+      // Four to a row, 20 px apart, like the saved pieces above it (Wishlist board).
+      const [first, second] = await Promise.all([0, 1].map(async (i) => (await rail.getByRole('listitem').nth(i).boundingBox())!))
+      expect(Math.round(second!.x - (first!.x + first!.width))).toBe(20)
+    }
     await expect(page.getByRole('link', { name: 'All coats & jackets (5)' })).toBeVisible()
 
     await card.getByRole('button', { name: 'Add to bag' }).click()

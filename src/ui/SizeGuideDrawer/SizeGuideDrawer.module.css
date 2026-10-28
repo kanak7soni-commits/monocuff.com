@@ -422,4 +422,16 @@
     grid-template-columns: 220px minmax(0, 1fr);
     gap: 28px;
   }
+
+  /*
+   * The board's 60 px size buttons; six sizes (men's chest sizes) are a little narrower, so the
+   * fit still fits on the same row.
+   */
+  .usual {
+    min-width: 60px;
+  }
+
+  .segments[data-count='6'] .usual {
+    min-width: 54px;
+  }
 }

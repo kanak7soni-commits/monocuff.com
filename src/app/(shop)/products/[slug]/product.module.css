@@ -4,8 +4,9 @@
  * swiped gallery beside the buy box, held in view while the buy box scrolls. From 1080 px: the
  * gallery grid and the buy box side by side (761 and 495 px at 1440), the breadcrumb above.
  */
+/* Phones: the gallery starts right under the header (MProduct board). */
 .page {
-  padding-top: 8px;
+  padding-top: 0;
   padding-bottom: var(--section-gap);
 }
 
@@ -257,7 +258,10 @@
   font-size: var(--fs-small);
 }
 
-/* Complete the look and You may also like. */
+/*
+ * Complete the look and You may also like: on phones two-column grids of compact cards, as on the
+ * MProduct board, not sideways scrollers.
+ */
 .rail {
   padding-top: var(--section-gap);
 }
@@ -295,27 +299,6 @@
   font-size: var(--fs-ui);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* Phones: each rail scrolls sideways, a card and a half in view (MProduct board). */
-@media (max-width: 767.98px) {
-  .page .railGrid {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 46%;
-    gap: 12px;
-    margin-inline: calc(-1 * var(--gutter));
-    padding-inline: var(--gutter);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--gutter);
-    scrollbar-width: none;
-  }
-
-  .page .railGrid > li {
-    scroll-snap-align: start;
-  }
 }
 
 @media (min-width: 768px) {
@@ -413,7 +396,12 @@
   .look {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 40px 24px;
+    gap: 40px 20px;
+  }
+
+  /* Four to a row, 20 px apart, in both rails (Product board). */
+  .page .railGrid {
+    column-gap: 20px;
   }
 
   .lookHead {

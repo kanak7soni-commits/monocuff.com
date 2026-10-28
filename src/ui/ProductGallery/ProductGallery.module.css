@@ -184,6 +184,29 @@
   display: none;
 }
 
+/*
+ * A single photograph: the whole width, with no empty thumbnail column beside it. A landscape
+ * one keeps its own shape rather than sitting small in a 3:4 frame.
+ */
+.single .stage {
+  grid-template-columns: minmax(0, 1fr);
+  padding-right: 0;
+}
+
+.single .wide .frame {
+  aspect-ratio: 3 / 2;
+}
+
+.single .wide .photo {
+  object-fit: cover;
+}
+
+@media (max-width: 767.98px) {
+  .single .caption {
+    padding-right: 16px;
+  }
+}
+
 /* Tablets: the gallery no longer runs to the page's edges, so it needs no inset of its own. */
 @media (min-width: 768px) {
   .stage {
@@ -226,6 +249,15 @@
 
   .wide .photo {
     object-fit: cover;
+  }
+
+  /* A single photograph across both columns, at its own proportions, rather than beside a hole. */
+  .single .figure {
+    grid-column: 1 / -1;
+  }
+
+  .single .frame {
+    aspect-ratio: var(--frame-ratio, 2 / 3);
   }
 
   .caption {

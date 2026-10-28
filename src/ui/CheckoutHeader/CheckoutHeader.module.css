@@ -83,6 +83,24 @@
   color: var(--ink);
 }
 
+/* The narrowest phones (320 px): a smaller wordmark, so "Back to bag" and "Secure checkout" still fit beside it. */
+@media (max-width: 359px) {
+  .bar {
+    gap: 6px;
+  }
+
+  .back {
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  .wordmark {
+    margin-right: -0.24em;
+    font-size: 18px;
+    letter-spacing: 0.24em;
+  }
+}
+
 @media (min-width: 768px) {
   .bar {
     height: auto;
@@ -100,7 +118,8 @@
     text-decoration-thickness: 1px;
   }
 
-  .backIcon {
+  /* Scoped to the link so it outranks the Icon's own display, whichever stylesheet the build loads last. */
+  .back .backIcon {
     display: none;
   }
 

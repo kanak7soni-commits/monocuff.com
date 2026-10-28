@@ -318,12 +318,13 @@ export function CheckoutForm({
   }
 
   const recapReady = address.fullName.trim() && address.line1.trim() && pinInfo
+  // "Pay ₹88,300" (Checkout and MCheckout boards, DESIGN.md §9); cash on delivery has nothing to pay now.
   const payLabel =
     method === 'cod' ? (
       'Place order'
     ) : (
       <span>
-        Place order and pay <Price amount={totals.total} className={styles.buttonPrice} />
+        Pay <Price amount={totals.total} className={styles.buttonPrice} />
       </span>
     )
 
@@ -374,7 +375,12 @@ export function CheckoutForm({
                 )}
               </div>
               <div className={styles.pairWide}>
-                <Field id="co-mobile" label="Mobile number" error={errors.mobile} hint="For delivery updates and the code you will share at handover">
+                <Field
+                  id="co-mobile"
+                  label="Mobile number"
+                  error={errors.mobile}
+                  hint={<span className={styles.balance}>For delivery updates and the code you will share at handover</span>}
+                >
                   {(control) => (
                     <TextInput
                       {...control}
@@ -393,7 +399,12 @@ export function CheckoutForm({
                     />
                   )}
                 </Field>
-                <Field id="co-email" label="Email address" error={errors.email} hint="For your order confirmation and GST invoice">
+                <Field
+                  id="co-email"
+                  label="Email address"
+                  error={errors.email}
+                  hint={<span className={styles.balance}>For your order confirmation and GST invoice</span>}
+                >
                   {(control) => (
                     <TextInput
                       {...control}

@@ -111,7 +111,7 @@ async function AlsoLike() {
           </Link>
         ) : null}
       </div>
-      <ProductGrid columns={{ phone: 2, tablet: 2, desktop: 4 }} label="You may also like">
+      <ProductGrid columns={{ phone: 2, tablet: 2, desktop: 4 }} label="You may also like" className={styles.railGrid}>
         {cards.map((card) => (
           <ProductCard
             key={card.id}

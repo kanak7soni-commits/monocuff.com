@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { arrangeGallery, frameKind, frameNames, photoPosition } from './layout'
@@ -39,6 +39,8 @@ export interface ProductGalleryProps {
 const DEFAULT_SIZES = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw, (min-width: 768px) 48vw, calc(100vw - 68px)'
 /** A landscape photograph across both columns. */
 const WIDE_SIZES = '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 48vw, calc(100vw - 68px)'
+/** The only photograph: across both columns, and on a phone the whole width (no thumbnails beside it). */
+const SINGLE_SIZES = '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 48vw, 100vw'
 
 function isSvg(src: string) {
   return src.toLowerCase().endsWith('.svg')
@@ -101,6 +103,10 @@ export function ProductGallery({
     images.findIndex((image) => image.role === 'main'),
   )
   const wideSizes = sizes === DEFAULT_SIZES ? WIDE_SIZES : sizes
+  // A single photograph takes the whole gallery: no thumbnail column beside it on a phone or a
+  // tablet, both columns from 1080 px (at its own proportions), so no empty column sits beside it.
+  const single = total === 1
+  const singleSizes = sizes === DEFAULT_SIZES ? SINGLE_SIZES : sizes
 
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
@@ -159,7 +165,7 @@ export function ProductGallery({
   if (total === 0) return null
 
   return (
-    <section aria-label={name} className={className ? `${styles.gallery} ${className}` : styles.gallery}>
+    <section aria-label={name} className={[styles.gallery, single ? styles.single : null, className].filter(Boolean).join(' ')}>
       <div className={styles.stage}>
         <div ref={trackRef} className={styles.track} onScroll={onScroll}>
           {images.map((image, index) => {
@@ -172,7 +178,7 @@ export function ProductGallery({
                 width={image.width}
                 height={image.height}
                 alt={image.alt}
-                sizes={kind === 'wide' ? wideSizes : sizes}
+                sizes={single ? singleSizes : kind === 'wide' ? wideSizes : sizes}
                 className={flat ? styles.drawing : styles.photo}
                 unoptimized={isSvg(image.src)}
                 {...(index === 0 ? { preload: true } : { loading: 'lazy' as const })}
@@ -181,6 +187,7 @@ export function ProductGallery({
             return (
               <figure
                 key={image.src}
+                style={single ? ({ '--frame-ratio': `${image.width} / ${image.height}` } as CSSProperties) : undefined}
                 className={[
                   styles.figure,
                   kind === 'wide' ? styles.wide : null,

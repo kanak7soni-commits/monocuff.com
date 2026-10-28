@@ -95,7 +95,8 @@ async function expectNotFound(page: Page) {
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
 }
 
-const placeButton = (page: Page) => page.getByRole('button', { name: /^Place order/ })
+/** "Pay ₹88,300" (Checkout board), or "Place order" for cash on delivery. */
+const placeButton = (page: Page) => page.getByRole('button', { name: /^(Pay ₹|Place order)/ })
 const testPanel = (page: Page) => page.getByRole('region', { name: 'Test payment' })
 
 /** The confirmation page for the order just placed; returns its number. */
@@ -127,7 +128,7 @@ test.describe('checkout', () => {
     await expect(page.getByRole('checkbox', { name: 'Send me order updates on WhatsApp' })).not.toBeChecked()
     await expect(page.getByRole('checkbox', { name: 'Send me Letters from the atelier' })).not.toBeChecked()
     await expect(page.getByRole('radio', { name: 'UPI' })).toBeChecked()
-    await expect(placeButton(page)).toHaveText('Place order and pay ₹19,800')
+    await expect(placeButton(page)).toHaveText('Pay ₹19,800')
     if ((page.viewportSize()?.width ?? 1440) < 1080) {
       // The button waits at the foot of the screen from the first field (MCheckout board).
       await expect(placeButton(page)).toBeInViewport()
@@ -301,14 +302,27 @@ test.describe('checkout', () => {
     const m = main(page)
     await expect(page.getByRole('radio', { name: 'UPI' })).toBeChecked()
     await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toBeDisabled()
+    // Unavailable reads as such without colour: a dashed ring, as on the Checkout board.
+    await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toHaveCSS('border-top-style', 'dashed')
     await expect(m.getByText('Not available on orders above ₹50,000', { exact: true })).toBeVisible()
     await expect(page.getByRole('radio', { name: 'EMI' })).toBeEnabled()
-    await expect(placeButton(page)).toHaveText('Place order and pay ₹68,500')
+    await expect(placeButton(page)).toHaveText('Pay ₹68,500')
 
     // EMI lists the plans for the real total and says where the card details are entered.
     await page.getByRole('radio', { name: 'EMI' }).check()
     await expect(m.getByLabel('Credit card issued by')).toBeVisible()
     await expect(page.getByRole('radio', { name: /^6 months, ₹11,417 a month, no-cost/ })).toBeChecked()
+    // The rate of a plan with interest reads on one line, phones included.
+    const rate = m.getByText('15% interest a year').filter({ visible: true }).first()
+    expect((await rate.boundingBox())!.height).toBeLessThan(24)
+    // At 320 px the page still fits the screen, header included, and each plan's duration stays clear of its amount.
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: 320, height: 700 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    const twelve = await m.getByText('12 months', { exact: true }).filter({ visible: true }).first().boundingBox()
+    const twelveMonthly = await m.getByText('₹6,183', { exact: true }).filter({ visible: true }).first().boundingBox()
+    expect(twelve!.x + twelve!.width).toBeLessThanOrEqual(twelveMonthly!.x)
+    await page.setViewportSize(size)
     await expect(m.getByText('You will enter your card details on our payment partner’s secure page next.').filter({ visible: true })).toBeVisible()
     await check(page)
 
@@ -323,7 +337,7 @@ test.describe('checkout', () => {
     await expect(page.getByRole('radio', { name: 'UPI' })).toBeDisabled()
     await expect(main(page).getByText('Not available on orders above ₹1,00,000', { exact: true })).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toBeChecked()
-    await expect(placeButton(page)).toHaveText('Place order and pay ₹1,37,000')
+    await expect(placeButton(page)).toHaveText('Pay ₹1,37,000')
   })
 
   test('a remembered PIN code fills in the address; one in another state is shown by the field', async ({ page }) => {

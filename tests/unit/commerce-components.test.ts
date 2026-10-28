@@ -241,6 +241,22 @@ describe('ProductGallery', () => {
     )
     expect(captions(html)[0]).toBe(note)
   })
+
+  it('gives a single photograph the whole gallery, with no thumbnails or count beside it', () => {
+    const single = renderToStaticMarkup(
+      h(ProductGallery, { productName: 'The Moss Crew', images: [{ ...photo('main', 'Full length.', 'main'), width: 1600, height: 2000 }] }),
+    )
+    expect(single).toMatch(/<section aria-label="Photographs of The Moss Crew" class="[^"]*single/)
+    expect(single).not.toContain('role="group"')
+    expect(single).toContain('--frame-ratio:1600 / 2000')
+    // Requested at the width it is shown: the whole phone screen, both columns from 1080 px.
+    expect(single).toContain('sizes="(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 48vw, 100vw"')
+
+    const two = renderToStaticMarkup(h(ProductGallery, { productName: 'The Ink Coat', images: [photo('front', null, 'main'), photo('back', null)] }))
+    expect(two).not.toMatch(/class="[^"]*single/)
+    expect(two).toContain('role="group" aria-label="Photographs"')
+    expect(two).not.toContain('--frame-ratio')
+  })
 })
 
 describe('MeasurementsPanel', () => {

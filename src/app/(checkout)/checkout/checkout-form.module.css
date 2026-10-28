@@ -83,6 +83,12 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Two-line hints break evenly, as on the Checkout board ("For delivery updates and the / code you will share at handover"). */
+.balance {
+  display: block;
+  text-wrap: balance;
+}
+
 .checks {
   display: flex;
   flex-direction: column;
