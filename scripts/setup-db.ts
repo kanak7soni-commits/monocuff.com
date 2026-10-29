@@ -9,12 +9,21 @@ import { execFileSync } from 'node:child_process'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
-import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
+import { databaseVariableNames, directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 
 const url = directDatabaseUrl()
-if (!url) throw new Error(MISSING_DATABASE_URL)
+if (!url) {
+  console.error(`Database settings found in this environment: ${databaseVariableNames()}.`)
+  if (process.env.VERCEL_ENV) {
+    console.error(
+      `This is a ${process.env.VERCEL_ENV} build. In Vercel, open Storage, choose the database, then Connect Project, and tick ${process.env.VERCEL_ENV === 'production' ? 'Production' : 'Preview'}; then deploy the latest commit again.`,
+    )
+  }
+  throw new Error(MISSING_DATABASE_URL)
+}
+console.log(`Database settings found: ${databaseVariableNames()}.`)
 
-const client = postgres(url, { max: 1, prepare: false })
+const client = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
 await migrate(drizzle(client), { migrationsFolder: './drizzle' })
 const [row] = await client<{ count: number }[]>`select count(*)::int as count from products`
 await client.end()

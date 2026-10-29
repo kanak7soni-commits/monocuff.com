@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { databaseUrl, directDatabaseUrl, hostSiteUrl, isPooledUrl } from '@/lib/hosting'
+import { databaseUrl, databaseVariableNames, directDatabaseUrl, hostSiteUrl, isPooledUrl } from '@/lib/hosting'
 
 describe('database addresses from the host', () => {
   it('prefers DATABASE_URL and falls back to POSTGRES_URL', () => {
@@ -12,6 +12,19 @@ describe('database addresses from the host', () => {
     expect(directDatabaseUrl({ DATABASE_URL: 'postgres://pooled', DATABASE_URL_UNPOOLED: 'postgres://direct' })).toBe('postgres://direct')
     expect(directDatabaseUrl({ POSTGRES_URL: 'postgres://pooled', POSTGRES_URL_NON_POOLING: 'postgres://direct' })).toBe('postgres://direct')
     expect(directDatabaseUrl({ DATABASE_URL: 'postgres://only' })).toBe('postgres://only')
+  })
+
+  it('finds a prefixed address set by a host integration', () => {
+    expect(databaseUrl({ STORAGE_DATABASE_URL: 'postgres://prefixed' })).toBe('postgres://prefixed')
+    expect(databaseUrl({ NEON_POSTGRES_URL: 'postgres://neon' })).toBe('postgres://neon')
+    expect(databaseUrl({ DATABASE_URL: 'postgres://plain', STORAGE_DATABASE_URL: 'postgres://prefixed' })).toBe('postgres://plain')
+    expect(directDatabaseUrl({ STORAGE_DATABASE_URL: 'postgres://pooled', STORAGE_DATABASE_URL_UNPOOLED: 'postgres://direct' })).toBe('postgres://direct')
+    expect(databaseUrl({ DATABASE_URL_UNPOOLED: 'postgres://direct-only' })).toBeUndefined()
+  })
+
+  it('names the database settings it sees, never their values', () => {
+    expect(databaseVariableNames({ DATABASE_URL: 'postgres://secret', PGHOST: 'h', HOME: '/root' })).toBe('DATABASE_URL, PGHOST')
+    expect(databaseVariableNames({ HOME: '/root' })).toBe('none')
   })
 
   it('recognises transaction poolers', () => {
