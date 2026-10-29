@@ -4,6 +4,7 @@ import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { journalStories, storiesForSide } from '@/content'
+import { atelier, campaigns, gifting, photoCredit, type Campaign } from '@/content/campaign'
 import { coverSizes, staticImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
@@ -25,7 +26,6 @@ import { ShopTheLook } from '@/ui/ShopTheLook'
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { StoryCard } from '@/ui/StoryCard'
 import { WovenLabel } from '@/ui/WovenLabel'
-import { atelier, campaigns, photoCredit, type Campaign } from './campaign'
 import styles from './home.module.css'
 
 /*
@@ -52,25 +52,15 @@ function asSide(value: string): Side | null {
   return value === 'women' || value === 'men' ? value : null
 }
 
-const DESCRIPTIONS: Record<Side, { title: string; description: string }> = {
-  women: {
-    title: 'Women’s clothing',
-    description:
-      'Coats for winter and travel, made in Portugal and finished by hand, with knitwear and silk. Complimentary delivery and returns across India.',
-  },
-  men: {
-    title: 'Men’s clothing',
-    description:
-      'Loden and wool coats for men, made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India.',
-  },
-}
+const TITLES: Record<Side, string> = { women: 'Women’s clothing', men: 'Men’s clothing' }
 
 export async function generateMetadata({ params }: { params: Promise<{ side: string }> }): Promise<Metadata> {
   const side = asSide((await params).side)
   if (!side) return {}
   const hero = staticImage(campaigns[side].hero.src)
   return pageMetadata({
-    ...DESCRIPTIONS[side],
+    title: TITLES[side],
+    description: campaigns[side].description,
     path: `/${side}`,
     image: { ...hero, alt: campaigns[side].hero.alt },
   })
@@ -146,7 +136,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
       {gifts.length ? (
         <li>
           <a href="#home-gifts" className={styles.categoryRow}>
-            <span className={styles.categoryName}>Diwali gifts &amp; gift cards</span>
+            <span className={styles.categoryName}>{gifting.categoryLabel}</span>
             <span className={styles.categoryMeta}>
               <span className="price">From {formatINR(giftFrom)}</span>
               <Icon name="chevron-right" size={16} className={styles.chevron} />
@@ -279,23 +269,21 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
         {categoryIndex}
       </section>
 
-      {/* ───────── Diwali gifts ───────── */}
+      {/* ───────── Gifts ───────── */}
       {gifts.length ? (
         <section aria-labelledby="home-gifts-title" id="home-gifts" className={`page-width ${styles.section} ${styles.gifts}`}>
           <div className={styles.sectionHead}>
             <div className={styles.giftsHead}>
               <h2 id="home-gifts-title" className={styles.h2}>
-                Diwali gifts
+                {gifting.title}
               </h2>
               <p className={styles.giftsText}>
                 <span>{giftLine}</span>
-                <span className={styles.muted}>
-                  Gift wrapping and a handwritten card are complimentary. We never include prices in a gift parcel.
-                </span>
+                <span className={styles.muted}>{gifting.note}</span>
               </p>
             </div>
           </div>
-          <ul role="list" className={styles.giftGrid} aria-label="Diwali gifts">
+          <ul role="list" className={styles.giftGrid} aria-label={gifting.title}>
             {gifts.map((product, index) => (
               <li key={product.id} className={index === 0 ? styles.giftWide : undefined}>
                 <ProductCard

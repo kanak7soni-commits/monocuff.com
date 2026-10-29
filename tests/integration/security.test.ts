@@ -83,6 +83,21 @@ describe('the session cookie', () => {
     expect(jar.has(SESSION_COOKIE)).toBe(false)
     expect(await db.select().from(sessions).where(eq(sessions.id, signedIn!.sessionId))).toHaveLength(0)
   })
+
+  it('is forgotten by the browser on signing out even while the database is out of reach', async () => {
+    await signInAs(await userId(KABIR))
+    const unreachable = vi.spyOn(db, 'delete').mockImplementation(() => {
+      throw new Error('connect ECONNREFUSED 127.0.0.1:5432')
+    })
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await expect(signOut()).resolves.toBeUndefined()
+    } finally {
+      unreachable.mockRestore()
+      quiet.mockRestore()
+    }
+    expect(jar.has(SESSION_COOKIE)).toBe(false)
+  })
 })
 
 describe('the bag belongs to its browser', () => {

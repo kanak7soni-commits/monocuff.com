@@ -90,10 +90,21 @@ export async function signInAs(userId: string): Promise<void> {
   })
 }
 
+/**
+ * Forgets the session in this browser first, then on the server. On a shared computer the cookie
+ * is what matters: if the database cannot be reached for a moment, the browser is still signed
+ * out, and the session's row (whose token no browser holds any more) simply expires.
+ */
 export async function signOut(): Promise<void> {
-  const viewer = await getViewer()
-  if (viewer) await db.delete(sessions).where(eq(sessions.id, viewer.sessionId))
-  ;(await cookies()).delete(SESSION_COOKIE)
+  const jar = await cookies()
+  const token = jar.get(SESSION_COOKIE)?.value
+  jar.delete(SESSION_COOKIE)
+  if (!token) return
+  try {
+    await db.delete(sessions).where(eq(sessions.id, hashToken(token)))
+  } catch (error) {
+    console.error('[session] signed out in the browser; the session row could not be deleted now', error)
+  }
 }
 
 async function mergeIntoUser(tx: Tx, sessionId: string, userId: string) {

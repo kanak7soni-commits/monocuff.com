@@ -56,7 +56,7 @@ a {
 }
 
 a:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 /* Madder on indigo deep is too faint to read (2.5 : 1); dark grounds take the inverse thread. */

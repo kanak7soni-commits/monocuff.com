@@ -164,7 +164,7 @@
 }
 
 .point {
-  color: var(--thread);
+  color: var(--thread-text);
   font-weight: 500;
 }
 
@@ -220,7 +220,7 @@
 }
 
 .flatLetters {
-  fill: var(--thread);
+  fill: var(--thread-text);
   font-family: var(--font-shop-stack);
 }
 

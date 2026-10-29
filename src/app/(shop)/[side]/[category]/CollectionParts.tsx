@@ -25,7 +25,7 @@ import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid, ProductGridItem, ProductGridRow } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { Skeleton } from '@/ui/Skeleton'
-import { FITTINGS_TILE, showsFittingsTile, type LookRow as LookRowContent } from './collection-content'
+import { FITTINGS_TILE, showsFittingsTile, type LookRow as LookRowContent } from '@/content/collections'
 import { FilterControls, FilterLink, ListingFrame, LoadMore } from './ListingControls'
 import styles from './collection.module.css'
 

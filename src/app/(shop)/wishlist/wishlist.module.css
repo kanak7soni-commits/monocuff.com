@@ -96,7 +96,7 @@
 
 .textButton:hover,
 .textLink:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .textButton:focus-visible,
@@ -227,7 +227,7 @@
 
 .heart:hover .plate {
   background: var(--surface);
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .heart:focus-visible {
@@ -299,7 +299,7 @@
 }
 
 .low {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .sizes {
@@ -343,7 +343,7 @@
   right: 0;
   border-style: solid;
   border-width: 0 9px 9px 0;
-  border-color: transparent var(--thread) transparent transparent;
+  border-color: transparent var(--thread-text) transparent transparent;
 }
 
 /* Sold out: dashed and struck through, as on the product page. */

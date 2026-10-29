@@ -85,7 +85,7 @@
 }
 
 .chevron:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .chevron:focus-visible {

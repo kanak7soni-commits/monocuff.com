@@ -29,13 +29,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 const RESULTS_LIMIT = 60
 
 /** Product searches offered when nothing matches (as in the search dialog). */
-const POPULAR: { label: string; query: string }[] = [
-  { label: 'Trench coat', query: 'trench' },
-  { label: 'Wool coat', query: 'wool coat' },
-  { label: 'Loden', query: 'loden' },
-  { label: 'Silk slip', query: 'silk' },
-  { label: 'Merino knitwear', query: 'merino' },
-]
+const POPULAR: readonly { label: string; query: string }[] = store.popularSearches
 
 function queryOf(params: Record<string, string | string[] | undefined>): string {
   const raw = params.q
@@ -249,8 +243,9 @@ async function Suggestions({ query }: { query: string | null }) {
             New this week
           </h2>
           <ProductGrid label="New this week" columns={{ phone: 2, tablet: 3, desktop: 3 }}>
+            {/* On a desktop this row is in view as the page opens (the largest photographs on it). */}
             {newIn.map((product) => (
-              <ProductCard key={product.id} product={product} sizes="(min-width: 1440px) 230px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw" />
+              <ProductCard key={product.id} product={product} eager sizes="(min-width: 1440px) 230px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw" />
             ))}
           </ProductGrid>
         </section>

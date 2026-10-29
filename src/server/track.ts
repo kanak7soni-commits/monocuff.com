@@ -90,7 +90,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
   if (!number || !mobile) {
     return {
       ok: false,
-      message: 'Please check the highlighted details.',
+      message: 'Some details are missing or need correcting.',
       fieldErrors: {
         ...(number ? {} : { number: `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.` }),
         ...(mobile ? {} : { mobile: 'Enter the 10-digit mobile number you gave at checkout, for example 98200 41873.' }),

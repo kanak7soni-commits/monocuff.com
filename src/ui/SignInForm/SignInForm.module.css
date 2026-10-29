@@ -97,7 +97,7 @@
 }
 
 .textButton:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .textButton:focus-visible {

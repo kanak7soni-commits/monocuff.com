@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 /*
  * The house copy rules (design/DESIGN.md §12–13) for every word the code itself shows or sends:
  * page and component text, aria-labels, server-action errors, SMS and email texts, the catalogue.
- * The written pages and journal (src/content) have their own, stricter test in content.test.ts.
+ * The written pages and journal (src/content) have their own, stricter test in content.test.ts; the
+ * home page campaigns and collection introductions there are short lines of copy, checked here.
  *
  * Customer strings are found with the TypeScript parser: JSX text, and string and template literals
  * that read as prose. Code (class names, selectors, media queries, SQL in tagged templates, paths,
@@ -14,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  */
 
 const ROOT = join(__dirname, '..', '..')
-const SCANNED = ['src/app', 'src/ui', 'src/server', 'src/lib', 'src/theme']
+const SCANNED = ['src/app', 'src/ui', 'src/server', 'src/lib', 'src/theme', 'src/content/campaign.ts', 'src/content/collections.ts']
 /** Pages only developers see, and the database schema. */
 const SKIPPED = [/\/\(internal\)\//, /\/server\/db\//]
 
@@ -76,6 +77,7 @@ function customerStrings(file: string): Found[] {
 }
 
 function filesIn(dir: string): string[] {
+  if (/\.tsx?$/.test(dir)) return [join(ROOT, dir)]
   return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
     const path = join(dir, e.name)
     if (e.isDirectory()) return filesIn(path)

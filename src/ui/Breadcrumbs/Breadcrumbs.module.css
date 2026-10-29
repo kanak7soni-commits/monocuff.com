@@ -29,7 +29,7 @@
 }
 
 .link:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 /* 44 px targets on touch without changing the line. */

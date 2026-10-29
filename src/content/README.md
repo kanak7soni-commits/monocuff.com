@@ -1,8 +1,8 @@
 # Written content
 
-All customer-facing copy for the help, legal and house pages and the journal, as typed data. There are no components or routes here. Pages render it using the shared UI.
+All customer-facing copy for the help, legal and house pages and the journal, and the store's own words on the home and collection pages, as typed data. There are no components or routes here. Pages render it using the shared UI. Another store replaces this folder's words; facts such as the name, contacts, policies and navigation come from `src/theme/store.ts`.
 
-Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks the copy rules, links, photographs, reading times and size charts. Run it after any edit with `npx vitest run tests/unit/content.test.ts`.
+Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks the copy rules, links, photographs, reading times and size charts (and `tests/unit/copy-rules.test.ts` the lines in `campaign.ts` and `collections.ts`). Run it after any edit with `npx vitest run tests/unit/content.test.ts`.
 
 ## Files
 
@@ -16,6 +16,8 @@ Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks t
 | `about.ts` | `housePages`, `getHousePage(slug)`, `creditedPhotographs` |
 | `journal.ts` | `journalStories` (newest first), `getStory(slug)`, `journalIndex` (title, description and intro for `/journal`) |
 | `facts.ts` | Facts derived from `src/theme/store.ts` (`facts`) and stand-in policies not yet in the store config (`standIn`) |
+| `campaign.ts` | The Women and Men home pages (`@/content/campaign`): each side's photograph, headline, paragraph, look, description for search engines and gifts (`campaigns`), the gifting band's words (`gifting`), the atelier band (`atelier`) and `photoCredit(src)` |
+| `collections.ts` | The collection pages (`@/content/collections`): the introduction beside each heading, the description for search engines, the "shop the look" rows and the fittings tile |
 | `text.ts` | `parseInline`, `plainText`, `linksIn`, `blockStrings`, `wordCount`, `readingMinutes`, `readTimeLabel` |
 
 ## Routes

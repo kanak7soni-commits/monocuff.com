@@ -95,14 +95,14 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
   const parsed = detailsSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, message: 'Please check the highlighted details.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
+  if (!parsed.success) return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
 
   const email = input.email === undefined ? user.email : input.email || null
   const wasSubscribed = await subscribed(user.email)
   const newsletter = input.newsletter ?? wasSubscribed
   if (!email && user.passwordHash) {
-    return { ok: false, message: 'Please check the highlighted details.', fieldErrors: { email: 'You sign in with this email address and your password, so it cannot be removed.' } }
+    return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: { email: 'You sign in with this email address and your password, so it cannot be removed.' } }
   }
   if (newsletter && !email) {
     return { ok: false, message: 'Add your email address to receive the newsletter.', fieldErrors: { email: 'Enter the email address the newsletter should go to.' } }
@@ -136,7 +136,7 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
     if (isUniqueViolation(error)) {
       return {
         ok: false,
-        message: 'Please check the highlighted details.',
+        message: 'Some details are missing or need correcting.',
         fieldErrors: { email: 'This email address belongs to another account. Sign in to that account, or use a different address.' },
       }
     }
@@ -228,13 +228,13 @@ export async function saveAddress(raw: unknown): Promise<AddressesResult> {
   const user = await getSignedInUser()
   if (!user) return NOT_SIGNED_IN
   const parsed = addressSchema.safeParse(raw)
-  if (!parsed.success) return { ok: false, message: 'Please check the highlighted details.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
+  if (!parsed.success) return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: fieldErrorsOf(parsed.error.issues) }
   const input = parsed.data
 
   const pinInfo = lookupPinCode(input.pin)
-  if (!pinInfo) return { ok: false, message: 'Please check the highlighted details.', fieldErrors: { pin: 'We could not find that PIN code. Please check it.' } }
+  if (!pinInfo) return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: { pin: 'We could not find that PIN code. Please check it.' } }
   if (pinInfo.state.code !== input.stateCode) {
-    return { ok: false, message: 'Please check the highlighted details.', fieldErrors: { stateCode: `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` } }
+    return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors: { stateCode: `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` } }
   }
 
   const existing = await ownAddresses(user.id)

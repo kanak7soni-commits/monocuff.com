@@ -198,7 +198,7 @@
 }
 
 .textButton:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 /* A short word ("Edit") still gets a 44 px wide target on touch screens; the actions are 24 px apart. */

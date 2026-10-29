@@ -32,7 +32,7 @@
 }
 
 .button[aria-pressed='false']:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .button:focus-visible {

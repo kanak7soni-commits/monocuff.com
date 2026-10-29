@@ -439,7 +439,7 @@ test.describe('checkout', () => {
     await expect(state).toBeFocused()
     await expect(state).toHaveAttribute('aria-invalid', 'true')
     await expect(m.getByText('PIN code 400050 is in Maharashtra.')).toBeVisible()
-    const summary = page.getByRole('alert').filter({ hasText: 'Please check the highlighted details.' })
+    const summary = page.getByRole('alert').filter({ hasText: 'Some details are missing or need correcting.' })
     await expect(summary).toBeVisible()
     await expect(summary.getByRole('link', { name: 'State' })).toBeVisible()
     await expect(page).toHaveURL(/\/checkout$/)

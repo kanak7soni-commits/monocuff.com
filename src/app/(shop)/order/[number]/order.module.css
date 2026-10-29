@@ -7,6 +7,14 @@
   padding: 32px var(--gutter) 64px;
 }
 
+/*
+ * While the order is read, the placeholder holds at least a screen's height: the confirmation is
+ * always longer than that, so the footer stays out of sight instead of jumping down when it arrives.
+ */
+.placeholder {
+  min-height: 100vh;
+}
+
 /* ───────── Thanks ───────── */
 
 .intro {
@@ -238,9 +246,13 @@
   text-wrap: pretty;
 }
 
+/* A link on its own line: a 44 px target, with the words where a 4 px gap would put them. */
 .textLink {
   align-self: flex-start;
-  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-top: -6px;
   font-size: var(--fs-body);
 }
 

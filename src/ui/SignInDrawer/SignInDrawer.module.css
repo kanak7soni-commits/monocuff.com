@@ -50,7 +50,7 @@
 }
 
 .guest:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 /* "You are signed in" */
@@ -102,7 +102,7 @@
 }
 
 .textButton:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 /* "Your latest order", ruled off below the welcome (SignIn board). */
@@ -164,7 +164,7 @@
 }
 
 .signInLink:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 @media (pointer: coarse) {

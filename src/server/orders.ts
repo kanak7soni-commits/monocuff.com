@@ -151,7 +151,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {}
     for (const issue of parsed.error.issues) fieldErrors[issue.path.join('.')] ??= issue.message
-    return { ok: false, message: 'Please check the highlighted details.', fieldErrors }
+    return { ok: false, message: 'Some details are missing or need correcting.', fieldErrors }
   }
   const input = parsed.data
   const mobile = normaliseMobile(input.mobile)!
@@ -172,8 +172,12 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }
 
   const viewer = await requireViewer()
-  const cart = await getCart()
+  let cart = await getCart()
   if (!cart.id || cart.lines.length === 0) return { ok: false, message: 'Your bag is empty.' }
+  // A piece that looks sold out may only be held by another shopper's order whose time to pay has
+  // run out and that the scheduled job has not released yet: release those first, so the sale is
+  // not lost (and the shopper not told it sold out) while the job is late or not yet set up.
+  if (cart.lines.some((l) => l.quantity > l.stock) && (await expireStaleOrders()) > 0) cart = await getCart()
 
   const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now)
   const chosen = options.find((o) => o.method === input.deliveryMethod) ?? options[0]!

@@ -118,6 +118,8 @@ async function AlsoLike() {
             product={card}
             stockLine={stockLine(stock[card.id] ?? [])}
             sizes={cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })}
+            // With nothing saved, the rail sits just under the heading, in view as the page opens.
+            eager={!latest}
           />
         ))}
       </ProductGrid>

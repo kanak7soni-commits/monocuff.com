@@ -164,7 +164,7 @@
 .stock {
   font-size: var(--fs-small);
   line-height: 1.4;
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .heart {

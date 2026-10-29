@@ -15,7 +15,7 @@
 }
 
 .menuButton:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 /* The menu's own bar: Close, the wordmark, Bag (n) (MMenu board). */
@@ -44,7 +44,7 @@
 }
 
 .close:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .wordmark {

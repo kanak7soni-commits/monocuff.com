@@ -2,7 +2,8 @@
  * The reskin promise (README "Reskin for another store"): another store changes src/theme/tokens.css
  * (colours, type, spacing, motion), src/theme/store.ts (name, legal details, contacts, policies,
  * order numbers…), src/theme/fonts.ts (the house typeface) and its own content (src/content), and
- * nothing else. So no colour, store name or order-number prefix may be written into the code.
+ * nothing else. So no colour, store name, order-number prefix, contact, legal detail or typeface
+ * may be written into the code.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -60,12 +61,65 @@ describe('colours', () => {
   it('give the browser’s toolbar the page ground', () => {
     expect(store.themeColor.toLowerCase()).toBe(token('--ground').toLowerCase())
   })
+
+  it('never set text in the edge colour, which another store may make too light to read', () => {
+    // DESIGN.md §15: celadon and amber edges are too light for text, so text in the thread's colour uses --thread-text.
+    const found = code
+      .filter(({ path }) => path.endsWith('.css'))
+      .flatMap(({ path, text }) => [...withoutComments(text).matchAll(/(?:^|[\s;{])(?:color|fill):\s*var\(--thread\)/g)].map(() => path))
+    expect(found).toEqual([])
+  })
+
+  it('keep every text role readable on the page ground and on surfaces (WCAG 2.2 AA, 4.5 : 1)', () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const contrast = (a: string, b: string) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return (hi! + 0.05) / (lo! + 0.05)
+    }
+    const weak = ['--ink', '--ink-muted', '--thread-text', '--negative', '--sale', '--positive', '--chalk']
+      .flatMap((text) => ['--ground', '--surface'].map((ground) => ({ pair: `${text} on ${ground}`, ratio: contrast(token(text), token(ground)) })))
+      .filter(({ ratio }) => ratio < 4.5)
+    expect(weak).toEqual([])
+  })
 })
 
 describe('the store’s name and order numbers', () => {
   it('are never written into the code, only read from store.ts', () => {
     const name = new RegExp(`\\b${store.name}\\b|${store.storageKeys.session.split('_')[0]}_|\\b${store.orderPrefix}-\\d|\\b${store.returnPrefix}-\\d`, 'i')
     const found = code.filter(({ text }) => name.test(withoutComments(text))).map(({ path }) => path)
+    expect(found).toEqual([])
+  })
+
+  it('come with the store’s contacts, legal details and typefaces, which are not written into the code either', () => {
+    const fonts = readFileSync(join(SRC, 'theme', 'fonts.ts'), 'utf8')
+    const families = [...fonts.matchAll(/import \{([^}]+)\} from 'next\/font\/google'/g)].flatMap((m) => m[1]!.split(',').map((f) => f.trim().replace(/_/g, ' ')))
+    expect(families.length).toBeGreaterThan(0)
+    const digits = (phone: string) => phone.replace(/\D/g, '')
+    const facts = [
+      store.legalName,
+      store.registeredOffice,
+      store.gstin,
+      store.upiPayee,
+      store.atelier.address,
+      store.clientServices.email,
+      store.grievanceOfficer.email,
+      store.grievanceOfficer.name,
+      store.clientServices.email.split('@')[1]!,
+      ...families,
+    ]
+    const phones = [store.clientServices.phone, store.grievanceOfficer.phone].map(digits)
+    const found = code.flatMap(({ path, text }) => {
+      // Checkout explains the GSTIN field with the usual made-up example, which the stand-in store's GSTIN also is.
+      const plain = withoutComments(text).replaceAll(`GSTIN, for example ${store.gstin}`, '')
+      const spaced = plain.replace(/[\s()+-]/g, '')
+      return [
+        ...facts.filter((fact) => plain.toLowerCase().includes(fact.toLowerCase())).map((fact) => `${path}: ${fact}`),
+        ...phones.filter((phone) => spaced.includes(phone)).map((phone) => `${path}: ${phone}`),
+      ]
+    })
     expect(found).toEqual([])
   })
 

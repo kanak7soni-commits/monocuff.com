@@ -1,8 +1,8 @@
 /**
  * The home page campaign for each side: the photograph, the season's headline and paragraph,
- * the look shown in the photograph, the photograph beside "Shop by category" and the Diwali
- * gifts. Words follow the Home (women) and MHome (men) boards; prices, counts and sizes come
- * from the catalogue when the page is built. Change the season here and in src/theme/store.ts.
+ * the look shown in the photograph, the photograph beside "Shop by category" and the gifts.
+ * Words follow the Home (women) and MHome (men) boards; prices, counts and sizes come from the
+ * catalogue when the page is built. Change the season here and in src/theme/store.ts.
  */
 
 import images from '@/data/images.json'
@@ -18,6 +18,8 @@ export interface CampaignImage {
 }
 
 export interface Campaign {
+  /** The side's home page in search results and link previews (at most 160 characters). */
+  description: string
   /** The full-bleed photograph from 768 px. */
   hero: CampaignImage
   /** The phone's photograph (about 1 : 1.08), when a different frame suits a narrow screen. */
@@ -35,7 +37,7 @@ export interface Campaign {
   secondary: { label: string; href: string }
   /** The product photographed beside "Shop by category". */
   categoryFeature: { slug: string; position?: string }
-  /** Gift pieces for the Diwali band, in order; the first runs across two columns. */
+  /** Gift pieces for the gifting band, in order; the first runs across two columns. */
   gifts: string[]
 }
 
@@ -51,6 +53,8 @@ const season = store.season
 
 export const campaigns: Record<Side, Campaign> = {
   women: {
+    description:
+      'Coats for winter and travel, made in Portugal and finished by hand, with knitwear and silk. Complimentary delivery and returns across India.',
     hero: {
       src: '/images/editorial/women-hero-fog.jpg',
       alt: 'A woman in a long black wool coat over a black roll-neck stands in fog among dried hogweed stems on a pale studio floor',
@@ -71,6 +75,8 @@ export const campaigns: Record<Side, Campaign> = {
     gifts: ['the-driving-gloves', 'the-merino-crew'],
   },
   men: {
+    description:
+      'Loden and wool coats for men, made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India.',
     hero: {
       src: '/images/editorial/reading-coat-wide.jpg',
       alt: 'A man in a long loden overcoat sits on a rock among dried grasses and branches, in front of a rust-coloured wall',
@@ -92,6 +98,17 @@ export const campaigns: Record<Side, Campaign> = {
     gifts: ['the-driving-gloves', 'the-merino-crew'],
   },
 }
+
+/**
+ * The gifting band on both home pages and its row under "Shop by category": the season's gifts,
+ * then the gift card. The first line of the band is the announcement's first sentence (store.ts).
+ */
+export const gifting = {
+  title: 'Diwali gifts',
+  /** The row in the category index that leads to the band. */
+  categoryLabel: 'Diwali gifts & gift cards',
+  note: 'Gift wrapping and a handwritten card are complimentary. We never include prices in a gift parcel.',
+} as const
 
 /** The atelier band, the same on both sides. */
 export const atelier = {

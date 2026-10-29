@@ -426,7 +426,7 @@ function CoatFlat() {
 
 function OrderPlaceholder() {
   return (
-    <div className={styles.page} aria-busy="true">
+    <div className={`${styles.page} ${styles.placeholder}`} aria-busy="true">
       <div className={styles.intro}>
         <Skeleton width={140} height={18} />
         <Skeleton width="60%" height={64} />

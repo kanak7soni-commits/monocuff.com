@@ -7,7 +7,7 @@ import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { collectionTitle, getCollection, getCollectionParams, getListingItems } from '@/server/listing'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { JsonLd } from '@/ui/JsonLd'
-import { collectionDescription, collectionIntroduction, lookRowFor } from './collection-content'
+import { collectionDescription, collectionIntroduction, lookRowFor } from '@/content/collections'
 import { CollectionResults, EmptyCollection, LookRow, ResultsSkeleton, ViewCount, type RenderLook } from './CollectionParts'
 import styles from './collection.module.css'
 

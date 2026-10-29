@@ -58,6 +58,13 @@
   --line: var(--c-thread);
   --hairline: var(--c-rule);
   --thread: var(--c-madder);
+  /*
+   * The thread's colour where it is text, an icon or a small mark (link and button hovers, "Only 2
+   * left" and its size corner, the letters on a measurement drawing). It is the alert colour, since
+   * another store's edge may be too light for text (celadon, amber: DESIGN.md §15); --thread itself
+   * stays for the edge, underlines and drawn lines.
+   */
+  --thread-text: var(--c-madder);
   --positive: var(--c-loden);
   --negative: var(--c-madder);
   --sale: var(--c-madder);

@@ -143,6 +143,7 @@ Pattern paper (the dot-and-cross background) uses `#F3F1EA`, with the pattern at
 | `line` | Thread |
 | `hairline` | Rule |
 | `thread` | Madder |
+| `thread-text` | Madder: the thread's colour where it is text or a small mark (link hovers, "Only 2 left" and its corner). Another store points it at its alert colour when its edge is too light for text (§15) |
 | `positive` | Loden |
 | `inverse` | Indigo deep |
 | `focus` | Indigo, 2 px ring with a 2 px offset; Weld on inverse grounds |

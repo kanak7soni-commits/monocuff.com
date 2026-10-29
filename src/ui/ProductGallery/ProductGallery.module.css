@@ -469,7 +469,7 @@
 
 .measurePoint {
   font-weight: 500;
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .measureValue {

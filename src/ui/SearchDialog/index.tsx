@@ -42,11 +42,7 @@ export interface SearchDialogProps {
 
 /** Product searches offered before typing and when nothing matches. */
 const POPULAR: { label: string; query?: string; href?: string }[] = [
-  { label: 'Trench coat', query: 'trench' },
-  { label: 'Wool coat', query: 'wool coat' },
-  { label: 'Loden', query: 'loden' },
-  { label: 'Silk slip', query: 'silk' },
-  { label: 'Merino knitwear', query: 'merino' },
+  ...shop.popularSearches,
   { label: 'Gift cards', href: '/gift-cards' },
 ]
 

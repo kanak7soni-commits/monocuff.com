@@ -57,7 +57,7 @@
 
 .change:hover,
 .cancel:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .field {

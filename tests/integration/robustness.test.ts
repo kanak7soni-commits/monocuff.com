@@ -3,9 +3,10 @@ import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { db } from '@/server/db/client'
-import { carts, orders, outbox, payments, products, users, variants } from '@/server/db/schema'
+import { carts, orders, outbox, payments, products, returns, users, variants } from '@/server/db/schema'
 import { addToBag, getCart } from '@/server/cart'
 import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, placeOrder, REFUND_DUE, type PlaceOrderResult } from '@/server/orders'
+import { getReturnable, requestReturn } from '@/server/returns'
 import { getViewer, signInAs } from '@/server/session'
 
 /*
@@ -90,6 +91,25 @@ describe('the last piece', () => {
     expect(results.filter((r) => r.ok)).toHaveLength(3)
     expect(results.filter((r) => !r.ok)).toHaveLength(5)
     expect(await stockOf(crew.id)).toBe(0)
+  })
+})
+
+describe('a piece held by an order whose time to pay has run out', () => {
+  it('is released when another shopper checks out with it, even before the scheduled job runs', async () => {
+    const slip = await variantOf('the-bias-slip', 'M')
+    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, slip.id))
+    // The second shopper put the last one in the bag while it was still free.
+    const [first, second] = [await shopperWith(slip.id), await shopperWith(slip.id)]
+    const held = await asBrowser(first, () => placeOrder(checkout('Meera Iyer', '99000 12345', { method: 'upi', flow: 'qr' })))
+    if (!held.ok) throw new Error(held.message)
+    expect(await stockOf(slip.id)).toBe(0)
+    await db.update(orders).set({ paymentDueBy: new Date(Date.now() - 60_000) }).where(eq(orders.number, held.orderNumber))
+
+    const result = await asBrowser(second, () => placeOrder(checkout('Rhea Kapoor', '99000 54321')))
+    expect(result.ok).toBe(true)
+    expect(await stockOf(slip.id)).toBe(0)
+    const [expired] = await db.select({ status: orders.status }).from(orders).where(eq(orders.number, held.orderNumber))
+    expect(expired!.status).toBe('cancelled')
   })
 })
 
@@ -204,5 +224,31 @@ describe('checking out with another account’s details', () => {
       const [order] = await db.select({ email: orders.email }).from(orders).where(eq(orders.number, result.orderNumber))
       expect(order!.email).toBe('ananya.rao@gmail.com')
     }
+  })
+})
+
+describe('a double click on Request return', () => {
+  it('books one collection and refuses the second request for the same item', async () => {
+    const [ananya] = await db.select({ id: users.id }).from(users).where(eq(users.mobile, '+919820041873'))
+    const browser = newBrowser()
+    // TN-0371 was delivered recently enough to be returned on 26 October.
+    const now = new Date('2026-10-26T06:00:00Z')
+    const results = await asBrowser(browser, async () => {
+      await signInAs(ananya!.id)
+      const info = await getReturnable('TN-0371', now)
+      const piece = info!.lines.find((l) => l.quantity > 0)!
+      const request = {
+        orderNumber: 'TN-0371',
+        lines: [{ orderLineId: piece.orderLineId, quantity: piece.quantity, reason: 'Too big', resolution: 'refund' }],
+        pickupDate: info!.pickupDates[0],
+        refundTo: 'original',
+      }
+      return Promise.all([requestReturn(request, now), requestReturn(request, now)])
+    })
+    expect(results.filter((r) => r.ok)).toHaveLength(1)
+    expect(results.find((r) => !r.ok)).toEqual({ ok: false, message: 'One of the items can no longer be returned.' })
+    const booked = results.flatMap((r) => (r.ok ? [r.returnNumber] : []))
+    const [made] = await db.select({ n: count() }).from(returns).where(inArray(returns.number, booked))
+    expect(made!.n).toBe(1)
   })
 })

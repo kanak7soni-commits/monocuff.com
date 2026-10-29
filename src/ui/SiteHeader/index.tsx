@@ -21,11 +21,7 @@ import styles from './SiteHeader.module.css'
 
 const SIDES: Side[] = ['women', 'men']
 
-const SERVICES: MegaMenuLink[] = [
-  { label: 'Complimentary sleeve and hem alterations', href: '/services/fittings#alterations' },
-  { label: 'Book a fitting', href: '/services/fittings#book' },
-  { label: 'Repairs', href: '/services/fittings#repairs' },
-]
+const SERVICES: MegaMenuLink[] = [...store.services]
 
 /** "Track an order" goes where the footer's Client services column sends it (store.ts). */
 const FOOTER_LINKS: readonly { label: string; href: string }[] = store.footer.columns.flatMap(
@@ -33,14 +29,7 @@ const FOOTER_LINKS: readonly { label: string; href: string }[] = store.footer.co
 )
 const TRACK_ORDER_HREF = FOOTER_LINKS.find((link) => link.label === 'Track an order')?.href ?? '/track'
 
-const MENU_LINKS: MobileMenuEntry[] = [
-  { label: 'Journal', href: '/journal' },
-  { label: 'Gift cards', href: '/gift-cards' },
-  { label: 'Book a fitting', href: '/services/fittings#book' },
-  { label: 'Chat on WhatsApp', href: store.clientServices.whatsappHref },
-  { label: 'Contact us', href: '/help/contact' },
-  { label: 'Returns & exchanges', href: '/help/returns' },
-]
+const MENU_LINKS: MobileMenuEntry[] = [...store.menuLinks]
 
 function toFeature(card: ProductCardData | undefined): MegaMenuFeature | null {
   if (!card) return null

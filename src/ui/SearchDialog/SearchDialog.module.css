@@ -18,7 +18,7 @@
 }
 
 .triggerButton:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .triggerLabel {
@@ -198,7 +198,7 @@
 }
 
 .clear:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .close {

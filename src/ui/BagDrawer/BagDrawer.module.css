@@ -55,7 +55,7 @@
 }
 
 .noticeAction:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 .error {

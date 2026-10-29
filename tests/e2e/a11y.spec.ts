@@ -294,6 +294,63 @@ test.describe('every state passes axe', () => {
     await axe(page)
   })
 
+  test('paying: the UPI request, a declined payment and the confirmation, with no shift as each page loads', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.addInitScript(() => {
+      ;(window as unknown as { __cls: number }).__cls = 0
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+          if (!entry.hadRecentInput) (window as unknown as { __cls: number }).__cls += entry.value
+        }
+      }).observe({ type: 'layout-shift', buffered: true })
+    })
+    /** Loads the page afresh and measures the shift while it streams in. */
+    const loadsWithoutShift = async (heading: string | RegExp) => {
+      await page.reload()
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+      await page.waitForTimeout(1000)
+      expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), page.url()).toBeLessThanOrEqual(0.02)
+    }
+
+    await guestWithBag(page)
+    await page.goto('/checkout')
+    const m = main(page)
+    const pay = m.getByRole('button', { name: /^Pay ₹/ }).last()
+    await interactive(pay)
+    await m.getByLabel('Mobile number').fill('99000 12345')
+    await m.getByLabel('Email address').fill('meera.iyer@example.in')
+    await m.getByLabel('Full name').fill('Meera Iyer')
+    await m.getByLabel('PIN code').fill('400050')
+    await expect(m.getByLabel('City')).toHaveValue('Mumbai')
+    await m.getByLabel('Flat, house no., building').fill('Flat 12B, Sea Breeze Apartments')
+    await m.getByLabel('Street, area, locality').fill('Carter Road, Bandra West')
+    await m.getByLabel('UPI ID').fill('meera@okhdfcbank')
+    await pay.click()
+
+    await page.waitForURL(/\/checkout\/pay\/[0-9a-f-]{36}$/)
+    const approve = 'Approve the payment in your UPI app'
+    await expect(page.getByRole('heading', { name: approve })).toBeVisible()
+    await axe(page)
+    await loadsWithoutShift(approve)
+
+    const panel = page.getByRole('region', { name: 'Test payment' })
+    await interactive(panel.getByRole('button', { name: 'Decline payment' }))
+    await panel.getByRole('button', { name: 'Decline payment' }).click()
+    await expect(page.getByRole('heading', { name: 'Your payment did not go through' })).toBeFocused()
+    await axe(page)
+
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByRole('heading', { name: approve })).toBeVisible()
+    await page.getByRole('region', { name: 'Test payment' }).getByRole('button', { name: 'Approve payment' }).click()
+    await page.waitForURL(/\/order\/TN-\d+$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Thank you, Meera' })).toBeVisible()
+    await axe(page)
+    await loadsWithoutShift('Thank you, Meera')
+    // After the reload: until then the payment pages stay in the document, hidden, as the router keeps them.
+    await expectUniqueIds(page)
+  })
+
   test('track an order and the newsletter, sent empty', async ({ page }) => {
     await page.goto('/track')
     const track = main(page).getByRole('button', { name: 'Track order' })
@@ -401,7 +458,7 @@ test.describe('phones', () => {
 
   test('every control in the account is a 44 px target', async ({ page }) => {
     await signInAsAnanya(page)
-    for (const path of ['/account', '/account/orders/TN-0396', '/account/addresses']) {
+    for (const path of ['/account', '/account/orders/TN-0396', '/account/addresses', '/order/TN-0396']) {
       await page.goto(path)
       await settled(page)
       expect(await smallTargets(page), path).toEqual([])
@@ -502,6 +559,9 @@ const SHOP_PAGES = [
   '/women/coats-jackets',
   '/women/sale',
   '/search?q=trench',
+  // Nothing found, and an empty wishlist: the pieces suggested instead are the largest photographs in view.
+  '/search?q=zzzz',
+  '/wishlist',
   '/products/the-ink-coat',
   '/fabrics',
   '/fabrics/loden',
@@ -526,6 +586,32 @@ test.describe('performance', () => {
       await page.waitForTimeout(1000)
       const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls)
       expect(cls, path).toBeLessThanOrEqual(0.02)
+    }
+  })
+
+  test('pages that stream in behind a placeholder do not shift: the checkout, the account and the confirmation', async ({ page }) => {
+    await page.addInitScript(() => {
+      ;(window as unknown as { __cls: number }).__cls = 0
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+          if (!entry.hadRecentInput) (window as unknown as { __cls: number }).__cls += entry.value
+        }
+      }).observe({ type: 'layout-shift', buffered: true })
+    })
+    const cls = async (path: string) => {
+      await settled(page)
+      await page.waitForTimeout(1000)
+      expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), path).toBeLessThanOrEqual(0.02)
+    }
+    await guestWithBag(page)
+    await page.goto('/checkout')
+    await cls('/checkout')
+
+    await signInAsAnanya(page)
+    // Her own order, shipped: the confirmation page as she would find it again.
+    for (const path of ['/account', '/account/orders/TN-0396', '/account/details', '/account/addresses', '/order/TN-0396']) {
+      await page.goto(path)
+      await cls(path)
     }
   })
 

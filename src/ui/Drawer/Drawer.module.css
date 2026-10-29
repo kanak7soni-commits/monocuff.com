@@ -116,7 +116,7 @@
 }
 
 .close:hover {
-  color: var(--thread);
+  color: var(--thread-text);
 }
 
 /* closeStyle="outlined": a 44 px square with a thread border (SizeGuide board). */

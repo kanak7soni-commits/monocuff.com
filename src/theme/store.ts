@@ -17,6 +17,9 @@ export interface NavItem {
 /** The store's name, as customers read it; the labels below that carry it follow it. */
 const NAME = 'Tenter'
 
+/** Client services' telephone, as dialled (tel: and WhatsApp links follow it). */
+const PHONE_DIGITS = '912269000418'
+
 export const store = {
   name: NAME,
   wordmark: 'TENTER',
@@ -51,8 +54,8 @@ export const store = {
   },
   clientServices: {
     phone: '+91 22 6900 0418',
-    phoneHref: 'tel:+912269000418',
-    whatsappHref: 'https://wa.me/912269000418',
+    phoneHref: `tel:+${PHONE_DIGITS}`,
+    whatsappHref: `https://wa.me/${PHONE_DIGITS}`,
     email: 'care@tenter.in',
     hours: 'Monday to Saturday, 10 am to 7 pm IST',
   },
@@ -123,6 +126,29 @@ export const store = {
       { label: 'Sale', href: '/men/sale', emphasis: 'sale' },
     ] satisfies NavItem[],
   },
+  /** The services column of the desktop nav's panels. */
+  services: [
+    { label: 'Complimentary sleeve and hem alterations', href: '/services/fittings#alterations' },
+    { label: 'Book a fitting', href: '/services/fittings#book' },
+    { label: 'Repairs', href: '/services/fittings#repairs' },
+  ] satisfies NavItem[],
+  /** The phone menu's links under the categories (the sign-in, wishlist and Track an order rows come first). */
+  menuLinks: [
+    { label: 'Journal', href: '/journal' },
+    { label: 'Gift cards', href: '/gift-cards' },
+    { label: 'Book a fitting', href: '/services/fittings#book' },
+    { label: 'Chat on WhatsApp', href: `https://wa.me/${PHONE_DIGITS}` },
+    { label: 'Contact us', href: '/help/contact' },
+    { label: 'Returns & exchanges', href: '/help/returns' },
+  ] satisfies NavItem[],
+  /** Searches offered in the search dialog and when a search finds nothing. */
+  popularSearches: [
+    { label: 'Trench coat', query: 'trench' },
+    { label: 'Wool coat', query: 'wool coat' },
+    { label: 'Loden', query: 'loden' },
+    { label: 'Silk slip', query: 'silk' },
+    { label: 'Merino knitwear', query: 'merino' },
+  ],
   footer: {
     newsletter: {
       title: 'Letters from the atelier',

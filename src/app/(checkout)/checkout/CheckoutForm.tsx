@@ -624,7 +624,7 @@ export function CheckoutForm({
 
               {formError ? (
                 <div id="co-form-error" ref={errorRef} tabIndex={-1} className={styles.formError}>
-                  <Notice tone="error" title={formError.fields.length ? 'Please check the highlighted details.' : undefined}>
+                  <Notice tone="error" title={formError.fields.length ? 'Some details are missing or need correcting.' : undefined}>
                     {formError.fields.length ? (
                       <ul className={styles.errorList}>
                         {formError.fields.map((f) => (
