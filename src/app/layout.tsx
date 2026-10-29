@@ -7,7 +7,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   ...siteMetadata(
-    'Coats, knitwear and tailoring made in Portugal and finished by hand. Complimentary delivery and returns across India, with fittings at our Mumbai atelier.',
+    'Coats made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India, and fittings in Mumbai.',
   ),
   title: { default: `${store.name}: coats, knitwear and tailoring`, template: TITLE_TEMPLATE },
 }

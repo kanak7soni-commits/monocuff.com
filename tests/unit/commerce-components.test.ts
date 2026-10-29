@@ -52,7 +52,7 @@ describe('ProductCard', () => {
     expect(link.replace(/<[^>]+>/g, '')).toMatch(/^New season\s*The Ink Coat in double-faced wool\s*₹68,500\s*3 colours\s*Only 2 left in M$/)
     expect(link).not.toContain('<img')
     expect(link).not.toContain('<button')
-    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add The Ink Coat to your wishlist"/)
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add the Ink Coat to your wishlist"/)
   })
 
   it('shows the label, name, fabric, price, colours and stock line', () => {
@@ -79,7 +79,7 @@ describe('ProductCard', () => {
 
   it('shows the saved state when it is in the wishlist', () => {
     const saved = renderToStaticMarkup(h(ProductCard, { product: inkCoat, inWishlist: true }))
-    expect(saved).toMatch(/aria-pressed="true"[^>]*aria-label="Remove The Ink Coat from your wishlist"/)
+    expect(saved).toMatch(/aria-pressed="true"[^>]*aria-label="Remove the Ink Coat from your wishlist"/)
   })
 })
 
@@ -102,7 +102,7 @@ describe('ProductGrid', () => {
 describe('WishlistButton', () => {
   it('as the square beside Add to bag, is named after the product and pressed when saved', () => {
     const html = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Reading Coat', initiallySaved: true, variant: 'square' }))
-    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Remove The Reading Coat from your wishlist"/)
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Remove the Reading Coat from your wishlist"/)
     expect(html).toContain('width="20"')
   })
 
@@ -246,7 +246,7 @@ describe('ProductGallery', () => {
     const single = renderToStaticMarkup(
       h(ProductGallery, { productName: 'The Moss Crew', images: [{ ...photo('main', 'Full length.', 'main'), width: 1600, height: 2000 }] }),
     )
-    expect(single).toMatch(/<section aria-label="Photographs of The Moss Crew" class="[^"]*single/)
+    expect(single).toMatch(/<section aria-label="Photographs of the Moss Crew" class="[^"]*single/)
     expect(single).not.toContain('role="group"')
     expect(single).toContain('--frame-ratio:1600 / 2000')
     // Requested at the width it is shown: the whole phone screen, both columns from 1080 px.

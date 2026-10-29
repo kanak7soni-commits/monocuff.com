@@ -72,7 +72,18 @@ const nextConfig: NextConfig = {
     imageSizes: [48, 64, 96, 128, 256, 384],
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      /*
+       * Prefetches of a route's shared shell (the links in the header and on every page) are
+       * answered from the prerendered pages with "s-maxage=60, stale-while-revalidate=3540", which
+       * is meant for a CDN. Browsers apply stale-while-revalidate too: on the next page load they
+       * reuse a copy up to an hour old and revalidate it in the background, and Chrome keeps those
+       * background requests open for 20–30 seconds. The router keeps its own copy of each shell, so
+       * the browser is told not to reuse one without asking, and shared caches not to store it.
+       */
+      { source: '/:path*', has: [{ type: 'header', key: 'next-router-segment-prefetch' }], headers: [{ key: 'Cache-Control', value: 'private, no-cache' }] },
+    ]
   },
 }
 

@@ -176,9 +176,8 @@ export function TestGateway({ paymentId, method, amount, merchant, emi, returnUr
         <section className={styles.section} aria-labelledby="gw-card-h">
           {emi ? (
             <div className={styles.plan}>
-              <h2 className={styles.h2}>
-                EMI with a {emi.bank} credit card
-              </h2>
+              {/* "on your", not "with a": "a HDFC Bank", "a ICICI Bank" and "a SBI Card" all read wrongly. */}
+              <h2 className={styles.h2}>EMI on your {emi.bank} credit card</h2>
               <p className={styles.text}>
                 {emi.months} monthly payments of {formatINR(emi.monthly)}
                 {emi.noCost ? ', no-cost' : `, with ${formatINR(emi.interest)} interest`}. Total payable {formatINR(emi.total)}.

@@ -86,7 +86,8 @@ export default async function CollectionPage({ params, searchParams }: { params:
             )}
           </p>
         </div>
-        {intro ? <p className={styles.intro}>{intro}</p> : null}
+        {/* Between sales there is nothing at sale prices to introduce; the empty state says so. */}
+        {intro && !(collection.kind === 'sale' && items.length === 0) ? <p className={styles.intro}>{intro}</p> : null}
       </header>
 
       {items.length === 0 ? (

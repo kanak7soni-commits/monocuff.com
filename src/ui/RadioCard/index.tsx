@@ -25,7 +25,7 @@ export interface RadioCardProps extends InputRest {
 }
 
 /**
- * One row of a delivery or payment choice. The chosen card carries a 3 px ink bar on its
+ * One row of a delivery or payment choice. The chosen card carries a 2 px ink bar on its
  * leading edge. Group rows in `RadioCardGroup`.
  */
 export function RadioCard({

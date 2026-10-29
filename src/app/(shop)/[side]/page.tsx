@@ -56,12 +56,12 @@ const DESCRIPTIONS: Record<Side, { title: string; description: string }> = {
   women: {
     title: 'Women’s clothing',
     description:
-      'Coats for winter and travel, knitwear and silk, made in Portugal and finished by hand. Complimentary delivery and returns across India.',
+      'Coats for winter and travel, made in Portugal and finished by hand, with knitwear and silk. Complimentary delivery and returns across India.',
   },
   men: {
     title: 'Men’s clothing',
     description:
-      'Loden and wool coats, tailoring and knitwear for men, made in Portugal and finished by hand. Complimentary delivery and returns across India.',
+      'Loden and wool coats for men, made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India.',
   },
 }
 
@@ -239,7 +239,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
             </h2>
             {newShown.length < 4 ? (
               <p className={styles.newNote}>
-                New for {store.season}: {pieceList(newShown.map((p) => p.name))}.
+                New for {store.season}: {pieceList(newShown.map((p) => inSentence(p.name)))}.
               </p>
             ) : null}
             <Link href={`/${side}/new-in`} className={styles.textLink}>

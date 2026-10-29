@@ -40,14 +40,14 @@
   color: var(--negative);
 }
 
-/* Card: the chosen card gets a 3 px ink bar on its leading edge. */
+/* Card: the chosen card gets a 2 px ink bar on its leading edge, as on the Checkout and Components boards. */
 .card {
   position: relative;
   min-width: 0;
 }
 
 .card:has(.input:checked) {
-  box-shadow: inset 3px 0 0 var(--ink);
+  box-shadow: inset 2px 0 0 var(--ink);
 }
 
 .row {
@@ -133,6 +133,15 @@
 }
 
 .input:checked {
+  border-color: var(--ink);
+}
+
+/*
+ * In a card the ring is ink, chosen or not, as on the Checkout, MCheckout, PaymentStates and
+ * ReturnRequest boards; the plain Radio row keeps the thread ring of the filter sheet
+ * (MFilterSheet board). An unavailable card keeps its dashed thread ring (below).
+ */
+.card .input:not(:disabled) {
   border-color: var(--ink);
 }
 

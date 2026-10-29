@@ -309,7 +309,7 @@ test.describe('the phone filter sheet', () => {
     expect(Math.abs(ring.y + ring.height / 2 - (words.y + words.height / 2))).toBeLessThanOrEqual(2)
 
     await expect(sheet.getByRole('button', { name: 'Clear all' })).toBeDisabled()
-    await expect(sheet.getByText('XS to XL are UK 6 to 14 and EU 34 to 42.')).toBeVisible()
+    await expect(sheet.getByText('Sizes XS to XL are UK 6 to 14 and EU 34 to 42.')).toBeVisible()
     await axe(page)
 
     await chooseInSheet(page, { label: 'S' })

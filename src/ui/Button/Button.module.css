@@ -35,6 +35,16 @@
   width: 100%;
 }
 
+/*
+ * A full-width label that is longer than the screen is narrow ("Cancel and choose another way to
+ * pay" at 320 px) wraps onto a second line inside the button rather than running out of it.
+ */
+.full:not(.text) {
+  padding-block: 10px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
 .button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;

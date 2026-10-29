@@ -334,7 +334,7 @@ const privacyPage: ContentPage = {
       rows: [
         [
           'Your account',
-          `Until you ask us to close it. If you have not signed in or ordered for ${s.inactiveAccountYears} years, we delete it, after giving you 48 hours' notice.`,
+          `Until you ask us to close it. If you have not signed in or ordered for ${s.inactiveAccountYears} years, we delete it, after giving you 48 hours’ notice.`,
         ],
         [
           'Orders, invoices and payment records',

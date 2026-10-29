@@ -34,6 +34,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* On paper (the GST invoice) the page ground and its grain are left out, even with backgrounds printed. */
+@media print {
+  body {
+    background: none;
+  }
+}
+
 img,
 svg,
 video,

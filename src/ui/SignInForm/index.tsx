@@ -249,7 +249,7 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
       ? 'Please enter your email address.'
       : EMAIL_SHAPE.test(trimmed)
         ? null
-        : 'Enter an email address in the form name@example.com.'
+        : 'Enter an email address, for example name@example.in.'
     const passwordProblem = password ? null : 'Please enter your password.'
     setEmailError(emailProblem)
     setPasswordError(passwordProblem)

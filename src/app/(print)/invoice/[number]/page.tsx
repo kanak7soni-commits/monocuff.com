@@ -196,7 +196,7 @@ function Invoice({ order, back }: { order: OrderView; back: string }) {
             <Address a={billing} gstin={order.gstin} />
           </div>
           <div>
-            <h2 className={styles.label}>Shipped to</h2>
+            <h2 className={styles.label}>Delivery address</h2>
             <Address a={order.shippingAddress} />
             <p className={styles.small}>
               Mobile <span className="num">{formatMobile(order.mobile)}</span>

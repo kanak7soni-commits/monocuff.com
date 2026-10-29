@@ -178,7 +178,7 @@ export default async function CommerceStyleguidePage() {
             <div className={styles.galleryOnly}>
               <ProductGallery
                 productName={ink.name}
-                label="Photographs of The Ink Coat, worn closed"
+                label="Photographs of the Ink Coat, worn closed"
                 images={boardGallery(ink)}
                 modelNote={modelNote(ink.details.model)}
                 flatAside={

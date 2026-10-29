@@ -255,7 +255,7 @@ describe('words', () => {
   it('explains the chosen sizes under the size buttons', () => {
     const facets = buildFacets(items, q({ sizes: ['S'] }), 'category')
     expect(sizeConversionNote(facets.sizes)).toBe('S is UK 8 and EU 36.')
-    expect(sizeConversionNote(buildFacets(items, EMPTY_QUERY, 'category').sizes)).toBe('XS to XL are UK 6 to 14 and EU 34 to 42.')
+    expect(sizeConversionNote(buildFacets(items, EMPTY_QUERY, 'category').sizes)).toBe('Sizes XS to XL are UK 6 to 14 and EU 34 to 42.')
     expect(sizeConversionNote([])).toBeNull()
   })
 

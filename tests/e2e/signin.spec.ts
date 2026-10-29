@@ -222,7 +222,7 @@ test.describe('the sign-in page', () => {
     await email.fill('ananya.rao')
     await page.getByLabel('Password').fill('not-her-password')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Enter an email address in the form name@example.com.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Enter an email address, for example name@example.in.')
     await expect(email).toBeFocused()
     await expect(email).toHaveAttribute('aria-invalid', 'true')
 

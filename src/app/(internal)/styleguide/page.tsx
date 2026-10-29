@@ -208,13 +208,13 @@ export default function StyleguidePage() {
               <SwingTag>
                 <span className={styles.tagName}>The Ink Coat</span>
                 <span className={styles.muted}>Ink, size S</span>
-                <Price amount={rupees(47_950)} was={rupees(68_500)} size="lg" className={styles.tagPrice} />
+                <Price amount={rupees(47_950)} was={rupees(68_500)} className={styles.tagPrice} />
                 <span className={styles.sale}>30% off</span>
               </SwingTag>
               <SwingTag>
                 <span className={styles.tagName}>Gift card</span>
                 <span className={styles.muted}>Sent by email, valid for a year</span>
-                <Price amount={rupees(25_000)} size="lg" className={styles.tagPrice} />
+                <Price amount={rupees(25_000)} className={styles.tagPrice} />
               </SwingTag>
             </div>
           </Section>

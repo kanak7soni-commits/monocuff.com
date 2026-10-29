@@ -82,12 +82,17 @@
 
 /* ───────────── Sections, numbered ───────────── */
 
+/* As on the board: 32 px above the first section's heading, 36 px above the others, 40 px below. */
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--s-5);
-  padding: var(--s-6) 0 var(--s-7);
+  padding: 36px 0 40px;
   border-top: 1px solid var(--hairline);
+}
+
+.section:first-of-type {
+  padding-top: var(--s-6);
 }
 
 .section:last-child {
@@ -162,7 +167,11 @@
 }
 
 .item:first-child {
-  padding-top: var(--s-2);
+  padding-top: 18px;
+}
+
+.item:last-child {
+  padding-bottom: 0;
 }
 
 .itemRow {
@@ -307,6 +316,13 @@
   margin-top: var(--s-1);
 }
 
+/* "Refund or exchange" names its choice like the field labels above it ("Reason for return"). */
+.outcome > legend {
+  margin-bottom: 10px;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
 /* Nothing left to return. */
 .nothing {
   display: flex;
@@ -387,13 +403,16 @@
   outline-offset: 2px;
 }
 
+/* Set close, as on the board, so each date reads as one choice. */
 .dateDay {
   font-size: var(--fs-body);
   font-weight: 500;
+  line-height: 1.25;
 }
 
 .dateHours {
   font-size: var(--fs-ui);
+  line-height: 1.25;
   color: var(--ink-muted);
 }
 
@@ -668,21 +687,28 @@
   }
 }
 
+/* The board's columns: 560 and 360 px to start with, the room left over shared 7 to 4 (480 px for the summary at 1440). */
 @media (min-width: 1080px) {
-  .layout {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(320px, 4fr);
-    align-items: start;
+  .layout,
+  .placeholderColumns {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
     gap: var(--s-8);
+  }
+
+  .main,
+  .placeholderColumns > :first-child {
+    flex: 7 1 560px;
+  }
+
+  .aside,
+  .placeholderColumns > :last-child {
+    flex: 4 1 360px;
   }
 
   .aside {
     position: sticky;
     top: var(--s-5);
-  }
-
-  .placeholderColumns {
-    grid-template-columns: minmax(0, 7fr) minmax(320px, 4fr);
-    gap: var(--s-8);
   }
 }

@@ -300,8 +300,12 @@
   white-space: nowrap;
 }
 
-.tagPrice {
+/* As on the Details board: an 18 px price with its "was" line beneath, on a 140 px tag. */
+.tagRow .tagPrice {
+  flex-direction: column;
+  align-items: flex-start;
   margin-top: var(--s-2);
+  font-size: 18px;
 }
 
 /* Fields */

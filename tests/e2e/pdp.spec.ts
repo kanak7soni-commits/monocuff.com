@@ -227,7 +227,7 @@ test.describe('product page', () => {
     await page.setViewportSize({ width: 768, height: 1024 })
     await openInk(page)
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Coats & jackets' })).toBeVisible()
-    const gallery = await page.getByRole('region', { name: 'Photographs of The Ink Coat' }).boundingBox()
+    const gallery = await page.getByRole('region', { name: 'Photographs of the Ink Coat' }).boundingBox()
     const name = await page.getByRole('heading', { level: 1, name: /^The Ink Coat/ }).boundingBox()
     expect(gallery && name).toBeTruthy()
     // Side by side, and the name and price are on the first screen.
@@ -241,7 +241,7 @@ test.describe('product page', () => {
 
   test('a piece with one photograph shows it across the whole gallery, with no empty column beside it', async ({ page }) => {
     await page.goto('/products/the-moss-crew', { waitUntil: 'networkidle' })
-    const gallery = page.getByRole('region', { name: 'Photographs of The Moss Crew' })
+    const gallery = page.getByRole('region', { name: 'Photographs of the Moss Crew' })
     const frame = gallery.getByRole('button', { name: /^Enlarge photograph 1 of 1/ })
     await expect(frame).toBeVisible()
     await expect(gallery.getByRole('group', { name: 'Photographs' })).toHaveCount(0)
@@ -287,7 +287,7 @@ test.describe('product page', () => {
     const adds = page.getByRole('button', { name: 'Add to bag', exact: true })
     // At the top the buy box's own button is below the fold, so the bar is up.
     await expect(adds).toHaveCount(2)
-    await expect(page.getByRole('button', { name: 'Add The Ink Coat to your wishlist' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add the Ink Coat to your wishlist' })).toBeVisible()
 
     await mainAdd(page).scrollIntoViewIfNeeded()
     await expect(adds).toHaveCount(1)

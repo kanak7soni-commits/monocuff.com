@@ -8,7 +8,7 @@ import { frameNames } from './layout'
 import styles from './ProductGallery.module.css'
 
 interface LightboxProps {
-  /** "Photographs of The Ink Coat" */
+  /** "Photographs of the Ink Coat" */
   label: string
   /** Captions already joined with the model note. */
   images: GalleryImage[]

@@ -88,7 +88,7 @@ async function AlsoLike() {
     if (related.category?.href.startsWith('/men/')) railSide = 'men'
     else if (related.category) railSide = 'women'
   } else {
-    link = { label: side === 'men' ? "Shop men's new in" : "Shop women's new in", href: `/${side}/new-in` }
+    link = { label: side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in', href: `/${side}/new-in` }
   }
   // A short row is topped up with the newest pieces on the same side.
   if (cards.length < RAIL_LENGTH) {

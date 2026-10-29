@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
+import { facts } from '@/content/facts'
 import { deliveryOptions, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { inclusiveBreakdown } from '@/lib/gst'
@@ -11,6 +12,7 @@ import { totals } from '@/lib/pricing'
 import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
 import { store } from '@/theme/store'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
 import { emptyCart, getCart } from './cart'
 import { db, type Tx } from './db/client'
@@ -37,6 +39,7 @@ import { testGateway } from './payments/test-gateway'
 import { EMI_BANKS, NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
 
 const PAYMENT_WINDOW_MINUTES = 15
+const UPI_LIMIT = `UPI is available on orders up to ${facts.upiMax}.`
 
 /** Raised inside the order transaction when stock ran out; rolls the transaction back. */
 class StockShortage extends Error {}
@@ -139,7 +142,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     }
   }
   if (input.deliveryMethod === 'express' && !isExpressEligible(pinInfo.pin)) {
-    return { ok: false, message: 'Express delivery is not available at this PIN code.', fieldErrors: { deliveryMethod: 'Express delivery is available in Mumbai, Delhi NCR and Bengaluru.' } }
+    return { ok: false, message: 'Express delivery is not available at this PIN code.', fieldErrors: { deliveryMethod: `Express delivery is available in ${facts.expressCities}.` } }
   }
 
   const viewer = await requireViewer()
@@ -158,17 +161,21 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
   const choice = input.payment
   if (choice.method === 'upi' && !t.upiAvailable) {
-    return { ok: false, message: 'UPI is available on orders up to ₹1,00,000. Please choose another way to pay.', fieldErrors: { payment: 'UPI is available on orders up to ₹1,00,000.' } }
+    return { ok: false, message: `${UPI_LIMIT} Please choose another way to pay.`, fieldErrors: { payment: UPI_LIMIT } }
   }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) {
     return { ok: false, message: 'Enter your UPI ID.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   }
   if (choice.method === 'cod' && !t.codAvailable) {
-    return { ok: false, message: 'Cash on delivery is not available on orders above ₹50,000.', fieldErrors: { payment: 'Not available on orders above ₹50,000.' } }
+    return { ok: false, message: `Cash on delivery is not available on orders above ${facts.codMax}.`, fieldErrors: { payment: `Not available on orders above ${facts.codMax}.` } }
   }
   const emiMonths: number[] = [...store.policies.emiNoCostMonths, ...store.policies.emiInterestMonths]
   if (choice.method === 'emi' && (t.emiFrom === null || !emiMonths.includes(choice.months))) {
-    return { ok: false, message: 'Choose an EMI plan.', fieldErrors: { payment: 'EMI is available on orders above ₹15,000.' } }
+    return {
+      ok: false,
+      message: t.emiFrom === null ? `EMI is available on orders from ${facts.emiMin}.` : 'Choose an EMI plan.',
+      fieldErrors: { payment: t.emiFrom === null ? `Available on orders from ${facts.emiMin}.` : 'Choose an EMI plan.' },
+    }
   }
 
   // Checking out again replaces an earlier order still waiting for payment (a UPI request left
@@ -197,11 +204,12 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       if (!ok) {
         const [left] = await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, line.variantId))
         const stock = left?.stock ?? 0
-        const size = line.sizeLabel.replace('Size ', 'size ')
+        // "Size S (UK 8)" and "One size" read in lower case inside the sentence.
+        const size = line.sizeLabel.replace(/^Size /, 'size ').replace(/^One size$/, 'one size')
         throw new StockShortage(
           stock === 0
             ? `${line.name} in ${size} has just sold out. Please remove it from your bag.`
-            : `Only ${stock} of ${line.name} in ${size} ${stock === 1 ? 'is' : 'are'} left. Please change the quantity in your bag.`,
+            : `Only ${stock} left of ${inSentence(line.name)} in ${size}. Please change the quantity in your bag.`,
         )
       }
     }
@@ -429,7 +437,7 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
   }
   const choice = parsed.data
   if (choice.method === 'cod') return { ok: false, message: 'Cash on delivery cannot be chosen after the order is placed.' }
-  if (choice.method === 'upi' && order.total > store.policies.upiMaxPerTransaction) return { ok: false, message: 'UPI is available on orders up to ₹1,00,000.' }
+  if (choice.method === 'upi' && order.total > store.policies.upiMaxPerTransaction) return { ok: false, message: UPI_LIMIT }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice

@@ -65,7 +65,8 @@ export function WishlistHead({ count }: { count: number | null }) {
         </h1>
         <p className={styles.count}>{count === null ? <span className={styles.countGhost} /> : itemCount(count)}</p>
       </div>
-      <p className={styles.reserved}>Items in your wishlist are not reserved.</p>
+      {/* Nothing to reserve in an empty wishlist; the empty state says what it is for. */}
+      {count === 0 ? null : <p className={styles.reserved}>Items in your wishlist are not reserved.</p>}
     </div>
   )
 }

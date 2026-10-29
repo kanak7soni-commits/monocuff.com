@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { expectProfessionalCopy } from './helpers'
+import { expectProfessionalCopy, latestMessage } from './helpers'
 
 /**
  * The product and commerce components, on their style guide page (/styleguide/commerce), which
@@ -25,11 +25,11 @@ test.describe('commerce components', () => {
 
   test('the wishlist heart changes at once, announces the change and can be undone', async ({ page }) => {
     await open(page)
-    const add = page.getByRole('button', { name: 'Add The Field Trench to your wishlist' }).first()
+    const add = page.getByRole('button', { name: 'Add the Field Trench to your wishlist' }).first()
     await expect(add).toHaveAttribute('aria-pressed', 'false')
     await add.click()
 
-    const remove = page.getByRole('button', { name: 'Remove The Field Trench from your wishlist' }).first()
+    const remove = page.getByRole('button', { name: 'Remove the Field Trench from your wishlist' }).first()
     await expect(remove).toHaveAttribute('aria-pressed', 'true')
     const toasts = page.getByRole('region', { name: 'Notifications' })
     await expect(toasts.getByText('Added to your wishlist')).toBeVisible()
@@ -41,7 +41,7 @@ test.describe('commerce components', () => {
     }
 
     await toasts.getByRole('button', { name: 'Undo' }).click()
-    await expect(page.getByRole('button', { name: 'Add The Field Trench to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'Add the Field Trench to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
     await expect(toasts.getByText('Removed from your wishlist')).toBeVisible()
 
     // The buy box button shows the same state in words.
@@ -83,7 +83,7 @@ test.describe('commerce components', () => {
 
     await pin.fill('12345')
     await check.click()
-    await expect(section.getByRole('alert')).toHaveText('Enter a 6-digit PIN code, for example 400050')
+    await expect(section.getByRole('alert')).toHaveText('Enter a 6-digit PIN code, for example 400050.')
     await expect(pin).toBeFocused()
     await expect(pin).toHaveAttribute('aria-invalid', 'true')
 
@@ -168,7 +168,7 @@ test.describe('commerce components', () => {
     // Neither an email address nor a mobile number: the server says so by the field.
     await field.fill('ananya.rao')
     await section.getByRole('button', { name: 'Notify me' }).click()
-    await expect(section.getByRole('alert')).toHaveText('Enter a mobile number or an email address.')
+    await expect(section.getByRole('alert')).toHaveText('Enter an email address or a 10-digit mobile number.')
     await expect(field).toBeFocused()
     await expect(field).toHaveAttribute('aria-invalid', 'true')
 
@@ -176,6 +176,10 @@ test.describe('commerce components', () => {
     await section.getByRole('button', { name: 'Notify me' }).click()
     await expect(section.getByRole('status').filter({ hasText: 'Thank you. We will email you when size L is back in stock.' })).toBeVisible()
     await expect(field).toHaveCount(0)
+    // The email names the piece, its colour (the coat comes in three) and the size, in a sentence.
+    const message = await latestMessage('ananya.rao@gmail.com', 'notify-me')
+    expect(message.subject).toBe('The Ink Coat in Ink, size L')
+    expect(message.body).toBe('Thank you for asking about the Ink Coat in Ink, size L. Tenter will let you know once, as soon as it is back in stock.')
   })
 
   test('the size finder recommends a size in stock and chooses it in the buy box', async ({ page }) => {
@@ -212,7 +216,7 @@ test.describe('commerce components', () => {
     const first = page.getByRole('button', { name: /^Enlarge photograph 1 of 5/ }).first()
     await first.click()
 
-    const dialog = page.getByRole('dialog', { name: 'Photographs of The Ink Coat' })
+    const dialog = page.getByRole('dialog', { name: 'Photographs of the Ink Coat' })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('Photograph 1 of 5', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
@@ -237,7 +241,7 @@ test.describe('commerce components', () => {
   test('on a phone, the thumbnails move the photograph and the position is read out', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'The thumbnails are the phone layout')
     await open(page)
-    const gallery = page.getByRole('region', { name: 'Photographs of The Ink Coat', exact: true })
+    const gallery = page.getByRole('region', { name: 'Photographs of the Ink Coat', exact: true })
     const thumbs = gallery.getByRole('group', { name: 'Photographs' })
     await expect(thumbs.getByRole('button', { name: 'Photograph 1 of 5' })).toHaveAttribute('aria-current', 'true')
     await thumbs.getByRole('button', { name: 'Photograph 3 of 5' }).click()

@@ -173,10 +173,18 @@ test.describe('Orders & returns', () => {
     await expect(invoice).toContainText('This is a computer-generated invoice')
     await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeVisible()
     await check(page)
-    // On paper: the document alone.
+    // On paper: the document alone, without the page ground, on one A4 sheet with nothing cut off.
     await page.emulateMedia({ media: 'print' })
     await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeHidden()
     await expect(invoice).toBeVisible()
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundImage)).toBe('none')
+    const screenSize = page.viewportSize()!
+    await page.setViewportSize({ width: 703, height: 1040 }) // A4 less the 12 mm side margins, at 96 px to the inch
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(703)
+    expect((await items.boundingBox())!.width).toBeLessThanOrEqual(703)
+    const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
+    await page.setViewportSize(screenSize)
     await page.emulateMedia({ media: 'screen' })
     await page.getByRole('link', { name: 'Back to order TN-0396' }).click()
     await expect(page).toHaveURL(/\/account\/orders\/TN-0396$/)
@@ -231,9 +239,22 @@ test.describe('Orders & returns', () => {
     await expect(form.getByRole('radio', { name: /^Exchange for another size/ })).toBeDisabled()
     await expect(form.getByRole('radio', { name: /^Refund/ })).toBeChecked()
     await expect(form.getByText('This piece is no longer made, so it can be refunded but not exchanged.')).toBeVisible()
+    // As on the ReturnRequest board: "Refund or exchange" is named like the field labels above it,
+    // and the chosen row carries the 2 px ink bar of every radio card.
+    const label = await form.getByText('Reason for return', { exact: true }).evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])
+    const legend = form.getByRole('group', { name: 'Refund or exchange' }).locator('legend')
+    expect(await legend.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual(label)
+    await expect(form.getByRole('radio', { name: /^Refund/ }).locator('xpath=ancestor::label/..')).toHaveCSS('box-shadow', 'rgb(26, 34, 56) 2px 0px 0px 0px inset')
 
     const dates = form.getByRole('group', { name: 'Pickup date' }).getByRole('radio')
     await expect(dates).toHaveCount(3)
+    // Each date is a close-set choice of about 70 px, and from 1080 px the summary takes the board's 480 px.
+    expect((await dates.first().locator('xpath=..').boundingBox())!.height).toBeLessThanOrEqual(72)
+    if (test.info().project.name === 'desktop') {
+      const summaryWidth = (await page.getByRole('complementary', { name: 'Your return' }).boundingBox())!.width
+      expect(summaryWidth).toBeGreaterThan(470)
+      expect(summaryWidth).toBeLessThanOrEqual(480)
+    }
     await dates.nth(1).check()
     const value = (await dates.nth(1).getAttribute('value'))!
     const day = new Date(`${value}T12:00:00+05:30`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' })
@@ -333,6 +354,10 @@ test.describe('details and addresses', () => {
     const form = page.getByRole('form', { name: 'Add an address' })
     await expect(form.getByRole('textbox', { name: 'Full name' })).toHaveValue('Ananya Rao')
     await expect(form.getByRole('textbox', { name: 'Mobile number' })).toHaveValue('98200 41873')
+    // Until the PIN code names a place, the line for it takes no room: the next field follows at the form's usual 20 px.
+    const pinBottom = (await form.getByRole('textbox', { name: 'PIN code' }).boundingBox())!
+    const nextLabel = (await form.getByText('Flat, house no., building', { exact: true }).boundingBox())!
+    expect(Math.round(nextLabel.y - (pinBottom.y + pinBottom.height))).toBeLessThanOrEqual(20)
     // The PIN code fills in the city and state.
     await form.getByRole('textbox', { name: 'PIN code' }).fill('110017')
     await expect(form.getByText('New Delhi, Delhi')).toBeVisible()

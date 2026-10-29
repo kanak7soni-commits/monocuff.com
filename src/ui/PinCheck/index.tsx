@@ -18,7 +18,7 @@ import styles from './PinCheck.module.css'
 export const PIN_STORAGE_KEY = 'tenter_pin'
 
 const PIN_PATTERN = /^[1-9]\d{5}$/
-const FORMAT_ERROR = 'Enter a 6-digit PIN code, for example 400050'
+const FORMAT_ERROR = 'Enter a 6-digit PIN code, for example 400050.'
 
 /** The remembered PIN code, or null (also when storage is blocked). */
 export function readRememberedPin(): string | null {

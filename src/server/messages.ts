@@ -2,8 +2,10 @@ import 'server-only'
 
 import { db } from './db/client'
 import { outbox } from './db/schema'
+import { standIn } from '@/content/facts'
 import { formatINR, type Paise } from '@/lib/money'
 import { store } from '@/theme/store'
+import { inSentence } from '@/ui/ShopTheLook/words'
 
 /**
  * Every message to a customer goes through the outbox. With MESSAGE_PROVIDER=outbox nothing
@@ -36,24 +38,29 @@ export async function sendOrderConfirmation(input: {
   arrives: string
 }) {
   const first = input.name.split(' ')[0] ?? input.name
-  const text = `Thank you, ${first}. Your ${store.name} order ${input.orderNumber} is confirmed (${formatINR(input.total)}). It arrives ${input.arrives}. We will send the tracking number when it ships.`
+  const text = `Thank you, ${first}. Your ${store.name} order ${input.orderNumber} is confirmed (${formatINR(input.total)}). It arrives ${input.arrives}. We will send the tracking number as soon as ${store.delivery.carrier} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', text, `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
 }
 
 export async function sendReturnScheduled(input: { mobile: string; email: string; returnNumber: string; pickup: string }) {
-  const text = `Your return ${input.returnNumber} is booked. A courier will collect it on ${input.pickup}, between 10 am and 6 pm. Please pack the item in its original bag with the tags attached.`
+  const text = `Your ${store.name} return ${input.returnNumber} is booked. A courier will collect it on ${input.pickup}, ${standIn.pickupHours}. Please pack each item in its original bag with the tags attached.`
   await queue('email', input.email, 'return-scheduled', text, `Your return ${input.returnNumber} is booked`)
   await queue('sms', input.mobile, 'return-scheduled', text)
 }
 
-export async function sendBackInStockRequestConfirmed(contact: string, productName: string, size: string) {
+/** "The Ink Coat in Loden, size M" (the colour is left out when the caller has none). */
+function variantName(productName: string, size: string, colourName: string | null): string {
+  return `${productName}${colourName ? ` in ${colourName}` : ''}, size ${size}`
+}
+
+export async function sendBackInStockRequestConfirmed(contact: string, productName: string, size: string, colourName: string | null = null) {
   const channel: Channel = contact.includes('@') ? 'email' : 'sms'
   await queue(
     channel,
     contact,
     'notify-me',
-    `We will let you know as soon as ${productName} is back in size ${size}.`,
-    channel === 'email' ? `${productName} in size ${size}` : undefined,
+    `Thank you for asking about ${inSentence(variantName(productName, size, colourName))}. ${store.name} will let you know once, as soon as it is back in stock.`,
+    channel === 'email' ? variantName(productName, size, colourName) : undefined,
   )
 }

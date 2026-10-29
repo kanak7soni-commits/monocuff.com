@@ -67,7 +67,7 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'The Reading Coat has raglan sleeves, which run in one piece from the collar to the cuff, with no seam across the top of the shoulder. The arm moves freely, the coat sits on broad and sloping shoulders alike, and with a jacket underneath nothing pulls across the back when you reach forward. A raglan is a harder sleeve to cut well, because its seam runs on a slant across the chest and back, where any wander in the line shows. The collar is cut in two parts, the collar itself and a stand beneath it, so that it can be turned up against the wind and folded flat again without a crease.',
+    text: 'The Reading Coat has a dropped shoulder: the sleeve seam sits a few centimetres below the point of the shoulder, so the sleeve hangs from the upper arm. The arm moves freely, the coat sits on broad and sloping shoulders alike, and with a jacket underneath nothing pulls across the back when you reach forward. A dropped shoulder is harder to set well than it looks, because the long, shallow curve of the sleeve head has to be eased in by hand, where any pucker shows. The collar is cut in two parts, the collar itself and a stand beneath it, so that it can be turned up against the wind and folded flat again without a crease.',
   },
   {
     type: 'p',
@@ -75,7 +75,7 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'The body of the coat is unlined. Only the sleeves are lined, in cupro, so that the coat slides on easily over a jumper or a jacket. Cupro is spun from the fine fibres left on cotton seeds after ginning; it is as smooth as silk, breathes like cotton and does not cling to wool. Leaving the body unlined keeps the coat light, but it leaves every seam inside on show, and that is where the workshop spends most of its time.',
+    text: 'The body of the coat is unlined. Only the sleeves and the yoke are lined, in cupro, so that the coat slides on easily over a jumper or a jacket. Cupro is spun from the fine fibres left on cotton seeds after ginning; it is as smooth as silk, breathes like cotton and does not cling to wool. Leaving the body unlined keeps the coat light, but it leaves every seam inside on show, and that is where the workshop spends most of its time.',
   },
   {
     type: 'quote',

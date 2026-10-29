@@ -5,6 +5,11 @@
   margin: 0;
 }
 
+/* The chosen way to pay is named in 600 (Checkout and MCheckout boards). */
+.group label:has(input:checked) .method {
+  font-weight: 600;
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -132,6 +137,12 @@
   box-shadow: inset 2px 0 0 var(--ink);
 }
 
+/* The duration and the monthly figure in 500, and in 600 for the plan chosen (PaymentStates board). */
+.months,
+.monthly {
+  font-weight: 500;
+}
+
 .plan[data-chosen] .months,
 .plan[data-chosen] .monthly {
   font-weight: 600;
@@ -186,14 +197,11 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  border: 1.5px solid var(--line);
+  /* An ink ring, as on the PaymentStates board. */
+  border: 1.5px solid var(--ink);
   border-radius: 50%;
   background: var(--surface);
   cursor: pointer;
-}
-
-.radio:checked {
-  border-color: var(--ink);
 }
 
 .radio:focus-visible {
@@ -261,10 +269,22 @@
   margin-top: 6px;
 }
 
+.planHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .planTitle {
   font-size: var(--fs-body);
   font-weight: 600;
   line-height: 1.4;
+}
+
+.planBank {
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--ink-muted);
 }
 
 .kv {

@@ -10,10 +10,10 @@ export type LookStockResult = { ok: true; stock: Record<number, number> } | { ok
  */
 export async function lookStockAction(productIds: number[]): Promise<LookStockResult> {
   if (!Array.isArray(productIds) || productIds.length === 0 || productIds.length > MAX_PRODUCTS_PER_READ) {
-    return { ok: false, message: 'We could not check the sizes for these pieces.' }
+    return { ok: false, message: 'We could not check the sizes just now. Please try again.' }
   }
   if (!productIds.every((id) => Number.isInteger(id) && id > 0)) {
-    return { ok: false, message: 'We could not check the sizes for these pieces.' }
+    return { ok: false, message: 'We could not check the sizes just now. Please try again.' }
   }
   try {
     return { ok: true, stock: await getVariantStock(productIds) }

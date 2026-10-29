@@ -17,7 +17,7 @@ const INTRODUCTIONS: Record<string, string> = {
 
 /** The paragraph beside the collection's heading. */
 export function collectionIntroduction(side: Side, kind: CollectionKind, slug: string, description: string | null): string | null {
-  if (kind === 'new-in') return `The newest pieces for ${store.season}, as they arrive from our workshop in Portugal.`
+  if (kind === 'new-in') return `The newest pieces for ${store.season}, added as they arrive.`
   if (kind === 'sale') {
     return `Pieces from this and earlier seasons at sale prices. Sale items can be returned within ${store.policies.returnDays} days, with doorstep pickup, like everything we sell.`
   }
@@ -27,7 +27,7 @@ export function collectionIntroduction(side: Side, kind: CollectionKind, slug: s
 /** A one-sentence description for search results and link previews (at most 160 characters). */
 export function collectionDescription(intro: string | null, title: string): string {
   const firstSentence = intro?.split(/(?<=\.)\s/)[0]?.trim()
-  const text = firstSentence && firstSentence.length >= 30 ? firstSentence : `${title} from ${store.name}, made in Portugal and finished by hand.`
+  const text = firstSentence && firstSentence.length >= 30 ? firstSentence : `${title} from ${store.name}, with complimentary delivery and returns across India.`
   return text.length <= 160 ? text : `${text.slice(0, 157).trimEnd()}…`
 }
 

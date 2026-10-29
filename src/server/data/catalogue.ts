@@ -83,7 +83,7 @@ export const FABRICS = [
     weight: '620 g per metre',
     usedFor: 'Coats',
     description:
-      'Two layers of wool woven together and then separated at the edges, so the coat needs no lining at the front and can be worn open. Brushed on both faces.',
+      'Two layers of wool woven together as one, so the edges can be separated, turned in and stitched by hand. Brushed on both faces.',
     swatchImage: '/images/fabrics/double-faced-wool.jpg',
   },
   {
@@ -127,18 +127,18 @@ export const FABRICS = [
 
 export const CATEGORIES = [
   { side: 'women', slug: 'coats-jackets', name: 'Coats & jackets', description: 'Wool, loden and cotton coats, cut and sewn in Portugal and finished by hand.' },
-  { side: 'women', slug: 'knitwear', name: 'Knitwear', description: 'Merino, lambswool and cashmere knits.' },
+  { side: 'women', slug: 'knitwear', name: 'Knitwear', description: 'Merino and lambswool knits.' },
   { side: 'women', slug: 'shirts-blouses', name: 'Shirts & blouses', description: 'Poplin, linen and silk.' },
   { side: 'women', slug: 'dresses', name: 'Dresses', description: 'Slips and dresses in silk and linen.' },
   { side: 'women', slug: 'trousers-skirts', name: 'Trousers & skirts', description: 'Tailored trousers and skirts.' },
-  { side: 'women', slug: 'accessories', name: 'Accessories', description: 'Gloves, bags and small leather goods.' },
+  { side: 'women', slug: 'accessories', name: 'Accessories', description: 'Gloves and small leather goods.' },
   { side: 'men', slug: 'coats-jackets', name: 'Coats & jackets', description: 'Loden and wool coats for winter and for travel.' },
   { side: 'men', slug: 'tailoring', name: 'Tailoring', description: 'Jackets and trousers.' },
   { side: 'men', slug: 'knitwear', name: 'Knitwear', description: 'Lambswool and merino knits.' },
   { side: 'men', slug: 'shirts', name: 'Shirts', description: 'Cotton and linen shirts.' },
   { side: 'men', slug: 'trousers', name: 'Trousers', description: 'Wool and cotton trousers.' },
-  { side: 'men', slug: 'accessories', name: 'Accessories', description: 'Gloves, bags and small leather goods.' },
-  { side: 'unisex', slug: 'accessories', name: 'Accessories', description: 'Gloves, bags and small leather goods.' },
+  { side: 'men', slug: 'accessories', name: 'Accessories', description: 'Gloves and small leather goods.' },
+  { side: 'unisex', slug: 'accessories', name: 'Accessories', description: 'Gloves and small leather goods.' },
 ] as const
 
 export const PRODUCTS: SeedProduct[] = [

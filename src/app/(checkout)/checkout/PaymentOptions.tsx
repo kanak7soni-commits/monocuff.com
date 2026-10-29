@@ -117,7 +117,7 @@ export function PaymentOptions({
     <RadioCardGroup legend={legend} error={errors.payment} className={styles.group}>
       <RadioCard
         {...radio('upi')}
-        title="UPI"
+        title={<span className={styles.method}>UPI</span>}
         description="Pay with any UPI app, such as Google Pay, PhonePe or Paytm"
         disabledReason={`Not available on orders above ${formatINR(policies.upiMaxPerTransaction)}`}
       >
@@ -170,7 +170,11 @@ export function PaymentOptions({
         </div>
       </RadioCard>
 
-      <RadioCard {...radio('card')} title="Credit or debit card" description="RuPay, Visa, Mastercard and American Express">
+      <RadioCard
+        {...radio('card')}
+        title={<span className={styles.method}>Credit or debit card</span>}
+        description="RuPay, Visa, Mastercard and American Express"
+      >
         <p className={styles.secure}>
           <Icon name="lock" size={16} className={styles.lock} />
           <span>
@@ -180,7 +184,11 @@ export function PaymentOptions({
         </p>
       </RadioCard>
 
-      <RadioCard {...radio('netbanking')} title="Net banking" description="All major Indian banks">
+      <RadioCard
+        {...radio('netbanking')}
+        title={<span className={styles.method}>Net banking</span>}
+        description="All major Indian banks"
+      >
         <div className={styles.panel}>
           <Field
             id={`${idPrefix}-bank`}
@@ -204,7 +212,7 @@ export function PaymentOptions({
 
       <RadioCard
         {...radio('emi')}
-        title="EMI"
+        title={<span className={styles.method}>EMI</span>}
         description={
           noCostFrom !== null ? (
             <>
@@ -222,7 +230,7 @@ export function PaymentOptions({
       {allowCod ? (
         <RadioCard
           {...radio('cod')}
-          title="Cash on delivery"
+          title={<span className={styles.method}>Cash on delivery</span>}
           description="Pay in cash when your order arrives"
           disabledReason={`Not available on orders above ${formatINR(policies.codMaxOrder)}`}
         >
@@ -312,9 +320,12 @@ function EmiChooser({
       </fieldset>
 
       <div className={styles.planSummary}>
-        <p className={styles.planTitle}>
-          {chosen.noCost ? 'No-cost EMI' : 'EMI'} for <span className="num">{chosen.months}</span> months with a {value.emiBank}{' '}
-          credit card
+        {/* "No-cost EMI for 6 months" over "Credit card issued by HDFC Bank" (PaymentStates board). */}
+        <p className={styles.planHeading}>
+          <span className={styles.planTitle}>
+            {chosen.noCost ? 'No-cost EMI' : 'EMI'} for <span className="num">{chosen.months}</span> months
+          </span>
+          <span className={styles.planBank}>Credit card issued by {value.emiBank}</span>
         </p>
         <dl className={styles.kv}>
           <div>

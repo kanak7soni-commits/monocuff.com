@@ -115,7 +115,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   const input = parsed.data
   const info = await getReturnable(input.orderNumber, now)
   if (!info) return { ok: false, message: 'We could not find that order.' }
-  if (!info.open) return { ok: false, message: 'The 30-day return window for this order has closed. We can still repair it for you.' }
+  if (!info.open) return { ok: false, message: `The ${store.policies.returnDays}-day return window for this order has closed. We can still alter or repair what you bought.` }
   if (!info.pickupDates.includes(input.pickupDate)) return { ok: false, message: 'Choose one of the pickup dates shown.' }
   // One entry per item: the same item twice could otherwise return more than was bought.
   if (new Set(input.lines.map((l) => l.orderLineId)).size !== input.lines.length) {

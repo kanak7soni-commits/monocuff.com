@@ -239,6 +239,17 @@
   color: var(--positive);
 }
 
+/* On phones the place sits under the field: until there is one, it takes no room. */
+@media (max-width: 767px) {
+  .pinRow:has(.place:empty) {
+    row-gap: 0;
+  }
+
+  .place:empty {
+    min-height: 0;
+  }
+}
+
 .pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

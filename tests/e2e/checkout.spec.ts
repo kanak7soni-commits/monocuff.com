@@ -156,6 +156,13 @@ test.describe('checkout', () => {
     await expect(main(page).getByText('Tenter Atelier Private Limited').first()).toBeVisible()
     await expect(testPanel(page)).toBeVisible()
     await check(page)
+    // At 320 px the long "Cancel and choose another way to pay" wraps inside its button instead of running off the screen.
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: 320, height: 700 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    const cancel = await page.getByRole('button', { name: 'Cancel and choose another way to pay' }).boundingBox()
+    expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(320 - 16)
+    await page.setViewportSize(size)
 
     await testPanel(page).getByRole('button', { name: 'Approve payment' }).click()
     const number = await expectConfirmation(page, 'Meera')
@@ -338,6 +345,58 @@ test.describe('checkout', () => {
     await expect(main(page).getByText('Not available on orders above ₹1,00,000', { exact: true })).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toBeChecked()
     await expect(placeButton(page)).toHaveText('Pay ₹1,37,000')
+  })
+
+  test('EMI: the plan chosen at checkout is the one the gateway shows, and the totals agree from bag to payment', async ({ page }) => {
+    const drawer = await addToBag(page, 'the-field-trench', 'M')
+    // The bag's total, GST and EMI line, as the checkout and the payment page must repeat them.
+    const gst = (await drawer.getByText(/^Includes GST of ₹[\d,]+$/).textContent())!.trim()
+    const emiLine = (await drawer.getByText(/^No-cost EMI from ₹[\d,]+ a month on select credit cards$/).textContent())!.trim()
+    await expect(drawer.getByText('₹42,500').first()).toBeVisible()
+    await goToCheckout(page, drawer)
+    const phone = (page.viewportSize()?.width ?? 1440) < 1080
+    if (phone) await page.getByRole('button', { name: /Show order summary/ }).click()
+    const checkoutSummary = phone ? page.locator('#co-summary-phone') : page.getByRole('complementary', { name: 'Your order' })
+    await expect(checkoutSummary.getByText(gst, { exact: true })).toBeVisible()
+    await expect(checkoutSummary.getByText(emiLine, { exact: true })).toBeVisible()
+    await fillContactAndAddress(page)
+    const m = main(page)
+
+    // Rings are ink as on the Checkout board (dashed only when unavailable), and the chosen way to pay is named in 600.
+    const ink = 'rgb(26, 34, 56)'
+    await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toHaveCSS('border-top-color', ink)
+    await expect(page.getByRole('radio', { name: /^Standard delivery/ })).toHaveCSS('border-top-color', ink)
+    await page.getByRole('radio', { name: 'EMI' }).check()
+    await expect(page.locator('#co-pm-emi-title > span')).toHaveCSS('font-weight', '600')
+    await expect(page.locator('#co-pm-card-title > span')).toHaveCSS('font-weight', '500')
+
+    // The plan as on the PaymentStates board: "No-cost EMI for 6 months" over the issuing bank.
+    const plan = page.getByRole('radio', { name: /^6 months, ₹[\d,]+ a month, no-cost$/ })
+    await expect(plan).toBeChecked()
+    const monthly = (await plan.getAttribute('aria-label'))!.match(/₹[\d,]+/)![0]
+    expect(emiLine).toContain(monthly)
+    await expect(plan).toHaveCSS('border-top-color', ink)
+    await expect(m.getByText('No-cost EMI for 6 months', { exact: true })).toBeVisible()
+    await expect(m.getByText('Credit card issued by HDFC Bank', { exact: true })).toBeVisible()
+    await m.getByLabel('Credit card issued by').selectOption('ICICI Bank')
+    await expect(m.getByText('Credit card issued by ICICI Bank', { exact: true })).toBeVisible()
+    await check(page)
+    await placeButton(page).click()
+
+    // The payment partner's page names the same plan, without "a ICICI Bank".
+    await page.waitForURL(/\/pay\/test\//)
+    await expect(page.getByRole('heading', { name: 'EMI on your ICICI Bank credit card' })).toBeVisible()
+    await expect(main(page).getByText(`6 monthly payments of ${monthly}, no-cost. Total payable ₹42,500.`)).toBeVisible()
+    await main(page).getByRole('button', { name: 'Cancel payment' }).click()
+
+    // Back on the payment page: nothing taken, and the same total and GST as the bag.
+    await page.waitForURL(/\/checkout\/pay\//)
+    await expect(page.getByRole('heading', { name: 'Your payment did not go through' })).toBeVisible()
+    await expect(main(page).getByText('EMI, ICICI Bank, 6 months')).toBeVisible()
+    const summary = page.getByRole('complementary', { name: 'Your order' })
+    await expect(summary.getByText(gst, { exact: true })).toBeVisible()
+    await expect(summary.getByText('₹42,500').first()).toBeVisible()
+    await check(page)
   })
 
   test('a remembered PIN code fills in the address; one in another state is shown by the field', async ({ page }) => {

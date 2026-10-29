@@ -339,7 +339,8 @@ export function sizeConversionNote(options: readonly FacetOption[]): string | nu
   }
   const [ukFrom, euFrom] = WOMEN_CONVERSION[firstSize.value]!.split(', ')
   const [ukTo, euTo] = WOMEN_CONVERSION[lastSize.value]!.split(', ')
-  return `${firstSize.value} to ${lastSize.value} are ${ukFrom} to ${ukTo!.replace('UK ', '')} and ${euFrom} to ${euTo!.replace('EU ', '')}.`
+  // Worded as the product page's line under the size buttons (sizeRangeLine).
+  return `Sizes ${firstSize.value} to ${lastSize.value} are ${ukFrom} to ${ukTo!.replace('UK ', '')} and ${euFrom} to ${euTo!.replace('EU ', '')}.`
 }
 
 function countWith(items: readonly ListingItem[], query: ListingQuery): number {

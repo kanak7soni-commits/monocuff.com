@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { arrangeGallery, frameKind, frameNames, photoPosition } from './layout'
 import { Lightbox } from './Lightbox'
 import styles from './ProductGallery.module.css'
@@ -21,7 +22,7 @@ export interface GalleryImage {
 }
 
 export interface ProductGalleryProps {
-  /** "The Ink Coat": names the gallery and the enlarged view ("Photographs of The Ink Coat"). */
+  /** "The Ink Coat": names the gallery and the enlarged view ("Photographs of the Ink Coat"). */
   productName: string
   /** A different name for the gallery and the enlarged view, where a page shows two for one product. */
   label?: string
@@ -83,7 +84,7 @@ export function ProductGallery({
   sizes = DEFAULT_SIZES,
   className,
 }: ProductGalleryProps) {
-  const name = label ?? `Photographs of ${productName}`
+  const name = label ?? `Photographs of ${inSentence(productName)}`
   const trackRef = useRef<HTMLDivElement>(null)
   const thumbsRef = useRef<HTMLDivElement>(null)
   const frameRefs = useRef<(HTMLButtonElement | null)[]>([])

@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { toggleWishlistAction } from '@/app/actions/wishlist'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { inSentence } from '@/ui/ShopTheLook/words'
 import { toast } from '@/ui/Toast'
 import styles from './WishlistButton.module.css'
 
@@ -169,7 +170,7 @@ export function WishlistButton({
     )
   }
 
-  const label = isSaved ? `Remove ${productName} from your wishlist` : `Add ${productName} to your wishlist`
+  const label = isSaved ? `Remove ${inSentence(productName)} from your wishlist` : `Add ${inSentence(productName)} to your wishlist`
   return (
     <>
       <button

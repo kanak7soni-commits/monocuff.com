@@ -181,7 +181,7 @@ export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: Payme
 
   function test(outcome: 'approve' | 'decline') {
     startTest(async () => {
-      await testPaymentOutcomeAction(view.paymentId, outcome, outcome === 'decline' ? { reason: 'Declined in the test' } : undefined).catch(
+      await testPaymentOutcomeAction(view.paymentId, outcome, outcome === 'decline' ? { reason: view.method === 'upi' ? 'Declined in your UPI app' : 'Declined by your bank' } : undefined).catch(
         () => null,
       )
       await poll()
