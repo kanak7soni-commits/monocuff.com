@@ -10,9 +10,11 @@
  *   requested | pickup_scheduled → cancelled
  */
 
+import { store } from '@/theme/store'
 import type { OrderStatus } from './order-status'
 
-export const CARRIERS = ['Blue Dart', 'Delhivery', 'DTDC', 'India Post'] as const
+/** The couriers staff choose from when an order leaves: the store's own first (the default), then the others it can use. */
+export const CARRIERS: readonly string[] = [...new Set([store.delivery.carrier, 'Blue Dart', 'Delhivery', 'DTDC', 'India Post'])]
 
 /** Why an order is cancelled: the staff member's words, and what the customer is told. */
 export const CANCEL_REASONS = [
@@ -35,7 +37,7 @@ export const TRACKING_KINDS = [
 ] as const
 export type TrackingKind = (typeof TRACKING_KINDS)[number]['value']
 
-/** Why a refund is given outside a return or a cancellation. */
+/** Why a refund is given, as staff choose it on an order's page (Issue refund). */
 export const REFUND_REASONS = [
   { value: 'goodwill', label: 'A gesture of goodwill' },
   { value: 'late_express', label: 'Express delivery arrived late' },
@@ -47,9 +49,23 @@ export const REFUND_REASONS = [
 ] as const
 export type RefundReason = (typeof REFUND_REASONS)[number]['value']
 
-export function refundReasonLabel(reason: string): string {
-  return REFUND_REASONS.find((r) => r.value === reason)?.label ?? reason
+/** Reasons the office records for itself: a return refunded, and a payment taken after its order had closed. */
+const RECORDED_REASONS: Record<string, string> = {
+  returned: 'Items were returned',
+  refund_due: 'Paid after the order had closed',
 }
+
+export function refundReasonLabel(reason: string): string {
+  return REFUND_REASONS.find((r) => r.value === reason)?.label ?? RECORDED_REASONS[reason] ?? 'Another reason'
+}
+
+/** Why a return is cancelled before the courier collects it. */
+export const RETURN_CANCEL_REASONS = [
+  { value: 'customer', label: 'The customer asked' },
+  { value: 'outside_window', label: 'Requested after the return window' },
+  { value: 'other', label: 'Another reason' },
+] as const
+export type ReturnCancelReason = (typeof RETURN_CANCEL_REASONS)[number]['value']
 
 /** The next step in fulfilling an order, which is the page's primary action; null when there is none. */
 export type OrderStep = 'pack' | 'ship' | 'track' | 'deliver'
@@ -128,4 +144,57 @@ export function istDateTime(value: unknown): Date | null {
 /** A Date as a `datetime-local` value in India Standard Time: "2026-10-29T14:15". */
 export function istDateTimeValue(date: Date): string {
   return new Date(date.getTime() + 330 * 60_000).toISOString().slice(0, 16)
+}
+
+/** A Date as a `date` field's value in India Standard Time: "2026-10-29". */
+export function istDateValue(date: Date): string {
+  return istDateTimeValue(date).slice(0, 10)
+}
+
+/** A `date` field's value ("2026-10-29") as midnight at the start of that day in India; null when it is not a real day. */
+export function istDayStart(value: unknown): Date | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const date = new Date(`${value}T00:00:00+05:30`)
+  return Number.isNaN(date.getTime()) || istDateValue(date) !== value ? null : date
+}
+
+/** Whole days from one IST calendar day to another ("2026-10-29" to "2026-10-31" is 2). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+}
+
+const RETURN_NUMBER = new RegExp(`^${store.returnPrefix}-\\d{4,9}$`)
+
+/** A return number as the shop writes it: "RT-0120". */
+export function isReturnNumber(value: unknown): value is string {
+  return typeof value === 'string' && RETURN_NUMBER.test(value)
+}
+
+/**
+ * What staff type in an order search, read as an order number when it can be one: "TN-0421",
+ * "tn0421", "421" → "TN-0421". Null otherwise.
+ */
+export function orderNumberFromSearch(raw: string): string | null {
+  const match = raw.trim().toUpperCase().replace(/\s+/g, '').match(new RegExp(`^(?:${store.orderPrefix})?-?(\\d{1,6})$`))
+  if (!match) return null
+  const n = Number(match[1])
+  return n > 0 ? `${store.orderPrefix}-${String(n).padStart(4, '0')}` : null
+}
+
+/** The same for returns: "RT-0120", "rt120", "120" → "RT-0120". */
+export function returnNumberFromSearch(raw: string): string | null {
+  const match = raw.trim().toUpperCase().replace(/\s+/g, '').match(new RegExp(`^(?:${store.returnPrefix})?-?(\\d{1,6})$`))
+  if (!match) return null
+  const n = Number(match[1])
+  return n > 0 ? `${store.returnPrefix}-${String(n).padStart(4, '0')}` : null
+}
+
+/** A search term inside a LIKE pattern, with its own % and _ taken literally. */
+export function likePattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+}
+
+/** "The Ink Coat in Ink, size M": an order line or return line for staff. */
+export function lineTitle(line: { name: string; colourName: string; size: string }): string {
+  return `${line.name} in ${line.colourName}, size ${line.size}`
 }

@@ -1,0 +1,76 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.quantity {
+  max-width: 10rem;
+}
+
+.save {
+  align-self: flex-start;
+}
+
+/* The Stock table: "Adjust" opens the form in place. */
+.details {
+  min-width: 0;
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: var(--s-2);
+  border-right: 1.3px solid currentColor;
+  border-bottom: 1.3px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.details[open] > .summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.summary:hover {
+  border-color: var(--ink);
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.details[open] > .summary {
+  border-color: var(--ink);
+}
+
+.panel {
+  width: min(100%, 22rem);
+  margin-top: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  text-align: left;
+}

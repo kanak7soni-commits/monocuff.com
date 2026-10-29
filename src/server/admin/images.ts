@@ -99,8 +99,14 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
   if (!processed.ok) return { ok: false, message: processed.message, fieldErrors: { file: processed.message } }
   const key = `products/${product.id}/${randomUUID()}.jpg`
   const { url } = await fileStorage().put(key, processed.photo.data, 'image/jpeg')
+  // Nothing points at the file unless the photograph is recorded: take it away again.
+  const discard = () =>
+    fileStorage()
+      .remove(key)
+      .catch(() => {})
+  let result: AdminResult<{ id: number }>
   try {
-    return await db.transaction(async (tx) => {
+    result = await db.transaction(async (tx) => {
       const locked = await lockProduct(tx, slug)
       if (!locked) return refused(NOT_FOUND)
       const problem = await colourProblem(tx, locked.id, details.colourId)
@@ -124,21 +130,35 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
           sort: next,
         })
         .returning({ id: productImages.id })
+      if (details.role === 'main') await putFirst(tx, locked.id, row!.id)
       await touch(tx, locked.id)
       await recordAction(tx, staff, 'product.image_added', 'product', slug, { productId: locked.id, imageId: row!.id, role: details.role, src: url })
-      return {
-        ok: true as const,
-        id: row!.id,
-        message: `The photograph is added as ${IMAGE_ROLE_NAMES[details.role].toLowerCase()}${details.role === 'main' ? '' : ''}.`,
-      }
+      return { ok: true as const, id: row!.id, message: addedMessage(details.role) }
     })
   } catch (error) {
-    // Nothing points at the file: take it away again.
-    await fileStorage()
-      .remove(key)
-      .catch(() => {})
+    await discard()
     throw error
   }
+  if (!result.ok) await discard()
+  return result
+}
+
+function addedMessage(role: ImageDetailsInput['role']): string {
+  if (role === 'main') return 'The photograph is added as the main photograph, first in the gallery.'
+  if (role === 'alternate') return 'The photograph is added as the second view.'
+  if (role === 'gallery') return 'The photograph is added to the end of the gallery.'
+  return `The photograph is added as the ${IMAGE_ROLE_NAMES[role].toLowerCase()}.`
+}
+
+/** The main photograph leads the gallery (the shop shows photographs in this order). */
+async function putFirst(tx: Tx, productId: number, imageId: number) {
+  const images = await tx
+    .select({ id: productImages.id })
+    .from(productImages)
+    .where(eq(productImages.productId, productId))
+    .orderBy(asc(productImages.sort), asc(productImages.id))
+  const order = [imageId, ...images.map((i) => i.id).filter((id) => id !== imageId)]
+  for (const [sort, id] of order.entries()) await tx.update(productImages).set({ sort }).where(eq(productImages.id, id))
 }
 
 /** Changes what a photograph is for, its colour and its words. Needs products.edit. */
@@ -163,6 +183,7 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
       .update(productImages)
       .set({ role: details.role, colourId: details.colourId, alt: details.alt, caption: details.caption })
       .where(eq(productImages.id, image.id))
+    if (details.role === 'main' && image.role !== 'main') await putFirst(tx, product.id, image.id)
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.image_changed', 'product', slug, {
       productId: product.id,

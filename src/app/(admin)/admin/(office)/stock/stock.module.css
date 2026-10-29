@@ -1,0 +1,92 @@
+/* The views above the list: plain links, the current one underlined in madder as in the navigation. */
+.views {
+  margin-bottom: var(--s-5);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.views ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.view:hover {
+  color: var(--ink);
+}
+
+.view[aria-current='page'] {
+  border-bottom-color: var(--thread);
+  color: var(--ink);
+}
+
+.scope {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.product {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s-2);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.stock {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+
+.waiting {
+  font-weight: 600;
+}
+
+/* The size's history page. */
+.facts {
+  margin-bottom: var(--s-6);
+}
+
+.columns {
+  display: grid;
+  gap: 0 var(--s-7);
+}
+
+@media (min-width: 1080px) {
+  .columns {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.change {
+  font-weight: 600;
+}
+
+.more {
+  margin-top: var(--s-3);
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}

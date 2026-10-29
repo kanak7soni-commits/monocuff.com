@@ -4,9 +4,11 @@ import { db } from './db/client'
 import { outbox } from './db/schema'
 import { standIn } from '@/content/facts'
 import type { CancelReason } from '@/lib/admin-orders'
+import { amountInWords } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import { mobileEnding } from '@/lib/order-status'
+import { DELIVERY_SAC, formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
 import { store } from '@/theme/store'
 import { inSentence } from '@/ui/ShopTheLook/words'
 
@@ -111,10 +113,55 @@ async function toCustomer(to: OrderRecipient, template: string, message: { subje
 
 const callUs = () => `If you have any questions, please call client services on ${store.clientServices.phone}.`
 
+/** The GST tax invoice as the dispatch email carries it: the facts of the printed invoice, in plain text. */
+export interface InvoiceForMessage {
+  /** "TN/2026-27/0421" */
+  number: string
+  /** "29 October 2026" */
+  date: string
+  /** "Ananya Rao, Mumbai, Maharashtra" */
+  billedTo: string
+  gstin: string | null
+  /** "Maharashtra, code 27" */
+  placeOfSupply: string
+  interState: boolean
+  rows: readonly InvoiceRow[]
+  totals: InvoiceTotals
+  /** The order's total, GST included. */
+  total: Paise
+}
+
+/** "CGST 9% ₹5,224.58, SGST 9% ₹5,224.57" or "IGST 18% ₹10,449.15". */
+function rowTax(row: InvoiceRow, interState: boolean): string {
+  return interState
+    ? `IGST ${row.rate}% ${formatInvoiceAmount(row.igst)}`
+    : `CGST ${halfRate(row.rate)} ${formatInvoiceAmount(row.cgst)}, SGST ${halfRate(row.rate)} ${formatInvoiceAmount(row.sgst)}`
+}
+
+/** The invoice block of the dispatch email: seller, invoice number and date, each row with its HSN and GST, the totals. */
+export function invoiceText(invoice: InvoiceForMessage): string {
+  const rows = invoice.rows.map(
+    (row) =>
+      `${row.description}${row.detail ? `, ${row.detail}` : ''}. ${row.code === DELIVERY_SAC ? 'SAC' : 'HSN'} ${row.code}, quantity ${row.quantity}. Taxable value ${formatInvoiceAmount(row.taxable)}; ${rowTax(row, invoice.interState)}; total ${formatInvoiceAmount(row.total)}.`,
+  )
+  const tax = invoice.interState
+    ? `IGST ${formatInvoiceAmount(invoice.totals.igst)}`
+    : `CGST ${formatInvoiceAmount(invoice.totals.cgst)} and SGST ${formatInvoiceAmount(invoice.totals.sgst)}`
+  return [
+    `GST tax invoice ${invoice.number}, dated ${invoice.date}`,
+    `Sold by ${store.legalName}, ${store.registeredOffice}. GSTIN ${store.gstin}.`,
+    `Billed to ${invoice.billedTo}${invoice.gstin ? `, GSTIN ${invoice.gstin}` : ''}. Place of supply: ${invoice.placeOfSupply}.`,
+    ...rows,
+    `Taxable value ${formatInvoiceAmount(invoice.totals.taxable)}, ${tax}. Total ${formatInvoiceAmount(invoice.total)} (${amountInWords(invoice.total).toLowerCase()}), GST included.`,
+  ].join('\n')
+}
+
 /**
  * The parcel has left the atelier (help: "As soon as the courier collects it, we send you the
  * tracking number (AWB) by email, and by SMS or on WhatsApp"; the invoice page: "we will email it
- * to you"). The delivery code goes only to the mobile number, never by email.
+ * to you"). The email carries the GST tax invoice itself, so a guest without an account has it
+ * too; a customer with an account also gets the link to view and print it. The delivery code goes
+ * only to the mobile number, never by email.
  */
 export async function sendOrderDispatched(
   input: OrderRecipient & {
@@ -123,19 +170,47 @@ export async function sendOrderDispatched(
     deliveryCode: string
     /** "Thursday 29 October", or null when the day given at checkout has already passed. */
     arrives: string | null
-    invoice: { number: string; total: Paise; tax: Paise }
+    /** The day given before, when the parcel now arrives later than that: "Thursday 29 October". */
+    arrivesWas?: string | null
+    invoice: InvoiceForMessage
+    /** The order belongs to an account, where the invoice can be viewed and printed. */
+    hasAccount: boolean
   },
 ) {
   const track = absoluteUrl('/track')
-  const arrives = input.arrives ? ` It arrives ${input.arrives}.` : ''
+  const arrives = input.arrives
+    ? input.arrivesWas
+      ? ` It arrives ${input.arrives}, later than the ${input.arrivesWas} we first gave you; we are sorry for the delay.`
+      : ` It arrives ${input.arrives}.`
+    : ''
   const email = [
     `Your ${store.name} order ${input.orderNumber} is on its way with ${input.carrier}. The tracking number (AWB) is ${input.awb}.${arrives}`,
     `Follow your order at ${track} with the order number and your mobile number.`,
-    `Your GST tax invoice ${input.invoice.number}, for ${formatINR(input.invoice.total)} including GST of ${formatINR(input.invoice.tax)}, is ready to view and print at ${absoluteUrl(`/invoice/${input.orderNumber}`)}`,
     `We have sent your delivery code to your mobile number ending ${mobileEnding(input.mobile)}. Please share it with the courier only when they are at your door.`,
+    `Your GST tax invoice is below.${input.hasAccount ? ` You can also view and print it in your account: ${absoluteUrl(`/invoice/${input.orderNumber}`)}` : ''}`,
+    invoiceText(input.invoice),
   ].join('\n\n')
   const mobile = `Your ${store.name} order ${input.orderNumber} is on its way with ${input.carrier}, AWB ${input.awb}.${arrives} Your delivery code is ${input.deliveryCode}: share it with the courier only when they are at your door. Follow your order at ${track}`
   await toCustomer(input, 'order-dispatched', { subject: `Your order ${input.orderNumber} is on its way`, email, mobile })
+}
+
+/**
+ * A new delivery date (help: "if your date changes, we tell you by SMS or on WhatsApp"; terms:
+ * "if your order is going to arrive later, we will tell you").
+ */
+export async function sendDeliveryDateChanged(
+  input: OrderRecipient & {
+    /** "Saturday 31 October" */
+    arrives: string
+    /** The day given before: "Thursday 29 October". */
+    was: string
+    later: boolean
+  },
+) {
+  const text = input.later
+    ? `We are sorry: your ${store.name} order ${input.orderNumber} will arrive later than we said. It now arrives ${input.arrives}, not ${input.was}. Follow your order at ${absoluteUrl('/track')}`
+    : `Your ${store.name} order ${input.orderNumber} now arrives ${input.arrives}, earlier than the ${input.was} we gave you. Follow your order at ${absoluteUrl('/track')}`
+  await toCustomer(input, 'delivery-date-changed', { subject: `A new delivery date for your order ${input.orderNumber}`, email: text })
 }
 
 /** On the day of delivery (help: "we send a one-time delivery code to the mobile number on your order"). */
@@ -259,6 +334,30 @@ export async function sendReturnReceived(input: {
     : `Your ${store.name} ${kind} ${input.returnNumber} has reached us. Thank you for sending it back.`
   await queue('email', input.email, 'return-received', text, `Your ${kind} ${input.returnNumber} has reached us`)
   await queue('sms', input.mobile, 'return-received', text)
+}
+
+/**
+ * A return cancelled before the courier collected it: the pickup is called off. When the customer
+ * did not ask for it, the reason is given; the items can still be returned within the window.
+ */
+export async function sendReturnCancelled(input: {
+  email: string
+  mobile: string
+  returnNumber: string
+  newSizes: readonly string[]
+  exchangeOnly: boolean
+  askedByCustomer: boolean
+  /** The last day the items can be returned ("Saturday 28 November"), or null once the window has closed. */
+  returnUntil: string | null
+}) {
+  const kind = returnKind(input.newSizes, input.exchangeOnly)
+  const opening = input.askedByCustomer
+    ? `Your ${store.name} ${kind} ${input.returnNumber} has been cancelled, as you asked, and the courier will not call.`
+    : `We have cancelled your ${store.name} ${kind} ${input.returnNumber}, and the courier will not call.`
+  const again = input.returnUntil ? ` You can still return the items until ${input.returnUntil}.` : ''
+  const text = `${opening}${again} ${callUs()}`
+  await queue('email', input.email, 'return-cancelled', text, `Your ${kind} ${input.returnNumber} has been cancelled`)
+  await queue('sms', input.mobile, 'return-cancelled', text)
 }
 
 /* ───────────────────────── Back in stock (sent from the office) ───────────────────────── */

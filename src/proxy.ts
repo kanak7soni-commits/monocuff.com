@@ -37,6 +37,8 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   // Files and endpoints
   'api',
   'images',
+  // Photographs uploaded in the office (src/app/uploads, src/server/storage).
+  'uploads',
   'textures',
   'robots.txt',
   'sitemap.xml',
@@ -78,13 +80,16 @@ async function collectionSlugs(): Promise<Record<'women' | 'men', Set<string>> |
 /*
  * Products (/products/the-ink-coat) are prerendered too, and an unknown one would likewise be
  * served the shared shell with a 200 first, so it is answered here from the products on sale,
- * kept for a minute in the same way.
+ * kept for a minute in the same way. A product published in the office within that minute is not
+ * in the list yet, so an address missing from it is looked up again (at most every few seconds,
+ * so a run of unknown addresses cannot keep the database busy): a new product opens at once.
  */
+const PRODUCT_RECHECK_MS = 3_000
 let products: { at: number; slugs: Set<string> } | null = null
 let loadingProducts: Promise<Set<string> | null> | null = null
 
-async function productSlugs(): Promise<Set<string> | null> {
-  if (products && Date.now() - products.at < COLLECTIONS_TTL_MS) return products.slugs
+async function productSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Set<string> | null> {
+  if (products && Date.now() - products.at < maxAge) return products.slugs
   loadingProducts ??= import('@/server/product-paths')
     .then(({ readProductSlugs }) => readProductSlugs())
     .then((found) => {
@@ -145,8 +150,10 @@ export async function proxy(request: NextRequest) {
   }
 
   if (first === 'products' && segments.length === 2) {
-    const known = await productSlugs()
-    if (known && !known.has(decodeSegment(segments[1]!))) {
+    const slug = decodeSegment(segments[1]!)
+    let known = await productSlugs()
+    if (known && !known.has(slug)) known = await productSlugs(PRODUCT_RECHECK_MS)
+    if (known && !known.has(slug)) {
       return NextResponse.rewrite(new URL('/_not-found', request.url))
     }
   }
@@ -240,6 +247,8 @@ function decodeSegment(segment: string): string {
 }
 
 export const config = {
-  // Next's own files never reach the proxy.
-  matcher: ['/((?!_next/).*)'],
+  // Next's own files never reach the proxy. Nor do photograph uploads from the office (up to
+  // 15 MB): the proxy would hold each body in memory, and cut it off at 10 MB. Their route
+  // handler checks the staff session itself (src/app/(admin)/admin/(office)/products/[slug]/photographs).
+  matcher: ['/((?!_next/|admin/products/[^/]+/photographs).*)'],
 }

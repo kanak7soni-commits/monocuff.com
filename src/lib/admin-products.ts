@@ -128,6 +128,13 @@ export function lines(text: string): string[] {
     .filter(Boolean)
 }
 
+/* ───────────────────────── Sides ───────────────────────── */
+
+export type ProductSide = 'women' | 'men' | 'unisex'
+
+/** A product's side in words: unisex pieces appear on both sides of the shop. */
+export const SIDE_LABELS: Record<ProductSide, string> = { women: 'Women', men: 'Men', unisex: 'Women and men' }
+
 /* ───────────────────────── Sizes, colours, care ───────────────────────── */
 
 export const SIZE_SYSTEMS: readonly { value: SizeSystem; label: string; sizes: readonly string[] }[] = [
@@ -224,7 +231,7 @@ export const productDetailsSchema = z
   .object({
     name: requiredText(2, 80, 'Enter the product’s name, for example The Ink Coat.', 'the name'),
     fabricLine: requiredText(2, 80, 'Enter the fabric line, for example in double-faced wool.', 'the fabric line'),
-    side: z.enum(['women', 'men', 'unisex'], { error: 'Choose Women, Men or Both.' }),
+    side: z.enum(['women', 'men', 'unisex'], { error: 'Choose Women, Men, or Women and men.' }),
     categoryId: z.coerce.number({ error: 'Choose a category.' }).int().positive('Choose a category.'),
     fabricId: z
       .union([z.literal(''), z.coerce.number().int().positive()])

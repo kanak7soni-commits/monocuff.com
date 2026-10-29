@@ -1,0 +1,119 @@
+'use client'
+
+import { useEffect, useRef, useState, useTransition, type FormEvent, type RefObject } from 'react'
+import type { AdminResult } from '@/lib/admin-result'
+import { Icon } from '@/ui/Icon'
+import { toast } from '@/ui/Toast'
+import styles from './AdminForm.module.css'
+
+/** A Server Action from src/app/actions/admin/* (or a function with the same shape). */
+export type AdminFormAction<Result extends AdminResult<object>> = (previous: Result | null, form: FormData) => Promise<Result>
+
+export interface UseAdminFormOptions<Result extends AdminResult<object>> {
+  /** After a success. By default its message is shown as a toast. */
+  onSuccess?: (result: Extract<Result, { ok: true }>) => void
+  /** Empty the form after a success (an adjustment, a new colour), so it is ready for the next. */
+  resetOnSuccess?: boolean
+}
+
+export interface AdminForm<Result extends AdminResult<object>> {
+  formRef: RefObject<HTMLFormElement | null>
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  pending: boolean
+  result: Result | null
+  /** The problem with each field, by its name. */
+  errors: Record<string, string>
+  /** The refusal's message when no field shows it (announce it with FormAlert). */
+  problem: string | null
+}
+
+/**
+ * An office form that sends its fields to a Server Action without leaving the page: what was
+ * typed stays after a refusal (a form action would clear it), each field's problem is returned
+ * by name to show beside it, focus moves to the first field with a problem (or to the message),
+ * the form cannot be sent twice while it is working, and a success is confirmed in a toast.
+ *
+ *   const form = useAdminForm(updatePriceAction)
+ *   <form ref={form.formRef} onSubmit={form.onSubmit} noValidate>
+ *     <Field id="price" label="Price" error={form.errors.price}>…</Field>
+ *     <FormAlert form={form} />
+ *     <Button type="submit" loading={form.pending} loadingLabel="Saving the price">Save price</Button>
+ *   </form>
+ */
+export function useAdminForm<Result extends AdminResult<object>>(action: AdminFormAction<Result>, options: UseAdminFormOptions<Result> = {}): AdminForm<Result> {
+  const formRef = useRef<HTMLFormElement>(null)
+  const [result, setResult] = useState<Result | null>(null)
+  // Whether a field of this form shows one of the refusal's problems (then the message is not repeated).
+  const [shownByField, setShownByField] = useState(false)
+  const [pending, startTransition] = useTransition()
+  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
+
+  // After a refusal, focus moves to the first field with a problem, in the form's order, else to the message.
+  useEffect(() => {
+    if (!result || result.ok) return
+    const form = formRef.current
+    if (!form) return
+    const named = Object.keys(result.fieldErrors ?? {})
+    const field = [...form.elements].find((element): element is HTMLElement => {
+      const name = (element as HTMLInputElement).name
+      return Boolean(name) && named.includes(name) && (element as HTMLInputElement).type !== 'hidden'
+    })
+    ;(field ?? form.querySelector<HTMLElement>('[data-form-alert]'))?.focus()
+  }, [result])
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const data = new FormData(event.currentTarget)
+    startTransition(async () => {
+      let next: Result
+      try {
+        next = await action(result, data)
+      } catch {
+        next = { ok: false, message: 'That did not go through. Please check your connection and try again.' } as Result
+      }
+      const form = formRef.current
+      const shown =
+        !next.ok &&
+        Object.keys(next.fieldErrors ?? {}).some((name) => {
+          const element = form?.elements.namedItem(name)
+          return Boolean(element) && (element as HTMLInputElement).type !== 'hidden'
+        })
+      startTransition(() => {
+        setResult(next)
+        setShownByField(shown)
+        if (next.ok) {
+          if (options.resetOnSuccess) formRef.current?.reset()
+          if (options.onSuccess) options.onSuccess(next as Extract<Result, { ok: true }>)
+          else if (next.message) toast({ message: next.message })
+        }
+      })
+    })
+  }
+
+  const problem = result && !result.ok ? (shownByField ? null : [result.message, ...Object.values(errors).filter((m) => m !== result.message)].join(' ')) : null
+
+  return { formRef, onSubmit, pending, result, errors, problem }
+}
+
+/**
+ * The form's refusal when no field shows it ("Only managers and owners can do this."), announced
+ * at once. When fields show the problems, a quiet line says so instead (it is not announced again).
+ */
+export function FormAlert<Result extends AdminResult<object>>({ form, className }: { form: AdminForm<Result>; className?: string }) {
+  const failed = form.result && !form.result.ok ? form.result : null
+  if (!failed) return null
+  if (!form.problem) {
+    return (
+      <p className={[styles.summary, className].filter(Boolean).join(' ')} tabIndex={-1} data-form-alert>
+        {failed.message} The problems are shown beside the fields.
+      </p>
+    )
+  }
+  return (
+    <p role="alert" className={[styles.alert, className].filter(Boolean).join(' ')} tabIndex={-1} data-form-alert>
+      <Icon name="alert" size={16} />
+      <span>{form.problem}</span>
+    </p>
+  )
+}

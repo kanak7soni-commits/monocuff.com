@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { refundReasonLabel, REFUND_REASONS } from '@/lib/admin-orders'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { formatWeekdayDate } from '@/lib/dates'
+import { isOrderNumber } from '@/lib/ids'
 import { formatINR, type Paise } from '@/lib/money'
 import {
   maskAccount,
@@ -121,9 +122,13 @@ const referenceField = z
   .optional()
   .transform((value) => value || undefined)
 
-/** How a refund is paid, with the details a UPI ID or bank account needs. Field names match the forms. */
-const routeSchema = z
+/**
+ * The fields every refund form sends: the amount (rupees, as typed), where it goes, the details a
+ * UPI ID or bank account needs, and the transfer's reference. Field names match the forms.
+ */
+export const refundRouteFields = z
   .object({
+    amount: amountField,
     method: z.enum(['original', 'upi', 'bank'], { message: 'Choose where the refund goes.' }),
     upiId: z.string().trim().max(320).optional(),
     accountName: z.string().trim().max(120).optional(),
@@ -159,7 +164,8 @@ const routeSchema = z
     }
   })
 
-function payeeOf(route: z.infer<typeof routeSchema>): RefundPayee | null {
+/** Where a UPI or bank refund is paid, from the form's fields. */
+export function payeeOf(route: z.infer<typeof refundRouteFields>): RefundPayee | null {
   if (route.method === 'upi') return { kind: 'upi', upiId: route.upiId!.trim() }
   if (route.method === 'bank') return { kind: 'bank', accountName: route.accountName!, accountNumber: route.accountNumber!, ifsc: route.ifsc! }
   return null
@@ -365,7 +371,11 @@ export async function recordAndPay(
   actor: Actor,
   number: string,
   input: NewRefund & { reference?: string },
-  options: { lockReturn?: (tx: Tx) => Promise<string | null> } = {},
+  /**
+   * `lockReturn` checks, under the order's lock, what else the refund depends on (a return still
+   * waiting for it): a sentence refuses it, `{ field, message }` puts the problem beside a field.
+   */
+  options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | null> } = {},
   now = new Date(),
 ): Promise<AdminResult<{ refundId?: string }>> {
   let notice: RefundNotice | null = null
@@ -374,14 +384,16 @@ export async function recordAndPay(
     if (!order) return refused('We could not find that order.')
     if (options.lockReturn) {
       const problem = await options.lockReturn(tx)
-      if (problem) return refused(problem)
+      if (typeof problem === 'string') return refused(problem)
+      if (problem) return { ok: false, message: 'Please check the details.', fieldErrors: { [problem.field]: problem.message } }
     }
     const recorded = await recordRefund(tx, actor, order, input)
     if (!recorded.ok) return recorded
     const settled = await settle(tx, actor, recorded.refund, order, input.reference, now)
     if (!settled.ok) {
-      // A provider that did not answer leaves the refund recorded as to pay; anything else changes nothing.
-      if (!settled.fieldErrors && input.method === 'original') return { ...settled, refundId: recorded.refund.id }
+      // A provider that did not answer leaves the refund recorded as to pay (it is listed, and
+      // can be paid from the order); anything else changes nothing.
+      if (!settled.fieldErrors && input.method === 'original') return settled
       throw new KeepNothing(settled)
     }
     notice = settled.notice
@@ -403,17 +415,16 @@ class KeepNothing extends Error {
 
 const issueSchema = z
   .object({
-    number: z.string().min(1),
+    number: z.string().trim().refine(isOrderNumber, 'We could not find that order.'),
     paymentId: z
       .string()
       .uuid()
       .optional()
       .or(z.literal('').transform(() => undefined)),
-    amount: amountField,
     reason: z.enum(REFUND_REASONS.map((r) => r.value) as [string, ...string[]], { message: 'Choose why the refund is given.' }),
     note: z.string().trim().max(500, 'Keep the note to 500 characters.').optional(),
   })
-  .and(routeSchema)
+  .and(refundRouteFields)
 
 /**
  * Issue refund, from an order's page (owners and managers): full or partial, never more than was
