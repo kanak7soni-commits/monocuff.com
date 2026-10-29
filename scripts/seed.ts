@@ -10,12 +10,13 @@ import postgres from 'postgres'
 import { inclusiveBreakdown, splitTax, type GstRule } from '../src/lib/gst'
 import { rupees } from '../src/lib/money'
 import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
+import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
 import { CATEGORIES, FABRICS, PRODUCTS } from '../src/server/data/catalogue'
 
-const url = process.env.DATABASE_URL
-if (!url) throw new Error('DATABASE_URL is not set')
+const url = directDatabaseUrl()
+if (!url) throw new Error(MISSING_DATABASE_URL)
 const client = postgres(url, { max: 1 })
 const db = drizzle(client, { schema: s, casing: 'snake_case' })
 

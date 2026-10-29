@@ -74,6 +74,7 @@ You need **Node.js 20.9 or later** (22 recommended) and **PostgreSQL 16**.
 | `npm run test:integration` | Database tests (uses a `tenter_test` database owned by `tenter`) |
 | `npm run test:e2e` | Browser tests with Playwright on a production build |
 | `npm run db:migrate` / `npm run db:seed` | Create tables / reset the sample data |
+| `npm run db:setup` | Apply migrations and, on an empty database, load the sample data (what a Vercel build runs first) |
 
 ## Reskin for another store
 
@@ -91,4 +92,23 @@ This was tried with the Reskin board's pottery, Fettle: its palette (slip `#E9E6
 
 ## Putting it online
 
-The site needs a Node.js host and a PostgreSQL database, for example Vercel with Neon, Supabase or another managed Postgres. Set the variables from `.env.example` on the host (with `SITE_URL` set to the real address), run `npm run db:migrate` against the production database, and schedule `POST /api/cron/expire-orders` every few minutes with the `CRON_SECRET` bearer token. Before taking real orders, connect a real payment provider and SMS/email sender in place of the test gateway and the outbox. Until then anyone can approve their own payment with the test controls, so the site must not take real orders on `PAYMENT_PROVIDER=test`. The limits on sign-in codes, passwords, order tracking, Notify me, the newsletter and search also count by network address, taken from `X-Real-IP` (else the first `X-Forwarded-For` address): the host in front of the shop must set that header itself, replacing whatever the browser sent.
+### On Vercel
+
+1. **Import the repository** in Vercel (Add New, Project). Keep the detected framework (Next.js) and the default build settings: Vercel runs `npm run vercel-build`, which prepares the database and then builds.
+2. **Add a database.** In the project, open Storage, choose Neon (Postgres) and connect it to the project for every environment. This sets `DATABASE_URL` (and a direct address for migrations). Supabase or another Postgres works too: set `DATABASE_URL`, or `POSTGRES_URL`, yourself.
+3. **Add the settings** under Settings, Environment Variables:
+   - `SESSION_SECRET`: a long random string, for example the output of `openssl rand -base64 48`. Required.
+   - `CRON_SECRET`: another long random string. Vercel sends it with the scheduled job in `vercel.json` that releases unpaid orders and their stock.
+   - `SITE_URL`: only once you use your own domain (for example `https://www.tenter.in`); until then the project's `.vercel.app` address is used.
+   - `SEED_SAMPLE_DATA=false` only if the first deployment should start with an empty catalogue.
+4. **Deploy** (or Redeploy). On the first deployment the build creates the tables and, because the catalogue is empty, loads the sample catalogue and the two sample customers; later deployments only apply new migrations. The build reads the catalogue to prerender pages, so it needs the database: a build without `DATABASE_URL` stops with a message saying so.
+
+On Vercel's Hobby plan a scheduled job can run once a day, so unpaid orders are released by the next checkout from the same shopper or by the daily job; on Pro, change the schedule in `vercel.json` to every five minutes (`*/5 * * * *`).
+
+### Before taking real orders
+
+Connect a real payment provider and an SMS and email sender in place of the test gateway and the outbox. Until then anyone can approve their own payment with the test controls, so the site must not take real orders on `PAYMENT_PROVIDER=test`; the sample customers' mobile numbers and email addresses are stand-ins and must not receive real messages. Replace the stand-in content listed in DESIGN.md §16.
+
+### Other hosts
+
+Any Node.js host with PostgreSQL works: set the variables from `.env.example`, run `npm run db:migrate` (or `npm run db:setup`, which also loads the sample data into an empty database) before `npm run build`, and call `POST /api/cron/expire-orders` every few minutes with the `CRON_SECRET` bearer token. The limits on sign-in codes, passwords, order tracking, Notify me, the newsletter and search also count by network address, taken from `X-Real-IP` (else the first `X-Forwarded-For` address): the host in front of the shop must set that header itself, replacing whatever the browser sent (Vercel does).
