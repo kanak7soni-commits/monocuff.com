@@ -1,0 +1,6 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  max-width: 40rem;
+}

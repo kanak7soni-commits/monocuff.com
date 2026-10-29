@@ -71,7 +71,7 @@ export function StockAdjust({ variantId, stock, title, waiting, variant = 'discl
           }`
 
   const body = (
-    <form ref={form.formRef} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${title}`}>
+    <form onSubmit={form.onSubmit} noValidate className={styles.form} aria-label={`Adjust the stock of ${title}`}>
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="expected" value={stock} />
       <Field id={`${id}-reason`} label="Why" error={form.errors.reason}>

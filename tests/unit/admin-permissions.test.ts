@@ -116,6 +116,8 @@ describe('the navigation', () => {
     expect(permissionForPath('/admin/products')).toBe('products.view')
     expect(permissionForPath('/admin/products/new')).toBe('products.create')
     expect(permissionForPath('/admin/products/new/')).toBe('products.create')
+    expect(permissionForPath('/admin/products/the-ink-coat/details')).toBe('products.edit')
+    expect(permissionForPath('/admin/products/the-ink-coat')).toBe('products.view')
     expect(permissionForPath('/admin/products/the-ink-coat')).toBe('products.view')
     for (const open of ['/admin/sign-in', '/admin/password', '/admin/no-access']) expect(permissionForPath(open)).toBeNull()
   })

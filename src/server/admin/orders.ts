@@ -39,12 +39,12 @@ import {
   orderNotes,
   orders,
   payments,
-  returnLines,
   returns,
   shipments,
   staffActions,
   staff as staffTable,
   users,
+  variants,
   type PaymentEvent,
   type TrackingEvent,
 } from '../db/schema'
@@ -179,7 +179,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
         deliveryMethod: orders.deliveryMethod,
         giftWrap: orders.giftWrap,
         total: orders.total,
-        items: sql<number>`(select coalesce(sum(${orderLines.quantity}), 0) from ${orderLines} where ${orderLines.orderId} = ${orders.id})::int`,
+        items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
         refundOwed: sql<boolean>`${refundOwedCondition()}`,
       })
       .from(orders)
@@ -257,6 +257,8 @@ export interface OrderDetail {
   history: AuditEntry[]
   /** The customer's account, when the order was placed signed in. */
   account: { id: string; name: string | null; email: string | null; mobile: string | null; orders: number } | null
+  /** Each line's SKU, by variant id, while the size is still in the catalogue (for packing). */
+  skus: Record<number, string>
 }
 
 /** Everything the order's page shows, or null for an unknown number. */
@@ -276,7 +278,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
         resolution: returns.resolution,
         refundAmount: returns.refundAmount,
         createdAt: returns.createdAt,
-        items: sql<number>`(select coalesce(sum(${returnLines.quantity}), 0) from ${returnLines} where ${returnLines.returnId} = ${returns.id})::int`,
+        items: sql<number>`(select coalesce(sum(rl.quantity), 0) from return_lines rl where rl.return_id = "returns"."id")::int`,
       })
       .from(returns)
       .where(eq(returns.orderId, order.id))
@@ -296,7 +298,7 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
             name: users.name,
             email: users.email,
             mobile: users.mobile,
-            orders: sql<number>`(select count(*) from ${orders} o where o.user_id = ${users.id} and o.placed_at is not null)::int`,
+            orders: sql<number>`(select count(*) from orders o where o.user_id = "users"."id" and o.placed_at is not null)::int`,
           })
           .from(users)
           .where(eq(users.id, order.userId))
@@ -308,8 +310,11 @@ export async function getOrderDetail(number: string): Promise<OrderDetail | null
     paymentRows.map((p) => ({ id: p.id, amount: p.amount, method: p.method, taken: paymentTook(p), refundDue: paymentRefundDue(p) })),
     refundRows.map((r) => ({ paymentId: r.paymentId, amount: r.amount, status: r.status })),
   )
+  const variantIds = lines.map((l) => l.variantId).filter((id): id is number => id !== null)
+  const skuRows = variantIds.length ? await db.select({ id: variants.id, sku: variants.sku }).from(variants).where(inArray(variants.id, variantIds)) : []
   return {
     order,
+    skus: Object.fromEntries(skuRows.map((r) => [r.id, r.sku])),
     lines,
     payments: paymentRows,
     shipment: shipment ?? null,

@@ -374,7 +374,7 @@ export async function sendBackInStock(
   const channel: Channel = input.contact.includes('@') ? 'email' : 'sms'
   const name = input.size === 'One size' ? `${input.productName}${input.colourName ? ` in ${input.colourName}` : ''}` : variantName(input.productName, input.size, input.colourName)
   const separator = input.size === 'One size' ? '' : ','
-  const body = `${name}${separator} is back in stock at ${store.name}, as you asked us to tell you. You can order it at ${absoluteUrl(`/products/${input.slug}`)}. This is the only message we will send about it.`
+  const body = `${name}${separator} is back in stock at ${store.name}. You can order it at ${absoluteUrl(`/products/${input.slug}`)}. As promised, this is the only message we will send about it.`
   await tx.insert(outbox).values({
     channel,
     recipient: input.contact,

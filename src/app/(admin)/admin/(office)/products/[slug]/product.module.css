@@ -68,6 +68,7 @@
 .pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-items: start;
   gap: var(--s-4);
 }
 
@@ -221,10 +222,22 @@
 
 .stockCell {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--s-2);
+}
+
+.skuText {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+}
+
+.skuChange {
+  font-size: var(--fs-small);
 }
 
 .skuForm {
@@ -232,6 +245,11 @@
   grid-template-columns: minmax(0, 11rem) auto;
   align-items: start;
   gap: 0 var(--s-2);
+}
+
+.skuButtons {
+  display: inline-flex;
+  gap: var(--s-3);
 }
 
 .skuForm > :first-child {

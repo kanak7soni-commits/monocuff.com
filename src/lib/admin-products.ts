@@ -110,6 +110,9 @@ export function slugify(name: string): string {
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
+/** Addresses a product cannot take: /admin/products/new is the page that adds one. */
+export const RESERVED_SLUGS: readonly string[] = ['new']
+
 /** Paragraphs typed in one box, separated by an empty line. */
 export function paragraphs(text: string): string[] {
   return text
@@ -422,7 +425,8 @@ export const newProductSchema = z.object({
     .toLowerCase()
     .min(2, 'Enter the web address, for example the-ink-coat.')
     .max(80, 'Keep the web address to 80 characters.')
-    .regex(SLUG_PATTERN, 'Use lower-case letters, figures and single hyphens, for example the-ink-coat.'),
+    .regex(SLUG_PATTERN, 'Use lower-case letters, figures and single hyphens, for example the-ink-coat.')
+    .refine((slug) => !RESERVED_SLUGS.includes(slug), 'This address is used by the office. Choose another, for example the product’s name.'),
   colourName: colourSchema.shape.name,
   colourHex: colourSchema.shape.hex,
   sizes: z

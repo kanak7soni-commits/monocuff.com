@@ -1,0 +1,176 @@
+'use client'
+
+import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
+import type { AdminResult } from '@/lib/admin-result'
+import { Button } from '@/ui/Button'
+import { Drawer } from '@/ui/Drawer'
+import { useWhenHidden } from '@/ui/admin/ResetWhenHidden'
+import { Icon } from '@/ui/Icon'
+import { toast } from '@/ui/Toast'
+import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
+import styles from './FormDialog.module.css'
+
+export interface FormDialogFieldsProps {
+  /** Each field's problem from the last answer, by the field's `name`. */
+  errors: Record<string, string>
+  /** True while the action runs: fields should be disabled. */
+  pending: boolean
+}
+
+export interface FormDialogProps {
+  /** The dialog's heading: "Refund return RT-0120". */
+  title: string
+  /** The confirming button names what it does: "Refund ₹14,500". */
+  confirmLabel: string
+  /** Shown and announced while the action runs: "Refunding". */
+  pendingLabel?: string
+  cancelLabel?: string
+  /** The button that opens the dialog. */
+  trigger: { label: string; variant?: 'primary' | 'secondary' | 'text'; fullWidth?: boolean }
+  /** Sent with the form, unseen ({ number: 'RT-0120' }). */
+  hidden?: Record<string, string>
+  action: ConfirmAction
+  /** What will happen, above the fields. */
+  intro?: ReactNode
+  /** The fields, given their errors; the first control should carry `data-autofocus`. */
+  children: (props: FormDialogFieldsProps) => ReactNode
+  /** The names of the fields, in order, so focus can go to the first one with a problem. */
+  fieldNames: readonly string[]
+}
+
+/**
+ * ConfirmDialog for forms whose fields depend on each other (a refund's destination, a return's
+ * items): the same Drawer, focus handling, refusal beside each field and toast on success, with the
+ * fields drawn by the caller. Used for anything that cannot be undone.
+ */
+export function FormDialog({
+  title,
+  confirmLabel,
+  pendingLabel = 'Please wait',
+  cancelLabel = 'Go back',
+  trigger,
+  hidden = {},
+  action,
+  intro,
+  children,
+  fieldNames,
+}: FormDialogProps) {
+  const [open, setOpen] = useState(false)
+  const [generation, setGeneration] = useState(0)
+  useWhenHidden(() => setOpen(false))
+
+  return (
+    <>
+      <Button
+        variant={trigger.variant ?? 'secondary'}
+        fullWidth={trigger.fullWidth}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setGeneration((n) => n + 1)
+          setOpen(true)
+        }}
+      >
+        {trigger.label}
+      </Button>
+      <Drawer open={open} onClose={() => setOpen(false)} title={title} side="bottom" width={520}>
+        {generation > 0 ? (
+          <DialogForm
+            key={generation}
+            confirmLabel={confirmLabel}
+            pendingLabel={pendingLabel}
+            cancelLabel={cancelLabel}
+            hidden={hidden}
+            action={action}
+            intro={intro}
+            fieldNames={fieldNames}
+            onCancel={() => setOpen(false)}
+            onSuccess={(result) => {
+              setOpen(false)
+              if (result.message) toast({ message: result.message })
+            }}
+          >
+            {children}
+          </DialogForm>
+        ) : null}
+      </Drawer>
+    </>
+  )
+}
+
+interface DialogFormProps {
+  confirmLabel: string
+  pendingLabel: string
+  cancelLabel: string
+  hidden: Record<string, string>
+  action: ConfirmAction
+  intro?: ReactNode
+  fieldNames: readonly string[]
+  onCancel: () => void
+  onSuccess: (result: Extract<AdminResult, { ok: true }>) => void
+  children: (props: FormDialogFieldsProps) => ReactNode
+}
+
+function DialogForm({ confirmLabel, pendingLabel, cancelLabel, hidden, action, intro, fieldNames, onCancel, onSuccess, children }: DialogFormProps) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const messageRef = useRef<HTMLParagraphElement>(null)
+  const [result, setResult] = useState<AdminResult | null>(null)
+  const [pending, startTransition] = useTransition()
+  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
+
+  useEffect(() => {
+    if (!result || result.ok) return
+    const first = fieldNames.find((name) => errors[name])
+    const target = first ? formRef.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first)}"]`) : messageRef.current
+    target?.focus()
+    // Only when a new answer arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result])
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const data = new FormData(event.currentTarget)
+    startTransition(async () => {
+      let next: AdminResult
+      try {
+        next = await action(result, data)
+      } catch {
+        next = { ok: false, message: 'That did not go through. Please check your connection and try again.' }
+      }
+      startTransition(() => {
+        setResult(next)
+        if (next.ok) onSuccess(next)
+      })
+    })
+  }
+
+  const known = new Set(fieldNames)
+  const announcedByFields = Object.keys(errors).some((name) => known.has(name))
+  const otherErrors = Object.entries(errors)
+    .filter(([name]) => !known.has(name))
+    .map(([, message]) => message)
+
+  return (
+    <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={pending || undefined}>
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      {intro ? <div className={styles.intro}>{intro}</div> : null}
+      <div className={styles.fields}>{children({ errors, pending })}</div>
+      {result && !result.ok ? (
+        <p ref={messageRef} tabIndex={-1} role={announcedByFields ? undefined : 'alert'} className={styles.alert}>
+          <Icon name="alert" size={16} />
+          <span>{[result.message, ...otherErrors.filter((m) => m !== result.message)].join(' ')}</span>
+        </p>
+      ) : null}
+      <div className={styles.buttons}>
+        <Button type="submit" fullWidth loading={pending} loadingLabel={pendingLabel}>
+          {confirmLabel}
+        </Button>
+        <Button variant="text" onClick={onCancel} className={styles.cancel}>
+          {cancelLabel}
+        </Button>
+      </div>
+    </form>
+  )
+}

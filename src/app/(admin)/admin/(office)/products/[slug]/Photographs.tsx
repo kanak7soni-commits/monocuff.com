@@ -183,7 +183,7 @@ function ImageForm({ slug, image, colours, onDone }: { slug: string; image: Phot
     },
   })
   return (
-    <form ref={form.formRef} onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Photograph details">
+    <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Photograph details">
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="imageId" value={image.id} />
       <RoleAndColour id={id} role={image.role} colourId={image.colourId} colours={colours} errors={form.errors} disabled={form.pending} />
@@ -266,11 +266,10 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
   const fileError = form.errors.file ?? fileProblem ?? undefined
   return (
     <form
-      ref={form.formRef}
       onSubmit={(event) => {
         if (fileProblem) {
           event.preventDefault()
-          form.formRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.focus()
+          event.currentTarget.querySelector<HTMLInputElement>('input[type="file"]')?.focus()
           return
         }
         form.onSubmit(event)

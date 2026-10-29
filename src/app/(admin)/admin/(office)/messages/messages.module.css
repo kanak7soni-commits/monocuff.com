@@ -1,0 +1,37 @@
+.filters {
+  margin-top: var(--s-4);
+}
+
+.details {
+  max-width: 64ch;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--target-min);
+  justify-content: center;
+  cursor: pointer;
+}
+
+.title {
+  font-weight: 500;
+}
+
+.subject {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.body {
+  padding-block: var(--s-2) var(--s-3);
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.recipient {
+  overflow-wrap: anywhere;
+}

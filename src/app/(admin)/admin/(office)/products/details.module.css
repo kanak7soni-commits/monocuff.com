@@ -1,0 +1,184 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  max-width: 60rem;
+}
+
+.section {
+  padding: var(--s-5) 0 var(--s-6);
+  border-top: 1px solid var(--hairline);
+}
+
+.sectionTitle {
+  margin: 0 0 var(--s-2);
+  font-family: var(--font-house-stack);
+  font-size: 23px;
+  font-weight: 400;
+  line-height: var(--lh-heading);
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  margin-top: var(--s-4);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-5) var(--s-5);
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.short {
+  max-width: 10rem;
+}
+
+.fixed p {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+.fixed .fixedLabel {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.fixed .hint {
+  margin-top: 6px;
+}
+
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.careList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-2) var(--s-5);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .careList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.careRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding-bottom: var(--s-2);
+}
+
+.colourInput {
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.colourInput:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Garment measurements: a small table that scrolls on its own on a phone. */
+.measureWrap {
+  max-width: 100%;
+  margin: var(--s-3) 0;
+  overflow-x: auto;
+}
+
+.measureTable {
+  border-collapse: collapse;
+  font-size: var(--fs-ui);
+}
+
+.measureTable th {
+  padding: 0 var(--s-2) var(--s-2) 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.measureTable td {
+  padding: 0 var(--s-2) var(--s-2) 0;
+  vertical-align: top;
+}
+
+.cellInput {
+  width: 4.5rem;
+  height: var(--target-min);
+  padding: 0 var(--s-2);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.measureTable td:first-child .cellInput {
+  width: 14rem;
+}
+
+.pointInput {
+  width: 3rem;
+  text-align: center;
+}
+
+.cellInput:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.cellInput[aria-invalid='true'] {
+  border-color: var(--negative);
+}
+
+.cellError {
+  display: block;
+  max-width: 14rem;
+  margin-top: var(--s-1);
+  font-size: var(--fs-small);
+  color: var(--negative);
+}
+
+.submit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}

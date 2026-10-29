@@ -126,13 +126,16 @@ export function sectionForPath(pathname: string): AdminSectionKey | null {
 /**
  * The permission needed to open an office page, for the proxy's redirect before anything renders:
  * the section's view permission ("/admin/staff/…" needs staff.manage), with the pages that only
- * make something new needing the right to make it ("/admin/products/new" needs products.create).
+ * make something new needing the right to make it ("/admin/products/new" needs products.create), and
+ * a product's details page the right to edit them ("/admin/products/the-ink-coat/details", products.edit).
  * Null for pages every signed-in staff member may open (sign-in, password, no access). Pages and
  * actions check again for themselves.
  */
 export function permissionForPath(pathname: string): Permission | null {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/admin/products/new') return 'products.create'
+  // A product's words are edited on their own page (/admin/products/the-ink-coat/details).
+  if (/^\/admin\/products\/[^/]+\/details$/.test(path)) return 'products.edit'
   const section = ADMIN_SECTIONS.find((s) => isInSection(s.href, path))
   return section?.permission ?? null
 }

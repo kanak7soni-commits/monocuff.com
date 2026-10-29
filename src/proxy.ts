@@ -81,10 +81,10 @@ async function collectionSlugs(): Promise<Record<'women' | 'men', Set<string>> |
  * Products (/products/the-ink-coat) are prerendered too, and an unknown one would likewise be
  * served the shared shell with a 200 first, so it is answered here from the products on sale,
  * kept for a minute in the same way. A product published in the office within that minute is not
- * in the list yet, so an address missing from it is looked up again (at most every few seconds,
+ * in the list yet, so an address missing from it is looked up again (at most once a second,
  * so a run of unknown addresses cannot keep the database busy): a new product opens at once.
  */
-const PRODUCT_RECHECK_MS = 3_000
+const PRODUCT_RECHECK_MS = 1_000
 let products: { at: number; slugs: Set<string> } | null = null
 let loadingProducts: Promise<Set<string> | null> | null = null
 

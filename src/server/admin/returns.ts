@@ -10,6 +10,7 @@ import {
   likePattern,
   lineTitle,
   orderNumberFromSearch,
+  refundBackTo,
   returnNumberFromSearch,
   type ReturnCancelReason,
 } from '@/lib/admin-orders'
@@ -128,7 +129,7 @@ export async function listReturns(filter: ReturnFilter = {}): Promise<{ rows: Re
         refundAmount: returns.refundAmount,
         pickupDate: returns.pickupDate,
         createdAt: returns.createdAt,
-        items: sql<number>`(select coalesce(sum(${returnLines.quantity}), 0) from ${returnLines} where ${returnLines.returnId} = ${returns.id})::int`,
+        items: sql<number>`(select coalesce(sum(rl.quantity), 0) from return_lines rl where rl.return_id = "returns"."id")::int`,
       })
       .from(returns)
       .innerJoin(orders, eq(orders.id, returns.orderId))
@@ -202,7 +203,7 @@ export interface ReturnDetail {
     userId: string | null
     customer: string
     paymentMethod: (typeof orders.$inferSelect)['paymentMethod']
-    /** "your card ending 4417": where a refund goes back to, for the customer's words. */
+    /** "the card ending 4417": where a refund back the way the customer paid goes, for staff. */
     refundsTo: string
     /** The last day to return from this order, or null before delivery. */
     returnUntil: Date | null
@@ -257,7 +258,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       userId: order.userId,
       customer: order.shippingAddress.fullName,
       paymentMethod: order.paymentMethod,
-      refundsTo: refundDestination({ method: 'original', paidBy: captured?.method ?? order.paymentMethod, cardLast4: captured?.cardLast4, upiId: captured?.upiId }),
+      refundsTo: refundBackTo(captured ?? (order.paymentMethod ? { method: order.paymentMethod } : null)),
       returnUntil: delivered ? addDays(delivered, store.policies.returnDays) : null,
     },
     lines: lineRows.map(({ line, ordered }) => {
@@ -383,7 +384,8 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
     const exchanges = lines.filter(({ line }) => line.exchangeSize).sort((a, b) => (sizes.get(a.line.id)?.variantId ?? 0) - (sizes.get(b.line.id)?.variantId ?? 0))
     for (const { line, ordered } of exchanges) {
       const size = sizes.get(line.id)
-      const title = inSentence(lineTitle({ name: ordered.name, colourName: ordered.colourName, size: line.exchangeSize! }))
+      const named = lineTitle({ name: ordered.name, colourName: ordered.colourName, size: line.exchangeSize! })
+      const title = inSentence(named)
       if (!size) throw new Refusal(refused(`We no longer sell ${title}, so the exchange cannot be handed over. Call the customer to offer a refund instead.`))
       const moved = await moveStock(tx, {
         variantId: size.variantId,
@@ -397,7 +399,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
       if (!moved.ok) {
         throw new Refusal(
           refused(
-            `${moved.stock === 0 ? `${title} is sold out` : `Only ${moved.stock} of ${title} ${moved.stock === 1 ? 'is' : 'are'} in stock`}, so the exchange cannot be handed over. Adjust the stock if pieces have arrived, or call the customer to offer a refund.`,
+            `${moved.stock === 0 ? `${named} is sold out` : `Only ${moved.stock} of ${title} ${moved.stock === 1 ? 'is' : 'are'} in stock`}, so the exchange cannot be handed over. Adjust the stock if pieces have arrived, or call the customer to offer a refund.`,
           ),
         )
       }

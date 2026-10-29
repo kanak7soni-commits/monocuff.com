@@ -45,7 +45,7 @@ export function PriceForm({ slug, name, price, salePrice }: { slug: string; name
           ? 'The sale price must be lower than the price.'
           : `Customers pay ${formatINR(full)}.`
   return (
-    <form ref={form.formRef} onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
+    <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
       <input type="hidden" name="product" value={slug} />
       <div className={styles.pair}>
         <Field id={`${id}-price`} label="Price" hint="In rupees, including GST." error={form.errors.price}>
@@ -200,7 +200,7 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
     },
   })
   return (
-    <form ref={form.formRef} onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Rename ${colour.name}` : 'Add a colour'}>
+    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={colour ? `Rename ${colour.name}` : 'Add a colour'}>
       <input type="hidden" name="product" value={slug} />
       {colour ? <input type="hidden" name="colourId" value={colour.id} /> : null}
       <Field id={`${id}-name`} label={colour ? 'Name' : 'New colour'} hint={colour ? undefined : 'Every size is added in it, at no stock.'} error={form.errors.name}>
@@ -284,7 +284,7 @@ export function SizeForm({ slug, from, onDone }: { slug: string; from?: string; 
     },
   })
   return (
-    <form ref={form.formRef} onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={from ? `Rename size ${from}` : 'Add a size'}>
+    <form onSubmit={form.onSubmit} noValidate className={styles.inlineForm} aria-label={from ? `Rename size ${from}` : 'Add a size'}>
       <input type="hidden" name="product" value={slug} />
       {from ? <input type="hidden" name="from" value={from} /> : null}
       <Field
@@ -312,20 +312,54 @@ export function SizeForm({ slug, from, onDone }: { slug: string; from?: string; 
 
 /* ───────────────────────── SKUs ───────────────────────── */
 
-/** One size's SKU, changed in place in the sizes table. */
+/** One size's SKU in the sizes table, with Change to edit it in place (SKUs rarely change). */
 export function SkuForm({ slug, variantId, sku, title }: { slug: string; variantId: number; sku: string; title: string }) {
   const id = useId()
-  const form = useAdminForm(updateSkuAction)
+  const [editing, setEditing] = useState(false)
+  const form = useAdminForm(updateSkuAction, {
+    onSuccess: (result) => {
+      if (result.message) toast({ message: result.message })
+      setEditing(false)
+    },
+  })
+  if (!editing) {
+    return (
+      <span className={styles.skuText}>
+        <span>{sku}</span>
+        <Button variant="text" onClick={() => setEditing(true)} className={styles.skuChange}>
+          Change<span className="visually-hidden"> the SKU of {title}</span>
+        </Button>
+      </span>
+    )
+  }
   return (
-    <form ref={form.formRef} onSubmit={form.onSubmit} noValidate className={styles.skuForm}>
+    <form onSubmit={form.onSubmit} noValidate className={styles.skuForm} aria-label={`SKU of ${title}`}>
       <input type="hidden" name="product" value={slug} />
       <input type="hidden" name="variantId" value={variantId} />
       <Field id={`${id}-sku`} label={<span className="visually-hidden">SKU of {title}</span>} error={form.errors.sku}>
-        {(field) => <TextInput {...field} name="sku" defaultValue={sku} maxLength={40} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={form.pending} className={styles.skuInput} />}
+        {(field) => (
+          <TextInput
+            {...field}
+            name="sku"
+            defaultValue={sku}
+            maxLength={40}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            disabled={form.pending}
+            className={styles.skuInput}
+            autoFocus
+          />
+        )}
       </Field>
-      <Button type="submit" variant="text" loading={form.pending} loadingLabel="Saving the SKU" className={styles.skuSave}>
-        Save<span className="visually-hidden"> the SKU of {title}</span>
-      </Button>
+      <span className={styles.skuButtons}>
+        <Button type="submit" variant="text" loading={form.pending} loadingLabel="Saving the SKU" className={styles.skuSave}>
+          Save<span className="visually-hidden"> the SKU of {title}</span>
+        </Button>
+        <Button variant="text" onClick={() => setEditing(false)} className={styles.skuSave}>
+          Cancel
+        </Button>
+      </span>
       <FormAlert form={form} className={styles.skuAlert} />
     </form>
   )

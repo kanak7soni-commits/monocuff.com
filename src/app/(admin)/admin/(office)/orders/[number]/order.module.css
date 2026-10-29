@@ -1,0 +1,243 @@
+/* One order: the main column (items, delivery, money, history) and, from 1080 px, the customer and notes beside it. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--s-7);
+}
+
+.main,
+.side {
+  min-width: 0;
+}
+
+@media (min-width: 1280px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  }
+}
+
+.muted {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* Items */
+.item {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+.thumb {
+  flex: none;
+  width: 48px;
+  height: 72px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemName {
+  font-weight: 500;
+}
+
+.totals {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 26rem;
+  margin: var(--s-4) 0 0 auto;
+  font-size: var(--fs-ui);
+}
+
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.totals dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.grand {
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--hairline);
+  font-weight: 600;
+}
+
+.gst {
+  color: var(--ink-muted);
+}
+
+/* Delivery */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+
+@media (min-width: 768px) {
+  .split {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.address,
+.addressLines {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.address strong {
+  margin-bottom: var(--s-1);
+  font-weight: 600;
+}
+
+.tracking {
+  margin-top: var(--s-5);
+}
+
+/* Payment and refunds */
+.owed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+
+.noticeAction {
+  display: block;
+  margin-top: var(--s-3);
+}
+
+.subheading {
+  margin: var(--s-6) 0 var(--s-3);
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.attempts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attempt {
+  padding-block: var(--s-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.attempt:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.attemptHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  font-size: var(--fs-ui);
+}
+
+.dueNote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  font-size: var(--fs-ui);
+}
+
+.events {
+  margin-top: var(--s-3);
+}
+
+/* Notes */
+.notes {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--s-5);
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  padding-block: var(--s-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.note:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.noteBody {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Messages */
+.messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  border-top: 1px solid var(--hairline);
+}
+
+.message:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.messageSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-height: var(--target-min);
+  padding-block: var(--s-2);
+  cursor: pointer;
+  font-size: var(--fs-ui);
+}
+
+.messageTitle {
+  font-weight: 500;
+}
+
+.messageSubject {
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.messageBody {
+  max-width: 72ch;
+  padding-bottom: var(--s-3);
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

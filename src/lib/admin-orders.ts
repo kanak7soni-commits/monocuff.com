@@ -11,6 +11,8 @@
  */
 
 import { store } from '@/theme/store'
+import { formatWeekdayDate } from './dates'
+import { formatINR } from './money'
 import type { OrderStatus } from './order-status'
 
 /** The couriers staff choose from when an order leaves: the store's own first (the default), then the others it can use. */
@@ -197,4 +199,100 @@ export function likePattern(term: string): string {
 /** "The Ink Coat in Ink, size M": an order line or return line for staff. */
 export function lineTitle(line: { name: string; colourName: string; size: string }): string {
   return `${line.name} in ${line.colourName}, size ${line.size}`
+}
+
+/* ───────────────────────── The audit trail in words ───────────────────────── */
+
+const money = (paise: unknown) => (typeof paise === 'number' ? formatINR(paise) : null)
+const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+
+/** Where an audited refund went, from the masked payee the log keeps. */
+function auditedRoute(method: unknown, payee: unknown): string {
+  const p = (payee ?? {}) as { upiId?: string; account?: string; ifsc?: string }
+  if (method === 'upi') return p.upiId ? `to UPI ID ${p.upiId}` : 'to a UPI ID'
+  if (method === 'bank') return p.account ? `to bank account ${p.account}${p.ifsc ? `, ${p.ifsc}` : ''}` : 'to a bank account'
+  return 'to the original payment'
+}
+
+/**
+ * A line of detail for an audit entry about an order or a return, in words: "Blue Dart, AWB
+ * 77312045881. Arrives Saturday 31 October.", "₹12,800 to UPI ID meera@okaxis. A gesture of
+ * goodwill." Null when there is nothing to add to the entry's label.
+ */
+export function auditDetail(action: string, detail: Record<string, unknown>): string | null {
+  const parts: (string | null)[] = []
+  switch (action) {
+    case 'order.shipped':
+      parts.push(`${text(detail.carrier) ?? 'Courier'}, AWB ${text(detail.awb) ?? ''}.`)
+      if (text(detail.arrives)) parts.push(`Arrives ${formatWeekdayDate(new Date(`${detail.arrives}T12:00:00+05:30`))}.`)
+      break
+    case 'order.tracking_added':
+    case 'order.out_for_delivery':
+      parts.push(`${text(detail.label) ?? 'Update'}${text(detail.location) ? `, ${detail.location}` : ''}.`)
+      if (text(detail.arrives)) parts.push(`New delivery date ${formatWeekdayDate(new Date(`${detail.arrives}T12:00:00+05:30`))}.`)
+      break
+    case 'order.delivered':
+      if (money(detail.cashCollected)) parts.push(`${money(detail.cashCollected)} collected in cash.`)
+      break
+    case 'order.cancelled':
+      parts.push(`${cancelReasonLabel(String(detail.reason ?? 'other'))}.`)
+      if (typeof detail.restocked === 'number') parts.push(`${detail.restocked} ${detail.restocked === 1 ? 'item' : 'items'} back in stock.`)
+      if (money(detail.refund)) parts.push(`${money(detail.refund)} to refund.`)
+      parts.push(text(detail.note))
+      break
+    case 'refund.issued':
+      parts.push(`${money(detail.amount) ?? ''} ${auditedRoute(detail.method, detail.payee)}. ${refundReasonLabel(String(detail.reason ?? 'other'))}.`)
+      parts.push(text(detail.note))
+      break
+    case 'refund.processed':
+      parts.push(`${money(detail.amount) ?? ''} paid back${text(detail.reference) ? `, reference ${detail.reference}` : ''}.`)
+      break
+    case 'return.picked_up': {
+      const sizes = Array.isArray(detail.handedOver) ? (detail.handedOver as string[]) : []
+      if (sizes.length) parts.push(sizes.length === 1 ? `Size ${sizes[0]} handed over.` : `Sizes ${sizes.join(', ')} handed over.`)
+      break
+    }
+    case 'return.received': {
+      const lines = Array.isArray(detail.lines) ? (detail.lines as { name?: string; restocked?: boolean; note?: string | null }[]) : []
+      for (const line of lines) parts.push(`${line.name ?? 'Item'}: ${line.restocked ? 'back in stock' : 'not restocked'}${line.note ? `, ${line.note}` : ''}.`)
+      break
+    }
+    case 'return.refunded':
+      parts.push(money(detail.amount) ? `${money(detail.amount)} refunded.` : null)
+      break
+    case 'return.cancelled':
+      parts.push(`${RETURN_CANCEL_REASONS.find((r) => r.value === detail.reason)?.label ?? 'Another reason'}.`)
+      parts.push(text(detail.note))
+      break
+    default:
+      return null
+  }
+  const line = parts.filter(Boolean).join(' ').trim()
+  return line || null
+}
+
+/**
+ * Where a refund back the way the customer paid goes, for staff: "the card ending 1111", "the UPI
+ * account ananyarao@okicici", "the bank account it was paid from".
+ */
+export function refundBackTo(payment: { method: string; cardLast4?: string | null; upiId?: string | null } | null | undefined): string {
+  switch (payment?.method) {
+    case 'card':
+      return payment.cardLast4 ? `the card ending ${payment.cardLast4}` : 'the card it was paid with'
+    case 'emi':
+      return payment.cardLast4 ? `the credit card ending ${payment.cardLast4}` : 'the credit card it was paid with'
+    case 'upi':
+      return payment.upiId ? `the UPI account ${payment.upiId}` : 'the UPI account it was paid from'
+    case 'netbanking':
+      return 'the bank account it was paid from'
+    case 'cod':
+      return 'a UPI ID or bank account in the customer’s name'
+    default:
+      return 'the original payment'
+  }
+}
+
+/** The same at the start of a line: "The card ending 1111". */
+export function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }

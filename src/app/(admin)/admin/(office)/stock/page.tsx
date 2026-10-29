@@ -112,7 +112,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
               </span>
             ),
           },
-          { key: 'size', header: 'Size', cell: (r) => <span className={/^[\d.]+$/.test(r.size) ? 'num' : undefined}>{r.size}</span> },
+          { key: 'size', header: 'Size', phone: 'title', cell: (r) => r.size },
           { key: 'sku', header: 'SKU', phone: 'hide', cell: (r) => r.sku },
           {
             key: 'stock',

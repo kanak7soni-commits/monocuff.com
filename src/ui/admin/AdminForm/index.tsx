@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition, type FormEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
@@ -17,7 +17,7 @@ export interface UseAdminFormOptions<Result extends AdminResult<object>> {
 }
 
 export interface AdminForm<Result extends AdminResult<object>> {
-  formRef: RefObject<HTMLFormElement | null>
+  /** The form's onSubmit. */
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   pending: boolean
   result: Result | null
@@ -34,14 +34,15 @@ export interface AdminForm<Result extends AdminResult<object>> {
  * the form cannot be sent twice while it is working, and a success is confirmed in a toast.
  *
  *   const form = useAdminForm(updatePriceAction)
- *   <form ref={form.formRef} onSubmit={form.onSubmit} noValidate>
+ *   <form onSubmit={form.onSubmit} noValidate>
  *     <Field id="price" label="Price" error={form.errors.price}>…</Field>
  *     <FormAlert form={form} />
  *     <Button type="submit" loading={form.pending} loadingLabel="Saving the price">Save price</Button>
  *   </form>
  */
 export function useAdminForm<Result extends AdminResult<object>>(action: AdminFormAction<Result>, options: UseAdminFormOptions<Result> = {}): AdminForm<Result> {
-  const formRef = useRef<HTMLFormElement>(null)
+  // The form last sent (from its submit event), to move focus in and to empty after a success.
+  const formRef = useRef<HTMLFormElement | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   // Whether a field of this form shows one of the refusal's problems (then the message is not repeated).
   const [shownByField, setShownByField] = useState(false)
@@ -64,6 +65,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
+    formRef.current = event.currentTarget
     const data = new FormData(event.currentTarget)
     startTransition(async () => {
       let next: Result
@@ -93,7 +95,7 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
 
   const problem = result && !result.ok ? (shownByField ? null : [result.message, ...Object.values(errors).filter((m) => m !== result.message)].join(' ')) : null
 
-  return { formRef, onSubmit, pending, result, errors, problem }
+  return { onSubmit, pending, result, errors, problem }
 }
 
 /**
