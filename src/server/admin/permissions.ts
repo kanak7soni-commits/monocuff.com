@@ -29,6 +29,7 @@ const OWNERS: readonly StaffRole[] = ['owner']
  *   Mark exchanged.
  * - `returns.cancel`: cancel a return (owners and managers: it ends a customer's request).
  * - `products.edit`: a product's words, images, colours and sizes (not its price or status).
+ *   Owners and managers: the product page is what customers buy from and carries legal details.
  * - `products.price`: price and sale price.
  * - `products.publish`: draft, active or archived.
  * - `products.create`: add a product.
@@ -49,7 +50,7 @@ export const PERMISSIONS = {
   'stock.view': EVERYONE,
   'stock.adjust': EVERYONE,
   'products.view': EVERYONE,
-  'products.edit': EVERYONE,
+  'products.edit': MANAGERS,
   'products.price': MANAGERS,
   'products.publish': MANAGERS,
   'products.create': MANAGERS,
@@ -91,7 +92,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   owner: 'Everything, including staff accounts.',
   manager: 'Everything except staff accounts: cancels orders, issues refunds, sets prices and publishes products.',
-  assistant: 'Packs and sends orders, receives returns and adjusts stock. Cannot cancel orders, refund, change prices or publish products.',
+  assistant: 'Packs and sends orders, receives returns and adjusts stock. Cannot cancel orders, refund, or change products and prices.',
 }
 
 /** The office's sections, in navigation order, with the permission that opens each. */
@@ -120,4 +121,18 @@ export function sectionsFor(role: StaffRole): AdminSection[] {
  */
 export function sectionForPath(pathname: string): AdminSectionKey | null {
   return ADMIN_SECTIONS.find((s) => isInSection(s.href, pathname))?.key ?? null
+}
+
+/**
+ * The permission needed to open an office page, for the proxy's redirect before anything renders:
+ * the section's view permission ("/admin/staff/…" needs staff.manage), with the pages that only
+ * make something new needing the right to make it ("/admin/products/new" needs products.create).
+ * Null for pages every signed-in staff member may open (sign-in, password, no access). Pages and
+ * actions check again for themselves.
+ */
+export function permissionForPath(pathname: string): Permission | null {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  if (path === '/admin/products/new') return 'products.create'
+  const section = ADMIN_SECTIONS.find((s) => isInSection(s.href, path))
+  return section?.permission ?? null
 }

@@ -47,4 +47,8 @@ export const testGateway: PaymentProvider = {
     if (choice.method === 'cod') return { providerRef, next: { kind: 'complete' } }
     return { providerRef, next: { kind: 'redirect', url: hostedPageUrl(input.paymentId) } }
   },
+  /** No money moves. The reference follows from the refund's id, so asking twice gives the same refund. */
+  async refund(input) {
+    return { providerRef: `rfnd_test_${input.refundId.replace(/-/g, '').slice(0, 16)}` }
+  },
 }

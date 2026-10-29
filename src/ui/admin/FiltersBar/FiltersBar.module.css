@@ -1,0 +1,149 @@
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.label {
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+
+.hint {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.control {
+  width: 100%;
+  height: var(--target-min);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.searchWrap,
+.selectWrap {
+  position: relative;
+  display: block;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: var(--s-3);
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.search {
+  padding-left: 36px;
+}
+
+.select {
+  padding-right: 36px;
+  appearance: none;
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--s-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+}
+
+.apply {
+  min-height: var(--target-min);
+  padding: 0 var(--s-5);
+  border: 1px solid var(--line);
+  background: transparent;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.apply:hover {
+  border-color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+}
+
+@media (min-width: 768px) {
+  .fields {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+
+  .wide {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1080px) {
+  .bar {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--s-4);
+  }
+
+  .fields {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(16rem, 2fr) repeat(auto-fit, minmax(9.5rem, 1fr));
+  }
+
+  .wide {
+    grid-column: auto;
+  }
+
+  /* The hints sit under their fields; the buttons line up with the controls, not the hints. */
+  .actions {
+    flex: none;
+    flex-wrap: nowrap;
+    padding-bottom: 0;
+  }
+
+  .bar:has(.hint) .actions {
+    margin-bottom: calc(var(--fs-small) * 1.6 + 4px);
+  }
+}

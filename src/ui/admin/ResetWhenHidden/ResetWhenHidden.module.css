@@ -1,0 +1,4 @@
+/* A wrapper only: it takes no box, so the forms inside lay out as if it were not there. */
+.contents {
+  display: contents;
+}

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { ADMIN_SIGN_IN, adminSignInHref } from '@/lib/admin-paths'
+import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
+import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
 import { signInHref } from '@/lib/sign-in'
 import { store } from '@/theme/store'
 
@@ -177,12 +178,17 @@ export async function proxy(request: NextRequest) {
 }
 
 /*
- * The staff office. Its pages stream a shell before they read the staff session, so a signed-out
- * visit to any office page is sent to the office's sign-in here, with a real redirect that returns
- * to the page afterwards. A signed-in request moves the session's twelve-hour expiry on, and the
- * cookie's with it. Every office response, redirects included, is kept out of search engines.
- * The pages and Server Actions still check the session and the role for themselves
- * (src/server/admin/session.ts); this decides only where a page load goes.
+ * The staff office. Its pages stream a shell before they read the staff session, so where a page
+ * load goes is decided here, with real redirects before anything renders:
+ *
+ * - signed out, any office page goes to the office's sign-in, which returns to it afterwards;
+ * - signed in, the sign-in page goes on to the page asked for (`next`), a temporary password to
+ *   the page that asks for a new one, and a section or page the staff member's role does not
+ *   include (Staff, for a manager; adding a product, for an assistant) to the page that says so.
+ *
+ * A signed-in request moves the session's twelve-hour expiry on, and the cookie's with it. Every
+ * office response, redirects included, is kept out of search engines. The pages and Server
+ * Actions still check the session and the role for themselves (src/server/admin/session.ts).
  */
 async function adminResponse(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl
@@ -195,11 +201,29 @@ async function adminResponse(request: NextRequest): Promise<NextResponse> {
     : { found: null, options: null }
 
   const pageLoad = request.method === 'GET' || request.method === 'HEAD'
-  const signInPage = pathname === ADMIN_SIGN_IN || pathname.startsWith(`${ADMIN_SIGN_IN}/`)
-  const response =
-    pageLoad && !signInPage && session && !session.found
-      ? NextResponse.redirect(new URL(adminSignInHref(`${pathname}${search}`), request.url), 307)
-      : NextResponse.next()
+  const path = pathname.replace(/\/+$/, '') || '/'
+  const signInPage = path === ADMIN_SIGN_IN
+  const staff = session?.found?.staff ?? null
+  let goTo: string | null = null
+  if (pageLoad && session && !staff && !signInPage) goTo = adminSignInHref(`${pathname}${search}`)
+  if (pageLoad && staff) {
+    if (signInPage) goTo = safeAdminPath(request.nextUrl.searchParams.get('next'))
+    else if (staff.mustChangePassword && path !== ADMIN_PASSWORD) goTo = `${ADMIN_PASSWORD}?next=${encodeURIComponent(safeAdminPath(`${pathname}${search}`))}`
+    else if (path === ADMIN_NO_ACCESS) {
+      // An old link to the page that says a section is not part of the role, for a role that has it now.
+      const asked = ADMIN_SECTIONS.find((s) => s.key === request.nextUrl.searchParams.get('section'))
+      if (asked && can(staff.role, asked.permission)) goTo = asked.href
+    } else {
+      const needed = permissionForPath(path)
+      if (needed && !can(staff.role, needed)) {
+        // "Staff is not part of the manager role" names the section only when the whole section is
+        // closed to the role; a page inside an open one (adding a product) is "That page".
+        const section = ADMIN_SECTIONS.find((s) => isInSection(s.href, path))
+        goTo = section && section.permission === needed ? `${ADMIN_NO_ACCESS}?section=${section.key}` : ADMIN_NO_ACCESS
+      }
+    }
+  }
+  const response = goTo && isAdminPath(goTo.split('?')[0]!) ? NextResponse.redirect(new URL(goTo, request.url), 307) : NextResponse.next()
   if (token && session?.found?.touched && session.options) response.cookies.set(store.storageKeys.staff, token, session.options)
   // A cookie whose session has ended (expired, signed out elsewhere, deactivated) is forgotten.
   if (token && session && !session.found) response.cookies.delete(store.storageKeys.staff)

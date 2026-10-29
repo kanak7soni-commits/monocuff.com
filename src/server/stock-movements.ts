@@ -1,8 +1,8 @@
 import 'server-only'
 
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Tx } from './db/client'
-import { stockMovements, variants, type StockReason } from './db/schema'
+import { orderLines, returnLines, stockMovements, variants, type StockReason } from './db/schema'
 
 /**
  * The stock ledger. Every change to a size's stock is written to stock_movements in the same
@@ -79,4 +79,59 @@ export async function moveStock(tx: Tx, movement: Omit<StockMovement, 'stockAfte
   await recordStockMovements(tx, [{ ...movement, stockAfter: row.stock }])
   const before = row.stock - movement.delta
   return { ok: true, before, after: row.stock, backInStock: before <= 0 && row.stock > 0 }
+}
+
+export interface RestockedLine {
+  returnLineId: number
+  /** Null when the size has since been deleted from the catalogue: nothing could be put back. */
+  variantId: number | null
+  quantity: number
+  /** The size went from none to some (send the waiting Notify me requests their message). */
+  backInStock: boolean
+}
+
+/**
+ * Puts returned pieces back into stock when a return is received, inside the caller's transaction:
+ * each chosen line of the return goes back to the size it was bought in, written to the ledger as
+ * `returned` with the return, the staff member and the condition note. A customer's return request
+ * itself never moves stock (src/server/returns.ts): the pieces are not on the shelf until they arrive.
+ * Lines that are not part of `returnId` are refused (nothing is changed).
+ *
+ *   await db.transaction(async (tx) => {
+ *     const restocked = await restockReturned(tx, ret.id, [{ returnLineId: 12, note: 'As new' }], staff.id)
+ *     await recordAction(tx, staff, 'return.received', 'return', ret.number, { restocked: restocked.length })
+ *   })
+ */
+export async function restockReturned(
+  tx: Tx,
+  returnId: string,
+  lines: readonly { returnLineId: number; note?: string | null }[],
+  staffId: string | null,
+): Promise<RestockedLine[]> {
+  if (!lines.length) return []
+  const ids = lines.map((l) => l.returnLineId)
+  const rows = await tx
+    .select({ id: returnLines.id, quantity: returnLines.quantity, variantId: orderLines.variantId })
+    .from(returnLines)
+    .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
+    .where(and(eq(returnLines.returnId, returnId), inArray(returnLines.id, ids)))
+    // Sizes are changed in variant order, as the order engine does, so concurrent changes queue instead of deadlocking.
+    .orderBy(orderLines.variantId)
+  if (rows.length !== new Set(ids).size) throw new RangeError('restockReturned: a line is not part of this return')
+  const restocked: RestockedLine[] = []
+  for (const row of rows) {
+    const note = lines.find((l) => l.returnLineId === row.id)?.note ?? null
+    if (!row.variantId || row.quantity <= 0) {
+      restocked.push({ returnLineId: row.id, variantId: null, quantity: row.quantity, backInStock: false })
+      continue
+    }
+    const moved = await moveStock(tx, { variantId: row.variantId, delta: row.quantity, reason: 'returned', returnId, staffId, note })
+    restocked.push({
+      returnLineId: row.id,
+      variantId: moved.ok ? row.variantId : null,
+      quantity: row.quantity,
+      backInStock: moved.ok && moved.backInStock,
+    })
+  }
+  return restocked
 }

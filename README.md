@@ -63,6 +63,23 @@ You need **Node.js 20.9 or later** (22 recommended) and **PostgreSQL 16**.
 - **Phone layout:** open your browser's developer tools and switch to a phone-sized view, or open `http://<your computer's local IP>:3000` on a phone on the same Wi-Fi.
 - **Components:** <http://localhost:3000/styleguide> shows every component (development only).
 
+## Admin panel
+
+The staff office ("Atelier office") is at <http://localhost:3000/admin>. Staff accounts are separate from customer accounts: their own sign-in page, cookie and sessions, so a customer who is signed in to the shop is never signed in to the office.
+
+- **Try it:** after `npm run db:seed`, sign in with **priya@tenter.in** (owner), **arjun@tenter.in** (manager) or **neha@tenter.in** (assistant), password **atelier-office-2026**. These three accounts are added only outside production.
+- **Roles:** everyone can see orders, returns, products, stock, customers and messages, pack and send orders, receive returns and adjust stock. Managers and owners can also cancel orders, issue refunds, edit products and prices, and publish them. Only owners manage staff accounts.
+- **Create an account** (the first owner on a new site, or anyone from the command line):
+
+  ```bash
+  npm run admin:create -- --email priya@example.in --name "Priya Nair" --role owner
+  ```
+
+  In a terminal it asks for the password twice without showing it. Leave it empty for a temporary password, printed once; the staff member chooses their own the first time they sign in. On a server without `.env.local`, run `DATABASE_URL=… npx tsx scripts/admin-create.ts …`.
+- **Forgotten password:** an owner resets it from Staff; if no owner can sign in, `npm run admin:create -- --email … --reset-password` gives the account a new password and signs it out everywhere.
+- **Security:** passwords are hashed with scrypt; sign-in is limited to five wrong passwords per email address (and twenty attempts per network address) in fifteen minutes, after which the address is locked for fifteen minutes; a session lasts twelve hours from the last page opened, and seven days at most. The office is kept out of search engines.
+- **For developers:** `src/server/admin/README.md` explains roles, sessions, the audit log, stock movements and the pattern for office pages and actions; the components are in `src/ui/README.md` and at <http://localhost:3000/styleguide/admin>.
+
 ## Commands
 
 | Command | What it does |
@@ -74,6 +91,7 @@ You need **Node.js 20.9 or later** (22 recommended) and **PostgreSQL 16**.
 | `npm run test:integration` | Database tests (uses a `tenter_test` database owned by `tenter`) |
 | `npm run test:e2e` | Browser tests with Playwright on a production build |
 | `npm run db:migrate` / `npm run db:seed` | Create tables / reset the sample data |
+| `npm run admin:create -- --email … --name … --role …` | Create a staff account for the office (`--reset-password` for an existing one) |
 
 ## Reskin for another store
 

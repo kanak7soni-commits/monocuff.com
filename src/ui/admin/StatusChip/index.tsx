@@ -33,6 +33,16 @@ const STATUSES = {
     cash_on_delivery: ['Cash on delivery', 'neutral'],
     refund_due: ['Refund due', 'negative'],
   },
+  /** One payment attempt (an order can have several: a declined card, then UPI). */
+  attempt: {
+    created: ['Started', 'neutral'],
+    pending: ['Waiting', 'neutral'],
+    captured: ['Paid', 'positive'],
+    failed: ['Declined', 'negative'],
+    cancelled: ['Withdrawn', 'neutral'],
+    expired: ['Timed out', 'neutral'],
+    refund_due: ['Refund due', 'negative'],
+  },
   return: {
     requested: ['Requested', 'attention'],
     pickup_scheduled: ['Pickup booked', 'attention'],
@@ -59,6 +69,11 @@ const STATUSES = {
   staff: {
     active: ['Active', 'positive'],
     inactive: ['Deactivated', 'neutral'],
+  },
+  /** A message in the outbox: written, and sent once a provider is connected. */
+  message: {
+    waiting: ['Not sent yet', 'neutral'],
+    sent: ['Sent', 'positive'],
   },
 } as const satisfies Record<string, Record<string, readonly [string, ChipTone]>>
 

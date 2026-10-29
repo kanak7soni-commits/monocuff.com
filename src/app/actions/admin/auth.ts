@@ -2,9 +2,9 @@
 
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { ADMIN_PASSWORD, ADMIN_SIGN_IN, safeAdminPath } from '@/lib/admin-paths'
-import { changeOwnPassword, signInStaff } from '@/server/admin/auth'
-import { getStaff, signOutStaff } from '@/server/admin/session'
+import { ADMIN_PASSWORD, safeAdminPath } from '@/lib/admin-paths'
+import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInStaff } from '@/server/admin/auth'
+import { getStaff } from '@/server/admin/session'
 
 /** The sign-in form's state between attempts (useActionState). The password is never sent back. */
 export type StaffSignInState =
@@ -16,20 +16,18 @@ export type StaffSignInState =
  * office; the overview by default), or first to choose a new password after a temporary one.
  * Works as a plain form post too, before the page is interactive.
  */
-export async function staffSignInAction(_previous: StaffSignInState, form: FormData): Promise<StaffSignInState> {
+export async function staffSignInAction(_previous: StaffSignInState | null, form: FormData): Promise<StaffSignInState> {
   const email = typeof form.get('email') === 'string' ? (form.get('email') as string) : ''
   const password = typeof form.get('password') === 'string' ? (form.get('password') as string) : ''
   const next = safeAdminPath(form.get('next'))
   const userAgent = (await headers()).get('user-agent')
   const result = await signInStaff(email, password, { userAgent })
-  if (!result.ok) return { ok: false, message: result.message, fieldErrors: result.fieldErrors, email: email.trim().slice(0, 254) }
+  if (!result.ok) {
+    // A wrong address or password is told beside the password, to type again; it never says which was wrong.
+    const fieldErrors = result.fieldErrors ?? (result.message === STAFF_SIGN_IN_FAILED ? { password: result.message } : undefined)
+    return { ok: false, message: result.message, fieldErrors, email: email.trim().slice(0, 254) }
+  }
   redirect(result.staff.mustChangePassword ? `${ADMIN_PASSWORD}?next=${encodeURIComponent(next)}` : next)
-}
-
-/** Signs this browser out of the office and returns to the sign-in page. */
-export async function staffSignOutAction(): Promise<void> {
-  await signOutStaff()
-  redirect(ADMIN_SIGN_IN)
 }
 
 /**
@@ -42,14 +40,22 @@ export async function staffSessionAction(): Promise<{ signedIn: boolean }> {
 }
 
 export type ChangePasswordState =
-  | { ok: true; done: boolean }
-  | { ok: false; message: string; fieldErrors?: { current?: string; next?: string } }
+  | { ok: true }
+  | { ok: false; message: string; fieldErrors?: { current?: string; new?: string } }
 
-/** The signed-in staff member chooses a new password; their other sessions end. */
-export async function changePasswordAction(_previous: ChangePasswordState, form: FormData): Promise<ChangePasswordState> {
+/**
+ * The signed-in staff member chooses a new password (required after a temporary one). This
+ * browser stays signed in; every other session of theirs ends. The page then offers the way on.
+ */
+export async function changePasswordAction(_previous: ChangePasswordState | null, form: FormData): Promise<ChangePasswordState> {
   const current = typeof form.get('current') === 'string' ? (form.get('current') as string) : ''
-  const next = typeof form.get('new') === 'string' ? (form.get('new') as string) : ''
-  const result = await changeOwnPassword(current, next)
-  if (!result.ok) return result
-  return { ok: true, done: true }
+  const chosen = typeof form.get('new') === 'string' ? (form.get('new') as string) : ''
+  const result = await changeOwnPassword(current, chosen)
+  if (result.ok) return { ok: true }
+  const errors = result.fieldErrors
+  return {
+    ok: false,
+    message: result.message,
+    fieldErrors: errors ? { current: errors.current, new: errors.next } : undefined,
+  }
 }

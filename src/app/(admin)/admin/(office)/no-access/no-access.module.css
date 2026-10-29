@@ -1,0 +1,7 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  max-width: 60ch;
+  font-size: var(--fs-body);
+}

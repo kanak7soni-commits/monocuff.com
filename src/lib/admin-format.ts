@@ -37,3 +37,14 @@ export function formatDay(date: Date, now: Date = new Date()): string {
 export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString('en-IN')} ${count === 1 ? singular : plural}`
 }
+
+/** Outbox templates whose body holds a secret: a customer's one-time sign-in code. */
+export const SECRET_TEMPLATES: ReadonlySet<string> = new Set(['sign-in-code'])
+
+/**
+ * A message's body as staff may read it on the Messages screen: a sign-in code is hidden
+ * ("•••••• is your sign-in code…"), so nobody in the office can use it to sign in as the customer.
+ */
+export function bodyForStaff(template: string, body: string): string {
+  return SECRET_TEMPLATES.has(template) ? body.replace(/\d/g, '•') : body
+}

@@ -55,14 +55,9 @@ async function evaluate(tx: Tx | typeof db, rules: readonly ActiveRule[], now: D
     const [row] = await tx
       .select({ count: sql<number>`count(*)::int`, oldest: sql<Date | string | null>`min(${rateLimitHits.at})` })
       .from(rateLimitHits)
-      .where(
-        and(
-          eq(rateLimitHits.bucket, rule.bucket),
-          eq(rateLimitHits.key, rule.hash),
-          gt(rateLimitHits.at, windowStart(rule, now)),
-          lte(rateLimitHits.at, now),
-        ),
-      )
+      // No upper bound: attempts sent at the same moment take their times before they queue for
+      // the lock, so one stamped a millisecond after this one may already be counted, and must be.
+      .where(and(eq(rateLimitHits.bucket, rule.bucket), eq(rateLimitHits.key, rule.hash), gt(rateLimitHits.at, windowStart(rule, now))))
     if ((row?.count ?? 0) < rule.max || !row?.oldest) continue
     const oldest = new Date(row.oldest).getTime()
     const ruleWait = Math.max(1, Math.ceil((oldest + rule.windowSeconds * 1000 - now.getTime()) / 1000))

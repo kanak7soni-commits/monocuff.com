@@ -73,3 +73,8 @@ export function hrefWith(path: string, params: SearchParamsRecord, changes: Reco
 export function pageWindow(page: number, pageSize: number): { offset: number; limit: number } {
   return { offset: (Math.max(1, page) - 1) * pageSize, limit: pageSize }
 }
+
+/** The number of the last page (1 when there is nothing to show). */
+export function lastPage(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, total) / Math.max(1, pageSize)))
+}

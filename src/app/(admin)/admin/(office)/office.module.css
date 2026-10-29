@@ -1,0 +1,58 @@
+.body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%;
+  max-width: 1600px;
+}
+
+.main {
+  min-width: 0;
+  padding: var(--s-5) var(--s-4) var(--s-8);
+}
+
+.main:focus {
+  outline: none;
+}
+
+/* Phones: Change password and View the shop, which the header has no room for. */
+.phoneLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-5);
+  padding: var(--s-2) var(--s-4) var(--s-4);
+  border-top: 1px solid var(--hairline);
+}
+
+.phoneLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+}
+
+@media (min-width: 768px) {
+  .main {
+    padding: var(--s-6) var(--s-6) var(--s-9);
+  }
+
+  .phoneLinks {
+    display: none;
+  }
+}
+
+@media (min-width: 1080px) {
+  .body {
+    grid-template-columns: 216px minmax(0, 1fr);
+    align-content: stretch;
+  }
+
+  .navSlot {
+    border-right: 1px solid var(--hairline);
+  }
+
+  .main {
+    padding: var(--s-6) var(--s-7) var(--s-10);
+  }
+}

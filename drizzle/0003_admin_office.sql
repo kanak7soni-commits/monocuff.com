@@ -114,4 +114,6 @@ CREATE INDEX "return_lines_return_idx" ON "return_lines" USING btree ("return_id
 CREATE INDEX "returns_order_idx" ON "returns" USING btree ("order_id");--> statement-breakpoint
 CREATE INDEX "returns_status_created_idx" ON "returns" USING btree ("status","created_at");--> statement-breakpoint
 CREATE INDEX "shipments_order_idx" ON "shipments" USING btree ("order_id");--> statement-breakpoint
-CREATE INDEX "users_created_idx" ON "users" USING btree ("created_at");
+CREATE INDEX "users_created_idx" ON "users" USING btree ("created_at");--> statement-breakpoint
+-- The stock ledger begins with each size's stock as it stands when the office arrives, so every size's movements add up to its stock (a new database has no sizes yet: the seed writes its own).
+INSERT INTO "stock_movements" ("variant_id", "delta", "stock_after", "reason", "note") SELECT "v"."id", "v"."stock", "v"."stock", 'received', 'Opening stock' FROM "variants" "v" WHERE "v"."stock" > 0 AND NOT EXISTS (SELECT 1 FROM "stock_movements" "m" WHERE "m"."variant_id" = "v"."id");

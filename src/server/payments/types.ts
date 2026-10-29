@@ -31,9 +31,24 @@ export interface StartPaymentInput {
   customer: { name: string; email: string; mobile: string }
 }
 
+export interface RefundPaymentInput {
+  /** The office's refund (src/server/admin/refunds.ts), sent as the idempotency key: a retry never refunds twice. */
+  refundId: string
+  /** The payment being refunded, and the provider's reference for it. */
+  paymentId: string
+  paymentRef: string | null
+  amount: Paise
+}
+
 export interface PaymentProvider {
   readonly id: string
   start(input: StartPaymentInput): Promise<{ providerRef: string; next: NextStep }>
+  /**
+   * Sends money back the way the customer paid and returns the provider's reference for the
+   * refund. A provider without it leaves refunds to be made in its own dashboard; the office then
+   * records the reference by hand.
+   */
+  refund?(input: RefundPaymentInput): Promise<{ providerRef: string }>
   /**
    * The UPI link a QR code payment encodes, so the payment page can draw the code again after a
    * reload. The same value `start` returned as `qrPayload`.

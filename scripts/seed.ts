@@ -1,6 +1,7 @@
 /**
  * Resets the database and loads the stand-in catalogue plus two sample customers with an
- * order history (the stories on the design canvas). Run with `npm run db:seed`.
+ * order history (the stories on the design canvas), and, outside production, three staff
+ * accounts for the office at /admin. Run with `npm run db:seed`.
  */
 
 import { readFileSync } from 'node:fs'
@@ -8,6 +9,7 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { inclusiveBreakdown, splitTax, type GstRule } from '../src/lib/gst'
+import { hashPassword } from '../src/lib/password'
 import { rupees } from '../src/lib/money'
 import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
 import { stateByCode } from '../src/lib/states'
@@ -127,6 +129,13 @@ async function seedCatalogue() {
     for (const v of variantRows) {
       const colour = colourRows.find((c) => c.id === v.colourId)!
       variantIndex.set(`${p.slug}/${colour.name}/${v.size}`, { id: v.id, productId: product.id, colourName: colour.name })
+    }
+    // Each size's history in the office starts with its opening stock.
+    const opening = variantRows.filter((v) => v.stock > 0)
+    if (opening.length) {
+      await db.insert(s.stockMovements).values(
+        opening.map((v) => ({ variantId: v.id, delta: v.stock, stockAfter: v.stock, reason: 'received' as const, note: 'Opening stock' })),
+      )
     }
   }
   return variantIndex
@@ -395,9 +404,30 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
   await db.insert(s.returnLines).values({ returnId: ret!.id, orderLineId: shirtLine.id, quantity: 1, reason: 'Too big' })
 }
 
+/**
+ * Staff for trying the office (/admin), never in production: an owner, a manager and an
+ * assistant, all with the password below. Production accounts are made with npm run admin:create.
+ */
+const SAMPLE_STAFF_PASSWORD = 'atelier-office-2026'
+const SAMPLE_STAFF = [
+  { email: 'priya@tenter.in', name: 'Priya Nair', role: 'owner' },
+  { email: 'arjun@tenter.in', name: 'Arjun Shah', role: 'manager' },
+  { email: 'neha@tenter.in', name: 'Neha Kulkarni', role: 'assistant' },
+] as const
+
+async function seedStaff(): Promise<number> {
+  if (process.env.NODE_ENV === 'production') return 0
+  const rows = await Promise.all(SAMPLE_STAFF.map(async (member) => ({ ...member, passwordHash: await hashPassword(SAMPLE_STAFF_PASSWORD) })))
+  await db.insert(s.staff).values(rows)
+  return rows.length
+}
+
 await reset()
 const index = await seedCatalogue()
 await seedCustomers(index)
+const staffCount = await seedStaff()
 const [{ count }] = (await db.execute(sql`select count(*)::int as count from variants`)) as unknown as [{ count: number }]
-console.log(`Seeded ${PRODUCTS.length} products, ${count} variants and 2 customers.`)
+console.log(
+  `Seeded ${PRODUCTS.length} products, ${count} variants and 2 customers${staffCount ? `, and ${staffCount} staff (password ${SAMPLE_STAFF_PASSWORD})` : ''}.`,
+)
 await client.end()
