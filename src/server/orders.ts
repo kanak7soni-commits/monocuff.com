@@ -1,12 +1,13 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { facts } from '@/content/facts'
 import { deliveryOptions, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { inclusiveBreakdown } from '@/lib/gst'
+import { orderNumberFor } from '@/lib/ids'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
 import { sizeLabel } from '@/lib/sizes'
@@ -89,7 +90,7 @@ const paymentSchema = z.discriminatedUnion('method', [
   z.object({
     method: z.literal('upi'),
     flow: z.enum(['collect', 'qr']),
-    upiId: z.string().trim().optional(),
+    upiId: z.string().trim().max(320).optional(),
   }),
   z.object({ method: z.literal('card') }),
   z.object({ method: z.literal('netbanking'), bank: z.enum(NETBANKING_BANKS) }),
@@ -99,7 +100,7 @@ const paymentSchema = z.discriminatedUnion('method', [
 
 export const checkoutSchema = z.object({
   mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
-  email: z.string().trim().toLowerCase().email('Enter an email address, for example name@example.in.'),
+  email: z.string().trim().toLowerCase().max(254, 'Enter an email address, for example name@example.in.').email('Enter an email address, for example name@example.in.'),
   whatsappUpdates: z.boolean(),
   newsletter: z.boolean(),
   address: addressSchema,
@@ -140,7 +141,7 @@ function snapshot(a: z.infer<typeof addressSchema>, mobile: string): AddressSnap
 
 async function nextOrderNumber(tx: Tx): Promise<string> {
   const [row] = (await tx.execute(sql`select nextval('order_number_seq')::int as n`)) as unknown as [{ n: number }]
-  return `TN-${String(row.n).padStart(4, '0')}`
+  return orderNumberFor(row.n)
 }
 
 /* ───────────────────────── Place an order ───────────────────────── */
@@ -322,16 +323,23 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       })
       .returning()
 
-    // Keep the customer's details for next time.
+    // Keep the customer's details for next time. An email address or mobile number that belongs
+    // to another account (a family member's, say) is used for this order but not kept.
     if (viewer.userId) {
       const [user] = await tx.select().from(users).where(eq(users.id, viewer.userId))
       if (user) {
+        const [emailTaken] = user.email
+          ? []
+          : await tx.select({ id: users.id }).from(users).where(and(eq(users.email, input.email), ne(users.id, user.id))).limit(1)
+        const [mobileTaken] = user.mobile
+          ? []
+          : await tx.select({ id: users.id }).from(users).where(and(eq(users.mobile, mobile), ne(users.id, user.id))).limit(1)
         await tx
           .update(users)
           .set({
             name: user.name ?? input.address.fullName,
-            email: user.email ?? input.email,
-            mobile: user.mobile ?? mobile,
+            email: user.email ?? (emailTaken ? null : input.email),
+            mobile: user.mobile ?? (mobileTaken ? null : mobile),
             marketingWhatsappConsentAt: input.whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : user.marketingWhatsappConsentAt,
           })
           .where(eq(users.id, user.id))

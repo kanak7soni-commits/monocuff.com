@@ -3,6 +3,7 @@ import 'server-only'
 import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
+import { returnNumberFor } from '@/lib/ids'
 import { store } from '@/theme/store'
 import { db } from './db/client'
 import { orders, returnLines, returns, variants } from './db/schema'
@@ -157,7 +158,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
     }
 
     const [{ n }] = (await tx.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
-    const returnNumber = `RT-${String(n).padStart(4, '0')}`
+    const returnNumber = returnNumberFor(n)
     const [ret] = await tx
       .insert(returns)
       .values({
@@ -209,9 +210,4 @@ async function exchangeInStock(order: OrderView, orderLineId: number, size: stri
     .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), gt(variants.stock, 0)))
     .limit(1)
   return Boolean(other)
-}
-
-export async function getReturnByNumber(number: string) {
-  const [ret] = await db.select().from(returns).where(eq(returns.number, number)).limit(1)
-  return ret ?? null
 }

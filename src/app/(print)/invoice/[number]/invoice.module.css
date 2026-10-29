@@ -53,7 +53,7 @@
   font-family: var(--font-house-stack);
   font-size: 22px;
   line-height: 1;
-  letter-spacing: 0.3em;
+  letter-spacing: var(--tracking-wordmark-sm);
 }
 
 .title {

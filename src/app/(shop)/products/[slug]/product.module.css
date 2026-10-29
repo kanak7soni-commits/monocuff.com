@@ -193,10 +193,10 @@
 }
 
 .satinMark {
-  margin-right: -0.32em;
+  margin-right: calc(-1 * var(--tracking-wordmark-md));
   font-family: var(--font-house-stack);
   font-size: 14px;
-  letter-spacing: 0.32em;
+  letter-spacing: var(--tracking-wordmark-md);
 }
 
 .satinLine {

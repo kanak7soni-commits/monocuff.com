@@ -112,6 +112,12 @@ describe('card image sizes', () => {
       '(min-width: 1440px) 310px, (min-width: 1080px) 23vw, (min-width: 768px) 31vw, 46vw',
     )
   })
+
+  it('count a column beside the cards, such as Read next beside four in a story', () => {
+    expect(cardImageSizes({ phone: 2, tablet: 3, desktop: 5 })).toBe(
+      '(min-width: 1440px) 244px, (min-width: 1080px) 19vw, (min-width: 768px) 31vw, 46vw',
+    )
+  })
 })
 
 describe('delivery promise', () => {

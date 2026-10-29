@@ -128,7 +128,8 @@ export default async function JournalStoryPage({ params }: { params: Promise<{ s
                     key={card.id}
                     product={card}
                     stockLine={stock[card.id] ? stockLine(stock[card.id]!) : null}
-                    sizes={cardImageSizes(columns)}
+                    // From 1080 px Read next takes a column as wide as a card beside them.
+                    sizes={cardImageSizes({ ...columns, desktop: columns.desktop === 4 ? 5 : 4 })}
                   />
                 ))}
               </ProductGrid>

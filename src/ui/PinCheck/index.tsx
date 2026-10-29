@@ -15,7 +15,7 @@ import { TextInput } from '@/ui/TextInput'
 import styles from './PinCheck.module.css'
 
 /** Where the shopper's PIN code is remembered, so checkout can fill it in. */
-export const PIN_STORAGE_KEY = 'tenter_pin'
+export const PIN_STORAGE_KEY = store.storageKeys.pin
 
 const PIN_PATTERN = /^[1-9]\d{5}$/
 const FORMAT_ERROR = 'Enter a 6-digit PIN code, for example 400050.'
@@ -65,7 +65,7 @@ function subscribeStorage(onChange: () => void) {
 /**
  * The delivery check on the product page: "Delivering to 400050, Mumbai" with Change, the dated
  * promise and whether express is offered. The PIN code is checked with `checkPinAction` and
- * remembered in this browser (localStorage "tenter_pin") so checkout can fill it in.
+ * remembered in this browser (localStorage, under store.storageKeys.pin) so checkout can fill it in.
  */
 export function PinCheck({ initialPin, className }: PinCheckProps) {
   const id = useId()

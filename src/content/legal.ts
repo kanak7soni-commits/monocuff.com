@@ -6,6 +6,7 @@
  * the client and their lawyer to confirm (see README.md).
  */
 
+import { store } from '@/theme/store'
 import { facts, standIn, telHref } from './facts'
 import type { ContentPage, IsoDate } from './types'
 
@@ -414,11 +415,11 @@ const cookiesPage: ContentPage = {
       head: ['Cookie', 'What it does', 'How long it lasts'],
       rows: [
         [
-          'tenter_session',
+          store.storageKeys.session,
           'Keeps your bag, wishlist and sign-in as you move between pages, and keeps checkout secure.',
           '90 days',
         ],
-        ['tenter_side', 'Remembers whether you last browsed Women or Men, so the site opens there next time.', '1 year'],
+        [store.storageKeys.side, 'Remembers whether you last browsed Women or Men, so the site opens there next time.', '1 year'],
       ],
     },
     {

@@ -19,6 +19,7 @@ import {
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { signInHref } from '@/lib/sign-in'
+import { isOrderNumber } from '@/lib/ids'
 import { getProduct, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
@@ -63,7 +64,7 @@ export default function OrderPage({ params }: { params: Params }) {
 async function OrderContent({ params }: { params: Params }) {
   const { number } = await params
   await connection()
-  if (!/^TN-\d{4,}$/.test(number)) notFound()
+  if (!isOrderNumber(number)) notFound()
   const order = await getOrderForViewer(number)
   if (!order) notFound()
 
@@ -316,7 +317,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 <h2 id="h-alterations" className={styles.smallHeading}>
                   Complimentary sleeve and hem alterations within {store.policies.alterationDays} days
                 </h2>
-                <p className={styles.muted}>Book a fitting at our Mumbai atelier, or by video from anywhere in India.</p>
+                <p className={styles.muted}>Book a fitting at our {store.atelier.city} atelier, or by video from anywhere in India.</p>
                 <Link href="/services/fittings" className={styles.textLink}>
                   Book a fitting
                 </Link>

@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { formatWeekdayDate } from '@/lib/dates'
+import { EXAMPLE_ORDER_NUMBER, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import type { TrackingEvent } from '@/lib/tracking'
@@ -32,13 +33,16 @@ const WINDOW_SECONDS = 60 * 60
 export const NOT_FOUND_MESSAGE =
   'We could not find an order with that order number and mobile number. Please check both and try again.'
 
+/** As typed: the store's prefix (TN), then the number, with or without the hyphen. */
+const TYPED_ORDER_NUMBER = new RegExp(`^(?:${store.orderPrefix})?-?(\\d{1,6})$`)
+
 /** "TN-0396", "tn0396", "TN 396" or "396" → "TN-0396"; anything else → null. */
 export function normaliseOrderNumber(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
-  const match = raw.trim().toUpperCase().replace(/\s+/g, '').match(/^(?:TN)?-?(\d{1,6})$/)
+  const match = raw.trim().toUpperCase().replace(/\s+/g, '').match(TYPED_ORDER_NUMBER)
   if (!match) return null
   const n = Number(match[1])
-  return n > 0 ? `TN-${String(n).padStart(4, '0')}` : null
+  return n > 0 ? orderNumberFor(n) : null
 }
 
 export interface TrackedLine {
@@ -88,7 +92,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       ok: false,
       message: 'Please check the highlighted details.',
       fieldErrors: {
-        ...(number ? {} : { number: 'Enter the order number from your confirmation email, for example TN-0396.' }),
+        ...(number ? {} : { number: `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.` }),
         ...(mobile ? {} : { mobile: 'Enter the 10-digit mobile number you gave at checkout, for example 98200 41873.' }),
       },
     }

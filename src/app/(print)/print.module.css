@@ -48,7 +48,7 @@
   margin-bottom: var(--s-2);
   font-family: var(--font-house-stack);
   font-size: 22px;
-  letter-spacing: 0.32em;
+  letter-spacing: var(--tracking-wordmark-md);
   text-decoration: none;
   color: var(--ink);
 }

@@ -14,6 +14,16 @@ export async function latestCode(mobileE164: string): Promise<string> {
   throw new Error(`No sign-in code for ${mobileE164}`)
 }
 
+/**
+ * Forgets how many sign-in codes have been asked for from each browser and network address
+ * (src/server/rate-limit.ts). Every test browser shares this machine's address, so a full run
+ * asks for more codes in an hour than a household could; each test starts from a clean count.
+ * The limits for each mobile number are kept in otp_challenges and still apply.
+ */
+export async function forgetSignInCodeLimits() {
+  await sql`delete from rate_limit_hits where bucket like 'sign-in-code:%'`
+}
+
 /** The newest message of one kind sent to a mobile number (E.164) or an email address. */
 export async function latestMessage(recipient: string, template: string): Promise<{ subject: string | null; body: string }> {
   for (let i = 0; i < 20; i++) {

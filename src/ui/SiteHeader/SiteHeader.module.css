@@ -94,12 +94,12 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
-  margin-right: -0.3em;
+  margin-right: calc(-1 * var(--tracking-wordmark-sm));
   font-family: var(--font-house-stack);
   font-size: 22px;
   font-weight: 400;
   line-height: 1;
-  letter-spacing: 0.3em;
+  letter-spacing: var(--tracking-wordmark-sm);
   white-space: nowrap;
   text-decoration: none;
 }
@@ -160,7 +160,7 @@
   }
 
   .wordmark {
-    margin-right: -0.34em;
+    margin-right: calc(-1 * var(--tracking-wordmark));
     font-size: 28px;
     letter-spacing: var(--tracking-wordmark);
   }
@@ -179,9 +179,9 @@
 
   .wordmark {
     justify-self: center;
-    margin-right: -0.22em;
+    margin-right: calc(-1 * var(--tracking-wordmark-xxs));
     font-size: 17px;
-    letter-spacing: 0.22em;
+    letter-spacing: var(--tracking-wordmark-xxs);
   }
 }
 

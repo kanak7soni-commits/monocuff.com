@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { unstable_rethrow } from 'next/navigation'
 import { cache, Suspense } from 'react'
 import { getBagCount } from '@/server/cart'
 import { getCategories, getFabrics, listProducts, type ProductCardData } from '@/server/catalog'
@@ -217,30 +218,49 @@ export async function SiteHeader() {
 const bagCount = cache(() => getBagCount())
 const wishlist = cache(() => getWishlist())
 
+/**
+ * The header is on every page, so a read that fails (the database out of reach for a moment)
+ * must not take the page down with it: each piece then shows the placeholder it streams in
+ * behind, and the page itself carries on.
+ */
+async function settled<T>(read: Promise<T>): Promise<{ ok: true; value: T } | { ok: false }> {
+  try {
+    return { ok: true, value: await read }
+  } catch (error) {
+    // Next.js's own signals (a prerender ending before the cookies are known) are not failures.
+    unstable_rethrow(error)
+    console.error('[header] could not read the shopper’s bag, wishlist or account', error)
+    return { ok: false }
+  }
+}
+
 async function BagCount({ mode }: { mode?: 'auto' | 'link' }) {
-  const count = await bagCount()
-  return <BagButton count={count} mode={mode} />
+  const count = await settled(bagCount())
+  return <BagButton count={count.ok ? count.value : null} mode={mode} />
 }
 
 async function Account() {
-  const user = await getSignedInUser()
-  return <AccountButton signedIn={Boolean(user)} firstName={firstNameOf(user?.name)} />
+  const user = await settled(getSignedInUser())
+  if (!user.ok) return <Link href="/account">Account</Link>
+  return <AccountButton signedIn={Boolean(user.value)} firstName={firstNameOf(user.value?.name)} />
 }
 
 /** The Wishlist link, and the viewer's saved products for every heart on the page (search results, cards). */
 async function WishlistCount() {
-  const items = await wishlist()
+  const items = await settled(wishlist())
+  if (!items.ok) return <WishlistLink count={0} />
   return (
     <>
-      <WishlistLink count={items.length} current />
-      <WishlistSync productIds={items.map((item) => item.productId)} />
+      <WishlistLink count={items.value.length} current />
+      <WishlistSync productIds={items.value.map((item) => item.productId)} />
     </>
   )
 }
 
 async function MenuAccount() {
-  const [user, saved] = await Promise.all([getSignedInUser(), wishlist()])
-  return <MenuAccountLinks signedIn={Boolean(user)} wishlistCount={saved.length} />
+  const [user, saved] = await Promise.all([settled(getSignedInUser()), settled(wishlist())])
+  if (!user.ok || !saved.ok) return <MenuAccountLinks signedIn={false} wishlistCount={0} />
+  return <MenuAccountLinks signedIn={Boolean(user.value)} wishlistCount={saved.value.length} />
 }
 
 function firstNameOf(name: string | null | undefined): string | null {

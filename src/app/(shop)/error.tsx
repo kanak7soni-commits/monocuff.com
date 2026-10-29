@@ -1,0 +1,38 @@
+'use client'
+
+import { useEffect } from 'react'
+import { store } from '@/theme/store'
+import { Button } from '@/ui/Button'
+import styles from './error.module.css'
+
+/**
+ * A shop page that fails to draw (the database out of reach for a moment, say) keeps the header
+ * and footer around this message, so the shopper can try again or go elsewhere, instead of the
+ * whole document being replaced by the global error page. The wording is the global error's.
+ */
+export default function ShopError({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    console.error(error)
+  }, [error])
+
+  const digest =
+    typeof error === 'object' && error !== null && 'digest' in error && typeof error.digest === 'string' ? error.digest : null
+  const { phone, phoneHref } = store.clientServices
+
+  return (
+    <div className={styles.body}>
+      <h1 className={styles.title}>Something went wrong on our side</h1>
+      <p className={styles.text} role="alert">
+        Please try again, or contact client services on <a href={phoneHref}>{phone}</a>.
+      </p>
+      {digest ? (
+        <p className={styles.reference}>
+          If you call us, please quote reference <span className="num">{digest}</span>.
+        </p>
+      ) : null}
+      <div className={styles.actions}>
+        <Button onClick={() => retry()}>Try again</Button>
+      </div>
+    </div>
+  )
+}

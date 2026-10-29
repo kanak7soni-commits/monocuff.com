@@ -88,7 +88,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - The accessibility statement says new pages are checked with automated tests, a keyboard alone, screen readers on computers and phones, and at up to 400% zoom. Make sure those checks are actually done before launch, or change the sentence in `legal.ts`.
 - Retention periods: an account is deleted after 3 years without a sign-in or order, with 48 hours' notice; invoices and payment records are kept 8 years; returns and repairs 3 years; fitting measurements 3 years after the last fitting; messages 2 years; security logs 1 year.
 - Name the payment aggregator, email/SMS/WhatsApp providers and hosting provider if the lawyer wants them named. The policy says data may be stored outside India.
-- Cookie lifetimes come from the code: `tenter_session` 90 days (`src/server/session.ts`), `tenter_side` 1 year (`src/app/actions/subscriptions.ts`). Update `legal.ts` if either changes or analytics are added; analytics also need a consent control on the cookie page.
+- Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `tenter_session`) 90 days (`src/server/session.ts`), the side cookie (`store.storageKeys.side`, `tenter_side`) 1 year (`src/app/actions/subscriptions.ts`). The cookie page takes their names from `src/theme/store.ts`. Update `legal.ts` if either changes or analytics are added; analytics also need a consent control on the cookie page.
 - WhatsApp updates and the newsletter are consent-based (opt-in, never pre-ticked).
 
 **House and journal**

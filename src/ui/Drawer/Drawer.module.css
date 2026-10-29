@@ -160,7 +160,7 @@
 .dialog[data-side='left'] .panel {
   right: auto;
   left: 0;
-  box-shadow: 24px 0 48px -24px rgb(18 24 41 / 0.6);
+  box-shadow: var(--shadow-drawer-left);
 }
 
 .dialog[data-side='left'][data-state='open'] .panel {

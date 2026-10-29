@@ -8,6 +8,7 @@ import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
 import { isDispatched, isInTransit } from '@/lib/order-status'
 import { arrivalLabel, deliveryRowLabel, orderTotals, paymentMethodDetail, paymentMethodName } from '@/lib/order-summary'
+import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getOrderForViewer } from '@/server/orders'
@@ -29,11 +30,9 @@ import styles from './order.module.css'
 
 type Params = Promise<{ number: string }>
 
-const ORDER_NUMBER = /^TN-\d{4,}$/
-
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { number } = await params
-  const valid = ORDER_NUMBER.test(number)
+  const valid = isOrderNumber(number)
   return pageMetadata({
     title: valid ? `Order ${number}` : 'Your order',
     description: 'Delivery and tracking, the items, the GST invoice and returns for one of your orders.',
@@ -67,7 +66,7 @@ export default function OrderPage({ params }: { params: Params }) {
 /** The heading and the content both read the order; once per request. */
 const orderFor = cache(async (number: string) => {
   await requireAccount(`/account/orders/${number}`)
-  if (!ORDER_NUMBER.test(number)) notFound()
+  if (!isOrderNumber(number)) notFound()
   const order = await getOrderForViewer(number)
   if (!order) notFound()
   // An order still waiting for payment is finished on its confirmation page, which sends it on to pay.
@@ -280,7 +279,6 @@ function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
             <p className={shared.muted}>We expected to deliver it on {arrivalLabel(view.estimatedDelivery)}.</p>
           ) : null}
         </div>
-
 
         {isInTransit(view.status) ? (
           <p className={`${shared.note} ${styles.code}`}>

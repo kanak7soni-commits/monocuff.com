@@ -9,6 +9,7 @@ import { paymentMethodName } from '@/lib/order-summary'
 import { signInHref } from '@/lib/sign-in'
 import { stateByCode } from '@/lib/states'
 import { formatInvoiceAmount, halfRate, invoiceRows } from '@/lib/tax-invoice'
+import { isOrderNumber } from '@/lib/ids'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot } from '@/server/db/schema'
 import { getOrderForViewer, type OrderView } from '@/server/orders'
@@ -19,8 +20,6 @@ import { PrintButton } from './PrintButton'
 import styles from './invoice.module.css'
 
 type Params = Promise<{ number: string }>
-
-const ORDER_NUMBER = /^TN-\d{4,}$/
 
 /*
  * The invoice is read in one piece instead of streaming into a Suspense placeholder (as the bag
@@ -34,7 +33,7 @@ export const instant = false
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { number } = await params
-  const valid = ORDER_NUMBER.test(number)
+  const valid = isOrderNumber(number)
   return pageMetadata({
     title: valid ? `Tax invoice for order ${number}` : 'Tax invoice',
     description: 'The GST tax invoice for your order, to print or save as a PDF.',
@@ -51,7 +50,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  */
 export default async function InvoicePage({ params }: { params: Params }) {
   const { number } = await params
-  if (!ORDER_NUMBER.test(number)) notFound()
+  if (!isOrderNumber(number)) notFound()
   const order = await getOrderForViewer(number)
   if (!order || order.status === 'pending_payment') {
     // From an email or a bookmark while signed out: sign in, then come back. Whether the order

@@ -2,10 +2,11 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { coverSizes } from '@/lib/images'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { inSentence } from '@/ui/ShopTheLook/words'
-import { arrangeGallery, frameKind, frameNames, photoPosition } from './layout'
+import { arrangeGallery, CELL_SIZES, cellSizes, frameKind, frameNames, photoPosition } from './layout'
 import { Lightbox } from './Lightbox'
 import styles from './ProductGallery.module.css'
 
@@ -37,7 +38,7 @@ export interface ProductGalleryProps {
   className?: string
 }
 
-const DEFAULT_SIZES = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw, (min-width: 768px) 48vw, calc(100vw - 68px)'
+const DEFAULT_SIZES = CELL_SIZES
 /** A landscape photograph across both columns. */
 const WIDE_SIZES = '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 48vw, calc(100vw - 68px)'
 /** The only photograph: across both columns, and on a phone the whole width (no thumbnails beside it). */
@@ -179,7 +180,7 @@ export function ProductGallery({
                 width={image.width}
                 height={image.height}
                 alt={image.alt}
-                sizes={single ? singleSizes : kind === 'wide' ? wideSizes : sizes}
+                sizes={single ? singleSizes : kind === 'wide' ? coverSizes(wideSizes, image, 3 / 2) : cellSizes(image, sizes)}
                 className={flat ? styles.drawing : styles.photo}
                 unoptimized={isSvg(image.src)}
                 {...(index === 0 ? { preload: true } : { loading: 'lazy' as const })}
@@ -253,7 +254,7 @@ export function ProductGallery({
                     width={image.width}
                     height={image.height}
                     alt=""
-                    sizes="44px"
+                    sizes={coverSizes('44px', image, 2 / 3)}
                     loading="lazy"
                     unoptimized={isSvg(image.src)}
                     className={image.role === 'flat' ? `${styles.thumbImage} ${styles.thumbFlat}` : styles.thumbImage}

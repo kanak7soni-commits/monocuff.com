@@ -23,8 +23,13 @@ const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 1440) >= 1080
 const main = (page: Page) => page.getByRole('main')
 
 async function axe(page: Page) {
+  // The paper grain on every ground and the twill of the woven labels are background images, and
+  // axe cannot work out a colour behind one: it would leave the contrast of nearly every word
+  // unchecked. They are set aside while it runs (the grain is 3 %, so the ground colour stands).
+  const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
   // @axe-core/playwright types its Page against an older Playwright; the object is the same.
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
+  await plain.evaluate((element) => (element as Element).remove())
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
@@ -93,7 +98,6 @@ const GUEST_PAGES = [
   '/products/the-driving-gloves',
   '/bag',
   '/wishlist',
-  '/checkout',
   '/track',
   '/sign-in',
   '/journal',
@@ -134,12 +138,21 @@ test.describe('every page passes axe', () => {
     })
   }
 
+  test('/checkout with an empty bag leads to the bag', async ({ page }) => {
+    await page.goto('/checkout')
+    await page.waitForURL(/\/bag$/)
+    await settled(page)
+    await expect(page).toHaveTitle(/^Your bag/)
+    await axe(page)
+  })
+
   for (const path of ['/bag', '/checkout']) {
     test(`${path} with an item in the bag`, async ({ page }) => {
       await guestWithBag(page)
       await page.goto(path)
       await settled(page)
-      await expect(main(page).getByText('The Field Trench').first()).toBeVisible()
+      // On phones the checkout's order summary is folded away behind "Show order summary".
+      await expect(main(page).getByText('The Field Trench').first()).toBeAttached()
       await axe(page)
       await expectUniqueIds(page)
     })
@@ -240,7 +253,8 @@ test.describe('every state passes axe', () => {
     await expect(guide).toBeHidden()
 
     const sizes = main(page).getByRole('group', { name: /^Size(: \S+)?$/ })
-    await sizes.getByRole('button').filter({ hasNotText: 'Sold out' }).first().click()
+    // The sizes are toggle buttons; "Size guide" shares their group.
+    await sizes.locator('button[aria-pressed]').filter({ hasNotText: 'Sold out' }).first().click()
     await add.click()
     const drawer = page.getByRole('dialog', { name: 'Added to your bag' })
     await expect(drawer).toBeVisible()
@@ -346,8 +360,9 @@ async function smallTargets(page: Page): Promise<string[]> {
       let down = 0
       let left = 0
       let right = 0
-      while (up < 30 && answers(cx, cy - up - 1)) up++
-      while (down < 30 && answers(cx, cy + down + 1)) down++
+      // Far enough that a target measured from an off-centre point (a checkbox at the top of its row) still reaches 44 px.
+      while (up < 44 && answers(cx, cy - up - 1)) up++
+      while (down < 44 && answers(cx, cy + down + 1)) down++
       while (left < 60 && answers(cx - left - 1, cy)) left++
       while (right < 60 && answers(cx + right + 1, cy)) right++
       const width = Math.max(r.width, left + right + 1)
@@ -374,6 +389,15 @@ test.describe('phones', () => {
       expect(await smallTargets(page)).toEqual([])
     })
   }
+
+  test('every control in the bag and the checkout is a 44 px target', async ({ page }) => {
+    await guestWithBag(page)
+    for (const path of ['/bag', '/checkout']) {
+      await page.goto(path)
+      await settled(page)
+      expect(await smallTargets(page), path).toEqual([])
+    }
+  })
 
   test('every control in the account is a 44 px target', async ({ page }) => {
     await signInAsAnanya(page)
@@ -476,6 +500,7 @@ const SHOP_PAGES = [
   '/women',
   '/men',
   '/women/coats-jackets',
+  '/women/sale',
   '/search?q=trench',
   '/products/the-ink-coat',
   '/fabrics',
@@ -523,34 +548,81 @@ test.describe('performance', () => {
     }
   })
 
-  test('photographs are fetched at about the width they are shown', async ({ page }) => {
+  test('photographs are fetched at about the width they are shown, and no narrower', async ({ browser }, testInfo) => {
+    test.setTimeout(240_000)
     // next.config.ts: imageSizes and deviceSizes, the widths the image optimiser serves.
     const WIDTHS = [48, 64, 96, 128, 256, 384, 390, 640, 828, 1080, 1280, 1440, 1920, 2560]
-    for (const path of SHOP_PAGES) {
-      await page.goto(path)
-      await settled(page)
-      await page.waitForTimeout(500)
-      const images = await page.evaluate(() =>
-        [...document.querySelectorAll('img')]
-          .filter((img) => img.complete && /[?&]w=\d+/.test(img.currentSrc) && img.getBoundingClientRect().width > 0)
-          .map((img) => {
-            const box = img.getBoundingClientRect()
-            const natural = Number(img.getAttribute('width')) / Number(img.getAttribute('height')) || 1
-            // A photograph that fills a frame of another shape is drawn wider than the frame.
-            const cover = getComputedStyle(img).objectFit === 'cover' ? Math.max(1, natural / (box.width / box.height)) : 1
-            return {
-              alt: img.alt.slice(0, 40),
-              fetched: Number(/[?&]w=(\d+)/.exec(img.currentSrc)![1]),
-              needed: box.width * devicePixelRatio * cover,
-            }
-          }),
-      )
-      for (const image of images) {
-        const fits = WIDTHS.findIndex((w) => w >= image.needed)
-        const allowed = WIDTHS[Math.min(fits === -1 ? WIDTHS.length - 1 : fits + 1, WIDTHS.length - 1)]!
-        expect(image.fetched, `${path}: ${image.alt} needs ${Math.round(image.needed)} px`).toBeLessThanOrEqual(allowed)
+    const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL, locale } = testInfo.project.use
+    // The project's own screen, and on the desktop run a tablet too (768–1079 px has layouts of its own).
+    const screens = [{ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent }]
+    if (!isMobile) screens.push({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, isMobile: false, hasTouch: false, userAgent })
+    const pages = [...SHOP_PAGES, '/products/the-driving-gloves', '/journal/packing-for-a-winter-city-break']
+    for (const screen of screens) {
+      for (const path of pages) {
+        // A browser that has not seen the photographs: one already fetched wider for another page is
+        // reused, rightly, and would hide what this page asks for.
+        const context = await browser.newContext({ ...screen, baseURL, locale })
+        const page = await context.newPage()
+        await page.goto(path)
+        await settled(page)
+        // Down the whole page, so the photographs that load as they near the screen are fetched too.
+        await page.evaluate(async () => {
+          for (let y = 0; y < document.body.scrollHeight; y += 600) {
+            window.scrollTo(0, y)
+            await new Promise((resolve) => setTimeout(resolve, 50))
+          }
+          window.scrollTo(0, 0)
+        })
+        await page.waitForTimeout(1000)
+        const images = await page.evaluate(() =>
+          [...document.querySelectorAll('img')]
+            .filter((img) => img.complete && /[?&]w=\d+/.test(img.currentSrc) && img.getBoundingClientRect().width > 0)
+            .map((img) => {
+              const box = img.getBoundingClientRect()
+              const width = Number(img.getAttribute('width'))
+              const natural = width / Number(img.getAttribute('height')) || 1
+              // A photograph that fills a frame of another shape is drawn wider than the frame.
+              const cover = getComputedStyle(img).objectFit === 'cover' ? Math.max(1, natural / (box.width / box.height)) : 1
+              return {
+                alt: (img.alt || img.className).slice(0, 40),
+                fetched: Number(/[?&]w=(\d+)/.exec(img.currentSrc)![1]),
+                needed: box.width * devicePixelRatio * cover,
+                source: width,
+              }
+            }),
+        )
+        await context.close()
+        for (const image of images) {
+          const label = `${screen.viewport?.width} px, ${path}: ${image.alt} needs ${Math.round(image.needed)} px`
+          const fits = WIDTHS.findIndex((w) => w >= image.needed)
+          const allowed = WIDTHS[Math.min(fits === -1 ? WIDTHS.length - 1 : fits + 1, WIDTHS.length - 1)]!
+          expect(image.fetched, label).toBeLessThanOrEqual(allowed)
+          // Too narrow a file is drawn enlarged and looks soft (the original's width is the most there is).
+          expect(image.fetched, label).toBeGreaterThanOrEqual(Math.min(image.needed, image.source) * 0.9)
+        }
       }
     }
+  })
+
+  test('the sign-in drawer is fetched when it is wanted, not with every page', async ({ page }) => {
+    test.skip(!isDesktop(page), 'The header shows Account from 1080 px.')
+    const scripts: string[] = []
+    page.on('response', (response) => {
+      if (response.request().resourceType() === 'script') scripts.push(response.url())
+    })
+    await page.goto('/women')
+    await settled(page)
+    const loaded = async () => {
+      const bodies = await Promise.all(scripts.map((url) => page.request.get(url).then((r) => r.text())))
+      return bodies.some((body) => body.includes('Use email and password instead'))
+    }
+    expect(await loaded()).toBe(false)
+    const account = page.getByRole('button', { name: 'Account' })
+    await interactive(account)
+    await account.click()
+    await expect(page.getByRole('dialog', { name: 'Sign in or create an account' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByLabel('Mobile number')).toBeFocused()
+    expect(await loaded()).toBe(true)
   })
 
   test('prefetches of a page shell are not reused stale by the browser', async ({ request }) => {

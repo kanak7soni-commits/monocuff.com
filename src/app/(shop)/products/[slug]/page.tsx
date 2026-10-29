@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
 import { facts } from '@/content/facts'
 import { noCostEmiFrom } from '@/lib/emi'
@@ -242,9 +242,19 @@ function RailCard({ card, stock, sizes }: { card: ProductCardData; stock: Awaite
   return <ProductCard product={card} stockLine={stockLine(stock[card.id] ?? [])} sizes={sizes} />
 }
 
-/** Request-time: live stock and the viewer's wishlist, with the Product structured data. */
+/**
+ * Request-time: live stock and the viewer's wishlist, with the Product structured data. If they
+ * cannot be read (the database out of reach for a moment), the buy box stays as it was drawn
+ * before them: every size offered, with the bag checking stock when something is added.
+ */
 async function LiveBuyBox({ product, box }: { product: ProductData; box: BuyBoxProduct }) {
-  const [stock, saved] = await Promise.all([getStock(product.id), getWishlistProductIds()])
+  const live = await Promise.all([getStock(product.id), getWishlistProductIds()]).catch((error: unknown) => {
+    unstable_rethrow(error)
+    console.error('[product] could not read live stock', error)
+    return null
+  })
+  if (!live) return <BuyBox product={box} stock={null} />
+  const [stock, saved] = live
   return (
     <>
       {/* No reviews are published on the page, so no rating is claimed for it either. */}
@@ -254,9 +264,12 @@ async function LiveBuyBox({ product, box }: { product: ProductData; box: BuyBoxP
   )
 }
 
-/** Request-time: the delivery check starts from a signed-in customer's saved PIN code. */
+/** Request-time: the delivery check starts from a signed-in customer's saved PIN code (or none, if it cannot be read). */
 async function SavedPinCheck() {
-  const pin = await getSavedPin()
+  const pin = await getSavedPin().catch((error: unknown) => {
+    unstable_rethrow(error)
+    return null
+  })
   return <PinCheck initialPin={pin} />
 }
 

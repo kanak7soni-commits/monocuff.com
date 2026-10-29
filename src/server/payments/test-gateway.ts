@@ -15,7 +15,7 @@ const UPI_MINUTES = 5
 
 function upiQrPayload(input: { amount: number; orderNumber: string; providerRef: string }): string {
   const params = new URLSearchParams({
-    pa: 'tenteratelier@icici',
+    pa: store.upiPayee,
     pn: store.legalName,
     am: (input.amount / 100).toFixed(2),
     cu: 'INR',

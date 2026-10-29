@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { coverSizes } from '@/lib/images'
 import { cardImageSizes, cardLabel, colourSummary } from '@/lib/product-display'
 import type { ProductCardData } from '@/server/catalog'
 import { Price } from '@/ui/Price'
@@ -31,10 +32,17 @@ export interface ProductCardProps {
   sizes?: string
   /** A short muted line above the name, such as who a gift is for ("Women and men", "Men"). */
   kicker?: string | null
+  /**
+   * The photograph frame's width over its height: 2 : 3 unless the page gives the card another
+   * shape (the home page's wide gift card is 3 : 2). A photograph wider than its frame is drawn
+   * wider than the card, so it is fetched wider to stay sharp.
+   */
+  frameAspect?: number
   className?: string
 }
 
 const COMPACT_SIZES = '(min-width: 768px) 25vw, 46vw'
+const CARD_FRAME = 2 / 3
 
 /**
  * The one product card. The whole card is one link to the product: the link holds the words and
@@ -52,6 +60,7 @@ export function ProductCard({
   eager = false,
   sizes,
   kicker,
+  frameAspect = CARD_FRAME,
   className,
 }: ProductCardProps) {
   const label = cardLabel(product.label)
@@ -70,7 +79,7 @@ export function ProductCard({
           width={product.image.width}
           height={product.image.height}
           alt={product.image.alt}
-          sizes={imageSizes}
+          sizes={coverSizes(imageSizes, product.image, frameAspect)}
           className={styles.image}
           {...loading}
         />
@@ -80,7 +89,7 @@ export function ProductCard({
             width={product.hoverImage.width}
             height={product.hoverImage.height}
             alt=""
-            sizes={imageSizes}
+            sizes={coverSizes(imageSizes, product.hoverImage, frameAspect)}
             loading="lazy"
             className={styles.hover}
           />

@@ -14,9 +14,31 @@ export interface NavItem {
   emphasis?: 'sale'
 }
 
+/** The store's name, as customers read it; the labels below that carry it follow it. */
+const NAME = 'Tenter'
+
 export const store = {
-  name: 'Tenter',
+  name: NAME,
   wordmark: 'TENTER',
+  /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
+  description:
+    'Coats made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India, and fittings in Mumbai.',
+  /**
+   * The browser's toolbar colour on phones (`<meta name="theme-color">`). Keep it the same as the
+   * page ground, `--c-chambray` in tokens.css; tests/unit/theme.test.ts checks that they match.
+   */
+  themeColor: '#f0f1f3',
+  /** Order numbers read TN-0419 (and invoices TN/2026-27/0419); returns read RT-0120. Capital letters only. */
+  orderPrefix: 'TN',
+  returnPrefix: 'RT',
+  /** Names of the cookies and browser storage the shop keeps (also listed on the cookie policy page). */
+  storageKeys: {
+    session: 'tenter_session',
+    side: 'tenter_side',
+    pin: 'tenter_pin',
+  },
+  /** The UPI ID payments are made to, shown in the UPI QR code (the test gateway's stand-in until a real one is connected). */
+  upiPayee: 'tenteratelier@icici',
   legalName: 'Tenter Atelier Private Limited',
   registeredOffice: '14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001',
   gstin: '27ABCDE1234F1Z5',
@@ -35,9 +57,13 @@ export const store = {
     hours: 'Monday to Saturday, 10 am to 7 pm IST',
   },
   atelier: {
-    name: 'Tenter Atelier',
+    name: `${NAME} Atelier`,
     address: '14 Rampart Row, Kala Ghoda, Mumbai 400001',
     shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai',
+    /** "Book a fitting at our atelier in Kala Ghoda, Mumbai" */
+    area: 'Kala Ghoda, Mumbai',
+    /** "our Mumbai atelier" */
+    city: 'Mumbai',
   },
   locale: 'en-IN',
   currency: 'INR',
@@ -118,7 +144,7 @@ export const store = {
       {
         title: 'The house',
         links: [
-          { label: 'About Tenter', href: '/about' },
+          { label: `About ${NAME}`, href: '/about' },
           { label: 'The atelier', href: '/about/atelier' },
           { label: 'Journal', href: '/journal' },
           { label: 'Fabrics', href: '/fabrics' },

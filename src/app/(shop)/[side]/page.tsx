@@ -4,7 +4,7 @@ import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { journalStories, storiesForSide } from '@/content'
-import { staticImage } from '@/lib/images'
+import { coverSizes, staticImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
@@ -303,6 +303,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
                   kicker={forWhom(product.side)}
                   stockLine={lineFor(product)}
                   className={index === 0 ? styles.wideCard : undefined}
+                  frameAspect={index === 0 ? 3 / 2 : undefined}
                   sizes={
                     index === 0
                       ? '(min-width: 1440px) 644px, (min-width: 1080px) 45vw, 92vw'
@@ -387,7 +388,14 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
           </Link>
         </div>
         <div className={styles.journal}>
-          <StoryCard story={leadStory} variant="lead" side={side} className={styles.leadStory} />
+          <StoryCard
+            story={leadStory}
+            variant="lead"
+            side={side}
+            // Beside the list of stories once the band is wide enough for both, full width before.
+            sizes="(min-width: 1440px) 790px, (min-width: 976px) 56vw, 92vw"
+            className={styles.leadStory}
+          />
           <ul role="list" className={styles.storyList}>
             {moreStories.map((story) => (
               <li key={story.slug}>
@@ -464,9 +472,14 @@ function Headline({ text, chalk }: { text: string; chalk: string }) {
   )
 }
 
+/** The phone hero's frame (home.module.css): 390 wide by 420 high. */
+const PHONE_HERO_FRAME = 390 / 420
+
 /**
  * The campaign photograph: the landscape frame from 768 px and, where the campaign has one, a
  * taller frame for phones (art direction with <picture>). Only the frame that fits is fetched.
+ * A landscape photograph in the phone's taller frame is cropped at the sides, so it is fetched
+ * wide enough for the part that shows to stay sharp.
  */
 function HeroPicture({ campaign }: { campaign: Campaign }) {
   const wide = staticImage(campaign.hero.src)
@@ -485,6 +498,7 @@ function HeroPicture({ campaign }: { campaign: Campaign }) {
       <img
         {...img}
         srcSet={tallSet}
+        sizes={coverSizes('100vw', tall, PHONE_HERO_FRAME)}
         loading="eager"
         fetchPriority="high"
         className={styles.heroImage}
@@ -511,7 +525,8 @@ function CategoryFeature({ product, position }: { product: NonNullable<Awaited<R
           width={image.width}
           height={image.height}
           alt={image.alt}
-          sizes="(min-width: 1440px) 470px, (min-width: 1080px) 33vw, 92vw"
+          // From 768 px the photograph sits in a 520 px tall frame beside the index, cropped at the sides.
+          sizes="(min-width: 1440px) 470px, (min-width: 1080px) 33vw, (min-width: 768px) 45vw, 92vw"
           className={styles.featureImage}
           style={position ? { objectPosition: position } : undefined}
         />
@@ -536,7 +551,8 @@ function AtelierImage() {
       width={width}
       height={height}
       alt={atelier.image.alt}
-      sizes="(min-width: 1440px) 680px, (min-width: 1080px) 48vw, 100vw"
+      // Beside the text once the band is wide enough for both (home.module.css), full width before.
+      sizes="(min-width: 1440px) 680px, (min-width: 972px) 48vw, (min-width: 768px) 92vw, 100vw"
       className={styles.atelierImage}
     />
   )

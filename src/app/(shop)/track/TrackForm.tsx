@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { trackOrderAction, type TrackedOrder } from '@/app/actions/track'
+import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -14,7 +15,7 @@ import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { store } from '@/theme/store'
 import styles from './track.module.css'
 
-const NUMBER_ERROR = 'Enter the order number from your confirmation email, for example TN-0396.'
+const NUMBER_ERROR = `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.`
 const MOBILE_ERROR = 'Enter the 10-digit mobile number you gave at checkout, for example 98200 41873.'
 
 function swatch(src: string) {
@@ -177,7 +178,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
       <p id="track-intro" className={styles.intro}>
         Enter the order number from your confirmation email and the mobile number you gave at checkout.
       </p>
-      <Field id="track-number" label="Order number" error={errors.number} hint="It begins with TN, for example TN-0396">
+      <Field id="track-number" label="Order number" error={errors.number} hint={`It begins with ${store.orderPrefix}, for example ${EXAMPLE_ORDER_NUMBER}`}>
         {(p) => (
           <TextInput
             {...p}

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Fragment, type CSSProperties } from 'react'
 import { isSitePath, parseInline } from '@/content/text'
 import type { Block, Figure } from '@/content/types'
-import { staticImage } from '@/lib/images'
+import { coverSizes, staticImage } from '@/lib/images'
 import type { ProductCardData } from '@/server/catalog'
 import { Accordion } from '@/ui/Accordion'
 import { Button } from '@/ui/Button'
@@ -236,12 +236,15 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
       )
     case 'image': {
       const layout = block.layout ?? 'wide'
+      // A story crops its photographs to frames (Blocks.module.css): 3 : 2 across the text, 4 : 5
+      // beside it from 1080 px. A photograph wider than its frame is fetched wider to stay sharp.
+      const photo = staticImage(block.src)
       const sizes = story
         ? layout === 'aside'
-          ? '(min-width: 1080px) 340px, (min-width: 768px) 680px, 92vw'
+          ? `${coverSizes('(min-width: 1080px) 340px', photo, 4 / 5)}, (min-width: 768px) 680px, 92vw`
           : layout === 'full'
-            ? '(min-width: 1440px) 1312px, 92vw'
-            : '(min-width: 1440px) 1120px, (min-width: 1080px) 78vw, 92vw'
+            ? coverSizes('(min-width: 1440px) 1312px, 92vw', photo, 3 / 2)
+            : coverSizes('(min-width: 1440px) 1120px, (min-width: 1080px) 78vw, 92vw', photo, 3 / 2)
         : layout === 'aside'
           ? '(min-width: 1080px) 300px, 92vw'
           : '(min-width: 1080px) 720px, 92vw'
@@ -254,7 +257,12 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
             <FigureView
               key={i}
               figure={figure}
-              sizes={story ? '(min-width: 1440px) 656px, (min-width: 768px) 46vw, 92vw' : '(min-width: 1080px) 350px, (min-width: 768px) 46vw, 92vw'}
+              // Gallery photographs fill 4 : 5 frames.
+              sizes={coverSizes(
+                story ? '(min-width: 1440px) 656px, (min-width: 768px) 46vw, 92vw' : '(min-width: 1080px) 350px, (min-width: 768px) 46vw, 92vw',
+                staticImage(figure.src),
+                4 / 5,
+              )}
               className={styles.galleryFigure}
             />
           ))}
@@ -284,7 +292,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
       return (
         <aside aria-label={product.name} className={styles.product}>
           <Link href={product.href} tabIndex={-1} aria-hidden="true" className={styles.productImage}>
-            <Image src={image.src} width={image.width} height={image.height} alt="" sizes="(min-width: 1080px) 340px, 40vw" />
+            <Image src={image.src} width={image.width} height={image.height} alt="" sizes="(min-width: 1080px) 340px, 37vw" />
           </Link>
           <div className={styles.productBody}>
             <p className={styles.productTitle}>

@@ -63,7 +63,17 @@
 }
 
 .nameLink {
+  position: relative;
   text-decoration: none;
+}
+
+/* A one-line name is a 24 px link: on touch screens it answers across a 44 px band. */
+@media (pointer: coarse) {
+  .nameLink::after {
+    content: '';
+    position: absolute;
+    inset: -10px 0;
+  }
 }
 
 .nameLink:hover .name {

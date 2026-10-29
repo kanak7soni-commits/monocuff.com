@@ -7,7 +7,7 @@ import { listProducts, type ProductCardData } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getYouMayAlsoLike } from '@/server/related'
 import { getWishlistView } from '@/server/shopper'
-import type { Side } from '@/theme/store'
+import { store, type Side } from '@/theme/store'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { Skeleton } from '@/ui/Skeleton'
@@ -42,7 +42,7 @@ export default function WishlistPage() {
 }
 
 async function rememberedSide(): Promise<Side> {
-  return (await cookies()).get('tenter_side')?.value === 'men' ? 'men' : 'women'
+  return (await cookies()).get(store.storageKeys.side)?.value === 'men' ? 'men' : 'women'
 }
 
 /** Request-time: the viewer's wishlist with live stock. */

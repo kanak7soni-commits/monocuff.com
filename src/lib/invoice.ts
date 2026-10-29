@@ -1,5 +1,6 @@
 /** Helpers for the GST tax invoice. */
 
+import { store } from '@/theme/store'
 import { istParts } from './dates'
 import type { Paise } from './money'
 
@@ -56,5 +57,5 @@ export function financialYear(date: Date): string {
 
 /** Invoice number derived from the order number: TN-0419 placed in 2026-27 → "TN/2026-27/0419". */
 export function invoiceNumber(orderNumber: string, placedAt: Date): string {
-  return `TN/${financialYear(placedAt)}/${orderNumber.replace(/^TN-/, '')}`
+  return `${store.orderPrefix}/${financialYear(placedAt)}/${orderNumber.slice(store.orderPrefix.length + 1)}`
 }

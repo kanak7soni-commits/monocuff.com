@@ -3,11 +3,11 @@ import 'server-only'
 import { createHmac, randomInt, scrypt as scryptCb, timingSafeEqual, randomBytes } from 'node:crypto'
 import { promisify } from 'node:util'
 import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
-import { db } from './db/client'
+import { db, type Tx } from './db/client'
 import { otpChallenges, users } from './db/schema'
 import { env } from './env'
 import { sendSignInCode } from './messages'
-import { checkRate, clearRate, clientAddress, recordRate, takeRate, waitPhrase, type RateRule } from './rate-limit'
+import { clearRate, clientAddress, releaseRate, takeRate, waitPhrase, type RateRule } from './rate-limit'
 import { getViewer, signInAs } from './session'
 
 const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>
@@ -31,7 +31,9 @@ function sendRules(session: string | null, address: string | null): RateRule[] {
 
 /*
  * Wrong passwords: ten for one email address and thirty from one network address in fifteen
- * minutes, then a wait. Signing in with a code sent to the mobile stays open throughout.
+ * minutes, then a wait. Signing in with a code sent to the mobile stays open throughout. Each
+ * attempt is counted before the password is checked, so guesses sent all at once are limited
+ * too; an attempt that signs in is given back.
  */
 const PASSWORD_WINDOW_SECONDS = 15 * 60
 function passwordRules(email: string, address: string | null): RateRule[] {
@@ -60,11 +62,9 @@ function hashCode(mobile: string, code: string): string {
 
 export type SendCodeResult = { ok: true; resendInSeconds: number } | { ok: false; message: string; retryInSeconds?: number }
 
-export async function sendCode(rawMobile: unknown): Promise<SendCodeResult> {
-  const mobile = typeof rawMobile === 'string' ? normaliseMobile(rawMobile) : null
-  if (!mobile) return { ok: false, message: 'Enter a 10-digit mobile number, for example 98200 41873.' }
-
-  const recent = await db
+/** The limits for one number (a code every 30 seconds, five an hour), from the codes already sent to it. */
+async function numberLimit(tx: Tx | typeof db, mobile: string): Promise<SendCodeResult | null> {
+  const recent = await tx
     .select({ createdAt: otpChallenges.createdAt })
     .from(otpChallenges)
     .where(and(eq(otpChallenges.mobile, mobile), gt(otpChallenges.createdAt, sql`now() - interval '1 hour'`)))
@@ -77,6 +77,15 @@ export async function sendCode(rawMobile: unknown): Promise<SendCodeResult> {
   if (recent.length >= MAX_SENDS_PER_HOUR) {
     return { ok: false, message: 'Too many codes have been requested for this number. Please try again in an hour.' }
   }
+  return null
+}
+
+export async function sendCode(rawMobile: unknown): Promise<SendCodeResult> {
+  const mobile = typeof rawMobile === 'string' ? normaliseMobile(rawMobile) : null
+  if (!mobile) return { ok: false, message: 'Enter a 10-digit mobile number, for example 98200 41873.' }
+
+  const refused = await numberLimit(db, mobile)
+  if (refused) return refused
   const [viewer, address] = await Promise.all([getViewer(), clientAddress()])
   const allowed = await takeRate(sendRules(viewer?.sessionId ?? null, address))
   if (!allowed.ok) {
@@ -84,11 +93,20 @@ export async function sendCode(rawMobile: unknown): Promise<SendCodeResult> {
   }
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
-  await db.insert(otpChallenges).values({
-    mobile,
-    codeHash: hashCode(mobile, code),
-    expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
+  // Requests for the same number queue here and check its limits again, so a burst sent all at
+  // once (a double tap, a script) sends one code, not one each.
+  const queued = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('sign-in-code'), hashtext(${mobile}))`)
+    const late = await numberLimit(tx, mobile)
+    if (late) return late
+    await tx.insert(otpChallenges).values({
+      mobile,
+      codeHash: hashCode(mobile, code),
+      expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
+    })
+    return null
   })
+  if (queued) return queued
   await sendSignInCode(mobile, code)
   return { ok: true, resendInSeconds: RESEND_SECONDS }
 }
@@ -165,7 +183,8 @@ export async function signInWithPassword(rawEmail: unknown, rawPassword: unknown
   if (!email || email.length > 254 || !rawPassword || rawPassword.length > MAX_PASSWORD_LENGTH) return failure
 
   const rules = passwordRules(email, await clientAddress())
-  const allowed = await checkRate(rules)
+  const attemptAt = new Date()
+  const allowed = await takeRate(rules, attemptAt)
   if (!allowed.ok) {
     return {
       ok: false,
@@ -177,11 +196,10 @@ export async function signInWithPassword(rawEmail: unknown, rawPassword: unknown
   const right = user?.passwordHash
     ? await verifyPassword(rawPassword, user.passwordHash)
     : (await scrypt(rawPassword, DECOY_SALT, 64), false)
-  if (!user || !right) {
-    await recordRate(rules)
-    return failure
-  }
+  if (!user || !right) return failure
+  // Signed in: the address's wrong passwords stand, but this attempt was not one of them.
   await clearRate(rules.slice(0, 1))
+  await releaseRate(rules.slice(1), attemptAt)
   await signInAs(user.id)
   return { ok: true, isNewCustomer: false }
 }

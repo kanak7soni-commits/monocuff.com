@@ -23,7 +23,8 @@
   --c-chalk-blue: #2f4a8a;
   --c-weld: #c9a13b;
   --c-pattern-paper: #f3f1ea;
-  --c-scrim: rgb(18 24 41 / 0.5);
+  /* Scrim and shadows are indigo deep, made transparent, so they follow the dye book. */
+  --c-scrim: color-mix(in srgb, var(--c-indigo-deep) 50%, transparent);
 
   /* Inverse-only named colours (on indigo deep) */
   --c-inv-text: #f7f6f2;
@@ -105,6 +106,11 @@
   --tracking-heading: -0.015em;
   --tracking-label: 0.09em;
   --tracking-wordmark: 0.34em;
+  /* The wordmark set smaller is spaced a little tighter; these follow --tracking-wordmark. */
+  --tracking-wordmark-md: calc(var(--tracking-wordmark) * 0.94);
+  --tracking-wordmark-sm: calc(var(--tracking-wordmark) * 0.88);
+  --tracking-wordmark-xs: calc(var(--tracking-wordmark) * 0.7);
+  --tracking-wordmark-xxs: calc(var(--tracking-wordmark) * 0.65);
 
   /* 3b. Space */
   --s-1: 4px;
@@ -130,8 +136,10 @@
 
   /* 3d. Shape and depth: corners are square; only drawers, dialogs and menus cast a shadow */
   --radius: 0;
-  --shadow-overlay: 0 24px 48px -24px rgb(18 24 41 / 0.5);
-  --shadow-drawer: -24px 0 48px -24px rgb(18 24 41 / 0.6);
+  --shadow-overlay: 0 24px 48px -24px color-mix(in srgb, var(--c-indigo-deep) 50%, transparent);
+  --shadow-drawer: -24px 0 48px -24px color-mix(in srgb, var(--c-indigo-deep) 60%, transparent);
+  /* A drawer from the left (the phone menu) casts its shadow to the right. */
+  --shadow-drawer-left: 24px 0 48px -24px color-mix(in srgb, var(--c-indigo-deep) 60%, transparent);
 
   /* 3e. Motion: one signature moment (the thread), everything else quiet */
   --ease: cubic-bezier(0.2, 0, 0, 1);

@@ -110,7 +110,8 @@ export function stockLine(
 export interface GridColumns {
   phone: 1 | 2
   tablet: 2 | 3
-  desktop: 3 | 4
+  /** 5 where a grid of four cards shares its row with a column as wide as a card (Read next in a story). */
+  desktop: 3 | 4 | 5
 }
 
 export const DEFAULT_GRID_COLUMNS: GridColumns = { phone: 2, tablet: 3, desktop: 3 }

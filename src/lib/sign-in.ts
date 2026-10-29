@@ -6,7 +6,7 @@
 /** Where a customer goes after signing in when nothing else is asked for. */
 export const DEFAULT_RETURN_PATH = '/account'
 
-const BASE = 'https://tenter.invalid'
+const BASE = 'https://shop.invalid'
 
 /**
  * A safe address to return to after signing in, from an untrusted `?next=` value.

@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { totals, type Totals } from '@/lib/pricing'
 import type { Paise } from '@/lib/money'
 import { sizeLabel } from '@/lib/sizes'
@@ -50,12 +50,15 @@ async function findCart(viewer: Viewer) {
 async function findOrCreateCart(viewer: Viewer) {
   const existing = await findCart(viewer)
   if (existing) return existing
+  // Two first additions at once (a double click) both find no bag; the second uses the first's.
   const [created] = await db
     .insert(carts)
     .values(viewer.userId ? { userId: viewer.userId } : { sessionId: viewer.sessionId })
+    .onConflictDoNothing()
     .returning()
-  if (!created) throw new Error('Could not create a bag')
-  return created
+  const cart = created ?? (await findCart(viewer))
+  if (!cart) throw new Error('Could not create a bag')
+  return cart
 }
 
 /** The viewer's bag with live stock and totals. Request-time: use inside Suspense or actions. */
@@ -137,21 +140,32 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .from(cartLines)
     .where(and(eq(cartLines.cartId, cart.id), eq(cartLines.variantId, variantId)))
     .limit(1)
-  const wanted = (existing?.quantity ?? 0) + quantity
   const allowed = Math.min(MAX_PER_LINE, variant.stock)
-  if (wanted > allowed) {
-    return {
-      ok: false,
-      message:
-        allowed === MAX_PER_LINE
-          ? 'You can add up to 5 of each item. For larger orders, please contact client services.'
-          : `Only ${variant.stock} left in ${variant.size}, and your bag already holds ${existing?.quantity ?? 0}.`,
-    }
-  }
-  if (existing) {
-    await db.update(cartLines).set({ quantity: wanted }).where(eq(cartLines.id, existing.id))
-  } else {
-    await db.insert(cartLines).values({ cartId: cart.id, variantId, quantity })
+  const refusal = (held: number): BagResult => ({
+    ok: false,
+    message:
+      allowed === MAX_PER_LINE
+        ? 'You can add up to 5 of each item. For larger orders, please contact client services.'
+        : `Only ${variant.stock} left in ${variant.size}, and your bag already holds ${held}.`,
+  })
+  if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)
+  // One statement adds the line or adds to it, within the limit, so two additions at once (a
+  // double click, two tabs) can neither fail on each other nor take the line past the limit.
+  const [saved] = await db
+    .insert(cartLines)
+    .values({ cartId: cart.id, variantId, quantity })
+    .onConflictDoUpdate({
+      target: [cartLines.cartId, cartLines.variantId],
+      set: { quantity: sql`${cartLines.quantity} + excluded.quantity` },
+      setWhere: sql`${cartLines.quantity} + excluded.quantity <= ${allowed}`,
+    })
+    .returning({ id: cartLines.id })
+  if (!saved) {
+    const [held] = await db
+      .select({ quantity: cartLines.quantity })
+      .from(cartLines)
+      .where(and(eq(cartLines.cartId, cart.id), eq(cartLines.variantId, variantId)))
+    return refusal(held?.quantity ?? 0)
   }
   return { ok: true, cart: await loadCart(cart) }
 }

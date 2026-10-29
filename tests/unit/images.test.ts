@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { coverSizes, staticImage } from '@/lib/images'
+import { CELL_SIZES, cellSizes } from '@/ui/ProductGallery/layout'
 
 describe('cover sizes', () => {
   const landscape = { width: 1200, height: 800 }
@@ -36,5 +37,26 @@ describe('cover sizes', () => {
   it('reads the dimensions of a graded photograph', () => {
     expect(staticImage('/images/fabrics/loden.jpg')).toEqual({ src: '/images/fabrics/loden.jpg', width: 1200, height: 800 })
     expect(() => staticImage('/images/missing.jpg')).toThrow(/Unknown image/)
+  })
+})
+
+describe('product photographs', () => {
+  it('fetches a landscape photograph on a 2 : 3 product card wide enough to stay sharp', () => {
+    // The Driving Gloves are a 3 : 2 still life: in a 2 : 3 card they are drawn 2.25 times its width.
+    expect(coverSizes('(min-width: 1440px) 310px, (min-width: 1080px) 23vw, (min-width: 768px) 31vw, 46vw', { width: 1600, height: 1067 }, 2 / 3)).toBe(
+      '(min-width: 1440px) 698px, (min-width: 1080px) 52vw, (min-width: 768px) 70vw, 104vw',
+    )
+  })
+
+  it('sizes a close-up of the fabric for the gallery cell it fills, at each width', () => {
+    // A 4 : 3 close-up: twice the cell's width in the 2 : 3 cells from 1080 px, 1.78 times in the 3 : 4 frame below.
+    expect(cellSizes({ width: 1600, height: 1200 })).toBe(
+      '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 86vw, calc(calc(100vw - 68px) * 1.778)',
+    )
+  })
+
+  it('leaves a portrait photograph’s cell as it is', () => {
+    expect(cellSizes({ width: 1067, height: 1600 })).toBe(CELL_SIZES)
+    expect(cellSizes({ width: 1067, height: 1600 }, '(min-width: 1080px) 300px, 50vw')).toBe('(min-width: 1080px) 300px, 50vw')
   })
 })

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
-import { expectProfessionalCopy, latestCode, stockOf } from './helpers'
+import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, stockOf } from './helpers'
 
 /*
  * Checkout, payment and the order confirmation (Checkout, MCheckout, PaymentStates and
@@ -13,6 +13,9 @@ import { expectProfessionalCopy, latestCode, stockOf } from './helpers'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+
+// The whole run signs in from one address; each test starts clear of the hourly limits for it.
+test.beforeEach(forgetSignInCodeLimits)
 
 test.afterAll(async () => {
   await db.end()

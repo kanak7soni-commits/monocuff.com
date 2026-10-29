@@ -100,16 +100,20 @@ export async function takeRate(rules: readonly RateRule[], now = new Date()): Pr
   })
 }
 
-/** Whether every rule still has an attempt left, without counting one (for limits on failures only). */
-export async function checkRate(rules: readonly RateRule[], now = new Date()): Promise<RateVerdict> {
-  const list = active(rules)
-  if (!list.length) return { ok: true }
-  return evaluate(db, list, now)
-}
-
-/** Counts one attempt against every rule, whatever the count (a failed password, say). */
-export async function recordRate(rules: readonly RateRule[], now = new Date()): Promise<void> {
-  await insertHits(db, active(rules), now)
+/**
+ * Gives back the attempt `takeRate(rules, at)` counted (a password that turned out to be right,
+ * say), so a limit on failures can still count every attempt the moment it starts. Limits that
+ * only checked first and counted afterwards would let a burst of attempts sent at once through.
+ */
+export async function releaseRate(rules: readonly RateRule[], at: Date): Promise<void> {
+  for (const rule of active(rules)) {
+    const [hit] = await db
+      .select({ id: rateLimitHits.id })
+      .from(rateLimitHits)
+      .where(and(eq(rateLimitHits.bucket, rule.bucket), eq(rateLimitHits.key, rule.hash), eq(rateLimitHits.at, at)))
+      .limit(1)
+    if (hit) await db.delete(rateLimitHits).where(eq(rateLimitHits.id, hit.id))
+  }
 }
 
 /** Forgets the attempts counted for these rules' keys (after a successful sign-in, say). */

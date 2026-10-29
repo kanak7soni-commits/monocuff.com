@@ -73,7 +73,7 @@ export function lookRowFor(side: Side, kind: CollectionKind, slug: string): Look
 export const FITTINGS_TILE = {
   eyebrow: 'Fittings at the atelier',
   title: `Complimentary sleeve and hem alterations within ${store.policies.alterationDays} days`,
-  text: 'In person at our Mumbai atelier, or by video from anywhere in India.',
+  text: `In person at our ${store.atelier.city} atelier, or by video from anywhere in India.`,
   link: { label: 'Book a fitting', href: store.announcement.link.href },
   image: {
     src: '/images/editorial/atelier-tools.jpg',

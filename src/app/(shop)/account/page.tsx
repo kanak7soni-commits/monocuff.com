@@ -340,8 +340,8 @@ function Fittings({ piece }: { piece: string | null }) {
         </h2>
         <p className={styles.body}>
           {name
-            ? `Your ${name} comes with complimentary sleeve and hem alterations within ${store.policies.alterationDays} days of delivery. Book a fitting at our atelier in Kala Ghoda, Mumbai, or by video from anywhere in India.`
-            : `Sleeve and hem alterations are complimentary within ${store.policies.alterationDays} days of delivery. Book a fitting at our atelier in Kala Ghoda, Mumbai, or by video from anywhere in India.`}
+            ? `Your ${name} comes with complimentary sleeve and hem alterations within ${store.policies.alterationDays} days of delivery. Book a fitting at our atelier in ${store.atelier.area}, or by video from anywhere in India.`
+            : `Sleeve and hem alterations are complimentary within ${store.policies.alterationDays} days of delivery. Book a fitting at our atelier in ${store.atelier.area}, or by video from anywhere in India.`}
         </p>
         <p className={styles.small}>Relining, new buttons and other repairs are booked the same way.</p>
         <div className={styles.fitButtons}>

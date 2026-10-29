@@ -7,6 +7,7 @@ import { cache } from 'react'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, orders, sessions, users, wishlistItems } from './db/schema'
 import { env } from './env'
+import { store } from '@/theme/store'
 
 /**
  * One cookie identifies the browser. It holds a random token; the database stores only its
@@ -14,7 +15,7 @@ import { env } from './env'
  * bag and wishlist; signing in rotates the token and moves those to the account.
  */
 
-export const SESSION_COOKIE = 'tenter_session'
+export const SESSION_COOKIE = store.storageKeys.session
 const SESSION_DAYS = 90
 
 export interface Viewer {

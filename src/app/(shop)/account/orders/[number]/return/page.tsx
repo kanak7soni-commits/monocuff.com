@@ -6,6 +6,7 @@ import { standIn } from '@/content/facts'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/sizes'
+import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProduct, getStock } from '@/server/catalog'
@@ -20,11 +21,9 @@ import styles from './return.module.css'
 
 type Params = Promise<{ number: string }>
 
-const ORDER_NUMBER = /^TN-\d{4,}$/
-
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { number } = await params
-  const valid = ORDER_NUMBER.test(number)
+  const valid = isOrderNumber(number)
   return pageMetadata({
     title: valid ? `Return items from order ${number}` : 'Return items',
     description: `Free returns within ${store.policies.returnDays} days, with doorstep pickup: choose the items, a refund or another size, and a pickup date.`,
@@ -50,7 +49,7 @@ export default function ReturnPage({ params }: { params: Params }) {
 async function ReturnContent({ params }: { params: Params }) {
   const { number } = await params
   const user = await requireAccount(`/account/orders/${number}/return`)
-  if (!ORDER_NUMBER.test(number)) notFound()
+  if (!isOrderNumber(number)) notFound()
   await connection()
   const now = new Date()
   const info = await getReturnable(number, now)

@@ -1,11 +1,21 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useShopPathname } from '@/ui/SideSwitch/side'
-import { SignInDrawer } from '@/ui/SignInDrawer'
 import styles from './AccountButton.module.css'
+
+/*
+ * The sign-in drawer (and the form inside it) is fetched only when it is about to be used, so
+ * the header does not send it with every page: the request starts when a pointer reaches the
+ * button or the button takes focus, and the drawer opens as soon as it has arrived.
+ */
+const loadSignInDrawer = () => import('@/ui/SignInDrawer')
+const SignInDrawer = lazy(() => loadSignInDrawer().then((module) => ({ default: module.SignInDrawer })))
+function prepareSignInDrawer() {
+  void loadSignInDrawer()
+}
 
 export interface AccountButtonProps {
   signedIn: boolean
@@ -49,6 +59,8 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
           className={styles.account}
           aria-haspopup="dialog"
           aria-expanded={open}
+          onPointerEnter={prepareSignInDrawer}
+          onFocus={prepareSignInDrawer}
           onClick={() => {
             setUsed(true)
             setOpen(true)
@@ -61,7 +73,9 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
           button styles do not reach the drawer's contents. Mounted only after a press, in the browser. */}
       {used
         ? createPortal(
-            <SignInDrawer open={open} onClose={() => setOpen(false)} firstName={firstName} returnFocusRef={linkRef} />,
+            <Suspense fallback={null}>
+              <SignInDrawer open={open} onClose={() => setOpen(false)} firstName={firstName} returnFocusRef={linkRef} />
+            </Suspense>,
             document.body,
           )
         : null}

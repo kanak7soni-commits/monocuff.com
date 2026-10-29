@@ -37,10 +37,20 @@
 }
 
 .nameLink {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 1px;
   text-decoration: none;
+}
+
+/* The name and fabric lines make a 40 px link: on touch screens it answers a few pixels beyond them. */
+@media (pointer: coarse) {
+  .nameLink::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
 }
 
 .nameLink:hover .name {

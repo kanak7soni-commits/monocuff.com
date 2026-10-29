@@ -2,18 +2,18 @@
 
 import { usePathname } from 'next/navigation'
 import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react'
-import type { Side } from '@/theme/store'
+import { store, type Side } from '@/theme/store'
 
 /*
  * Which side of the shop (Women or Men) the shopper is in. The path decides on side pages
  * (/women…, /men…); on neutral pages (bag, search, product pages, help) the side last browsed,
- * remembered in the tenter_side cookie, decides; Women by default.
+ * remembered in the side cookie (store.storageKeys.side), decides; Women by default.
  *
  * Calls usePathname, so a component using it must sit inside a <Suspense> boundary when it can
  * render under a route whose dynamic params are only known at request time.
  */
 
-export const SIDE_COOKIE = 'tenter_side'
+export const SIDE_COOKIE = store.storageKeys.side
 const ONE_YEAR = 365 * 86_400
 
 export function sideFromPath(pathname: string | null | undefined): Side | null {
@@ -42,7 +42,7 @@ function subscribe(listener: () => void) {
 }
 
 function readRemembered(): Side | null {
-  const match = /(?:^|;\s*)tenter_side=(women|men)(?:;|$)/.exec(document.cookie)
+  const match = new RegExp(`(?:^|;\\s*)${SIDE_COOKIE}=(women|men)(?:;|$)`).exec(document.cookie)
   return match ? (match[1] as Side) : null
 }
 

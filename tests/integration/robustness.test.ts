@@ -1,0 +1,208 @@
+import { execSync } from 'node:child_process'
+import { and, count, eq, inArray, sql } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { asBrowser, jar, newBrowser, type Browser } from './setup'
+import { db } from '@/server/db/client'
+import { carts, orders, outbox, payments, products, users, variants } from '@/server/db/schema'
+import { addToBag, getCart } from '@/server/cart'
+import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, placeOrder, REFUND_DUE, type PlaceOrderResult } from '@/server/orders'
+import { getViewer, signInAs } from '@/server/session'
+
+/*
+ * What happens when things happen at the same moment: shoppers buying the last piece, a double
+ * click on Place order or Add to bag, a payment approved twice or as its time runs out. Each
+ * shopper is a browser of its own (asBrowser), and their requests really do run at once.
+ */
+
+const env = { ...process.env }
+
+beforeAll(() => {
+  execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env, stdio: 'pipe' })
+})
+beforeEach(() => jar.clear())
+
+async function variantOf(slug: string, size: string) {
+  const [row] = await db
+    .select({ id: variants.id, stock: variants.stock })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(and(eq(products.slug, slug), eq(variants.size, size)))
+    .limit(1)
+  if (!row) throw new Error(`no variant ${slug} ${size}`)
+  return row
+}
+
+async function stockOf(id: number) {
+  const [row] = await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, id))
+  return row!.stock
+}
+
+function checkout(name: string, mobile: string, payment: unknown = { method: 'card' }, email = 'shopper@example.in') {
+  return {
+    mobile,
+    email,
+    whatsappUpdates: false,
+    newsletter: false,
+    address: { fullName: name, pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', city: 'Bengaluru', stateCode: '29' },
+    billingSame: true,
+    deliveryMethod: 'standard',
+    payment,
+  }
+}
+
+/** A shopper in a browser of their own with this piece in the bag. */
+async function shopperWith(variantId: number, quantity = 1): Promise<Browser> {
+  const browser = newBrowser()
+  await asBrowser(browser, async () => {
+    const added = await addToBag(variantId, quantity)
+    if (!added.ok) throw new Error(added.message)
+  })
+  return browser
+}
+
+describe('the last piece', () => {
+  it('goes to one of two shoppers who place their orders at the same moment, and stock never goes below zero', async () => {
+    const coat = await variantOf('the-ink-coat', 'M')
+    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, coat.id))
+    const [first, second] = [await shopperWith(coat.id), await shopperWith(coat.id)]
+
+    const results = await Promise.all([
+      asBrowser(first, () => placeOrder(checkout('Meera Iyer', '99000 12345'))),
+      asBrowser(second, () => placeOrder(checkout('Rhea Kapoor', '99000 54321'))),
+    ])
+    const placed = results.filter((r): r is Extract<PlaceOrderResult, { ok: true }> => r.ok)
+    const refused = results.filter((r) => !r.ok)
+    expect(placed).toHaveLength(1)
+    expect(refused).toEqual([{ ok: false, message: 'The Ink Coat in size M (UK 10) has just sold out. Please remove it from your bag.' }])
+    expect(await stockOf(coat.id)).toBe(0)
+    // The shopper who missed out keeps the piece in the bag to see it is sold out; no order was made for them.
+    const [made] = await db.select({ n: count() }).from(orders).where(sql`${orders.shippingAddress}->>'fullName' in ('Meera Iyer', 'Rhea Kapoor')`)
+    expect(made!.n).toBe(1)
+  })
+
+  it('goes to exactly as many shoppers as there are pieces when many check out at once', async () => {
+    const crew = await variantOf('the-merino-crew', 'S')
+    await db.update(variants).set({ stock: 3 }).where(eq(variants.id, crew.id))
+    const browsers = await Promise.all(Array.from({ length: 8 }, () => shopperWith(crew.id)))
+    const results = await Promise.all(
+      browsers.map((browser, i) => asBrowser(browser, () => placeOrder(checkout(`Shopper ${i}`, `9900077${String(i).padStart(3, '0')}`)))),
+    )
+    expect(results.filter((r) => r.ok)).toHaveLength(3)
+    expect(results.filter((r) => !r.ok)).toHaveLength(5)
+    expect(await stockOf(crew.id)).toBe(0)
+  })
+})
+
+describe('a double click on Place order', () => {
+  it('leaves one order waiting for payment and holds the pieces once', async () => {
+    const gloves = await variantOf('the-driving-gloves', '8')
+    const browser = await shopperWith(gloves.id)
+    const results = await Promise.all([
+      asBrowser(browser, () => placeOrder(checkout('Meera Iyer', '99000 12345', { method: 'upi', flow: 'qr' }))),
+      asBrowser(browser, () => placeOrder(checkout('Meera Iyer', '99000 12345', { method: 'upi', flow: 'qr' }))),
+    ])
+    expect(results.every((r) => r.ok)).toBe(true)
+    const numbers = results.flatMap((r) => (r.ok ? [r.orderNumber] : []))
+    const states = await db.select({ status: orders.status }).from(orders).where(inArray(orders.number, numbers))
+    expect(states.filter((s) => s.status === 'pending_payment')).toHaveLength(1)
+    expect(await stockOf(gloves.id)).toBe(gloves.stock - 1)
+  })
+})
+
+describe('payment outcomes', () => {
+  async function unpaid(slug: string, size: string) {
+    const piece = await variantOf(slug, size)
+    const browser = await shopperWith(piece.id)
+    const result = await asBrowser(browser, () => placeOrder(checkout('Meera Iyer', '99000 12345', { method: 'upi', flow: 'qr' }, 'meera.iyer@example.in')))
+    if (!result.ok || !result.paymentId) throw new Error('not placed')
+    return { piece, browser, orderNumber: result.orderNumber, paymentId: result.paymentId }
+  }
+
+  async function confirmations(orderNumber: string) {
+    const [row] = await db
+      .select({ n: count() })
+      .from(outbox)
+      .where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'email'), sql`${outbox.body} like ${`%${orderNumber}%`}`))
+    return row!.n
+  }
+
+  it('confirms the order once when the gateway reports the same payment twice at once', async () => {
+    const { browser, orderNumber, paymentId } = await unpaid('the-bias-slip', 'S')
+    await Promise.all([applyPaymentOutcome(paymentId, { kind: 'captured' }), applyPaymentOutcome(paymentId, { kind: 'captured' })])
+    const order = await asBrowser(browser, () => getOrderForViewer(orderNumber))
+    expect(order).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' })
+    expect(await confirmations(orderNumber)).toBe(1)
+    const [payment] = await db.select().from(payments).where(eq(payments.id, paymentId))
+    expect(payment!.events.filter((e) => e.type === 'captured')).toHaveLength(1)
+  })
+
+  it('either confirms the order or releases it when the money arrives as its time runs out, never both', async () => {
+    const { piece, browser, orderNumber, paymentId } = await unpaid('the-moss-crew', 'L')
+    await db.update(orders).set({ paymentDueBy: new Date(Date.now() - 1000) }).where(eq(orders.number, orderNumber))
+    await Promise.all([expireStaleOrders(), applyPaymentOutcome(paymentId, { kind: 'captured' })])
+
+    const order = (await asBrowser(browser, () => getOrderForViewer(orderNumber)))!
+    const [payment] = await db.select().from(payments).where(eq(payments.id, paymentId))
+    if (order.status === 'confirmed') {
+      expect(await stockOf(piece.id)).toBe(piece.stock - 1)
+      expect(payment!.status).toBe('captured')
+      expect(await confirmations(orderNumber)).toBe(1)
+    } else {
+      // Released first: the piece is back on sale and the money is marked to be refunded.
+      expect(order.status).toBe('cancelled')
+      expect(await stockOf(piece.id)).toBe(piece.stock)
+      expect(payment!.events.map((e) => e.type)).toContain(REFUND_DUE)
+      expect(await confirmations(orderNumber)).toBe(0)
+    }
+  })
+})
+
+describe('a double click on Add to bag', () => {
+  it('never fails, even on a new visitor’s first click, which also makes the session and the bag', async () => {
+    const gloves = await variantOf('the-driving-gloves', '9')
+    const browser = newBrowser()
+    const results = await asBrowser(browser, () => Promise.all([addToBag(gloves.id), addToBag(gloves.id)]))
+    expect(results.every((r) => r.ok)).toBe(true)
+    const viewer = await asBrowser(browser, getViewer)
+    const [bags] = await db.select({ n: count() }).from(carts).where(eq(carts.sessionId, viewer!.sessionId))
+    expect(bags!.n).toBe(1)
+    expect((await asBrowser(browser, getCart)).lines).toHaveLength(1)
+  })
+
+  it('adds both clicks to the line, and never takes it past the limit', async () => {
+    const gloves = await variantOf('the-driving-gloves', '7.5')
+    const browser = await shopperWith((await variantOf('the-merino-crew', 'M')).id)
+    const results = await asBrowser(browser, () => Promise.all([addToBag(gloves.id), addToBag(gloves.id)]))
+    expect(results.every((r) => r.ok)).toBe(true)
+    const line = () => asBrowser(browser, getCart).then((cart) => cart.lines.find((l) => l.variantId === gloves.id))
+    expect((await line())!.quantity).toBe(2)
+
+    // Five at most: two more twice at once, and only one of them fits.
+    const more = await asBrowser(browser, () => Promise.all([addToBag(gloves.id, 2), addToBag(gloves.id, 2)]))
+    expect(more.filter((r) => r.ok)).toHaveLength(1)
+    expect(more.find((r) => !r.ok)).toMatchObject({ ok: false, message: expect.stringMatching(/^(You can add up to 5 of each item|Only \d+ left)/) })
+    expect((await line())!.quantity).toBe(4)
+  })
+})
+
+describe('checking out with another account’s details', () => {
+  it('places the order with a family member’s email address, and keeps the account’s own', async () => {
+    const [kabir] = await db.select().from(users).where(eq(users.mobile, '+919811027364'))
+    // Kabir signs in by mobile and has no email address on his account yet.
+    await db.update(users).set({ email: null }).where(eq(users.id, kabir!.id))
+    const browser = newBrowser()
+    const result = await asBrowser(browser, async () => {
+      await signInAs(kabir!.id)
+      const added = await addToBag((await variantOf('the-driving-gloves', '8')).id)
+      if (!added.ok) throw new Error(added.message)
+      return placeOrder(checkout('Kabir Mehta', '98110 27364', { method: 'card' }, 'ananya.rao@gmail.com'))
+    })
+    expect(result.ok).toBe(true)
+    const [after] = await db.select({ email: users.email }).from(users).where(eq(users.id, kabir!.id))
+    expect(after!.email).toBeNull()
+    if (result.ok) {
+      const [order] = await db.select({ email: orders.email }).from(orders).where(eq(orders.number, result.orderNumber))
+      expect(order!.email).toBe('ananya.rao@gmail.com')
+    }
+  })
+})

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { signInHref } from '@/lib/sign-in'
+import { store } from '@/theme/store'
 
 /**
  * Every first path segment the shop answers to. Anything else is answered with the 404 page here,
@@ -124,7 +125,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   // The bare address opens the side the shopper last browsed, Women by default.
   if (pathname === '/') {
-    const side = request.cookies.get('tenter_side')?.value === 'men' ? 'men' : 'women'
+    const side = request.cookies.get(store.storageKeys.side)?.value === 'men' ? 'men' : 'women'
     return NextResponse.redirect(new URL(`/${side}`, request.url), 307)
   }
   const segments = pathname.split('/').filter(Boolean)

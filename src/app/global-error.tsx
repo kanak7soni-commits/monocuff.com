@@ -5,7 +5,7 @@ import { pageTitle } from '@/lib/metadata'
 import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Selvedge } from '@/ui/Selvedge'
-import { houseFont, shopFont } from './fonts'
+import { houseFont, shopFont } from '@/theme/fonts'
 import styles from './global-error.module.css'
 import './globals.css'
 

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { rupees } from '@/lib/money'
 import { STATES } from '@/lib/states'
+import { store } from '@/theme/store'
 import { Accordion } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
@@ -63,13 +64,13 @@ export default function StyleguidePage() {
             <Demo caption="On the page ground">
               <div className={styles.edgeSample}>
                 <Selvedge />
-                <span className={styles.wordmark}>TENTER</span>
+                <span className={styles.wordmark}>{store.wordmark}</span>
               </div>
             </Demo>
             <Demo caption="Inverse, on the footer's indigo">
               <div className={`${styles.edgeSample} ${styles.edgeInverse} inverse`}>
                 <Selvedge inverse />
-                <span className={styles.wordmark}>TENTER</span>
+                <span className={styles.wordmark}>{store.wordmark}</span>
               </div>
             </Demo>
           </div>
@@ -432,8 +433,8 @@ export default function StyleguidePage() {
                   title: 'Product details',
                   content: (
                     <p>
-                      Country of origin: Portugal. Marketed by Tenter Atelier Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai
-                      400001. MRP ₹68,500, inclusive of all taxes. Net quantity: 1 coat.
+                      Country of origin: Portugal. Marketed by {store.legalName}, {store.registeredOffice}. MRP ₹68,500, inclusive of all
+                      taxes. Net quantity: 1 coat.
                     </p>
                   ),
                 },

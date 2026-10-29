@@ -9,6 +9,7 @@ import { sendBackInStockRequestConfirmed } from '@/server/messages'
 import { normaliseMobile } from '@/server/auth'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
 import { getViewer } from '@/server/session'
+import { store } from '@/theme/store'
 
 const HOUR = 3600
 
@@ -89,5 +90,5 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
 /** Remembers whether the shopper browses Women or Men. */
 export async function setSideAction(side: 'women' | 'men'): Promise<void> {
   if (side !== 'women' && side !== 'men') return
-  ;(await cookies()).set('tenter_side', side, { path: '/', maxAge: 365 * 86_400, sameSite: 'lax' })
+  ;(await cookies()).set(store.storageKeys.side, side, { path: '/', maxAge: 365 * 86_400, sameSite: 'lax' })
 }

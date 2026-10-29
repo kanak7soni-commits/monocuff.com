@@ -98,7 +98,7 @@ export async function CollectionResults({ collection, searchParams, renderLook }
               )}
               {tile ? (
                 <ProductGridItem key="fittings" className={tile === 'both' ? undefined : styles[tile]}>
-                  <FittingsTile />
+                  <FittingsTile eager={shown < 3} />
                 </ProductGridItem>
               ) : null}
             </ProductGrid>
@@ -311,7 +311,8 @@ export async function LookRow({ look, side, copy = 'all' }: { look: LookRowConte
 
 /* ───────────────────────── Fittings tile ───────────────────────── */
 
-function FittingsTile() {
+/** `eager` when the tile sits in the first row (a collection of one or two items), above the fold. */
+function FittingsTile({ eager = false }: { eager?: boolean }) {
   const image = staticImage(FITTINGS_TILE.image.src)
   return (
     <aside className={styles.tile} aria-labelledby="fittings-tile">
@@ -323,6 +324,7 @@ function FittingsTile() {
           alt={FITTINGS_TILE.image.alt}
           sizes={cardImageSizes()}
           quality={75}
+          loading={eager ? 'eager' : 'lazy'}
           className={styles.tileImage}
         />
         <div className={styles.tileOverlay}>

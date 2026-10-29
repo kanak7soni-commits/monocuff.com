@@ -321,7 +321,7 @@
 .wordmark {
   font-family: var(--font-house-stack);
   font-size: 17px;
-  letter-spacing: 0.32em;
+  letter-spacing: var(--tracking-wordmark-md);
   color: var(--inverse-text);
 }
 
@@ -352,7 +352,7 @@
 .legalWordmark {
   font-family: var(--font-house-stack);
   font-size: 16px;
-  letter-spacing: 0.3em;
+  letter-spacing: var(--tracking-wordmark-sm);
   color: var(--inverse-text);
 }
 

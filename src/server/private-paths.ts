@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createHash } from 'node:crypto'
 import { and, eq, gt, or, sql } from 'drizzle-orm'
+import { isOrderNumber } from '@/lib/ids'
 import { db } from './db/client'
 import { orders, sessions } from './db/schema'
 import { SESSION_COOKIE } from './session'
@@ -19,8 +20,6 @@ import { SESSION_COOKIE } from './session'
  */
 
 export type PrivatePathVerdict = 'allow' | 'sign-in' | 'not-found'
-
-const ORDER_NUMBER = /^TN-\d{4,}$/
 
 /** The session the cookie's token belongs to; the database keeps only its SHA-256 (see session.ts). */
 async function sessionFor(token: string | undefined): Promise<{ id: string; userId: string | null } | null> {
@@ -58,11 +57,11 @@ export async function privatePathVerdict(
     const viewer = await sessionFor(token)
     if (!viewer?.userId) return 'sign-in'
     if (second !== 'orders') return 'allow'
-    if (!third || !ORDER_NUMBER.test(third)) return 'not-found'
+    if (!isOrderNumber(third)) return 'not-found'
     return (await owns(viewer, third)) ? 'allow' : 'not-found'
   }
   if (first === 'invoice') {
-    if (!second || !ORDER_NUMBER.test(second)) return 'not-found'
+    if (!isOrderNumber(second)) return 'not-found'
     const viewer = await sessionFor(token)
     if (viewer && (await owns(viewer, second))) return 'allow'
     // Signed out (from an email or a bookmark): sign in, then come back. Whether the order exists
