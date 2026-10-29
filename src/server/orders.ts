@@ -37,6 +37,7 @@ import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
 import { lookupPinCode } from './pincode'
 import { getViewer, requireViewer } from './session'
+import { recordStockMovements, type StockMovement } from './stock-movements'
 import { testGateway } from './payments/test-gateway'
 import { EMI_BANKS, NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
 
@@ -235,12 +236,15 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // never held, or paid for, twice.
     await releaseUnpaidOrdersOf(viewer, tx)
 
+    // What each size's stock became, for the stock ledger once the order exists.
+    const taken: { variantId: number; quantity: number; stockAfter: number }[] = []
     for (const line of reserveOrder) {
       const [ok] = await tx
         .update(variants)
         .set({ stock: sql`${variants.stock} - ${line.quantity}` })
         .where(and(eq(variants.id, line.variantId), sql`${variants.stock} >= ${line.quantity}`))
-        .returning({ id: variants.id })
+        .returning({ id: variants.id, stock: variants.stock })
+      if (ok) taken.push({ variantId: line.variantId, quantity: line.quantity, stockAfter: ok.stock })
       if (!ok) {
         const [left] = await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, line.variantId))
         const stock = left?.stock ?? 0
@@ -311,6 +315,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           hsn: p.hsn,
         }
       }),
+    )
+    await recordStockMovements(
+      tx,
+      taken.map((t) => ({ variantId: t.variantId, delta: -t.quantity, reason: 'order', stockAfter: t.stockAfter, orderId: order.id })),
     )
     const [payment] = await tx
       .insert(payments)
@@ -555,9 +563,25 @@ async function releaseWithin(tx: Tx, id: string, paymentStatus: 'expired' | 'can
   const [order] = await tx.select().from(orders).where(eq(orders.id, id)).for('update')
   if (!order || order.status !== 'pending_payment') return false
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.variantId))
+  const restocked: StockMovement[] = []
   for (const l of lines) {
-    if (l.variantId) await tx.update(variants).set({ stock: sql`${variants.stock} + ${l.quantity}` }).where(eq(variants.id, l.variantId))
+    if (!l.variantId) continue
+    const [v] = await tx
+      .update(variants)
+      .set({ stock: sql`${variants.stock} + ${l.quantity}` })
+      .where(eq(variants.id, l.variantId))
+      .returning({ stock: variants.stock })
+    if (v) {
+      restocked.push({
+        variantId: l.variantId,
+        delta: l.quantity,
+        reason: paymentStatus === 'expired' ? 'order_expired' : 'order_cancelled',
+        stockAfter: v.stock,
+        orderId: id,
+      })
+    }
   }
+  await recordStockMovements(tx, restocked)
   await tx.update(orders).set({ status: 'cancelled', paymentStatus: 'failed', paymentDueBy: null }).where(eq(orders.id, id))
   await tx
     .update(payments)

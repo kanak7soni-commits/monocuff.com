@@ -1,16 +1,14 @@
 import 'server-only'
 
-import { createHmac, randomInt, scrypt as scryptCb, timingSafeEqual, randomBytes } from 'node:crypto'
-import { promisify } from 'node:util'
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
+import { decoyPasswordCheck, hashPassword, verifyPassword } from '@/lib/password'
 import { db, type Tx } from './db/client'
 import { otpChallenges, users } from './db/schema'
 import { env } from './env'
 import { sendSignInCode } from './messages'
 import { clearRate, clientAddress, releaseRate, takeRate, waitPhrase, type RateRule } from './rate-limit'
 import { getViewer, signInAs } from './session'
-
-const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>
 
 const CODE_MINUTES = 10
 const MAX_ATTEMPTS = 5
@@ -158,22 +156,8 @@ export async function verifyCode(rawMobile: unknown, rawCode: unknown): Promise<
   return { ok: true, isNewCustomer }
 }
 
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16)
-  const key = await scrypt(password, salt, 64)
-  return `scrypt$${salt.toString('base64')}$${key.toString('base64')}`
-}
-
-async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [scheme, saltB64, keyB64] = stored.split('$')
-  if (scheme !== 'scrypt' || !saltB64 || !keyB64) return false
-  const expected = Buffer.from(keyB64, 'base64')
-  const key = await scrypt(password, Buffer.from(saltB64, 'base64'), expected.length)
-  return timingSafeEqual(key, expected)
-}
-
-/** Hashed when the email address has no password, so an unknown address takes as long to refuse as a wrong password. */
-const DECOY_SALT = randomBytes(16)
+/** scrypt hashing lives in src/lib/password.ts, shared with staff accounts and the scripts. */
+export { hashPassword, verifyPassword }
 
 export async function signInWithPassword(rawEmail: unknown, rawPassword: unknown): Promise<VerifyResult> {
   // Same message whether the email is unknown or the password is wrong.
@@ -195,7 +179,8 @@ export async function signInWithPassword(rawEmail: unknown, rawPassword: unknown
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
   const right = user?.passwordHash
     ? await verifyPassword(rawPassword, user.passwordHash)
-    : (await scrypt(rawPassword, DECOY_SALT, 64), false)
+    : // Hashed when the email address has no password, so an unknown address takes as long to refuse as a wrong password.
+      await decoyPasswordCheck(rawPassword)
   if (!user || !right) return failure
   // Signed in: the address's wrong passwords stand, but this attempt was not one of them.
   await clearRate(rules.slice(0, 1))

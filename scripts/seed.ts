@@ -37,6 +37,7 @@ function ist(isoLocal: string): Date {
 
 async function reset() {
   const tables = [
+    'staff_actions', 'staff_sessions', 'stock_movements', 'order_notes', 'refunds', 'staff',
     'return_lines', 'returns', 'shipments', 'payments', 'order_lines', 'orders', 'outbox', 'newsletter_subscribers',
     'notify_requests', 'wishlist_items', 'cart_lines', 'carts', 'addresses', 'otp_challenges', 'rate_limit_hits', 'sessions', 'users',
     'variants', 'product_images', 'product_colours', 'products', 'fabrics', 'categories',

@@ -39,6 +39,12 @@ export const store = {
     session: 'tenter_session',
     side: 'tenter_side',
     pin: 'tenter_pin',
+    /** The office's own sign-in (staff only; never set for customers). */
+    staff: 'tenter_staff',
+  },
+  /** The staff office at /admin: its name in the header and the browser tab. */
+  office: {
+    name: 'Atelier office',
   },
   /** The UPI ID payments are made to, shown in the UPI QR code (the test gateway's stand-in until a real one is connected). */
   upiPayee: 'tenteratelier@icici',

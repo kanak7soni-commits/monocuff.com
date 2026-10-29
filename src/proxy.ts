@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { ADMIN_SIGN_IN, adminSignInHref } from '@/lib/admin-paths'
 import { signInHref } from '@/lib/sign-in'
 import { store } from '@/theme/store'
 
@@ -30,6 +31,8 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   'gift-cards',
   'credits',
   'styleguide',
+  // The staff office (src/app/(admin)), answered by adminResponse below.
+  'admin',
   // Files and endpoints
   'api',
   'images',
@@ -131,6 +134,7 @@ export async function proxy(request: NextRequest) {
   const segments = pathname.split('/').filter(Boolean)
   const first = segments[0] ?? ''
   if (!KNOWN_FIRST_SEGMENTS.has(first)) return NextResponse.rewrite(new URL('/_not-found', request.url))
+  if (first === 'admin') return adminResponse(request)
 
   if ((first === 'women' || first === 'men') && segments.length === 2) {
     const known = await collectionSlugs()
@@ -170,6 +174,37 @@ export async function proxy(request: NextRequest) {
     }
   }
   return NextResponse.next()
+}
+
+/*
+ * The staff office. Its pages stream a shell before they read the staff session, so a signed-out
+ * visit to any office page is sent to the office's sign-in here, with a real redirect that returns
+ * to the page afterwards. A signed-in request moves the session's twelve-hour expiry on, and the
+ * cookie's with it. Every office response, redirects included, is kept out of search engines.
+ * The pages and Server Actions still check the session and the role for themselves
+ * (src/server/admin/session.ts); this decides only where a page load goes.
+ */
+async function adminResponse(request: NextRequest): Promise<NextResponse> {
+  const { pathname, search } = request.nextUrl
+  const token = request.cookies.get(store.storageKeys.staff)?.value
+  const session = token
+    ? await import('@/server/admin/session')
+        .then(async ({ staffForToken, staffCookieOptions }) => ({ found: await staffForToken(token), options: staffCookieOptions() }))
+        // If the database cannot be read, let the page answer for itself.
+        .catch(() => null)
+    : { found: null, options: null }
+
+  const pageLoad = request.method === 'GET' || request.method === 'HEAD'
+  const signInPage = pathname === ADMIN_SIGN_IN || pathname.startsWith(`${ADMIN_SIGN_IN}/`)
+  const response =
+    pageLoad && !signInPage && session && !session.found
+      ? NextResponse.redirect(new URL(adminSignInHref(`${pathname}${search}`), request.url), 307)
+      : NextResponse.next()
+  if (token && session?.found?.touched && session.options) response.cookies.set(store.storageKeys.staff, token, session.options)
+  // A cookie whose session has ended (expired, signed out elsewhere, deactivated) is forgotten.
+  if (token && session && !session.found) response.cookies.delete(store.storageKeys.staff)
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+  return response
 }
 
 function decodeSegment(segment: string): string {
