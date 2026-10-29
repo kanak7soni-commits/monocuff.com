@@ -131,7 +131,7 @@ const termsPage: ContentPage = {
     },
     {
       type: 'p',
-      text: 'If you choose Tenter credit instead of a refund, it is added to your account as soon as the courier collects the item, and can be spent online or at our atelier.',
+      text: 'If you ask for Tenter credit instead of a refund, it is issued as soon as the courier collects the item, and can be spent as you would a gift card, on orders placed with our client advisors or at our atelier.',
     },
     {
       type: 'p',

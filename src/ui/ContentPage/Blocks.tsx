@@ -95,10 +95,12 @@ const isWide = (block: Block) =>
  */
 export function ContentBlocks({ blocks, variant = 'page', products = {}, className }: ContentBlocksProps) {
   if (variant === 'story') return <StoryBlocks blocks={blocks} products={products} className={className} />
+  // A photograph among the first few blocks is on screen as the page opens (the About page's).
+  const leadImage = blocks.findIndex((block) => block.type === 'image')
   return (
     <div className={className ? `${styles.page} ${className}` : styles.page}>
       {blocks.map((block, index) => (
-        <BlockView key={index} block={block} variant="page" products={products} />
+        <BlockView key={index} block={block} variant="page" products={products} eager={index === leadImage && index < 3} />
       ))}
     </div>
   )
@@ -163,9 +165,11 @@ interface BlockViewProps {
   products: Record<string, ProductCardData>
   lede?: boolean
   uneven?: boolean
+  /** A photograph block loads at once (it is near the top of the page). */
+  eager?: boolean
 }
 
-function BlockView({ block, variant, products, lede = false, uneven = false }: BlockViewProps) {
+function BlockView({ block, variant, products, lede = false, uneven = false, eager = false }: BlockViewProps) {
   const story = variant === 'story'
   switch (block.type) {
     case 'p':
@@ -241,7 +245,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false }: B
         : layout === 'aside'
           ? '(min-width: 1080px) 300px, 92vw'
           : '(min-width: 1080px) 720px, 92vw'
-      return <FigureView figure={block} sizes={sizes} className={styles[`image-${layout}`]} />
+      return <FigureView figure={block} sizes={sizes} eager={eager} className={styles[`image-${layout}`]} />
     }
     case 'gallery':
       return (
@@ -351,15 +355,24 @@ export interface FigureViewProps {
   className?: string
   /** Load at once: only for the largest photograph above the fold. */
   preload?: boolean
+  /** Load without waiting for it to near the screen, at normal priority (a photograph near the top). */
+  eager?: boolean
 }
 
 /** A captioned photograph: the title in italic, then the caption, as on the boards. */
-export function FigureView({ figure, sizes, className, preload = false }: FigureViewProps) {
+export function FigureView({ figure, sizes, className, preload = false, eager = false }: FigureViewProps) {
   const { src, width, height } = staticImage(figure.src)
   return (
     <figure className={className ? `${styles.figure} ${className}` : styles.figure}>
       <div className={styles.frame}>
-        <Image src={src} width={width} height={height} alt={figure.alt} sizes={sizes} preload={preload} />
+        <Image
+          src={src}
+          width={width}
+          height={height}
+          alt={figure.alt}
+          sizes={sizes}
+          {...(preload ? { preload: true } : { loading: eager ? ('eager' as const) : ('lazy' as const) })}
+        />
       </div>
       {figure.title || figure.caption ? (
         <figcaption className={styles.figcaption}>

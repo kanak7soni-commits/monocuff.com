@@ -301,6 +301,19 @@
   text-underline-offset: 3px;
 }
 
+/* A 44 px target on touch screens without changing the line, as the breadcrumbs do. */
+@media (pointer: coarse) {
+  .railLink {
+    position: relative;
+  }
+
+  .railLink::after {
+    content: '';
+    position: absolute;
+    inset: -11px -4px;
+  }
+}
+
 @media (min-width: 768px) {
   .page {
     padding-top: 20px;

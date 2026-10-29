@@ -105,8 +105,8 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
         </p>
       </header>
       {categories.length ? (
-        <nav aria-labelledby="search-categories" className={styles.categories}>
-          <h2 id="search-categories" className={styles.label}>
+        <nav aria-labelledby="search-page-categories" className={styles.categories}>
+          <h2 id="search-page-categories" className={styles.label}>
             Categories
           </h2>
           <ul className={styles.categoryList}>
@@ -127,7 +127,7 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
       <h2 className="visually-hidden">Products</h2>
       <ProductGrid label={`Results for ${q}`} className={styles.grid}>
         {results.map((product, index) => (
-          <ProductCard key={product.id} product={product} priority={index === 0} sizes={cardImageSizes()} />
+          <ProductCard key={product.id} product={product} priority={index === 0} eager={index > 0 && index < 3} sizes={cardImageSizes()} />
         ))}
       </ProductGrid>
       {found > results.length ? (
@@ -188,8 +188,8 @@ async function Suggestions({ query }: { query: string | null }) {
   return (
     <div className={styles.suggestions}>
       <div className={styles.aside}>
-        <section aria-labelledby="search-popular">
-          <h2 id="search-popular" className={styles.label}>
+        <section aria-labelledby="search-page-popular">
+          <h2 id="search-page-popular" className={styles.label}>
             Popular searches
           </h2>
           <ul className={styles.pills}>
@@ -208,8 +208,8 @@ async function Suggestions({ query }: { query: string | null }) {
           </ul>
         </section>
 
-        <section aria-labelledby="search-shop-by-category" className={styles.shopBy}>
-          <h2 id="search-shop-by-category" className={styles.label}>
+        <section aria-labelledby="search-page-shop-by-category" className={styles.shopBy}>
+          <h2 id="search-page-shop-by-category" className={styles.label}>
             Shop by category
           </h2>
           <div className={styles.sideColumns}>
@@ -244,8 +244,8 @@ async function Suggestions({ query }: { query: string | null }) {
       </div>
 
       {newIn.length ? (
-        <section aria-labelledby="search-new" className={styles.newIn}>
-          <h2 id="search-new" className={styles.label}>
+        <section aria-labelledby="search-page-new" className={styles.newIn}>
+          <h2 id="search-page-new" className={styles.label}>
             New this week
           </h2>
           <ProductGrid label="New this week" columns={{ phone: 2, tablet: 3, desktop: 3 }}>

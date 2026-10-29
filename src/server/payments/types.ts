@@ -54,7 +54,11 @@ export const NETBANKING_BANKS = [
   'Bank of Baroda',
 ] as const
 
-export const EMI_BANKS = ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card', 'Kotak Mahindra Bank'] as const
+/**
+ * Credit cards offered for EMI (PaymentStates board). No-cost EMI is offered on every one of them, so
+ * this list and `standIn.noCostEmiBanks` in src/content/facts.ts (the terms and FAQs) name the same banks.
+ */
+export const EMI_BANKS = ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card'] as const
 
 /** A UPI ID such as name@okicici or 9820041873@ybl. */
 export function isUpiId(value: string): boolean {

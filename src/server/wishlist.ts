@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, desc, eq } from 'drizzle-orm'
 import { db } from './db/client'
-import { wishlistItems } from './db/schema'
+import { productColours, products, wishlistItems } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
 
 function ownerFilter(viewer: Viewer) {
@@ -31,17 +31,28 @@ export async function getWishlistProductIds(): Promise<number[]> {
   return (await getWishlist()).map((w) => w.productId)
 }
 
-export async function addToWishlist(productId: number, options: { colourId?: number | null; size?: string | null } = {}) {
+/** Saves a product (with the colour, if it is one of the product's, and size). False when there is no such product. */
+export async function addToWishlist(productId: number, options: { colourId?: number | null; size?: string | null } = {}): Promise<boolean> {
+  const [product] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId)).limit(1)
+  if (!product) return false
+  const [colour] = options.colourId
+    ? await db
+        .select({ id: productColours.id })
+        .from(productColours)
+        .where(and(eq(productColours.id, options.colourId), eq(productColours.productId, productId)))
+        .limit(1)
+    : []
   const viewer = await requireViewer()
   await db
     .insert(wishlistItems)
     .values({
       productId,
-      colourId: options.colourId ?? null,
+      colourId: colour?.id ?? null,
       size: options.size ?? null,
       ...(viewer.userId ? { userId: viewer.userId } : { sessionId: viewer.sessionId }),
     })
     .onConflictDoNothing()
+  return true
 }
 
 export async function removeFromWishlist(productId: number) {
@@ -62,8 +73,7 @@ export async function toggleWishlist(productId: number): Promise<boolean> {
     await db.delete(wishlistItems).where(eq(wishlistItems.id, existing.id))
     return false
   }
-  await addToWishlist(productId)
-  return true
+  return addToWishlist(productId)
 }
 
 export async function setWishlistSize(productId: number, size: string | null) {

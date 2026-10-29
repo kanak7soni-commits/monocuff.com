@@ -227,7 +227,7 @@ test.describe('bag', () => {
     await page.goto('/bag')
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag' })).toBeVisible()
     await expect(page.getByRole('main').getByText('Your bag is empty.')).toBeVisible()
-    await expect(page.getByRole('main').getByRole('link', { name: 'Shop new in for women' })).toHaveAttribute('href', '/women/new-in')
+    await expect(page.getByRole('main').getByRole('link', { name: 'Shop women’s new in' })).toHaveAttribute('href', '/women/new-in')
     await expect(page.getByRole('main').getByRole('link', { name: 'View your wishlist' })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)

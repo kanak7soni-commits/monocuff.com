@@ -3,6 +3,7 @@ import 'server-only'
 import { store } from '@/theme/store'
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import type { TrackingEvent } from '@/lib/tracking'
 import type { AccountReturn } from '@/server/account'
 import { getProduct } from '@/server/catalog'
@@ -44,6 +45,8 @@ export interface AccountOrder {
   deliveryCode: string | null
   /** The first piece that can be altered at the atelier, by name, or null. */
   alterable: string | null
+  /** The first piece with complimentary sleeve and hem alterations (a coat or trousers), by name, or null. */
+  sleeveAndHem: string | null
   /** Sleeve and hem alterations are complimentary until this day (30 days from delivery), or while on its way. */
   alterationsOpen: boolean
 }
@@ -74,6 +77,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   const closes = returnsCloseOn(order)
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt }
   const alterableIndex = products.findIndex((p) => p && p.category.slug !== 'accessories' && p.sizeSystem !== 'one-size')
+  const sleeveAndHemIndex = products.findIndex((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
   const alterationsUntil = deliveredAt ? addDays(deliveredAt, store.policies.alterationDays) : null
   return {
     id: order.id,
@@ -101,6 +105,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     awb: order.shipment?.awb ?? null,
     deliveryCode: order.shipment?.deliveryCode ?? null,
     alterable: alterableIndex >= 0 ? order.lines[alterableIndex]!.name : null,
+    sleeveAndHem: sleeveAndHemIndex >= 0 ? order.lines[sleeveAndHemIndex]!.name : null,
     alterationsOpen: order.status !== 'cancelled' && (alterationsUntil === null || alterationsUntil > now),
   }
 }

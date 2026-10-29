@@ -29,6 +29,17 @@ export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): strin
   return 'Garment'
 }
 
+/**
+ * Whether a piece comes with complimentary sleeve and hem alterations: coats and trousers, the
+ * garments with a sleeve or a hem the atelier shortens. Every page that offers the service (the
+ * product page, the order confirmation, the account) asks this, so none promises it for a slip or
+ * a jumper.
+ */
+export function offersSleeveAndHemAlterations(categorySlug: string, sizeSystem: SizeSystem): boolean {
+  const garment = garmentWord(categorySlug, sizeSystem)
+  return garment === 'Coat' || garment === 'Trousers'
+}
+
 export interface Crumb {
   label: string
   href?: string

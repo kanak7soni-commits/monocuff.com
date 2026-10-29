@@ -120,6 +120,19 @@
   color: var(--ink-muted);
 }
 
+/* "View and print": a 44 px target on touch screens without changing the line. */
+@media (pointer: coarse) {
+  .factNote a {
+    position: relative;
+  }
+
+  .factNote a::after {
+    content: '';
+    position: absolute;
+    inset: -13px -4px;
+  }
+}
+
 .giftNote {
   display: block;
   margin-top: var(--s-2);

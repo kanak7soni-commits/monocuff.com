@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useRef, useState, useSyncExternalStore } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import { lookStockAction } from '@/app/actions/editorial'
 import { formatINR, sum } from '@/lib/money'
@@ -66,6 +66,9 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
   const [notice, setNotice] = useState<string | null>(null)
   const pickers = useRef(new Map<number, SizePickerHandle>())
   const { openBag } = useBag()
+  // A page can hold the same look twice (the collection's desktop row and its phone row), so the
+  // pieces' heading ids are scoped to this panel.
+  const idPrefix = useId()
 
   const variant = appearance === 'primary' ? 'primary' : 'text'
 
@@ -206,7 +209,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               ...c,
               soldOut: stock.status === 'ready' && piece.variants.filter((v) => v.colourId === c.id).every((v) => stockOf(v.id) <= 0),
             }))
-            const headingId = `look-${piece.id}`
+            const headingId = `${idPrefix}look-${piece.id}`
             return (
               <li key={piece.id} className={styles.piece} aria-labelledby={headingId}>
                 <div className={styles.summary}>

@@ -2,12 +2,13 @@ import 'server-only'
 
 import { createHmac, randomInt, scrypt as scryptCb, timingSafeEqual, randomBytes } from 'node:crypto'
 import { promisify } from 'node:util'
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm'
 import { db } from './db/client'
 import { otpChallenges, users } from './db/schema'
 import { env } from './env'
 import { sendSignInCode } from './messages'
-import { signInAs } from './session'
+import { checkRate, clearRate, clientAddress, recordRate, takeRate, waitPhrase, type RateRule } from './rate-limit'
+import { getViewer, signInAs } from './session'
 
 const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>
 
@@ -15,6 +16,31 @@ const CODE_MINUTES = 10
 const MAX_ATTEMPTS = 5
 const RESEND_SECONDS = 30
 const MAX_SENDS_PER_HOUR = 5
+
+/*
+ * Beyond the limits for each number above, one browser may ask for codes to at most ten numbers an
+ * hour and one network address to thirty (generous, because many phones in India share an address
+ * through their carrier), so the form cannot be used to send SMS to a list of numbers.
+ */
+function sendRules(session: string | null, address: string | null): RateRule[] {
+  return [
+    { bucket: 'sign-in-code:session', key: session, max: 10, windowSeconds: 3600 },
+    { bucket: 'sign-in-code:address', key: address, max: 30, windowSeconds: 3600 },
+  ]
+}
+
+/*
+ * Wrong passwords: ten for one email address and thirty from one network address in fifteen
+ * minutes, then a wait. Signing in with a code sent to the mobile stays open throughout.
+ */
+const PASSWORD_WINDOW_SECONDS = 15 * 60
+function passwordRules(email: string, address: string | null): RateRule[] {
+  return [
+    { bucket: 'password:email', key: email, max: 10, windowSeconds: PASSWORD_WINDOW_SECONDS },
+    { bucket: 'password:address', key: address, max: 30, windowSeconds: PASSWORD_WINDOW_SECONDS },
+  ]
+}
+const MAX_PASSWORD_LENGTH = 256
 
 /** Normalises an Indian mobile number to E.164 (+91 and ten digits starting 6–9). */
 export function normaliseMobile(raw: string): string | null {
@@ -34,8 +60,8 @@ function hashCode(mobile: string, code: string): string {
 
 export type SendCodeResult = { ok: true; resendInSeconds: number } | { ok: false; message: string; retryInSeconds?: number }
 
-export async function sendCode(rawMobile: string): Promise<SendCodeResult> {
-  const mobile = normaliseMobile(rawMobile)
+export async function sendCode(rawMobile: unknown): Promise<SendCodeResult> {
+  const mobile = typeof rawMobile === 'string' ? normaliseMobile(rawMobile) : null
   if (!mobile) return { ok: false, message: 'Enter a 10-digit mobile number, for example 98200 41873.' }
 
   const recent = await db
@@ -46,10 +72,15 @@ export async function sendCode(rawMobile: string): Promise<SendCodeResult> {
   const last = recent[0]
   if (last) {
     const wait = RESEND_SECONDS - Math.floor((Date.now() - last.createdAt.getTime()) / 1000)
-    if (wait > 0) return { ok: false, message: `Please wait ${wait} seconds before asking for another code.`, retryInSeconds: wait }
+    if (wait > 0) return { ok: false, message: `Please wait ${wait} ${wait === 1 ? 'second' : 'seconds'} before asking for another code.`, retryInSeconds: wait }
   }
   if (recent.length >= MAX_SENDS_PER_HOUR) {
     return { ok: false, message: 'Too many codes have been requested for this number. Please try again in an hour.' }
+  }
+  const [viewer, address] = await Promise.all([getViewer(), clientAddress()])
+  const allowed = await takeRate(sendRules(viewer?.sessionId ?? null, address))
+  if (!allowed.ok) {
+    return { ok: false, message: `Too many sign-in codes have been requested. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
   }
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
@@ -64,9 +95,9 @@ export async function sendCode(rawMobile: string): Promise<SendCodeResult> {
 
 export type VerifyResult = { ok: true; isNewCustomer: boolean } | { ok: false; message: string }
 
-export async function verifyCode(rawMobile: string, rawCode: string): Promise<VerifyResult> {
-  const mobile = normaliseMobile(rawMobile)
-  const code = rawCode.replace(/\D/g, '')
+export async function verifyCode(rawMobile: unknown, rawCode: unknown): Promise<VerifyResult> {
+  const mobile = typeof rawMobile === 'string' ? normaliseMobile(rawMobile) : null
+  const code = typeof rawCode === 'string' ? rawCode.replace(/\D/g, '') : ''
   if (!mobile || code.length !== 6) return { ok: false, message: 'Enter the 6-digit code we sent to your mobile.' }
 
   const [challenge] = await db
@@ -78,15 +109,29 @@ export async function verifyCode(rawMobile: string, rawCode: string): Promise<Ve
   if (!challenge) return { ok: false, message: 'This code has expired. Please ask for a new one.' }
   if (challenge.attempts >= MAX_ATTEMPTS) return { ok: false, message: 'Too many attempts. Please ask for a new code.' }
 
+  // Each attempt is counted in the database before the code is compared, in one statement, so
+  // guesses sent all at once cannot each find the count below the limit.
+  const [claimed] = await db
+    .update(otpChallenges)
+    .set({ attempts: sql`${otpChallenges.attempts} + 1` })
+    .where(and(eq(otpChallenges.id, challenge.id), lt(otpChallenges.attempts, MAX_ATTEMPTS), isNull(otpChallenges.consumedAt)))
+    .returning({ attempts: otpChallenges.attempts })
+  if (!claimed) return { ok: false, message: 'Too many attempts. Please ask for a new code.' }
+
   const expected = Buffer.from(challenge.codeHash, 'hex')
   const given = Buffer.from(hashCode(mobile, code), 'hex')
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
-    await db.update(otpChallenges).set({ attempts: challenge.attempts + 1 }).where(eq(otpChallenges.id, challenge.id))
-    const left = MAX_ATTEMPTS - challenge.attempts - 1
+    const left = MAX_ATTEMPTS - claimed.attempts
     return { ok: false, message: left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many attempts. Please ask for a new code.' }
   }
 
-  await db.update(otpChallenges).set({ consumedAt: new Date() }).where(eq(otpChallenges.id, challenge.id))
+  // A code signs in once.
+  const [consumed] = await db
+    .update(otpChallenges)
+    .set({ consumedAt: new Date() })
+    .where(and(eq(otpChallenges.id, challenge.id), isNull(otpChallenges.consumedAt)))
+    .returning({ id: otpChallenges.id })
+  if (!consumed) return { ok: false, message: 'This code has expired. Please ask for a new one.' }
   let [user] = await db.select().from(users).where(eq(users.mobile, mobile)).limit(1)
   const isNewCustomer = !user
   if (!user) [user] = await db.insert(users).values({ mobile }).returning()
@@ -109,12 +154,34 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   return timingSafeEqual(key, expected)
 }
 
-export async function signInWithPassword(email: string, password: string): Promise<VerifyResult> {
-  const [user] = await db.select().from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1)
+/** Hashed when the email address has no password, so an unknown address takes as long to refuse as a wrong password. */
+const DECOY_SALT = randomBytes(16)
+
+export async function signInWithPassword(rawEmail: unknown, rawPassword: unknown): Promise<VerifyResult> {
   // Same message whether the email is unknown or the password is wrong.
   const failure = { ok: false as const, message: 'The email address or password is not right.' }
-  if (!user?.passwordHash) return failure
-  if (!(await verifyPassword(password, user.passwordHash))) return failure
+  if (typeof rawEmail !== 'string' || typeof rawPassword !== 'string') return failure
+  const email = rawEmail.trim().toLowerCase()
+  if (!email || email.length > 254 || !rawPassword || rawPassword.length > MAX_PASSWORD_LENGTH) return failure
+
+  const rules = passwordRules(email, await clientAddress())
+  const allowed = await checkRate(rules)
+  if (!allowed.ok) {
+    return {
+      ok: false,
+      message: `Too many attempts to sign in with a password. Please try again in ${waitPhrase(allowed.retryInSeconds)}, or use your mobile number instead.`,
+    }
+  }
+
+  const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
+  const right = user?.passwordHash
+    ? await verifyPassword(rawPassword, user.passwordHash)
+    : (await scrypt(rawPassword, DECOY_SALT, 64), false)
+  if (!user || !right) {
+    await recordRate(rules)
+    return failure
+  }
+  await clearRate(rules.slice(0, 1))
   await signInAs(user.id)
   return { ok: true, isNewCustomer: false }
 }

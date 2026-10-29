@@ -47,17 +47,27 @@ const COPY_RULES: [RegExp, string][] = [
   [new RegExp(`\\b(${MONTHS}) \\d{1,2}\\b(?!,? \\d{4})`), 'date in the American order'],
   [/\b(color|favorite|center|gray|catalog|canceled|organize|customize)\b/i, 'American spelling'],
   [/\b(Add|Remove|of|to|and|with|for|about|from|in|on) The [A-Z][a-z]/, 'product name mid-sentence ("the Ink Coat")'],
-  [/\b1 items\b/, 'plural after 1'],
+  [/\b1 (items|colours|results|tries|seconds|minutes|days|addresses)\b|\b(0|[2-9]|\d{2,}) (item|colour|result|try|second|minute|day)\b(?![-’'])/, 'plural that does not match its number'],
+  [/\btext message\b/i, 'glossary: SMS'],
+  [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],
+  [/\b\d ft 0 in\b/, 'height: "6 ft (183 cm)", not "6 ft 0 in"'],
 ]
 
-/** No customer-facing page may show these, in its text or in the names a screen reader announces. */
+/**
+ * No customer-facing page may show these, in its text, in the names a screen reader announces, or
+ * in the title and description that search results and link previews show.
+ */
 export async function expectProfessionalCopy(page: Page) {
   const text = await page.locator('body').innerText()
-  const names = await page.evaluate(() =>
-    [...document.querySelectorAll('[aria-label], img[alt], [title]:not(title)')].map(
+  const names = await page.evaluate(() => [
+    ...[...document.querySelectorAll('[aria-label], img[alt], [title]:not(title)')].map(
       (el) => el.getAttribute('aria-label') ?? el.getAttribute('alt') ?? el.getAttribute('title') ?? '',
     ),
-  )
+    document.title,
+    ...[...document.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"]')].map(
+      (el) => el.getAttribute('content') ?? '',
+    ),
+  ])
   for (const [pattern, rule] of COPY_RULES) {
     expect(text, rule).not.toMatch(pattern)
     expect(names.filter((n) => pattern.test(n)), rule).toEqual([])

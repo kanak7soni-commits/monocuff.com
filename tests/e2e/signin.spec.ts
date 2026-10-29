@@ -28,8 +28,13 @@ function freshMobile() {
 }
 
 /** Forget earlier codes for a seeded customer, so the 30-second resend wait from another test does not apply. */
+/**
+ * A fresh start for a number: no codes outstanding, and no earlier code left in the outbox for
+ * latestCode() to read before the new one has been written.
+ */
 async function clearCodes(e164: string) {
   await db`delete from otp_challenges where mobile = ${e164}`
+  await db`delete from outbox where recipient = ${e164} and template = 'sign-in-code'`
 }
 
 async function axe(page: Page, include: string) {

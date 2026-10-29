@@ -259,6 +259,19 @@
   font-weight: 600;
 }
 
+/* The order number is a link: a 44 px target on touch screens without changing the line. */
+@media (pointer: coarse) {
+  .cellOrder a {
+    position: relative;
+  }
+
+  .cellOrder a::after {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
 .cellPlaced {
   grid-area: placed;
   color: var(--ink-muted);

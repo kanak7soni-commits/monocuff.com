@@ -88,16 +88,17 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             <h2 id="track-result" ref={resultRef} tabIndex={-1} className={styles.headline}>
               {order.headline}
             </h2>
-            <p>
-              {order.carrier && order.awb ? (
-                <>
-                  {order.status === 'delivered' ? 'Delivered by' : order.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
-                  {order.carrier}, AWB <span className="num">{order.awb}</span>
-                </>
-              ) : (
-                order.sentence
-              )}
-            </p>
+            {order.carrier && order.awb ? (
+              <p>
+                {order.status === 'delivered' ? 'Delivered by' : order.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
+                {order.carrier}, AWB <span className="num">{order.awb}</span>
+              </p>
+            ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
+              // The headline already gives the date, so this line says what comes next (as in the account).
+              <p>
+                {order.statusName}. We send the tracking number as soon as {store.delivery.carrier} collects your parcel.
+              </p>
+            )}
             {order.headline === 'Running late' ? <p className={styles.muted}>We expected to deliver it on {order.estimated}.</p> : null}
             <p className={styles.muted}>Delivering to {order.deliverTo}</p>
           </div>

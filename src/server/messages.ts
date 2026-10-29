@@ -36,16 +36,37 @@ export async function sendOrderConfirmation(input: {
   orderNumber: string
   total: Paise
   arrives: string
+  /** Cash on delivery: the message asks for the amount in cash instead of confirming a payment. */
+  cashOnDelivery?: boolean
 }) {
   const first = input.name.split(' ')[0] ?? input.name
-  const text = `Thank you, ${first}. Your ${store.name} order ${input.orderNumber} is confirmed (${formatINR(input.total)}). It arrives ${input.arrives}. We will send the tracking number as soon as ${store.delivery.carrier} collects your parcel.`
+  const amount = formatINR(input.total)
+  const confirmed = input.cashOnDelivery
+    ? `Your ${store.name} order ${input.orderNumber} is confirmed. It arrives ${input.arrives}; please keep ${amount} ready in cash for the courier.`
+    : `Your ${store.name} order ${input.orderNumber} is confirmed (${amount}). It arrives ${input.arrives}.`
+  const text = `Thank you, ${first}. ${confirmed} We will send the tracking number as soon as ${store.delivery.carrier} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', text, `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
 }
 
-export async function sendReturnScheduled(input: { mobile: string; email: string; returnNumber: string; pickup: string }) {
-  const text = `Your ${store.name} return ${input.returnNumber} is booked. A courier will collect it on ${input.pickup}, ${standIn.pickupHours}. Please pack each item in its original bag with the tags attached.`
-  await queue('email', input.email, 'return-scheduled', text, `Your return ${input.returnNumber} is booked`)
+/**
+ * The pickup for a return or an exchange. `newSizes` are the sizes the courier hands over at the
+ * same visit (one per item exchanged); `exchangeOnly` when nothing in it is refunded, so the
+ * customer reads "exchange", as on their account page.
+ */
+export async function sendReturnScheduled(input: {
+  mobile: string
+  email: string
+  returnNumber: string
+  pickup: string
+  newSizes?: readonly string[]
+  exchangeOnly?: boolean
+}) {
+  const sizes = input.newSizes ?? []
+  const kind = input.exchangeOnly && sizes.length ? 'exchange' : 'return'
+  const handOver = sizes.length === 1 ? `, and hand over size ${sizes[0]} at the same visit` : sizes.length > 1 ? ', and hand over the new sizes at the same visit' : ''
+  const text = `Your ${store.name} ${kind} ${input.returnNumber} is booked. A courier will collect it on ${input.pickup}, ${standIn.pickupHours}${handOver}. Please pack each item in its original bag with the tags attached.`
+  await queue('email', input.email, 'return-scheduled', text, `Your ${kind} ${input.returnNumber} is booked`)
   await queue('sms', input.mobile, 'return-scheduled', text)
 }
 

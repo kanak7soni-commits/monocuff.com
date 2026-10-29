@@ -236,6 +236,13 @@
   font-size: var(--fs-body);
 }
 
+/* Touch screens: the full 44 px target (DESIGN.md §9). */
+@media (pointer: coarse) {
+  .textLink {
+    min-height: var(--target-min);
+  }
+}
+
 /* An order line: photograph, name and fabric, colour and size, quantity, price. */
 .line {
   display: grid;
@@ -289,6 +296,19 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+
+/* The piece's name is a link: a 44 px target on touch screens without changing the line. */
+@media (pointer: coarse) {
+  .lineLink {
+    position: relative;
+  }
+
+  .lineLink::after {
+    content: '';
+    position: absolute;
+    inset: -10px 0;
+  }
 }
 
 .lineFabric {

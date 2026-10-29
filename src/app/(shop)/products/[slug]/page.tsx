@@ -12,6 +12,7 @@ import {
   careSummary,
   deliveryParagraphs,
   garmentWord,
+  offersSleeveAndHemAlterations,
   madeInLabel,
   netQuantity,
   productCrumbs,
@@ -172,7 +173,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 <Icon name="return" size={20} className={styles.serviceIcon} />
                 <p className={styles.serviceText}>
                   <span>Free returns within {facts.returnDays} days, with doorstep pickup.</span>
-                  {garment === 'Coat' || garment === 'Trousers' ? (
+                  {offersSleeveAndHemAlterations(product.category.slug, product.sizeSystem) ? (
                     <span className={styles.muted}>Complimentary sleeve and hem alterations within {facts.alterationDays} days.</span>
                   ) : null}
                 </p>

@@ -1,9 +1,9 @@
 import { execSync } from 'node:child_process'
-import { eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
-import { addresses, newsletterSubscribers, orders, returns, users } from '@/server/db/schema'
+import { addresses, newsletterSubscribers, orders, outbox, returns, users } from '@/server/db/schema'
 import {
   deleteAddress,
   getAccountDetails,
@@ -438,6 +438,15 @@ describe('return requests', () => {
     if (exchanged.ok) {
       const [row] = await db.select().from(returns).where(eq(returns.number, exchanged.returnNumber))
       expect(row).toMatchObject({ resolution: 'exchange', refundAmount: 0 })
+      // The customer is told it is an exchange, and which size comes at the same visit.
+      const [sms] = await db
+        .select({ body: outbox.body })
+        .from(outbox)
+        .where(and(eq(outbox.template, 'return-scheduled'), eq(outbox.channel, 'sms')))
+        .orderBy(desc(outbox.createdAt))
+        .limit(1)
+      expect(sms!.body).toContain(`Your Tenter exchange ${exchanged.returnNumber} is booked.`)
+      expect(sms!.body).toContain('and hand over size M at the same visit.')
       await db.delete(returns).where(eq(returns.number, exchanged.returnNumber))
     }
   })

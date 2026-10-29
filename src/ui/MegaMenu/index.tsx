@@ -192,7 +192,8 @@ export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
 
 function Column({ id, title, links, nowrap = false }: { id: string; title: string; links: MegaMenuLink[]; nowrap?: boolean }) {
   return (
-    <section aria-labelledby={id} className={nowrap ? `${styles.column} ${styles.fixed}` : styles.column}>
+    // A group, not a region: the page itself may have "Shop by category" and "Shop by fabric" sections.
+    <div role="group" aria-labelledby={id} className={nowrap ? `${styles.column} ${styles.fixed}` : styles.column}>
       <h2 id={id} className={styles.columnTitle}>
         {title}
       </h2>
@@ -211,7 +212,7 @@ function Column({ id, title, links, nowrap = false }: { id: string; title: strin
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   )
 }
 

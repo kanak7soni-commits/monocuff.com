@@ -214,7 +214,7 @@ export function EmptyBag({ side, compact = false }: { side: Side; compact?: bool
         </p>
       </div>
       <Button href={`/${side}/new-in`} size="lg" fullWidth>
-        {side === 'men' ? 'Shop new in for men' : 'Shop new in for women'}
+        {side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in'}
       </Button>
       <Button href="/wishlist" variant="secondary" size="lg" fullWidth className={styles.inkOutline}>
         View your wishlist

@@ -233,7 +233,7 @@ const returnsPage: ContentPage = {
   href: '/help/returns',
   section: 'help',
   title: 'Returns & exchanges',
-  description: `Free returns within ${f.returnDays} days of delivery, with doorstep pickup. Exchange for another size, or a refund to the way you paid.`,
+  description: `Free returns within ${f.returnDays} days of delivery, with doorstep pickup. Exchange for another size, or a refund to your original payment method.`,
   intro: `Free returns within ${f.returnDays} days of delivery, with doorstep pickup. Exchange an item for another size at the same visit, or have your money back the way you paid.`,
   blocks: [
     { type: 'h2', text: 'How to return an item', id: 'how' },
@@ -307,7 +307,7 @@ const returnsPage: ContentPage = {
     },
     {
       type: 'p',
-      text: 'You can choose Tenter credit instead of a refund. It is added to your account as soon as the courier collects the parcel, and you can spend it online or at the atelier.',
+      text: 'You can have Tenter credit instead of a refund: ask a client advisor when you book the return. The credit is issued as soon as the courier collects the parcel, and you spend it as you would a gift card, on orders placed with our client advisors or at the atelier.',
     },
     {
       type: 'p',

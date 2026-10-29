@@ -143,6 +143,10 @@ export function SearchDialog({ categories, fabrics, newIn }: SearchDialogProps) 
       try {
         const found = await searchAction(q)
         if (request.current !== id) return
+        if (found.limited) {
+          setError(true)
+          return
+        }
         setResults({ query: found.query, products: found.products, total: Math.max(found.total ?? 0, found.products.length) })
         setError(false)
       } catch {

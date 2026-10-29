@@ -526,3 +526,22 @@ export const newsletterSubscribers = pgTable('newsletter_subscribers', {
   source: text('source').notNull(),
   unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
 })
+
+/* ───────────────────────── Rate limits ───────────────────────── */
+
+/**
+ * One row per attempt at something limited (sign-in codes, passwords, order tracking, Notify me,
+ * the newsletter, search), so the limits hold across server instances and restarts. `key` is an
+ * HMAC of what is counted (a mobile number, an email address, a session, a network address),
+ * never the value itself. Rows older than a day are deleted by the scheduled job.
+ */
+export const rateLimitHits = pgTable(
+  'rate_limit_hits',
+  {
+    id: serial('id').primaryKey(),
+    bucket: text('bucket').notNull(),
+    key: text('key').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('rate_limit_hits_bucket_key_at').on(t.bucket, t.key, t.at)],
+)

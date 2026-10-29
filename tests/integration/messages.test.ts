@@ -88,6 +88,56 @@ describe('customer messages', () => {
     expectHouseStyle(sms.body)
   })
 
+  it('asks for the cash when the order is paid on delivery', async () => {
+    await sendOrderConfirmation({
+      email: 'meera.iyer@example.in',
+      mobile: '+919900012345',
+      whatsapp: false,
+      name: 'Meera Iyer',
+      orderNumber: 'TN-0419',
+      total: 15_250_00,
+      arrives: 'Friday 30 October',
+      cashOnDelivery: true,
+    })
+    const sms = await latest('+919900012345', 'order-confirmed')
+    expect(sms.channel).toBe('sms')
+    expect(sms.body).toBe(
+      'Thank you, Meera. Your Tenter order TN-0419 is confirmed. It arrives Friday 30 October; please keep ₹15,250 ready in cash for the courier. We will send the tracking number as soon as Blue Dart collects your parcel.',
+    )
+    expectHouseStyle(sms.body)
+  })
+
+  it('calls an exchange an exchange, and says what the courier brings', async () => {
+    await sendReturnScheduled({
+      mobile: '+919820041873',
+      email: 'ananya.rao@gmail.com',
+      returnNumber: 'RT-0121',
+      pickup: 'Friday 30 October',
+      newSizes: ['M'],
+      exchangeOnly: true,
+    })
+    const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
+    expect(email.subject).toBe('Your exchange RT-0121 is booked')
+    expect(email.body).toBe(
+      'Your Tenter exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.',
+    )
+    expectHouseStyle(email.body)
+
+    // A return that refunds one piece and exchanges two: still a return, with the new sizes.
+    await sendReturnScheduled({
+      mobile: '+919820041873',
+      email: 'ananya.rao@gmail.com',
+      returnNumber: 'RT-0122',
+      pickup: 'Saturday 31 October',
+      newSizes: ['M', '40'],
+      exchangeOnly: false,
+    })
+    const sms = await latest('+919820041873', 'return-scheduled')
+    expect(sms.body).toBe(
+      'Your Tenter return RT-0122 is booked. A courier will collect it on Saturday 31 October, between 10 am and 6 pm, and hand over the new sizes at the same visit. Please pack each item in its original bag with the tags attached.',
+    )
+  })
+
   it('confirms Notify me with the piece, its colour when it comes in several, and the size', async () => {
     const ink = await variantOf('the-ink-coat', 'Tobacco', 'L')
     expect(await notifyMeAction(ink, 'ananya.rao@gmail.com')).toMatchObject({ ok: true })

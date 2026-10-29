@@ -90,6 +90,7 @@ export async function CollectionResults({ collection, searchParams, renderLook }
                     product={product}
                     stockLine={stockLine}
                     priority={index === 0}
+                    eager={index > 0 && index < 3}
                     sizes={cardImageSizes()}
                   />
                 )),

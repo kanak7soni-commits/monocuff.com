@@ -9,42 +9,25 @@ import { store } from '@/theme/store'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
 import { orderLines, orders, shipments } from './db/schema'
+import { clientAddress, takeRate } from './rate-limit'
 import { requireViewer } from './session'
 
 /**
  * Guest order tracking (/track): an order number and the mobile number used at checkout show the
  * order's progress without signing in. The answer is the same whichever of the two is wrong, so
  * the form cannot be used to learn which order numbers exist or whose they are. Each browser
- * session may look up at most TRACK_LIMIT orders an hour.
+ * session may look up at most TRACK_LIMIT orders an hour, and each network address
+ * TRACK_ADDRESS_LIMIT (counted in the database, src/server/rate-limit.ts).
  *
  * What is shown is deliberately narrow: progress, carrier and AWB, the items and the delivery
  * city. Never the address, the amounts or the delivery code (the courier asks for that code, so
  * it goes only to the mobile number itself and to the signed-in account).
- *
- * The attempt count is kept in this server's memory, which suits a single Node.js server. When
- * the shop runs on several instances, move it to a shared store (a table or Redis) keyed the same way.
  */
 
 export const TRACK_LIMIT = 10
-const WINDOW_MS = 60 * 60 * 1000
-
-const holder = globalThis as unknown as { tenterTrackAttempts?: Map<string, number[]> }
-const attempts = (holder.tenterTrackAttempts ??= new Map<string, number[]>())
-
-function recent(key: string, now: number): number[] {
-  const kept = (attempts.get(key) ?? []).filter((t) => now - t < WINDOW_MS)
-  if (kept.length) attempts.set(key, kept)
-  else attempts.delete(key)
-  return kept
-}
-
-/** Forgets sessions whose last look-up is over an hour old, so the count cannot grow without end. */
-function sweep(now: number) {
-  if (attempts.size < 1000) return
-  for (const [key, times] of attempts) {
-    if (now - (times.at(-1) ?? 0) >= WINDOW_MS) attempts.delete(key)
-  }
-}
+/** Generous, because many phones in India share one address through their carrier. */
+export const TRACK_ADDRESS_LIMIT = 60
+const WINDOW_SECONDS = 60 * 60
 
 export const NOT_FOUND_MESSAGE =
   'We could not find an order with that order number and mobile number. Please check both and try again.'
@@ -111,19 +94,26 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
     }
   }
 
-  const viewer = await requireViewer()
-  const at = now.getTime()
-  sweep(at)
-  const tried = recent(viewer.sessionId, at)
-  if (tried.length >= TRACK_LIMIT) {
-    const minutes = Math.max(1, Math.ceil((tried[0]! + WINDOW_MS - at) / 60_000))
+  const [viewer, address] = await Promise.all([requireViewer(), clientAddress()])
+  const allowed = await takeRate(
+    [
+      { bucket: 'track:session', key: viewer.sessionId, max: TRACK_LIMIT, windowSeconds: WINDOW_SECONDS },
+      { bucket: 'track:address', key: address, max: TRACK_ADDRESS_LIMIT, windowSeconds: WINDOW_SECONDS },
+    ],
+    now,
+  )
+  if (!allowed.ok) {
+    const minutes = Math.max(1, Math.ceil(allowed.retryInSeconds / 60))
+    const wait = `Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call client services on ${store.clientServices.phone}.`
     return {
       ok: false,
       limited: true,
-      message: `You have looked up ${TRACK_LIMIT} orders in the last hour. Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call client services on ${store.clientServices.phone}.`,
+      message:
+        allowed.bucket === 'track:session'
+          ? `You have looked up ${TRACK_LIMIT} orders in the last hour. ${wait}`
+          : `Many orders have been looked up from your network in the last hour. ${wait}`,
     }
   }
-  attempts.set(viewer.sessionId, [...tried, at])
 
   const [order] = await db
     .select()

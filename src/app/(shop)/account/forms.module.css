@@ -201,6 +201,19 @@
   color: var(--thread);
 }
 
+/* A short word ("Edit") still gets a 44 px wide target on touch screens; the actions are 24 px apart. */
+@media (pointer: coarse) {
+  .textButton {
+    position: relative;
+  }
+
+  .textButton::after {
+    content: '';
+    position: absolute;
+    inset: 0 -8px;
+  }
+}
+
 .confirm {
   display: flex;
   flex-direction: column;

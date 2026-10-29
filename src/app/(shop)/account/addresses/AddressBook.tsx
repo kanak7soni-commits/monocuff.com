@@ -81,7 +81,7 @@ export function AddressBook({
       if (result.ok) {
         setAddresses(result.addresses)
         setConfirming(null)
-        setStatus(kind === 'delete' ? 'The address is deleted.' : 'Your default address is changed.')
+        setStatus(kind === 'delete' ? 'The address has been deleted.' : 'Your default address has been changed.')
         if (kind === 'delete') focusLater('[data-address-heading]')
         else focusLater(`[data-address="${id}"] [data-address-name]`)
       } else {
@@ -129,7 +129,7 @@ export function AddressBook({
                     onSaved={(list) => {
                       setAddresses(list)
                       setEditing(null)
-                      setStatus('The address is saved.')
+                      setStatus('The address has been saved.')
                       focusLater(`[data-address="${a.id}"] [data-address-name]`)
                     }}
                   />
@@ -260,7 +260,7 @@ export function AddressBook({
               onSaved={(list, savedId) => {
                 setAddresses(list)
                 setEditing(null)
-                setStatus('The address is saved.')
+                setStatus('The address has been saved.')
                 focusLater(`[data-address="${savedId}"] [data-address-name]`)
               }}
             />

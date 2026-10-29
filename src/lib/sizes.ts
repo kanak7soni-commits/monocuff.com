@@ -36,12 +36,12 @@ export function sizeLabel(system: SizeSystem, size: string): string {
   return `Size ${size}`
 }
 
-/** Feet and inches first, centimetres in brackets: 177 → "5 ft 10 in (177 cm)". */
+/** Feet and inches first, centimetres in brackets: 177 → "5 ft 10 in (177 cm)", 183 → "6 ft (183 cm)". */
 export function heightLabel(cm: number): string {
   const totalInches = Math.round(cm / 2.54)
   const feet = Math.floor(totalInches / 12)
   const inches = totalInches % 12
-  return `${feet} ft ${inches} in (${cm} cm)`
+  return `${feet} ft${inches ? ` ${inches} in` : ''} (${cm} cm)`
 }
 
 export function cmToIn(cm: number): number {

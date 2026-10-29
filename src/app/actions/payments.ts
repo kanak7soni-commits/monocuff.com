@@ -1,6 +1,7 @@
 'use server'
 
 import { refresh } from 'next/cache'
+import { isUuid } from '@/lib/ids'
 import { isTestPayments } from '@/server/env'
 import { applyPaymentOutcome, expireStaleOrders, getPaymentForViewer } from '@/server/orders'
 
@@ -14,6 +15,7 @@ export interface PaymentStatusView {
 
 /** Polled by the payment page every few seconds. Also closes payments whose time has run out. */
 export async function paymentStatusAction(paymentId: string): Promise<PaymentStatusView | null> {
+  if (!isUuid(paymentId)) return null
   await expireStaleOrders()
   const found = await getPaymentForViewer(paymentId)
   if (!found) return null
@@ -38,14 +40,12 @@ export async function testPaymentOutcomeAction(
   detail?: { cardLast4?: string; reason?: string },
 ): Promise<{ ok: boolean }> {
   if (!isTestPayments) return { ok: false }
+  if (!isUuid(paymentId) || (outcome !== 'approve' && outcome !== 'decline')) return { ok: false }
   const found = await getPaymentForViewer(paymentId)
   if (!found) return { ok: false }
-  await applyPaymentOutcome(
-    paymentId,
-    outcome === 'approve'
-      ? { kind: 'captured', detail: 'Test gateway', cardLast4: detail?.cardLast4 }
-      : { kind: 'failed', reason: detail?.reason ?? 'Declined by the bank' },
-  )
+  const cardLast4 = typeof detail?.cardLast4 === 'string' && /^\d{4}$/.test(detail.cardLast4) ? detail.cardLast4 : undefined
+  const reason = typeof detail?.reason === 'string' && detail.reason.length <= 120 ? detail.reason : 'Declined by the bank'
+  await applyPaymentOutcome(paymentId, outcome === 'approve' ? { kind: 'captured', detail: 'Test gateway', cardLast4 } : { kind: 'failed', reason })
   refresh()
   return { ok: true }
 }

@@ -3,6 +3,7 @@
 import { refresh } from 'next/cache'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions } from '@/lib/delivery'
+import { isOrderNumber } from '@/lib/ids'
 import { placeOrder, retryPayment, type PlaceOrderResult } from '@/server/orders'
 import { lookupPinCode } from '@/server/pincode'
 
@@ -21,6 +22,7 @@ export interface PinCheckResult {
 
 /** PIN code lookup for the address form and the product page delivery check. */
 export async function checkPinAction(pin: string): Promise<PinCheckResult> {
+  if (typeof pin !== 'string' || pin.length > 12) return { ok: false, pin: '', message: 'We could not find that PIN code. Please check it.' }
   const info = lookupPinCode(pin)
   if (!info) return { ok: false, pin, message: 'We could not find that PIN code. Please check it.' }
   const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date())
@@ -42,5 +44,6 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
 }
 
 export async function retryPaymentAction(orderNumber: string, payment: unknown): Promise<PlaceOrderResult> {
+  if (!isOrderNumber(orderNumber)) return { ok: false, message: 'This order can no longer be paid for. Please check your bag.' }
   return retryPayment(orderNumber, payment)
 }

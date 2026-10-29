@@ -106,6 +106,8 @@ const RULES: [RegExp, string][] = [
   [/\b(color|colors|colored|favorite|favorites|center|centered|gray|jewelry|catalog|traveled|traveling|canceled|canceling|realize|organize|organized|apologize|personalize|customize|recognize|authorize|authorized|authorization|fiber|fibers|meter|meters|enroll|labeled)\b/i, 'American spelling'],
   [/\b(Add|Remove|of|to|and|with|for|about|from|in|on|is|has) The [A-Z][a-z]/, 'product name mid-sentence: "the Ink Coat" (inSentence)'],
   [/[A-Za-z]'[a-z]/, 'straight apostrophe: use ’'],
+  [/\btext message\b/i, 'glossary: SMS, as in "by SMS"'],
+  [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],
 ]
 
 const strings = SCANNED.flatMap(filesIn)
@@ -118,7 +120,7 @@ describe('copy rules in the code', () => {
     // A sample from each kind of source, so a change to the parser cannot silently check nothing.
     expect(texts).toContain('Added to your bag')
     expect(texts).toContain('Inclusive of all taxes')
-    expect(texts.some((t) => t.startsWith('Thank you, X. Your X order X is confirmed'))).toBe(true)
+    expect(texts.some((t) => t.startsWith('Your X order X is confirmed'))).toBe(true)
     expect(texts).toContain('A long coat in double-faced wool from Biella, with a deep collar that lies flat or turns up and fastens at the throat.')
     expect(strings.length).toBeGreaterThan(1500)
   })
@@ -143,6 +145,7 @@ describe('copy rules in the code', () => {
       'Add The Ink Coat to your wishlist',
       "Shop women's coats",
       'S selected',
+      'We will send you a text message when size L is back in stock.',
     ]
     for (const t of bad) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(true)
     const good = [

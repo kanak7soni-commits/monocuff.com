@@ -10,6 +10,12 @@ export const metadata = pageMetadata({
   path: '/fabrics',
 })
 
+/*
+ * The swatch widths of the grid below: two columns on phones, three on tablets, then as many 210 px
+ * columns as fit (four at 1080 px, five from about 1300 px, 245 px wide at 1440 px).
+ */
+const SWATCH_SIZES = '(min-width: 1440px) 245px, (min-width: 1080px) 21vw, (min-width: 768px) 30vw, 46vw'
+
 /** Shop by fabric: every fabric we use, as photographed swatches, each leading to its story. */
 export default async function FabricsPage() {
   const fabrics = await getFabrics()
@@ -24,7 +30,7 @@ export default async function FabricsPage() {
       <ul role="list" className={styles.grid}>
         {fabrics.map((fabric, index) => (
           <li key={fabric.slug}>
-            <FabricCard fabric={fabric} headingLevel={2} sizes={index < 4 ? '(min-width: 1080px) 23vw, (min-width: 768px) 30vw, 46vw' : undefined} />
+            <FabricCard fabric={fabric} headingLevel={2} sizes={SWATCH_SIZES} eager={index < 4} />
           </li>
         ))}
       </ul>

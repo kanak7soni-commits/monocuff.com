@@ -188,6 +188,19 @@ test.describe('checkout', () => {
     await expectNotFound(other)
     await expect(other.getByText(GUEST.email)).toHaveCount(0)
     await stranger.close()
+
+    // The guest follows the order without an account: the date once, then what comes next.
+    await page.goto('/track')
+    const track = main(page)
+    await expect(async () => {
+      await track.getByRole('textbox', { name: 'Order number' }).fill(number)
+      await track.getByRole('textbox', { name: 'Mobile number' }).fill(GUEST.mobile)
+      await track.getByRole('button', { name: 'Track order' }).click()
+      await expect(track.getByRole('heading', { level: 2, name: /^Arrives / })).toBeVisible({ timeout: 2000 })
+    }).toPass({ timeout: 30_000 })
+    await expect(track).toContainText('Confirmed. We send the tracking number as soon as Blue Dart collects your parcel.')
+    await expect(track).not.toContainText('Confirmed. Arrives')
+    await expectProfessionalCopy(page)
   })
 
   test('a card payment goes through the test gateway with a one-time password', async ({ page }) => {

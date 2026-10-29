@@ -60,7 +60,7 @@ async function Overview() {
   const others = inProgress.filter((v) => v !== featured)
   const earlier = views.filter((v) => !isInProgress(v.status))
   const active = returns.filter((r) => isActiveReturn(r, now))
-  const fitting = views.find((v) => v.alterable && v.alterationsOpen && v.status !== 'cancelled') ?? null
+  const fitting = views.find((v) => v.sleeveAndHem && v.alterationsOpen && v.status !== 'cancelled') ?? null
   const mobile = user.mobile ? formatMobile(user.mobile) : null
 
   return (
@@ -84,7 +84,7 @@ async function Overview() {
 
       {earlier.length ? <EarlierOrders orders={earlier} now={now} /> : null}
 
-      <Fittings piece={fitting?.alterable ?? null} />
+      <Fittings piece={fitting?.sleeveAndHem ?? null} />
     </>
   )
 }

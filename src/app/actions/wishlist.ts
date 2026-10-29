@@ -1,16 +1,19 @@
 'use server'
 
 import { refresh } from 'next/cache'
+import { isRowId } from '@/lib/ids'
 import { addToWishlist, setWishlistSize, toggleWishlist } from '@/server/wishlist'
 
 /** Returns true when the product is now in the wishlist. */
 export async function toggleWishlistAction(productId: number): Promise<boolean> {
+  if (!isRowId(productId)) return false
   const saved = await toggleWishlist(productId)
   refresh()
   return saved
 }
 
 export async function setWishlistSizeAction(productId: number, size: string | null): Promise<void> {
+  if (!isRowId(productId) || (size !== null && (typeof size !== 'string' || size.length > 8))) return
   await setWishlistSize(productId, size)
 }
 
@@ -23,11 +26,10 @@ export async function restoreWishlistAction(
   productId: number,
   options: { colourId?: number | null; size?: string | null } = {},
 ): Promise<boolean> {
-  const id = (value: unknown) => (Number.isSafeInteger(value) && (value as number) > 0 ? (value as number) : null)
-  const product = id(productId)
-  if (!product) return false
-  const size = typeof options.size === 'string' && options.size.length <= 8 ? options.size : null
-  await addToWishlist(product, { colourId: id(options.colourId), size })
+  if (!isRowId(productId)) return false
+  const colourId = isRowId(options?.colourId) ? options.colourId : null
+  const size = typeof options?.size === 'string' && options.size.length <= 8 ? options.size : null
+  if (!(await addToWishlist(productId, { colourId, size }))) return false
   refresh()
   return true
 }

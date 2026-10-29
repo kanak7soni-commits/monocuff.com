@@ -4,7 +4,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import { totals, type Totals } from '@/lib/pricing'
 import type { Paise } from '@/lib/money'
 import { sizeLabel } from '@/lib/sizes'
-import { db } from './db/client'
+import { db, type Tx } from './db/client'
 import { cartLines, carts, productColours, productImages, products, variants } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { addToWishlist } from './wishlist'
@@ -207,7 +207,7 @@ export async function setGiftOptions(giftWrap: boolean, giftNote: string | null)
   return { ok: true, cart: await loadCart({ ...cart, giftWrap, giftNote: giftWrap ? note : null }) }
 }
 
-export async function emptyCart(cartId: string): Promise<void> {
-  await db.delete(cartLines).where(eq(cartLines.cartId, cartId))
-  await db.update(carts).set({ giftWrap: false, giftNote: null }).where(eq(carts.id, cartId))
+export async function emptyCart(cartId: string, tx: Tx | typeof db = db): Promise<void> {
+  await tx.delete(cartLines).where(eq(cartLines.cartId, cartId))
+  await tx.update(carts).set({ giftWrap: false, giftNote: null }).where(eq(carts.id, cartId))
 }

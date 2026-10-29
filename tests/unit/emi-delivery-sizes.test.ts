@@ -63,5 +63,7 @@ describe('sizes', () => {
     expect(heightLabel(177)).toBe('5 ft 10 in (177 cm)')
     expect(heightLabel(185)).toBe('6 ft 1 in (185 cm)')
     expect(heightLabel(172)).toBe('5 ft 8 in (172 cm)')
+    // A whole number of feet is said as people say it, not "6 ft 0 in".
+    expect(heightLabel(183)).toBe('6 ft (183 cm)')
   })
 })

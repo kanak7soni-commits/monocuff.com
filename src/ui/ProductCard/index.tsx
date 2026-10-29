@@ -20,8 +20,13 @@ export interface ProductCardProps {
   inWishlist?: boolean
   /** A low-stock line in words ("Only 1 left in S"), from `stockLine()` in src/lib/product-display. */
   stockLine?: string | null
-  /** Load the photograph at once: only for the first cards above the fold. */
+  /** Load the photograph at once, at high priority: only for the largest card above the fold. */
   priority?: boolean
+  /**
+   * Load the photograph at once without raising its priority: the rest of the first row, which a
+   * lazy image would only start to fetch once the page is laid out.
+   */
+  eager?: boolean
   /** The image `sizes` for the grid the card sits in; `cardImageSizes(columns)` builds it. */
   sizes?: string
   /** A short muted line above the name, such as who a gift is for ("Women and men", "Men"). */
@@ -44,6 +49,7 @@ export function ProductCard({
   inWishlist = false,
   stockLine,
   priority = false,
+  eager = false,
   sizes,
   kicker,
   className,
@@ -52,7 +58,9 @@ export function ProductCard({
   const colours = colourSummary(product.colours)
   const compact = variant === 'compact'
   const imageSizes = sizes ?? (compact ? COMPACT_SIZES : cardImageSizes())
-  const loading = priority ? ({ loading: 'eager', fetchPriority: 'high' } as const) : ({ loading: 'lazy' } as const)
+  const loading = priority
+    ? ({ loading: 'eager', fetchPriority: 'high' } as const)
+    : ({ loading: eager ? 'eager' : 'lazy' } as const)
 
   return (
     <article className={[styles.card, compact ? styles.compact : styles.full, className].filter(Boolean).join(' ')}>

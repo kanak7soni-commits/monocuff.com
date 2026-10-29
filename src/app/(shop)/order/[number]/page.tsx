@@ -17,6 +17,7 @@ import {
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { signInHref } from '@/lib/sign-in'
 import { getProduct, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
@@ -104,7 +105,7 @@ async function Confirmation({ order }: { order: OrderView }) {
     Promise.all([...new Set(order.lines.map((l) => l.productSlug))].map((slug) => getProduct(slug))),
     youMayAlsoLike(order),
   ])
-  const alterable = products.some((p) => p && p.category.slug !== 'accessories' && p.sizeSystem !== 'one-size')
+  const alterable = products.some((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
 
   const paymentLines: string[] = []
   if (paid?.upiId) paymentLines.push(`UPI ID ${paid.upiId}`)
@@ -379,7 +380,7 @@ function NotCompleted({ number, reason }: { number: string; reason: 'expired' | 
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order {number} has been cancelled. Anything you paid is refunded to the way you paid within {standIn.refundWindow}.
+              Order {number} has been cancelled. Anything you paid is refunded to your original payment method within {standIn.refundWindow}.
               Questions? Call client services on <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>,{' '}
               {store.clientServices.hours}.
             </>

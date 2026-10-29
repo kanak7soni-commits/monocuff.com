@@ -153,7 +153,14 @@ export default async function JournalStoryPage({ params }: { params: Promise<{ s
             </div>
             {next ? (
               <aside aria-label="Read next" className={styles.readNext}>
-                <StoryCard story={next} variant="tile" kicker="Read next" headingLevel={3} className={styles.readNextCard} />
+                <StoryCard
+                  story={next}
+                  variant="tile"
+                  kicker="Read next"
+                  headingLevel={3}
+                  sizes="(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-width: 768px) 200px, 104px"
+                  className={styles.readNextCard}
+                />
               </aside>
             ) : null}
           </div>

@@ -13,7 +13,7 @@ export const metadata = pageMetadata({
 /**
  * Track an order (from the SignIn board's "Ordered as a guest?"): the order number and the mobile
  * number given at checkout show where an order is, without an account. Static: the look-up
- * happens in a Server Action, limited to ten an hour for each browser session.
+ * happens in a Server Action, limited to ten an hour for each browser session (src/server/track.ts).
  */
 export default function TrackPage() {
   return (

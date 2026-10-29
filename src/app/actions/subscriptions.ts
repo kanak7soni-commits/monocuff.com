@@ -1,27 +1,67 @@
 'use server'
 
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 import { db } from '@/server/db/client'
 import { newsletterSubscribers, notifyRequests, productColours, products, variants } from '@/server/db/schema'
 import { sendBackInStockRequestConfirmed } from '@/server/messages'
 import { normaliseMobile } from '@/server/auth'
+import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
+import { getViewer } from '@/server/session'
 
-export async function subscribeAction(email: string): Promise<{ ok: boolean; message: string }> {
-  const parsed = z.string().trim().toLowerCase().email().safeParse(email)
+const HOUR = 3600
+
+/** The browser's session and network address, for the limits below. */
+async function requester() {
+  const [viewer, address] = await Promise.all([getViewer(), clientAddress()])
+  return { session: viewer?.sessionId ?? null, address }
+}
+
+export async function subscribeAction(email: unknown): Promise<{ ok: boolean; message: string }> {
+  const parsed = z.string().trim().toLowerCase().max(254).email().safeParse(email)
   if (!parsed.success) return { ok: false, message: 'Enter an email address, for example name@example.in.' }
-  await db.insert(newsletterSubscribers).values({ email: parsed.data, source: 'footer' }).onConflictDoNothing()
+  const { session, address } = await requester()
+  const allowed = await takeRate([
+    { bucket: 'newsletter:session', key: session, max: 5, windowSeconds: HOUR },
+    { bucket: 'newsletter:address', key: address, max: 20, windowSeconds: HOUR },
+  ])
+  if (!allowed.ok) return { ok: false, message: `We could not sign you up just now. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
+  // Signing up again after unsubscribing renews the consent.
+  await db
+    .insert(newsletterSubscribers)
+    .values({ email: parsed.data, source: 'footer' })
+    .onConflictDoUpdate({
+      target: newsletterSubscribers.email,
+      set: { unsubscribedAt: null, consentAt: sql`now()` },
+      setWhere: sql`${newsletterSubscribers.unsubscribedAt} is not null`,
+    })
   return { ok: true, message: 'Thank you. The next letter will reach you at the start of the month.' }
 }
 
-/** "Notify me" for a sold-out size. Contact is a mobile number or an email address. */
-export async function notifyMeAction(variantId: number, contact: string): Promise<{ ok: boolean; message: string }> {
-  const trimmed = contact.trim()
+/**
+ * "Notify me" for a sold-out size. Contact is a mobile number or an email address. Each request is
+ * confirmed by a message to that contact, so requests are limited for each contact, browser and
+ * network address, and asking twice for the same size sends nothing more.
+ */
+export async function notifyMeAction(variantId: unknown, contact: unknown): Promise<{ ok: boolean; message: string }> {
+  const trimmed = typeof contact === 'string' ? contact.trim().slice(0, 254) : ''
   const mobile = normaliseMobile(trimmed)
   const email = z.string().email().safeParse(trimmed).success ? trimmed.toLowerCase() : null
   const value = mobile ?? email
   if (!value) return { ok: false, message: 'Enter an email address or a 10-digit mobile number.' }
+  if (typeof variantId !== 'number' || !Number.isSafeInteger(variantId) || variantId < 1 || variantId > 2_147_483_647) {
+    return { ok: false, message: 'This item is no longer available.' }
+  }
+  const { session, address } = await requester()
+  const allowed = await takeRate([
+    { bucket: 'notify:contact', key: value, max: 10, windowSeconds: 24 * HOUR },
+    { bucket: 'notify:session', key: session, max: 20, windowSeconds: HOUR },
+    { bucket: 'notify:address', key: address, max: 40, windowSeconds: HOUR },
+  ])
+  if (!allowed.ok) {
+    return { ok: false, message: `We could not save your request just now. Please try again in ${waitPhrase(allowed.retryInSeconds)}.` }
+  }
   const [row] = await db
     .select({
       name: products.name,
@@ -34,6 +74,12 @@ export async function notifyMeAction(variantId: number, contact: string): Promis
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(variants.id, variantId))
   if (!row) return { ok: false, message: 'This item is no longer available.' }
+  const [asked] = await db
+    .select({ id: notifyRequests.id })
+    .from(notifyRequests)
+    .where(and(eq(notifyRequests.variantId, variantId), eq(notifyRequests.contact, value), isNull(notifyRequests.notifiedAt)))
+    .limit(1)
+  if (asked) return { ok: true, message: `We will let you know when size ${row.size} is back.` }
   await db.insert(notifyRequests).values({ variantId, contact: value })
   // Name the colour when the piece comes in more than one, so the message says which.
   await sendBackInStockRequestConfirmed(value, row.name, row.size, row.colours > 1 ? row.colour : null)
@@ -42,5 +88,6 @@ export async function notifyMeAction(variantId: number, contact: string): Promis
 
 /** Remembers whether the shopper browses Women or Men. */
 export async function setSideAction(side: 'women' | 'men'): Promise<void> {
+  if (side !== 'women' && side !== 'men') return
   ;(await cookies()).set('tenter_side', side, { path: '/', maxAge: 365 * 86_400, sameSite: 'lax' })
 }

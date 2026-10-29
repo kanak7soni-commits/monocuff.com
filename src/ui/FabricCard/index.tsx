@@ -21,6 +21,8 @@ export interface FabricCardProps {
   sizes?: string
   /** Heading level for the name (default 3). */
   headingLevel?: 2 | 3
+  /** Load the swatch at once rather than when it nears the screen: the first row above the fold. */
+  eager?: boolean
   className?: string
 }
 
@@ -39,7 +41,13 @@ export function itemCount(count: number): string {
  * is woven, its weight, and, while anything made in it is for sale, how many items and what they
  * are. The name is the link; its hit area covers the card.
  */
-export function FabricCard({ fabric, sizes = '(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw', headingLevel = 3, className }: FabricCardProps) {
+export function FabricCard({
+  fabric,
+  sizes = '(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw',
+  headingLevel = 3,
+  eager = false,
+  className,
+}: FabricCardProps) {
   const image = staticImage(fabric.swatchImage)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
@@ -52,6 +60,7 @@ export function FabricCard({ fabric, sizes = '(min-width: 1440px) 245px, (min-wi
           height={image.height}
           alt={`${fabric.name}, close up`}
           sizes={coverSizes(sizes, image)}
+          loading={eager ? 'eager' : 'lazy'}
           className={styles.image}
         />
       </div>

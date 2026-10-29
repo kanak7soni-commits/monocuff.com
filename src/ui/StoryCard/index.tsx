@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { readTimeLabel } from '@/content/text'
 import type { Figure, JournalStory } from '@/content/types'
-import { staticImage } from '@/lib/images'
+import { coverSizes, staticImage } from '@/lib/images'
 import type { Side } from '@/theme/store'
 import styles from './StoryCard.module.css'
 
@@ -21,6 +21,12 @@ export interface StoryCardProps {
   headingLevel?: 2 | 3
   /** Load the photograph at once (only for the largest image above the fold). */
   preload?: boolean
+  /**
+   * The width of the photograph's frame in the layout, as an image `sizes` value, where it differs
+   * from the variant's usual place (the story page's "Read next" tile). The photograph fills the
+   * frame, so a landscape picture in a portrait frame is fetched wider than the frame.
+   */
+  sizes?: string
   /** Show the story's italic standfirst under the title. */
   standfirst?: boolean
   className?: string
@@ -42,11 +48,14 @@ export function storyKicker(story: Pick<JournalStory, 'category' | 'side'>, side
   return story.category
 }
 
+/* The frame of each variant: its width in the layout (the journal index for tiles) and its shape. */
 const SIZES = {
   lead: '(min-width: 1440px) 790px, (min-width: 1080px) 56vw, 92vw',
-  row: '136px',
-  tile: '(min-width: 1440px) 420px, (min-width: 1080px) 30vw, (min-width: 768px) 46vw, 92vw',
+  row: '(min-width: 768px) 136px, 104px',
+  tile: '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, 44vw',
 } as const
+
+const FRAME = { lead: 3 / 2, row: 4 / 5, tile: 4 / 5 } as const
 
 /**
  * A journal story as a card: the photograph, the category, the title in the house serif and the
@@ -61,6 +70,7 @@ export function StoryCard({
   headingLevel = 3,
   preload = false,
   standfirst = false,
+  sizes,
   className,
 }: StoryCardProps) {
   const figure: Figure = story.teaser ?? story.hero
@@ -74,7 +84,7 @@ export function StoryCard({
           width={image.width}
           height={image.height}
           alt={figure.alt}
-          sizes={SIZES[variant]}
+          sizes={coverSizes(sizes ?? SIZES[variant], image, FRAME[variant])}
           className={styles.image}
           preload={preload}
         />

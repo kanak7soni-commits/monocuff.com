@@ -59,6 +59,11 @@ a:hover {
   color: var(--thread);
 }
 
+/* Madder on indigo deep is too faint to read (2.5 : 1); dark grounds take the inverse thread. */
+.inverse a:hover {
+  color: var(--inverse-thread);
+}
+
 button,
 input,
 select,

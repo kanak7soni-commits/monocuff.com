@@ -146,8 +146,9 @@ function Invoice({ order, back }: { order: OrderView; back: string }) {
         <Selvedge className={styles.selvedge} />
         <header className={styles.head}>
           <div className={styles.seller}>
-            <p className={styles.wordmark} aria-label={store.name}>
-              {store.wordmark}
+            <p className={styles.wordmark}>
+              <span aria-hidden="true">{store.wordmark}</span>
+              <span className="visually-hidden">{store.name}</span>
             </p>
             <p className={styles.address}>
               <strong>{store.legalName}</strong>

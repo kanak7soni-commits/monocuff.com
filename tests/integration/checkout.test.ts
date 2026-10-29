@@ -1,9 +1,9 @@
 import { execSync } from 'node:child_process'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
-import { orders, payments, products, users, variants } from '@/server/db/schema'
+import { orders, outbox, payments, products, users, variants } from '@/server/db/schema'
 import { addToBag, getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
@@ -218,6 +218,15 @@ describe('setOrderWhatsappUpdates', () => {
     await addToBag(gloves.id)
     const placed = await placeOrder(checkout({ method: 'cod' }, { whatsappUpdates: false }))
     if (!placed.ok) throw new Error(placed.message)
+    // Cash on delivery: the confirmation asks for the amount in cash, rather than confirming a payment.
+    const [sms] = await db
+      .select({ body: outbox.body })
+      .from(outbox)
+      .where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'sms')))
+      .orderBy(desc(outbox.createdAt))
+      .limit(1)
+    expect(sms!.body).toContain(`Your Tenter order ${placed.orderNumber} is confirmed.`)
+    expect(sms!.body).toContain('please keep ₹8,900 ready in cash for the courier.')
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
       ok: false,

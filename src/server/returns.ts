@@ -1,11 +1,11 @@
 import 'server-only'
 
-import { and, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
 import { store } from '@/theme/store'
 import { db } from './db/client'
-import { returnLines, returns, variants } from './db/schema'
+import { orders, returnLines, returns, variants } from './db/schema'
 import { sendReturnScheduled } from './messages'
 import { getOrderForViewer, type OrderView } from './orders'
 
@@ -135,33 +135,65 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
     .filter((l) => l.resolution === 'refund')
     .reduce((t, l) => t + info.lines.find((x) => x.orderLineId === l.orderLineId)!.unitPrice * l.quantity, 0)
 
-  const [{ n }] = (await db.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
-  const number = `RT-${String(n).padStart(4, '0')}`
-  const [ret] = await db
-    .insert(returns)
-    .values({
-      number,
-      orderId: info.order.id,
-      status: 'pickup_scheduled',
-      resolution: input.lines.every((l) => l.resolution === 'exchange') ? 'exchange' : 'refund',
-      refundTo: input.refundTo,
-      refundAmount,
-      pickupDate: input.pickupDate,
-      pickupAddress: info.order.shippingAddress,
-    })
-    .returning()
-  await db.insert(returnLines).values(
-    input.lines.map((l) => ({
-      returnId: ret!.id,
-      orderLineId: l.orderLineId,
-      quantity: l.quantity,
-      reason: l.reason,
-      comment: l.comment || null,
-      exchangeSize: l.resolution === 'exchange' ? l.exchangeSize : null,
-    })),
-  )
+  const number = await db.transaction(async (tx) => {
+    // One return request for an order at a time. A second sent at the same moment (a double click,
+    // another tab) waits here, then finds the items already in this one and is refused, so the
+    // same piece is never booked for collection twice.
+    await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, info.order.id)).for('update')
+    const live = await tx
+      .select({ id: returns.id })
+      .from(returns)
+      .where(and(eq(returns.orderId, info.order.id), ne(returns.status, 'cancelled')))
+    const taken = live.length
+      ? await tx
+          .select({ orderLineId: returnLines.orderLineId, quantity: returnLines.quantity })
+          .from(returnLines)
+          .where(inArray(returnLines.returnId, live.map((r) => r.id)))
+      : []
+    for (const line of input.lines) {
+      const bought = info.order.lines.find((l) => l.id === line.orderLineId)
+      const already = taken.filter((t) => t.orderLineId === line.orderLineId).reduce((n, t) => n + t.quantity, 0)
+      if (!bought || line.quantity > bought.quantity - already) return null
+    }
+
+    const [{ n }] = (await tx.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
+    const returnNumber = `RT-${String(n).padStart(4, '0')}`
+    const [ret] = await tx
+      .insert(returns)
+      .values({
+        number: returnNumber,
+        orderId: info.order.id,
+        status: 'pickup_scheduled',
+        resolution: input.lines.every((l) => l.resolution === 'exchange') ? 'exchange' : 'refund',
+        refundTo: input.refundTo,
+        refundAmount,
+        pickupDate: input.pickupDate,
+        pickupAddress: info.order.shippingAddress,
+      })
+      .returning()
+    await tx.insert(returnLines).values(
+      input.lines.map((l) => ({
+        returnId: ret!.id,
+        orderLineId: l.orderLineId,
+        quantity: l.quantity,
+        reason: l.reason,
+        comment: l.comment || null,
+        exchangeSize: l.resolution === 'exchange' ? l.exchangeSize : null,
+      })),
+    )
+    return returnNumber
+  })
+  if (!number) return { ok: false, message: 'One of the items can no longer be returned.' }
   const pickup = formatWeekdayDate(new Date(`${input.pickupDate}T12:00:00+05:30`))
-  await sendReturnScheduled({ mobile: info.order.mobile, email: info.order.email, returnNumber: number, pickup })
+  const exchanges = input.lines.filter((l) => l.resolution === 'exchange')
+  await sendReturnScheduled({
+    mobile: info.order.mobile,
+    email: info.order.email,
+    returnNumber: number,
+    pickup,
+    newSizes: exchanges.map((l) => l.exchangeSize!),
+    exchangeOnly: exchanges.length === input.lines.length,
+  })
   return { ok: true, returnNumber: number, pickup }
 }
 

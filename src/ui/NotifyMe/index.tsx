@@ -61,7 +61,7 @@ export function NotifyMe({ variantId, size, autoFocus = false, className }: Noti
       setDone(
         value.includes('@')
           ? `Thank you. We will email you when size ${size} is back in stock.`
-          : `Thank you. We will send you a text message when size ${size} is back in stock.`,
+          : `Thank you. We will send you an SMS when size ${size} is back in stock.`,
       )
     } catch {
       setError('We could not save your request. Please try again.')

@@ -90,6 +90,10 @@
 }
 
 .wordmark {
+  /* A 44 px tall target on touch screens, with the letters centred in it. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
   margin-right: -0.3em;
   font-family: var(--font-house-stack);
   font-size: 22px;
