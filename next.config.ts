@@ -1,8 +1,9 @@
 import type { NextConfig } from 'next'
+import { hostSiteUrl } from './src/lib/hosting'
 
 const isDev = process.env.NODE_ENV === 'development'
 const isProduction = process.env.NODE_ENV === 'production'
-const siteIsHttps = (process.env.SITE_URL ?? '').startsWith('https://')
+const siteIsHttps = (hostSiteUrl() ?? '').startsWith('https://')
 
 /*
  * Content-Security-Policy.
@@ -32,7 +33,8 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  // Product photographs uploaded from the office live in Vercel Blob when it is connected.
+  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
   "font-src 'self'",
   // 'self' covers same-origin WebSockets in current browsers; ws: is added for the dev server's hot reload.
   `connect-src 'self'${isDev ? ' ws: wss:' : ''}`,
@@ -66,6 +68,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   images: {
+    // Uploaded product photographs in Vercel Blob (src/server/storage/vercel-blob.ts).
+    remotePatterns: [{ protocol: 'https', hostname: '*.public.blob.vercel-storage.com' }],
     formats: ['image/avif', 'image/webp'],
     qualities: [60, 75, 90],
     deviceSizes: [390, 640, 828, 1080, 1280, 1440, 1920, 2560],

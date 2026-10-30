@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { LocalDiskStorage } from './local'
+import { VercelBlobStorage } from './vercel-blob'
 
 export { STORAGE_KEY, UPLOADS_PATH, isStorageKey } from './keys'
 
@@ -14,8 +15,11 @@ export { STORAGE_KEY, UPLOADS_PATH, isStorageKey } from './keys'
  *   only serves the public files that existed when it started). It suits one server with a
  *   persistent disk.
  *
- * - For production on more than one server, or on a host whose disk is wiped on deploy, swap in
- *   object storage (Amazon S3, Cloudflare R2, Google Cloud Storage): write a class with the same
+ * - `VercelBlobStorage` (./vercel-blob.ts) stores them in Vercel Blob. It is chosen automatically
+ *   when BLOB_READ_WRITE_TOKEN is set (connecting a Blob store to a Vercel project sets it), since
+ *   a serverless host keeps no disk between deployments.
+ *
+ * - For other object storage (Amazon S3, Cloudflare R2, Google Cloud Storage): write a class with the same
  *   three methods that PUTs to the bucket and returns the bucket's (or CDN's) public URL from
  *   `put`, return it from `fileStorage()` below, and add the bucket's host to `images.remotePatterns`
  *   and to the Content-Security-Policy's img-src in next.config.ts. Keys stay the same, and the
@@ -35,8 +39,8 @@ export interface FileStorage {
 
 let storage: FileStorage | null = null
 
-/** The storage in use (the local disk until object storage is configured; see above). */
+/** The storage in use: Vercel Blob when its token is set, else the local disk (see above). */
 export function fileStorage(): FileStorage {
-  storage ??= new LocalDiskStorage()
+  storage ??= process.env.BLOB_READ_WRITE_TOKEN ? new VercelBlobStorage() : new LocalDiskStorage()
   return storage
 }

@@ -21,6 +21,7 @@
 
 import type { Metadata } from 'next'
 import { store } from '@/theme/store'
+import { hostSiteUrl } from './hosting'
 import { staticImage } from './images'
 
 export const DEFAULT_SITE_URL = 'http://localhost:3000'
@@ -35,12 +36,12 @@ export const TITLE_TEMPLATE = `%s${TITLE_SEPARATOR}${store.name}`
 export const OG_LOCALE = 'en_IN'
 
 /**
- * The site's origin (and base path, if any) without a trailing slash, from SITE_URL:
- * "https://www.tenter.in". Falls back to http://localhost:3000 when SITE_URL is unset or
- * not an http(s) address.
+ * The site's origin (and base path, if any) without a trailing slash, from SITE_URL (or, on
+ * Vercel, the project's production address): "https://www.tenter.in". Falls back to
+ * http://localhost:3000 when neither is set or SITE_URL is not an http(s) address.
  */
 export function siteUrl(): string {
-  const raw = process.env.SITE_URL?.trim()
+  const raw = hostSiteUrl()
   if (!raw) return DEFAULT_SITE_URL
   try {
     const url = new URL(raw)

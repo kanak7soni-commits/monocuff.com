@@ -485,7 +485,8 @@ export const shipments = pgTable(
     deliveryCode: text('delivery_code'),
     createdAt: createdAt(),
   },
-  (t) => [index('shipments_order_idx').on(t.orderId)],
+  // One tracking number belongs to one parcel: two orders can never be sent with the same AWB.
+  (t) => [index('shipments_order_idx').on(t.orderId), uniqueIndex('shipments_carrier_awb_unique').on(t.carrier, t.awb)],
 )
 
 export const returnStatusEnum = pgEnum('return_status', [

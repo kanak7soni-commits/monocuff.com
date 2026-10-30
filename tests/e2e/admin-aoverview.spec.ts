@@ -62,7 +62,9 @@ const istDate = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().
 async function orderToPack(): Promise<{ id: string; number: string }> {
   const [next] = await db<{ n: number }[]>`select nextval('order_number_seq')::int as n`
   const number = `TN-${String(next!.n).padStart(4, '0')}`
-  const placed = new Date(Date.now() - 60_000)
+  // The first moment of today in India, so it is today's oldest order to pack whatever other
+  // specs have placed since, and the overview's short, oldest-first list always shows it.
+  const placed = new Date(`${istDate(new Date())}T00:00:01+05:30`)
   const address = { fullName: 'Meera Iyer', mobile: '+919900155501', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: null, city: 'Bengaluru', stateCode: '29', stateName: 'Karnataka' }
   const [order] = await db<{ id: string }[]>`
     insert into orders (number, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, subtotal, tax_total, igst, total,
@@ -91,15 +93,27 @@ async function returnToPickUp(): Promise<string> {
   return number
 }
 
-/** A size of a product in the shop left with 2 pieces, through the stock ledger. */
+/** Sizes whose stock a test lowered, put back afterwards so the shop's own specs see the seed. */
+const lowered: { id: number; stock: number }[] = []
+
+/** A size of a product in the shop left with 2 pieces, through the stock ledger (restored after the test). */
 async function lowSize(): Promise<number> {
   const [v] = await db<{ id: number; stock: number }[]>`
     select v.id, v.stock from variants v join products p on p.id = v.product_id
     where p.status = 'active' and v.stock > 3 order by v.id limit 1`
   await db`update variants set stock = 2 where id = ${v!.id}`
   await db`insert into stock_movements (variant_id, delta, stock_after, reason, note) values (${v!.id}, ${2 - v!.stock}, 2, 'correction', 'Count')`
+  lowered.push({ id: v!.id, stock: v!.stock })
   return v!.id
 }
+
+test.afterEach(async () => {
+  for (const { id, stock } of lowered.splice(0)) {
+    const [now] = await db<{ stock: number }[]>`select stock from variants where id = ${id}`
+    await db`update variants set stock = ${stock} where id = ${id}`
+    await db`insert into stock_movements (variant_id, delta, stock_after, reason, note) values (${id}, ${stock - now!.stock}, ${stock}, 'correction', 'Count restored')`
+  }
+})
 
 /* ───────────────────────── Journeys ───────────────────────── */
 

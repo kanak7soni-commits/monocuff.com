@@ -12,12 +12,13 @@ import { inclusiveBreakdown, splitTax, type GstRule } from '../src/lib/gst'
 import { hashPassword } from '../src/lib/password'
 import { rupees } from '../src/lib/money'
 import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
+import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
 import { CATEGORIES, FABRICS, PRODUCTS } from '../src/server/data/catalogue'
 
-const url = process.env.DATABASE_URL
-if (!url) throw new Error('DATABASE_URL is not set')
+const url = directDatabaseUrl()
+if (!url) throw new Error(MISSING_DATABASE_URL)
 const client = postgres(url, { max: 1 })
 const db = drizzle(client, { schema: s, casing: 'snake_case' })
 
@@ -405,8 +406,10 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
 }
 
 /**
- * Staff for trying the office (/admin), never in production: an owner, a manager and an
- * assistant, all with the password below. Production accounts are made with npm run admin:create.
+ * Staff for trying the office (/admin) on a developer's computer: an owner, a manager and an
+ * assistant, all with the password below (it is in the README, so it is public). Never on a host:
+ * not when NODE_ENV is production, not in a Vercel build, and not when db:setup runs the seed
+ * (SEED_SAMPLE_STAFF=false). Real accounts come from ADMIN_EMAIL or npm run admin:create.
  */
 const SAMPLE_STAFF_PASSWORD = 'atelier-office-2026'
 const SAMPLE_STAFF = [
@@ -416,7 +419,7 @@ const SAMPLE_STAFF = [
 ] as const
 
 async function seedStaff(): Promise<number> {
-  if (process.env.NODE_ENV === 'production') return 0
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL || process.env.SEED_SAMPLE_STAFF === 'false') return 0
   const rows = await Promise.all(SAMPLE_STAFF.map(async (member) => ({ ...member, passwordHash: await hashPassword(SAMPLE_STAFF_PASSWORD) })))
   await db.insert(s.staff).values(rows)
   return rows.length

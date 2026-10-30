@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util'
 import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { hashPassword } from '../src/lib/password'
 import { generateStaffPassword, staffEmailSchema, staffNameSchema, staffPasswordSchema, staffRoleSchema } from '../src/lib/staff-account'
 import * as s from '../src/server/db/schema'
@@ -105,8 +106,8 @@ async function choosePassword(): Promise<{ password: string; temporary: boolean 
   }
 }
 
-const url = process.env.DATABASE_URL
-if (!url) fail('DATABASE_URL is not set.')
+const url = directDatabaseUrl()
+if (!url) fail(MISSING_DATABASE_URL)
 const client = postgres(url, { max: 1 })
 const db = drizzle(client, { schema: s, casing: 'snake_case' })
 

@@ -67,7 +67,7 @@ You need **Node.js 20.9 or later** (22 recommended) and **PostgreSQL 16**.
 
 The staff office ("Atelier office") is at <http://localhost:3000/admin>. Staff accounts are separate from customer accounts: their own sign-in page, cookie and sessions, so a customer who is signed in to the shop is never signed in to the office.
 
-- **Try it:** after `npm run db:seed`, sign in with **priya@tenter.in** (owner), **arjun@tenter.in** (manager) or **neha@tenter.in** (assistant), password **atelier-office-2026**. These three accounts are added only outside production.
+- **Try it:** after `npm run db:seed`, sign in with **priya@tenter.in** (owner), **arjun@tenter.in** (manager) or **neha@tenter.in** (assistant), password **atelier-office-2026**. These three accounts are added only by `npm run db:seed` on your own computer, never on a hosted site (their password is public); on a host the first owner comes from `ADMIN_EMAIL` (see "Putting it online").
 - **Roles:** everyone can see orders, returns, products, stock, customers and messages, pack and send orders, receive returns and adjust stock. Managers and owners can also cancel orders, issue refunds, edit products and prices, and publish them. Only owners manage staff accounts.
 - **Create an account** (the first owner on a new site, or anyone from the command line):
 
@@ -78,7 +78,7 @@ The staff office ("Atelier office") is at <http://localhost:3000/admin>. Staff a
   In a terminal it asks for the password twice without showing it. Leave it empty for a temporary password, printed once; the staff member chooses their own the first time they sign in. On a server without `.env.local`, run `DATABASE_URL=… npx tsx scripts/admin-create.ts …`.
 - **Forgotten password:** an owner resets it from Staff; if no owner can sign in, `npm run admin:create -- --email … --reset-password` gives the account a new password and signs it out everywhere.
 - **Security:** passwords are hashed with scrypt; sign-in is limited to five wrong passwords per email address (and twenty attempts per network address) in fifteen minutes, after which the address is locked for fifteen minutes; a session lasts twelve hours from the last page opened, and seven days at most. The office is kept out of search engines.
-- **Photographs** uploaded in Products are saved as 2,000 px wide JPEGs under `public/uploads` (set `UPLOAD_DIR` to keep them elsewhere; they are not part of the code and are left out of git). On more than one server, or a host whose disk is replaced on each deploy, use object storage instead: `src/server/storage/index.ts` explains the swap.
+- **Photographs** uploaded in Products are saved as 2,000 px wide JPEGs. On Vercel they go to Vercel Blob (connect a Blob store under Storage; that sets `BLOB_READ_WRITE_TOKEN` and the shop uses it automatically). Elsewhere they are saved under `public/uploads` (set `UPLOAD_DIR` to keep them elsewhere; they are left out of git), which suits one server with a lasting disk; `src/server/storage/index.ts` explains other object storage.
 - **For developers:** `src/server/admin/README.md` explains roles, sessions, the audit log, stock movements and the pattern for office pages and actions; the components are in `src/ui/README.md` and at <http://localhost:3000/styleguide/admin>.
 
 ## Commands
@@ -92,6 +92,7 @@ The staff office ("Atelier office") is at <http://localhost:3000/admin>. Staff a
 | `npm run test:integration` | Database tests (uses a `tenter_test` database owned by `tenter`) |
 | `npm run test:e2e` | Browser tests with Playwright on a production build |
 | `npm run db:migrate` / `npm run db:seed` | Create tables / reset the sample data |
+| `npm run db:setup` | Apply migrations and, on an empty database, load the sample data (what a Vercel build runs first) |
 | `npm run admin:create -- --email … --name … --role …` | Create a staff account for the office (`--reset-password` for an existing one) |
 
 ## Reskin for another store
@@ -110,4 +111,25 @@ This was tried with the Reskin board's pottery, Fettle: its palette (slip `#E9E6
 
 ## Putting it online
 
-The site needs a Node.js host and a PostgreSQL database, for example Vercel with Neon, Supabase or another managed Postgres. Set the variables from `.env.example` on the host (with `SITE_URL` set to the real address), run `npm run db:migrate` against the production database, and schedule `POST /api/cron/expire-orders` every few minutes with the `CRON_SECRET` bearer token. Before taking real orders, connect a real payment provider and SMS/email sender in place of the test gateway and the outbox. Until then anyone can approve their own payment with the test controls, so the site must not take real orders on `PAYMENT_PROVIDER=test`. The limits on sign-in codes, passwords, order tracking, Notify me, the newsletter and search also count by network address, taken from `X-Real-IP` (else the first `X-Forwarded-For` address): the host in front of the shop must set that header itself, replacing whatever the browser sent.
+### On Vercel
+
+1. **Import the repository** in Vercel (Add New, Project). Keep the detected framework (Next.js) and the default build settings: Vercel runs `npm run vercel-build`, which prepares the database and then builds.
+2. **Add a database.** In the project, open Storage, choose Neon (Postgres) and connect it to the project for every environment. This sets `DATABASE_URL` (and a direct address for migrations). Supabase or another Postgres works too: set `DATABASE_URL`, or `POSTGRES_URL`, yourself.
+3. **Add the settings** under Settings, Environment Variables:
+   - `SESSION_SECRET`: a long random string, for example the output of `openssl rand -base64 48`. Required.
+   - `CRON_SECRET`: another long random string. Vercel sends it with the scheduled job in `vercel.json` that releases unpaid orders and their stock.
+   - `SITE_URL`: only once you use your own domain (for example `https://www.tenter.in`); until then the project's `.vercel.app` address is used.
+   - `SEED_SAMPLE_DATA=false` only if the first deployment should start with an empty catalogue.
+   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 12 characters) and `ADMIN_NAME`: the first owner of the office at `/admin`, created on the next deployment while there are no staff accounts. The password works once: you choose your own at the first sign-in. Then delete `ADMIN_PASSWORD` from the settings.
+   - For product photographs uploaded in the office: open Storage, create a **Blob** store and connect it to the project (it sets `BLOB_READ_WRITE_TOKEN`).
+4. **Deploy** (or Redeploy). On the first deployment the build creates the tables and, because the catalogue is empty, loads the sample catalogue and the two sample customers; later deployments only apply new migrations. The build reads the catalogue to prerender pages, so it needs the database: a build without `DATABASE_URL` stops with a message saying so.
+
+On Vercel's Hobby plan a scheduled job can run once a day, so unpaid orders are released by the next checkout from the same shopper or by the daily job; on Pro, change the schedule in `vercel.json` to every five minutes (`*/5 * * * *`).
+
+### Before taking real orders
+
+Connect a real payment provider and an SMS and email sender in place of the test gateway and the outbox. Until then anyone can approve their own payment with the test controls, so the site must not take real orders on `PAYMENT_PROVIDER=test`; the sample customers' mobile numbers and email addresses are stand-ins and must not receive real messages. Replace the stand-in content listed in DESIGN.md §16.
+
+### Other hosts
+
+Any Node.js host with PostgreSQL works: set the variables from `.env.example`, run `npm run db:migrate` (or `npm run db:setup`, which also loads the sample data into an empty database) before `npm run build`, and call `POST /api/cron/expire-orders` every few minutes with the `CRON_SECRET` bearer token. The limits on sign-in codes, passwords, order tracking, Notify me, the newsletter and search also count by network address, taken from `X-Real-IP` (else the first `X-Forwarded-For` address): the host in front of the shop must set that header itself, replacing whatever the browser sent (Vercel does).

@@ -504,7 +504,15 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
       { at: (packed ?? now).toISOString(), label: 'Packed at the atelier', location: store.atelier.city },
       { at: now.toISOString(), label: `Shipped with ${input.carrier}`, location: store.atelier.city },
     ]
-    await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb: input.awb, deliveryCode, events })
+    try {
+      await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb: input.awb, deliveryCode, events })
+    } catch (error) {
+      // Another order was shipped with this AWB a moment ago (shipments_carrier_awb_unique).
+      if (isUniqueViolation(error)) {
+        throw new Refusal({ ok: false, message: 'Please check the details.', fieldErrors: { awb: 'This AWB has just been used for another order. Check the label.' } })
+      }
+      throw error
+    }
     const moved = input.arrives !== order.estimatedDelivery
     await tx.update(orders).set({ status: 'shipped', estimatedDelivery: input.arrives }).where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.shipped', 'order', order.number, {
@@ -812,4 +820,10 @@ export async function addOrderNote(actor: Actor, raw: unknown): Promise<AdminRes
     await recordAction(tx, actor, 'order.note_added', 'order', order.number, { note: note!.id })
     return { ok: true, message: 'Note added.' }
   })
+}
+
+/** True for PostgreSQL's unique-violation error (23505), as thrown by the driver or wrapped by Drizzle. */
+function isUniqueViolation(error: unknown): boolean {
+  const e = error as { code?: string; cause?: { code?: string } } | null
+  return e?.code === '23505' || e?.cause?.code === '23505'
 }
