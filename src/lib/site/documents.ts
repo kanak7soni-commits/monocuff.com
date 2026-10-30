@@ -1,0 +1,200 @@
+/**
+ * Every site document the office edits, by key: what it is called, what it changes on the shop,
+ * where to see it there, whether it keeps a draft, who may edit it and its schema. The office's
+ * engine (src/server/admin/site/documents.ts) and the shop's reads (src/server/site) both work
+ * from this table; adding a document is adding a row here and its starting value
+ * (src/server/site/starting-content.ts).
+ *
+ * Settings and lists publish as soon as they are saved (they are small, checked and restorable);
+ * the home pages, collection words and journal index keep a draft until it is published. Written
+ * pages and journal stories are rows of their own (content_pages, journal_stories), with the same
+ * draft and version pattern.
+ */
+
+import type { z } from 'zod'
+import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema, journalIndexSchema } from './content'
+import type { CopyField } from './copy-checks'
+import { announcementFields, collectionsFields, homeBandsFields, homeFields, journalIndexFields, menusFields } from './copy-fields'
+import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
+import { sizeChartsSchema } from './size-charts'
+
+/** Who may edit: managers and owners, or owners only (src/server/admin/permissions.ts). */
+export type EditPermission = 'content.edit' | 'settings.edit'
+
+export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> {
+  /** "Announcement": the screen's title and the history's subject. */
+  label: string
+  /** What it changes on the shop, in one line, under the screen's title. */
+  changes: string
+  /** Where to see it on the shop ("View on the shop"). */
+  shopHref: string
+  /** Keeps a draft until published (otherwise saving publishes). */
+  drafts: boolean
+  edit: EditPermission
+  schema: Schema
+  /** Its words, for the copy checks (a method, so each document's own value type fits the table). */
+  copy?(value: z.output<Schema>): CopyField[]
+  /** The office screen that edits it. */
+  officeHref: string
+}
+
+const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDefinition<(typeof SETTINGS_SCHEMAS)[G]>, 'schema' | 'drafts'>) => ({
+  ...definition,
+  schema: SETTINGS_SCHEMAS[group],
+  drafts: false,
+})
+
+export const DOCUMENTS = {
+  'settings.store': settings('store', {
+    label: 'Store details',
+    changes: 'The store’s name and wordmark, the season, and the description search engines show.',
+    shopHref: '/',
+    edit: 'settings.edit',
+    officeHref: '/admin/settings/store',
+  }),
+  'settings.contact': settings('contact', {
+    label: 'Contact and legal',
+    changes: 'The telephone, email and opening hours, the atelier’s address, the company’s legal details and the Grievance Officer, wherever the site states them.',
+    shopHref: '/help/contact',
+    edit: 'settings.edit',
+    officeHref: '/admin/settings/contact',
+  }),
+  'settings.policies': settings('policies', {
+    label: 'Policies',
+    changes: 'Return and alteration windows, delivery fees, payment limits, EMI and every service promise, wherever the site states them.',
+    shopHref: '/help/returns',
+    edit: 'settings.edit',
+    officeHref: '/admin/settings/policies',
+  }),
+  'settings.delivery': settings('delivery', {
+    label: 'Delivery',
+    changes: 'Where express delivery goes, standard delivery times, remote areas and the courier.',
+    shopHref: '/help/delivery',
+    edit: 'settings.edit',
+    officeHref: '/admin/settings/delivery',
+  }),
+  'settings.announcement': {
+    ...settings('announcement', {
+      label: 'Announcement',
+      changes: 'The line above the header on every page of the shop.',
+      shopHref: '/',
+      edit: 'content.edit',
+      officeHref: '/admin/site/announcement',
+    }),
+    copy: announcementFields,
+  },
+  'settings.menus': {
+    ...settings('menus', {
+      label: 'Menus and footer',
+      changes: 'The Women and Men menus, the phone menu, popular searches and the footer’s columns and lines.',
+      shopHref: '/',
+      edit: 'content.edit',
+      officeHref: '/admin/site/menus',
+    }),
+    copy: menusFields,
+  },
+  'settings.appearance': settings('appearance', {
+    label: 'Appearance',
+    changes: 'The shop’s colours, its house typeface and the wordmark’s letter spacing.',
+    shopHref: '/',
+    edit: 'settings.edit',
+    officeHref: '/admin/settings/appearance',
+  }),
+  'settings.sides': settings('sides', {
+    label: 'Women and Men',
+    changes: 'Whether the Women and the Men sides of the shop are open.',
+    shopHref: '/',
+    edit: 'settings.edit',
+    officeHref: '/admin/categories',
+  }),
+  'home.women': {
+    label: 'Women’s home page',
+    changes: 'The photograph, headline, paragraph, look and gifts at the top of the Women home page.',
+    shopHref: '/women',
+    drafts: true,
+    edit: 'content.edit',
+    schema: homeDocumentSchema,
+    copy: homeFields,
+    officeHref: '/admin/site/home',
+  },
+  'home.men': {
+    label: 'Men’s home page',
+    changes: 'The photograph, headline, paragraph, look and gifts at the top of the Men home page.',
+    shopHref: '/men',
+    drafts: true,
+    edit: 'content.edit',
+    schema: homeDocumentSchema,
+    copy: homeFields,
+    officeHref: '/admin/site/home',
+  },
+  'home.bands': {
+    label: 'Gifting and atelier bands',
+    changes: 'The gifting band and the atelier band on both home pages.',
+    shopHref: '/women',
+    drafts: true,
+    edit: 'content.edit',
+    schema: homeBandsSchema,
+    copy: homeBandsFields,
+    officeHref: '/admin/site/home',
+  },
+  collections: {
+    label: 'Collections',
+    changes: 'The introductions beside collection headings, the shop-the-look rows and the fittings tile.',
+    shopHref: '/women/coats-jackets',
+    drafts: true,
+    edit: 'content.edit',
+    schema: collectionsDocumentSchema,
+    copy: collectionsFields,
+    officeHref: '/admin/site/collections',
+  },
+  'journal.index': {
+    label: 'Journal page',
+    changes: 'The title and introduction of the journal page.',
+    shopHref: '/journal',
+    drafts: true,
+    edit: 'content.edit',
+    schema: journalIndexSchema,
+    copy: journalIndexFields,
+    officeHref: '/admin/site/journal',
+  },
+  'size-charts': {
+    label: 'Size charts',
+    changes: 'The size guide page and the size guide on product pages.',
+    shopHref: '/help/size-guide',
+    drafts: false,
+    edit: 'content.edit',
+    schema: sizeChartsSchema,
+    officeHref: '/admin/size-guide',
+  },
+} as const satisfies Record<string, DocumentDefinition>
+
+export type DocumentKey = keyof typeof DOCUMENTS
+export const DOCUMENT_KEYS = Object.keys(DOCUMENTS) as DocumentKey[]
+
+/** The value stored under a key. */
+export type DocumentValue<K extends DocumentKey> = z.output<(typeof DOCUMENTS)[K]['schema']>
+
+export function isDocumentKey(key: unknown): key is DocumentKey {
+  return typeof key === 'string' && Object.hasOwn(DOCUMENTS, key)
+}
+
+export function documentDefinition<K extends DocumentKey>(key: K): DocumentDefinition<(typeof DOCUMENTS)[K]['schema']> {
+  return DOCUMENTS[key] as unknown as DocumentDefinition<(typeof DOCUMENTS)[K]['schema']>
+}
+
+/** The settings documents (getSettings() reads them together). */
+export const SETTINGS_KEYS = DOCUMENT_KEYS.filter((key): key is Extract<DocumentKey, `settings.${string}`> => key.startsWith('settings.'))
+
+/* ───────────────────────── Cache tags (src/server/site) ───────────────────────── */
+
+/** Every settings group: getSettings() is tagged with it and with each group's document tag. */
+export const SETTINGS_TAG = 'site:settings'
+export const documentTag = (key: DocumentKey) => `site:doc:${key}`
+/** The list of written pages (and every page). */
+export const PAGES_TAG = 'site:pages'
+export const pageTag = (href: string) => `site:page:${href}`
+/** The list of journal stories (and every story). */
+export const STORIES_TAG = 'site:stories'
+export const storyTag = (slug: string) => `site:story:${slug}`
+/** The photographs library. */
+export const MEDIA_TAG = 'site:media'

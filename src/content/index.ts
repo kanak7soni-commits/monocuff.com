@@ -3,24 +3,30 @@
  * which page is served where and how blocks map to components.
  */
 
+import type { FactValues } from '@/lib/site/facts'
 import type { Side } from '@/theme/store'
-import { housePages } from './about'
-import { helpPages } from './help'
+import { housePages, housePagesWith } from './about'
+import { helpPages, helpPagesWith } from './help'
 import { journalStories } from './journal'
-import { legalPages } from './legal'
+import { legalPages, legalPagesWith } from './legal'
 import type { ContentPage, ContentSection, JournalStory } from './types'
 
 export type * from './types'
-export { creditedPhotographs, getHousePage, housePages, photographLabel } from './about'
+export { creditedPhotographs, getHousePage, housePages, housePagesWith, photographLabel } from './about'
 export { facts, hourLabel } from './facts'
-export { getHelpPage, helpPages, sizeCharts, toHalfInch } from './help'
-export { getStory, journalIndex, journalStories } from './journal'
-export { getLegalPage, legalPages } from './legal'
+export { getHelpPage, helpPages, helpPagesWith, sizeCharts, toHalfInch } from './help'
+export { getStory, journalIndex, journalIndexWith, journalStories, journalStoriesWith } from './journal'
+export { getLegalPage, legalPages, legalPagesWith } from './legal'
 export { isSitePath, linksIn, parseInline, plainText, readTimeLabel } from './text'
 export type { InlineRun } from './text'
 
 /** Every help, legal and house page. */
 export const contentPages: ContentPage[] = [...helpPages, ...legalPages, ...housePages]
+
+/** Every help, legal and house page, with each fact's value from `f` (src/lib/site/facts.ts). */
+export function contentPagesWith(f: FactValues): ContentPage[] {
+  return [...helpPagesWith(f), ...legalPagesWith(f), ...housePagesWith(f)]
+}
 
 /** The page served at a path such as "/legal/terms" or "/gift-cards". */
 export function getContentPage(href: string): ContentPage | undefined {

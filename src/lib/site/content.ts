@@ -1,0 +1,272 @@
+/**
+ * The schemas of the site's written content, as the office stores it: the block model
+ * (src/content/types.ts) for written pages and journal stories, the pages and stories themselves,
+ * the journal's index, the Women and Men home pages, the bands they share and the collection words.
+ * Limits fit the shop's layout. Stored text may hold facts ({{returnDays}}, see ./facts.ts) and
+ * links written [label](address).
+ */
+
+import { z } from 'zod'
+import type { Block, ContentPage, ContentSection, Figure, JournalStory } from '@/content/types'
+import { addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose } from './fields'
+
+/* ───────────────────────── Photographs ───────────────────────── */
+
+export const figureSchema = z.object({
+  src: photoSrcSchema,
+  alt: altSchema,
+  /** Set in italic before the caption. */
+  title: optionalProse('the photograph’s title', 80),
+  caption: optionalProse('the caption', 300),
+})
+
+/** A photograph with its crop, for the home pages and bands. */
+export const framedPhotoSchema = z.object({
+  src: photoSrcSchema,
+  alt: altSchema,
+  position: cropSchema,
+})
+
+/* ───────────────────────── Blocks ───────────────────────── */
+
+const anchor = z
+  .string({ error: 'Give the heading an anchor.' })
+  .trim()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Write the anchor in lower-case letters, numbers and hyphens, for example refunds.')
+  .max(60, 'Keep the anchor to 60 characters.')
+
+const items = <T extends z.ZodTypeAny>(item: T, what: string, max: number) => z.array(item).min(1, `Add at least one ${what}.`).max(max, `Keep it to ${max} ${what}s.`)
+
+export const blockSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('p'), text: prose('the paragraph', 1500) }),
+  z.object({ type: z.literal('h2'), text: line('the heading', 80), id: anchor }),
+  z.object({ type: z.literal('h3'), text: line('the heading', 80), id: anchor.optional() }),
+  z.object({ type: z.literal('list'), items: items(prose('the point', 400), 'point', 30), ordered: z.boolean().optional() }),
+  z
+    .object({
+      type: z.literal('table'),
+      caption: line('the table’s caption', 120),
+      head: z.array(line('the column’s heading', 40)).min(2, 'A table needs at least two columns.').max(8, 'Keep a table to 8 columns.'),
+      rows: z.array(z.array(z.string().trim().max(200, 'Keep each cell to 200 characters.'))).min(1, 'Add at least one row.').max(80, 'Keep a table to 80 rows.'),
+      numeric: z.array(z.boolean()).optional(),
+    })
+    .superRefine((table, ctx) => {
+      table.rows.forEach((row, index) => {
+        if (row.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['rows', index], message: `Row ${index + 1} has ${row.length} cells; the table has ${table.head.length} columns.` })
+      })
+      if (table.numeric && table.numeric.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['numeric'], message: 'Mark each column as words or figures.' })
+    }),
+  z.object({ type: z.literal('note'), text: prose('the note', 400) }),
+  z.object({ type: z.literal('dl'), items: items(z.object({ term: line('the term', 40), text: prose('the description', 300) }), 'term', 20) }),
+  z.object({ type: z.literal('faq'), items: items(z.object({ question: line('the question', 160), answer: prose('the answer', 1200) }), 'question', 20) }),
+  z.object({ type: z.literal('image'), layout: z.enum(['full', 'wide', 'aside']).optional(), ...figureSchema.shape }),
+  z.object({ type: z.literal('gallery'), images: z.array(figureSchema).min(2, 'A gallery has two or three photographs.').max(3, 'A gallery has two or three photographs.') }),
+  z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('who said it', 100) }),
+  z.object({ type: z.literal('product'), slug: productSlugSchema }),
+  z.object({ type: z.literal('sizeChart'), chart: z.enum(['women', 'menCoats', 'menKnitwear', 'gloves']), unit: z.enum(['cm', 'in']).optional() }),
+])
+
+export const blocksSchema = z.array(blockSchema).min(1, 'Add at least one section of text.').max(120, 'Keep a page to 120 sections.')
+
+/** What each kind of section is called in the office. */
+export const BLOCK_LABELS: Record<Block['type'], string> = {
+  p: 'Paragraph',
+  h2: 'Heading',
+  h3: 'Subheading',
+  list: 'List',
+  table: 'Table',
+  note: 'Note',
+  dl: 'Terms and descriptions',
+  faq: 'Questions and answers',
+  image: 'Photograph',
+  gallery: 'Photographs side by side',
+  quote: 'Quotation',
+  product: 'Product',
+  sizeChart: 'Size chart',
+}
+
+/* ───────────────────────── Written pages ───────────────────────── */
+
+export const CONTENT_SECTIONS = ['help', 'legal', 'house'] as const satisfies readonly ContentSection[]
+
+/** Where each section's pages live, and what the office calls it. */
+export const SECTION_PATHS: Record<ContentSection, { prefix: string; label: string }> = {
+  help: { prefix: '/help/', label: 'Help' },
+  legal: { prefix: '/legal/', label: 'Legal' },
+  house: { prefix: '/about/', label: 'The house' },
+}
+
+/** Pages whose address is their own (not /about/…): editable, never removed or moved. */
+export const FIXED_PAGES = ['/about', '/services/fittings', '/gift-cards', '/credits'] as const
+
+/** A written page as stored: its words and sections. Its address, section and order are the row's. */
+export const pageDocumentSchema = z.object({
+  /** The H1, and the browser tab's title. */
+  title: line('the title', 80),
+  /** For search engines and link previews (checked at 160 characters with its facts filled in). */
+  description: line('the description for search engines', 300, { min: 50 }),
+  intro: optionalProse('the introduction', 400),
+  /** Legal pages: "Last updated 26 October 2026". */
+  updated: isoDateSchema.optional(),
+  /** Buttons after the introduction; the first is the page's one filled button. */
+  actions: z.array(linkSchema).max(2, 'A page has two buttons at most.').optional(),
+  blocks: blocksSchema,
+})
+export type PageDocument = z.output<typeof pageDocumentSchema>
+
+/** A stored page with its row's address: the shape the shop's ContentPage renders. */
+export function toContentPage(row: { href: string; section: ContentSection; slug: string }, document: PageDocument): ContentPage {
+  return { slug: row.slug, href: row.href as ContentPage['href'], section: row.section, ...document } as ContentPage
+}
+
+/** A page's words without its address, as stored. */
+export function pageDocumentOf(page: ContentPage): PageDocument {
+  const { slug: _slug, href: _href, section: _section, ...document } = page
+  return document as PageDocument
+}
+
+/* ───────────────────────── Journal ───────────────────────── */
+
+export const JOURNAL_CATEGORIES = ['Making', 'Care', 'Fittings', 'Travel'] as const
+export const JOURNAL_THEMES = ['slate', 'sage', 'rust'] as const
+
+export const storyDocumentSchema = z.object({
+  title: line('the title', 100),
+  description: line('the description for search engines', 300, { min: 50 }),
+  /** The italic line under the title. */
+  standfirst: line('the standfirst', 300),
+  category: z.enum(JOURNAL_CATEGORIES, { error: 'Choose the story’s kind.' }),
+  /** Which journal it belongs to: Women, Men or both. */
+  side: z.enum(['women', 'men', 'both'], { error: 'Choose Women, Men or both.' }),
+  author: line('the author’s name', 60),
+  photographer: optionalProse('the photographer’s name', 60),
+  date: isoDateSchema,
+  hero: figureSchema,
+  /** The card's photograph, when it is not the hero. */
+  teaser: figureSchema.optional(),
+  /** The seasonal ground (DESIGN.md §4.5); never shown in words. */
+  theme: z.enum(JOURNAL_THEMES).optional(),
+  blocks: blocksSchema,
+  /** "Shop the story", in order. */
+  productSlugs: z.array(productSlugSchema).max(6, 'Choose 6 products at most.'),
+  /** The story offered as "Read next" (its address). */
+  readNext: addressPart('the story offered as Read next'),
+})
+export type StoryDocument = z.output<typeof storyDocumentSchema>
+
+/** A stored story with its address and reading time: the shape the journal renders. */
+export function toJournalStory(slug: string, document: StoryDocument, readMinutes: number): JournalStory {
+  return { slug, href: `/journal/${slug}`, ...document, readMinutes } as JournalStory
+}
+
+/** A story's words without its address and reading time (worked out from its words when shown). */
+export function storyDocumentOf(story: JournalStory): StoryDocument {
+  const { slug: _slug, href: _href, readMinutes: _minutes, ...document } = story
+  return document as StoryDocument
+}
+
+export const journalIndexSchema = z.object({
+  title: line('the title', 60),
+  description: line('the description for search engines', 300, { min: 50 }),
+  intro: line('the introduction', 200),
+})
+export type JournalIndexDocument = z.output<typeof journalIndexSchema>
+
+/* ───────────────────────── Home pages ───────────────────────── */
+
+const slugs = (what: string, min: number, max: number) => z.array(productSlugSchema).min(min, `Choose at least ${min} ${what}.`).max(max, `Choose ${max} ${what} at most.`)
+
+/** One side's home page (home.women, home.men): the campaign of src/content/campaign.ts. */
+export const homeDocumentSchema = z
+  .object({
+    description: line('the description for search engines', 300, { min: 50 }),
+    /** The full-width photograph from 768 px. */
+    hero: framedPhotoSchema,
+    /** The phone's photograph. */
+    phoneHero: framedPhotoSchema,
+    /** The italic line under the photograph. */
+    heroTitle: line('the line under the photograph', 100),
+    /** The pieces worn in the photograph, in order. */
+    look: slugs('pieces', 1, 4),
+    headline: z.object({
+      text: line('the headline', 60),
+      /** The one word with the tailor's chalk mark: a word of the headline. */
+      chalk: line('the marked word', 30),
+    }),
+    intro: prose('the paragraph', 600),
+    /** The page's one filled button. */
+    primary: linkSchema,
+    secondary: linkSchema,
+    /** The product beside Shop by category. */
+    categoryFeature: z.object({ slug: productSlugSchema, position: cropSchema }),
+    /** The gifting band's pieces; the first runs across two columns. */
+    gifts: slugs('gifts', 1, 6),
+    /** The journal stories the band shows (their addresses); empty shows the newest four. */
+    journal: z.array(addressPart('the story')).max(4, 'Choose 4 stories at most.'),
+  })
+  .superRefine((home, ctx) => {
+    const words = home.headline.text.toLowerCase().split(/[^\p{L}\p{N}’']+/u)
+    if (!words.includes(home.headline.chalk.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['headline', 'chalk'], message: 'Choose one word of the headline for the chalk mark.' })
+  })
+export type HomeDocument = z.output<typeof homeDocumentSchema>
+
+/** The bands both home pages share (home.bands): gifting and the atelier. */
+export const homeBandsSchema = z.object({
+  gifting: z.object({
+    title: line('the gifting band’s title', 40),
+    /** The row under Shop by category that leads to the band. */
+    categoryLabel: line('the row’s words', 48),
+    note: prose('the note', 240),
+  }),
+  atelier: z.object({
+    image: framedPhotoSchema,
+    caption: line('the caption', 120),
+    title: line('the title', 60),
+    intro: prose('the paragraph', 600),
+    details: z
+      .array(z.object({ term: line('the detail', 40), text: prose('the description', 200) }))
+      .length(3, 'The atelier band shows three details.'),
+    services: prose('the line about services', 300),
+  }),
+})
+export type HomeBandsDocument = z.output<typeof homeBandsSchema>
+
+/* ───────────────────────── Collections ───────────────────────── */
+
+/** A collection's key: "women/coats-jackets", "men/new-in", "women/sale". */
+export const collectionKeySchema = z
+  .string()
+  .trim()
+  .regex(/^(women|men)\/[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Choose a collection.')
+
+export const lookRowSchema = z.object({
+  side: z.enum(['women', 'men']),
+  /** The collection that shows it (a category's address). */
+  slug: addressPart('the collection'),
+  eyebrow: line('the small line above the title', 40),
+  title: line('the title', 60),
+  caption: line('the caption', 160),
+  productSlugs: slugs('pieces', 1, 4),
+  image: framedPhotoSchema.omit({ position: true }),
+})
+
+export const collectionsDocumentSchema = z.object({
+  /** The paragraph beside a collection's heading, by collection; a collection without one shows its category's description. */
+  introductions: z.record(collectionKeySchema, prose('the introduction', 400)),
+  /** Full-width "shop the look" rows inside a collection's grid. */
+  lookRows: z.array(lookRowSchema).max(12, 'Keep it to 12 rows.'),
+  /** The tile that fills a short last row. */
+  fittingsTile: z.object({
+    eyebrow: line('the small line', 40),
+    title: line('the title', 100),
+    text: line('the line', 160),
+    link: linkSchema,
+    image: framedPhotoSchema.omit({ position: true }),
+  }),
+  /** Collections where the fittings tile does not show (gloves and bags are not altered). */
+  fittingsTileHiddenIn: z.array(collectionKeySchema).max(40),
+})
+export type CollectionsDocument = z.output<typeof collectionsDocumentSchema>
+
+export { hrefSchema, linkSchema }
+export type { Figure }

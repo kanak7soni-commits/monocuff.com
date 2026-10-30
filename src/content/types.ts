@@ -57,6 +57,15 @@ export type Block =
   | { type: 'quote'; text: string; cite?: string }
   /** A product card beside the text, with "Shop the Reading Coat". `slug` is a catalogue product slug. */
   | { type: 'product'; slug: string }
+  /**
+   * A size chart as a table, drawn from the live size charts (Catalogue, Size guide in the office)
+   * when the page renders, so the size guide page and drawer always agree. `unit` chooses
+   * centimetres or inches for the women's chart; the others show both.
+   */
+  | { type: 'sizeChart'; chart: SizeChartKey; unit?: 'cm' | 'in' }
+
+/** The size charts: women's, men's coats and tailoring, men's knitwear, gloves. */
+export type SizeChartKey = 'women' | 'menCoats' | 'menKnitwear' | 'gloves'
 
 export type BlockType = Block['type']
 

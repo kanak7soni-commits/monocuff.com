@@ -65,6 +65,7 @@ export function blockStrings(block: Block): string[] {
     case 'quote':
       return [block.text, block.cite].filter((s): s is string => !!s)
     case 'product':
+    case 'sizeChart':
       return []
   }
 }

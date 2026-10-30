@@ -6,6 +6,7 @@
  */
 
 import images from '@/data/images.json'
+import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { store, type Side } from '@/theme/store'
 
 export interface CampaignImage {
@@ -49,55 +50,58 @@ export function photoCredit(src: string): string | null {
   return name && !/pexels/i.test(name) && name !== store.name ? `Photograph by ${name}.` : null
 }
 
-const season = store.season
-
-export const campaigns: Record<Side, Campaign> = {
-  women: {
-    description:
-      'Coats for winter and travel, made in Portugal and finished by hand, with knitwear and silk. Complimentary delivery and returns across India.',
-    hero: {
-      src: '/images/editorial/women-hero-fog.jpg',
-      alt: 'A woman in a long black wool coat over a black roll-neck stands in fog among dried hogweed stems on a pale studio floor',
-      position: '50% 100%',
+/** Each side's campaign, with each fact's value from `f` (src/lib/site/facts.ts). */
+export function campaignsWith(f: FactValues): Record<Side, Campaign> {
+  return {
+    women: {
+      description:
+        'Coats for winter and travel, made in Portugal and finished by hand, with knitwear and silk. Complimentary delivery and returns across India.',
+      hero: {
+        src: '/images/editorial/women-hero-fog.jpg',
+        alt: 'A woman in a long black wool coat over a black roll-neck stands in fog among dried hogweed stems on a pale studio floor',
+        position: '50% 100%',
+      },
+      phoneHero: {
+        src: '/images/editorial/women-hero-fog.jpg',
+        alt: 'A woman in a long black wool coat over a black roll-neck stands in fog among dried hogweed stems on a pale studio floor',
+        position: '50% 60%',
+      },
+      heroTitle: 'The Ink Coat in double-faced wool.',
+      look: ['the-ink-coat', 'the-roll-neck'],
+      headline: { text: 'Coats for winter and travel', chalk: 'travel' },
+      intro: `Our ${f.season} coats range from showerproof cotton trenches for milder cities to double-faced wool and loden for a Delhi December or a winter abroad. Each one is made in Portugal, with its seams, buttons and hems finished by hand.`,
+      primary: { label: 'Shop women’s coats', href: '/women/coats-jackets' },
+      secondary: { label: 'How a coat is finished', href: '/journal/making-the-reading-coat' },
+      categoryFeature: { slug: 'the-ecru-trench', position: '50% 70%' },
+      gifts: ['the-driving-gloves', 'the-merino-crew'],
     },
-    phoneHero: {
-      src: '/images/editorial/women-hero-fog.jpg',
-      alt: 'A woman in a long black wool coat over a black roll-neck stands in fog among dried hogweed stems on a pale studio floor',
-      position: '50% 60%',
+    men: {
+      description:
+        'Loden and wool coats for men, made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India.',
+      hero: {
+        src: '/images/editorial/reading-coat-wide.jpg',
+        alt: 'A man in a long loden overcoat sits on a rock among dried grasses and branches, in front of a rust-coloured wall',
+        position: '50% 55%',
+      },
+      phoneHero: {
+        src: '/images/products/reading-coat/7-arms-folded.jpg',
+        alt: 'A man in a long loden overcoat with his arms crossed, against an amber wall',
+        position: '50% 32%',
+      },
+      heroTitle: 'The Reading Coat in loden wool.',
+      look: ['the-reading-coat'],
+      headline: { text: 'The loden coat', chalk: 'loden' },
+      intro:
+        'Loden is a dense, felted wool from Tyrol, in Austria, that keeps off wind and light rain. The Reading Coat is cut long and relaxed, to wear over a jacket.',
+      primary: { label: 'Shop men’s coats', href: '/men/coats-jackets' },
+      secondary: { label: 'Read how the Reading Coat is made', href: '/journal/making-the-reading-coat' },
+      categoryFeature: { slug: 'the-moss-crew', position: '50% 30%' },
+      gifts: ['the-driving-gloves', 'the-merino-crew'],
     },
-    heroTitle: 'The Ink Coat in double-faced wool.',
-    look: ['the-ink-coat', 'the-roll-neck'],
-    headline: { text: 'Coats for winter and travel', chalk: 'travel' },
-    intro: `Our ${season} coats range from showerproof cotton trenches for milder cities to double-faced wool and loden for a Delhi December or a winter abroad. Each one is made in Portugal, with its seams, buttons and hems finished by hand.`,
-    primary: { label: 'Shop women’s coats', href: '/women/coats-jackets' },
-    secondary: { label: 'How a coat is finished', href: '/journal/making-the-reading-coat' },
-    categoryFeature: { slug: 'the-ecru-trench', position: '50% 70%' },
-    gifts: ['the-driving-gloves', 'the-merino-crew'],
-  },
-  men: {
-    description:
-      'Loden and wool coats for men, made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India.',
-    hero: {
-      src: '/images/editorial/reading-coat-wide.jpg',
-      alt: 'A man in a long loden overcoat sits on a rock among dried grasses and branches, in front of a rust-coloured wall',
-      position: '50% 55%',
-    },
-    phoneHero: {
-      src: '/images/products/reading-coat/7-arms-folded.jpg',
-      alt: 'A man in a long loden overcoat with his arms crossed, against an amber wall',
-      position: '50% 32%',
-    },
-    heroTitle: 'The Reading Coat in loden wool.',
-    look: ['the-reading-coat'],
-    headline: { text: 'The loden coat', chalk: 'loden' },
-    intro:
-      'Loden is a dense, felted wool from Tyrol, in Austria, that keeps off wind and light rain. The Reading Coat is cut long and relaxed, to wear over a jacket.',
-    primary: { label: 'Shop men’s coats', href: '/men/coats-jackets' },
-    secondary: { label: 'Read how the Reading Coat is made', href: '/journal/making-the-reading-coat' },
-    categoryFeature: { slug: 'the-moss-crew', position: '50% 30%' },
-    gifts: ['the-driving-gloves', 'the-merino-crew'],
-  },
+  }
 }
+
+export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
 
 /**
  * The gifting band on both home pages and its row under "Shop by category": the season's gifts,
@@ -110,20 +114,24 @@ export const gifting = {
   note: 'Gift wrapping and a handwritten card are complimentary. We never include prices in a gift parcel.',
 } as const
 
-/** The atelier band, the same on both sides. */
-export const atelier = {
-  image: {
-    src: '/images/editorial/atelier-threading.jpg',
-    alt: 'A tailor threads a needle at a work table, a tape measure around her neck',
-  },
-  caption: 'Threading a needle for a hand-felled hem.',
-  title: 'Finished by hand',
-  intro:
-    'Every coat is cut and sewn by a family workshop in Guimarães, Portugal, that we have worked with since 2014. Three details on each one are finished by hand.',
-  details: [
-    { term: 'Bound seams', text: 'Inside seams are bound in cotton tape, so the coat is as neat inside as out.' },
-    { term: 'Shanked buttons', text: 'Horn buttons sewn on a thread shank, so they sit neatly on thick wool.' },
-    { term: 'Hand-felled hems', text: 'Turned and stitched by hand, invisible from the outside.' },
-  ],
-  services: `Fittings, alterations and repairs take place at our atelier in ${store.atelier.shortAddress.replace(/^.*?,\s*/, '')}. Clients in other cities can book a fitting by video.`,
-} as const
+/** The atelier band, the same on both sides, with each fact's value from `f`. */
+export function atelierWith(f: FactValues) {
+  return {
+    image: {
+      src: '/images/editorial/atelier-threading.jpg',
+      alt: 'A tailor threads a needle at a work table, a tape measure around her neck',
+    },
+    caption: 'Threading a needle for a hand-felled hem.',
+    title: 'Finished by hand',
+    intro:
+      'Every coat is cut and sewn by a family workshop in Guimarães, Portugal, that we have worked with since 2014. Three details on each one are finished by hand.',
+    details: [
+      { term: 'Bound seams', text: 'Inside seams are bound in cotton tape, so the coat is as neat inside as out.' },
+      { term: 'Shanked buttons', text: 'Horn buttons sewn on a thread shank, so they sit neatly on thick wool.' },
+      { term: 'Hand-felled hems', text: 'Turned and stitched by hand, invisible from the outside.' },
+    ],
+    services: `Fittings, alterations and repairs take place at our atelier in ${f.atelierArea}. Clients in other cities can book a fitting by video.`,
+  }
+}
+
+export const atelier = atelierWith(startingFacts)

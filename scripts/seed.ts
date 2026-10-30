@@ -1,7 +1,8 @@
 /**
  * Resets the database and loads the stand-in catalogue plus two sample customers with an
- * order history (the stories on the design canvas), and, outside production, three staff
- * accounts for the office at /admin. Run with `npm run db:seed`.
+ * order history (the stories on the design canvas), the site's starting content (settings, menus,
+ * written pages, journal, home pages: src/server/site/load.ts), and, outside production, three
+ * staff accounts for the office at /admin. Run with `npm run db:seed`.
  */
 
 import { readFileSync } from 'node:fs'
@@ -16,6 +17,7 @@ import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
 import { CATEGORIES, FABRICS, PRODUCTS } from '../src/server/data/catalogue'
+import { loadStartingContent } from '../src/server/site/load'
 
 const url = directDatabaseUrl()
 if (!url) throw new Error(MISSING_DATABASE_URL)
@@ -426,6 +428,8 @@ async function seedStaff(): Promise<number> {
 }
 
 await reset()
+// The site's words, menus, settings and size charts as src/theme and src/content set them.
+const content = await loadStartingContent(db, { reset: true })
 const index = await seedCatalogue()
 await seedCustomers(index)
 const staffCount = await seedStaff()

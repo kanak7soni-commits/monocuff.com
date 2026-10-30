@@ -7,24 +7,31 @@
  * city break" is the lead story in the home page's journal band.
  */
 
+import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { heightLabel } from '@/lib/sizes'
-import { facts, standIn } from './facts'
 import { readingMinutes } from './text'
 import type { Block, JournalStory } from './types'
 
-const f = facts
-const s = standIn
 const AUTHOR = 'Meera Iyer'
 const COTTONBRO = 'cottonbro studio'
 
 /** "The model is 6 ft 1 in (185 cm) and wears size 40." (heights from the catalogue) */
 const modelLine = (cm: number, size: string) => `The model is ${heightLabel(cm)} and wears size ${size}.`
 
-export const journalIndex = {
-  title: 'Journal',
-  description: 'Stories from Tenter about how our clothes are made, fitted, worn and looked after.',
-  intro: 'How our clothes are made, fitted, worn and looked after.',
-} as const
+/** The journal page's title, description and introduction, with each fact's value from `f`. */
+export function journalIndexWith(f: FactValues) {
+  return {
+    title: 'Journal',
+    description: `Stories from ${f.name} about how our clothes are made, fitted, worn and looked after.`,
+    intro: 'How our clothes are made, fitted, worn and looked after.',
+  }
+}
+
+export const journalIndex = journalIndexWith(startingFacts)
+
+/** The journal's stories, newest first, with each fact's value from `f` (src/lib/site/facts.ts). */
+export function journalStoriesWith(f: FactValues): JournalStory[] {
+const s = f
 
 /* ------------------------------------------------------------------------------------------ */
 /* Notes from the cutting table: making the Reading Coat                                        */
@@ -343,7 +350,7 @@ const woolBlocks: Block[] = [
   { type: 'h2', text: 'If the damage is done', id: 'repairs' },
   {
     type: 'p',
-    text: 'Mould spots on wool can often be brushed away outdoors once the coat is dry and has been aired in the shade; bring it to us if a mark remains. Moth holes in a Tenter coat can be mended at the atelier by reweaving, and a lining spoiled by damp can be replaced, at the cost of the work. [Book a repair](/services/fittings#repairs) by phone or on WhatsApp.',
+    text: `Mould spots on wool can often be brushed away outdoors once the coat is dry and has been aired in the shade; bring it to us if a mark remains. Moth holes in a ${f.name} coat can be mended at the atelier by reweaving, and a lining spoiled by damp can be replaced, at the cost of the work. [Book a repair](/services/fittings#repairs) by phone or on WhatsApp.`,
   },
 ]
 
@@ -580,10 +587,11 @@ const travel: JournalStory = {
   readNext: 'making-the-reading-coat',
 }
 
+return [travel, readingCoat, oneLayer, fitting, wool].sort((a, b) => b.date.localeCompare(a.date))
+}
+
 /** Newest first. */
-export const journalStories: JournalStory[] = [travel, readingCoat, oneLayer, fitting, wool].sort((a, b) =>
-  b.date.localeCompare(a.date),
-)
+export const journalStories: JournalStory[] = journalStoriesWith(startingFacts)
 
 export function getStory(slug: string): JournalStory | undefined {
   return journalStories.find((s) => s.slug === slug)

@@ -49,6 +49,8 @@ export const categories = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     sort: integer('sort').notNull().default(0),
+    /** Hidden from the shop (its menu, collection page and lists) while staff prepare it; products keep it. */
+    hidden: boolean('hidden').notNull().default(false),
   },
   (t) => [uniqueIndex('categories_side_slug').on(t.side, t.slug)],
 )
@@ -633,8 +635,8 @@ export const staffSessions = pgTable(
   (t) => [index('staff_sessions_staff_idx').on(t.staffId), index('staff_sessions_expires_idx').on(t.expiresAt)],
 )
 
-/** What an audit entry is about. */
-export type AuditEntity = 'order' | 'return' | 'product' | 'variant' | 'staff' | 'refund'
+/** What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and photographs (src/server/admin/site). */
+export type AuditEntity = 'order' | 'return' | 'product' | 'variant' | 'staff' | 'refund' | 'document' | 'page' | 'story' | 'media'
 
 /** The audit log: one row for every change made in the office, written in the same transaction as the change. */
 export const staffActions = pgTable(
@@ -762,4 +764,141 @@ export const refunds = pgTable(
     index('refunds_status_created_idx').on(t.status, t.createdAt),
     check('refunds_amount_positive', sql`${t.amount} > 0`),
   ],
+)
+
+/* ───────────────────────── The site: settings, written pages, journal, photographs ───────────────────────── */
+
+/*
+ * Everything customers read that is not the catalogue: store settings, menus, the home pages, the
+ * collection words, the size charts, the written pages and the journal. Each stored value is
+ * validated by its zod schema (src/lib/site) when it is read, and a value that fails falls back to
+ * the starting content (src/server/site/starting-content.ts), so bad data never breaks the shop.
+ * See src/server/site/README.md.
+ *
+ * Every write moves `version` on by one; an office form carries the version it was opened at and a
+ * save over a newer version is refused. `content_revisions` keeps every version saved.
+ */
+
+export const contentStateEnum = pgEnum('content_state', ['draft', 'published'])
+export const contentSectionEnum = pgEnum('content_section', ['help', 'legal', 'house'])
+export const revisionKindEnum = pgEnum('revision_kind', ['document', 'page', 'story'])
+
+/**
+ * One document per key: `settings.store`, `settings.announcement`, `home.women`, `collections`,
+ * `size-charts`… (DOCUMENT_KEYS in src/lib/site/documents.ts). Settings publish on save (`draft`
+ * stays null); the home pages, collection words and journal index keep a draft until it is published.
+ */
+export const siteDocuments = pgTable('site_documents', {
+  key: text('key').primaryKey(),
+  /** What the shop shows; null until first published. */
+  published: jsonb('published').$type<unknown>(),
+  /** Changes saved but not yet on the shop. */
+  draft: jsonb('draft').$type<unknown>(),
+  version: integer('version').notNull().default(1),
+  /** The last save of any kind (draft, publish, discard, restore), and who made it. */
+  updatedAt: updatedAt(),
+  updatedBy: uuid('updated_by').references(() => staff.id),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  publishedBy: uuid('published_by').references(() => staff.id),
+})
+
+/**
+ * The help, legal and house pages (/help/delivery, /legal/terms, /about/atelier, and the fixed
+ * pages /about, /services/fittings, /gift-cards, /credits). `href` is the page's address and never
+ * changes; `status` is whether it is on the shop (`published`) or not yet, or no longer (`draft`).
+ */
+export const contentPages = pgTable(
+  'content_pages',
+  {
+    id: serial('id').primaryKey(),
+    href: text('href').notNull().unique(),
+    section: contentSectionEnum('section').notNull(),
+    slug: text('slug').notNull(),
+    /** /about, /services/fittings, /gift-cards and /credits: editable, never removed or moved. */
+    fixed: boolean('fixed').notNull().default(false),
+    sort: integer('sort').notNull().default(0),
+    published: jsonb('published').$type<unknown>(),
+    draft: jsonb('draft').$type<unknown>(),
+    status: contentStateEnum('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by').references(() => staff.id),
+    updatedAt: updatedAt(),
+    updatedBy: uuid('updated_by').references(() => staff.id),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    publishedBy: uuid('published_by').references(() => staff.id),
+  },
+  (t) => [index('content_pages_section_idx').on(t.section, t.status, t.sort)],
+)
+
+/** Journal stories (/journal/<slug>), with the same draft, published and version pattern as pages. */
+export const journalStories = pgTable(
+  'journal_stories',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    published: jsonb('published').$type<unknown>(),
+    draft: jsonb('draft').$type<unknown>(),
+    status: contentStateEnum('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    /** The story's date (newest first on the journal), kept from the version last saved. */
+    storyDate: date('story_date').notNull(),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by').references(() => staff.id),
+    updatedAt: updatedAt(),
+    updatedBy: uuid('updated_by').references(() => staff.id),
+    /** When the story was first published. */
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    publishedBy: uuid('published_by').references(() => staff.id),
+  },
+  (t) => [index('journal_stories_status_date_idx').on(t.status, t.storyDate)],
+)
+
+/**
+ * Every version saved of a document, page or story (`ref` is the document's key, or the page's or
+ * story's id), newest last. Restoring a version saves it again as a new version.
+ */
+export const contentRevisions = pgTable(
+  'content_revisions',
+  {
+    id: serial('id').primaryKey(),
+    kind: revisionKindEnum('kind').notNull(),
+    ref: text('ref').notNull(),
+    version: integer('version').notNull(),
+    snapshot: jsonb('snapshot').$type<unknown>().notNull(),
+    state: contentStateEnum('state').notNull(),
+    /** Null for the starting content, loaded by a script. */
+    staffId: uuid('staff_id').references(() => staff.id),
+    createdAt: createdAt(),
+    /** "Starting content", "Restored from the version of 29 October, 3:40 pm". */
+    note: text('note'),
+  },
+  (t) => [index('content_revisions_ref_idx').on(t.kind, t.ref, t.createdAt)],
+)
+
+/**
+ * Editorial photographs uploaded in the office (the built-in ones are in src/data/images.json).
+ * Stored through src/server/storage as 2,000 px-wide JPEGs; `url` is what pages show.
+ */
+export const media = pgTable(
+  'media',
+  {
+    id: serial('id').primaryKey(),
+    /** The storage key ("site/2026/0b0f….jpg"). */
+    key: text('key').notNull().unique(),
+    url: text('url').notNull().unique(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    bytes: integer('bytes').notNull(),
+    /** A name staff search by ("Atelier work table, October"). */
+    name: text('name').notNull(),
+    /** The description offered when the photograph is chosen; each use keeps its own. */
+    alt: text('alt').notNull(),
+    /** Who took it, for the credits page ("Photograph by …"). */
+    credit: text('credit'),
+    uploadedBy: uuid('uploaded_by').references(() => staff.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('media_created_idx').on(t.createdAt)],
 )

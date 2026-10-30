@@ -26,6 +26,16 @@ function orList(values: readonly number[]): string {
 const cs = store.clientServices
 const go = store.grievanceOfficer
 
+/**
+ * Values the store configuration does not hold, kept as data so the starting settings
+ * (src/lib/site/starting-settings.ts) can take them: the courier charge reimbursed for a
+ * self-shipped return (paise), and the cities the express PIN code prefixes cover.
+ */
+export const STAND_IN_AMOUNTS = {
+  selfShipCap: 500_00,
+  expressCities: 'Mumbai, Delhi NCR and Bengaluru',
+} as const
+
 export const facts = {
   name: store.name,
   legalName: store.legalName,
@@ -55,7 +65,7 @@ export const facts = {
   /** "1 pm" */
   expressCutoff: hourLabel(store.policies.expressCutoffHour),
   /** The cities whose PIN code prefixes are in store.delivery.expressPrefixes. */
-  expressCities: 'Mumbai, Delhi NCR and Bengaluru',
+  expressCities: STAND_IN_AMOUNTS.expressCities,
   upiMax: formatINR(store.policies.upiMaxPerTransaction),
   codMax: formatINR(store.policies.codMaxOrder),
   giftCardFrom: formatINR(store.policies.giftCardFrom),
@@ -91,7 +101,7 @@ export const standIn = {
 
   emailReply: 'within one working day',
   /** Courier charge reimbursed when doorstep pickup is not available. Paise. */
-  selfShipCap: formatINR(500_00),
+  selfShipCap: formatINR(STAND_IN_AMOUNTS.selfShipCap),
   /** Report damage, faults or a wrong item within this many hours of delivery. */
   damageReportHours: 48,
   /** Manufacturing faults repaired, replaced or refunded within this many months of delivery. */
