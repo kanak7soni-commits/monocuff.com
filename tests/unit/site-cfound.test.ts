@@ -1,0 +1,325 @@
+/**
+ * The site's content foundation (CONTENT.md): the schemas accept the starting content, the starting
+ * content stored with facts is exactly today's content once its facts are filled in, facts resolve
+ * and follow the settings, the copy checks, the contrast check, the version lines and the
+ * photograph resolver.
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { contentPages, journalIndex, journalStories } from '@/content'
+import { atelier, campaigns, gifting } from '@/content/campaign'
+import { collectionWordsWith } from '@/content/collections'
+import { sizeCharts } from '@/content/size-charts'
+import { readingMinutes } from '@/content/text'
+import { builtInImageSize, editorialImage, staticImage } from '@/lib/images'
+import { checkValue, factProblems, stringsIn } from '@/lib/site/checks'
+import { pageDocumentSchema, storyDocumentSchema, toContentPage, toJournalStory } from '@/lib/site/content'
+import { contrastFailures, contrastMessage, roleColours } from '@/lib/site/contrast'
+import { checkCopy, problemsByField, type CopyField } from '@/lib/site/copy-checks'
+import { pageFields, storyFields } from '@/lib/site/copy-fields'
+import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
+import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces } from '@/lib/site/facts'
+import { isKnownSitePath, pagePath } from '@/lib/site/links'
+import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, type SiteSettings } from '@/lib/site/settings'
+import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { changedLine, conflictMessage, draftLine, whenPhrase } from '@/lib/site/versions'
+import { appearanceFromTokens, startingDocument, startingDocuments, startingPages, startingSiteSettings, startingStories } from '@/server/site/starting-content'
+import { CATEGORIES, PRODUCTS } from '@/server/data/catalogue'
+import { store } from '@/theme/store'
+
+const tokens = readFileSync(join(__dirname, '..', '..', 'src', 'theme', 'tokens.css'), 'utf8')
+const copy = <T>(value: T): T => structuredClone(value)
+const ctx = { facts: startingFacts }
+
+/* ───────────────────────── Schemas ───────────────────────── */
+
+describe('the schemas', () => {
+  it('accept every starting document as stored, with its facts', () => {
+    for (const { key, value } of startingDocuments()) {
+      const parsed = documentDefinition(key).schema.safeParse(value)
+      expect(parsed.success, `${key}: ${parsed.success ? '' : JSON.stringify(parsed.error.issues.slice(0, 2))}`).toBe(true)
+    }
+  })
+
+  it('accept every settings group, the appearance as tokens.css sets it, and the size charts', () => {
+    for (const group of SETTINGS_GROUPS) expect(SETTINGS_SCHEMAS[group].safeParse(startingSettings[group]).success, group).toBe(true)
+    const appearance = appearanceFromTokens(tokens)
+    expect(SETTINGS_SCHEMAS.appearance.parse(appearance).colours.indigo).toBe('#1a2238')
+    expect(appearance.wordmarkTracking).toBeGreaterThan(0)
+    expect(sizeChartsSchema.safeParse(sizeCharts).success).toBe(true)
+  })
+
+  it('accept every written page and journal story as stored', () => {
+    for (const page of startingPages()) {
+      const parsed = pageDocumentSchema.safeParse(page.document)
+      expect(parsed.success, `${page.href}: ${parsed.success ? '' : JSON.stringify(parsed.error.issues.slice(0, 2))}`).toBe(true)
+    }
+    for (const story of startingStories()) {
+      const parsed = storyDocumentSchema.safeParse(story.document)
+      expect(parsed.success, `${story.slug}: ${parsed.success ? '' : JSON.stringify(parsed.error.issues.slice(0, 2))}`).toBe(true)
+    }
+  })
+
+  it('give every document a label, what it changes on the shop and where to see it', () => {
+    for (const key of DOCUMENT_KEYS) {
+      const d = DOCUMENTS[key]
+      expect(d.label.length).toBeGreaterThan(3)
+      expect(d.changes).toMatch(/\.$/)
+      expect(d.shopHref).toMatch(/^\//)
+      expect(d.officeHref).toMatch(/^\/admin\//)
+    }
+  })
+
+  it('refuse what does not fit the shop, in plain words', () => {
+    const bad = announcementSettingsSchema.safeParse({ on: true, text: 'x'.repeat(200), shortText: 'Short', link: { label: '', href: 'javascript:alert(1)' } })
+    expect(bad.success).toBe(false)
+    const messages = bad.success ? [] : bad.error.issues.map((i) => i.message)
+    expect(messages).toContain('Keep the announcement to 140 characters.')
+    expect(messages.some((m) => /address on this site/.test(m))).toBe(true)
+    expect(messages.join(' ')).not.toMatch(/string|undefined|regex|schema/i)
+  })
+})
+
+/* ───────────────────────── The starting content ───────────────────────── */
+
+describe('the starting content, stored with facts', () => {
+  it('is today’s content once its facts are filled in, for every page', () => {
+    const stored = startingPages()
+    expect(stored.map((p) => p.href)).toEqual(contentPages.map((p) => p.href))
+    for (const row of stored) {
+      const resolved = toContentPage(row, resolveFacts(row.document, startingFacts))
+      expect(resolved, row.href).toEqual(contentPages.find((p) => p.href === row.href))
+    }
+  })
+
+  it('is today’s journal once its facts are filled in, reading times included', () => {
+    const stored = startingStories()
+    expect(stored.map((s) => s.slug)).toEqual(journalStories.map((s) => s.slug))
+    for (const row of stored) {
+      const document = resolveFacts(row.document, startingFacts)
+      const today = journalStories.find((s) => s.slug === row.slug)!
+      expect(toJournalStory(row.slug, document, readingMinutes(document.blocks)), row.slug).toEqual(today)
+    }
+    expect(resolveFacts(startingDocument('journal.index'), startingFacts)).toEqual(journalIndex)
+  })
+
+  it('is today’s home pages, bands and collection words once their facts are filled in', () => {
+    for (const side of ['women', 'men'] as const) {
+      const { journal, ...home } = resolveFacts(startingDocument(`home.${side}`), startingFacts)
+      expect(journal).toEqual([])
+      expect(home).toEqual(campaigns[side])
+    }
+    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toEqual({ gifting, atelier })
+    expect(resolveFacts(startingDocument('collections'), startingFacts)).toEqual(collectionWordsWith(startingFacts))
+  })
+
+  it('is today’s settings once the menus’ facts are filled in', () => {
+    const settings = startingSiteSettings()
+    expect(resolveFacts(settings.menus, factValues(settings))).toEqual(copy(startingSettings.menus))
+    expect(settings.announcement).toEqual({ on: true, ...copy(store.announcement) })
+    expect(settings.sides).toEqual({ women: true, men: true })
+  })
+
+  it('stores facts rather than their values, so a policy changed in the office changes the words', () => {
+    const returns = startingPages().find((p) => p.href === '/help/returns')!
+    expect(JSON.stringify(returns.document)).toContain('{{returnDays}}')
+    expect(JSON.stringify(returns.document)).not.toMatch(/within 30 days/)
+    const changed: SiteSettings = { ...copy(startingSettings), policies: { ...copy(startingSettings.policies), returnDays: 14 } }
+    const page = resolveFacts(returns.document, factValues(changed))
+    expect(page.intro).toMatch(/^Free returns within 14 days of delivery/)
+    // The menus follow the store's name and telephone.
+    expect(JSON.stringify(startingSiteSettings().menus)).toContain('{{whatsappHref}}')
+    expect(JSON.stringify(startingSiteSettings().menus)).toContain('About {{name}}')
+  })
+
+  it('keeps the size guide’s tables as they were, drawn from the size charts', () => {
+    const guide = contentPages.find((p) => p.href === '/help/size-guide')!
+    const charts = guide.blocks.filter((b) => b.type === 'sizeChart')
+    expect(charts.map((b) => `${b.chart}/${b.unit ?? ''}`)).toEqual(['women/cm', 'women/in', 'menCoats/', 'menKnitwear/', 'gloves/'])
+    const women = sizeChartTable(sizeCharts, 'women', 'cm')
+    expect(women.caption).toBe('Women’s sizes, body measurements in centimetres')
+    expect(women.rows[1]).toEqual(['S', '8', '36', '84', '66', '91'])
+    expect(sizeChartTable(sizeCharts, 'women', 'in').rows[0]).toEqual(['XS', '6', '34', '31.5', '24.5', '34.5'])
+    expect(sizeChartTable(sizeCharts, 'menKnitwear').rows[0]).toEqual(['S', '36–38', '91–97'])
+  })
+})
+
+/* ───────────────────────── Facts ───────────────────────── */
+
+describe('facts', () => {
+  it('each have a label and description for editors, and a value from the starting settings', () => {
+    const names = new Set<string>()
+    for (const fact of FACTS) {
+      expect(names.has(fact.name), fact.name).toBe(false)
+      names.add(fact.name)
+      expect(fact.label.length).toBeGreaterThan(3)
+      expect(fact.description).toMatch(/\.$/)
+      expect(startingFacts[fact.name], fact.name).not.toBe('')
+    }
+    expect(startingFacts.returnDays).toBe('30')
+    expect(startingFacts.expressFee).toBe('₹750')
+    expect(startingFacts.season).toBe(store.season)
+    expect(startingFacts.phoneLink).toBe(`[${store.clientServices.phone}](${store.clientServices.phoneHref})`)
+    expect(startingFacts.whatsappHref).toBe(store.clientServices.whatsappHref)
+    expect(startingFacts.homeState).toBe('Maharashtra')
+    expect(startingFacts.standardTimes).toBe('3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India')
+  })
+
+  it('cover every value the written content took from src/content/facts.ts', async () => {
+    const { facts, standIn } = await import('@/content/facts')
+    const names = new Set(FACTS.map((f) => f.name as string))
+    for (const key of Object.keys(facts).filter((k) => k !== 'standardDays')) expect(names.has(key), key).toBe(true)
+    for (const key of Object.keys(standIn)) expect(names.has(key), key).toBe(true)
+    for (const key of ['metro', 'sameState', 'rest', 'remote']) expect(names.has(`standardDays${key[0]!.toUpperCase()}${key.slice(1)}`)).toBe(true)
+  })
+
+  it('follow the settings, so stored words never need arithmetic on a fact', () => {
+    const s: SiteSettings = copy(startingSettings)
+    s.delivery.standardDays = { metro: 2, sameState: 4, rest: 6, remote: 9 }
+    s.contact.gstin = '29ABCDE1234F1Z5'
+    s.policies.expressCutoffHour = 15
+    const values = factValues(s)
+    expect(values.homeState).toBe('Karnataka')
+    expect(values.standardTimes).toBe('2 working days to Mumbai, Delhi NCR and Bengaluru, 4 to the rest of Karnataka, 6 to the rest of India')
+    expect(values.expressCutoff).toBe('3 pm')
+  })
+
+  it('are filled in, and anything that is not one is found', () => {
+    expect(withFacts('Returns within {{returnDays}} days, or {{ returnDays }}.', startingFacts)).toBe('Returns within 30 days, or 30.')
+    expect(withFacts('{{returnDay}} days', startingFacts)).toBe('{{returnDay}} days')
+    expect(unknownFacts('{{returnDay}} and {{returnDays}} and {{season}}')).toEqual(['returnDay'])
+    expect(strayBraces('{{return days}}')).toBe(true)
+    expect(strayBraces('{{returnDays}}')).toBe(false)
+    expect(resolveFacts({ a: ['{{name}}'], b: 3 }, startingFacts)).toEqual({ a: [store.name], b: 3 })
+    expect(tokenFacts.returnDays).toBe('{{returnDays}}')
+  })
+
+  it('are refused where they cannot be used, or when they do not exist', () => {
+    expect(factProblems({ name: 'Shop {{name}}' }, { allowed: false })).toEqual([{ path: 'name', message: 'Facts cannot be used here. Write the words themselves.' }])
+    expect(factProblems({ lines: ['ok', 'within {{retrunDays}} days'] }, { allowed: true })[0]).toEqual({
+      path: 'lines.1',
+      message: '“retrunDays” is not a fact. Choose facts from the facts menu.',
+    })
+    expect(stringsIn({ a: { b: ['x', 'y'] } }).map((s) => s.path)).toEqual(['a.b.0', 'a.b.1'])
+  })
+})
+
+/* ───────────────────────── Copy checks ───────────────────────── */
+
+describe('the copy checks', () => {
+  const field = (text: string, extra: Partial<CopyField> = {}): CopyField => ({ path: 'f', text, kind: 'text', face: 'shop', links: true, ...extra })
+  const sitePaths = { paths: ['/help/returns', '/help/delivery'] }
+
+  it('block an amount in the house typeface, written or as a fact', () => {
+    expect(checkCopy([field('Gifts from ₹5,000', { face: 'serif' })], ctx).problems).toHaveLength(1)
+    expect(checkCopy([field('Express for {{expressFee}}', { face: 'serif' })], ctx).problems).toHaveLength(1)
+    expect(checkCopy([field('Express for {{expressFee}}')], ctx).problems).toHaveLength(0)
+  })
+
+  it('block links that go nowhere, photographs without a description and long descriptions for search engines', () => {
+    const report = checkCopy(
+      [
+        field('Read [our policy](/help/retruns).', { path: 'a' }),
+        field('Write to [us](ftp://x).', { path: 'b' }),
+        { path: 'c', text: '/help/delivery#times', kind: 'href' },
+        { path: 'd', text: 'photo.jpg', kind: 'alt' },
+        { path: 'e', text: 'x'.repeat(161), kind: 'meta' },
+        { path: 'g', text: 'the-paper-coat', kind: 'product' },
+        { path: 'h', text: '/uploads/site/2026/a.jpg', kind: 'photo' },
+        { path: 'i', text: '/images/editorial/atelier-tools.jpg', kind: 'photo' },
+      ],
+      { ...ctx, sitePaths, productSlugs: new Set(['the-ink-coat']) },
+    )
+    const errors = problemsByField(report)
+    expect(Object.keys(errors).sort()).toEqual(['a', 'b', 'd', 'e', 'g', 'h'])
+    expect(errors.a).toMatch(/there is no page at \/help\/retruns/i)
+    expect(errors.e).toMatch(/160 characters/)
+  })
+
+  it('note house style without blocking', () => {
+    const report = checkCopy([field('Click here to shop now! [SALE] Coats · Knitwear. Free shipping on your favorite color.')], ctx)
+    expect(report.problems).toEqual([])
+    const notes = report.notes.map((n) => n.message).join(' ')
+    for (const word of ['exclamation', 'square brackets', 'phrase', 'describes the screen', 'Delivery', 'American spelling']) expect(notes).toContain(word)
+  })
+
+  it('check the starting pages and stories without a problem', () => {
+    const sitePaths = { paths: [...contentPages.map((p) => p.href), ...journalStories.map((s) => s.href), ...PRODUCTS.map((p) => `/products/${p.slug}`), ...CATEGORIES.map((c) => `/${c.side}/${c.slug}`)] }
+    for (const page of startingPages()) {
+      expect(problemsByField(checkCopy(pageFields(page.document), { ...ctx, sitePaths })), page.href).toEqual({})
+    }
+    for (const story of startingStories()) {
+      expect(problemsByField(checkCopy(storyFields(story.document), { ...ctx, sitePaths })), story.slug).toEqual({})
+    }
+  })
+
+  it('run with the schema and the facts before a document is saved', () => {
+    const definition = documentDefinition('settings.announcement')
+    const value = { on: true, text: 'Returns within {{returnDays}} days of delivery, with doorstep pickup!', shortText: 'Free returns within {{returnDayz}} days', link: { label: 'Read about returns', href: '/help/retruns' } }
+    const result = checkValue(definition.schema, value, { copy: definition.copy, factsAllowed: definition.facts, context: { ...ctx, sitePaths } })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.problems['shortText']).toMatch(/“returnDayz” is not a fact/)
+    expect(result.problems['link.href']).toMatch(/no page at \/help\/retruns/)
+    expect(result.notes.map((n) => n.path)).toContain('text')
+  })
+
+  it('find site addresses by their page', () => {
+    expect(pagePath('/help/returns#refunds')).toBe('/help/returns')
+    expect(isKnownSitePath('/help/returns/', { paths: ['/help/returns'] })).toBe(true)
+    expect(isKnownSitePath('/bag', { paths: [] })).toBe(true)
+    expect(isKnownSitePath('/help/nothing', { paths: ['/help/returns'] })).toBe(false)
+  })
+})
+
+/* ───────────────────────── Contrast ───────────────────────── */
+
+describe('the contrast check', () => {
+  it('passes the dye book in tokens.css', () => {
+    expect(contrastFailures(roleColours(tokens)).map(contrastMessage)).toEqual([])
+  })
+
+  it('refuses a palette that fails, naming the pair', () => {
+    const failures = contrastFailures(roleColours(tokens, { '--c-washed-indigo': '#9aa0b0' }))
+    expect(failures.length).toBeGreaterThan(0)
+    expect(contrastMessage(failures[0]!)).toMatch(/^Secondary text on the page is \d\.\d\d : 1; it needs 4\.5 : 1\.$/)
+  })
+})
+
+/* ───────────────────────── Versions ───────────────────────── */
+
+describe('versions in words', () => {
+  const now = new Date('2026-10-30T15:00:00+05:30')
+  it('say who saved first, and when', () => {
+    expect(conflictMessage('Priya Nair', new Date('2026-10-30T15:40:00+05:30'), now)).toBe('Priya Nair saved this at 3:40 pm. Open the latest version to see their changes.')
+    expect(whenPhrase(new Date('2026-10-27T09:05:00+05:30'), now)).toBe('on Tuesday 27 October at 9:05 am')
+    expect(whenPhrase(new Date('2026-10-29T18:00:00+05:30'), now)).toBe('yesterday at 6 pm')
+  })
+
+  it('describe a draft and the version on the shop', () => {
+    const at = new Date('2026-10-30T15:40:00+05:30')
+    expect(draftLine({ hasDraft: true, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: null, publishedBy: null }, now)).toBe(
+      'Draft saved at 3:40 pm by Arjun Shah, not yet on the shop.',
+    )
+    expect(draftLine({ hasDraft: false, isPublished: true, updatedAt: at, updatedBy: 'Arjun Shah', publishedAt: at, publishedBy: 'Arjun Shah' }, now)).toBe(
+      'On the shop. Published today at 3:40 pm by Arjun Shah.',
+    )
+    expect(draftLine({ hasDraft: false, isPublished: false, updatedAt: at, updatedBy: null, publishedAt: null, publishedBy: null }, now)).toBe('Not on the shop yet.')
+    expect(changedLine(null, null, now)).toBe('As the shop opened: not changed in the office yet.')
+    expect(changedLine(at, 'Priya Nair', now)).toBe('Last changed today at 3:40 pm by Priya Nair.')
+  })
+})
+
+/* ───────────────────────── Photographs ───────────────────────── */
+
+describe('editorial photographs', () => {
+  it('are sized from images.json when built in, and from what is stored with them when uploaded', () => {
+    expect(editorialImage({ src: '/images/editorial/atelier-tools.jpg' })).toEqual(staticImage('/images/editorial/atelier-tools.jpg'))
+    expect(builtInImageSize('/images/editorial/atelier-tools.jpg')).not.toBeNull()
+    expect(editorialImage({ src: '/uploads/site/2026/a.jpg', width: 2000, height: 1333 })).toEqual({ src: '/uploads/site/2026/a.jpg', width: 2000, height: 1333 })
+    expect(() => editorialImage({ src: '/uploads/site/2026/a.jpg' })).toThrow(/No size/)
+    expect(() => editorialImage({ src: '/images/editorial/nothing.jpg' })).toThrow(/Unknown image/)
+  })
+})

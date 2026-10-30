@@ -2,7 +2,8 @@
  * Prepares the database before a build on a host (`npm run vercel-build`): applies the migrations
  * and, when the catalogue is empty, loads the stand-in catalogue and sample customers so the first
  * deployment shows a working shop. The build prerenders catalogue pages, so this has to run first.
- * Set SEED_SAMPLE_DATA=false to keep an empty catalogue instead.
+ * Set SEED_SAMPLE_DATA=false to keep an empty catalogue instead. Then the site's starting content
+ * (src/server/site/load.ts) goes into any content table still empty, independently of the catalogue.
  *
  * The first owner of the office (/admin): while there are no staff accounts, ADMIN_EMAIL and
  * ADMIN_PASSWORD (and ADMIN_NAME) create one. The password works once: the owner chooses their own
@@ -17,6 +18,7 @@ import { databaseVariableNames, directDatabaseUrl, MISSING_DATABASE_URL } from '
 import { hashPassword } from '../src/lib/password'
 import { staffEmailSchema, staffNameSchema, staffPasswordSchema } from '../src/lib/staff-account'
 import * as s from '../src/server/db/schema'
+import { loadStartingContent } from '../src/server/site/load'
 
 const url = directDatabaseUrl()
 if (!url) {
@@ -44,6 +46,23 @@ if ((row?.count ?? 0) > 0) {
   console.log('The catalogue is empty: loading the sample catalogue and customers.')
   // Sample customers and the catalogue, but never the sample staff: their password is public.
   execFileSync('npx', ['tsx', 'scripts/seed.ts'], { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url, SEED_SAMPLE_STAFF: 'false' } })
+}
+
+// The site's starting content (settings, menus, written pages, journal, home pages, size charts),
+// into empty content tables only, whatever the catalogue holds: a live site whose database already
+// has products gets its pages on its next deployment, and nothing staff have changed is touched.
+{
+  const contentClient = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
+  try {
+    const loaded = await loadStartingContent(drizzle(contentClient, { schema: s, casing: 'snake_case' }), { reset: false })
+    console.log(
+      loaded.documents + loaded.pages + loaded.stories
+        ? `Loaded the starting content: ${loaded.documents} settings and documents, ${loaded.pages} pages and ${loaded.stories} journal stories.`
+        : 'The site’s content is already loaded; nothing to add.',
+    )
+  } finally {
+    await contentClient.end()
+  }
 }
 
 // The first owner, from the host's settings, while the office has no staff accounts.

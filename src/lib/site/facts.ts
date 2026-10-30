@@ -13,7 +13,7 @@
 import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
 import { store } from '@/theme/store'
-import { sellerStateName, telHref, whatsappHref, type SiteSettings } from './settings'
+import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
 
 export type FactGroup = 'Store' | 'Contact' | 'Policies' | 'Service promises' | 'Delivery'
@@ -195,4 +195,17 @@ export function strayBraces(text: string): boolean {
 /** "{{returnDays}}" for a fact name, as the facts menu inserts it. */
 export function factToken(name: FactName): string {
   return `{{${name}}}`
+}
+
+/**
+ * The settings groups whose words may hold facts: the announcement and the menus. The other
+ * groups are what facts are worked out from, so they hold none (the office refuses them there).
+ */
+export const GROUPS_WITH_FACTS: readonly SettingsGroup[] = ['announcement', 'menus']
+
+/** The settings as the shop uses them: the facts in the announcement and the menus filled in. */
+export function settingsWithFacts(settings: SiteSettings, values: FactValues = factValues(settings)): SiteSettings {
+  const resolved = { ...settings }
+  for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = resolveFacts(settings[group], values)
+  return resolved
 }

@@ -15,6 +15,31 @@ export function staticImage(src: string): StaticImage {
   return { src, width: d.width, height: d.height }
 }
 
+/** Whether `src` is a built-in photograph (a key of src/data/images.json). */
+export function isBuiltInImage(src: string): boolean {
+  return Object.hasOwn(table, src)
+}
+
+/** A built-in photograph's size, or null when `src` is not one. */
+export function builtInImageSize(src: string): { width: number; height: number } | null {
+  const d = isBuiltInImage(src) ? table[src] : undefined
+  return d ? { width: d.width, height: d.height } : null
+}
+
+/**
+ * Dimensions of any editorial photograph for next/image: a built-in one (src/data/images.json,
+ * as `staticImage`) or one uploaded to the office's photographs library, whose width and height
+ * are kept with it wherever it is used (`{ src, width, height }`, filled in by the office's
+ * photograph picker). Throws for a built-in key that does not exist and for an uploaded
+ * photograph without its size, as `staticImage` does, so a mistake shows at build time.
+ */
+export function editorialImage(photo: { src: string; width?: number | null; height?: number | null }): StaticImage {
+  if (isBuiltInImage(photo.src)) return staticImage(photo.src)
+  if (photo.src.startsWith('/images/')) return staticImage(photo.src)
+  if (photo.width && photo.height) return { src: photo.src, width: photo.width, height: photo.height }
+  throw new Error(`No size for the photograph ${photo.src}. Choose it again from the office's photographs library.`)
+}
+
 /** The media conditions in front of a `sizes` entry, and the length after them. */
 const SIZES_ENTRY = /^((?:\([^)]*\)\s*(?:and\s+|or\s+)?)*)(.+)$/
 const PLAIN_LENGTH = /^(\d+(?:\.\d+)?)(px|vw)$/

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { revalidateTag } from 'next/cache'
-import { noteCatalogueChanged } from '@/lib/catalogue-changes'
+import { noteCatalogueChanged, notePathsChanged, type PathList } from '@/lib/catalogue-changes'
 
 /*
  * What the office does to the shop's cached pages after a change (ADMIN.md, Principles).
@@ -36,4 +36,16 @@ export function expireCatalogue(): void {
 /** After a stock adjustment. */
 export function revalidateStock(): void {
   revalidateTag('stock', 'max')
+}
+
+/**
+ * After a change to the site's content in the office (src/server/admin/site): expires each tag at
+ * once ({ expire: 0 }, as for the catalogue), so the next request for a page that shows it waits for
+ * the new words, and tells src/proxy.ts to read again the lists of addresses that changed (a page,
+ * story or fabric added or removed: 'editorial'; a category or a side: 'collections'), so a new
+ * page answers 200 and a removed one 404 at once. Tags are in src/lib/site/documents.ts.
+ */
+export function expireSiteContent(tags: readonly string[], lists: readonly PathList[] = []): void {
+  for (const tag of new Set(tags)) revalidateTag(tag, { expire: 0 })
+  for (const list of new Set(lists)) notePathsChanged(list)
 }

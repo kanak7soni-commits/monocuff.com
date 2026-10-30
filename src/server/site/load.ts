@@ -2,7 +2,8 @@
  * Loads the starting content (./starting-content.ts) into the database:
  *
  * - `{ reset: true }` (scripts/seed.ts, `npm run db:seed`): every document, page, story and version
- *   is replaced by the starting content. Photographs uploaded to the library are kept.
+ *   is replaced by the starting content. (The seed empties the photographs library too, with the
+ *   staff accounts it refers to; the files stay where they are.)
  * - `{ reset: false }` (scripts/setup-db.ts, every deployment): only what is missing is loaded,
  *   whatever the catalogue holds. A document key with no row gets its starting value (so a document
  *   added to the code later reaches a live site on its next deployment); the written pages and

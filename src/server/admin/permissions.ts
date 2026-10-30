@@ -35,6 +35,14 @@ const OWNERS: readonly StaffRole[] = ['owner']
  * - `products.create`: add a product.
  * - `stock.adjust`: change a size's stock with a reason (received, correction, damaged…).
  * - `staff.manage`: add staff, change roles, deactivate, reset passwords.
+ * - `content.view`: open every Site and Settings screen, and Categories, Fabrics and Size guide
+ *   (read only without the permissions below).
+ * - `content.edit`: edit and publish the home pages, collection words, written pages, journal,
+ *   menus and footer, announcement, categories, fabrics and size charts; upload photographs to
+ *   the library and change or remove them; restore a version of any of these.
+ * - `settings.edit`: store details, contact and legal details, policies and service promises,
+ *   delivery, payment limits, appearance, Women and Men on or off; restore a version of these.
+ * - `newsletter.manage`: see, export and remove newsletter subscribers.
  */
 export const PERMISSIONS = {
   'overview.view': EVERYONE,
@@ -56,6 +64,10 @@ export const PERMISSIONS = {
   'products.create': MANAGERS,
   'messages.view': EVERYONE,
   'staff.manage': OWNERS,
+  'content.view': EVERYONE,
+  'content.edit': MANAGERS,
+  'settings.edit': OWNERS,
+  'newsletter.manage': MANAGERS,
 } as const satisfies Record<string, readonly StaffRole[]>
 
 export type Permission = keyof typeof PERMISSIONS
@@ -90,22 +102,52 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
-  owner: 'Everything, including staff accounts.',
-  manager: 'Everything except staff accounts: cancels orders, issues refunds, sets prices and publishes products.',
-  assistant: 'Packs and sends orders, receives returns and adjusts stock. Cannot cancel orders, refund, or change products and prices.',
+  owner: 'Everything, including staff accounts and the store’s settings: details, policies, delivery and appearance.',
+  manager: 'Everything except staff accounts and the store’s settings: cancels orders, issues refunds, sets prices, publishes products and edits the site’s pages.',
+  assistant: 'Packs and sends orders, receives returns and adjusts stock. Can see the site’s pages and settings but not change them. Cannot cancel orders, refund, or change products and prices.',
 }
 
-/** The office's sections, in navigation order, with the permission that opens each. */
+/** The groups of the office's navigation, in order. */
+export const ADMIN_GROUPS = [
+  { key: 'shop', label: 'Shop' },
+  { key: 'catalogue', label: 'Catalogue' },
+  { key: 'site', label: 'Site' },
+  { key: 'settings', label: 'Settings' },
+] as const
+
+export type AdminGroupKey = (typeof ADMIN_GROUPS)[number]['key']
+
+/**
+ * The office's sections, in navigation order, by group, with the permission that opens each.
+ * `description` says in one line what the screen changes on the shop (the Site and Settings
+ * overviews list it); `shopHref` is where to see it there.
+ */
 export const ADMIN_SECTIONS = [
-  { key: 'overview', label: 'Overview', href: '/admin', permission: 'overview.view' },
-  { key: 'orders', label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
-  { key: 'returns', label: 'Returns', href: '/admin/returns', permission: 'returns.view' },
-  { key: 'products', label: 'Products', href: '/admin/products', permission: 'products.view' },
-  { key: 'stock', label: 'Stock', href: '/admin/stock', permission: 'stock.view' },
-  { key: 'customers', label: 'Customers', href: '/admin/customers', permission: 'customers.view' },
-  { key: 'messages', label: 'Messages', href: '/admin/messages', permission: 'messages.view' },
-  { key: 'staff', label: 'Staff', href: '/admin/staff', permission: 'staff.manage' },
-] as const satisfies readonly { key: string; label: string; href: string; permission: Permission }[]
+  { key: 'overview', group: 'shop', label: 'Overview', href: '/admin', permission: 'overview.view' },
+  { key: 'orders', group: 'shop', label: 'Orders', href: '/admin/orders', permission: 'orders.view' },
+  { key: 'returns', group: 'shop', label: 'Returns', href: '/admin/returns', permission: 'returns.view' },
+  { key: 'customers', group: 'shop', label: 'Customers', href: '/admin/customers', permission: 'customers.view' },
+  { key: 'newsletter', group: 'shop', label: 'Newsletter', href: '/admin/newsletter', permission: 'newsletter.manage', description: 'Who receives the newsletter, signed up from the footer or at checkout.' },
+  { key: 'messages', group: 'shop', label: 'Messages', href: '/admin/messages', permission: 'messages.view' },
+  { key: 'products', group: 'catalogue', label: 'Products', href: '/admin/products', permission: 'products.view' },
+  { key: 'stock', group: 'catalogue', label: 'Stock', href: '/admin/stock', permission: 'stock.view' },
+  { key: 'categories', group: 'catalogue', label: 'Categories', href: '/admin/categories', permission: 'content.view', description: 'The categories of the Women and Men menus and collections, and whether each side of the shop is open.', shopHref: '/women' },
+  { key: 'fabrics', group: 'catalogue', label: 'Fabrics', href: '/admin/fabrics', permission: 'content.view', description: 'The fabric pages and the fabrics in the menus.', shopHref: '/fabrics' },
+  { key: 'size-guide', group: 'catalogue', label: 'Size guide', href: '/admin/size-guide', permission: 'content.view', description: 'The size charts on the size guide page and in the size guide on product pages.', shopHref: '/help/size-guide' },
+  { key: 'site-home', group: 'site', label: 'Home pages', href: '/admin/site/home', permission: 'content.view', description: 'The Women and Men home pages: photograph, headline, look, gifts and the bands below.', shopHref: '/women' },
+  { key: 'site-collections', group: 'site', label: 'Collections', href: '/admin/site/collections', permission: 'content.view', description: 'The words beside each collection’s heading, the shop-the-look rows and the fittings tile.', shopHref: '/women/coats-jackets' },
+  { key: 'site-pages', group: 'site', label: 'Pages', href: '/admin/site/pages', permission: 'content.view', description: 'The help, legal and house pages, such as Delivery, Returns, Terms of sale and About.', shopHref: '/help/delivery' },
+  { key: 'site-journal', group: 'site', label: 'Journal', href: '/admin/site/journal', permission: 'content.view', description: 'The journal’s stories and its page.', shopHref: '/journal' },
+  { key: 'site-menus', group: 'site', label: 'Menus and footer', href: '/admin/site/menus', permission: 'content.view', description: 'The Women and Men menus, the phone menu, popular searches and the footer.', shopHref: '/women' },
+  { key: 'site-announcement', group: 'site', label: 'Announcement', href: '/admin/site/announcement', permission: 'content.view', description: 'The line above the header on every page of the shop.', shopHref: '/women' },
+  { key: 'site-photographs', group: 'site', label: 'Photographs', href: '/admin/site/photographs', permission: 'content.view', description: 'The photographs the home pages, collections, pages and journal can use.' },
+  { key: 'settings-store', group: 'settings', label: 'Store details', href: '/admin/settings/store', permission: 'content.view', description: 'The store’s name and wordmark, the season, and the description search engines show.', shopHref: '/women' },
+  { key: 'settings-contact', group: 'settings', label: 'Contact and legal', href: '/admin/settings/contact', permission: 'content.view', description: 'Telephone, email, opening hours, the atelier’s address, the company’s legal details and the Grievance Officer.', shopHref: '/help/contact' },
+  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return and alteration windows, express delivery, payment limits, EMI and the service promises.', shopHref: '/help/returns' },
+  { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Where express delivery goes, standard delivery times, remote areas and the courier.', shopHref: '/help/delivery' },
+  { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'The shop’s colours, its house typeface and the wordmark’s letter spacing.', shopHref: '/women' },
+  { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage' },
+] as const satisfies readonly { key: string; group: AdminGroupKey; label: string; href: string; permission: Permission; description?: string; shopHref?: string }[]
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]
 export type AdminSectionKey = AdminSection['key']
@@ -113,6 +155,17 @@ export type AdminSectionKey = AdminSection['key']
 /** The sections a role sees in the navigation. */
 export function sectionsFor(role: StaffRole): AdminSection[] {
   return ADMIN_SECTIONS.filter((section) => can(role, section.permission))
+}
+
+/** The navigation's groups for a role, each with the sections it includes (groups left empty are left out). */
+export function groupsFor(role: StaffRole): { key: AdminGroupKey; label: string; sections: AdminSection[] }[] {
+  const sections = sectionsFor(role)
+  return ADMIN_GROUPS.map((group) => ({ ...group, sections: sections.filter((s) => s.group === group.key) })).filter((g) => g.sections.length > 0)
+}
+
+/** The sections of one group ("site", "settings"), for the group's own page. */
+export function sectionsInGroup(group: AdminGroupKey): AdminSection[] {
+  return ADMIN_SECTIONS.filter((section) => section.group === group)
 }
 
 /**
@@ -134,6 +187,8 @@ export function sectionForPath(pathname: string): AdminSectionKey | null {
 export function permissionForPath(pathname: string): Permission | null {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/admin/products/new') return 'products.create'
+  // The Site and Settings overviews, and staff-only previews of drafts (/admin/preview/…).
+  if (path === '/admin/site' || path === '/admin/settings' || path === '/admin/preview' || path.startsWith('/admin/preview/')) return 'content.view'
   // A product's words are edited on their own page (/admin/products/the-ink-coat/details).
   if (/^\/admin\/products\/[^/]+\/details$/.test(path)) return 'products.edit'
   const section = ADMIN_SECTIONS.find((s) => isInSection(s.href, path))

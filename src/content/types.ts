@@ -17,9 +17,16 @@ import type { Side } from '@/theme/store'
 /** An ISO calendar date, for example "2026-10-26". */
 export type IsoDate = `${number}-${number}-${number}`
 
-/** A photograph from /public/images. `src` is a key of src/data/images.json (use `staticImage(src)`). */
+/**
+ * A photograph: a built-in one from /public/images (`src` is a key of src/data/images.json) or one
+ * uploaded to the office's library (`src` is its address, with `width` and `height`). Size it with
+ * `editorialImage(figure)` from src/lib/images.ts.
+ */
 export interface Figure {
   src: string
+  /** An uploaded photograph's size in pixels (built-in ones are in src/data/images.json): see `editorialImage()` in src/lib/images.ts. */
+  width?: number
+  height?: number
   /** What is actually in the frame, for screen readers. */
   alt: string
   /** Set in italic before the caption, as on the boards: "One layer at a time." */

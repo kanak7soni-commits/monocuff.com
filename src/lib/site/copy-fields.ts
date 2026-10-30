@@ -9,11 +9,20 @@ import type { CollectionsDocument, HomeBandsDocument, HomeDocument, JournalIndex
 import type { CopyFace, CopyField } from './copy-checks'
 import type { AnnouncementSettings, MenusSettings } from './settings'
 
-type Figure = { src: string; alt: string; title?: string; caption?: string }
+type Photo = { src: string; width?: number; height?: number; alt: string }
+type Figure = Photo & { title?: string; caption?: string }
+
+/** A photograph's address (it must be in the library, with its size) and its description. */
+export function photoFields(photo: Photo, path: string): CopyField[] {
+  return [
+    { path: `${path}.src`, text: photo.src, kind: 'photo', photo: { width: photo.width, height: photo.height } },
+    { path: `${path}.alt`, text: photo.alt, kind: 'alt' },
+  ]
+}
 
 function figureFields(figure: Figure, path: string, face: CopyFace): CopyField[] {
   return [
-    { path: `${path}.alt`, text: figure.alt, kind: 'alt' },
+    ...photoFields(figure, path),
     ...(figure.title ? [{ path: `${path}.title`, text: figure.title, kind: 'text' as const, face: 'serif' as const }] : []),
     ...(figure.caption ? [{ path: `${path}.caption`, text: figure.caption, kind: 'text' as const, face }] : []),
   ]
@@ -92,6 +101,8 @@ export function storyFields(story: StoryDocument): CopyField[] {
     ...(story.teaser ? figureFields(story.teaser, 'teaser', 'serif') : []),
     ...blockFields(story.blocks, 'blocks', 'serif'),
     ...story.productSlugs.map((slug, i): CopyField => ({ path: `productSlugs.${i}`, text: slug, kind: 'product' })),
+    // "Read next" must be a story on the journal.
+    { path: 'readNext', text: `/journal/${story.readNext}`, kind: 'href' },
   ]
 }
 
@@ -111,8 +122,8 @@ const linkFields = (link: { label: string; href: string }, path: string): CopyFi
 export function homeFields(home: HomeDocument): CopyField[] {
   return [
     { path: 'description', text: home.description, kind: 'meta' },
-    { path: 'hero.alt', text: home.hero.alt, kind: 'alt' },
-    { path: 'phoneHero.alt', text: home.phoneHero.alt, kind: 'alt' },
+    ...photoFields(home.hero, 'hero'),
+    ...photoFields(home.phoneHero, 'phoneHero'),
     { path: 'heroTitle', text: home.heroTitle, kind: 'text', face: 'serif' },
     { path: 'headline.text', text: home.headline.text, kind: 'text', face: 'serif' },
     { path: 'intro', text: home.intro, kind: 'text', face: 'serif' },
@@ -129,7 +140,7 @@ export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
     { path: 'gifting.title', text: bands.gifting.title, kind: 'text', face: 'serif' },
     { path: 'gifting.categoryLabel', text: bands.gifting.categoryLabel, kind: 'text', face: 'shop' },
     { path: 'gifting.note', text: bands.gifting.note, kind: 'text', face: 'shop' },
-    { path: 'atelier.image.alt', text: bands.atelier.image.alt, kind: 'alt' },
+    ...photoFields(bands.atelier.image, 'atelier.image'),
     { path: 'atelier.caption', text: bands.atelier.caption, kind: 'text', face: 'shop' },
     { path: 'atelier.title', text: bands.atelier.title, kind: 'text', face: 'serif' },
     { path: 'atelier.intro', text: bands.atelier.intro, kind: 'text', face: 'serif' },
@@ -148,14 +159,14 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
       { path: `lookRows.${i}.eyebrow`, text: row.eyebrow, kind: 'text', face: 'shop' },
       { path: `lookRows.${i}.title`, text: row.title, kind: 'text', face: 'serif' },
       { path: `lookRows.${i}.caption`, text: row.caption, kind: 'text', face: 'shop' },
-      { path: `lookRows.${i}.image.alt`, text: row.image.alt, kind: 'alt' },
+      ...photoFields(row.image, `lookRows.${i}.image`),
       ...row.productSlugs.map((slug, p): CopyField => ({ path: `lookRows.${i}.productSlugs.${p}`, text: slug, kind: 'product' })),
     ]),
     { path: 'fittingsTile.eyebrow', text: collections.fittingsTile.eyebrow, kind: 'text', face: 'shop' },
     { path: 'fittingsTile.title', text: collections.fittingsTile.title, kind: 'text', face: 'serif' },
     { path: 'fittingsTile.text', text: collections.fittingsTile.text, kind: 'text', face: 'shop' },
     ...linkFields(collections.fittingsTile.link, 'fittingsTile.link'),
-    { path: 'fittingsTile.image.alt', text: collections.fittingsTile.image.alt, kind: 'alt' },
+    ...photoFields(collections.fittingsTile.image, 'fittingsTile.image'),
   ]
 }
 

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { ContentPage as ContentPageData } from '@/content/types'
 import { formatFullDate } from '@/lib/dates'
+import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
 import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
@@ -37,6 +38,8 @@ export interface ContentPageProps {
   section?: SectionNav | null
   /** Catalogue cards for `product` blocks, by slug. */
   products?: Record<string, ProductCardData>
+  /** The live size charts, for a page with `sizeChart` sections (the size guide). */
+  sizeCharts?: SizeCharts
   /** Anything after the blocks (for example structured data). */
   children?: ReactNode
 }
@@ -47,7 +50,7 @@ export interface ContentPageProps {
  * 1080 px a side column lists the other pages of the section and "On this page" (the page's
  * h2s); on smaller screens "On this page" opens above the text and the section's pages follow it.
  */
-export function ContentPage({ page, section = sectionFor(page.href), products, children }: ContentPageProps) {
+export function ContentPage({ page, section = sectionFor(page.href), products, sizeCharts, children }: ContentPageProps) {
   const toc = page.blocks.flatMap((b) => (b.type === 'h2' ? [{ id: b.id, text: b.text }] : []))
   const showToc = toc.length >= 3
   const sectionLinks = section?.links ?? []
@@ -128,7 +131,7 @@ export function ContentPage({ page, section = sectionFor(page.href), products, c
               <nav aria-label="On this page">{tocList}</nav>
             </details>
           ) : null}
-          <ContentBlocks blocks={page.blocks} products={products} />
+          <ContentBlocks blocks={page.blocks} products={products} sizeCharts={sizeCharts} />
           {children}
         </div>
 

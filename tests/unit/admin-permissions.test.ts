@@ -11,6 +11,7 @@ import {
   permissionForPath,
   permissionsFor,
   sectionForPath,
+  groupsFor,
   sectionsFor,
   type Permission,
   type StaffRole,
@@ -50,6 +51,14 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'products.create': managers,
   // Staff accounts
   'staff.manage': ['owner'],
+  // The site (CONTENT.md, Permissions): every Site and Settings screen can be seen by everyone
+  'content.view': everyone,
+  // Home pages, collection words, written pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs
+  'content.edit': managers,
+  // Store details, contact and legal, policies, delivery, payment limits, appearance, Women and Men; restoring their versions
+  'settings.edit': ['owner'],
+  // Newsletter subscribers: see, export, remove
+  'newsletter.manage': managers,
 }
 
 describe('the permission table', () => {
@@ -70,8 +79,8 @@ describe('the permission table', () => {
     }
   })
 
-  it('gives a manager everything but staff accounts, and an owner everything', () => {
-    expect(permissionsFor('manager')).toEqual(ALL_PERMISSIONS.filter((p) => p !== 'staff.manage'))
+  it('gives a manager everything but staff accounts and the store’s settings, and an owner everything', () => {
+    expect(permissionsFor('manager')).toEqual(ALL_PERMISSIONS.filter((p) => p !== 'staff.manage' && p !== 'settings.edit'))
     expect(permissionsFor('owner')).toEqual(ALL_PERMISSIONS)
   })
 
@@ -93,11 +102,23 @@ describe('the permission table', () => {
 })
 
 describe('the navigation', () => {
-  it('lists the sections in order, with Staff for owners only', () => {
-    expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(['Overview', 'Orders', 'Returns', 'Products', 'Stock', 'Customers', 'Messages', 'Staff'])
-    expect(sectionsFor('owner').map((s) => s.key)).toContain('staff')
-    expect(sectionsFor('manager').map((s) => s.label)).toEqual(['Overview', 'Orders', 'Returns', 'Products', 'Stock', 'Customers', 'Messages'])
-    expect(sectionsFor('assistant').map((s) => s.label)).toEqual(sectionsFor('manager').map((s) => s.label))
+  it('lists the sections in order, in their groups, with Staff for owners only and Newsletter for managers and owners', () => {
+    const shape = (role: StaffRole) => groupsFor(role).map((g) => `${g.label}: ${g.sections.map((s) => s.label).join(', ')}`)
+    expect(shape('owner')).toEqual([
+      'Shop: Overview, Orders, Returns, Customers, Newsletter, Messages',
+      'Catalogue: Products, Stock, Categories, Fabrics, Size guide',
+      'Site: Home pages, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
+      'Settings: Store details, Contact and legal, Policies, Delivery, Appearance, Staff',
+    ])
+    expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(groupsFor('owner').flatMap((g) => g.sections.map((s) => s.label)))
+    expect(sectionsFor('manager').map((s) => s.key)).not.toContain('staff')
+    expect(sectionsFor('manager').map((s) => s.key)).toContain('newsletter')
+    expect(sectionsFor('assistant').map((s) => s.key)).not.toContain('newsletter')
+    expect(sectionsFor('assistant').map((s) => s.key)).toContain('settings-policies')
+    // The shop's existing sections keep their addresses.
+    for (const [key, href] of Object.entries({ overview: '/admin', orders: '/admin/orders', returns: '/admin/returns', products: '/admin/products', stock: '/admin/stock', customers: '/admin/customers', messages: '/admin/messages', staff: '/admin/staff' })) {
+      expect(ADMIN_SECTIONS.find((s) => s.key === key)?.href).toBe(href)
+    }
   })
 
   it('finds the section of any office page', () => {
@@ -120,5 +141,14 @@ describe('the navigation', () => {
     expect(permissionForPath('/admin/products/the-ink-coat')).toBe('products.view')
     expect(permissionForPath('/admin/products/the-ink-coat')).toBe('products.view')
     for (const open of ['/admin/sign-in', '/admin/password', '/admin/no-access']) expect(permissionForPath(open)).toBeNull()
+    expect(permissionForPath('/admin/site/announcement')).toBe('content.view')
+    expect(permissionForPath('/admin/site/photographs/12')).toBe('content.view')
+    expect(permissionForPath('/admin/site')).toBe('content.view')
+    expect(permissionForPath('/admin/settings/policies')).toBe('content.view')
+    expect(permissionForPath('/admin/settings')).toBe('content.view')
+    expect(permissionForPath('/admin/categories')).toBe('content.view')
+    expect(permissionForPath('/admin/newsletter')).toBe('newsletter.manage')
+    expect(permissionForPath('/admin/preview/pages/3')).toBe('content.view')
+    expect(sectionForPath('/admin/site/photographs/12')).toBe('site-photographs')
   })
 })

@@ -3,7 +3,9 @@ import Link from 'next/link'
 import { Fragment, type CSSProperties } from 'react'
 import { isSitePath, parseInline } from '@/content/text'
 import type { Block, Figure } from '@/content/types'
-import { coverSizes, staticImage } from '@/lib/images'
+import { sizeCharts as startingSizeCharts } from '@/content/size-charts'
+import { coverSizes, editorialImage } from '@/lib/images'
+import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
 import { Accordion } from '@/ui/Accordion'
 import { Button } from '@/ui/Button'
@@ -54,6 +56,11 @@ export interface ContentBlocksProps {
   variant?: 'page' | 'story'
   /** Catalogue cards for `product` blocks, by slug. A block whose product is missing is left out. */
   products?: Record<string, ProductCardData>
+  /**
+   * The live size charts for `sizeChart` blocks (getSizeCharts() in src/server/site). Without
+   * them the starting charts (src/content/size-charts.ts) are drawn.
+   */
+  sizeCharts?: SizeCharts
   className?: string
 }
 
@@ -93,7 +100,9 @@ const isWide = (block: Block) =>
  * with anchors, lists, tables with captions that scroll inside their own box on phones, notes,
  * term lists, questions as an accordion, captioned photographs and the pull quote.
  */
-export function ContentBlocks({ blocks, variant = 'page', products = {}, className }: ContentBlocksProps) {
+export function ContentBlocks({ blocks: given, variant = 'page', products = {}, sizeCharts, className }: ContentBlocksProps) {
+  // A size chart is drawn as the table it stands for, from the live charts.
+  const blocks = given.some((b) => b.type === 'sizeChart') ? given.map((b) => (b.type === 'sizeChart' ? sizeChartTable(sizeCharts ?? startingSizeCharts, b.chart, b.unit) : b)) : given
   if (variant === 'story') return <StoryBlocks blocks={blocks} products={products} className={className} />
   // A photograph among the first few blocks is on screen as the page opens (the About page's).
   const leadImage = blocks.findIndex((block) => block.type === 'image')
@@ -200,6 +209,9 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
     }
     case 'table':
       return <ContentTable block={block} />
+    case 'sizeChart':
+      // Drawn by ContentBlocks from the live charts; a chart reaching here is drawn from the starting ones.
+      return <ContentTable block={sizeChartTable(startingSizeCharts, block.chart, block.unit)} />
     case 'note':
       return (
         <Notice tone="info" className={styles.note}>
@@ -238,7 +250,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
       const layout = block.layout ?? 'wide'
       // A story crops its photographs to frames (Blocks.module.css): 3 : 2 across the text, 4 : 5
       // beside it from 1080 px. A photograph wider than its frame is fetched wider to stay sharp.
-      const photo = staticImage(block.src)
+      const photo = editorialImage(block)
       const sizes = story
         ? layout === 'aside'
           ? `${coverSizes('(min-width: 1080px) 340px', photo, 4 / 5)}, (min-width: 768px) 680px, 92vw`
@@ -260,7 +272,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
               // Gallery photographs fill 4 : 5 frames.
               sizes={coverSizes(
                 story ? '(min-width: 1440px) 656px, (min-width: 768px) 46vw, 92vw' : '(min-width: 1080px) 350px, (min-width: 768px) 46vw, 92vw',
-                staticImage(figure.src),
+                editorialImage(figure),
                 4 / 5,
               )}
               className={styles.galleryFigure}
@@ -369,7 +381,7 @@ export interface FigureViewProps {
 
 /** A captioned photograph: the title in italic, then the caption, as on the boards. */
 export function FigureView({ figure, sizes, className, preload = false, eager = false }: FigureViewProps) {
-  const { src, width, height } = staticImage(figure.src)
+  const { src, width, height } = editorialImage(figure)
   return (
     <figure className={className ? `${styles.figure} ${className}` : styles.figure}>
       <div className={styles.frame}>

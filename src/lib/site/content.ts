@@ -12,8 +12,18 @@ import { addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, li
 
 /* ───────────────────────── Photographs ───────────────────────── */
 
+/**
+ * The width and height in pixels of an uploaded photograph, kept beside its address so the shop
+ * can size it without looking it up (`editorialImage()` in src/lib/images.ts). Built-in
+ * photographs leave them out: their sizes are in src/data/images.json. The office's photograph
+ * picker always fills them in; the copy checks refuse an uploaded photograph without them.
+ */
+const pixels = z.number().int().min(1).max(20_000).optional()
+
 export const figureSchema = z.object({
   src: photoSrcSchema,
+  width: pixels,
+  height: pixels,
   alt: altSchema,
   /** Set in italic before the caption. */
   title: optionalProse('the photograph’s title', 80),
@@ -23,6 +33,8 @@ export const figureSchema = z.object({
 /** A photograph with its crop, for the home pages and bands. */
 export const framedPhotoSchema = z.object({
   src: photoSrcSchema,
+  width: pixels,
+  height: pixels,
   alt: altSchema,
   position: cropSchema,
 })
@@ -206,7 +218,7 @@ export const homeDocumentSchema = z
   })
   .superRefine((home, ctx) => {
     const words = home.headline.text.toLowerCase().split(/[^\p{L}\p{N}’']+/u)
-    if (!words.includes(home.headline.chalk.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['headline', 'chalk'], message: 'Choose one word of the headline for the chalk mark.' })
+    if (!words.includes(home.headline.chalk.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['headline', 'chalk'], message: 'The chalk mark goes under a word of the headline: write that word exactly as the headline has it.' })
   })
 export type HomeDocument = z.output<typeof homeDocumentSchema>
 

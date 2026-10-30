@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { readTimeLabel } from '@/content/text'
 import type { Figure, JournalStory } from '@/content/types'
-import { coverSizes, staticImage } from '@/lib/images'
+import { coverSizes, editorialImage } from '@/lib/images'
 import type { Side } from '@/theme/store'
 import styles from './StoryCard.module.css'
 
@@ -74,7 +74,7 @@ export function StoryCard({
   className,
 }: StoryCardProps) {
   const figure: Figure = story.teaser ?? story.hero
-  const image = staticImage(figure.src)
+  const image = editorialImage(figure)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
     <article className={[styles.card, styles[variant], className].filter(Boolean).join(' ')}>

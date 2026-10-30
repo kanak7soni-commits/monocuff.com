@@ -14,6 +14,7 @@
  */
 
 import { linksIn } from '@/content/text'
+import { isBuiltInImage } from '@/lib/images'
 import { altProblem, HREF_PROBLEM, linkKind } from './fields'
 import { factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
 import { isKnownSitePath, type SitePathIndex } from './links'
@@ -29,9 +30,12 @@ export interface CopyField {
    * - `href`: an address on its own (a button, a menu item);
    * - `alt`: a photograph's description;
    * - `meta`: a description for search engines (160 characters with its facts filled in);
-   * - `product`: a product's address.
+   * - `product`: a product's address;
+   * - `photo`: a photograph's address, with its size in `photo` (an uploaded one needs it).
    */
-  kind: 'text' | 'href' | 'alt' | 'meta' | 'product'
+  kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo'
+  /** A photograph's width and height in pixels (kind `photo`). */
+  photo?: { width?: number; height?: number }
   /** The house serif (titles, headings, quotes, journal text) has no ₹. */
   face?: CopyFace
   links?: boolean
@@ -66,6 +70,15 @@ function hrefProblem(href: string, ctx: CopyContext): string | null {
   if (kind === 'site' && ctx.sitePaths && !isKnownSitePath(value, ctx.sitePaths)) {
     return `There is no page at ${value.split(/[?#]/)[0]}. Check the address, or choose a page from the list.`
   }
+  return null
+}
+
+/** A photograph the shop cannot show: a built-in one that does not exist, or an uploaded one without its size. */
+function photoProblem(src: string, size: CopyField['photo']): string | null {
+  if (!src) return 'Choose a photograph.'
+  if (isBuiltInImage(src)) return null
+  if (src.startsWith('/images/')) return 'That photograph is not in the library. Pick a photograph from the library.'
+  if (!size?.width || !size?.height) return 'Choose the photograph again from the library, so the shop knows its size.'
   return null
 }
 
@@ -163,8 +176,13 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
         if (message) problem(field.path, message)
         break
       }
+      case 'photo': {
+        const message = photoProblem(text.trim(), field.photo)
+        if (message) problem(field.path, message)
+        break
+      }
       case 'product': {
-        if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'That product is not in the catalogue. Choose one from the list.')
+        if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'That product is not in the shop. Pick a product from the list.')
         break
       }
       case 'meta':

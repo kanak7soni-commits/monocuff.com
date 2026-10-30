@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import type { CSSProperties } from 'react'
 import { getStory, journalStories, readTimeLabel } from '@/content'
 import type { JournalStory } from '@/content/types'
-import { staticImage } from '@/lib/images'
+import { editorialImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR, sum } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
@@ -35,7 +35,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const story = getStory((await params).slug)
   if (!story) return {}
-  const hero = staticImage(story.hero.src)
+  const hero = editorialImage(story.hero)
   return pageMetadata({
     title: story.title,
     description: story.description,

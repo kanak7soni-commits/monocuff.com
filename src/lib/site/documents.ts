@@ -30,6 +30,11 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   shopHref: string
   /** Keeps a draft until published (otherwise saving publishes). */
   drafts: boolean
+  /**
+   * Its words may hold facts ({{returnDays}}). Off for the settings that facts are worked out from
+   * (store details, contact, policies, delivery), so a fact never refers to itself.
+   */
+  facts: boolean
   edit: EditPermission
   schema: Schema
   /** Its words, for the copy checks (a method, so each document's own value type fits the table). */
@@ -38,7 +43,8 @@ export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> 
   officeHref: string
 }
 
-const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDefinition<(typeof SETTINGS_SCHEMAS)[G]>, 'schema' | 'drafts'>) => ({
+const settings = <G extends SettingsGroup>(group: G, definition: Omit<DocumentDefinition<(typeof SETTINGS_SCHEMAS)[G]>, 'schema' | 'drafts' | 'facts'> & { facts?: boolean }) => ({
+  facts: false,
   ...definition,
   schema: SETTINGS_SCHEMAS[group],
   drafts: false,
@@ -80,6 +86,7 @@ export const DOCUMENTS = {
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/announcement',
+      facts: true,
     }),
     copy: announcementFields,
   },
@@ -90,6 +97,7 @@ export const DOCUMENTS = {
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/menus',
+      facts: true,
     }),
     copy: menusFields,
   },
@@ -112,6 +120,7 @@ export const DOCUMENTS = {
     changes: 'The photograph, headline, paragraph, look and gifts at the top of the Women home page.',
     shopHref: '/women',
     drafts: true,
+    facts: true,
     edit: 'content.edit',
     schema: homeDocumentSchema,
     copy: homeFields,
@@ -122,6 +131,7 @@ export const DOCUMENTS = {
     changes: 'The photograph, headline, paragraph, look and gifts at the top of the Men home page.',
     shopHref: '/men',
     drafts: true,
+    facts: true,
     edit: 'content.edit',
     schema: homeDocumentSchema,
     copy: homeFields,
@@ -132,6 +142,7 @@ export const DOCUMENTS = {
     changes: 'The gifting band and the atelier band on both home pages.',
     shopHref: '/women',
     drafts: true,
+    facts: true,
     edit: 'content.edit',
     schema: homeBandsSchema,
     copy: homeBandsFields,
@@ -142,6 +153,7 @@ export const DOCUMENTS = {
     changes: 'The introductions beside collection headings, the shop-the-look rows and the fittings tile.',
     shopHref: '/women/coats-jackets',
     drafts: true,
+    facts: true,
     edit: 'content.edit',
     schema: collectionsDocumentSchema,
     copy: collectionsFields,
@@ -152,6 +164,7 @@ export const DOCUMENTS = {
     changes: 'The title and introduction of the journal page.',
     shopHref: '/journal',
     drafts: true,
+    facts: true,
     edit: 'content.edit',
     schema: journalIndexSchema,
     copy: journalIndexFields,
@@ -162,6 +175,7 @@ export const DOCUMENTS = {
     changes: 'The size guide page and the size guide on product pages.',
     shopHref: '/help/size-guide',
     drafts: false,
+    facts: false,
     edit: 'content.edit',
     schema: sizeChartsSchema,
     officeHref: '/admin/size-guide',

@@ -435,6 +435,6 @@ await seedCustomers(index)
 const staffCount = await seedStaff()
 const [{ count }] = (await db.execute(sql`select count(*)::int as count from variants`)) as unknown as [{ count: number }]
 console.log(
-  `Seeded ${PRODUCTS.length} products, ${count} variants and 2 customers${staffCount ? `, and ${staffCount} staff (password ${SAMPLE_STAFF_PASSWORD})` : ''}.`,
+  `Seeded ${PRODUCTS.length} products, ${count} variants and 2 customers${staffCount ? `, and ${staffCount} staff (password ${SAMPLE_STAFF_PASSWORD})` : ''}; the site’s starting content: ${content.documents} settings and documents, ${content.pages} pages and ${content.stories} journal stories.`,
 )
 await client.end()

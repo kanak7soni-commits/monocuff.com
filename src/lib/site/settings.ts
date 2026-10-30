@@ -32,7 +32,7 @@ export type StoreSettings = z.output<typeof storeSettingsSchema>
 const phoneSchema = z
   .string({ error: 'Enter the telephone number.' })
   .trim()
-  .regex(/^\+91[\d ]{10,14}$/, 'Enter the number with +91, as customers dial it, for example +91 22 6900 0418.')
+  .regex(/^\+91[\d ]{10,14}$/, 'Enter the number with +91, as customers dial it, for example +91 22 4000 1234.')
   .refine((value) => value.replace(/\D/g, '').length === 12, 'Enter the number with +91 and ten digits.')
 
 const emailSchema = z.string({ error: 'Enter the email address.' }).trim().toLowerCase().pipe(z.email('Enter an email address such as care@example.in.'))
@@ -78,12 +78,12 @@ export const contactSettingsSchema = z.object({
 })
 export type ContactSettings = z.output<typeof contactSettingsSchema>
 
-/** "+91 22 6900 0418" → "tel:+912269000418" */
+/** "+91 22 4000 1234" → "tel:+912240001234" */
 export function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, '')}`
 }
 
-/** "+91 22 6900 0418" → "https://wa.me/912269000418" */
+/** "+91 22 4000 1234" → "https://wa.me/912240001234" */
 export function whatsappHref(phone: string): string {
   return `https://wa.me/${phone.replace(/\D/g, '')}`
 }
@@ -211,15 +211,19 @@ export type AnnouncementSettings = z.output<typeof announcementSettingsSchema>
 
 /* ───────────────────────── Menus and footer ───────────────────────── */
 
-export const navItemSchema = z.object({
-  label: line('the menu item', 32),
-  href: hrefSchema,
-  /** The Sale item, in the sale colour. */
-  emphasis: z.literal('sale').optional(),
-})
+/** A link in a menu: the nav row's items are short (32 characters); the services, the phone menu and the footer's links may be longer. */
+const navItem = (labelMax: number) =>
+  z.object({
+    label: line('the link’s words', labelMax),
+    href: hrefSchema,
+    /** The Sale item, in the sale colour. */
+    emphasis: z.literal('sale').optional(),
+  })
+export const navItemSchema = navItem(32)
 export type SiteNavItem = z.output<typeof navItemSchema>
 
-const navList = (what: string, max: number) => z.array(navItemSchema).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
+const navList = (what: string, max: number, labelMax = 32) =>
+  z.array(navItem(labelMax)).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
 
 export const menusSettingsSchema = z.object({
   nav: z.object({
@@ -227,9 +231,9 @@ export const menusSettingsSchema = z.object({
     men: navList('the Men menu', 12),
   }),
   /** The services column of the desktop menu's panels. */
-  services: navList('the services column', 6),
+  services: navList('the services column', 6, 60),
   /** The phone menu's links under the categories. */
-  menuLinks: navList('the phone menu', 10),
+  menuLinks: navList('the phone menu', 10, 48),
   /** Offered in the search dialog and when a search finds nothing. */
   popularSearches: z
     .array(z.object({ label: line('the search’s name', 32), query: line('the words searched for', 40) }))
@@ -240,7 +244,7 @@ export const menusSettingsSchema = z.object({
       text: line('the line about the newsletter', 120),
     }),
     columns: z
-      .array(z.object({ title: line('the column’s heading', 32), links: navList('a footer column', 10) }))
+      .array(z.object({ title: line('the column’s heading', 32), links: navList('a footer column', 10, 48) }))
       .min(1, 'Keep at least one footer column.')
       .max(4, 'Keep the footer to 4 columns.'),
     /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking, EMI. */
@@ -342,3 +346,17 @@ export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
 }
 
 export { hexSchema, linkSchema }
+
+/**
+ * The announcement from its office form's fields (`on`, `text`, `shortText`, `link.label`,
+ * `link.href`), ready for its schema. A checkbox sends "on" when ticked and nothing otherwise.
+ */
+export function announcementFromForm(form: Record<string, unknown>): unknown {
+  const text = (name: string) => (typeof form[name] === 'string' ? (form[name] as string) : undefined)
+  return {
+    on: form.on === 'on' || form.on === 'true',
+    text: text('text'),
+    shortText: text('shortText'),
+    link: { label: text('link.label'), href: text('link.href') },
+  }
+}

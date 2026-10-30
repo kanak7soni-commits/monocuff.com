@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
-import { catalogueChangedAt } from '@/lib/catalogue-changes'
+import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
 import { signInHref } from '@/lib/sign-in'
 import { store } from '@/theme/store'
 
@@ -54,20 +54,24 @@ const KNOWN_FIRST_SEGMENTS = new Set([
  * Collections (/women/coats-jackets, /men/new-in) are prerendered for every category. With partial
  * prefetching, the first request for any other second segment (/women/kids) would be served the
  * route's shared shell with a 200 before the page could call notFound(), so unknown collections
- * are answered here too. The list comes from the catalogue and is kept for a minute, so a new
- * category opens within a minute without a rebuild.
+ * are answered here too. The list comes from the catalogue and is kept for a minute; a category
+ * changed in the office on this server makes it be read again at once (src/lib/catalogue-changes.ts),
+ * and an address missing from it is looked up again at most once a second, so a new category opens
+ * at once without a rebuild.
  */
 const COLLECTIONS_TTL_MS = 60_000
 let collections: { at: number; slugs: Record<'women' | 'men', Set<string>> } | null = null
 let loading: Promise<Record<'women' | 'men', Set<string>> | null> | null = null
 
-async function collectionSlugs(): Promise<Record<'women' | 'men', Set<string>> | null> {
-  if (collections && Date.now() - collections.at < COLLECTIONS_TTL_MS) return collections.slugs
+async function collectionSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Record<'women' | 'men', Set<string>> | null> {
+  if (collections && Date.now() - collections.at < maxAge && collections.at > pathsChangedAt('collections')) return collections.slugs
+  // The time the read starts: a change committed while it runs makes the next request read again.
+  const startedAt = Date.now()
   loading ??= import('@/server/listing-paths')
     .then(({ readCollectionSlugs }) => readCollectionSlugs())
     .then((found) => {
       const slugs = { women: new Set(found.women), men: new Set(found.men) }
-      collections = { at: Date.now(), slugs }
+      collections = { at: startedAt, slugs }
       return slugs
     })
     // If the catalogue cannot be read, let the page answer for itself.
@@ -87,7 +91,7 @@ async function collectionSlugs(): Promise<Record<'women' | 'men', Set<string>> |
  * published on another server is not in the list yet, so an address missing from it is looked up
  * again (at most once a second, so a run of unknown addresses cannot keep the database busy).
  */
-const PRODUCT_RECHECK_MS = 1_000
+const RECHECK_MS = 1_000
 let products: { at: number; slugs: Set<string> } | null = null
 let loadingProducts: Promise<Set<string> | null> | null = null
 
@@ -112,20 +116,23 @@ async function productSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Set<string> | 
 /*
  * The journal, the fabrics and the help, legal and house pages are prerendered too, and any other
  * address in those sections (/help/nothing-here, /services/kids) would likewise be served a shell
- * with a 200 first, so the whole path is checked here against the pages that exist (src/content
- * and the catalogue's fabrics), kept for a minute in the same way.
+ * with a 200 first, so the whole path is checked here against the pages that exist (the written
+ * pages and stories on the shop, src/server/site, and the catalogue's fabrics), kept for a minute
+ * in the same way: read again at once after a change in the office on this server, and looked up
+ * again (at most once a second) for an address missing from it.
  */
 const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'services', 'gift-cards', 'credits'])
 let editorial: { at: number; paths: Set<string> } | null = null
 let loadingEditorial: Promise<Set<string> | null> | null = null
 
-async function editorialPaths(): Promise<Set<string> | null> {
-  if (editorial && Date.now() - editorial.at < COLLECTIONS_TTL_MS) return editorial.paths
+async function editorialPaths(maxAge = COLLECTIONS_TTL_MS): Promise<Set<string> | null> {
+  if (editorial && Date.now() - editorial.at < maxAge && editorial.at > pathsChangedAt('editorial')) return editorial.paths
+  const startedAt = Date.now()
   loadingEditorial ??= import('@/server/editorial-paths')
     .then(({ readEditorialPaths }) => readEditorialPaths())
     .then((found) => {
       const paths = new Set(found)
-      editorial = { at: Date.now(), paths }
+      editorial = { at: startedAt, paths }
       return paths
     })
     .catch(() => editorial?.paths ?? null)
@@ -148,8 +155,10 @@ export async function proxy(request: NextRequest) {
   if (first === 'admin') return adminResponse(request)
 
   if ((first === 'women' || first === 'men') && segments.length === 2) {
-    const known = await collectionSlugs()
-    if (known && !known[first].has(decodeSegment(segments[1]!))) {
+    const slug = decodeSegment(segments[1]!)
+    let known = await collectionSlugs()
+    if (known && !known[first].has(slug)) known = await collectionSlugs(RECHECK_MS)
+    if (known && !known[first].has(slug)) {
       return NextResponse.rewrite(new URL('/_not-found', request.url))
     }
   }
@@ -157,15 +166,17 @@ export async function proxy(request: NextRequest) {
   if (first === 'products' && segments.length === 2) {
     const slug = decodeSegment(segments[1]!)
     let known = await productSlugs()
-    if (known && !known.has(slug)) known = await productSlugs(PRODUCT_RECHECK_MS)
+    if (known && !known.has(slug)) known = await productSlugs(RECHECK_MS)
     if (known && !known.has(slug)) {
       return NextResponse.rewrite(new URL('/_not-found', request.url))
     }
   }
 
   if (EDITORIAL_SECTIONS.has(first)) {
-    const known = await editorialPaths()
-    if (known && !known.has(`/${segments.map(decodeSegment).join('/')}`)) {
+    const path = `/${segments.map(decodeSegment).join('/')}`
+    let known = await editorialPaths()
+    if (known && !known.has(path)) known = await editorialPaths(RECHECK_MS)
+    if (known && !known.has(path)) {
       return NextResponse.rewrite(new URL('/_not-found', request.url))
     }
   }
@@ -254,6 +265,7 @@ function decodeSegment(segment: string): string {
 export const config = {
   // Next's own files never reach the proxy. Nor do photograph uploads from the office (up to
   // 15 MB): the proxy would hold each body in memory, and cut it off at 10 MB. Their route
-  // handler checks the staff session itself (src/app/(admin)/admin/(office)/products/[slug]/photographs).
-  matcher: ['/((?!_next/|admin/products/[^/]+/photographs).*)'],
+  // handlers check the staff session themselves (src/app/(admin)/admin/(office)/products/[slug]/photographs
+  // and site/photographs/upload).
+  matcher: ['/((?!_next/|admin/products/[^/]+/photographs|admin/site/photographs/upload).*)'],
 }

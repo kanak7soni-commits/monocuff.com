@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EXAMPLE_ORDER_NUMBER, isOrderNumber, orderNumberFor, returnNumberFor } from '@/lib/ids'
+import { CONTRAST_PAIRS, contrastFailures, contrastMessage, roleColours } from '@/lib/site/contrast'
 import { invoiceNumber } from '@/lib/invoice'
 import { store } from '@/theme/store'
 
@@ -71,18 +72,12 @@ describe('colours', () => {
   })
 
   it('keep every text role readable on the page ground and on surfaces (WCAG 2.2 AA, 4.5 : 1)', () => {
-    const luminance = (hex: string) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    // The same check the office runs on a palette chosen in Settings, Appearance (src/lib/site/contrast.ts).
+    expect(contrastFailures(roleColours(tokens)).map(contrastMessage)).toEqual([])
+    const pairs = CONTRAST_PAIRS.map((p) => `${p.text} on ${p.ground}`)
+    for (const text of ['--ink', '--ink-muted', '--thread-text', '--negative', '--sale', '--positive', '--chalk']) {
+      for (const ground of ['--ground', '--surface']) expect(pairs).toContain(`${text} on ${ground}`)
     }
-    const contrast = (a: string, b: string) => {
-      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-      return (hi! + 0.05) / (lo! + 0.05)
-    }
-    const weak = ['--ink', '--ink-muted', '--thread-text', '--negative', '--sale', '--positive', '--chalk']
-      .flatMap((text) => ['--ground', '--surface'].map((ground) => ({ pair: `${text} on ${ground}`, ratio: contrast(token(text), token(ground)) })))
-      .filter(({ ratio }) => ratio < 4.5)
-    expect(weak).toEqual([])
   })
 })
 
