@@ -69,6 +69,17 @@ async function CustomerOffice({ params }: { params: Params }) {
         }.`}
       />
 
+      {/* Phones and tablets: how to reach them, before the list of orders (the side column comes last there). */}
+      <p className={detail.quick}>
+        {customer.mobile ? (
+          <a href={`tel:${customer.mobile}`}>
+            Call <span className="num">{formatMobile(customer.mobile)}</span>
+          </a>
+        ) : null}
+        {customer.email ? <a href={`mailto:${customer.email}`}>Email {customer.email}</a> : null}
+        <a href="#customer-details">Consents and saved addresses</a>
+      </p>
+
       <div className={detail.grid}>
         <div className={detail.main}>
           <AdminSection title="Orders" description={ordersLine(customer)}>
@@ -89,7 +100,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           </AdminSection>
         </div>
 
-        <aside className={detail.side} aria-label="Contact, consents and addresses">
+        <aside id="customer-details" className={detail.side} aria-label="Contact, consents and addresses" tabIndex={-1}>
           <AdminSection title="Contact">
             <KeyValue
               layout="stacked"

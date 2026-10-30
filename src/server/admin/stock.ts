@@ -1,18 +1,21 @@
 import 'server-only'
 
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, ilike, lte, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
 import { refused, type AdminResult } from '@/lib/admin-result'
 import { ADJUST_REASONS, ledgerReason, stockDelta, variantTitle, type StockAdjustInput } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
-import { db, type Tx } from '../db/client'
+import { db } from '../db/client'
 import { notifyRequests, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
 import { inSentence } from '@/ui/ShopTheLook/words'
-import { sendBackInStock } from '../messages'
+import { notifyBackInStock } from '../back-in-stock'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
 import { can } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
+
+/** In src/server/back-in-stock.ts, so the shop's order engine sends it too; exported here for the office's other sections. */
+export { notifyBackInStock }
 
 /*
  * The office's stock (ADMIN.md, screen 6): every size with its stock and waiting Notify me
@@ -215,48 +218,6 @@ export async function getStockVariant(variantId: number): Promise<StockVariant |
   ])
   const waitingSince = row.waitingSince ? new Date(row.waitingSince) : null
   return { ...row, waitingSince, movements, moreMovements: Math.max(0, (total?.total ?? 0) - movements.length) }
-}
-
-/**
- * Sends the back-in-stock message to every Notify me request still waiting for these sizes, and
- * marks them notified, inside the caller's transaction. Only sizes in stock now, of products in
- * the shop (a draft's or archived product's requests wait until it is published). Returns how
- * many were sent. Call it after any change that can bring a size back: a stock adjustment, a
- * restocked return, publishing a product.
- */
-export async function notifyBackInStock(tx: Tx, variantIds: readonly number[]): Promise<number> {
-  if (!variantIds.length) return 0
-  const sizes = await tx
-    .select({
-      variantId: variants.id,
-      size: variants.size,
-      colourName: productColours.name,
-      productName: products.name,
-      slug: products.slug,
-      colours: colourCount,
-    })
-    .from(variants)
-    .innerJoin(products, eq(products.id, variants.productId))
-    .innerJoin(productColours, eq(productColours.id, variants.colourId))
-    .where(and(inArray(variants.id, [...variantIds]), gt(variants.stock, 0), eq(products.status, 'active')))
-  if (!sizes.length) return 0
-  const requests = await tx
-    .update(notifyRequests)
-    .set({ notifiedAt: sql`now()` })
-    .where(and(inArray(notifyRequests.variantId, sizes.map((s) => s.variantId)), isNull(notifyRequests.notifiedAt)))
-    .returning({ variantId: notifyRequests.variantId, contact: notifyRequests.contact })
-  for (const request of requests) {
-    const size = sizes.find((s) => s.variantId === request.variantId)!
-    await sendBackInStock(tx, {
-      contact: request.contact,
-      productName: size.productName,
-      size: size.size,
-      // The colour is named when the piece comes in more than one, as the request's confirmation does.
-      colourName: size.colours > 1 ? size.colourName : null,
-      slug: size.slug,
-    })
-  }
-  return requests.length
 }
 
 /**

@@ -36,6 +36,16 @@ function signInRules(email: string, address: string | null): RateRule[] {
   ]
 }
 
+/**
+ * Lifts the lock on an email address after too many wrong passwords. For an owner giving the
+ * staff member a temporary password (reset or reactivate, src/server/admin/staff.ts): the person
+ * locked out for forgetting their password can sign in with the new one at once. The limit per
+ * network address stays.
+ */
+export async function clearStaffSignInLimit(email: string): Promise<void> {
+  await clearRate(signInRules(email.trim().toLowerCase(), null).slice(0, 1))
+}
+
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().min(1, 'Enter your email address.').max(254, STAFF_SIGN_IN_FAILED),
   password: z.string().min(1, 'Enter your password.').max(256, STAFF_SIGN_IN_FAILED),

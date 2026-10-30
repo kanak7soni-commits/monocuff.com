@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,6 +27,7 @@ import {
   getOfficeProduct,
   listOfficeProducts,
   moveSize,
+  productHistory,
   renameSize,
   setProductStatus,
   updateProductDetails,
@@ -34,9 +35,11 @@ import {
   updateSku,
 } from '@/server/admin/products'
 import { adjustStock, getStockVariant, listStock, notifyBackInStock, stockCounts } from '@/server/admin/stock'
+import { addToBag } from '@/server/cart'
 import { getProduct, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, notifyRequests, outbox, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
+import { categories, notifyRequests, orders, outbox, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
+import { expireStaleOrders, placeOrder } from '@/server/orders'
 import { readProductSlugs } from '@/server/product-paths'
 import { catalogueChangedAt } from '@/lib/catalogue-changes'
 
@@ -153,6 +156,20 @@ async function photograph(width: number, format: 'jpeg' | 'png' | 'webp' = 'jpeg
 }
 
 const ALT = 'A woman in the Atelier Cape, seen full length from the front against a pale wall'
+
+/** A shopper's checkout, paid by card (the order waits for payment until the card is charged). */
+function checkoutDetails() {
+  return {
+    mobile: '9876543210',
+    email: 'shopper@example.in',
+    whatsappUpdates: false,
+    newsletter: false,
+    address: { fullName: 'Asha Pillai', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', city: 'Bengaluru', stateCode: '29' },
+    billingSame: true,
+    deliveryMethod: 'standard',
+    payment: { method: 'card' },
+  }
+}
 
 /** "the-publish-test" → "The Publish Test". */
 function nameFor(slug: string) {
@@ -364,6 +381,15 @@ describe('adding a product', () => {
     expect(await updateProductDetails(manager, 'the-draft-wrap', { ...details, newSlug: 'the-wool-wrap' })).toMatchObject({ ok: true, slug: 'the-wool-wrap' })
     expect(await getOfficeProduct('the-draft-wrap')).toBeNull()
     expect(await getOfficeProduct('the-wool-wrap')).toMatchObject({ name: 'The Draft Wrap' })
+
+    // Its history reads whole under the new address, SKU changes (recorded against the size) included.
+    const wrap = (await getOfficeProduct('the-wool-wrap'))!
+    expect(await updateSku(manager, 'the-wool-wrap', wrap.variants[0]!.id, '0777-01-01-XS-B')).toMatchObject({ ok: true })
+    expect((await productHistory(wrap.id)).map((e) => [e.action, e.label])).toEqual([
+      ['variant.updated', 'Size changed'],
+      ['product.updated', 'Details changed'],
+      ['product.created', 'Product added'],
+    ])
   })
 })
 
@@ -476,6 +502,17 @@ describe('photographs', () => {
     expect(served.headers.get('cache-control')).toContain('immutable')
     const missing = await GET(new Request('http://localhost:3000/uploads/../package.json'), { params: Promise.resolve({ path: ['..', 'package.json'] }) })
     expect(missing.status).toBe(404)
+
+    // An address no product could have is answered as not found, not with an error.
+    for (const slug of ['%', '%E0%A4', '..']) {
+      const odd = await as('manager', () =>
+        POST(new NextRequest('http://localhost:3000/admin/products/x/photographs', { method: 'POST', body: form({ file, alt: ALT, role: 'gallery', colourId: '' }), headers: { origin: 'http://localhost:3000', host: 'localhost:3000' } }), {
+          params: Promise.resolve({ slug }),
+        }),
+      )
+      expect(odd.status).toBe(404)
+      expect(await odd.json()).toEqual({ ok: false, message: 'We could not find that product. Please go back to Products.' })
+    }
   })
 
   it('keeps the main photograph first, moves the old main to the gallery, and guards it while the product is in the shop', async () => {
@@ -675,6 +712,79 @@ describe('stock adjustments', () => {
     expect(await adjustStock(neha, { variantId: m.id, reason: 'count', quantity: 0, expected: m.stock - 1, note: null })).toMatchObject({ ok: true, stock: 0, notified: 0 })
     const [waiting] = await db.select().from(notifyRequests).where(eq(notifyRequests.contact, 'tara.sethi@example.in'))
     expect(waiting!.notifiedAt).toBeNull()
+  })
+
+  it('sends one message to a customer who asked twice for the same size', async () => {
+    const owner = await actor('owner')
+    const xs = await variantOf('the-check-overcoat', 'Brown check', 'XS')
+    const before = xs.stock
+    // Two taps at once can leave two requests: the shop checks for one before it saves another.
+    await db.insert(notifyRequests).values([
+      { variantId: xs.id, contact: 'ira.bose@example.in' },
+      { variantId: xs.id, contact: 'ira.bose@example.in' },
+    ])
+    expect(await adjustStock(owner, { variantId: xs.id, reason: 'received', quantity: 1, expected: null, note: null })).toMatchObject({ ok: true, notified: 1 })
+    expect(await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'ira.bose@example.in')))).toHaveLength(1)
+    expect(await db.select().from(notifyRequests).where(and(eq(notifyRequests.contact, 'ira.bose@example.in'), isNull(notifyRequests.notifiedAt)))).toHaveLength(0)
+    await adjustStock(owner, { variantId: xs.id, reason: 'count', quantity: before, expected: before + 1, note: null })
+  })
+
+  it('tells the customers waiting when an unpaid order’s pieces go back as its time to pay runs out', async () => {
+    // The last piece of a size, in a product the other tests leave alone.
+    const [size] = await db
+      .select({ id: variants.id, stock: variants.stock, slug: products.slug, size: variants.size })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(and(eq(products.status, 'active'), eq(variants.stock, 1), notInArray(products.slug, ['the-check-overcoat', 'the-roll-neck', 'the-ink-coat'])))
+      .orderBy(asc(variants.id))
+      .limit(1)
+    expect(size).toBeDefined()
+    const shopper = newBrowser()
+    const placed = await asBrowser(shopper, async () => {
+      const added = await addToBag(size!.id, 1)
+      if (!added.ok) throw new Error(added.message)
+      return placeOrder(checkoutDetails())
+    })
+    if (!placed.ok) throw new Error(placed.message)
+    expect((await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, size!.id)))[0]!.stock).toBe(0)
+    // Sold out while the order waits for payment: a customer asks to be told.
+    await db.insert(notifyRequests).values({ variantId: size!.id, contact: 'dev.anand@example.in' })
+
+    await db.update(orders).set({ paymentDueBy: sql`now() - interval '1 minute'` }).where(eq(orders.number, placed.orderNumber))
+    expect(await expireStaleOrders()).toBeGreaterThanOrEqual(1)
+    expect((await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, size!.id)))[0]!.stock).toBe(1)
+    const sent = await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'dev.anand@example.in')))
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.body).toContain(`/products/${size!.slug}`)
+    const [request] = await db.select().from(notifyRequests).where(eq(notifyRequests.contact, 'dev.anand@example.in'))
+    expect(request!.notifiedAt).not.toBeNull()
+    // Once only.
+    await expireStaleOrders()
+    expect(await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'dev.anand@example.in')))).toHaveLength(1)
+  })
+
+  it('does not sell a piece taken out of the shop after it went in a bag', async () => {
+    const owner = await actor('owner')
+    const [size] = await db
+      .select({ id: variants.id, stock: variants.stock, name: products.name })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(and(eq(products.slug, 'the-driving-gloves'), sql`${variants.stock} >= 1`))
+      .orderBy(asc(variants.id))
+      .limit(1)
+    const shopper = newBrowser()
+    await asBrowser(shopper, async () => {
+      const added = await addToBag(size!.id, 1)
+      if (!added.ok) throw new Error(added.message)
+    })
+    expect(await setProductStatus(owner, 'the-driving-gloves', 'archived')).toMatchObject({ ok: true })
+    try {
+      const placed = await asBrowser(shopper, () => placeOrder(checkoutDetails()))
+      expect(placed).toEqual({ ok: false, message: `${size!.name} is no longer available. Please remove it from your bag.` })
+      expect((await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, size!.id)))[0]!.stock).toBe(size!.stock)
+    } finally {
+      expect(await setProductStatus(owner, 'the-driving-gloves', 'active')).toMatchObject({ ok: true })
+    }
   })
 
   it('lists sizes by state, product and search, and pages them', async () => {

@@ -165,7 +165,7 @@ describe('the office’s words', () => {
     expect(auditDetail('refund.issued', { amount: 12_800_00, method: 'bank', payee: { account: '•••• 9012', ifsc: 'HDFC0000123' }, reason: 'goodwill' })).toBe(
       '₹12,800 to bank account •••• 9012, HDFC0000123. A gesture of goodwill.',
     )
-    expect(auditDetail('return.received', { lines: [{ name: 'The Moss Crew', restocked: false, note: 'Pulled thread' }] })).toBe('The Moss Crew: not restocked, Pulled thread.')
+    expect(auditDetail('return.received', { lines: [{ name: 'The Moss Crew', restocked: false, note: 'Pulled thread' }] })).toBe('The Moss Crew: not restocked. Pulled thread.')
     expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M handed over.')
     expect(auditDetail('order.packed', {})).toBeNull()
     expect(inSentence('Today, 10:12 am')).toBe('today, 10:12 am')

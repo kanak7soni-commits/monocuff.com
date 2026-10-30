@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { IMAGE_MAX_BYTES, imageDetailsSchema } from '@/lib/admin-products'
+import { IMAGE_MAX_BYTES, SLUG_PATTERN, imageDetailsSchema } from '@/lib/admin-products'
 import { invalid, type AdminResult } from '@/lib/admin-result'
 import { addImage } from '@/server/admin/images'
 import { authorizeStaff } from '@/server/admin/session'
@@ -37,6 +37,17 @@ function fromThisSite(request: NextRequest): boolean {
   }
 }
 
+/** The product's address from the path, or null for one no product could have ("%", "../x"). */
+function productSlug(raw: string): string | null {
+  let slug = raw
+  try {
+    slug = decodeURIComponent(raw)
+  } catch {
+    return null
+  }
+  return SLUG_PATTERN.test(slug) && slug.length <= 80 ? slug : null
+}
+
 /** The request body, or null once it passes `limit` bytes (read no further). */
 async function readBody(request: NextRequest, limit: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(request.headers.get('content-length'))
@@ -68,7 +79,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!fromThisSite(request)) return answer({ ok: false, message: 'Please upload photographs from the office.' }, 403)
   const access = await authorizeStaff('products.edit')
   if (!access.ok) return answer(access, 403)
-  const { slug } = await params
+  const slug = productSlug((await params).slug)
+  if (!slug) return answer({ ok: false, message: 'We could not find that product. Please go back to Products.' }, 404)
 
   const body = await readBody(request, BODY_LIMIT)
   if (!body) return answer({ ok: false, message: TOO_LARGE, fieldErrors: { file: TOO_LARGE } }, 413)
@@ -92,7 +104,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   })
   if (!details.success) return answer(invalid(details.error))
 
-  const result = await addImage(access.staff, decodeURIComponent(slug), new Uint8Array(await file.arrayBuffer()), details.data)
+  const result = await addImage(access.staff, slug, new Uint8Array(await file.arrayBuffer()), details.data)
   if (result.ok) expireCatalogue()
   return answer(result)
 }

@@ -274,7 +274,12 @@ test.describe('returns in the office', () => {
     await expect(neha.getByRole('heading', { level: 1, name: `Return ${number}` })).toBeVisible()
     await check(neha)
 
+    // Picking up messages the customer, so it is confirmed first.
     await main(neha).getByRole('button', { name: 'Mark picked up' }).click()
+    const pickUp = neha.getByRole('dialog', { name: `Mark return ${number} picked up?` })
+    await expect(pickUp).toContainText('The customer is told by email and SMS.')
+    await pickUp.getByRole('button', { name: `Mark return ${number} picked up` }).click()
+    await expect(pickUp).toBeHidden()
     await expect(chips(neha)).toContainText('Picked up')
     await main(neha).getByRole('button', { name: 'Mark received' }).click()
     const receive = neha.getByRole('dialog', { name: 'Receive the return' })

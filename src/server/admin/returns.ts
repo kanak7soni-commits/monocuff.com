@@ -24,7 +24,7 @@ import { store } from '@/theme/store'
 import { statusChip } from '@/ui/admin/StatusChip'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
-import { orderLines, orders, payments, returnLines, returns, shipments, variants } from '../db/schema'
+import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from '../db/schema'
 import { sendReturnCancelled, sendReturnPickedUp, sendReturnReceived } from '../messages'
 import { deliveredOn } from '../returns'
 import { moveStock, restockReturned } from '../stock-movements'
@@ -567,6 +567,13 @@ export async function refundReturn(actor: Actor, raw: unknown, now = new Date())
             ? `Return ${ret.number} has not been received and checked yet. Mark it received first.`
             : `${returnIs(ret)}, so it cannot be refunded.`
         }
+        // A refund the payment provider did not answer is paid as it is, never recorded again.
+        const [waiting] = await tx
+          .select({ amount: refunds.amount })
+          .from(refunds)
+          .where(and(eq(refunds.returnId, ret.id), eq(refunds.status, 'pending')))
+          .limit(1)
+        if (waiting) return `${formatINR(waiting.amount)} for return ${ret.number} is already recorded as a refund to pay. Pay it back from this page instead.`
         if (input.amount > ret.refundAmount) {
           return { field: 'amount', message: `At most ${formatINR(ret.refundAmount)} can be refunded for this return: the value of the items sent back for a refund.` }
         }

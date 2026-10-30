@@ -61,10 +61,13 @@ function ownPayment(detail: OrderDetail): Payment | null {
   return detail.payments.find((p) => paymentTook(p) && !paymentRefundDue(p)) ?? null
 }
 
-/** "₹68,500 was paid; ₹12,800 has been refunded." */
+/** "₹68,500 was paid; ₹12,800 has been refunded." (and what is recorded but not yet paid back) */
 function paidNote(detail: OrderDetail): string {
-  const { paid, refunded } = detail.money
-  return refunded > 0 ? `${formatINR(paid)} was paid; ${formatINR(refunded)} has been refunded.` : `${formatINR(paid)} was paid.`
+  const { paid, processed, pending } = detail.money
+  const parts = [`${formatINR(paid)} was paid`]
+  if (processed > 0) parts.push(`${formatINR(processed)} has been refunded`)
+  if (pending > 0) parts.push(`${formatINR(pending)} is waiting to be paid back`)
+  return `${parts.join('; ')}.`
 }
 
 /* ───────────────────────── Actions ───────────────────────── */
@@ -312,6 +315,7 @@ export function DeliverySection({ detail, now }: { detail: OrderDetail; now: Dat
     createdAt: order.createdAt,
     estimatedDelivery: order.estimatedDelivery,
     shipmentEvents: shipment?.events,
+    packedAt: order.updatedAt,
   })
   return (
     <AdminSection title="Delivery" description={order.status === 'cancelled' ? 'Cancelled before it left the atelier.' : headline}>
@@ -400,7 +404,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
         columns={2}
         items={[
           { label: 'Paid', value: <Amount value={money.paid} />, hint: order.paymentMethod === 'cod' && order.status !== 'delivered' ? 'Cash is collected on delivery.' : undefined },
-          { label: 'Refunded', value: <Amount value={money.refunded} />, hint: money.pending ? `${formatINR(money.pending)} of it still to pay back` : undefined },
+          { label: 'Refunded', value: <Amount value={money.processed} />, hint: money.pending ? `And ${formatINR(money.pending)} recorded, still to pay back` : undefined },
           { label: 'Can still be refunded', value: <Amount value={money.refundable} /> },
           { label: 'Total of the order', value: <Amount value={order.total} /> },
         ]}
@@ -410,7 +414,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
         <div className={styles.owed}>
           {pending.map((refund, index) => (
             <Notice key={refund.id} tone="error" title="Refund to pay.">
-              <Amount value={refund.amount} /> recorded {formatStamp(refund.createdAt, now)} by {refund.staffName} ({refund.reasonLabel.toLowerCase()}) has not been paid back yet.{' '}
+              <Amount value={refund.amount} /> recorded {inSentence(formatStamp(refund.createdAt, now))} by {refund.staffName} ({refund.reasonLabel.toLowerCase()}) has not been paid back yet.{' '}
               {manager ? null : 'A manager or owner pays it.'}
               {manager ? (
                 <span className={styles.noticeAction}>
@@ -426,7 +430,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
                         name: 'reference',
                         label: 'Refund reference',
                         optional: true,
-                        hint: 'Only if you made the refund in the payment provider’s dashboard yourself.',
+                        hint: 'Only if you have already made this refund in the payment provider’s dashboard. It is then recorded as paid, and the provider is not asked again.',
                         autoComplete: 'off',
                         maxLength: 64,
                       },

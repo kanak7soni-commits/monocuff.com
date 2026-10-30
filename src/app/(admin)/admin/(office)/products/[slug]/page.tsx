@@ -7,9 +7,9 @@ import { countLabel } from '@/lib/admin-format'
 import { SIDE_LABELS, SIZE_SYSTEMS, variantTitle } from '@/lib/admin-products'
 import { gstRatePercent } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
-import { listActions, type AuditEntry } from '@/server/admin/audit'
+import type { AuditEntry } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
-import { getOfficeProduct, productFormOptions, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
+import { getOfficeProduct, productFormOptions, productHistory, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -57,7 +57,7 @@ async function ProductOffice({ params }: { params: Params }) {
   const staff = await requireStaff('products.view', `/admin/products/${raw}`)
   const product = await getOfficeProduct(slug)
   if (!product) notFound()
-  const [history, options] = await Promise.all([listActions({ entity: 'product', entityId: product.slug }, { limit: 40 }), productFormOptions()])
+  const [history, options] = await Promise.all([productHistory(product.id), productFormOptions()])
   const may = {
     edit: can(staff.role, 'products.edit'),
     price: can(staff.role, 'products.price'),

@@ -6,6 +6,7 @@
 
 import { formatWeekdayDate, istParts } from './dates'
 import { arrivalDate } from './order-summary'
+import { store } from '@/theme/store'
 import { FINAL_STEPS, type TrackingEvent } from './tracking'
 
 export type OrderStatus = 'pending_payment' | 'confirmed' | 'packed' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled'
@@ -97,6 +98,11 @@ export interface TimelineInput {
   estimatedDelivery: string
   /** The carrier's scans, when the order has shipped. */
   shipmentEvents: readonly TrackingEvent[] | null | undefined
+  /**
+   * When a packed order was packed, while it waits for the courier (the order's `updated_at`:
+   * packing is the last change made to a packed order). Shown as done, not as a step to come.
+   */
+  packedAt?: Date | null
 }
 
 /**
@@ -112,6 +118,9 @@ export function timelineFor(order: TimelineInput): { events: TrackingEvent[]; up
   if (!has('Order placed')) events.unshift({ at: (order.placedAt ?? order.createdAt).toISOString(), label: 'Order placed' })
   if (order.status === 'delivered' && !has('Delivered')) {
     events.push({ at: arrivalDate(order.estimatedDelivery).toISOString(), label: 'Delivered' })
+  }
+  if (order.status === 'packed' && order.packedAt && !has('Packed')) {
+    events.push({ at: order.packedAt.toISOString(), label: 'Packed at the atelier', location: store.atelier.city })
   }
   const upcoming =
     order.status === 'confirmed'

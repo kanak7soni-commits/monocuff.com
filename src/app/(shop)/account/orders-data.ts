@@ -100,6 +100,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
       createdAt: order.createdAt,
       estimatedDelivery: order.estimatedDelivery,
       shipmentEvents: order.shipment?.events,
+      packedAt: order.updatedAt,
     }),
     carrier: order.shipment?.carrier ?? null,
     awb: order.shipment?.awb ?? null,

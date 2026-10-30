@@ -67,8 +67,7 @@ async function StaffOffice() {
               </span>
             ),
           },
-          { key: 'email', header: 'Email', cell: (s) => <span className={styles.email}>{s.email}</span> },
-          { key: 'role', header: 'Role', cell: (s) => ROLE_LABELS[s.role] },
+          // Straight after the name: on phones both share the row's first line.
           {
             key: 'status',
             header: 'Status',
@@ -80,6 +79,8 @@ async function StaffOffice() {
               </span>
             ),
           },
+          { key: 'role', header: 'Role', cell: (s) => ROLE_LABELS[s.role] },
+          { key: 'email', header: 'Email', cell: (s) => <span className={styles.email}>{s.email}</span> },
           {
             key: 'last',
             header: 'Last signed in',

@@ -144,9 +144,10 @@ function listConditions(filter: OrderFilter): SQL | undefined {
     where.push(or(...match)!)
   }
   if (filter.status) where.push(eq(orders.status, filter.status))
-  else {
+  else if (filter.payment !== 'refund_due') {
     // Checkouts never paid for, whose items were released when the time to pay ran out, are not
-    // orders: they are left out unless their status is asked for.
+    // orders: they are left out unless their status is asked for, or money is owed back on one (a
+    // payment taken after the time ran out), which the Refund due list must show, as its count does.
     where.push(sql`not (${orders.status} = 'cancelled' and ${orders.placedAt} is null)`)
   }
   if (filter.payment === 'refund_due') where.push(refundOwedCondition())
@@ -410,7 +411,8 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
     if (!order) return refused('We could not find that order.')
     if (order.status === 'packed') return refused(`Order ${order.number} is already packed.`)
     if (order.status !== 'confirmed') return refused(`${orderIs(order)}, so it cannot be packed.`)
-    await tx.update(orders).set({ status: 'packed' }).where(eq(orders.id, order.id))
+    // updated_at says when it was packed, for the customer's tracking (timelineFor's packedAt).
+    await tx.update(orders).set({ status: 'packed', updatedAt: new Date() }).where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.packed', 'order', order.number)
     return { ok: true, message: `Order ${order.number} marked packed.` }
   })

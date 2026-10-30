@@ -361,6 +361,30 @@ describe('customers', () => {
     await db.delete(newsletterSubscribers).where(eq(newsletterSubscribers.email, user.email!))
   })
 
+  it('sets refunds against what the customer spent: refunds of cancelled orders and of guest orders are not counted', async () => {
+    const [user] = await db.insert(users).values({ name: 'Leela Bose', email: `leela.${unique()}@example.in`, mobile: '+919811100077' }).returning()
+    const owner = await actor('owner')
+    const kept = await insertOrder({ placedAt: ist('2026-09-02T10:00:00'), total: 40_000_00, userId: user!.id, email: user!.email!, status: 'delivered' })
+    const cancelled = await insertOrder({ placedAt: ist('2026-09-03T10:00:00'), total: 25_000_00, userId: user!.id, email: user!.email!, status: 'cancelled', paymentStatus: 'refunded' })
+    const guest = await insertOrder({ placedAt: ist('2026-09-04T10:00:00'), total: 9_000_00, email: user!.email!, mobile: '+919811100077', paymentStatus: 'refunded' })
+    await db.insert(refunds).values([
+      { orderId: kept.id, amount: 12_000_00, method: 'original', reason: 'Returned', status: 'processed', staffId: owner.id, processedAt: new Date() },
+      { orderId: kept.id, amount: 1_000_00, method: 'original', reason: 'Not yet paid', status: 'pending', staffId: owner.id },
+      { orderId: cancelled.id, amount: 25_000_00, method: 'original', reason: 'Cancelled', status: 'processed', staffId: owner.id, processedAt: new Date() },
+      { orderId: guest.id, amount: 9_000_00, method: 'original', reason: 'Cancelled', status: 'processed', staffId: owner.id, processedAt: new Date() },
+    ])
+    try {
+      const customer = (await getCustomer(user!.id))!
+      expect(customer.orders.map((o) => o.number)).toEqual([cancelled.number, kept.number])
+      expect(customer.guestOrders.map((o) => o.number)).toEqual([guest.number])
+      expect(customer.totals).toEqual({ orders: 2, spent: 40_000_00, refunded: 12_000_00 })
+    } finally {
+      await db.delete(refunds).where(inArray(refunds.orderId, [kept.id, cancelled.id, guest.id]))
+      await db.delete(orders).where(inArray(orders.id, [kept.id, cancelled.id, guest.id]))
+      await db.delete(users).where(eq(users.id, user!.id))
+    }
+  })
+
   it('answers nothing for an unknown or malformed id', async () => {
     expect(await getCustomer('00000000-0000-4000-8000-000000000000')).toBeNull()
     expect(await getCustomer('not-an-id')).toBeNull()
@@ -562,6 +586,33 @@ describe('staff accounts', () => {
       .orderBy(desc(staffActions.id))
     expect(entry).toMatchObject({ staffId: owner.id, detail: { sessionsEnded: 1 } })
     expect(JSON.stringify(entry)).not.toContain(password)
+  })
+
+  it('lifts the sign-in lock with a reset or a reactivation, so the person locked out signs in with the temporary password at once', async () => {
+    const owner = await actor('owner')
+    const member = await makeStaff('manager')
+    // Five wrong passwords lock the address: even the right one is refused.
+    for (let i = 0; i < 5; i += 1) await asBrowser(newBrowser(), () => signInStaff(member.email, 'not the password at all'))
+    expect(await asBrowser(newBrowser(), () => signInStaff(member.email, PASSWORD))).toMatchObject({ ok: false, message: expect.stringMatching(/^Too many attempts/) })
+
+    const reset = await resetStaffPassword(owner, { id: member.id })
+    const temporary = (reset as { password: string }).password
+    expect(await asBrowser(newBrowser(), () => signInStaff(member.email, temporary))).toMatchObject({ ok: true, staff: { mustChangePassword: true } })
+
+    // The same for someone deactivated while locked out, then reactivated.
+    for (let i = 0; i < 5; i += 1) await asBrowser(newBrowser(), () => signInStaff(member.email, 'not the password at all'))
+    expect(await deactivateStaff(owner, { id: member.id })).toMatchObject({ ok: true })
+    const back = await reactivateStaff(owner, { id: member.id })
+    expect(await asBrowser(newBrowser(), () => signInStaff(member.email, (back as { password: string }).password))).toMatchObject({ ok: true })
+
+    // A refused change lifts nothing.
+    for (let i = 0; i < 5; i += 1) await asBrowser(newBrowser(), () => signInStaff(member.email, 'not the password at all'))
+    const manager = await actor('manager')
+    expect(await resetStaffPassword(manager, { id: member.id })).toMatchObject({ ok: false })
+    expect(await asBrowser(newBrowser(), () => signInStaff(member.email, (back as { password: string }).password))).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/^Too many attempts/),
+    })
   })
 
   it('refuses a malformed or unknown staff member', async () => {

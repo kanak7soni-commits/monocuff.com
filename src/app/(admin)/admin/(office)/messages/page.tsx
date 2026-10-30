@@ -36,6 +36,25 @@ export default function MessagesPage({ searchParams }: { searchParams: Promise<S
   )
 }
 
+/** A mobile number, or an email address that breaks after its @ rather than in the middle of a word. */
+function Recipient({ value }: { value: string }) {
+  const label = recipientLabel(value)
+  const at = label.indexOf('@')
+  return (
+    <span className={styles.recipient}>
+      {at > 0 ? (
+        <>
+          {label.slice(0, at + 1)}
+          <wbr />
+          {label.slice(at + 1)}
+        </>
+      ) : (
+        label
+      )}
+    </span>
+  )
+}
+
 async function MessagesList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   await requireStaff('messages.view', PATH)
   const params = await searchParams
@@ -82,7 +101,7 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
             ),
           },
           { key: 'channel', header: 'Channel', cell: (m) => <Chip tone="neutral">{CHANNEL_LABELS[m.channel]}</Chip> },
-          { key: 'to', header: 'To', cell: (m) => <span className={styles.recipient}>{recipientLabel(m.recipient)}</span> },
+          { key: 'to', header: 'To', cell: (m) => <Recipient value={m.recipient} /> },
           { key: 'written', header: 'Written', cell: (m) => formatStamp(m.createdAt, now) },
           { key: 'status', header: 'Status', cell: (m) => <StatusChip kind="message" status={m.sentAt ? 'sent' : 'waiting'} /> },
         ]}

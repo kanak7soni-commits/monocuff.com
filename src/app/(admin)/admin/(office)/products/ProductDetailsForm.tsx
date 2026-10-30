@@ -112,6 +112,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
   const [sizesTouched, setSizesTouched] = useState(false)
   const [gstKind, setGstKind] = useState(initial.gstKind)
   const [price, setPrice] = useState('')
+  const [salePrice, setSalePrice] = useState('')
   const [care, setCare] = useState<Record<string, boolean>>(() => Object.fromEntries(initial.care.map((c) => [c.symbol, true])))
 
   const form = useAdminForm(isNew ? createProductAction : updateDetailsAction, {
@@ -246,10 +247,12 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               {(f) => <TextInput {...f} name="price" prefix="₹" inputMode="numeric" autoComplete="off" value={price} onChange={(event) => setPrice(event.currentTarget.value)} className="price" />}
             </Field>
             <Field id={`${id}-salePrice`} label="Sale price" optional error={e.salePrice}>
-              {(f) => <TextInput {...f} name="salePrice" prefix="₹" inputMode="numeric" autoComplete="off" className="price" />}
+              {(f) => (
+                <TextInput {...f} name="salePrice" prefix="₹" inputMode="numeric" autoComplete="off" value={salePrice} onChange={(event) => setSalePrice(event.currentTarget.value)} className="price" />
+              )}
             </Field>
           </div>
-          {parseRupees(price) ? <p className={styles.hint}>Customers will pay {formatINR(parseRupees(price)!)}.</p> : null}
+          <PricePreview price={price} salePrice={salePrice} />
         </Section>
       ) : null}
 
@@ -568,5 +571,18 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
         </Button>
       ) : null}
     </fieldset>
+  )
+}
+
+/** What customers will pay, as typed: the sale price when it is lower than the price. */
+function PricePreview({ price, salePrice }: { price: string; salePrice: string }) {
+  const full = parseRupees(price)
+  const sale = salePrice.trim() ? parseRupees(salePrice) : null
+  if (!full) return null
+  if (sale != null && sale >= full) return <p className={styles.hint}>The sale price must be lower than the price.</p>
+  return (
+    <p className={styles.hint}>
+      Customers will pay {sale ? `${formatINR(sale)}, reduced from ${formatINR(full)}, and it appears in Sale once published` : formatINR(full)}.
+    </p>
   )
 }

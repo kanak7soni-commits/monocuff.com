@@ -10,6 +10,7 @@ import { generateStaffPassword, staffEmailSchema, staffNameSchema, staffRoleSche
 import { db, type Tx } from '../db/client'
 import { productColours, products, staff, staffActions, staffSessions, variants } from '../db/schema'
 import { auditLabel, listActions, recordAction, type AuditEntry } from './audit'
+import { clearStaffSignInLimit } from './auth'
 import { can, type StaffRole } from './permissions'
 import type { Actor } from './refunds'
 import { endStaffSessions, refusalFor } from './session'
@@ -328,12 +329,14 @@ async function withTemporaryPassword(
   const { id } = parsed.data
   const password = generateStaffPassword()
   const passwordHash = await hashPassword(password)
-  return transact(async (tx) => {
+  const changed: { email?: string } = {}
+  const result = await transact(async (tx) => {
     const locked = await lockFor(tx, actor, id)
     checkChange(actor, locked, change)
     await tx.update(staff).set({ passwordHash, mustChangePassword: true, active: true }).where(eq(staff.id, id))
     const sessionsEnded = await endStaffSessions(tx, id)
     const name = locked.target.name
+    changed.email = locked.target.email
     if (change.kind === 'reactivate') {
       await recordAction(tx, actor, 'staff.reactivated', 'staff', id, { role: locked.target.role })
       return { ok: true as const, message: `${name} is active again.`, password, name, id }
@@ -341,6 +344,13 @@ async function withTemporaryPassword(
     await recordAction(tx, actor, 'staff.password_reset', 'staff', id, { sessionsEnded })
     return { ok: true as const, message: `${name} has a new temporary password.`, password, name, id }
   })
+  // Someone locked out by wrong passwords (the usual reason for a reset) can sign in with the new one at once.
+  if (result.ok && changed.email) {
+    await clearStaffSignInLimit(changed.email).catch((error: unknown) => {
+      console.error('[admin/staff] the sign-in lock could not be lifted', error instanceof Error ? error.message : 'unknown error')
+    })
+  }
+  return result
 }
 
 /**

@@ -179,7 +179,9 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
   full price waits in `compare_at_price` while on sale), `setProductStatus` (active needs a main
   photograph and a size in stock; publishing answers the Notify me requests of sizes in stock),
-  `addColour`, `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`.
+  `addColour`, `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
+  `productHistory(productId)` reads its audit trail by id (whole after a draft's address changes,
+  SKU changes included).
   `/admin/products/new` is reserved: no product can take the address `new`.
 - **Photographs** (`images.ts`): uploaded through the route handler
   `POST /admin/products/<slug>/photographs` (a photograph is up to 15 MB; Server Actions take 1 MB),
@@ -193,12 +195,14 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
 - **Stock** (`stock.ts`, action in `src/app/actions/admin/stock.ts`): `listStock`, `stockCounts`,
   `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, or a count,
   refused when the stock moved since the form was opened; any adjustment that leaves the size in
-  stock answers its waiting Notify me requests, including those left waiting when an unpaid order's
-  pieces went back, which the shop's order engine does without a message). **`notifyBackInStock(tx, variantIds)`**
-  sends the back-in-stock message (`sendBackInStock` in src/server/messages.ts) to every waiting
-  Notify me request of those sizes that are in stock now and in the shop, and marks them notified,
-  in the caller's transaction: call it whenever a size can come back (adjustments, restocked
-  returns, cancelled orders, publishing).
+  stock answers its waiting Notify me requests). **`notifyBackInStock(tx, variantIds)`**
+  (src/server/back-in-stock.ts, re-exported by stock.ts) sends the back-in-stock message
+  (`sendBackInStock` in src/server/messages.ts) once per customer and size to the waiting Notify me
+  requests of those sizes that are in stock now and in the shop, and marks them notified, in the
+  caller's transaction: call it whenever a size can come back (adjustments, restocked returns,
+  cancelled orders, publishing; the order engine calls it when an unpaid order's time to pay runs
+  out and its pieces go back). Checkout refuses a piece whose product was archived or moved to
+  draft after it went in the bag ("… is no longer available. Please remove it from your bag.").
 - **The shop's cache** (`shop-cache.ts`): after a product change `expireCatalogue()` expires the
   'catalog' tag at once (`{ expire: 0 }`), so the next request for a collection, product page,
   search or the home page is fresh; after a stock adjustment `revalidateStock()` revalidates the
@@ -239,12 +243,19 @@ Track an order read the order at request time and show the new state on their ne
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. `original` goes through the payment provider (the refund's
-  id is the idempotency key); cash on delivery goes to a UPI ID or bank account once staff have
-  made the transfer and typed its reference (UTR); the audit keeps only the account's last four
-  digits. A provider that does not answer leaves the refund pending ("Refund to pay" on the order).
+  id is the idempotency key): the refund is first saved as pending in its own transaction, the
+  provider is asked **outside any transaction** (no row stays locked while it answers, and a
+  commit that fails afterwards cannot lose the id of money already sent), then a second
+  transaction marks it paid and writes the message. A provider that does not answer leaves the
+  refund pending ("Refund to pay" on the order, "Pay ₹… back" on its return) and the step answers
+  `{ ok: true, pending: true }`, so pressing again cannot record it twice; a return with a pending
+  refund refuses a second one. A reference typed when paying means staff made the refund in the
+  provider's dashboard: it is kept and the provider is not asked again. Cash on delivery goes to a
+  UPI ID or bank account once staff have made the transfer and typed its reference (UTR), in one
+  transaction; the audit keeps only the account's last four digits.
   `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
   oldest first (for the overview); `refundOwedCondition()` is the same test in SQL (the orders
-  list's "Refund due" filter).
+  list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
 - **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
   and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
   `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
@@ -278,7 +289,10 @@ Track an order read the order at request time and show the new state on their ne
   password made on the server, returned **once** in the result, kept only as a hash, never in the
   audit), `changeStaffRole`, `deactivateStaff` (ends their sessions at once), `reactivateStaff` (a
   new temporary password: the old one is not trusted again), `resetStaffPassword` (ends their
-  sessions). The rules (`staffChangeProblem`, src/lib/admin-staff.ts): nobody changes their own
+  sessions). Both lift the sign-in lock on the email address (`clearStaffSignInLimit`, auth.ts), so
+  someone locked out by wrong passwords signs in with the temporary one at once. The page keeps
+  Reactivate's PasswordDialog rendered once the person is active again (`trigger.hidden`): the
+  refresh after the change would otherwise unmount it and the password would never be seen. The rules (`staffChangeProblem`, src/lib/admin-staff.ts): nobody changes their own
   role, deactivates themselves or resets their own password here (Change password is for that), and
   the last active owner is never demoted or deactivated. Each change locks the active owners' rows
   and the staff member's in one statement in id order and checks again that the one acting is still

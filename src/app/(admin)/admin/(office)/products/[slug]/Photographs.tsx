@@ -229,7 +229,8 @@ function megabytes(bytes: number) {
 function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: number; name: string }[]; hasMain: boolean }) {
   const id = useId()
   const router = useRouter()
-  const [preview, setPreview] = useState<{ url: string; name: string; size: number; width?: number; height?: number } | null>(null)
+  // `shown` once the browser has drawn the file: a file it cannot read (a HEIC from a phone) shows its name only.
+  const [preview, setPreview] = useState<{ url: string; name: string; size: number; width?: number; height?: number; shown?: boolean } | null>(null)
   const [fileProblem, setFileProblem] = useState<string | null>(null)
   const [generation, setGeneration] = useState(0)
   // The upload answered before another file was chosen: its problem with the file no longer applies.
@@ -260,7 +261,7 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
     setPreview({ url, name: file.name, size: file.size })
     const probe = new window.Image()
     probe.onload = () => {
-      setPreview((current) => (current?.url === url ? { ...current, width: probe.naturalWidth, height: probe.naturalHeight } : current))
+      setPreview((current) => (current?.url === url ? { ...current, width: probe.naturalWidth, height: probe.naturalHeight, shown: true } : current))
       if (probe.naturalWidth < IMAGE_MIN_WIDTH) {
         setFileProblem(`That photograph is ${probe.naturalWidth.toLocaleString('en-IN')} pixels wide. Upload one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`)
       }
@@ -313,7 +314,7 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
         <div className={styles.uploadPreview}>
           {/* A local preview of the file chosen, before it is uploaded: next/image cannot optimise a blob. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview.url} alt="" className={styles.uploadPreviewImage} />
+          {preview.shown ? <img src={preview.url} alt="" className={styles.uploadPreviewImage} /> : null}
           <p className={styles.muted}>
             {preview.name}, {megabytes(preview.size)}
             {preview.width ? (

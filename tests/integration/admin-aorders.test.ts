@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import {
   addNoteAction,
@@ -51,7 +51,7 @@ import {
   stockMovements,
   variants,
 } from '@/server/db/schema'
-import { applyPaymentOutcome, expireStaleOrders, placeOrder, REFUND_DUE } from '@/server/orders'
+import { applyPaymentOutcome, expireStaleOrders, paymentProvider, placeOrder, REFUND_DUE } from '@/server/orders'
 import { getReturnable, requestReturn } from '@/server/returns'
 import { sendOrderCancelled, sendRefundIssued } from '@/server/messages'
 import { moveStock } from '@/server/stock-movements'
@@ -305,6 +305,10 @@ describe('packing, sending and delivering an order', () => {
     expect(await markPacked(neha, { number: order.number })).toEqual({ ok: true, message: `Order ${order.number} marked packed.` })
     expect(await markPacked(neha, { number: order.number })).toEqual({ ok: false, message: `Order ${order.number} is already packed.` })
     expect(await markDelivered(neha, { number: order.number })).toMatchObject({ ok: false })
+    // The customer sees it packed, done, on Track an order (not as a step still to come).
+    const packed = await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))
+    expect(packed.ok && packed.order.events.map((e) => e.label)).toEqual(['Order placed', 'Packed at the atelier'])
+    expect(packed.ok && packed.order.upcoming).toEqual(['Shipped', 'Out for delivery', 'Delivered'])
 
     // The AWB and the date are checked, beside their fields.
     const badAwb = await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: '12 34', arrives: in3Days() })
@@ -599,6 +603,9 @@ describe('refunds', () => {
     const owed = (await listRefundsOwed()).find((r) => r.paymentId === payment!.id)
     expect(owed).toMatchObject({ kind: 'refund_due', amount: payment!.amount, orderNumber: placed.orderNumber })
     expect((await listOrders({ q: placed.orderNumber, payment: 'refund_due', status: 'cancelled' })).rows.map((r) => r.number)).toEqual([placed.orderNumber])
+    // The Refund due list shows it too (as its count does), though the checkout was never an order.
+    expect((await listOrders({ payment: 'refund_due', pageSize: 500 })).rows.map((r) => r.number)).toContain(placed.orderNumber)
+    expect((await listOrders({ q: placed.orderNumber })).total).toBe(0)
 
     const refunded = await issueRefund(await actor('manager'), {
       number: placed.orderNumber,
@@ -611,6 +618,77 @@ describe('refunds', () => {
     expect((await listRefundsOwed()).some((r) => r.paymentId === payment!.id)).toBe(false)
     const [message] = await sent('late.payer@example.in', 'refund-issued')
     expect(message!.body).toContain('to the card you paid with')
+  })
+
+  it('keeps a refund the payment provider did not answer as to pay, asks it outside the order’s lock, and never records it twice', async () => {
+    const order = await place([{ id: (await variant('the-roll-neck', 'Ink', 'M')).id }])
+    const arjun = await actor('manager')
+    const provider = paymentProvider()
+    const asked: string[] = []
+    const real = provider.refund!.bind(provider)
+    const spy = vi.spyOn(provider, 'refund').mockImplementation(async (input) => {
+      asked.push(input.refundId)
+      // The order is not locked while the provider answers: a step that locks it goes through.
+      expect(await markPacked(arjun, { number: order.number })).toMatchObject({ ok: true })
+      throw new Error('gateway timeout')
+    })
+    try {
+      const first = await issueRefund(arjun, { number: order.number, amount: '1000', reason: 'goodwill', method: 'original' })
+      expect(first).toMatchObject({ ok: true, pending: true, message: expect.stringContaining('recorded as a refund to pay') })
+      const [pending] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
+      expect(pending).toMatchObject({ amount: 1000_00, status: 'pending' })
+      expect(asked).toEqual([pending!.id])
+      expect(await sent(order.email, 'refund-issued')).toHaveLength(0)
+      expect((await listRefundsOwed()).some((r) => r.refundId === pending!.id)).toBe(true)
+
+      // Paying it again asks the provider with the same refund, so it can never pay twice.
+      expect(await payRefund(arjun, { refundId: pending!.id })).toMatchObject({ ok: false, message: expect.stringContaining('kept as a refund to pay') })
+      expect(asked).toEqual([pending!.id, pending!.id])
+    } finally {
+      spy.mockRestore()
+    }
+    // Made by hand in the provider's dashboard: its reference is kept and the provider is not asked.
+    const byHand = vi.spyOn(provider, 'refund').mockImplementation(real)
+    try {
+      const [pending] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
+      expect(await payRefund(arjun, { refundId: pending!.id, reference: 'rfnd_dash_001' })).toMatchObject({ ok: true })
+      expect(byHand).not.toHaveBeenCalled()
+      expect((await db.select().from(refunds).where(eq(refunds.id, pending!.id)))[0]).toMatchObject({ status: 'processed', providerRef: 'rfnd_dash_001' })
+      expect(await sent(order.email, 'refund-issued')).toHaveLength(1)
+    } finally {
+      byHand.mockRestore()
+    }
+  })
+
+  it('pays a return’s refund the provider did not answer from the return, never recording a second one', async () => {
+    const { order, returnNumber } = await returned([{ id: (await variant('the-roll-neck', 'Ink', 'L')).id }], () => ({ resolution: 'refund' }))
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    expect(await markPickedUp(neha, { number: returnNumber })).toMatchObject({ ok: true })
+    const [ret] = await db.select().from(returns).where(eq(returns.number, returnNumber))
+    const lines = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
+    expect(await markReceived(neha, { number: returnNumber, lines: lines.map((l) => ({ id: l.id, restock: true })) })).toMatchObject({ ok: true })
+
+    const amount = String(ret!.refundAmount / 100)
+    const spy = vi.spyOn(paymentProvider(), 'refund').mockRejectedValueOnce(new Error('gateway timeout'))
+    try {
+      expect(await refundReturn(arjun, { number: returnNumber, amount, method: 'original' })).toMatchObject({ ok: true, pending: true })
+    } finally {
+      spy.mockRestore()
+    }
+    expect((await db.select().from(returns).where(eq(returns.id, ret!.id)))[0]!.status).toBe('received')
+    // Pressing Refund again does not record the same money twice.
+    expect(await refundReturn(arjun, { number: returnNumber, amount, method: 'original' })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('is already recorded as a refund to pay'),
+    })
+    const recorded = await db.select().from(refunds).where(eq(refunds.returnId, ret!.id))
+    expect(recorded).toHaveLength(1)
+    expect((await getReturnDetail(returnNumber))!.refunds.map((r) => r.status)).toEqual(['pending'])
+
+    expect(await payRefund(arjun, { refundId: recorded[0]!.id })).toMatchObject({ ok: true })
+    expect((await db.select().from(returns).where(eq(returns.id, ret!.id)))[0]).toMatchObject({ status: 'refunded', refundAmount: ret!.refundAmount })
+    expect(await sent(order.email, 'return-refunded')).toHaveLength(1)
   })
 
   it('pays a refund once when two people press at once', async () => {

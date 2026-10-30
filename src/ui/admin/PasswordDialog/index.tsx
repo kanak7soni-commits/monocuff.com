@@ -28,8 +28,14 @@ export interface PasswordDialogProps {
   /** Shown and announced while the action runs: "Adding the staff member". */
   pendingLabel?: string
   cancelLabel?: string
-  /** The button that opens the dialog. */
-  trigger: { label: string; variant?: 'primary' | 'secondary' | 'text'; fullWidth?: boolean }
+  /**
+   * The button that opens the dialog. `hidden` takes the button away but keeps the dialog in
+   * place, so a password it is showing stays on screen when the page refreshes and the step no
+   * longer applies (Reactivate, once the person is active again).
+   */
+  trigger: { label: string; variant?: 'primary' | 'secondary' | 'text'; fullWidth?: boolean; hidden?: boolean }
+  /** The dialog's heading once the password is shown (the question in `title` has been answered). */
+  doneTitle?: string
   /** Sent with the form, unseen ({ id }). */
   hidden?: Record<string, string>
   action: PasswordAction
@@ -49,6 +55,7 @@ export interface PasswordDialogProps {
  */
 export function PasswordDialog({
   title,
+  doneTitle = 'Temporary password',
   confirmLabel,
   pendingLabel = 'Please wait',
   cancelLabel = 'Go back',
@@ -62,26 +69,31 @@ export function PasswordDialog({
   const [open, setOpen] = useState(false)
   // A fresh form each time the dialog opens; 0 once it is closed, so a password shown is dropped at once.
   const [generation, setGeneration] = useState(0)
+  const [revealed, setRevealed] = useState(false)
   const close = () => {
     setOpen(false)
     setGeneration(0)
+    setRevealed(false)
   }
   useWhenHidden(close)
 
   return (
     <>
-      <Button
-        variant={trigger.variant ?? 'secondary'}
-        fullWidth={trigger.fullWidth}
-        aria-haspopup="dialog"
-        onClick={() => {
-          setGeneration((n) => n + 1)
-          setOpen(true)
-        }}
-      >
-        {trigger.label}
-      </Button>
-      <Drawer open={open} onClose={close} title={title} side="bottom" width={520}>
+      {trigger.hidden ? null : (
+        <Button
+          variant={trigger.variant ?? 'secondary'}
+          fullWidth={trigger.fullWidth}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setGeneration((n) => n + 1)
+            setRevealed(false)
+            setOpen(true)
+          }}
+        >
+          {trigger.label}
+        </Button>
+      )}
+      <Drawer open={open} onClose={close} title={revealed ? doneTitle : title} side="bottom" width={520}>
         {generation > 0 ? (
           <DialogBody
             key={generation}
@@ -93,6 +105,7 @@ export function PasswordDialog({
             intro={intro}
             fieldNames={fieldNames}
             onClose={close}
+            onReveal={() => setRevealed(true)}
           >
             {children}
           </DialogBody>
@@ -111,10 +124,12 @@ interface DialogBodyProps {
   intro?: ReactNode
   fieldNames: readonly string[]
   onClose: () => void
+  /** The password is about to be shown. */
+  onReveal: () => void
   children?: (props: PasswordDialogFieldsProps) => ReactNode
 }
 
-function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, intro, fieldNames, onClose, children }: DialogBodyProps) {
+function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, intro, fieldNames, onClose, onReveal, children }: DialogBodyProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const [result, setResult] = useState<PasswordResult | null>(null)
@@ -147,6 +162,7 @@ function DialogBody({ confirmLabel, pendingLabel, cancelLabel, hidden, action, i
       }
       startTransition(() => {
         setResult(next)
+        if (next.ok && next.password) onReveal()
         // A success without a password to show (it should not happen) just closes, as ConfirmDialog does.
         if (next.ok && !next.password) {
           onClose()

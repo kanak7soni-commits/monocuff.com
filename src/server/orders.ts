@@ -37,6 +37,7 @@ import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
 import { lookupPinCode } from './pincode'
 import { getViewer, requireViewer } from './session'
+import { notifyBackInStock } from './back-in-stock'
 import { recordStockMovements, type StockMovement } from './stock-movements'
 import { testGateway } from './payments/test-gateway'
 import { EMI_BANKS, NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
@@ -235,6 +236,16 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // open when the shopper went back to choose another way to pay, say), so the same items are
     // never held, or paid for, twice.
     await releaseUnpaidOrdersOf(viewer, tx)
+
+    // A piece taken out of the shop in the office (archived, or back to draft) after it went in the
+    // bag is no longer for sale: the confirmation says it "leaves the shop at once".
+    const offSale = await tx
+      .select({ variantId: variants.id })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(and(inArray(variants.id, reserveOrder.map((l) => l.variantId)), ne(products.status, 'active')))
+    const withdrawn = reserveOrder.find((l) => offSale.some((o) => o.variantId === l.variantId))
+    if (withdrawn) throw new StockShortage(`${withdrawn.name} is no longer available. Please remove it from your bag.`)
 
     // What each size's stock became, for the stock ledger once the order exists.
     const taken: { variantId: number; quantity: number; stockAfter: number }[] = []
@@ -556,12 +567,12 @@ export const ANOTHER_WAY_TO_PAY = 'You chose another way to pay'
 
 /**
  * Cancels one order still waiting for payment, puts its stock back and closes its open payment
- * attempts, inside the caller's transaction. Returns whether it did (the order may have been paid
- * or released meanwhile).
+ * attempts, inside the caller's transaction. Returns the sizes it put pieces back into, or null when
+ * it released nothing (the order may have been paid or released meanwhile).
  */
-async function releaseWithin(tx: Tx, id: string, paymentStatus: 'expired' | 'cancelled'): Promise<boolean> {
+async function releaseWithin(tx: Tx, id: string, paymentStatus: 'expired' | 'cancelled'): Promise<number[] | null> {
   const [order] = await tx.select().from(orders).where(eq(orders.id, id)).for('update')
-  if (!order || order.status !== 'pending_payment') return false
+  if (!order || order.status !== 'pending_payment') return null
   const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, id)).orderBy(asc(orderLines.variantId))
   const restocked: StockMovement[] = []
   for (const l of lines) {
@@ -587,7 +598,7 @@ async function releaseWithin(tx: Tx, id: string, paymentStatus: 'expired' | 'can
     .update(payments)
     .set(paymentStatus === 'cancelled' ? { status: 'cancelled', failureReason: REPLACED_BY_NEW_ORDER } : { status: 'expired' })
     .where(and(eq(payments.orderId, id), inArray(payments.status, ['created', 'pending'])))
-  return true
+  return restocked.map((m) => m.variantId)
 }
 
 /** Cancels unpaid orders whose payment window has closed and puts their stock back. Returns how many it cancelled. */
@@ -604,7 +615,11 @@ export async function expireStaleOrders(): Promise<number> {
         .select({ id: orders.id })
         .from(orders)
         .where(and(eq(orders.id, id), lt(orders.paymentDueBy, sql`now()`)))
-      return due ? releaseWithin(tx, id, 'expired') : false
+      const restocked = due ? await releaseWithin(tx, id, 'expired') : null
+      // The pieces are on the shelf again: customers waiting with Notify me hear it, once, with
+      // the change (src/server/back-in-stock.ts; only sizes now in stock, of products in the shop).
+      if (restocked) await notifyBackInStock(tx, restocked)
+      return restocked !== null
     })
     if (done) released++
   }
@@ -619,7 +634,7 @@ async function releaseUnpaidOrdersOf(viewer: { sessionId: string; userId: string
     : eq(orders.sessionId, viewer.sessionId)
   const open = await tx.select({ id: orders.id }).from(orders).where(and(eq(orders.status, 'pending_payment'), owner)).orderBy(asc(orders.id))
   let released = 0
-  for (const { id } of open) if (await releaseWithin(tx, id, 'cancelled')) released++
+  for (const { id } of open) if ((await releaseWithin(tx, id, 'cancelled')) !== null) released++
   return released
 }
 

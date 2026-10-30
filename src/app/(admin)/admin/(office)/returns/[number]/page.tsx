@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
+import { payRefundAction } from '@/app/actions/admin/orders'
 import { cancelReturnAction, markExchangedAction, markPickedUpAction, markReceivedAction, refundReturnAction } from '@/app/actions/admin/returns'
 import { standIn } from '@/content/facts'
 import { countLabel, formatStamp } from '@/lib/admin-format'
@@ -269,9 +270,29 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
   const step = nextReturnStep(ret.status, ret.refundAmount)
   const n = ret.number
   const money = detail.money
+  // A refund the payment provider did not answer is paid as it stands, never recorded a second time.
+  const waiting = detail.refunds.find((r) => r.status === 'pending') ?? null
+  const handOver = detail.lines.filter((l) => l.exchangeSize)
   return (
     <>
-      {step === 'pick_up' ? <ActionButton label="Mark picked up" pendingLabel="Marking picked up" action={markPickedUpAction} hidden={{ number: n }} /> : null}
+      {step === 'pick_up' ? (
+        <ConfirmDialog
+          trigger={{ label: 'Mark picked up', variant: 'primary' }}
+          title={`Mark return ${n} picked up?`}
+          confirmLabel={`Mark return ${n} picked up`}
+          pendingLabel="Marking picked up"
+          hidden={{ number: n }}
+          action={markPickedUpAction}
+        >
+          <p>
+            Only once the courier has collected it.
+            {handOver.length
+              ? ` ${handOver.map((l) => `Size ${l.exchangeSize}`).join(' and ')}, handed over at the same visit, ${handOver.length === 1 ? 'leaves' : 'leave'} stock.`
+              : ''}{' '}
+            The customer is told by email and SMS.
+          </p>
+        </ConfirmDialog>
+      ) : null}
       {step === 'receive' ? (
         <ReceiveReturnDialog
           number={n}
@@ -287,19 +308,45 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
       ) : null}
       {step === 'refund' ? (
         can(role, 'refunds.issue') ? (
-          <RefundDialog
-            title="Refund the return"
-            confirmLabel={`Refund return ${n}`}
-            trigger={{ label: `Refund ${formatINR(Math.min(ret.refundAmount, money.refundable))}`, variant: 'primary' }}
-            hidden={{ number: n }}
-            action={refundReturnAction}
-            amount={Math.min(ret.refundAmount, money.refundable)}
-            max={Math.min(ret.refundAmount, money.refundable)}
-            maxNote="The value of the items sent back for a refund. Refund less if something came back damaged, and say why in the note."
-            paidBy={order.paymentMethod}
-            original={`${capitalise(order.refundsTo)}, through the payment provider`}
-            intro="The money is sent at once. The return is marked refunded and the customer is told how much, where it goes and when to expect it."
-          />
+          waiting ? (
+            <ConfirmDialog
+              trigger={{ label: `Pay ${formatINR(waiting.amount)} back`, variant: 'primary' }}
+              title={`Pay ${formatINR(waiting.amount)} back?`}
+              confirmLabel={`Pay ${formatINR(waiting.amount)} back`}
+              pendingLabel="Paying the refund"
+              hidden={{ refundId: waiting.id }}
+              action={payRefundAction}
+              fields={[
+                {
+                  name: 'reference',
+                  label: 'Refund reference',
+                  optional: true,
+                  hint: 'Only if you have already made this refund in the payment provider’s dashboard. It is then recorded as paid, and the provider is not asked again.',
+                  autoComplete: 'off',
+                  maxLength: 64,
+                },
+              ]}
+            >
+              <p>
+                This refund was recorded {inSentence(formatStamp(waiting.createdAt, new Date()))}, but the payment provider did not answer. The money goes back to{' '}
+                {order.refundsTo} through the payment provider; the return is then marked refunded and the customer told how much and when to expect it.
+              </p>
+            </ConfirmDialog>
+          ) : (
+            <RefundDialog
+              title="Refund the return"
+              confirmLabel={`Refund return ${n}`}
+              trigger={{ label: `Refund ${formatINR(Math.min(ret.refundAmount, money.refundable))}`, variant: 'primary' }}
+              hidden={{ number: n }}
+              action={refundReturnAction}
+              amount={Math.min(ret.refundAmount, money.refundable)}
+              max={Math.min(ret.refundAmount, money.refundable)}
+              maxNote="The value of the items sent back for a refund. Refund less if something came back damaged, and say why in the note."
+              paidBy={order.paymentMethod}
+              original={`${capitalise(order.refundsTo)}, through the payment provider`}
+              intro="The money is sent at once. The return is marked refunded and the customer is told how much, where it goes and when to expect it."
+            />
+          )
         ) : (
           <p className={styles.muted}>A manager or owner refunds it.</p>
         )

@@ -9,6 +9,31 @@
   min-width: 0;
 }
 
+.side {
+  scroll-margin-top: var(--s-5);
+}
+
+.side:focus {
+  outline: none;
+}
+
+/* How to reach the customer, under the title while the side column comes after the orders. */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-5);
+  margin: calc(-1 * var(--s-3)) 0 var(--s-5);
+  font-size: var(--fs-ui);
+}
+
+/* Inline blocks, not flex: a flex link would drop the space in "Call +91 …". 12 + 20 + 12 = 44 px to touch. */
+.quick a {
+  display: inline-block;
+  padding: var(--s-3) 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
 .inlinePrice {
   display: inline;
 }
@@ -44,5 +69,9 @@
 @media (min-width: 1280px) {
   .grid {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  }
+
+  .quick {
+    display: none;
   }
 }

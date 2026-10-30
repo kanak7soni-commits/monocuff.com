@@ -2,6 +2,7 @@
 
 import { useId } from 'react'
 import { addStaffAction, changeStaffRoleAction, deactivateStaffAction, reactivateStaffAction, resetStaffPasswordAction } from '@/app/actions/admin/staff'
+import { roleWithArticle } from '@/lib/admin-staff'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { PasswordDialog } from '@/ui/admin/PasswordDialog'
 import { Field } from '@/ui/Field'
@@ -25,6 +26,7 @@ export function AddStaffButton({ roles }: { roles: readonly RoleOption[] }) {
     <PasswordDialog
       trigger={{ label: 'Add staff member', variant: 'primary' }}
       title="Add a staff member"
+      doneTitle="Staff member added"
       confirmLabel="Add staff member"
       pendingLabel="Adding the staff member"
       action={addStaffAction}
@@ -74,36 +76,23 @@ function devices(n: number): string {
   return `${n} ${n === 1 ? 'device' : 'devices'}`
 }
 
-/** The changes an owner can make to someone else's account, each asked about first. */
+/**
+ * The changes an owner can make to someone else's account, each asked about first.
+ *
+ * Each dialog has a key of its own, so it keeps its place when the page refreshes after a change.
+ * Reactivate in particular stays rendered (its button hidden) once the person is active again:
+ * otherwise the refresh that follows reactivating would take the dialog away, and with it the
+ * temporary password it was showing, which is never shown again.
+ */
 export function StaffMemberActions({ id, name, role, active, sessions, roles, lastOwner }: StaffMemberActionsProps) {
   const first = name.split(/\s+/)[0] ?? name
   const signedOut = sessions ? ` ${first} is signed in on ${devices(sessions)} now, and is signed out at once.` : ''
 
-  if (!active) {
-    return (
-      <div className={styles.actions}>
-        <PasswordDialog
-          trigger={{ label: 'Reactivate', variant: 'primary' }}
-          title={`Reactivate ${name}?`}
-          confirmLabel={`Reactivate ${name}`}
-          pendingLabel="Reactivating"
-          hidden={{ id }}
-          action={reactivateStaffAction}
-          intro={
-            <p>
-              {first} can sign in again as {roles.find((r) => r.value === role)?.label.toLowerCase() ?? role}, with a temporary password shown to you once
-              here. Their old password no longer works.
-            </p>
-          }
-        />
-      </div>
-    )
-  }
-
   return (
     <div className={styles.actions}>
-      {lastOwner ? null : (
+      {active && !lastOwner ? (
         <ConfirmDialog
+          key="role"
           trigger={{ label: 'Change role' }}
           title={`Change ${name}’s role?`}
           confirmLabel="Change role"
@@ -136,23 +125,28 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
             ))}
           </dl>
         </ConfirmDialog>
-      )}
-      <PasswordDialog
-        trigger={{ label: 'Reset password' }}
-        title={`Reset ${name}’s password?`}
-        confirmLabel="Reset password"
-        pendingLabel="Resetting the password"
-        hidden={{ id }}
-        action={resetStaffPasswordAction}
-        intro={
-          <p>
-            {first} is given a temporary password, shown to you once here, and chooses their own on signing in.{signedOut} Their current password stops
-            working.
-          </p>
-        }
-      />
-      {lastOwner ? null : (
+      ) : null}
+      {active ? (
+        <PasswordDialog
+          key="reset"
+          trigger={{ label: 'Reset password' }}
+          title={`Reset ${name}’s password?`}
+          doneTitle="Password reset"
+          confirmLabel="Reset password"
+          pendingLabel="Resetting the password"
+          hidden={{ id }}
+          action={resetStaffPasswordAction}
+          intro={
+            <p>
+              {first} is given a temporary password, shown to you once here, and chooses their own on signing in.{signedOut} Their current password stops
+              working.
+            </p>
+          }
+        />
+      ) : null}
+      {active && !lastOwner ? (
         <ConfirmDialog
+          key="deactivate"
           trigger={{ label: 'Deactivate' }}
           title={`Deactivate ${name}?`}
           confirmLabel={`Deactivate ${name}`}
@@ -165,7 +159,22 @@ export function StaffMemberActions({ id, name, role, active, sessions, roles, la
             password.
           </p>
         </ConfirmDialog>
-      )}
+      ) : null}
+      <PasswordDialog
+        key="reactivate"
+        trigger={{ label: 'Reactivate', variant: 'primary', hidden: active }}
+        title={`Reactivate ${name}?`}
+        doneTitle="Reactivated"
+        confirmLabel={`Reactivate ${name}`}
+        pendingLabel="Reactivating"
+        hidden={{ id }}
+        action={reactivateStaffAction}
+        intro={
+          <p>
+            {first} can sign in again as {roleWithArticle(role)}, with a temporary password shown to you once here. Their old password no longer works.
+          </p>
+        }
+      />
     </div>
   )
 }

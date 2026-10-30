@@ -254,7 +254,10 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
     }
     case 'return.received': {
       const lines = Array.isArray(detail.lines) ? (detail.lines as { name?: string; restocked?: boolean; note?: string | null }[]) : []
-      for (const line of lines) parts.push(`${line.name ?? 'Item'}: ${line.restocked ? 'back in stock' : 'not restocked'}${line.note ? `, ${line.note}` : ''}.`)
+      for (const line of lines) {
+        const note = line.note?.trim().replace(/[.\s]+$/, '')
+        parts.push(`${line.name ?? 'Item'}: ${line.restocked ? 'back in stock' : 'not restocked'}.${note ? ` ${note}.` : ''}`)
+      }
       break
     }
     case 'return.refunded':

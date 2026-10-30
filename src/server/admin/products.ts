@@ -25,10 +25,12 @@ import {
   productColours,
   productImages,
   products,
+  staff as staffMembers,
+  staffActions,
   variants,
   type ProductDetails,
 } from '../db/schema'
-import { recordAction } from './audit'
+import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
 import { notifyBackInStock } from './stock'
@@ -322,6 +324,40 @@ async function wasPublished(productId: number): Promise<boolean> {
     sql`select 1 as found from staff_actions where entity = 'product' and action = 'product.published' and detail->>'productId' = ${String(productId)} limit 1`,
   )
   return rows.length > 0
+}
+
+/**
+ * A product's history in the office, newest first: every change recorded against it by its id, so
+ * it reads whole after the web address of a draft changes, and includes SKU changes (recorded
+ * against the size). Stock adjustments are in each size's history (Stock) instead.
+ */
+export async function productHistory(productId: number, limit = 40): Promise<AuditEntry[]> {
+  const rows = await db
+    .select({
+      id: staffActions.id,
+      action: staffActions.action,
+      entity: staffActions.entity,
+      entityId: staffActions.entityId,
+      detail: staffActions.detail,
+      createdAt: staffActions.createdAt,
+      staffId: staffMembers.id,
+      staffName: staffMembers.name,
+    })
+    .from(staffActions)
+    .innerJoin(staffMembers, eq(staffMembers.id, staffActions.staffId))
+    .where(and(inArray(staffActions.entity, ['product', 'variant']), sql`${staffActions.detail}->>'productId' = ${String(productId)}`))
+    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
+    .limit(Math.min(Math.max(limit, 1), 200))
+  return rows.map((r) => ({
+    id: r.id,
+    action: r.action,
+    label: auditLabel(r.action),
+    entity: r.entity,
+    entityId: r.entityId,
+    detail: r.detail,
+    createdAt: r.createdAt,
+    staff: { id: r.staffId, name: r.staffName },
+  }))
 }
 
 /** The choices the product form offers: categories by side, fabrics, and the pieces for Complete the look. */

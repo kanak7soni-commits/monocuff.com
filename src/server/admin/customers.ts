@@ -176,7 +176,7 @@ export interface CustomerDetail {
     orders: number
     /** Stored totals of orders placed and not cancelled. */
     spent: Paise
-    /** Refunds paid back on their orders. */
+    /** Refunds paid back on the orders counted in `spent`. */
     refunded: Paise
   }
 }
@@ -239,6 +239,10 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
   ])
 
   const orderIds = [...own, ...guest].map((o) => o.id)
+  // What was refunded is set against what they spent: their own orders, not cancelled (a
+  // cancelled order's refund gives back money the spending never counted; guest orders are apart).
+  const counted = own.filter((o) => o.status !== 'cancelled')
+  const spentIds = counted.map((o) => o.id)
   const [returnRows, [refunded]] = orderIds.length
     ? await Promise.all([
         db
@@ -255,15 +259,16 @@ export async function getCustomer(id: string): Promise<CustomerDetail | null> {
           .innerJoin(orders, eq(orders.id, returns.orderId))
           .where(inArray(returns.orderId, orderIds))
           .orderBy(desc(returns.createdAt), desc(returns.number)),
-        db
-          .select({ amount: sql<string>`coalesce(sum(${refunds.amount}), 0)::bigint` })
-          .from(refunds)
-          .where(and(inArray(refunds.orderId, orderIds), eq(refunds.status, 'processed'))),
+        spentIds.length
+          ? db
+              .select({ amount: sql<string>`coalesce(sum(${refunds.amount}), 0)::bigint` })
+              .from(refunds)
+              .where(and(inArray(refunds.orderId, spentIds), eq(refunds.status, 'processed')))
+          : Promise.resolve([{ amount: '0' }]),
       ])
     : [[], [{ amount: '0' }]]
 
   const subscriber = newsletter[0]
-  const counted = own.filter((o) => o.status !== 'cancelled')
   return {
     id: user.id,
     name: user.name,

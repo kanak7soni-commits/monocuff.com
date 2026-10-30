@@ -24,9 +24,17 @@ function steps(ret: AccountReturn): Step[] {
   const pickup = pickupDay(ret.pickupDate)
   if (ret.resolution === 'exchange') {
     const sizes = ret.lines.map((l) => l.exchangeSize).filter(Boolean)
+    const handedOver = sizes.length === 1 ? `Size ${sizes[0]} handed over` : 'New sizes handed over'
+    // Once the courier has called, the new size is with the customer: both happened at that visit.
+    if (collected) {
+      return [
+        { label: 'Picked up from your door', when: pickup ? formatDayMonth(pickup) : null, state: 'done' },
+        { label: handedOver, when: 'At the same visit', state: 'current' },
+      ]
+    }
     return [
       { label: 'Pickup booked', when: pickup ? `${formatWeekdayDate(pickup)}, ${standIn.pickupHours}` : null, state: 'current' },
-      { label: sizes.length === 1 ? `Size ${sizes[0]} handed over` : 'New sizes handed over', when: 'At the same visit', state: 'upcoming' },
+      { label: handedOver, when: 'At the same visit', state: 'upcoming' },
     ]
   }
   const list: Omit<Step, 'state'>[] = [
@@ -45,7 +53,7 @@ function steps(ret: AccountReturn): Step[] {
 }
 
 function heading(ret: AccountReturn): string {
-  if (ret.resolution === 'exchange') return 'Your exchange is booked'
+  if (ret.resolution === 'exchange') return ret.status === 'picked_up' || ret.status === 'received' ? 'Your exchange is complete' : 'Your exchange is booked'
   switch (ret.status) {
     case 'picked_up':
       return 'Your return is on its way to us'
@@ -62,6 +70,14 @@ function Summary({ ret }: { ret: AccountReturn }) {
   const to = refundDestination(ret.paidWith, ret.refundTo)
   const pickup = pickupDay(ret.pickupDate)
   const what = items(ret)
+  if (ret.resolution === 'exchange' && (ret.status === 'picked_up' || ret.status === 'received')) {
+    return (
+      <>
+        A courier collected {what}
+        {pickup ? ` on ${formatDayMonth(pickup)}` : ''} and handed over the new size at the same visit.
+      </>
+    )
+  }
   if (ret.resolution === 'exchange') {
     return (
       <>

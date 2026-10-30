@@ -217,9 +217,12 @@ function returnNotes(order: AccountOrder): string[] {
   for (const ret of order.returns) {
     const names = ret.lines.map((l) => shortName(l.name))
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
-    if (ret.resolution === 'exchange') notes.push(`${list} exchange booked`)
-    else if (ret.status === 'requested' || ret.status === 'pickup_scheduled') notes.push(`${list} return booked`)
-    else notes.push(`${list} returned`)
+    const booked = ret.status === 'requested' || ret.status === 'pickup_scheduled'
+    const kind = ret.resolution === 'exchange' ? 'exchange' : 'return'
+    // As the office moves it on: booked, then done once the courier has called; or called off.
+    if (ret.status === 'cancelled') notes.push(`${list} ${kind} cancelled`)
+    else if (booked) notes.push(`${list} ${kind} booked`)
+    else notes.push(`${list} ${kind === 'exchange' ? 'exchanged' : 'returned'}`)
   }
   if (order.status === 'delivered' && !order.returnsOpen) notes.push('Return window closed')
   return notes
