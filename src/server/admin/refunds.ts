@@ -179,7 +179,7 @@ function payeeForAudit(payee: RefundPayee | null): Record<string, string> | unde
 
 /* ───────────────────────── Paying a refund ───────────────────────── */
 
-/** What the customer is told once a refund is paid; sent after the transaction. */
+/** What the customer is told once a refund is paid, written to the outbox in the refund's transaction. */
 interface RefundNotice {
   email: string
   mobile: string
@@ -199,7 +199,7 @@ type Settled = { ok: true; notice: RefundNotice } | { ok: false; message: string
  * through the payment provider when it goes back the way the customer paid (the refund's id is the
  * provider's idempotency key, so a retry never pays twice), or with the reference of a transfer
  * staff have made. Then the order's payment status, the return (if it refunds one) and the audit
- * log follow, and the customer's message is returned to send.
+ * log follow, and the customer's message is returned to write in the same transaction.
  */
 async function settle(
   tx: Tx,
@@ -283,10 +283,6 @@ async function settle(
       dependsOnBank: speed === 'slow',
     },
   }
-}
-
-async function notify(notice: RefundNotice) {
-  await sendRefundIssued(notice)
 }
 
 /* ───────────────────────── Recording a refund ───────────────────────── */
@@ -378,8 +374,7 @@ export async function recordAndPay(
   options: { lockReturn?: (tx: Tx) => Promise<string | { field: string; message: string } | null> } = {},
   now = new Date(),
 ): Promise<AdminResult<{ refundId?: string }>> {
-  let notice: RefundNotice | null = null
-  const result = await db.transaction(async (tx): Promise<AdminResult<{ refundId?: string }>> => {
+  return db.transaction(async (tx): Promise<AdminResult<{ refundId?: string }>> => {
     const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
     if (!order) return refused('We could not find that order.')
     if (options.lockReturn) {
@@ -396,14 +391,12 @@ export async function recordAndPay(
       if (!settled.fieldErrors && input.method === 'original') return settled
       throw new KeepNothing(settled)
     }
-    notice = settled.notice
+    await sendRefundIssued(settled.notice, tx)
     return { ok: true, message: `${formatINR(input.amount)} refunded on order ${order.number}.`, refundId: recorded.refund.id }
   }).catch((error: unknown) => {
     if (error instanceof KeepNothing) return error.result
     throw error
   })
-  if (notice) await notify(notice)
-  return result
 }
 
 /** Thrown inside a transaction to roll it back and hand a refusal out of it. */
@@ -463,8 +456,7 @@ export async function payRefund(actor: Actor, raw: unknown, now = new Date()): P
   if (!can(actor.role, 'refunds.issue')) return refused(refusalFor('refunds.issue'))
   const parsed = paySchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
-  let notice: RefundNotice | null = null
-  const result = await db.transaction(async (tx): Promise<AdminResult> => {
+  return db.transaction(async (tx): Promise<AdminResult> => {
     const [ref] = await tx.select({ orderId: refunds.orderId }).from(refunds).where(eq(refunds.id, parsed.data.refundId))
     if (!ref) return refused('We could not find that refund.')
     // The order first, then the refund, as everywhere else.
@@ -474,11 +466,9 @@ export async function payRefund(actor: Actor, raw: unknown, now = new Date()): P
     if (refund.status !== 'pending') return refused('This refund has already been paid.')
     const settled = await settle(tx, actor, refund, order, parsed.data.reference, now)
     if (!settled.ok) return settled
-    notice = settled.notice
+    await sendRefundIssued(settled.notice, tx)
     return { ok: true, message: `${formatINR(refund.amount)} refunded on order ${order.number}.` }
   })
-  if (notice) await notify(notice)
-  return result
 }
 
 /* ───────────────────────── Reading ───────────────────────── */

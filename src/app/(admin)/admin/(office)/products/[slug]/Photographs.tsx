@@ -102,8 +102,8 @@ function PhotographCard({
         <Image src={image.src} alt={image.alt} width={image.width} height={image.height} sizes="(min-width: 768px) 180px, 45vw" className={styles.photoImage} />
       </div>
       <p className={styles.photoMeta}>
-        <span className="num">
-          {position} of {count}
+        <span>
+          <span className="num">{position}</span> of <span className="num">{count}</span>
         </span>
         <strong>{IMAGE_ROLE_NAMES[image.role]}</strong>
         <span className={styles.muted}>{colourName(colours, image.colourId)}</span>
@@ -220,7 +220,9 @@ function uploadTo(slug: string) {
   }
 }
 
+/** A file's size as people read it: "4.2 MB", "380 KB". */
 function megabytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('en-IN')} KB`
   return `${(bytes / (1024 * 1024)).toLocaleString('en-IN', { maximumFractionDigits: 1 })} MB`
 }
 
@@ -230,6 +232,8 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
   const [preview, setPreview] = useState<{ url: string; name: string; size: number; width?: number; height?: number } | null>(null)
   const [fileProblem, setFileProblem] = useState<string | null>(null)
   const [generation, setGeneration] = useState(0)
+  // The upload answered before another file was chosen: its problem with the file no longer applies.
+  const [answeredBefore, setAnsweredBefore] = useState<AdminResult | null>(null)
   const form = useAdminForm(uploadTo(slug), {
     resetOnSuccess: true,
     onSuccess: (result) => {
@@ -245,6 +249,7 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
 
   function choose(file: File | undefined) {
     setFileProblem(null)
+    setAnsweredBefore(form.result)
     if (!file) {
       setPreview(null)
       return
@@ -260,10 +265,12 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
         setFileProblem(`That photograph is ${probe.naturalWidth.toLocaleString('en-IN')} pixels wide. Upload one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`)
       }
     }
+    // A file the browser cannot show is not a photograph the shop can use either.
+    probe.onerror = () => setFileProblem((current) => current ?? 'We could not read that file as a photograph. Choose a JPEG, PNG or WebP photograph.')
     probe.src = url
   }
 
-  const fileError = form.errors.file ?? fileProblem ?? undefined
+  const fileError = (form.result !== answeredBefore ? form.errors.file : undefined) ?? fileProblem ?? undefined
   return (
     <form
       onSubmit={(event) => {

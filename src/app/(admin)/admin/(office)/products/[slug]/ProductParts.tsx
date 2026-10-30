@@ -218,7 +218,7 @@ export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: Co
               className={styles.colourInput}
               disabled={form.pending}
             />
-            <span className={`${styles.muted} num`}>{hex.toUpperCase()}</span>
+            <span className={styles.muted}>{hex.toUpperCase()}</span>
           </span>
         )}
       </Field>

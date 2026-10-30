@@ -10,8 +10,8 @@ import { adjustStock } from '@/server/admin/stock'
 /**
  * A stock adjustment from the Stock screen or a size's history (ADMIN.md, screen 6): pieces
  * received, damaged or lost, or the number counted on the shelf, with an optional note. Every
- * role may adjust stock (stock.adjust). Written to the stock ledger; a size that comes back into
- * stock sends its waiting Notify me requests their message. Answers with the stock after it.
+ * role may adjust stock (stock.adjust). Written to the stock ledger; a size left in stock sends its
+ * waiting Notify me requests their message. Answers with the stock after it.
  */
 export async function adjustStockAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ stock?: number; notified?: number }>> {
   const access = await authorizeStaff('stock.adjust')

@@ -76,7 +76,7 @@ async function ProductOffice({ params }: { params: Params }) {
         status={<StatusChip kind="product" status={product.status} />}
         description={
           <>
-            {product.fabricLine}. {category}. Style <span className="num">{styleCode}</span>.
+            {product.fabricLine}. {category}. Style {styleCode}.
           </>
         }
         actions={
@@ -267,6 +267,7 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
   const title = (v: OfficeVariant) => variantTitle(product.name, v.size, several ? (colourOf(v)?.name ?? null) : null)
   return (
     <DataTable<OfficeVariant>
+      className={styles.adjustable}
       caption={`Sizes and stock of ${product.name}`}
       rows={rows}
       rowKey={(v) => v.id}
@@ -295,7 +296,7 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
                 key: 'adjust',
                 header: 'Adjust',
                 width: '13rem',
-                cell: (v: OfficeVariant) => <StockAdjust variantId={v.id} stock={v.stock} waiting={v.waiting} title={title(v)} />,
+                cell: (v: OfficeVariant) => <StockAdjust variantId={v.id} stock={v.stock} waiting={v.waiting} inShop={product.status === 'active'} title={title(v)} />,
               },
             ]
           : []),

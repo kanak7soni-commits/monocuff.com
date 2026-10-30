@@ -38,6 +38,7 @@ import { getProduct, listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, notifyRequests, outbox, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
 import { readProductSlugs } from '@/server/product-paths'
+import { catalogueChangedAt } from '@/lib/catalogue-changes'
 
 /*
  * The office's products, photographs and stock (ADMIN.md, screens 5 and 6) against a real
@@ -218,6 +219,23 @@ describe('prices in rupees', () => {
     expect(result).toEqual({ ok: false, message: 'Please check the price.', fieldErrors: { salePrice: 'The sale price must be lower than the price.' } })
     expect(await productRow('the-check-overcoat')).toMatchObject({ price: 54_000_00, compareAtPrice: null })
     expect(cache.tags).toEqual([])
+  })
+
+  it('refuses the same in the server function, whoever calls it, and an amount that is not whole rupees', async () => {
+    const arjun = await actor('manager')
+    expect(await updateProductPrice(arjun, 'the-check-overcoat', { price: 54_000_00, salePrice: 54_000_00 })).toMatchObject({
+      ok: false,
+      fieldErrors: { salePrice: 'The sale price must be lower than the price.' },
+    })
+    expect(await updateProductPrice(arjun, 'the-check-overcoat', { price: 54_000_50, salePrice: null })).toMatchObject({ ok: false, fieldErrors: { price: expect.any(String) } })
+    expect(await productRow('the-check-overcoat')).toMatchObject({ price: 54_000_00, compareAtPrice: null })
+  })
+
+  it('tells the shop’s proxy to read its product addresses again, so an archived product is gone at once', async () => {
+    const before = catalogueChangedAt()
+    await new Promise((resolve) => setTimeout(resolve, 2))
+    expect(await as('manager', () => updatePriceAction(null, form({ product: 'the-check-overcoat', price: '54,000', salePrice: '' })))).toMatchObject({ ok: true })
+    expect(catalogueChangedAt()).toBeGreaterThan(before)
   })
 })
 
@@ -634,6 +652,31 @@ describe('stock adjustments', () => {
     expect(await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'meera.iyer@example.in')))).toHaveLength(1)
   })
 
+  it('answers requests left waiting on a size in stock (an unpaid order’s pieces put back) at its next adjustment', async () => {
+    const neha = await actor('assistant')
+    const m = await variantOf('the-roll-neck', 'Ink', 'M')
+    expect(m.stock).toBeGreaterThan(1)
+    await db.insert(notifyRequests).values({ variantId: m.id, contact: 'kabir.mehta@example.in' })
+    expect((await listStock({ state: 'waiting' })).rows.map((r) => r.variantId)).toContain(m.id)
+
+    // Taking pieces away while some stay tells the customer too: it can be bought.
+    expect(await adjustStock(neha, { variantId: m.id, reason: 'damaged', quantity: 1, expected: null, note: 'Pulled thread' })).toMatchObject({
+      ok: true,
+      stock: m.stock - 1,
+      notified: 1,
+      message: `Damaged or lost: The Roll-neck, size M now has ${m.stock - 1} in stock. One customer who asked has been told it is back.`,
+    })
+    const sent = await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'kabir.mehta@example.in')))
+    expect(sent.map((x) => x.subject)).toEqual(['The Roll-neck, size M, is back in stock'])
+    expect((await listStock({ state: 'waiting' })).rows.map((r) => r.variantId)).not.toContain(m.id)
+
+    // A request waiting on a size counted down to none stays waiting.
+    await db.insert(notifyRequests).values({ variantId: m.id, contact: 'tara.sethi@example.in' })
+    expect(await adjustStock(neha, { variantId: m.id, reason: 'count', quantity: 0, expected: m.stock - 1, note: null })).toMatchObject({ ok: true, stock: 0, notified: 0 })
+    const [waiting] = await db.select().from(notifyRequests).where(eq(notifyRequests.contact, 'tara.sethi@example.in'))
+    expect(waiting!.notifiedAt).toBeNull()
+  })
+
   it('lists sizes by state, product and search, and pages them', async () => {
     const all = await listStock({})
     expect(all.total).toBeGreaterThan(50)
@@ -666,5 +709,32 @@ describe('the products list', () => {
     expect(ink.soldOutSizes).toBeGreaterThan(0)
     const byPrice = await listOfficeProducts({ status: 'active', sort: { key: 'price', dir: 'desc' } })
     expect(byPrice.rows[0]!.price).toBeGreaterThanOrEqual(byPrice.rows[1]!.price)
+  })
+
+  it('counts what each filter finds, for the pages and "11 products"', async () => {
+    for (const filter of [{}, { stock: 'sold_out' as const }, { stock: 'low' as const }, { q: '0901-31-01-75' }, { q: 'ink' }]) {
+      const { rows, total } = await listOfficeProducts(filter)
+      expect({ filter, total }).toEqual({ filter, total: rows.length })
+    }
+    const soldOut = await listOfficeProducts({ stock: 'sold_out' })
+    expect(soldOut.rows.length).toBeGreaterThan(0)
+    expect(soldOut.rows.every((r) => r.soldOutSizes > 0)).toBe(true)
+  })
+})
+
+describe('Notify me requests on a product’s page', () => {
+  it('counts the requests waiting for each size, whatever their ids', async () => {
+    const xs = await variantOf('the-ink-coat', 'Ink', 'XS')
+    await db.delete(notifyRequests).where(eq(notifyRequests.variantId, xs.id))
+    // Ids far from the size's own, so a count that compared the wrong columns would find none.
+    await db.insert(notifyRequests).values([
+      { variantId: xs.id, contact: 'first.waiting@example.in' },
+      { variantId: xs.id, contact: 'second.waiting@example.in' },
+      { variantId: xs.id, contact: 'told.already@example.in', notifiedAt: new Date() },
+    ])
+    const product = await getOfficeProduct('the-ink-coat')
+    expect(product!.variants.find((v) => v.id === xs.id)!.waiting).toBe(2)
+    expect(product!.variants.filter((v) => v.id !== xs.id).every((v) => v.waiting === 0)).toBe(true)
+    await db.delete(notifyRequests).where(eq(notifyRequests.variantId, xs.id))
   })
 })

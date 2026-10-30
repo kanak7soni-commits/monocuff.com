@@ -388,3 +388,14 @@
   object-fit: contain;
   background: var(--surface-sunk);
 }
+
+/*
+ * The sizes table has an Adjust form that shows over the rows below. On a tablet a wide table
+ * would scroll sideways in its own frame, which would also clip the open form: this one fits the
+ * page instead (its cells wrap), so the form shows whole.
+ */
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .adjustable.adjustable {
+    overflow: visible;
+  }
+}

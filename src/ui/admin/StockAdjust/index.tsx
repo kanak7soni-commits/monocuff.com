@@ -21,6 +21,11 @@ export interface StockAdjustProps {
   /** Notify me requests waiting for this size. */
   waiting: number
   /**
+   * Whether the product is in the shop. Customers waiting for a size of a draft or archived
+   * product are told only once it is published, and the preview says so.
+   */
+  inShop?: boolean
+  /**
    * `disclosure` (the Stock table): an "Adjust" button that opens the form in place, and closes
    * it again once saved. `open`: the form itself (a size's history page).
    */
@@ -37,7 +42,7 @@ function pieces(n: number) {
  * and the form says what will happen before it is saved ("Stock goes from 0 to 3. 2 customers who
  * asked will be told it is back."). Saved to the stock ledger by adjustStockAction.
  */
-export function StockAdjust({ variantId, stock, title, waiting, variant = 'disclosure' }: StockAdjustProps) {
+export function StockAdjust({ variantId, stock, title, waiting, inShop = true, variant = 'disclosure' }: StockAdjustProps) {
   const id = useId()
   const detailsRef = useRef<HTMLDetailsElement>(null)
   const summaryRef = useRef<HTMLElement>(null)
@@ -83,7 +88,9 @@ export function StockAdjust({ variantId, stock, title, waiting, variant = 'discl
           ? 'There are none in stock to take away.'
           : `There ${stock === 1 ? 'is' : 'are'} only ${pieces(stock)} in stock.`
         : `Stock goes from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
-            stock <= 0 && after > 0 && waiting > 0 ? ` ${waiting === 1 ? 'The customer who asked' : `The ${waiting} customers who asked`} will be told it is back.` : ''
+            after > 0 && waiting > 0
+              ? ` ${waiting === 1 ? 'The customer who asked' : `The ${waiting} customers who asked`} will be told it is back${inShop ? '' : ' once the product is published'}.`
+              : ''
           }`
 
   const body = (
@@ -133,6 +140,13 @@ export function StockAdjust({ variantId, stock, title, waiting, variant = 'discl
       ref={detailsRef}
       className={styles.details}
       onToggle={(event) => setOpen(event.currentTarget.open)}
+      onBlur={(event) => {
+        // From 768 px the open form covers the rows below: once focus moves on past it (Tab after
+        // Save), it closes, so the link or button now focused is not hidden under it. What was typed stays.
+        const next = event.relatedTarget as Node | null
+        const details = event.currentTarget
+        if (next && !details.contains(next) && details.open && window.matchMedia('(min-width: 768px)').matches) details.open = false
+      }}
       onKeyDown={(event) => {
         // Esc closes the form and hands focus back to its button.
         if (event.key === 'Escape' && detailsRef.current?.open) {

@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { revalidateTag } from 'next/cache'
+import { noteCatalogueChanged } from '@/lib/catalogue-changes'
 
 /*
  * What the office does to the shop's cached pages after a change (ADMIN.md, Principles).
@@ -22,9 +23,14 @@ import { revalidateTag } from 'next/cache'
  * cannot be called, and one behaviour everywhere is easier to reason about.
  */
 
-/** After any change to a product the shop shows. */
+/**
+ * After any change to a product the shop shows. Also tells src/proxy.ts to read its list of
+ * product addresses again (src/lib/catalogue-changes.ts), so an archived product answers 404 at
+ * once rather than the 200 of a page shell, and a product just published opens at once.
+ */
 export function expireCatalogue(): void {
   revalidateTag('catalog', { expire: 0 })
+  noteCatalogueChanged()
 }
 
 /** After a stock adjustment. */

@@ -201,13 +201,15 @@ describe('the office’s pages', () => {
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]))
 
-  it('sit in the (office) group, with the navigation, unless they stand alone in (bare)', () => {
+  it('sit in the (office) group, with the navigation, unless they stand alone in (bare) or are documents to print in (print)', () => {
     const pages = files(ADMIN)
       .filter((f) => /\/(page|route)\.tsx?$/.test(f))
       .map((f) => relative(ADMIN, f))
     expect(pages.length).toBeGreaterThanOrEqual(10)
-    const misplaced = pages.filter((p) => !p.startsWith('(office)/') && !p.startsWith('(bare)/') && p !== 'sign-out/route.ts')
+    const misplaced = pages.filter((p) => !p.startsWith('(office)/') && !p.startsWith('(bare)/') && !p.startsWith('(print)/') && p !== 'sign-out/route.ts')
     expect(misplaced).toEqual([])
     expect(pages.filter((p) => p.startsWith('(bare)/')).sort()).toEqual(['(bare)/password/page.tsx', '(bare)/sign-in/page.tsx'])
+    // The office's GST tax invoice, printed without the header and navigation.
+    expect(pages.filter((p) => p.startsWith('(print)/')).sort()).toEqual(['(print)/orders/[number]/invoice/page.tsx'])
   })
 })

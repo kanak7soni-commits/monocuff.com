@@ -52,6 +52,7 @@ vi.mock('next/cache', () => ({
   cacheLife: () => {},
   cacheTag: () => {},
   revalidateTag: () => {},
+  revalidatePath: () => {},
   updateTag: () => {},
   refresh: () => {},
 }))

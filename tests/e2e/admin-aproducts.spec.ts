@@ -1,3 +1,5 @@
+import { readdir, rm, rmdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import postgres from 'postgres'
@@ -42,6 +44,21 @@ async function axe(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
+/**
+ * Removes a product a test added, with the photographs it uploaded: the server under test writes
+ * them under public/uploads (src/server/storage), and nothing else would take them away again.
+ */
+async function removeProduct(slug: string) {
+  const photos = await db<{ src: string }[]>`select i.src from product_images i join products p on p.id = i.product_id where p.slug = ${slug}`
+  for (const { src } of photos) {
+    if (!/^\/uploads\/products\/\d+\/[a-z0-9-]+\.jpg$/.test(src)) continue
+    const file = join(process.cwd(), 'public', src)
+    await rm(file, { force: true })
+    if (!(await readdir(dirname(file)).catch(() => ['?'])).length) await rmdir(dirname(file)).catch(() => {})
+  }
+  await db`delete from products where slug = ${slug}`
+}
+
 /** Saves the price form on a product's office page. */
 async function savePrice(page: Page, price: string, sale: string) {
   const form = page.getByRole('form', { name: 'Price' })
@@ -50,12 +67,13 @@ async function savePrice(page: Page, price: string, sale: string) {
   await form.getByRole('button', { name: 'Save price' }).click()
 }
 
-/** Reloads a shop page until it shows `text` (the catalogue is expired at once; the first load after it renders afresh). */
+/**
+ * Opens a shop page once and expects `text` on it: the catalogue is expired at once
+ * ({ expire: 0 }), so the first load after a change renders afresh rather than serving the old page.
+ */
 async function shopShows(page: Page, path: string, text: string | RegExp) {
-  await expect(async () => {
-    await page.goto(path)
-    await expect(page.getByRole('main')).toContainText(text, { timeout: 2_000 })
-  }).toPass({ timeout: 30_000 })
+  await page.goto(path)
+  await expect(page.getByRole('main')).toContainText(text)
 }
 
 test.describe('prices', () => {
@@ -100,10 +118,8 @@ test.describe('prices', () => {
     await page.goto('/admin/products/the-check-overcoat')
     await savePrice(page, '54,000', '')
     await expect(page.getByText('The Check Overcoat now costs ₹54,000.').first()).toBeVisible()
-    await expect(async () => {
-      await page.goto('/women/sale')
-      await expect(page.getByRole('main').getByText('The Check Overcoat')).toHaveCount(0, { timeout: 2_000 })
-    }).toPass({ timeout: 30_000 })
+    await page.goto('/women/sale')
+    await expect(page.getByRole('main').getByText('The Check Overcoat')).toHaveCount(0)
   })
 })
 
@@ -112,7 +128,7 @@ test.describe('a new product', () => {
     const suffix = testInfo.project.name
     const name = `The Atelier Cape ${suffix === 'phone' ? 'Two' : 'One'}`
     const slug = name.toLowerCase().replace(/\s+/g, '-')
-    await db`delete from products where slug = ${slug}`
+    await removeProduct(slug)
 
     await signIn(page, 'manager', '/admin/products')
     await page.getByRole('link', { name: 'Add a product' }).click()
@@ -179,19 +195,30 @@ test.describe('a new product', () => {
     await expect(page.getByRole('link', { name: /View in the shop/ })).toBeVisible()
 
     // The shop opens it at once, without a rebuild, with its photograph.
-    await shopShows(page, `/products/${slug}`, name)
+    const opened = await page.goto(`/products/${slug}`)
+    expect(opened?.status()).toBe(200)
+    await expect(page.getByRole('main')).toContainText(name)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
     await expect(page.getByRole('main')).toContainText('₹38,500')
     const shopPhoto = page.getByRole('main').getByRole('img', { name: `A woman in the ${name} in ink, seen from the front against a pale wall` }).first()
     await expect.poll(() => shopPhoto.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 
-    // Archived again, so the other specs find the catalogue as seeded.
+    // Archived, it leaves the shop at once.
     await page.goto(`/admin/products/${slug}`)
     await page.getByRole('button', { name: 'Archive' }).click()
     await page.getByRole('dialog', { name: `Archive ${name}?` }).getByRole('button', { name: `Archive ${name}` }).click()
     await expect(page.getByText(`${name} is archived and no longer in the shop.`).first()).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'History' })).toBeVisible()
     await expect(page.getByRole('main')).toContainText('Archived')
+    // At once and with a real 404 (search engines drop it): the proxy reads the product list again
+    // after a change in the office, rather than keeping it for its minute.
+    const gone = await page.goto(`/products/${slug}`)
+    expect(gone?.status()).toBe(404)
+    await expect(page.getByRole('heading', { level: 1 })).not.toContainText(name)
+    await expect(page.getByRole('button', { name: /Add to bag/ })).toHaveCount(0)
+
+    // Taken away, with its photograph, so the other specs find the catalogue as seeded.
+    await removeProduct(slug)
   })
 })
 
@@ -225,6 +252,14 @@ test.describe('stock', () => {
     await adjust.getByRole('button', { name: /Save adjustment/ }).click()
     await expect(page.getByText('Received: The Check Overcoat, size L now has 2 in stock. One customer who asked has been told it is back.').first()).toBeVisible()
 
+    // The customer who follows the link can buy size L at once.
+    const shop = await browser.newPage()
+    await shop.goto('/products/the-check-overcoat')
+    const sizes = shop.getByRole('group', { name: /^Size/ })
+    await expect(sizes.getByRole('button', { name: /^L\b/ })).toBeVisible()
+    await expect(sizes.getByRole('button', { name: 'L Sold out' })).toHaveCount(0)
+    await shop.close()
+
     // The message is in the outbox, once, and the request is answered.
     const sent = await db<{ channel: string; subject: string; body: string }[]>`select channel, subject, body from outbox where recipient = ${contact} and template = 'back-in-stock'`
     expect(sent).toHaveLength(1)
@@ -232,6 +267,12 @@ test.describe('stock', () => {
     expect(sent[0]!.body).toContain('/products/the-check-overcoat')
     const [request] = await db<{ notified_at: Date | null }[]>`select notified_at from notify_requests where contact = ${contact}`
     expect(request!.notified_at).not.toBeNull()
+
+    // Staff can read what the customer was sent in Messages.
+    await page.goto(`/admin/messages?q=${encodeURIComponent(contact)}`)
+    const message = page.getByRole('main').getByRole('row').filter({ hasText: 'The Check Overcoat, size L, is back in stock' })
+    await expect(message).toHaveCount(1)
+    await expect(message).toContainText(contact)
 
     // The size's history shows the delivery, by whom and why.
     await page.goto(`/admin/stock/${l!.id}`)

@@ -494,7 +494,12 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
           <tbody>
             {Array.from({ length: count }, (_, index) => {
               const row = rows[index]
-              const rowError = errors[`measurements.${index}.label`] ?? errors[`measurements.${index}.point`] ?? sizes.map((s) => errors[`measurements.${index}.size.${s}`]).find(Boolean)
+              // The row's first problem, under its name; a size's problem says which size.
+              const sizeError = sizes
+                .map((s) => (errors[`measurements.${index}.size.${s}`] ? `${s === 'One size' ? s : `Size ${s}`}: ${errors[`measurements.${index}.size.${s}`]}` : null))
+                .find(Boolean)
+              const rowError = errors[`measurements.${index}.label`] ?? errors[`measurements.${index}.point`] ?? sizeError
+              const errorId = rowError ? `${id}-m-${index}-error` : undefined
               return (
                 <tr key={index}>
                   <td>
@@ -509,7 +514,7 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
                       maxLength={60}
                       autoComplete="off"
                       aria-invalid={errors[`measurements.${index}.label`] ? true : undefined}
-                      aria-describedby={rowError ? `${id}-m-${index}-error` : undefined}
+                      aria-describedby={errorId}
                     />
                     {rowError ? (
                       <span id={`${id}-m-${index}-error`} role="alert" className={styles.cellError}>
@@ -530,6 +535,7 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
                       autoComplete="off"
                       autoCapitalize="characters"
                       aria-invalid={errors[`measurements.${index}.point`] ? true : undefined}
+                      aria-describedby={errors[`measurements.${index}.point`] ? errorId : undefined}
                     />
                   </td>
                   {sizes.map((size) => (
@@ -546,6 +552,7 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
                         maxLength={5}
                         autoComplete="off"
                         aria-invalid={errors[`measurements.${index}.size.${size}`] ? true : undefined}
+                        aria-describedby={errors[`measurements.${index}.size.${size}`] ? errorId : undefined}
                       />
                     </td>
                   ))}

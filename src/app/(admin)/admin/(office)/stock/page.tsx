@@ -93,6 +93,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
       ) : null}
 
       <DataTable
+        className={styles.adjustable}
         caption={captionFor(state)}
         rows={rows}
         rowKey={(r) => r.variantId}
@@ -138,7 +139,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
             key: 'history',
             header: 'History',
             cell: (r) => (
-              <Link href={`/admin/stock/${r.variantId}`} prefetch={false}>
+              <Link href={`/admin/stock/${r.variantId}`} prefetch={false} className={styles.oneWord}>
                 History<span className="visually-hidden"> of {variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}</span>
               </Link>
             ),
@@ -150,7 +151,13 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                   header: 'Adjust',
                   width: '13rem',
                   cell: (r: StockRow) => (
-                    <StockAdjust variantId={r.variantId} stock={r.stock} waiting={r.waiting} title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)} />
+                    <StockAdjust
+                      variantId={r.variantId}
+                      stock={r.stock}
+                      waiting={r.waiting}
+                      inShop={r.productStatus === 'active'}
+                      title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}
+                    />
                   ),
                 },
               ]

@@ -114,6 +114,8 @@
 
 /* Garment measurements: a small table that scrolls on its own on a phone. */
 .measureWrap {
+  /* Positioned, so the cells' visually hidden labels scroll with the table instead of widening the page. */
+  position: relative;
   max-width: 100%;
   margin: var(--s-3) 0;
   overflow-x: auto;

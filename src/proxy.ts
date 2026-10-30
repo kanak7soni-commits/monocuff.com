@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
+import { catalogueChangedAt } from '@/lib/catalogue-changes'
 import { signInHref } from '@/lib/sign-in'
 import { store } from '@/theme/store'
 
@@ -80,21 +81,25 @@ async function collectionSlugs(): Promise<Record<'women' | 'men', Set<string>> |
 /*
  * Products (/products/the-ink-coat) are prerendered too, and an unknown one would likewise be
  * served the shared shell with a 200 first, so it is answered here from the products on sale,
- * kept for a minute in the same way. A product published in the office within that minute is not
- * in the list yet, so an address missing from it is looked up again (at most once a second,
- * so a run of unknown addresses cannot keep the database busy): a new product opens at once.
+ * kept for a minute in the same way. A change made in the office on this server (a product
+ * published, archived or moved to draft) makes the list be read again at once
+ * (src/lib/catalogue-changes.ts), so an archived product answers 404 straight away. A product
+ * published on another server is not in the list yet, so an address missing from it is looked up
+ * again (at most once a second, so a run of unknown addresses cannot keep the database busy).
  */
 const PRODUCT_RECHECK_MS = 1_000
 let products: { at: number; slugs: Set<string> } | null = null
 let loadingProducts: Promise<Set<string> | null> | null = null
 
 async function productSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Set<string> | null> {
-  if (products && Date.now() - products.at < maxAge) return products.slugs
+  if (products && Date.now() - products.at < maxAge && products.at > catalogueChangedAt()) return products.slugs
+  // The time the read starts: a change committed while it runs makes the next request read again.
+  const startedAt = Date.now()
   loadingProducts ??= import('@/server/product-paths')
     .then(({ readProductSlugs }) => readProductSlugs())
     .then((found) => {
       const slugs = new Set(found)
-      products = { at: Date.now(), slugs }
+      products = { at: startedAt, slugs }
       return slugs
     })
     .catch(() => products?.slugs ?? null)

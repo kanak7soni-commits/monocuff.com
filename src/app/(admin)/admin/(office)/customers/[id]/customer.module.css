@@ -1,0 +1,48 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--s-7);
+}
+
+.main,
+.side {
+  min-width: 0;
+}
+
+.inlinePrice {
+  display: inline;
+}
+
+.chipLine {
+  display: flex;
+  align-self: flex-start;
+}
+
+.addresses {
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.address {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.addressName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 600;
+}
+
+@media (min-width: 1280px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  }
+}

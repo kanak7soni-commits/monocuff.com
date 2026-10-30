@@ -2,8 +2,17 @@ import { execSync } from 'node:child_process'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
-import { addNoteAction, cancelOrderAction, issueRefundAction, markPackedAction, shipOrderAction } from '@/app/actions/admin/orders'
-import { markReceivedAction } from '@/app/actions/admin/returns'
+import {
+  addNoteAction,
+  addTrackingAction,
+  cancelOrderAction,
+  issueRefundAction,
+  markDeliveredAction,
+  markPackedAction,
+  payRefundAction,
+  shipOrderAction,
+} from '@/app/actions/admin/orders'
+import { cancelReturnAction, markExchangedAction, markPickedUpAction, markReceivedAction, refundReturnAction } from '@/app/actions/admin/returns'
 import { istDateValue, istDateTimeValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
 import { listActions } from '@/server/admin/audit'
@@ -44,6 +53,7 @@ import {
 } from '@/server/db/schema'
 import { applyPaymentOutcome, expireStaleOrders, placeOrder, REFUND_DUE } from '@/server/orders'
 import { getReturnable, requestReturn } from '@/server/returns'
+import { sendOrderCancelled, sendRefundIssued } from '@/server/messages'
 import { moveStock } from '@/server/stock-movements'
 import { trackOrder } from '@/server/track'
 
@@ -246,6 +256,30 @@ describe('who may do what', () => {
     const cancel = await asBrowser(neha, () => cancelOrderAction(null, form({ number: order.number, reason: 'customer' })))
     expect(cancel).toEqual({ ok: false, message: 'Only managers and owners can do this.' })
     expect(await db.select().from(refunds).where(eq(refunds.orderId, order.id))).toHaveLength(0)
+
+    // Every action asks who is signed in first, and refuses a role without the permission before reading the form.
+    const actions = [
+      [markPackedAction, false],
+      [shipOrderAction, false],
+      [addTrackingAction, false],
+      [markDeliveredAction, false],
+      [addNoteAction, false],
+      [cancelOrderAction, true],
+      [issueRefundAction, true],
+      [payRefundAction, true],
+      [markPickedUpAction, false],
+      [markReceivedAction, false],
+      [markExchangedAction, false],
+      [refundReturnAction, true],
+      [cancelReturnAction, true],
+    ] as const
+    for (const [action, managersOnly] of actions) {
+      expect(await action(null, form({})), action.name).toEqual({ ok: false, message: 'You have been signed out. Please sign in again.' })
+      const asAssistant = await asBrowser(neha, () => action(null, form({})))
+      expect(asAssistant.ok, action.name).toBe(false)
+      if (managersOnly) expect(asAssistant.message, action.name).toBe('Only managers and owners can do this.')
+      else expect(asAssistant.message, action.name).not.toBe('Only managers and owners can do this.')
+    }
 
     // The assistant packs through the action, and the audit names her.
     expect(await asBrowser(neha, () => markPackedAction(null, form({ number: order.number })))).toEqual({ ok: true, message: `Order ${order.number} marked packed.` })
@@ -799,6 +833,35 @@ describe('notes, lists and the outbox', () => {
     // Ananya chose WhatsApp updates at checkout.
     expect((await sent('+919820041873', 'order-delivered'))[0]!.channel).toBe('whatsapp')
     expect((await sent('ananya.rao@gmail.com', 'order-delivered'))[0]!.body).toContain('/account/orders/TN-0396')
+  })
+})
+
+describe('messages written with the change', () => {
+  it('writes a customer message in the transaction of its change, so a change rolled back sends nothing', async () => {
+    const recipient = { email: 'rolled.back@example.in', mobile: '+919811100001', whatsapp: false, orderNumber: 'TN-9998' }
+    await db
+      .transaction(async (tx) => {
+        await sendOrderCancelled({ ...recipient, reason: 'customer', refund: null }, tx)
+        await sendRefundIssued({ ...recipient, amount: 100_00, destination: 'your card ending 1111', expectedBy: 'Monday 2 November', window: '5 to 7 working days', dependsOnBank: true }, tx)
+        throw new Error('roll back')
+      })
+      .catch(() => undefined)
+    expect(await db.select().from(outbox).where(eq(outbox.recipient, recipient.email))).toHaveLength(0)
+    expect(await db.select().from(outbox).where(eq(outbox.recipient, recipient.mobile))).toHaveLength(0)
+  })
+
+  it('sends nothing for a step that is refused, and exactly one message per channel for one that is saved', async () => {
+    const order = await place([{ id: (await variant('the-driving-gloves', 'Chestnut', '8')).id }])
+    const neha = await actor('assistant')
+    // Not packed yet: shipping is refused and the customer hears nothing.
+    expect(await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: nextAwb(), arrives: in3Days() })).toMatchObject({ ok: false })
+    expect(await sent(order.email, 'order-dispatched')).toHaveLength(0)
+    await packAndShip(order.number, nextAwb())
+    expect(await sent(order.email, 'order-dispatched')).toHaveLength(1)
+    expect(await sent(order.mobile, 'order-dispatched')).toHaveLength(1)
+    // Pressed again: refused, and no second message.
+    expect(await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: nextAwb(), arrives: in3Days() })).toMatchObject({ ok: false })
+    expect(await sent(order.email, 'order-dispatched')).toHaveLength(1)
   })
 })
 

@@ -45,8 +45,8 @@ import { Refusal, transact } from './tx'
  *   requested | pickup_scheduled → cancelled
  *
  * Each step checks the permission, validates with zod, locks the order and then the return in one
- * transaction, moves stock through the ledger, writes the audit log, and messages the customer
- * once saved. The Server Actions (src/app/actions/admin/returns.ts) refresh the shop.
+ * transaction, moves stock through the ledger, writes the audit log, and writes the customer's
+ * message to the outbox in that same transaction. The Server Actions (src/app/actions/admin/returns.ts) refresh the shop.
  */
 
 type ReturnRow = typeof returns.$inferSelect
@@ -369,8 +369,7 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
   const parsed = pickSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
 
-  let notice: Parameters<typeof sendReturnPickedUp>[0] | null = null
-  const result = await transact(async (tx): Promise<AdminResult> => {
+  return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, parsed.data.number)
     if (!found) return refused('We could not find that return.')
     const { ret, order } = found
@@ -409,21 +408,22 @@ export async function markPickedUp(actor: Actor, raw: unknown): Promise<AdminRes
     await tx.update(returns).set({ status: 'picked_up' }).where(eq(returns.id, ret.id))
     await recordAction(tx, actor, 'return.picked_up', 'return', ret.number, { order: order.number, ...(handed.length ? { handedOver: handed } : {}) })
     const exchangeOnly = lines.every(({ line }) => line.exchangeSize)
-    notice = {
-      email: order.email,
-      mobile: order.mobile,
-      returnNumber: ret.number,
-      newSizes: handed,
-      exchangeOnly,
-      refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, destination: await refundsTo(tx, order) } : null,
-    }
+    await sendReturnPickedUp(
+      {
+        email: order.email,
+        mobile: order.mobile,
+        returnNumber: ret.number,
+        newSizes: handed,
+        exchangeOnly,
+        refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, destination: await refundsTo(tx, order) } : null,
+      },
+      tx,
+    )
     return {
       ok: true,
       message: `Return ${ret.number} marked picked up.${handed.length ? ` ${countLabel(handed.length, 'exchange size')} taken from stock.` : ''} The customer has been told.`,
     }
   })
-  if (notice) await sendReturnPickedUp(notice)
-  return result
 }
 
 /* ───────────────────────── Mark received ───────────────────────── */
@@ -460,8 +460,7 @@ export async function markReceived(actor: Actor, raw: unknown): Promise<AdminRes
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
 
-  let notice: Parameters<typeof sendReturnReceived>[0] | null = null
-  const result = await transact(async (tx): Promise<AdminResult> => {
+  return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
     if (!found) return refused('We could not find that return.')
     const { ret, order } = found
@@ -496,22 +495,23 @@ export async function markReceived(actor: Actor, raw: unknown): Promise<AdminRes
       ...(notified ? { notified } : {}),
     })
     const exchangeOnly = lines.every(({ line }) => line.exchangeSize)
-    notice = {
-      email: order.email,
-      mobile: order.mobile,
-      returnNumber: ret.number,
-      newSizes: lines.filter(({ line }) => line.exchangeSize).map(({ line }) => line.exchangeSize!),
-      exchangeOnly,
-      refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, destination: await refundsTo(tx, order) } : null,
-    }
+    await sendReturnReceived(
+      {
+        email: order.email,
+        mobile: order.mobile,
+        returnNumber: ret.number,
+        newSizes: lines.filter(({ line }) => line.exchangeSize).map(({ line }) => line.exchangeSize!),
+        exchangeOnly,
+        refund: ret.refundAmount > 0 ? { amount: ret.refundAmount, destination: await refundsTo(tx, order) } : null,
+      },
+      tx,
+    )
     const next = ret.refundAmount > 0 ? ` Refund ${formatINR(ret.refundAmount)} next.` : ' Mark it exchanged to close it.'
     return {
       ok: true,
       message: `Return ${ret.number} marked received, ${pieces ? `${countLabel(pieces, 'item')} back in stock` : 'nothing put back into stock'}.${next}`,
     }
   })
-  if (notice) await sendReturnReceived(notice)
-  return result
 }
 
 /* ───────────────────────── Refund a return ───────────────────────── */
@@ -622,8 +622,7 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
 
-  let notice: Parameters<typeof sendReturnCancelled>[0] | null = null
-  const result = await transact(async (tx): Promise<AdminResult> => {
+  return transact(async (tx): Promise<AdminResult> => {
     const found = await lockReturn(tx, input.number)
     if (!found) return refused('We could not find that return.')
     const { ret, order } = found
@@ -639,17 +638,18 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
     const [shipment] = await tx.select({ events: shipments.events }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     const delivered = deliveredOn({ status: order.status, estimatedDelivery: order.estimatedDelivery, shipment: shipment ?? null })
     const until = delivered ? addDays(delivered, store.policies.returnDays) : null
-    notice = {
-      email: order.email,
-      mobile: order.mobile,
-      returnNumber: ret.number,
-      newSizes: lines.filter(({ line }) => line.exchangeSize).map(({ line }) => line.exchangeSize!),
-      exchangeOnly: lines.every(({ line }) => line.exchangeSize),
-      askedByCustomer: input.reason === 'customer',
-      returnUntil: until && until > now ? formatWeekdayDate(until) : null,
-    }
+    await sendReturnCancelled(
+      {
+        email: order.email,
+        mobile: order.mobile,
+        returnNumber: ret.number,
+        newSizes: lines.filter(({ line }) => line.exchangeSize).map(({ line }) => line.exchangeSize!),
+        exchangeOnly: lines.every(({ line }) => line.exchangeSize),
+        askedByCustomer: input.reason === 'customer',
+        returnUntil: until && until > now ? formatWeekdayDate(until) : null,
+      },
+      tx,
+    )
     return { ok: true, message: `Return ${ret.number} cancelled. The customer has been told the courier will not call.` }
   })
-  if (notice) await sendReturnCancelled(notice)
-  return result
 }

@@ -392,6 +392,8 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
   const { order, payments, refunds, money } = detail
   const manager = can(role, 'refunds.issue')
   const pending = refunds.filter((r) => r.status === 'pending')
+  // One primary button per view: paying a refund leads only when the order has no next step.
+  const payVariant = nextOrderStep(order.status) ? 'secondary' : 'primary'
   return (
     <AdminSection title="Payment and refunds" description={order.paymentMethod ? `Chosen at checkout: ${paymentMethodDetail({ method: order.paymentMethod })}` : undefined}>
       <KeyValue
@@ -406,14 +408,14 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
 
       {pending.length ? (
         <div className={styles.owed}>
-          {pending.map((refund) => (
+          {pending.map((refund, index) => (
             <Notice key={refund.id} tone="error" title="Refund to pay.">
               <Amount value={refund.amount} /> recorded {formatStamp(refund.createdAt, now)} by {refund.staffName} ({refund.reasonLabel.toLowerCase()}) has not been paid back yet.{' '}
               {manager ? null : 'A manager or owner pays it.'}
               {manager ? (
                 <span className={styles.noticeAction}>
                   <ConfirmDialog
-                    trigger={{ label: `Pay ${formatINR(refund.amount)} back`, variant: 'primary' }}
+                    trigger={{ label: `Pay ${formatINR(refund.amount)} back`, variant: index === 0 ? payVariant : 'secondary' }}
                     title={`Pay ${formatINR(refund.amount)} back?`}
                     confirmLabel={`Pay ${formatINR(refund.amount)} back`}
                     pendingLabel="Paying the refund"

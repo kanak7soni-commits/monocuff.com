@@ -1,0 +1,219 @@
+import 'server-only'
+
+import { and, asc, count, eq, gt, gte, isNotNull, lt, lte, sql, type SQL } from 'drizzle-orm'
+import { addUp, fillDays, istDays, OVERVIEW_LIST_SIZE, type DayTally, type DayWindow, type Figures } from '@/lib/admin-overview'
+import type { Paise } from '@/lib/money'
+import { store } from '@/theme/store'
+import { db } from '../db/client'
+import { notifyRequests, orders, productColours, products, returns, variants } from '../db/schema'
+import { listOrders, type OrderListRow } from './orders'
+import { listRefundsOwed, type RefundOwed } from './refunds'
+import { listReturns, type ReturnListRow } from './returns'
+import { LOW_STOCK } from './stock'
+
+/*
+ * The office overview (ADMIN.md, screen 2): the figures for today and the last seven days, and the
+ * lists of work waiting, each leading to its filtered list (OVERVIEW_LINKS in
+ * src/lib/admin-overview.ts). Read-only; the page checks `overview.view` (every role).
+ *
+ * The figures come from the orders' stored totals, never recomputed: an order counts on the day
+ * it was placed in India (paid, or confirmed for cash on delivery), and an order cancelled since
+ * is left out of the sales and counted on its own. Checkouts never paid for were never placed.
+ */
+
+/* ───────────────────────── Figures ───────────────────────── */
+
+export interface DayFigures extends Figures {
+  /** "2026-10-30" (IST). */
+  day: string
+  start: Date
+}
+
+export interface OverviewFigures {
+  today: DayFigures
+  /** Today and the six days before it. */
+  week: Figures & { from: string; to: string }
+  /** The same seven days one by one, oldest first. */
+  days: DayFigures[]
+}
+
+/** The store's time zone as an SQL literal (a fixed setting, checked to be a zone name). */
+const zone = (() => {
+  if (!/^[A-Za-z_]+(?:\/[A-Za-z_+-]+)*$/.test(store.timeZone)) throw new Error(`Unexpected time zone "${store.timeZone}"`)
+  return sql.raw(`'${store.timeZone}'`)
+})()
+
+/** The calendar day an order was placed on, in India ("orders"."placed_at" written out: it is grouped by too). */
+const placedDay = sql<string>`to_char(${sql.raw('"orders"."placed_at"')} at time zone ${zone}, 'YYYY-MM-DD')`
+
+/** Each day's orders in the window (placed, by IST day), as stored. */
+async function tallies(window: readonly DayWindow[]): Promise<DayTally[]> {
+  const first = window[0]!
+  const last = window[window.length - 1]!
+  const rows = await db
+    .select({
+      day: placedDay,
+      orders: sql<number>`count(*) filter (where ${orders.status} <> 'cancelled')::int`,
+      sales: sql<string>`coalesce(sum(${orders.total}) filter (where ${orders.status} <> 'cancelled'), 0)::bigint`,
+      tax: sql<string>`coalesce(sum(${orders.taxTotal}) filter (where ${orders.status} <> 'cancelled'), 0)::bigint`,
+      cancelled: sql<number>`count(*) filter (where ${orders.status} = 'cancelled')::int`,
+    })
+    .from(orders)
+    .where(and(isNotNull(orders.placedAt), gte(orders.placedAt, first.start), lt(orders.placedAt, last.end)))
+    .groupBy(placedDay)
+  return rows.map((r) => ({ day: r.day, orders: Number(r.orders), sales: Number(r.sales), tax: Number(r.tax), cancelled: Number(r.cancelled) }))
+}
+
+/**
+ * Orders, sales including GST, sales net of GST and the average order, for today and for the last
+ * seven days (today included), by the calendar day in India. `now` is for tests.
+ */
+export async function overviewFigures(now: Date = new Date()): Promise<OverviewFigures> {
+  const window = istDays(now)
+  const filled = fillDays(window, await tallies(window))
+  const days = filled.map((tally, index) => ({ ...addUp([tally]), day: tally.day, start: window[index]!.start }))
+  return {
+    today: days[days.length - 1]!,
+    week: { ...addUp(filled), from: window[0]!.day, to: window[window.length - 1]!.day },
+    days,
+  }
+}
+
+/* ───────────────────────── Work waiting ───────────────────────── */
+
+export interface WorkList<Row> {
+  /** How many there are in all. */
+  total: number
+  /** The first few, the one to do first at the top. */
+  rows: Row[]
+}
+
+export interface UnpaidRow {
+  number: string
+  customer: string
+  city: string
+  startedAt: Date
+  /** When the items held for it go back on sale if it is still unpaid. */
+  dueBy: Date | null
+  total: Paise
+  method: (typeof orders.$inferSelect)['paymentMethod']
+}
+
+export interface StockWorkRow {
+  variantId: number
+  productSlug: string
+  productName: string
+  colourName: string
+  /** How many colours the product comes in (the colour is named only when there is a choice). */
+  colours: number
+  size: string
+  stock: number
+  /** Notify me requests waiting. */
+  waiting: number
+}
+
+export interface OverviewWork {
+  toPack: WorkList<OrderListRow>
+  /** Packed and waiting for the courier (a count: the list is the Orders screen's). */
+  toShip: number
+  unpaid: WorkList<UnpaidRow>
+  /** Refunds to pay and payments marked refund due, oldest first, with what is owed in all. */
+  refundsOwed: WorkList<RefundOwed> & { amount: Paise }
+  toPickUp: WorkList<ReturnListRow>
+  /** Returns asked for without a pickup booked (rare: the shop books one as the return is made). */
+  requested: number
+  toReceive: WorkList<ReturnListRow>
+  lowStock: WorkList<StockWorkRow>
+  /** Sold-out sizes with Notify me requests waiting. */
+  soldOutWaiting: WorkList<StockWorkRow>
+}
+
+const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants.id} and n.notified_at is null)::int`
+const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products.id})::int`
+
+/** Sizes of products in the shop matching `where`, ordered, with how many there are. */
+async function stockWork(where: SQL | undefined, order: SQL[], limit: number): Promise<WorkList<StockWorkRow>> {
+  const [rows, [counted]] = await Promise.all([
+    db
+      .select({
+        variantId: variants.id,
+        productSlug: products.slug,
+        productName: products.name,
+        colourName: productColours.name,
+        colours: colourCount,
+        size: variants.size,
+        stock: variants.stock,
+        waiting: waitingCount,
+      })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .innerJoin(productColours, eq(productColours.id, variants.colourId))
+      .where(and(eq(products.status, 'active'), where))
+      .orderBy(...order, asc(products.name), asc(productColours.sort), asc(variants.sort), asc(variants.id))
+      .limit(limit),
+    db
+      .select({ n: count() })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(and(eq(products.status, 'active'), where)),
+  ])
+  return { total: counted?.n ?? 0, rows: rows.map((r) => ({ ...r, colours: Number(r.colours), waiting: Number(r.waiting) })) }
+}
+
+async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
+  const where = eq(orders.status, 'pending_payment')
+  const [rows, [counted]] = await Promise.all([
+    db
+      .select({
+        number: orders.number,
+        address: orders.shippingAddress,
+        createdAt: orders.createdAt,
+        dueBy: orders.paymentDueBy,
+        total: orders.total,
+        method: orders.paymentMethod,
+      })
+      .from(orders)
+      .where(where)
+      // Those still open first (staff may chase them), then those whose time ran out (the scheduled job releases them).
+      .orderBy(sql`(${orders.paymentDueBy} > now()) desc nulls last`, asc(orders.createdAt), asc(orders.number))
+      .limit(limit),
+    db.select({ n: count() }).from(orders).where(where),
+  ])
+  return {
+    total: counted?.n ?? 0,
+    rows: rows.map((r) => ({ number: r.number, customer: r.address.fullName, city: r.address.city, startedAt: r.createdAt, dueBy: r.dueBy, total: r.total, method: r.method })),
+  }
+}
+
+/**
+ * The lists of work waiting, the first `limit` of each (the one to do first at the top) and how
+ * many there are: orders to pack (oldest first), unpaid checkouts, money owed back, returns to
+ * pick up (earliest pickup first) and to receive, sizes running low, and sold-out sizes customers
+ * are waiting for. Sizes count only for products in the shop.
+ */
+export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
+  const oldestFirst = { key: 'placed', dir: 'asc' } as const
+  const byPickup = { key: 'pickup', dir: 'asc' } as const
+  const [toPack, [toShip], unpaid, owed, toPickUp, [requested], toReceive, lowStock, soldOutWaiting] = await Promise.all([
+    listOrders({ status: 'confirmed', sort: oldestFirst, pageSize: limit }),
+    db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
+    unpaidWork(limit),
+    listRefundsOwed(500),
+    listReturns({ status: 'pickup_scheduled', sort: byPickup, pageSize: limit }),
+    db.select({ n: count() }).from(returns).where(eq(returns.status, 'requested')),
+    listReturns({ status: 'picked_up', sort: byPickup, pageSize: limit }),
+    stockWork(and(gt(variants.stock, 0), lte(variants.stock, LOW_STOCK)), [asc(variants.stock)], limit),
+    stockWork(and(lte(variants.stock, 0), sql`${waitingCount} > 0`), [sql`${waitingCount} desc`], limit),
+  ])
+  return {
+    toPack: { total: toPack.total, rows: toPack.rows },
+    toShip: toShip?.n ?? 0,
+    unpaid,
+    refundsOwed: { total: owed.length, rows: owed.slice(0, limit), amount: owed.reduce((sum, o) => sum + o.amount, 0) },
+    toPickUp: { total: toPickUp.total, rows: toPickUp.rows },
+    requested: requested?.n ?? 0,
+    toReceive: { total: toReceive.total, rows: toReceive.rows },
+    lowStock,
+    soldOutWaiting,
+  }
+}

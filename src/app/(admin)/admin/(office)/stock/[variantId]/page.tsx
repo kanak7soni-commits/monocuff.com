@@ -84,7 +84,7 @@ async function StockVariant({ params }: { params: Params }) {
           />
           {can(staff.role, 'stock.adjust') ? (
             <AdminSection title="Adjust stock">
-              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} waiting={variant.waiting} title={title} />
+              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} waiting={variant.waiting} inShop={variant.productStatus === 'active'} title={title} />
             </AdminSection>
           ) : null}
         </div>
@@ -101,9 +101,9 @@ async function StockVariant({ params }: { params: Params }) {
                 align: 'end',
                 phone: 'title',
                 cell: (m) => (
-                  <span className={`num ${styles.change}`}>
+                  <span className={styles.change}>
                     {m.delta > 0 ? '+' : '−'}
-                    {Math.abs(m.delta).toLocaleString('en-IN')}
+                    <span className="num">{Math.abs(m.delta).toLocaleString('en-IN')}</span>
                   </span>
                 ),
               },

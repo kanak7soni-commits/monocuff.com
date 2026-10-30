@@ -63,8 +63,13 @@ export interface StockRow {
   waiting: number
 }
 
-const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants.id} and n.notified_at is null)::int`
-const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products.id})::int`
+/*
+ * Ids written out in full ("variants"."id") in these subqueries: Drizzle leaves a column bare in
+ * the select list of a query on one table, and a bare "id" would be the subquery's own row's id.
+ */
+const variantIdColumn = sql`${variants}.${sql.identifier('id')}`
+const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null)::int`
+const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')})::int`
 
 function stockWhere(filter: StockFilter): SQL | undefined {
   const where: SQL[] = []
@@ -178,7 +183,7 @@ export async function getStockVariant(variantId: number): Promise<StockVariant |
       sku: variants.sku,
       stock: variants.stock,
       waiting: waitingCount,
-      waitingSince: sql<Date | null>`(select min(n.created_at) from ${notifyRequests} n where n.variant_id = ${variants.id} and n.notified_at is null)`,
+      waitingSince: sql<Date | null>`(select min(n.created_at) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null)`,
     })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
@@ -258,7 +263,8 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[]): 
  * A stock change made by hand: pieces received, damaged or lost, or the number counted on the
  * shelf. Written to the ledger with the staff member and the note; refuses to go below zero, and
  * refuses a count when the stock has changed since the form was opened (an order came in). A size
- * that comes back into stock sends its waiting Notify me requests their message. Needs stock.adjust.
+ * left in stock sends its waiting Notify me requests their message (a size back from none, or one
+ * whose requests were left waiting when an unpaid order's pieces went back). Needs stock.adjust.
  */
 export async function adjustStock(staffMember: Staff, input: StockAdjustInput): Promise<AdminResult<{ stock: number; notified: number }>> {
   if (!can(staffMember.role, 'stock.adjust')) return refused(refusalFor('stock.adjust'))
@@ -307,7 +313,10 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
         fieldErrors: { quantity: `Enter ${moved.stock} or fewer: that is all there is in stock.` },
       }
     }
-    const notified = moved.backInStock ? await notifyBackInStock(tx, [variant.id]) : 0
+    // A size back in stock tells the customers waiting for it. So does any adjustment that leaves a
+    // size in stock while requests still wait: the shop's order engine puts back an unpaid order's
+    // pieces without a message, and those customers should not wait for the next delivery.
+    const notified = moved.after > 0 ? await notifyBackInStock(tx, [variant.id]) : 0
     await recordAction(tx, staffMember, 'stock.adjusted', 'variant', variant.id, {
       reason: ledgerReason(input.reason),
       delta,

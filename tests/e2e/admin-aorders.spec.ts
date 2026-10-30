@@ -16,9 +16,18 @@ const PASSWORD = 'atelier-office-2026'
 const STAFF = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
 const ANANYA = { e164: '+919820041873', typed: '98200 41873' }
 
+/** The orders each test makes for Ananya; they leave her account once the test is over. */
+const made: string[] = []
+
 test.beforeEach(async () => {
   await db`delete from rate_limit_hits where bucket like 'staff-%' or bucket like 'track:%'`
   await forgetSignInCodeLimits()
+})
+
+// The shop's own journeys (account.spec.ts, a11y.spec.ts) read Ananya's account as the seed left
+// it, in this run's other project too: the orders, returns and refunds made here become a guest's.
+test.afterEach(async () => {
+  if (made.length) await db`update orders set user_id = null where id in ${db(made.splice(0))}`
 })
 
 test.afterAll(async () => {
@@ -112,6 +121,7 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
   const [after] = await db<{ stock: number }[]>`update variants set stock = stock - 1 where id = ${v!.id} returning stock`
   await db`insert into stock_movements (variant_id, delta, stock_after, reason, order_id) values (${v!.id}, -1, ${after!.stock}, 'order', ${order!.id})`
   const events = cod ? [{ at: placed.toISOString(), type: 'created' }] : [{ at: placed.toISOString(), type: 'created' }, { at: placed.toISOString(), type: 'captured', detail: 'Test card' }]
+  made.push(order!.id)
   await db`insert into payments (order_id, provider, provider_ref, method, amount, status, card_last4, events, created_at)
     values (${order!.id}, 'test', ${`pay_test_${number}`}, ${cod ? 'cod' : 'card'}, ${v!.price}, ${cod ? 'created' : 'captured'}, ${cod ? null : '1111'}, ${db.json(events)}, ${placed})`
   return { id: order!.id, number, total: v!.price, lines: [{ lineId: line!.id, variantId: v!.id, price: v!.price, quantity: 1 }] }
@@ -180,8 +190,8 @@ test.describe('orders in the office', () => {
 
     // The customer, without signing in, finds it on Track an order.
     await page.goto('/track')
-    await main(page).getByLabel('Order number').fill(order.number)
-    await main(page).getByLabel('Mobile number').fill(ANANYA.typed)
+    await main(page).getByRole('textbox', { name: 'Order number' }).fill(order.number)
+    await main(page).getByRole('textbox', { name: 'Mobile number' }).fill(ANANYA.typed)
     await main(page).getByRole('button', { name: 'Track order' }).click()
     await expect(main(page).getByText(`Shipped with Blue Dart, AWB ${awb}`)).toBeVisible()
 
@@ -193,8 +203,8 @@ test.describe('orders in the office', () => {
     await expect(update).toBeHidden()
     await expect(chips(neha)).toContainText('Out for delivery')
     await page.reload()
-    await main(page).getByLabel('Order number').fill(order.number)
-    await main(page).getByLabel('Mobile number').fill(ANANYA.typed)
+    await main(page).getByRole('textbox', { name: 'Order number' }).fill(order.number)
+    await main(page).getByRole('textbox', { name: 'Mobile number' }).fill(ANANYA.typed)
     await main(page).getByRole('button', { name: 'Track order' }).click()
     await expect(main(page).getByRole('heading', { name: 'Arrives today' })).toBeVisible()
 
@@ -216,7 +226,7 @@ test.describe('orders in the office', () => {
     await main(neha).getByRole('link', { name: 'GST invoice' }).click()
     await expect(neha.getByRole('heading', { level: 1, name: 'Tax invoice' })).toBeVisible()
     await neha.goto(`/admin/messages?q=${order.number}`)
-    await expect(main(neha).getByText('Order on its way').first()).toBeVisible()
+    await expect(main(neha).getByText('Order on its way', { exact: true }).filter({ visible: true }).first()).toBeVisible()
     await check(neha)
     await neha.context().close()
   })
@@ -273,7 +283,7 @@ test.describe('returns in the office', () => {
     await receive.getByRole('button', { name: `Mark return ${number} received` }).click()
     await expect(receive).toBeHidden()
     await expect(chips(neha)).toContainText('Received')
-    await expect(main(neha).getByText('Back in stock')).toBeVisible()
+    await expect(main(neha).getByText('Back in stock', { exact: true })).toBeVisible()
     // Refunding is for managers and owners.
     await expect(main(neha).getByText('A manager or owner refunds it.')).toBeVisible()
     await expect(main(neha).getByRole('button', { name: /^Refund/ })).toHaveCount(0)

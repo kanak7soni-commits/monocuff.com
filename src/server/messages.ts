@@ -20,8 +20,15 @@ import { inSentence } from '@/ui/ShopTheLook/words'
 
 type Channel = 'sms' | 'whatsapp' | 'email'
 
-async function queue(channel: Channel, recipient: string, template: string, body: string, subject?: string) {
-  await db.insert(outbox).values({ channel, recipient, template, body, subject })
+/**
+ * Where a message is written: the database, or the transaction of the change it reports. The
+ * office's senders take the change's transaction, so a shipment, refund or return is never saved
+ * without its message, nor a message written for a change that was rolled back.
+ */
+export type MessageWriter = Pick<typeof db, 'insert'>
+
+async function queue(channel: Channel, recipient: string, template: string, body: string, subject?: string, via: MessageWriter = db) {
+  await via.insert(outbox).values({ channel, recipient, template, body, subject })
 }
 
 export async function sendSignInCode(mobile: string, code: string) {
@@ -106,9 +113,9 @@ export interface OrderRecipient {
 }
 
 /** The same update by email and to the mobile number; the mobile's may differ (a delivery code goes only there). */
-async function toCustomer(to: OrderRecipient, template: string, message: { subject: string; email: string; mobile?: string }) {
-  await queue('email', to.email, template, message.email, message.subject)
-  await queue(to.whatsapp ? 'whatsapp' : 'sms', to.mobile, template, message.mobile ?? message.email)
+async function toCustomer(to: OrderRecipient, template: string, message: { subject: string; email: string; mobile?: string }, via: MessageWriter) {
+  await queue('email', to.email, template, message.email, message.subject, via)
+  await queue(to.whatsapp ? 'whatsapp' : 'sms', to.mobile, template, message.mobile ?? message.email, undefined, via)
 }
 
 const callUs = () => `If you have any questions, please call client services on ${store.clientServices.phone}.`
@@ -176,6 +183,7 @@ export async function sendOrderDispatched(
     /** The order belongs to an account, where the invoice can be viewed and printed. */
     hasAccount: boolean
   },
+  via: MessageWriter = db,
 ) {
   const track = absoluteUrl('/track')
   const arrives = input.arrives
@@ -191,7 +199,7 @@ export async function sendOrderDispatched(
     invoiceText(input.invoice),
   ].join('\n\n')
   const mobile = `Your ${store.name} order ${input.orderNumber} is on its way with ${input.carrier}, AWB ${input.awb}.${arrives} Your delivery code is ${input.deliveryCode}: share it with the courier only when they are at your door. Follow your order at ${track}`
-  await toCustomer(input, 'order-dispatched', { subject: `Your order ${input.orderNumber} is on its way`, email, mobile })
+  await toCustomer(input, 'order-dispatched', { subject: `Your order ${input.orderNumber} is on its way`, email, mobile }, via)
 }
 
 /**
@@ -206,18 +214,19 @@ export async function sendDeliveryDateChanged(
     was: string
     later: boolean
   },
+  via: MessageWriter = db,
 ) {
   const text = input.later
     ? `We are sorry: your ${store.name} order ${input.orderNumber} will arrive later than we said. It now arrives ${input.arrives}, not ${input.was}. Follow your order at ${absoluteUrl('/track')}`
     : `Your ${store.name} order ${input.orderNumber} now arrives ${input.arrives}, earlier than the ${input.was} we gave you. Follow your order at ${absoluteUrl('/track')}`
-  await toCustomer(input, 'delivery-date-changed', { subject: `A new delivery date for your order ${input.orderNumber}`, email: text })
+  await toCustomer(input, 'delivery-date-changed', { subject: `A new delivery date for your order ${input.orderNumber}`, email: text }, via)
 }
 
 /** On the day of delivery (help: "we send a one-time delivery code to the mobile number on your order"). */
-export async function sendOutForDelivery(input: OrderRecipient & { carrier: string; awb: string; deliveryCode: string }) {
+export async function sendOutForDelivery(input: OrderRecipient & { carrier: string; awb: string; deliveryCode: string }, via: MessageWriter = db) {
   const email = `Your ${store.name} order ${input.orderNumber} is out for delivery today with ${input.carrier} (AWB ${input.awb}). We have sent your delivery code to your mobile number ending ${mobileEnding(input.mobile)}: please share it with the courier when they are at your door. Follow your order at ${absoluteUrl('/track')}`
   const mobile = `Your ${store.name} order ${input.orderNumber} is out for delivery today with ${input.carrier}. Your delivery code is ${input.deliveryCode}: share it with the courier when they are at your door, and they will hand over your parcel.`
-  await toCustomer(input, 'out-for-delivery', { subject: `Your order ${input.orderNumber} arrives today`, email, mobile })
+  await toCustomer(input, 'out-for-delivery', { subject: `Your order ${input.orderNumber} arrives today`, email, mobile }, via)
 }
 
 /**
@@ -233,12 +242,13 @@ export async function sendOrderDelivered(
     returnUntil: string
     hasAccount: boolean
   },
+  via: MessageWriter = db,
 ) {
   const returns = input.hasAccount
     ? `If anything is not right, you can return it until ${input.returnUntil}, with free doorstep pickup: ${absoluteUrl(`/account/orders/${input.orderNumber}`)}`
     : `If anything is not right, you can return it until ${input.returnUntil}, with free doorstep pickup: call client services on ${store.clientServices.phone} and we will book it for you.`
   const text = `Your ${store.name} order ${input.orderNumber} was delivered on ${input.deliveredOn}. ${returns}`
-  await toCustomer(input, 'order-delivered', { subject: `Your order ${input.orderNumber} has been delivered`, email: text })
+  await toCustomer(input, 'order-delivered', { subject: `Your order ${input.orderNumber} has been delivered`, email: text }, via)
 }
 
 const CANCELLED_BECAUSE: Record<CancelReason, string> = {
@@ -256,6 +266,7 @@ export async function sendOrderCancelled(
     /** A paid order: the amount being refunded and where it goes ("your card ending 4417"). */
     refund: { amount: Paise; destination: string } | null
   },
+  via: MessageWriter = db,
 ) {
   const opening =
     input.reason === 'customer'
@@ -265,7 +276,7 @@ export async function sendOrderCancelled(
     ? `We are refunding ${formatINR(input.refund.amount)} to ${input.refund.destination}, and will email you when the refund is on its way.`
     : 'No payment was taken for it.'
   const text = `${opening} ${money} ${callUs()}`
-  await toCustomer(input, 'order-cancelled', { subject: `Your order ${input.orderNumber} has been cancelled`, email: text })
+  await toCustomer(input, 'order-cancelled', { subject: `Your order ${input.orderNumber} has been cancelled`, email: text }, via)
 }
 
 /**
@@ -286,12 +297,12 @@ export async function sendRefundIssued(input: {
   window: string
   /** Card, net banking and bank transfers depend on the customer's bank; UPI does not. */
   dependsOnBank: boolean
-}) {
+}, via: MessageWriter = db) {
   const what = input.returnNumber ? `your return ${input.returnNumber} (order ${input.orderNumber})` : `order ${input.orderNumber}`
   const text = `We have refunded ${formatINR(input.amount)} for ${what} to ${input.destination}. It should reach you by ${input.expectedBy}, within ${input.window}${input.dependsOnBank ? ' depending on your bank' : ''}. ${callUs()}`
   const template = input.returnNumber ? 'return-refunded' : 'refund-issued'
-  await queue('email', input.email, template, text, 'Your refund is on its way')
-  await queue('sms', input.mobile, template, text)
+  await queue('email', input.email, template, text, 'Your refund is on its way', via)
+  await queue('sms', input.mobile, template, text, undefined, via)
 }
 
 /** "return" or "exchange", as the customer's account page calls it. */
@@ -307,7 +318,7 @@ export async function sendReturnPickedUp(input: {
   newSizes: readonly string[]
   exchangeOnly: boolean
   refund: { amount: Paise; destination: string } | null
-}) {
+}, via: MessageWriter = db) {
   const kind = returnKind(input.newSizes, input.exchangeOnly)
   const sizes = input.newSizes
   const handedOver = sizes.length === 1 ? ` and handed over size ${sizes[0]}` : sizes.length > 1 ? ' and handed over the new sizes' : ''
@@ -315,8 +326,8 @@ export async function sendReturnPickedUp(input: {
     ? ` Once it reaches us, we check it within ${standIn.returnCheckDays} working days and refund ${formatINR(input.refund.amount)} to ${input.refund.destination}.`
     : ''
   const text = `We have collected your ${store.name} ${kind} ${input.returnNumber}${handedOver}.${next}`
-  await queue('email', input.email, 'return-picked-up', text, `We have collected your ${kind} ${input.returnNumber}`)
-  await queue('sms', input.mobile, 'return-picked-up', text)
+  await queue('email', input.email, 'return-picked-up', text, `We have collected your ${kind} ${input.returnNumber}`, via)
+  await queue('sms', input.mobile, 'return-picked-up', text, undefined, via)
 }
 
 /** The return has reached the atelier; the refund follows the check. */
@@ -327,13 +338,13 @@ export async function sendReturnReceived(input: {
   newSizes: readonly string[]
   exchangeOnly: boolean
   refund: { amount: Paise; destination: string } | null
-}) {
+}, via: MessageWriter = db) {
   const kind = returnKind(input.newSizes, input.exchangeOnly)
   const text = input.refund
     ? `Your ${store.name} return ${input.returnNumber} has reached us. We check it within ${standIn.returnCheckDays} working days, then refund ${formatINR(input.refund.amount)} to ${input.refund.destination} and email you when the refund is on its way.`
     : `Your ${store.name} ${kind} ${input.returnNumber} has reached us. Thank you for sending it back.`
-  await queue('email', input.email, 'return-received', text, `Your ${kind} ${input.returnNumber} has reached us`)
-  await queue('sms', input.mobile, 'return-received', text)
+  await queue('email', input.email, 'return-received', text, `Your ${kind} ${input.returnNumber} has reached us`, via)
+  await queue('sms', input.mobile, 'return-received', text, undefined, via)
 }
 
 /**
@@ -349,15 +360,15 @@ export async function sendReturnCancelled(input: {
   askedByCustomer: boolean
   /** The last day the items can be returned ("Saturday 28 November"), or null once the window has closed. */
   returnUntil: string | null
-}) {
+}, via: MessageWriter = db) {
   const kind = returnKind(input.newSizes, input.exchangeOnly)
   const opening = input.askedByCustomer
     ? `Your ${store.name} ${kind} ${input.returnNumber} has been cancelled, as you asked, and the courier will not call.`
     : `We have cancelled your ${store.name} ${kind} ${input.returnNumber}, and the courier will not call.`
   const again = input.returnUntil ? ` You can still return the items until ${input.returnUntil}.` : ''
   const text = `${opening}${again} ${callUs()}`
-  await queue('email', input.email, 'return-cancelled', text, `Your ${kind} ${input.returnNumber} has been cancelled`)
-  await queue('sms', input.mobile, 'return-cancelled', text)
+  await queue('email', input.email, 'return-cancelled', text, `Your ${kind} ${input.returnNumber} has been cancelled`, via)
+  await queue('sms', input.mobile, 'return-cancelled', text, undefined, via)
 }
 
 /* ───────────────────────── Back in stock (sent from the office) ───────────────────────── */

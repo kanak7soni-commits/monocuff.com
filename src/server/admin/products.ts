@@ -2,8 +2,9 @@ import 'server-only'
 
 import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
-import { refused, type AdminResult } from '@/lib/admin-result'
+import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
 import {
+  MAX_PRICE,
   officePrices,
   publishProblems,
   skuFor,
@@ -47,6 +48,16 @@ function denied(staff: Staff, permission: Permission) {
   return can(staff.role, permission) ? null : refused(refusalFor(permission))
 }
 
+/** Checked here as well as by priceSchema, so no caller can store a price customers could not be charged. */
+function priceRefusal(prices: PriceInput): AdminFailure | null {
+  const whole = (paise: Paise) => Number.isSafeInteger(paise) && paise >= 100 && paise <= MAX_PRICE && paise % 100 === 0
+  if (!whole(prices.price)) return { ok: false as const, message: 'Please check the price.', fieldErrors: { price: 'Enter whole rupees in figures, for example 68,500.' } }
+  if (prices.salePrice != null && (!whole(prices.salePrice) || prices.salePrice >= prices.price)) {
+    return { ok: false as const, message: 'Please check the price.', fieldErrors: { salePrice: 'The sale price must be lower than the price.' } }
+  }
+  return null
+}
+
 /* ───────────────────────── The list ───────────────────────── */
 
 export const PRODUCTS_PAGE_SIZE = 50
@@ -84,9 +95,15 @@ export interface ProductListRow {
   updatedAt: Date
 }
 
-const stockTotal = sql<number>`coalesce((select sum(v.stock) from ${variants} v where v.product_id = ${products.id}), 0)::int`
-const sizeCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${products.id})::int`
-const soldOutCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${products.id} and v.stock <= 0)::int`
+/*
+ * The product's id written out in full ("products"."id") in these subqueries: Drizzle leaves a
+ * column bare in the select list of a query on one table, and a bare "id" inside the subquery
+ * would be the subquery's own row's id.
+ */
+const productId = sql`${products}.${sql.identifier('id')}`
+const stockTotal = sql<number>`coalesce((select sum(v.stock) from ${variants} v where v.product_id = ${productId}), 0)::int`
+const sizeCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${productId})::int`
+const soldOutCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${productId} and v.stock <= 0)::int`
 
 function listWhere(filter: ProductListFilter): SQL | undefined {
   const where: SQL[] = []
@@ -99,14 +116,14 @@ function listWhere(filter: ProductListFilter): SQL | undefined {
         ilike(products.slug, like),
         ilike(products.fabricLine, like),
         sql`${products.details}->>'styleCode' ilike ${like}`,
-        sql`exists (select 1 from ${variants} v where v.product_id = ${products.id} and v.sku ilike ${like})`,
+        sql`exists (select 1 from ${variants} v where v.product_id = ${productId} and v.sku ilike ${like})`,
       )!,
     )
   }
   if (filter.side) where.push(eq(products.side, filter.side))
   if (filter.categoryId) where.push(eq(products.categoryId, filter.categoryId))
   if (filter.status) where.push(eq(products.status, filter.status))
-  if (filter.stock === 'sold_out') where.push(sql`exists (select 1 from ${variants} v where v.product_id = ${products.id} and v.stock <= 0)`)
+  if (filter.stock === 'sold_out') where.push(sql`exists (select 1 from ${variants} v where v.product_id = ${productId} and v.stock <= 0)`)
   if (filter.stock === 'low') where.push(sql`${stockTotal} between 1 and 3`)
   return where.length ? and(...where) : undefined
 }
@@ -254,7 +271,8 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
         sku: variants.sku,
         stock: variants.stock,
         sort: variants.sort,
-        waiting: sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants.id} and n.notified_at is null)::int`,
+        // "variants"."id" in full: in this query on one table a bare "id" would be the request's own.
+        waiting: sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variants}.${sql.identifier('id')} and n.notified_at is null)::int`,
       })
       .from(variants)
       .where(eq(variants.productId, p.id))
@@ -401,7 +419,7 @@ export interface NewProductInput {
  * photographs and stock and publish it. Needs products.create (and products.price for its price).
  */
 export async function createProduct(staff: Staff, input: NewProductInput): Promise<AdminResult<{ slug: string }>> {
-  const refusal = denied(staff, 'products.create') ?? denied(staff, 'products.price')
+  const refusal = denied(staff, 'products.create') ?? denied(staff, 'products.price') ?? priceRefusal(input.prices)
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const [taken] = await tx.select({ id: products.id }).from(products).where(eq(products.slug, input.slug))
@@ -511,7 +529,7 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
 
 /** Sets the price and sale price. Needs products.price. */
 export async function updateProductPrice(staff: Staff, slug: string, input: PriceInput): Promise<AdminResult> {
-  const refusal = denied(staff, 'products.price')
+  const refusal = denied(staff, 'products.price') ?? priceRefusal(input)
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)

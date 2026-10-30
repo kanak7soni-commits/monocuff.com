@@ -3,6 +3,7 @@ import {
   altTextProblem,
   detailsFieldName,
   detailsFromForm,
+  imageDetailsSchema,
   ledgerReason,
   lines,
   newProductSchema,
@@ -15,8 +16,10 @@ import {
   skuFor,
   slugify,
   sniffImageType,
+  stockAdjustSchema,
   stockDelta,
   storedPrices,
+  typedNumber,
   variantTitle,
 } from '@/lib/admin-products'
 
@@ -168,5 +171,54 @@ describe('the details form', () => {
     expect(fixed.error!.issues.map((i) => i.path.join('.'))).toContain('gstRate')
     const model = productDetailsSchema.safeParse(detailsFromForm(form({ ...fields, modelSize: 'S' })))
     expect(model.error!.issues[0]).toMatchObject({ path: ['modelHeight'] })
+  })
+
+  it('reads "56 cm" and "177" as staff type them, and explains anything else in plain words', () => {
+    expect(typedNumber('56 cm')).toBe(56)
+    expect(typedNumber(' 60,5 ')).toBe(60.5)
+    expect(typedNumber('')).toBeUndefined()
+    expect(typedNumber('17a')).toBeNull()
+    const ok = productDetailsSchema.parse(
+      detailsFromForm(form({ ...fields, modelHeight: '177', modelSize: 'S', 'measurements.0.label': 'Chest', 'measurements.0.point': 'A', 'measurements.0.size.S': '56 cm' })),
+    )
+    expect(ok.modelHeight).toBe(177)
+    expect(ok.measurements[0]!.bySize).toEqual({ S: 56 })
+
+    const raw = detailsFromForm(
+      form({
+        ...fields,
+        modelHeight: '17a',
+        modelSize: 'S',
+        gstKind: 'fixed',
+        gstRate: 'twelve',
+        fabricId: 'x',
+        'measurements.0.label': 'Chest',
+        'measurements.0.point': 'A',
+        'measurements.0.size.S': 'wide',
+        'measurements.1.label': 'Length',
+        'measurements.1.point': 'B',
+      }),
+    )
+    const refused = productDetailsSchema.safeParse(raw)
+    const messages = Object.fromEntries(refused.error!.issues.map((i) => [detailsFieldName(i.path, raw), i.message]))
+    expect(messages).toEqual({
+      modelHeight: 'Enter the height in whole centimetres, for example 177.',
+      gstRate: 'Enter the GST rate in whole per cent, for example 18.',
+      fabricId: 'Choose a fabric from the list, or None.',
+      'measurements.0.size.S': 'Enter centimetres in figures, for example 56 or 56.5.',
+      'measurements.1.label': 'Enter the measurement in at least one size, or empty the row.',
+    })
+    // Never the schema's own words ("Invalid input", "expected number, received NaN").
+    for (const message of Object.values(messages)) expect(message).not.toMatch(/invalid|expected|NaN/i)
+  })
+})
+
+describe('photograph and stock forms', () => {
+  it('explain a colour or size that cannot be read in words', () => {
+    const image = imageDetailsSchema.safeParse({ alt: 'A woman in the Ink Coat seen from the front by a window', role: 'main', colourId: 'abc' })
+    expect(image.error!.issues[0]).toMatchObject({ path: ['colourId'], message: 'Choose one of the product’s colours, or All colours.' })
+    expect(imageDetailsSchema.parse({ alt: 'A woman in the Ink Coat seen from the front by a window', role: 'main', colourId: '' }).colourId).toBeNull()
+    const stock = stockAdjustSchema.safeParse({ variantId: 'abc', reason: 'received', quantity: '2' })
+    expect(stock.error!.issues[0]).toMatchObject({ path: ['variantId'], message: 'Please reload the page.' })
   })
 })

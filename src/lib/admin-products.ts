@@ -222,6 +222,47 @@ const MONTHS = 'January|February|March|April|May|June|July|August|September|Octo
 
 /* ───────────────────────── The product's details ───────────────────────── */
 
+/**
+ * A number typed in a box ("177", "56.5", "56 cm"), or undefined when the box is empty: anything
+ * else is refused with `message`, in words staff understand.
+ */
+export function typedNumber(text: unknown): number | null | undefined {
+  if (typeof text === 'number') return Number.isFinite(text) ? text : null
+  if (typeof text !== 'string') return text == null ? undefined : null
+  const plain = text.trim().replace(/\s*cm$/i, '').replace(',', '.')
+  if (!plain) return undefined
+  if (!/^\d+(?:\.\d+)?$/.test(plain)) return null
+  return Number(plain)
+}
+
+const optionalNumber = (message: string) =>
+  z
+    .unknown()
+    .optional()
+    .transform((value, ctx) => {
+    const n = typedNumber(value)
+    if (n === null) {
+      ctx.addIssue({ code: 'custom', message })
+      return z.NEVER
+    }
+    return n
+  })
+
+/** A choice from a list sent as its id ("" for none): null for none, refused with `message` otherwise. */
+const optionalId = (message: string) =>
+  z
+    .unknown()
+    .optional()
+    .transform((value, ctx) => {
+    if (value === undefined || value === null || value === '') return null
+    const n = typeof value === 'number' ? value : typeof value === 'string' && /^\d{1,9}$/.test(value.trim()) ? Number(value.trim()) : NaN
+    if (!Number.isSafeInteger(n) || n < 1) {
+      ctx.addIssue({ code: 'custom', message })
+      return z.NEVER
+    }
+    return n
+  })
+
 const optionalText = (max: number, what: string) =>
   z
     .string()
@@ -239,10 +280,7 @@ export const productDetailsSchema = z
     fabricLine: requiredText(2, 80, 'Enter the fabric line, for example in double-faced wool.', 'the fabric line'),
     side: z.enum(['women', 'men', 'unisex'], { error: 'Choose Women, Men, or Women and men.' }),
     categoryId: z.coerce.number({ error: 'Choose a category.' }).int().positive('Choose a category.'),
-    fabricId: z
-      .union([z.literal(''), z.coerce.number().int().positive()])
-      .optional()
-      .transform((v) => (typeof v === 'number' ? v : null)),
+    fabricId: optionalId('Choose a fabric from the list, or None.'),
     summary: requiredText(20, 300, 'Write a sentence of at least 20 characters that sums up the piece.', 'the summary'),
     description: z
       .array(z.string().max(1200, 'Keep each paragraph to 1,200 characters.'))
@@ -273,11 +311,10 @@ export const productDetailsSchema = z
     sizeSystem: z.enum(SIZE_SYSTEM_VALUES, { error: 'Choose how the sizes are measured.' }),
     fit: optionalText(300, 'the fit note'),
     guideNote: optionalText(300, 'the size guide note'),
-    modelHeight: z
-      .union([z.literal(''), z.coerce.number({ error: 'Enter the height in centimetres, for example 177.' })])
-      .optional()
-      .transform((v) => (typeof v === 'number' ? v : undefined))
-      .refine((v) => v === undefined || (Number.isInteger(v) && v >= 140 && v <= 210), 'Enter the height in whole centimetres, between 140 and 210.'),
+    modelHeight: optionalNumber('Enter the height in whole centimetres, for example 177.').refine(
+      (v) => v === undefined || (Number.isInteger(v) && v >= 140 && v <= 210),
+      'Enter the height in whole centimetres, between 140 and 210.',
+    ),
     modelSize: z
       .string()
       .trim()
@@ -293,8 +330,16 @@ export const productDetailsSchema = z
             .trim()
             .toUpperCase()
             .regex(/^[A-Z]$/, 'Use the letter on the drawing, A to Z.'),
-          bySize: z.record(z.string(), z.number().positive('Enter centimetres above 0.').max(300, 'Enter 300 cm or less.')),
-        }),
+          bySize: z.record(
+            z.string(),
+            z
+              .number({ error: 'Enter centimetres in figures, for example 56 or 56.5.' })
+              .positive('Enter centimetres above 0.')
+              .max(300, 'Enter 300 cm or less.'),
+          ),
+        })
+        // A named row with no figures would show an empty line in the size guide.
+        .refine((m) => Object.keys(m.bySize).length > 0, { path: ['label'], message: 'Enter the measurement in at least one size, or empty the row.' }),
       )
       .max(6, 'Six measurements at most.'),
     hsn: z
@@ -302,16 +347,13 @@ export const productDetailsSchema = z
       .trim()
       .regex(/^\d{4}(?:\d{2}){0,2}$/, 'Enter the 4, 6 or 8-figure HSN code, for example 6202.'),
     gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose how GST is charged.' }),
-    gstRate: z
-      .union([z.literal(''), z.coerce.number()])
-      .optional()
-      .transform((v) => (typeof v === 'number' ? v : undefined)),
+    gstRate: optionalNumber('Enter the GST rate in whole per cent, for example 18.'),
     label: z
       .enum(['', ...PRODUCT_LABELS])
       .optional()
       .transform((v) => v || null),
     isNew: z.boolean(),
-    completeTheLook: z.array(z.string().regex(SLUG_PATTERN)).max(4, 'Choose 4 pieces at most.'),
+    completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a piece from the list.')).max(4, 'Choose 4 pieces at most.'),
   })
   .superRefine((value, ctx) => {
     if (value.gstKind === 'fixed' && (value.gstRate === undefined || !Number.isInteger(value.gstRate) || value.gstRate < 0 || value.gstRate > 40)) {
@@ -358,7 +400,8 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
     for (const [key, value] of form.entries()) {
       const prefix = `measurements.${index}.size.`
       if (!key.startsWith(prefix) || typeof value !== 'string' || !value.trim()) continue
-      bySize[key.slice(prefix.length)] = Number(value.trim().replace(',', '.'))
+      // "56 cm" and "56,5" are read as 56 and 56.5; anything else is refused beside the box.
+      bySize[key.slice(prefix.length)] = typedNumber(value) ?? Number.NaN
     }
     if (!label && !point && !Object.keys(bySize).length) continue
     measurements.push({ label, point, bySize })
@@ -539,10 +582,7 @@ export const imageDetailsSchema = z.object({
     .optional()
     .transform((v) => v || null),
   role: z.enum(IMAGE_ROLES, { error: 'Choose what the photograph is for.' }),
-  colourId: z
-    .union([z.literal(''), z.coerce.number().int().positive()])
-    .optional()
-    .transform((v) => (typeof v === 'number' ? v : null)),
+  colourId: optionalId('Choose one of the product’s colours, or All colours.'),
 })
 export type ImageDetailsInput = z.output<typeof imageDetailsSchema>
 
@@ -585,7 +625,7 @@ export const MAX_STOCK = 9999
 
 export const stockAdjustSchema = z
   .object({
-    variantId: z.coerce.number().int().positive(),
+    variantId: z.coerce.number({ error: 'Please reload the page.' }).int('Please reload the page.').positive('Please reload the page.'),
     reason: z.enum(['received', 'damaged', 'count'], { error: 'Choose why the stock is changing.' }),
     quantity: z
       .string({ error: 'Enter the number of pieces.' })

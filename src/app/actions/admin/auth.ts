@@ -1,5 +1,6 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ADMIN_PASSWORD, safeAdminPath } from '@/lib/admin-paths'
@@ -51,7 +52,12 @@ export async function changePasswordAction(_previous: ChangePasswordState | null
   const current = typeof form.get('current') === 'string' ? (form.get('current') as string) : ''
   const chosen = typeof form.get('new') === 'string' ? (form.get('new') as string) : ''
   const result = await changeOwnPassword(current, chosen)
-  if (result.ok) return { ok: true }
+  if (result.ok) {
+    // The office's pages this browser prefetched while the password was temporary are redirects to
+    // this page: drop them, so "Continue to the office" opens the office.
+    revalidatePath('/admin', 'layout')
+    return { ok: true }
+  }
   const errors = result.fieldErrors
   return {
     ok: false,

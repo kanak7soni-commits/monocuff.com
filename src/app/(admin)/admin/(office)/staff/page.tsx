@@ -1,16 +1,98 @@
 import type { Metadata } from 'next'
-import { SectionPlaceholder } from '../_shell/SectionPlaceholder'
+import Link from 'next/link'
+import { Suspense } from 'react'
+import { formatDay } from '@/lib/admin-format'
+import { ROLE_LABELS } from '@/server/admin/permissions'
+import { requireStaff } from '@/server/admin/session'
+import { listStaff, type StaffListRow } from '@/server/admin/staff'
+import { AdminSection } from '@/ui/admin/AdminSection'
+import { DataTable } from '@/ui/admin/DataTable'
+import { KeyValue } from '@/ui/admin/KeyValue'
+import { PageHeader } from '@/ui/admin/PageHeader'
+import { Chip, StatusChip } from '@/ui/admin/StatusChip'
+import { Stamp } from '@/ui/admin/Stamp'
+import { Skeleton } from '@/ui/Skeleton'
+import { ROLE_OPTIONS } from './roles'
+import { AddStaffButton } from './StaffControls'
+import styles from './staff.module.css'
 
 export const metadata: Metadata = { title: 'Staff' }
 
-/** /admin/staff: provisional until the staff section is built (it replaces this file). */
+const PATH = '/admin/staff'
+const DESCRIPTION = 'Who can sign in to the office, and what each role can do.'
+
+/**
+ * /admin/staff (owners only): every staff account, active ones first, with Add staff member (a
+ * temporary password, shown once). Each name leads to the account's page, where an owner changes
+ * the role, resets the password, deactivates or reactivates it, and sees what that person did.
+ */
 export default function StaffPage() {
   return (
-    <SectionPlaceholder
-      title="Staff"
-      permission="staff.manage"
-      path="/admin/staff"
-      description="Who can sign in to the office, and what each role can do."
-    />
+    <Suspense
+      fallback={
+        <>
+          <PageHeader title="Staff" description={DESCRIPTION} />
+          <Skeleton lines={8} />
+        </>
+      }
+    >
+      <StaffOffice />
+    </Suspense>
+  )
+}
+
+async function StaffOffice() {
+  const viewer = await requireStaff('staff.manage', PATH)
+  const rows = await listStaff(viewer)
+  const now = new Date()
+  return (
+    <>
+      <PageHeader title="Staff" description={DESCRIPTION} actions={<AddStaffButton roles={ROLE_OPTIONS} />} />
+      <DataTable<StaffListRow>
+        caption="Staff accounts"
+        rows={rows}
+        rowKey={(s) => s.id}
+        isMuted={(s) => !s.active}
+        columns={[
+          {
+            key: 'name',
+            header: 'Name',
+            phone: 'title',
+            cell: (s) => (
+              <span className={styles.person}>
+                <Link href={`${PATH}/${s.id}`} className={styles.name}>
+                  {s.name}
+                </Link>
+                {s.id === viewer.id ? <span className={styles.muted}>You</span> : null}
+              </span>
+            ),
+          },
+          { key: 'email', header: 'Email', cell: (s) => <span className={styles.email}>{s.email}</span> },
+          { key: 'role', header: 'Role', cell: (s) => ROLE_LABELS[s.role] },
+          {
+            key: 'status',
+            header: 'Status',
+            phone: 'title',
+            cell: (s) => (
+              <span className={styles.chips}>
+                <StatusChip kind="staff" status={s.active ? 'active' : 'inactive'} />
+                {s.active && s.mustChangePassword ? <Chip tone="attention">Temporary password</Chip> : null}
+              </span>
+            ),
+          },
+          {
+            key: 'last',
+            header: 'Last signed in',
+            cell: (s) => (s.lastSignInAt ? <Stamp at={s.lastSignInAt} now={now} /> : <span className={styles.muted}>Not yet</span>),
+          },
+          { key: 'added', header: 'Added', phone: 'hide', cell: (s) => formatDay(s.createdAt, now) },
+        ]}
+        empty="No staff accounts."
+      />
+
+      <AdminSection title="What each role can do" className={styles.rolesSection}>
+        <KeyValue items={ROLE_OPTIONS.map((r) => ({ label: r.label, value: r.description }))} />
+      </AdminSection>
+    </>
   )
 }

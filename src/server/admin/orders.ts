@@ -70,8 +70,8 @@ import { Refusal, transact } from './tx'
  * order takes after it is placed. Each step checks the staff member's permission, validates its
  * input with zod, locks the order and checks its state inside one transaction (so two people
  * pressing at once cannot ship twice), writes the audit log in that transaction, and moves stock
- * through the ledger (src/server/stock-movements.ts). The customer's message goes out once the
- * change is saved (src/server/messages.ts). The Server Actions in src/app/actions/admin/orders.ts
+ * through the ledger (src/server/stock-movements.ts). The customer's message is written to the
+ * outbox in that same transaction (src/server/messages.ts), so a change is never saved without it. The Server Actions in src/app/actions/admin/orders.ts
  * then refresh the shop (revalidateTag('stock') when stock moved, and refresh()).
  *
  *   confirmed → packed → shipped ⇄ out_for_delivery → delivered
@@ -153,8 +153,9 @@ function listConditions(filter: OrderFilter): SQL | undefined {
   else if (filter.payment) where.push(eq(orders.paymentStatus, filter.payment))
   const from = istDayStart(filter.from)
   const to = istDayStart(filter.to)
-  if (from) where.push(gte(placedAt, from))
-  if (to) where.push(lt(placedAt, addDays(to, 1)))
+  // As ISO text: `placedAt` is an SQL expression, so the driver is not told to encode a Date here.
+  if (from) where.push(gte(placedAt, from.toISOString()))
+  if (to) where.push(lt(placedAt, addDays(to, 1).toISOString()))
   return where.length ? and(...where) : undefined
 }
 
@@ -480,8 +481,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
   const late = checkArrival(input.arrives, now)
   if (late) return late
 
-  let notice: Parameters<typeof sendOrderDispatched>[0] | null = null
-  const result = await transact(async (tx): Promise<AdminResult> => {
+  return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
     if (!order) return refused('We could not find that order.')
     if (order.status === 'confirmed') return refused(`Order ${order.number} has not been packed yet. Mark it packed first.`)
@@ -512,24 +512,25 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
       ...(moved ? { estimateWas: order.estimatedDelivery } : {}),
     })
     const lines = await tx.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.id))
-    notice = {
-      ...(await recipientOf(order, tx)),
-      carrier: input.carrier,
-      awb: input.awb,
-      deliveryCode,
-      arrives: arrivalLabel(input.arrives),
-      arrivesWas: daysBetween(order.estimatedDelivery, input.arrives) > 0 ? arrivalLabel(order.estimatedDelivery) : null,
-      invoice: invoiceFor(order, lines),
-      hasAccount: Boolean(order.userId),
-    }
+    await sendOrderDispatched(
+      {
+        ...(await recipientOf(order, tx)),
+        carrier: input.carrier,
+        awb: input.awb,
+        deliveryCode,
+        arrives: arrivalLabel(input.arrives),
+        arrivesWas: daysBetween(order.estimatedDelivery, input.arrives) > 0 ? arrivalLabel(order.estimatedDelivery) : null,
+        invoice: invoiceFor(order, lines),
+        hasAccount: Boolean(order.userId),
+      },
+      tx,
+    )
     const later = daysBetween(order.estimatedDelivery, input.arrives)
     return {
       ok: true,
       message: `Order ${order.number} marked shipped with ${input.carrier}, AWB ${input.awb}. The customer has been sent the tracking number, the delivery code and the GST invoice${later > 0 ? ', and told it arrives later than first said' : ''}.`,
     }
   })
-  if (notice) await sendOrderDispatched(notice)
-  return result
 }
 
 /** When an audit action happened to an order, oldest first, read inside the caller's transaction. */
@@ -579,9 +580,7 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     if (late) return late
   }
 
-  let outForDelivery: Parameters<typeof sendOutForDelivery>[0] | null = null
-  let dateChanged: Parameters<typeof sendDeliveryDateChanged>[0] | null = null
-  const result = await transact(async (tx): Promise<AdminResult> => {
+  return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, input.number)
     if (!order) return refused('We could not find that order.')
     const [shipment] = await tx.select().from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
@@ -613,10 +612,10 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     })
     const to = await recipientOf(order, tx)
     if (input.kind === 'out_for_delivery') {
-      outForDelivery = { ...to, carrier: shipment.carrier, awb: shipment.awb, deliveryCode: shipment.deliveryCode ?? '' }
+      await sendOutForDelivery({ ...to, carrier: shipment.carrier, awb: shipment.awb, deliveryCode: shipment.deliveryCode ?? '' }, tx)
     }
     if (moved) {
-      dateChanged = { ...to, arrives: arrivalLabel(moved), was: arrivalLabel(order.estimatedDelivery), later: daysBetween(order.estimatedDelivery, moved) > 0 }
+      await sendDeliveryDateChanged({ ...to, arrives: arrivalLabel(moved), was: arrivalLabel(order.estimatedDelivery), later: daysBetween(order.estimatedDelivery, moved) > 0 }, tx)
     }
     const told = [input.kind === 'out_for_delivery' ? 'the delivery code' : null, moved ? 'the new delivery date' : null].filter(Boolean)
     return {
@@ -624,9 +623,6 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
       message: `${event.label} added to order ${order.number}.${told.length ? ` The customer has been sent ${told.join(' and ')}.` : ''}`,
     }
   })
-  if (outForDelivery) await sendOutForDelivery(outForDelivery)
-  if (dateChanged) await sendDeliveryDateChanged(dateChanged)
-  return result
 }
 
 /* ───────────────────────── Mark delivered ───────────────────────── */
@@ -643,8 +639,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
   const parsed = deliveredSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
 
-  let notice: Parameters<typeof sendOrderDelivered>[0] | null = null
-  const result = await transact(async (tx): Promise<AdminResult> => {
+  return transact(async (tx): Promise<AdminResult> => {
     const order = await lockOrder(tx, parsed.data.number)
     if (!order) return refused('We could not find that order.')
     if (order.status === 'delivered') return refused(`Order ${order.number} is already marked delivered.`)
@@ -674,19 +669,20 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
       .set({ status: 'delivered', ...(cash ? { paymentStatus: 'paid' as const } : {}) })
       .where(eq(orders.id, order.id))
     await recordAction(tx, actor, 'order.delivered', 'order', order.number, { at: at.toISOString(), ...(cash ? { cashCollected: order.total } : {}) })
-    notice = {
-      ...(await recipientOf(order, tx)),
-      deliveredOn: formatWeekdayDate(at),
-      returnUntil: formatWeekdayDate(addDays(at, store.policies.returnDays)),
-      hasAccount: Boolean(order.userId),
-    }
+    await sendOrderDelivered(
+      {
+        ...(await recipientOf(order, tx)),
+        deliveredOn: formatWeekdayDate(at),
+        returnUntil: formatWeekdayDate(addDays(at, store.policies.returnDays)),
+        hasAccount: Boolean(order.userId),
+      },
+      tx,
+    )
     return {
       ok: true,
       message: `Order ${order.number} marked delivered${cash ? `, and ${formatINR(order.total)} collected in cash` : ''}. The customer has been told.`,
     }
   })
-  if (notice) await sendOrderDelivered(notice)
-  return result
 }
 
 /* ───────────────────────── Cancel ───────────────────────── */
@@ -719,8 +715,7 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
 
-  let notice: Parameters<typeof sendOrderCancelled>[0] | null = null
-  const result = await transact(async (tx): Promise<AdminResult<Partial<CancelOutcome>>> => {
+  return transact(async (tx): Promise<AdminResult<Partial<CancelOutcome>>> => {
     const order = await lockOrder(tx, input.number)
     if (!order) return refused('We could not find that order.')
     if (order.status === 'cancelled') return refused(`Order ${order.number} is already cancelled.`)
@@ -783,7 +778,7 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
       ...(refund ? { refund } : {}),
       ...(notified ? { notified } : {}),
     })
-    notice = { ...(await recipientOf(order, tx)), reason: input.reason, refund: refund ? { amount: refund, destination: destination! } : null }
+    await sendOrderCancelled({ ...(await recipientOf(order, tx)), reason: input.reason, refund: refund ? { amount: refund, destination: destination! } : null }, tx)
     const items = countLabel(restocked, 'item')
     return {
       ok: true,
@@ -793,8 +788,6 @@ export async function cancelOrder(actor: Actor, raw: unknown): Promise<AdminResu
       message: `Order ${order.number} cancelled and ${items} put back into stock.${refund ? ` ${formatINR(refund)} is waiting to be refunded: pay it from Refunds on this page.` : ''} The customer has been told.`,
     }
   })
-  if (notice) await sendOrderCancelled(notice)
-  return result
 }
 
 /* ───────────────────────── Notes ───────────────────────── */

@@ -11,7 +11,7 @@ src/ui/README.md first.
 |---|---|
 | Server code (reads, changes, transactions) | `src/server/admin/<area>.ts` with `import 'server-only'` |
 | Server Actions | `src/app/actions/admin/<area>.ts` (`'use server'`) |
-| Pages | `src/app/(admin)/admin/(office)/<section>/…/page.tsx` (the `(office)` route group gives the header and navigation; the address is still `/admin/<section>/…`). Each section has a provisional `page.tsx` (SectionPlaceholder): replace it. `(office)/page.tsx` is the provisional overview. Pages that stand alone (sign-in, password) are in `(bare)/`. |
+| Pages | `src/app/(admin)/admin/(office)/<section>/…/page.tsx` (the `(office)` route group gives the header and navigation; the address is still `/admin/<section>/…`). Each section has a provisional `page.tsx` (SectionPlaceholder): replace it. `(office)/page.tsx` is the overview. Pages that stand alone (sign-in, password) are in `(bare)/`. |
 | Office-only components | `src/ui/admin/<Name>/index.tsx` + `<Name>.module.css` |
 | Pure helpers | `src/lib/admin-*.ts` (no request, no database; unit-tested) |
 | Tests | `tests/integration/admin-<key>.test.ts`, `tests/e2e/admin-<key>.spec.ts`, unit tests in `tests/unit/` |
@@ -192,7 +192,9 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   one. Removing a photograph never deletes the file: orders show what they were sold with.
 - **Stock** (`stock.ts`, action in `src/app/actions/admin/stock.ts`): `listStock`, `stockCounts`,
   `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, or a count,
-  refused when the stock moved since the form was opened). **`notifyBackInStock(tx, variantIds)`**
+  refused when the stock moved since the form was opened; any adjustment that leaves the size in
+  stock answers its waiting Notify me requests, including those left waiting when an unpaid order's
+  pieces went back, which the shop's order engine does without a message). **`notifyBackInStock(tx, variantIds)`**
   sends the back-in-stock message (`sendBackInStock` in src/server/messages.ts) to every waiting
   Notify me request of those sizes that are in stock now and in the shop, and marks them notified,
   in the caller's transaction: call it whenever a size can come back (adjustments, restocked
@@ -200,9 +202,106 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
 - **The shop's cache** (`shop-cache.ts`): after a product change `expireCatalogue()` expires the
   'catalog' tag at once (`{ expire: 0 }`), so the next request for a collection, product page,
   search or the home page is fresh; after a stock adjustment `revalidateStock()` revalidates the
-  'stock' tag in the background, as the order engine does. src/proxy.ts re-reads the list of
-  product pages (at most once a second) when an address is missing from it, so a product published
-  a moment ago opens at once.
+  'stock' tag in the background, as the order engine does. `expireCatalogue()` also notes the
+  change (`noteCatalogueChanged`, src/lib/catalogue-changes.ts), and src/proxy.ts then reads its
+  list of product pages again on the next request: an archived product answers 404 at once and a
+  product just published opens at once. On another server behind the same load balancer the list
+  is at most a minute old, and an address missing from it is looked up again (at most once a second).
+
+## Orders, returns, refunds and messages (orders.ts, returns.ts, refunds.ts, messages.ts)
+
+Actions in `src/app/actions/admin/orders.ts` and `returns.ts`; each checks the session and permission
+(`authorizeStaff`), the server function checks the permission again, validates with zod, locks the
+order (then the return, then sizes in variant order) in one transaction (`transact`, tx.ts: retried
+after a deadlock, a thrown `Refusal` rolls back), writes the audit entry and stock movements, and
+writes the customer's message to the outbox **in the same transaction** (every office sender in
+src/server/messages.ts takes the transaction as its last argument), so a change is never saved
+without its message nor a message written for a change rolled back. On success the action calls
+`refresh()` (and `revalidateTag('stock', 'max')` when stock moved): the customer's account and
+Track an order read the order at request time and show the new state on their next load.
+
+| Step | Function | Permission | Status | Stock | Message |
+|---|---|---|---|---|---|
+| Mark packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
+| Mark shipped | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
+| Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
+| Mark delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
+| Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
+| Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
+| Pay a refund to pay | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
+| Add note | `addOrderNote` | `orders.note` | | | |
+| Mark picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
+| Mark received | `markReceived` (per line: restock, condition) | `returns.process` | → received | `returned`, Notify me | `return-received` |
+| Refund the return | `refundReturn` | `refunds.issue` | → refunded | | `return-refunded` |
+| Mark exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
+| Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
+
+- **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
+  than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
+  than the items sent back for a refund. `original` goes through the payment provider (the refund's
+  id is the idempotency key); cash on delivery goes to a UPI ID or bank account once staff have
+  made the transfer and typed its reference (UTR); the audit keeps only the account's last four
+  digits. A provider that does not answer leaves the refund pending ("Refund to pay" on the order).
+  `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
+  oldest first (for the overview); `refundOwedCondition()` is the same test in SQL (the orders
+  list's "Refund due" filter).
+- **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
+  and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
+  `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
+  `messagesAbout(reference, recipients)` (bodies through `bodyForStaff`, sign-in codes never
+  searchable).
+- **The GST invoice**: `/admin/orders/<number>/invoice` (the `(print)` group) renders the shop's
+  `TaxInvoice` for staff once the order has shipped.
+
+## Overview, customers and staff (overview.ts, customers.ts, staff.ts)
+
+- **Overview** (`overview.ts`, pure parts in src/lib/admin-overview.ts; page `(office)/page.tsx`,
+  `overview.view`): `overviewFigures(now?)` gives today and the last seven days (today included) by
+  the calendar day in India: orders, sales including GST, net of GST and the average order, from the
+  orders' **stored** totals (`total`, `tax_total`), never recomputed. An order counts on the day it
+  was placed (`placed_at`: paid, or confirmed for cash on delivery); one cancelled since is left out
+  and counted apart; a checkout never paid for has no `placed_at`. `overviewWork(limit?)` gives the
+  first few of each list of work waiting and how many there are: orders to pack (oldest first),
+  packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
+  (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to 3,
+  products in the shop) and sold-out sizes with Notify me requests waiting.
+- **Customers** (`customers.ts`, read-only, `customers.view`): `listCustomers({ q, sort, page })`
+  finds accounts by name, mobile number however typed, email address or one of their order numbers
+  (sorts `joined`, `name`, `orders`, `spent`, `last`); `getCustomer(id)` gives contact details,
+  consents with their dates (order updates on WhatsApp; the newsletter, with where it was signed up
+  for or when it was left), saved addresses, orders placed signed in, orders placed **as a guest
+  with the same email address or mobile number** (shown apart, "probably theirs"), returns of
+  both, and what they spent and were refunded.
+- **Staff** (`staff.ts`, actions in `src/app/actions/admin/staff.ts`, owners only, `staff.manage`):
+  `listStaff`, `getStaffMember` (what they changed in the office, sign-ins left out; changes made to
+  the account and by whom; devices signed in now), `addStaff` (name, email, role; a temporary
+  password made on the server, returned **once** in the result, kept only as a hash, never in the
+  audit), `changeStaffRole`, `deactivateStaff` (ends their sessions at once), `reactivateStaff` (a
+  new temporary password: the old one is not trusted again), `resetStaffPassword` (ends their
+  sessions). The rules (`staffChangeProblem`, src/lib/admin-staff.ts): nobody changes their own
+  role, deactivates themselves or resets their own password here (Change password is for that), and
+  the last active owner is never demoted or deactivated. Each change locks the active owners' rows
+  and the staff member's in one statement in id order and checks again that the one acting is still
+  an active owner, so two owners demoting each other at once leave one owner. Audit actions
+  `staff.created`, `staff.role_changed` `{ from, to }`, `staff.deactivated` `{ sessionsEnded }`,
+  `staff.reactivated`, `staff.password_reset` `{ sessionsEnded }`; `staffAuditDetail` writes them in words.
+
+### The lists' addresses (URL conventions)
+
+Every office list keeps its view in the address, with the names its own filters and sortable
+headings write, so a link from elsewhere (the overview, a customer's page) opens exactly the view
+staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
+
+| List | Parameters |
+|---|---|
+| `/admin/orders` | `q` (number, name, mobile, email), `status` (an order status), `payment` (a payment status or `refund_due`), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `total`, `dir` `asc` \| `desc`, `page` |
+| `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `amount`, `dir`, `page` |
+| `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
+| `/admin/customers` | `q` (name, mobile, email, order number), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
+| `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `waiting` \| `sent`, `page` |
+
+The overview's links are `OVERVIEW_LINKS` and `ordersPlacedHref(from, to)` in
+src/lib/admin-overview.ts (for example orders to pack: `/admin/orders?status=confirmed&sort=placed&dir=asc`).
 
 ## Pages: the pattern
 
