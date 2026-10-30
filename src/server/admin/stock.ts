@@ -298,6 +298,9 @@ export async function adjustStock(staffMember: Staff, input: StockAdjustInput): 
       note: input.note,
     })
     if (!moved.ok) {
+      if (moved.stock <= 0) {
+        return { ok: false as const, message: `There are none of ${inSentence(title)} in stock.`, fieldErrors: { quantity: 'There are none in stock to take away.' } }
+      }
       return {
         ok: false as const,
         message: `There ${moved.stock === 1 ? 'is only 1 piece' : `are only ${moved.stock} pieces`} of ${inSentence(title)} in stock.`,

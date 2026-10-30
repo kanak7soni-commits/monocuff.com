@@ -17,3 +17,7 @@
   font-size: var(--fs-small);
   color: var(--ink-muted);
 }
+
+.nowrap {
+  white-space: nowrap;
+}

@@ -2,17 +2,11 @@
   margin-top: var(--s-4);
 }
 
-.details {
-  max-width: 64ch;
-}
-
-.summary {
+.message {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-height: var(--target-min);
-  justify-content: center;
-  cursor: pointer;
+  gap: var(--s-1);
+  max-width: 72ch;
 }
 
 .title {
@@ -22,14 +16,6 @@
 .subject {
   font-size: var(--fs-small);
   color: var(--ink-muted);
-}
-
-.body {
-  padding-block: var(--s-2) var(--s-3);
-  font-size: var(--fs-ui);
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .recipient {

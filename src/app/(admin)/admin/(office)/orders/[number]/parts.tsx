@@ -12,6 +12,7 @@ import {
   canCancelOrder,
   canMarkDelivered,
   daysBetween,
+  inSentence,
   istDateValue,
   nextOrderStep,
   refundBackTo,
@@ -33,6 +34,7 @@ import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
+import { MessageBody } from '@/ui/admin/MessageBody'
 import { NoteForm } from '@/ui/admin/NoteForm'
 import { RefundDialog } from '@/ui/admin/RefundDialog'
 import { Chip, StatusChip } from '@/ui/admin/StatusChip'
@@ -87,7 +89,7 @@ export function OrderActions({ detail, role, now }: { detail: OrderDetail; role:
       {step === 'ship' ? (
         <ConfirmDialog
           trigger={{ label: 'Mark shipped', variant: 'primary' }}
-          title={`Mark order ${n} shipped`}
+          title="Mark shipped"
           confirmLabel={`Mark order ${n} shipped`}
           pendingLabel="Saving"
           hidden={{ number: n }}
@@ -112,7 +114,7 @@ export function OrderActions({ detail, role, now }: { detail: OrderDetail; role:
         <>
           <ConfirmDialog
             trigger={{ label: 'Add tracking update', variant: step === 'track' ? 'primary' : 'secondary' }}
-            title={`Add a tracking update to order ${n}`}
+            title="Add a tracking update"
             confirmLabel="Add tracking update"
             pendingLabel="Saving"
             hidden={{ number: n }}
@@ -128,7 +130,7 @@ export function OrderActions({ detail, role, now }: { detail: OrderDetail; role:
           </ConfirmDialog>
           <ConfirmDialog
             trigger={{ label: 'Mark delivered', variant: step === 'deliver' ? 'primary' : 'secondary' }}
-            title={`Mark order ${n} delivered`}
+            title="Mark delivered"
             confirmLabel={`Mark order ${n} delivered`}
             pendingLabel="Saving"
             hidden={{ number: n }}
@@ -175,7 +177,8 @@ export function OrderActions({ detail, role, now }: { detail: OrderDetail; role:
 
       {can(role, 'refunds.issue') && money.refundable > 0 && order.status !== 'pending_payment' ? (
         <RefundDialog
-          title={`Refund order ${n}`}
+          title="Issue a refund"
+          confirmLabel={`Refund order ${n}`}
           trigger={{ label: 'Issue refund', variant: 'secondary' }}
           hidden={{ number: n }}
           action={issueRefundAction}
@@ -238,11 +241,13 @@ export function ItemsSection({ detail }: { detail: OrderDetail }) {
             ),
           },
           { key: 'qty', header: 'Qty', align: 'end', width: '4rem', cell: (l) => <span className="num">{l.quantity}</span> },
-          { key: 'hsn', header: 'HSN', width: '5rem', cell: (l) => <span className="num">{l.hsn}</span> },
+          // Packing on a phone needs the item, its size and SKU, and how many: the tax columns wait for a wider screen.
+          { key: 'hsn', header: 'HSN', width: '5rem', phone: 'hide', cell: (l) => <span className="num">{l.hsn}</span> },
           {
             key: 'gst',
             header: 'GST',
             align: 'end',
+            phone: 'hide',
             cell: (l) => (
               <span className={styles.stack}>
                 <Amount value={l.tax} />
@@ -252,7 +257,7 @@ export function ItemsSection({ detail }: { detail: OrderDetail }) {
               </span>
             ),
           },
-          { key: 'taxable', header: 'Taxable value', align: 'end', cell: (l) => <Amount value={l.taxable} /> },
+          { key: 'taxable', header: 'Taxable value', align: 'end', phone: 'hide', cell: (l) => <Amount value={l.taxable} /> },
           { key: 'total', header: 'Total', align: 'end', cell: (l) => <Amount value={l.unitPrice * l.quantity} /> },
         ]}
       />
@@ -459,7 +464,8 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
                   </p>
                   {manager ? (
                     <RefundDialog
-                      title={`Refund the late payment on order ${order.number}`}
+                      title="Refund a late payment"
+                      confirmLabel={`Refund ${formatINR(owed)}`}
                       trigger={{ label: `Refund ${formatINR(owed)}`, variant: 'secondary' }}
                       hidden={{ number: order.number, paymentId: payment.id }}
                       action={issueRefundAction}
@@ -491,24 +497,27 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
       </ol>
 
       <h3 className={styles.subheading}>Refunds</h3>
-      <DataTable
-        caption={`Refunds on order ${order.number}`}
-        rows={refunds}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'amount', header: 'Amount', phone: 'title', cell: (r) => <Amount value={r.amount} /> },
-          { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="refund" status={r.status} /> },
-          { key: 'to', header: 'To', cell: (r) => refundRouteForStaff(r.method, r.payee) },
-          { key: 'why', header: 'Reason', cell: (r) => (r.returnNumber ? <Link href={`/admin/returns/${r.returnNumber}`}>Return {r.returnNumber}</Link> : r.reasonLabel) },
-          { key: 'recorded', header: 'Recorded', cell: (r) => `${formatStamp(r.createdAt, now)} by ${r.staffName}` },
-          {
-            key: 'paid',
-            header: 'Paid back',
-            cell: (r) => (r.processedAt ? `${formatStamp(r.processedAt, now)}${r.providerRef ? `, reference ${r.providerRef}` : ''}` : 'Not yet'),
-          },
-        ]}
-        empty="No refunds."
-      />
+      {refunds.length === 0 ? (
+        <p className={styles.muted}>No refunds.</p>
+      ) : (
+        <DataTable
+          caption={`Refunds on order ${order.number}`}
+          rows={refunds}
+          rowKey={(r) => r.id}
+          columns={[
+            { key: 'amount', header: 'Amount', phone: 'title', cell: (r) => <Amount value={r.amount} /> },
+            { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="refund" status={r.status} /> },
+            { key: 'to', header: 'To', cell: (r) => refundRouteForStaff(r.method, r.payee) },
+            { key: 'why', header: 'Reason', cell: (r) => (r.returnNumber ? <Link href={`/admin/returns/${r.returnNumber}`}>Return {r.returnNumber}</Link> : r.reasonLabel) },
+            { key: 'recorded', header: 'Recorded', cell: (r) => `${formatStamp(r.createdAt, now)} by ${r.staffName}` },
+            {
+              key: 'paid',
+              header: 'Paid back',
+              cell: (r) => (r.processedAt ? `${formatStamp(r.processedAt, now)}${r.providerRef ? `, reference ${r.providerRef}` : ''}` : 'Not yet'),
+            },
+          ]}
+        />
+      )}
     </AdminSection>
   )
 }
@@ -612,17 +621,15 @@ export function MessagesSection({ messages, now }: { messages: readonly MessageR
         <ul className={styles.messages}>
           {messages.map((m) => (
             <li key={m.id} className={styles.message}>
-              <details>
-                <summary className={styles.messageSummary}>
-                  <span className={styles.messageTitle}>{templateLabel(m.template)}</span>
-                  <Chip tone="neutral">{CHANNEL_LABELS[m.channel]}</Chip>
-                  <span className={styles.muted}>
-                    {recipientLabel(m.recipient)}, {formatStamp(m.createdAt, now)}
-                  </span>
-                </summary>
-                {m.subject ? <p className={styles.messageSubject}>{m.subject}</p> : null}
-                <p className={styles.messageBody}>{m.body}</p>
-              </details>
+              <p className={styles.messageHead}>
+                <span className={styles.messageTitle}>{templateLabel(m.template)}</span>
+                <Chip tone="neutral">{CHANNEL_LABELS[m.channel]}</Chip>
+                <span className={styles.muted}>
+                  {recipientLabel(m.recipient)}, {inSentence(formatStamp(m.createdAt, now))}
+                </span>
+              </p>
+              {m.subject ? <p className={styles.messageSubject}>{m.subject}</p> : null}
+              <MessageBody body={m.body} />
             </li>
           ))}
         </ul>

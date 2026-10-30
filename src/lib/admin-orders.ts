@@ -296,3 +296,8 @@ export function refundBackTo(payment: { method: string; cardLast4?: string | nul
 export function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+/** A stamp inside a sentence: "Today, 10:12 am" → "today, 10:12 am" ("Placed today, 10:12 am by …"). */
+export function inSentence(stamp: string): string {
+  return stamp.replace(/^(Today|Yesterday)\b/, (word) => word.toLowerCase())
+}

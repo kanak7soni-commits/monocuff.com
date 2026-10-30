@@ -35,7 +35,7 @@ export function ReceiveReturnDialog({ number, lines, action, trigger = { label: 
   const names = lines.flatMap((l) => [`restock-${l.id}`, `note-${l.id}`])
   return (
     <FormDialog
-      title={`Receive return ${number}`}
+      title="Receive the return"
       confirmLabel={`Mark return ${number} received`}
       pendingLabel="Saving"
       trigger={trigger}

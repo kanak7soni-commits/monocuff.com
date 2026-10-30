@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest'
+import { recipientLabel, templateLabel } from '@/lib/admin-messages'
+import {
+  CARRIERS,
+  auditDetail,
+  canCancelOrder,
+  canCancelReturn,
+  canMarkDelivered,
+  daysBetween,
+  inSentence,
+  isAwb,
+  isReturnNumber,
+  istDateTime,
+  istDateTimeValue,
+  istDateValue,
+  istDayStart,
+  likePattern,
+  nextOrderStep,
+  nextReturnStep,
+  normaliseAwb,
+  orderNumberFromSearch,
+  refundBackTo,
+  refundReasonLabel,
+  returnNumberFromSearch,
+} from '@/lib/admin-orders'
+import {
+  addWorkingDays,
+  maskAccount,
+  parseRupees,
+  refundDestination,
+  refundExpectedBy,
+  refundRouteForStaff,
+  refundSpeed,
+  refundSummary,
+  rupeesInput,
+  windowDays,
+} from '@/lib/refunds'
+import { formatWeekdayDate } from '@/lib/dates'
+
+describe('the order of an order’s steps', () => {
+  it('offers the next step by status, and cancelling only before the courier has it', () => {
+    expect(nextOrderStep('confirmed')).toBe('pack')
+    expect(nextOrderStep('packed')).toBe('ship')
+    expect(nextOrderStep('shipped')).toBe('track')
+    expect(nextOrderStep('out_for_delivery')).toBe('deliver')
+    expect(nextOrderStep('delivered')).toBeNull()
+    expect(nextOrderStep('cancelled')).toBeNull()
+    expect(nextOrderStep('pending_payment')).toBeNull()
+    expect(['confirmed', 'packed', 'shipped', 'delivered'].map((s) => canCancelOrder(s as never))).toEqual([true, true, false, false])
+    expect(['packed', 'shipped', 'out_for_delivery', 'delivered'].map((s) => canMarkDelivered(s as never))).toEqual([false, true, true, false])
+  })
+
+  it('takes a return from pickup to refund, or to exchanged when nothing is refunded', () => {
+    expect(nextReturnStep('pickup_scheduled', 14_500_00)).toBe('pick_up')
+    expect(nextReturnStep('picked_up', 14_500_00)).toBe('receive')
+    expect(nextReturnStep('received', 14_500_00)).toBe('refund')
+    expect(nextReturnStep('received', 0)).toBe('exchange')
+    expect(nextReturnStep('refunded', 14_500_00)).toBeNull()
+    expect(canCancelReturn('pickup_scheduled')).toBe(true)
+    expect(canCancelReturn('picked_up')).toBe(false)
+  })
+
+  it('offers the store’s own courier first', () => {
+    expect(CARRIERS[0]).toBe('Blue Dart')
+    expect(new Set(CARRIERS).size).toBe(CARRIERS.length)
+  })
+})
+
+describe('what staff type', () => {
+  it('reads an AWB however it is typed', () => {
+    expect(normaliseAwb(' 7731 2045-881 ')).toBe('77312045881')
+    expect(isAwb('77312045881')).toBe(true)
+    expect(isAwb('1234')).toBe(false)
+    expect(isAwb('7731 2045')).toBe(false)
+  })
+
+  it('reads times and days typed in India Standard Time', () => {
+    expect(istDateTime('2026-10-29T14:15')?.toISOString()).toBe('2026-10-29T08:45:00.000Z')
+    expect(istDateTime('29/10/2026')).toBeNull()
+    expect(istDateTimeValue(new Date('2026-10-29T08:45:00Z'))).toBe('2026-10-29T14:15')
+    expect(istDateValue(new Date('2026-10-29T20:00:00Z'))).toBe('2026-10-30')
+    expect(istDayStart('2026-10-30')?.toISOString()).toBe('2026-10-29T18:30:00.000Z')
+    expect(istDayStart('2026-02-30')).toBeNull()
+    expect(daysBetween('2026-10-29', '2026-11-02')).toBe(4)
+    expect(daysBetween('2026-10-29', '2026-10-28')).toBe(-1)
+  })
+
+  it('reads order and return numbers from a search', () => {
+    expect(orderNumberFromSearch('tn 421')).toBe('TN-0421')
+    expect(orderNumberFromSearch('TN-0421')).toBe('TN-0421')
+    expect(orderNumberFromSearch('421')).toBe('TN-0421')
+    expect(orderNumberFromSearch('ananya')).toBeNull()
+    expect(returnNumberFromSearch('rt120')).toBe('RT-0120')
+    expect(isReturnNumber('RT-0120')).toBe(true)
+    expect(isReturnNumber('RT-12')).toBe(false)
+    expect(likePattern('50%_off\\')).toBe('%50\\%\\_off\\\\%')
+  })
+
+  it('reads rupees, with commas and the sign, and nothing else', () => {
+    expect(parseRupees('68,500')).toBe(68_500_00)
+    expect(parseRupees('₹1,48,000')).toBe(1_48_000_00)
+    expect(parseRupees('750.5')).toBe(750_50)
+    expect(parseRupees('-5')).toBeNull()
+    expect(parseRupees('12.345')).toBeNull()
+    expect(parseRupees('a lot')).toBeNull()
+    expect(rupeesInput(68_500_00)).toBe('68500')
+    expect(rupeesInput(750_50)).toBe('750.50')
+  })
+})
+
+describe('refunds', () => {
+  const card = { id: 'p1', amount: 68_500_00, method: 'card' as const, taken: true, refundDue: false }
+
+  it('never leaves more to refund than was paid less what has been refunded', () => {
+    const none = refundSummary([card], [])
+    expect(none).toMatchObject({ paid: 68_500_00, refunded: 0, refundable: 68_500_00, paymentStatus: 'paid' })
+    const partly = refundSummary([card], [{ paymentId: 'p1', amount: 12_800_00, status: 'processed' }])
+    expect(partly).toMatchObject({ refundable: 55_700_00, processed: 12_800_00, pending: 0, paymentStatus: 'partially_refunded' })
+    const waiting = refundSummary([card], [{ paymentId: 'p1', amount: 68_500_00, status: 'pending' }])
+    expect(waiting).toMatchObject({ refundable: 0, pending: 68_500_00, paymentStatus: 'paid' })
+    const over = refundSummary([card], [{ paymentId: 'p1', amount: 70_000_00, status: 'processed' }])
+    expect(over.refundable).toBe(0)
+    expect(over.paymentStatus).toBe('refunded')
+  })
+
+  it('counts a payment taken after the order closed as owed back, apart from the order’s own', () => {
+    const late = { id: 'p2', amount: 8_900_00, method: 'upi' as const, taken: true, refundDue: true }
+    const failed = { id: 'p3', amount: 8_900_00, method: 'card' as const, taken: false, refundDue: false }
+    const summary = refundSummary([failed, late], [])
+    expect(summary).toMatchObject({ paid: 8_900_00, due: 8_900_00, refundable: 8_900_00, paymentStatus: null })
+    expect(refundSummary([failed, late], [{ paymentId: 'p2', amount: 8_900_00, status: 'processed' }]).due).toBe(0)
+  })
+
+  it('says when a refund arrives: UPI fast, cards and banks slower, working days only', () => {
+    expect(refundSpeed('original', 'upi')).toBe('fast')
+    expect(refundSpeed('original', 'card')).toBe('slow')
+    expect(refundSpeed('upi', 'cod')).toBe('fast')
+    expect(refundSpeed('bank', 'cod')).toBe('slow')
+    expect(windowDays('5 to 7 working days')).toBe(7)
+    expect(windowDays('3 working days')).toBe(3)
+    // Friday 30 October plus three working days skips Sunday 1 November.
+    expect(formatWeekdayDate(addWorkingDays(new Date('2026-10-30T06:30:00Z'), 3))).toBe('Tuesday 3 November')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow'))).toBe('Saturday 7 November')
+  })
+
+  it('names where the money goes, for the customer and for staff, never showing a whole account number', () => {
+    expect(refundDestination({ method: 'original', paidBy: 'card', cardLast4: '4417' })).toBe('your card ending 4417')
+    expect(refundDestination({ method: 'original', paidBy: 'upi', upiId: 'ananya@okicici' })).toBe('the UPI account you paid from (ananya@okicici)')
+    expect(refundDestination({ method: 'upi', paidBy: 'cod', payee: { kind: 'upi', upiId: 'meera@okaxis' } })).toBe('UPI ID meera@okaxis')
+    const bank = { kind: 'bank' as const, accountName: 'Meera Iyer', accountNumber: '123456789012', ifsc: 'HDFC0000123' }
+    expect(refundDestination({ method: 'bank', paidBy: 'cod', payee: bank })).toBe('your bank account ending 9012')
+    expect(refundRouteForStaff('bank', bank)).toBe('Bank account •••• 9012, HDFC0000123')
+    expect(maskAccount('1234 5678 9012')).toBe('•••• 9012')
+    expect(refundBackTo({ method: 'card', cardLast4: '1111' })).toBe('the card ending 1111')
+    expect(refundBackTo({ method: 'cod' })).toBe('a UPI ID or bank account in the customer’s name')
+    expect(refundReasonLabel('returned')).toBe('Items were returned')
+    expect(refundReasonLabel('something new')).toBe('Another reason')
+  })
+})
+
+describe('the office’s words', () => {
+  it('writes the audit trail in words', () => {
+    expect(auditDetail('order.shipped', { carrier: 'Blue Dart', awb: '77312045881', arrives: '2026-10-31' })).toBe('Blue Dart, AWB 77312045881. Arrives Saturday 31 October.')
+    expect(auditDetail('order.cancelled', { reason: 'customer', restocked: 2, refund: 68_500_00 })).toBe('The customer asked. 2 items back in stock. ₹68,500 to refund.')
+    expect(auditDetail('refund.issued', { amount: 12_800_00, method: 'bank', payee: { account: '•••• 9012', ifsc: 'HDFC0000123' }, reason: 'goodwill' })).toBe(
+      '₹12,800 to bank account •••• 9012, HDFC0000123. A gesture of goodwill.',
+    )
+    expect(auditDetail('return.received', { lines: [{ name: 'The Moss Crew', restocked: false, note: 'Pulled thread' }] })).toBe('The Moss Crew: not restocked, Pulled thread.')
+    expect(auditDetail('return.picked_up', { handedOver: ['M'] })).toBe('Size M handed over.')
+    expect(auditDetail('order.packed', {})).toBeNull()
+    expect(inSentence('Today, 10:12 am')).toBe('today, 10:12 am')
+    expect(inSentence('21 October, 6 pm')).toBe('21 October, 6 pm')
+  })
+
+  it('names messages and recipients', () => {
+    expect(templateLabel('order-dispatched')).toBe('Order on its way')
+    expect(templateLabel('some-new-message')).toBe('Some new message')
+    expect(recipientLabel('+919820041873')).toBe('+91 98200 41873')
+    expect(recipientLabel('ananya.rao@gmail.com')).toBe('ananya.rao@gmail.com')
+  })
+})

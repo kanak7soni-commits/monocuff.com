@@ -11,7 +11,7 @@ import {
   updatePriceAction,
   updateSkuAction,
 } from '@/app/actions/admin/products'
-import { parseRupees, rupeesForField } from '@/lib/admin-products'
+import { DEFAULT_SWATCH, parseRupees, rupeesForField } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
 import { formatINR, type Paise } from '@/lib/money'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -79,7 +79,7 @@ export function PriceForm({ slug, name, price, salePrice }: { slug: string; name
           )}
         </Field>
       </div>
-      {preview ? <p className={styles.preview}>{preview}</p> : null}
+      {preview && !form.errors.price && !form.errors.salePrice ? <p className={styles.preview}>{preview}</p> : null}
       <FormAlert form={form} />
       <div>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the price">
@@ -190,12 +190,12 @@ function ColourRow({ slug, colour, editable, first, last }: { slug: string; colo
 /** A colour's name and swatch colour: adding one (no `colour`) or changing one. */
 export function ColourForm({ slug, colour, onDone }: { slug: string; colour?: ColourItem; onDone?: () => void }) {
   const id = useId()
-  const [hex, setHex] = useState(colour?.hex ?? '#22273A')
+  const [hex, setHex] = useState(colour?.hex ?? DEFAULT_SWATCH)
   const form = useAdminForm(colour ? updateColourAction : addColourAction, {
     resetOnSuccess: !colour,
     onSuccess: (result) => {
       if (result.message) toast({ message: result.message })
-      if (!colour) setHex('#22273A')
+      if (!colour) setHex(DEFAULT_SWATCH)
       onDone?.()
     },
   })

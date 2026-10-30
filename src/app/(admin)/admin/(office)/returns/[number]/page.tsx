@@ -6,10 +6,10 @@ import { Suspense } from 'react'
 import { cancelReturnAction, markExchangedAction, markPickedUpAction, markReceivedAction, refundReturnAction } from '@/app/actions/admin/returns'
 import { standIn } from '@/content/facts'
 import { countLabel, formatStamp } from '@/lib/admin-format'
-import { RETURN_CANCEL_REASONS, auditDetail, canCancelReturn, capitalise, isReturnNumber, lineTitle, nextReturnStep } from '@/lib/admin-orders'
+import { RETURN_CANCEL_REASONS, auditDetail, canCancelReturn, capitalise, inSentence, isReturnNumber, lineTitle, nextReturnStep } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { refundRouteForStaff } from '@/lib/refunds'
+import { refundRouteForStaff, refundSpeed, refundWindow } from '@/lib/refunds'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { getReturnDetail, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
@@ -87,7 +87,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             <Chip tone="neutral">{kind === 'exchange' ? 'Exchange' : exchanges.length ? 'Refund and exchange' : 'Refund'}</Chip>
           </>
         }
-        description={`Requested ${formatStamp(ret.createdAt, now)} by ${order.customer} for order ${order.number}`}
+        description={`Requested ${inSentence(formatStamp(ret.createdAt, now))} by ${order.customer} for order ${order.number}`}
         actions={<ReturnActions detail={detail} role={staff.role} />}
       />
 
@@ -168,33 +168,35 @@ async function ReturnOffice({ params }: { params: Params }) {
             />
           </AdminSection>
 
-          <AdminSection title="Refund">
-            <KeyValue
-              items={[
-                { label: 'To refund', value: ret.refundAmount ? <Amount value={ret.refundAmount} /> : 'Nothing: every item is exchanged' },
-                {
-                  label: 'Goes to',
-                  value: ret.refundAmount ? capitalise(order.refundsTo) : null,
-                },
-                { label: 'Expected by', value: ret.refundExpectedBy ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${standIn.refundWindow} of the refund` },
-              ]}
-              empty="Not yet"
-            />
-            {detail.refunds.length ? (
-              <DataTable
-                caption={`Refunds for return ${ret.number}`}
-                rows={detail.refunds}
-                rowKey={(r) => r.id}
-                columns={[
-                  { key: 'amount', header: 'Amount', phone: 'title', cell: (r) => <Amount value={r.amount} /> },
-                  { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="refund" status={r.status} /> },
-                  { key: 'to', header: 'To', cell: (r) => refundRouteForStaff(r.method, r.payee) },
-                  { key: 'by', header: 'Recorded', cell: (r) => `${formatStamp(r.createdAt, now)} by ${r.staffName}` },
-                  { key: 'ref', header: 'Reference', cell: (r) => r.providerRef ?? 'None' },
+          {ret.refundAmount > 0 || detail.refunds.length ? (
+            <AdminSection title="Refund">
+              <KeyValue
+                items={[
+                  { label: 'To refund', value: ret.refundAmount ? <Amount value={ret.refundAmount} /> : 'Nothing: every item is exchanged' },
+                  {
+                    label: 'Goes to',
+                    value: ret.refundAmount ? capitalise(order.refundsTo) : null,
+                  },
+                  { label: 'Expected by', value: ret.refundExpectedBy ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod))} of the refund` },
                 ]}
+                empty="Not yet"
               />
-            ) : null}
-          </AdminSection>
+              {detail.refunds.length ? (
+                <DataTable
+                  caption={`Refunds for return ${ret.number}`}
+                  rows={detail.refunds}
+                  rowKey={(r) => r.id}
+                  columns={[
+                    { key: 'amount', header: 'Amount', phone: 'title', cell: (r) => <Amount value={r.amount} /> },
+                    { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="refund" status={r.status} /> },
+                    { key: 'to', header: 'To', cell: (r) => refundRouteForStaff(r.method, r.payee) },
+                    { key: 'by', header: 'Recorded', cell: (r) => `${formatStamp(r.createdAt, now)} by ${r.staffName}` },
+                    { key: 'ref', header: 'Reference', cell: (r) => r.providerRef ?? 'None' },
+                  ]}
+                />
+              ) : null}
+            </AdminSection>
+          ) : null}
 
           <AdminSection title="History" description="Every change made in the office, newest first.">
             <Timeline
@@ -286,7 +288,8 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
       {step === 'refund' ? (
         can(role, 'refunds.issue') ? (
           <RefundDialog
-            title={`Refund return ${n}`}
+            title="Refund the return"
+            confirmLabel={`Refund return ${n}`}
             trigger={{ label: `Refund ${formatINR(Math.min(ret.refundAmount, money.refundable))}`, variant: 'primary' }}
             hidden={{ number: n }}
             action={refundReturnAction}

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { formatStamp } from '@/lib/admin-format'
+import { inSentence } from '@/lib/admin-orders'
 import { isOrderNumber } from '@/lib/ids'
 import { getOrderDetail } from '@/server/admin/orders'
 import { messagesAbout } from '@/server/admin/messages'
@@ -70,7 +71,7 @@ async function OrderOffice({ params }: { params: Params }) {
             {order.giftWrap ? <Chip tone="neutral">Gift wrap</Chip> : null}
           </>
         }
-        description={`Placed ${formatStamp(placed, now)} by ${order.shippingAddress.fullName}, ${order.shippingAddress.city}`}
+        description={`Placed ${inSentence(formatStamp(placed, now))} by ${order.shippingAddress.fullName}, ${order.shippingAddress.city}`}
         actions={<OrderActions detail={detail} role={staff.role} now={now} />}
       />
 

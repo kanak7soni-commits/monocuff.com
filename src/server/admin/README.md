@@ -170,6 +170,40 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
 - **Money**: paise, `formatINR`, `<Price>`; refunds against stored order amounts, never more than
   paid minus refunded.
 
+## Products, photographs and stock (products.ts, images.ts, stock.ts)
+
+- **Products** (`src/server/admin/products.ts`, actions in `src/app/actions/admin/products.ts`):
+  `listOfficeProducts`, `getOfficeProduct(slug)`, `productFormOptions()`; `createProduct` (a draft
+  with its first colour and sizes at no stock; SKUs from the style code), `updateProductDetails`
+  (the web address changes only while the product has never been in the shop),
+  `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
+  full price waits in `compare_at_price` while on sale), `setProductStatus` (active needs a main
+  photograph and a size in stock; publishing answers the Notify me requests of sizes in stock),
+  `addColour`, `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`.
+  `/admin/products/new` is reserved: no product can take the address `new`.
+- **Photographs** (`images.ts`): uploaded through the route handler
+  `POST /admin/products/<slug>/photographs` (a photograph is up to 15 MB; Server Actions take 1 MB),
+  which src/proxy.ts leaves out so the body is not buffered twice. `processPhotograph` checks the
+  bytes (JPEG, PNG or WebP), turns it upright, makes it 2,000 px wide (at least 1,000 px), a JPEG at
+  quality 86 without camera metadata, and reads its size. Files go through `src/server/storage`
+  (`fileStorage()`: local disk under public/uploads, or `UPLOAD_DIR`; served by
+  `src/app/uploads/[...path]/route.ts` once a production server is running). Alt text is required
+  and checked (`altTextProblem`). The main photograph leads the gallery; a product in the shop keeps
+  one. Removing a photograph never deletes the file: orders show what they were sold with.
+- **Stock** (`stock.ts`, action in `src/app/actions/admin/stock.ts`): `listStock`, `stockCounts`,
+  `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, or a count,
+  refused when the stock moved since the form was opened). **`notifyBackInStock(tx, variantIds)`**
+  sends the back-in-stock message (`sendBackInStock` in src/server/messages.ts) to every waiting
+  Notify me request of those sizes that are in stock now and in the shop, and marks them notified,
+  in the caller's transaction: call it whenever a size can come back (adjustments, restocked
+  returns, cancelled orders, publishing).
+- **The shop's cache** (`shop-cache.ts`): after a product change `expireCatalogue()` expires the
+  'catalog' tag at once (`{ expire: 0 }`), so the next request for a collection, product page,
+  search or the home page is fresh; after a stock adjustment `revalidateStock()` revalidates the
+  'stock' tag in the background, as the order engine does. src/proxy.ts re-reads the list of
+  product pages (at most once a second) when an address is missing from it, so a product published
+  a moment ago opens at once.
+
 ## Pages: the pattern
 
 ```tsx

@@ -5,6 +5,7 @@ import { useId, useMemo, useState, type ReactNode } from 'react'
 import { createProductAction, updateDetailsAction } from '@/app/actions/admin/products'
 import {
   CARE_SYMBOLS,
+  DEFAULT_SWATCH,
   LOOK_SLOTS,
   MEASUREMENT_ROWS,
   PRODUCT_LABELS,
@@ -259,7 +260,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               {(f) => <TextInput {...f} name="colourName" maxLength={30} autoComplete="off" />}
             </Field>
             <Field id={`${id}-colourHex`} label="Swatch colour" error={e.colourHex}>
-              {(f) => <input {...f} type="color" name="colourHex" defaultValue="#22273a" className={styles.colourInput} />}
+              {(f) => <input {...f} type="color" name="colourHex" defaultValue={DEFAULT_SWATCH.toLowerCase()} className={styles.colourInput} />}
             </Field>
           </div>
           <div className={styles.grid}>
@@ -431,7 +432,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
       </Section>
 
       <div className={styles.submit}>
-        <FormAlert form={form} />
+        <FormAlert form={form} summary />
         <Button type="submit" size="lg" loading={form.pending} loadingLabel={isNew ? 'Saving the product' : 'Saving the details'}>
           {isNew ? 'Save as draft' : 'Save details'}
         </Button>

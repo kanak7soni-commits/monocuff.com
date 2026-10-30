@@ -1,11 +1,12 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { adjustStockAction } from '@/app/actions/admin/stock'
 import { ADJUST_REASONS, MAX_STOCK, stockDelta, type AdjustReason } from '@/lib/admin-products'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
+import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -42,6 +43,19 @@ export function StockAdjust({ variantId, stock, title, waiting, variant = 'discl
   const summaryRef = useRef<HTMLElement>(null)
   const [reason, setReason] = useState<AdjustReason>('received')
   const [quantity, setQuantity] = useState('')
+  const [open, setOpen] = useState(false)
+
+  // From 768 px the form opens over the rows below, like a menu: a press outside closes it.
+  useEffect(() => {
+    if (!open) return
+    function outside(event: PointerEvent) {
+      const details = detailsRef.current
+      if (details && !details.contains(event.target as Node) && window.matchMedia('(min-width: 768px)').matches) details.open = false
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+
   const form = useAdminForm(adjustStockAction, {
     resetOnSuccess: true,
     onSuccess: (result) => {
@@ -65,7 +79,9 @@ export function StockAdjust({ variantId, stock, title, waiting, variant = 'discl
         ? `The stock is ${pieces(stock)} now.`
         : null
       : after < 0
-        ? `There ${stock === 1 ? 'is' : 'are'} only ${pieces(stock)} in stock.`
+        ? stock <= 0
+          ? 'There are none in stock to take away.'
+          : `There ${stock === 1 ? 'is' : 'are'} only ${pieces(stock)} in stock.`
         : `Stock goes from ${stock.toLocaleString('en-IN')} to ${after.toLocaleString('en-IN')}.${
             stock <= 0 && after > 0 && waiting > 0 ? ` ${waiting === 1 ? 'The customer who asked' : `The ${waiting} customers who asked`} will be told it is back.` : ''
           }`
@@ -85,7 +101,7 @@ export function StockAdjust({ variantId, stock, title, waiting, variant = 'discl
           </Select>
         )}
       </Field>
-      <Field id={`${id}-quantity`} label={chosen.quantityLabel} hint={preview ?? chosen.hint} error={form.errors.quantity}>
+      <Field id={`${id}-quantity`} label={chosen.quantityLabel} hint={form.errors.quantity ? chosen.hint : (preview ?? chosen.hint)} error={form.errors.quantity}>
         {(field) => (
           <TextInput
             {...field}
@@ -113,11 +129,26 @@ export function StockAdjust({ variantId, stock, title, waiting, variant = 'discl
 
   if (variant === 'open') return body
   return (
-    <details ref={detailsRef} className={styles.details}>
-      <summary ref={summaryRef} className={styles.summary}>
+    <details
+      ref={detailsRef}
+      className={styles.details}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onKeyDown={(event) => {
+        // Esc closes the form and hands focus back to its button.
+        if (event.key === 'Escape' && detailsRef.current?.open) {
+          event.stopPropagation()
+          detailsRef.current.open = false
+          summaryRef.current?.focus()
+        }
+      }}
+    >
+      <summary ref={summaryRef} className={styles.summary} aria-expanded={open}>
         Adjust<span className="visually-hidden"> the stock of {title}</span>
       </summary>
-      <div className={styles.panel}>{body}</div>
+      <div className={styles.panel}>
+        <Selvedge className={styles.edge} />
+        {body}
+      </div>
     </details>
   )
 }

@@ -172,6 +172,9 @@ export function sizeList(text: string): string[] {
     .filter(Boolean)
 }
 
+/** The swatch colour a new colour starts with: indigo, the house's ink. */
+export const DEFAULT_SWATCH = '#22273A'
+
 /** "#22273A" (upper case, six figures). */
 export const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/
 

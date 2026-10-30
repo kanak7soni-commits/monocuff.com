@@ -1,0 +1,9 @@
+.stamp {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.time {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}

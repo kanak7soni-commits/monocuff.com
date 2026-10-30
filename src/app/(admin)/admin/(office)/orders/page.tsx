@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { formatStamp } from '@/lib/admin-format'
 import { dateParam, hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
 import { formatMobile } from '@/server/auth'
 import { ORDER_PAGE_SIZE, ORDER_SORTS, ORDER_STATUSES, PAYMENT_FILTERS, listOrders, orderQueueCounts, type OrderListRow } from '@/server/admin/orders'
@@ -13,6 +12,7 @@ import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
 import { QueueLinks } from '@/ui/admin/QueueLinks'
 import { Price } from '@/ui/Price'
+import { Stamp } from '@/ui/admin/Stamp'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './orders.module.css'
 
@@ -109,12 +109,12 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
               <span className={styles.customer}>
                 <span>{o.customer}</span>
                 <span className={styles.muted}>
-                  {o.city}, <span className="num">{formatMobile(o.mobile)}</span>
+                  {o.city}, <span className={`num ${styles.nowrap}`}>{formatMobile(o.mobile)}</span>
                 </span>
               </span>
             ),
           },
-          { key: 'placed', header: 'Placed', sort: 'placed', firstDir: 'desc', cell: (o) => formatStamp(o.placedAt, now) },
+          { key: 'placed', header: 'Placed', sort: 'placed', firstDir: 'desc', cell: (o) => <Stamp at={o.placedAt} now={now} /> },
           {
             key: 'payment',
             header: 'Payment',
@@ -125,7 +125,7 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
               </span>
             ),
           },
-          { key: 'items', header: 'Items', align: 'end', width: '5rem', cell: (o) => <span className="num">{o.items}</span> },
+          { key: 'items', header: 'Items', align: 'end', width: '5rem', phone: 'hide', cell: (o) => <span className="num">{o.items}</span> },
           { key: 'total', header: 'Total', sort: 'total', firstDir: 'desc', align: 'end', width: '8rem', cell: (o) => <Price amount={o.total} size="sm" /> },
         ]}
         empty={

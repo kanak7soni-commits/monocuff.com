@@ -78,6 +78,7 @@ The staff office ("Atelier office") is at <http://localhost:3000/admin>. Staff a
   In a terminal it asks for the password twice without showing it. Leave it empty for a temporary password, printed once; the staff member chooses their own the first time they sign in. On a server without `.env.local`, run `DATABASE_URL=… npx tsx scripts/admin-create.ts …`.
 - **Forgotten password:** an owner resets it from Staff; if no owner can sign in, `npm run admin:create -- --email … --reset-password` gives the account a new password and signs it out everywhere.
 - **Security:** passwords are hashed with scrypt; sign-in is limited to five wrong passwords per email address (and twenty attempts per network address) in fifteen minutes, after which the address is locked for fifteen minutes; a session lasts twelve hours from the last page opened, and seven days at most. The office is kept out of search engines.
+- **Photographs** uploaded in Products are saved as 2,000 px wide JPEGs under `public/uploads` (set `UPLOAD_DIR` to keep them elsewhere; they are not part of the code and are left out of git). On more than one server, or a host whose disk is replaced on each deploy, use object storage instead: `src/server/storage/index.ts` explains the swap.
 - **For developers:** `src/server/admin/README.md` explains roles, sessions, the audit log, stock movements and the pattern for office pages and actions; the components are in `src/ui/README.md` and at <http://localhost:3000/styleguide/admin>.
 
 ## Commands

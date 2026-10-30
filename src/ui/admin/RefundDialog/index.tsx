@@ -13,8 +13,10 @@ import { TextInput } from '@/ui/TextInput'
 import styles from './RefundDialog.module.css'
 
 export interface RefundDialogProps {
-  /** "Refund order TN-0421", "Refund return RT-0120": the heading and the confirming button. */
+  /** The dialog's heading: "Issue a refund". */
   title: string
+  /** The confirming button names what it does: "Refund order TN-0421". */
+  confirmLabel: string
   trigger: { label: string; variant?: 'primary' | 'secondary' | 'text' }
   /** { number: 'TN-0421' }, or with `paymentId` for a payment marked refund due. */
   hidden: Record<string, string>
@@ -42,14 +44,14 @@ const FIELD_NAMES = ['amount', 'method', 'upiId', 'accountName', 'accountNumber'
  * paid, or for cash on delivery a UPI ID or a bank account with the transfer's reference), why,
  * and a note. The server checks everything again; its problems appear beside each field.
  */
-export function RefundDialog({ title, trigger, hidden, action, amount, max, maxNote, paidBy, original, reasons, intro }: RefundDialogProps) {
+export function RefundDialog({ title, confirmLabel, trigger, hidden, action, amount, max, maxNote, paidBy, original, reasons, intro }: RefundDialogProps) {
   const cash = paidBy === 'cod'
   const [method, setMethod] = useState<'original' | 'upi' | 'bank'>(cash ? 'upi' : 'original')
   const id = useId()
   return (
     <FormDialog
       title={title}
-      confirmLabel={title}
+      confirmLabel={confirmLabel}
       pendingLabel="Refunding"
       trigger={trigger}
       hidden={hidden}

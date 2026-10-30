@@ -92,7 +92,8 @@ th[aria-sort='descending'] .sortLink {
   font-weight: 500;
 }
 
-.end {
+.end,
+.head th.end {
   text-align: right;
 }
 

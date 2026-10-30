@@ -243,7 +243,7 @@ function StatusPanel({ product, mayPublish }: { product: OfficeProduct; mayPubli
               hidden={{ product: product.slug, status: 'archived' }}
               action={setStatusAction}
             >
-              <p>It leaves the shop at once, for good unless it is published again. Its orders, returns and history are kept.</p>
+              <p>It leaves the shop at once and stays out until it is published again. Its orders, returns and history are kept.</p>
             </ConfirmDialog>
           ) : null}
         </div>

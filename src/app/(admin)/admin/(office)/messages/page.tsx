@@ -7,6 +7,7 @@ import { oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-qu
 import { MESSAGE_CHANNELS, MESSAGE_PAGE_SIZE, MESSAGE_STATES, listMessages, sentTemplates, type MessageRow } from '@/server/admin/messages'
 import { requireStaff } from '@/server/admin/session'
 import { DataTable } from '@/ui/admin/DataTable'
+import { MessageBody } from '@/ui/admin/MessageBody'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
@@ -73,13 +74,11 @@ async function MessagesList({ searchParams }: { searchParams: Promise<SearchPara
             header: 'Message',
             phone: 'title',
             cell: (m) => (
-              <details className={styles.details}>
-                <summary className={styles.summary}>
-                  <span className={styles.title}>{templateLabel(m.template)}</span>
-                  {m.subject ? <span className={styles.subject}>{m.subject}</span> : null}
-                </summary>
-                <p className={styles.body}>{m.body}</p>
-              </details>
+              <span className={styles.message}>
+                <span className={styles.title}>{templateLabel(m.template)}</span>
+                {m.subject ? <span className={styles.subject}>{m.subject}</span> : null}
+                <MessageBody body={m.body} />
+              </span>
             ),
           },
           { key: 'channel', header: 'Channel', cell: (m) => <Chip tone="neutral">{CHANNEL_LABELS[m.channel]}</Chip> },

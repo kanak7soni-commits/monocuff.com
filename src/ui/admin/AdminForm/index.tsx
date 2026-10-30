@@ -100,12 +100,14 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
 
 /**
  * The form's refusal when no field shows it ("Only managers and owners can do this."), announced
- * at once. When fields show the problems, a quiet line says so instead (it is not announced again).
+ * at once. When fields show the problems, nothing more is said, unless `summary` asks for a quiet
+ * line by the button (long forms, where the fields with problems may be out of sight).
  */
-export function FormAlert<Result extends AdminResult<object>>({ form, className }: { form: AdminForm<Result>; className?: string }) {
+export function FormAlert<Result extends AdminResult<object>>({ form, summary = false, className }: { form: AdminForm<Result>; summary?: boolean; className?: string }) {
   const failed = form.result && !form.result.ok ? form.result : null
   if (!failed) return null
   if (!form.problem) {
+    if (!summary) return null
     return (
       <p className={[styles.summary, className].filter(Boolean).join(' ')} tabIndex={-1} data-form-alert>
         {failed.message} The problems are shown beside the fields.
