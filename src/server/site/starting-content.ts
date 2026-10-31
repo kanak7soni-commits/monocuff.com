@@ -6,8 +6,8 @@
  * document with no stored value, or one that fails its schema.
  *
  * No 'server-only' and no Next.js: scripts/seed.ts and scripts/setup-db.ts load it through
- * ./load.ts. tests/unit/site-starting-content.test.ts proves that the stored content, with its facts
- * filled in from the starting settings, is exactly today's content.
+ * ./load.ts. tests/unit/site-cfound.test.ts proves that the stored content, with its facts filled
+ * in from the starting settings, is exactly today's content.
  */
 
 import { atelierWith, campaignsWith, gifting } from '@/content/campaign'

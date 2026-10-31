@@ -13,7 +13,7 @@ import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
-import { addRevision, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
+import { addRevision, currentFacts, readableTitle, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
 import { placesSentence, whereLinked, whereStoryChosen } from './usage'
 
 /*
@@ -37,15 +37,14 @@ export interface OfficeStoryRow {
   updatedAt: Date
 }
 
-const docOf = (value: unknown) => value as Partial<StoryDocument> | null
 
 /** Every story, newest first, for the Journal screen. */
 export async function listOfficeStories(): Promise<OfficeStoryRow[]> {
-  const rows = await db.select().from(journalStories).orderBy(desc(journalStories.storyDate), desc(journalStories.id))
+  const [rows, facts] = await Promise.all([db.select().from(journalStories).orderBy(desc(journalStories.storyDate), desc(journalStories.id)), currentFacts()])
   return rows.map((r) => ({
     id: r.id,
     slug: r.slug,
-    title: docOf(r.draft)?.title ?? docOf(r.published)?.title ?? r.slug,
+    title: readableTitle(r.draft, facts) ?? readableTitle(r.published, facts) ?? r.slug,
     date: r.storyDate,
     status: r.status,
     hasDraft: r.draft != null,
@@ -247,7 +246,7 @@ export async function removeStory(actor: Actor, id: number, version: number): Pr
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
     await tx.delete(journalStories).where(eq(journalStories.id, id))
-    await recordAction(tx, actor, 'story.removed', 'story', row.slug, { id, title: docOf(row.draft ?? row.published)?.title ?? null })
+    await recordAction(tx, actor, 'story.removed', 'story', row.slug, { id, title: readableTitle(row.draft ?? row.published, await currentFacts()) })
     return { ok: true, version: row.version, message: 'The story is removed.' }
   })
   if (result.ok) expire(current.slug, true)

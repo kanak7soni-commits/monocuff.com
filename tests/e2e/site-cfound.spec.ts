@@ -252,3 +252,30 @@ test('a manager sees the newsletter but not staff; an owner sees both', async ({
   await expect(nav.getByRole('link', { name: 'Staff' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Contact and legal' }).first()).toBeVisible()
 })
+
+test('a staff-only preview shows a page’s draft in the shop’s frame, marked Preview and kept out of search engines', async ({ page }) => {
+  const [delivery] = await db<{ id: number; published: { title: string; intro: string } }[]>`select id, published from content_pages where href = '/help/delivery'`
+  const draft = { ...delivery!.published, title: 'Delivery and collection', intro: 'Delivery is free on every order. A draft line staff are still writing.' }
+  await db`update content_pages set draft = ${db.json(draft)} where id = ${delivery!.id}`
+  try {
+    // Customers never see it: a visitor is asked to sign in as staff.
+    await page.goto(`/admin/preview/pages/${delivery!.id}`)
+    await expect(page).toHaveURL(/\/admin\/sign-in/)
+
+    await signIn(page, 'assistant', `/admin/preview/pages/${delivery!.id}`)
+    const band = page.getByRole('region', { name: 'Preview' })
+    await expect(band.getByText('This is the draft of Delivery and collection, as customers will see it once it is published. It is not on the shop yet.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Delivery and collection' })).toBeVisible()
+    await expect(page.getByText('A draft line staff are still writing.')).toBeVisible()
+    // Facts are filled in from the settings now.
+    await expect(page.getByText(/\{\{/)).toHaveCount(0)
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+
+    // The shop still shows what is published.
+    await page.goto('/help/delivery')
+    await expect(page.getByRole('heading', { level: 1, name: 'Delivery', exact: true })).toBeVisible()
+    await expect(page.getByText('A draft line staff are still writing.')).toHaveCount(0)
+  } finally {
+    await db`update content_pages set draft = null where id = ${delivery!.id}`
+  }
+})

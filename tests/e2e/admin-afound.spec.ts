@@ -17,7 +17,17 @@ const STAFF = {
   manager: { email: 'arjun@tenter.in', name: 'Arjun Shah', role: 'Manager' },
   assistant: { email: 'neha@tenter.in', name: 'Neha Kulkarni', role: 'Assistant' },
 } as const
-const ALL_SECTIONS = ['Overview', 'Orders', 'Returns', 'Products', 'Stock', 'Customers', 'Messages', 'Staff']
+/** The office's navigation in its groups (CONTENT.md, Office navigation), every section an owner has. */
+const GROUPS = {
+  Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Newsletter', 'Messages'],
+  Catalogue: ['Products', 'Stock', 'Categories', 'Fabrics', 'Size guide'],
+  Site: ['Home pages', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Photographs'],
+  Settings: ['Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Staff'],
+} as const
+/** What each role does not see: staff accounts are the owner's, the newsletter the owner's and managers'. */
+const LEFT_OUT = { owner: [], manager: ['Staff'], assistant: ['Staff', 'Newsletter'] } as const
+const sectionsOf = (role: keyof typeof LEFT_OUT, group?: keyof typeof GROUPS) =>
+  (group ? [...GROUPS[group]] : Object.values(GROUPS).flat()).filter((s) => !(LEFT_OUT[role] as readonly string[]).includes(s))
 
 test.beforeEach(async () => {
   // Every test browser shares this machine's address: start each test with clean sign-in counts.
@@ -179,13 +189,19 @@ test.describe('the office for each role', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
       await expect(page.getByRole('banner')).toContainText(STAFF[role].name)
       await expect(page.getByRole('banner')).toContainText(STAFF[role].role)
-      const expected = role === 'owner' ? ALL_SECTIONS : ALL_SECTIONS.filter((s) => s !== 'Staff')
+      // From 1080 px every group and section in a column; on phones the four groups, then the
+      // sections of the group in use (Shop, on the overview).
+      const expected = isPhone(page) ? [...Object.keys(GROUPS), ...sectionsOf(role, 'Shop')] : sectionsOf(role)
       await expect(office(page).getByRole('link')).toHaveText(expected)
       await expect(office(page).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
-      // Every section in the navigation can be reached with a 44 px target.
+      // Every section in the navigation can be reached: 44 px targets on touch, at least 24 px with a mouse (WCAG 2.2, 2.5.8).
       for (const link of await office(page).getByRole('link').all()) {
         const box = await link.boundingBox()
-        expect(box!.height).toBeGreaterThanOrEqual(44)
+        expect(box!.height).toBeGreaterThanOrEqual(isPhone(page) ? 44 : 24)
+      }
+      if (isPhone(page)) {
+        await office(page).getByRole('link', { name: 'Catalogue', exact: true }).click()
+        await expect(page).toHaveURL('/admin/products')
       }
       await office(page).getByRole('link', { name: 'Stock' }).click()
       await expect(page).toHaveURL('/admin/stock')

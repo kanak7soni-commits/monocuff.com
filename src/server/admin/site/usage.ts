@@ -7,6 +7,7 @@ import { pagePath } from '@/lib/site/links'
 import { stringsIn } from '@/lib/site/checks'
 import { db } from '../../db/client'
 import { contentPages, journalStories, siteDocuments } from '../../db/schema'
+import { currentFacts, readableTitle } from './engine'
 
 /*
  * Where things are used across the site's content, published and in drafts: which documents,
@@ -27,15 +28,16 @@ interface Scanned {
   value: unknown
 }
 
-const titleOf = (value: unknown): string | null => (value && typeof value === 'object' && typeof (value as { title?: unknown }).title === 'string' ? (value as { title: string }).title : null)
 
 /** Every document, page and story, with what is on the shop and any draft. */
 async function scanSite(): Promise<Scanned[]> {
-  const [documents, pages, stories] = await Promise.all([
+  const [documents, pages, stories, facts] = await Promise.all([
     db.select({ key: siteDocuments.key, published: siteDocuments.published, draft: siteDocuments.draft }).from(siteDocuments),
     db.select({ id: contentPages.id, href: contentPages.href, published: contentPages.published, draft: contentPages.draft }).from(contentPages),
     db.select({ id: journalStories.id, slug: journalStories.slug, published: journalStories.published, draft: journalStories.draft }).from(journalStories),
+    currentFacts(),
   ])
+  const titleOf = (value: unknown) => readableTitle(value, facts)
   return [
     ...documents.flatMap((d) =>
       isDocumentKey(d.key) ? [{ place: { label: DOCUMENTS[d.key].label, officeHref: DOCUMENTS[d.key].officeHref }, owner: { kind: 'document' as const, ref: d.key }, value: [d.published, d.draft] }] : [],

@@ -9,7 +9,7 @@ import { staffSignInAction } from '@/app/actions/admin/auth'
 import { hashPassword } from '@/lib/password'
 import { recordAction, listActions } from '@/server/admin/audit'
 import { STAFF_SIGN_IN_FAILED, changeOwnPassword, signInStaff } from '@/server/admin/auth'
-import { ALL_PERMISSIONS, STAFF_ROLES, can, type StaffRole } from '@/server/admin/permissions'
+import { ALL_PERMISSIONS, PERMISSIONS, STAFF_ROLES, can, type StaffRole } from '@/server/admin/permissions'
 import {
   STAFF_COOKIE,
   authorizeStaff,
@@ -343,7 +343,8 @@ describe('what each role may do', () => {
       } else {
         expect(access, permission).toEqual({
           ok: false,
-          message: permission === 'staff.manage' ? 'Only owners can do this.' : 'Only managers and owners can do this.',
+          // Owners alone: staff accounts and the store's settings (settings.edit).
+          message: (PERMISSIONS[permission] as readonly StaffRole[]).includes('manager') ? 'Only managers and owners can do this.' : 'Only owners can do this.',
         })
         expect(await redirectOf(asBrowser(browser, () => requireStaff(permission))), permission).toBe('/admin/no-access')
       }

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
@@ -15,15 +15,16 @@ import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { discardDocumentDraft, documentHistory, publishDocument, readDocument, restoreDocument, saveDocument } from '@/server/admin/site/documents'
 import { listLibrary, removePhotograph, uploadPhotograph } from '@/server/admin/site/media'
-import { createPage, publishPage, removePage, unpublishPage } from '@/server/admin/site/pages'
+import { createPage, publishPage, removePage, savePage, unpublishPage } from '@/server/admin/site/pages'
+import { createStory, publishStory, removeStory, restoreStory, saveStory, storyHistory, unpublishStory } from '@/server/admin/site/stories'
 import { whereLinked } from '@/server/admin/site/usage'
 import { lastChange } from '@/server/admin/site/overview'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, journalStories, media, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import { contentPages, contentRevisions, journalStories, media, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths } from '@/server/editorial-paths'
 import { loadStartingContent } from '@/server/site/load'
-import { readPublishedPages, readStoredDocument, readStoredSettings } from '@/server/site/stored'
-import { startingDocument, startingPages } from '@/server/site/starting-content'
+import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from '@/server/site/stored'
+import { startingDocument, startingPages, startingStories } from '@/server/site/starting-content'
 import { getSettings } from '@/server/site'
 
 /*
@@ -323,6 +324,79 @@ describe('written pages and the proxy’s lists', () => {
   })
 })
 
+describe('two people editing a page', () => {
+  it('refuses the second save over a newer version, saying who saved first, and keeps both versions', async () => {
+    const [row] = await db.select().from(contentPages).where(eq(contentPages.href, '/help/delivery'))
+    const opened = row!.version
+    const document = row!.published as Record<string, unknown>
+    const first = await savePage(await actor('owner'), row!.id, { ...document, intro: `${document.intro as string} Delivery is tracked from the atelier to your door.` }, opened, { publish: false })
+    expect(first.ok).toBe(true)
+    const second = await savePage(await actor('manager'), row!.id, { ...document, title: 'Delivery times' }, opened, { publish: false })
+    expect(second).toMatchObject({ ok: false, conflict: true })
+    expect(second.message).toMatch(/^Priya Nair saved this at \d{1,2}(:\d\d)? (am|pm)\. Open the latest version to see their changes\.$/)
+    const [after] = await db.select().from(contentPages).where(eq(contentPages.id, row!.id))
+    expect((after!.draft as { title: string }).title).toBe('Delivery')
+    // Nothing on the shop moved: a draft only.
+    expect(after!.published).toEqual(row!.published)
+    expect(tagsExpired()).toEqual([])
+    await db.update(contentPages).set({ draft: null }).where(eq(contentPages.id, row!.id))
+  })
+})
+
+describe('journal stories', () => {
+  it('are added as drafts, published onto the journal at once, offered as Read next, and removed only when nothing offers them', async () => {
+    const manager = await actor('manager')
+    const base = startingStories()[0]!.document
+    const document = { ...base, title: 'A morning at the cutting table', date: '2026-10-30', readNext: startingStories()[1]!.slug }
+    expect((await createStory(await actor('assistant'), { slug: 'cutting-table', document })).ok).toBe(false)
+
+    const created = await createStory(manager, { slug: 'cutting-table', document })
+    expect(created).toMatchObject({ ok: true, slug: 'cutting-table', version: 1 })
+    if (!created.ok) return
+    expect(await readEditorialPaths()).not.toContain('/journal/cutting-table')
+    expect((await readPublishedStories()).some((s) => s.slug === 'cutting-table')).toBe(false)
+
+    const published = await publishStory(manager, created.id, 1)
+    expect(published.ok).toBe(true)
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:stories', 'site:story:cutting-table']))
+    expect(await readEditorialPaths()).toContain('/journal/cutting-table')
+    // Newest first.
+    expect((await readPublishedStories())[0]!.slug).toBe('cutting-table')
+
+    // Another story offers it as Read next: it cannot be taken off the journal, and the refusal says where.
+    const [other] = await db.select().from(journalStories).where(eq(journalStories.slug, startingStories()[1]!.slug))
+    const otherDocument = other!.published as Record<string, unknown>
+    const offered = await saveStory(manager, other!.id, { ...otherDocument, readNext: 'cutting-table' }, other!.version, { publish: true })
+    expect(offered.ok).toBe(true)
+    const refused = await removeStory(manager, created.id, 2)
+    expect(refused.ok).toBe(false)
+    expect(refused.message).toMatch(/cannot be removed while .*journal story.* offer/)
+    expect((await unpublishStory(manager, created.id, 2)).ok).toBe(false)
+
+    // Read next set back (restored from the history): now it can go.
+    const history = await storyHistory(other!.id)
+    const before = history.find((h) => h.version === other!.version)!
+    const restored = await restoreStory(manager, other!.id, before.id, other!.version + 1)
+    expect(restored.ok).toBe(true)
+    expect((await publishStory(manager, other!.id, other!.version + 2)).ok).toBe(true)
+    expect((await unpublishStory(manager, created.id, 2)).ok).toBe(true)
+    expect(await readEditorialPaths()).not.toContain('/journal/cutting-table')
+    expect((await removeStory(manager, created.id, 3)).ok).toBe(true)
+    expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'cutting-table'))).toEqual([])
+    const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'story'), eq(staffActions.entityId, 'cutting-table')))
+    expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['story.created', 'story.published', 'story.unpublished', 'story.removed']))
+  })
+
+  it('refuse a product that is not in the shop and a Read next story that does not exist', async () => {
+    const base = startingStories()[0]!.document
+    const result = await createStory(await actor('owner'), { slug: 'nothing-here', document: { ...base, productSlugs: ['the-paper-coat'], readNext: 'no-such-story' } })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.fieldErrors?.['productSlugs.0']).toMatch(/not in the shop/)
+    expect(result.fieldErrors?.readNext).toMatch(/no page at \/journal\/no-such-story/)
+  })
+})
+
 describe('the photographs library', () => {
   it('uploads a photograph as a 2,000 px JPEG, finds it, refuses to remove it while used, and removes it once unused', async () => {
     const manager = await actor('manager')
@@ -390,6 +464,30 @@ describe('loading the starting content', () => {
     expect(reset.pages).toBe(startingPages().length)
     expect((await readStoredSettings()).store.season).toBe(startingSettings.store.season)
   })
+
+  it('is loaded by every deployment’s database setup into a live database that already has products, once', async () => {
+    await db.delete(contentRevisions)
+    await db.delete(siteDocuments)
+    await db.delete(contentPages)
+    await db.delete(journalStories)
+    const [{ before }] = (await db.execute(sql`select count(*)::int as before from products`)) as unknown as [{ before: number }]
+    expect(before).toBeGreaterThan(0)
+
+    const first = execFileSync('npx', ['tsx', 'scripts/setup-db.ts'], { env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL }, encoding: 'utf8' })
+    expect(first).toMatch(/The catalogue has \d+ products; nothing to load\./)
+    expect(first).toMatch(/Loaded the starting content: \d+ settings and documents, \d+ pages and \d+ journal stories\./)
+    expect(await db.select({ id: contentPages.id }).from(contentPages)).toHaveLength(startingPages().length)
+    expect(await db.select({ id: journalStories.id }).from(journalStories)).toHaveLength(startingStories().length)
+    expect(await db.select({ id: products.id }).from(products)).toHaveLength(before)
+
+    // A change made in the office survives the next deployment.
+    const owner = await actor('owner')
+    expect((await saveDocument(owner, 'settings.store', { ...startingSettings.store, season: 'Spring 2027' }, 1, { publish: true })).ok).toBe(true)
+    const second = execFileSync('npx', ['tsx', 'scripts/setup-db.ts'], { env: process.env, encoding: 'utf8' })
+    expect(second).toMatch(/The site’s content is already loaded; nothing to add\./)
+    expect((await readStoredSettings()).store.season).toBe('Spring 2027')
+    await loadStartingContent(db, { reset: true })
+  }, 120_000)
 
   it('stores facts, not their values, and the office’s checks accept every starting document', async () => {
     const [returns] = await db.select().from(contentPages).where(eq(contentPages.href, '/help/returns'))

@@ -4,7 +4,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 import type { AdminFailure, AdminSuccess } from '@/lib/admin-result'
 import { checkValue, type CheckOptions } from '@/lib/site/checks'
 import type { CopyContext, CopyIssue } from '@/lib/site/copy-checks'
-import { factValues } from '@/lib/site/facts'
+import { factValues, withFacts, type FactValues } from '@/lib/site/facts'
 import { conflictMessage, type RevisionState } from '@/lib/site/versions'
 import type { z } from 'zod'
 import { db, type Tx } from '../../db/client'
@@ -129,6 +129,20 @@ export async function revisionById(kind: RevisionKind, ref: string, id: number):
     .from(contentRevisions)
     .where(and(eq(contentRevisions.id, id), eq(contentRevisions.kind, kind), eq(contentRevisions.ref, ref)))
   return row ?? null
+}
+
+/** Every fact's value with the settings on the shop now (the office is request-time, so read fresh). */
+export async function currentFacts(): Promise<FactValues> {
+  return factValues(await readStoredSettings())
+}
+
+/**
+ * A stored title as staff read it in lists, usage and refusals: its facts filled in ("About Tenter",
+ * not "About {{name}}"). Null when the value has no title.
+ */
+export function readableTitle(value: unknown, facts: FactValues): string | null {
+  const title = value && typeof value === 'object' ? (value as { title?: unknown }).title : undefined
+  return typeof title === 'string' ? withFacts(title, facts) : null
 }
 
 /**

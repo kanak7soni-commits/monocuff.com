@@ -76,7 +76,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
             {(p) => <TextInput {...p} value={line} onChange={(e) => setLine(e.target.value)} />}
           </Field>
           <FactsMenu facts={FACTS} target="demo-line" />
-          <CopyNotes notes={notes} labelFor={() => 'Long line'} problems={[{ path: 'link.href', message: 'There is no page at /help/fitings.' }]} />
+          <CopyNotes notes={notes} labelFor={(path) => (path === 'link.href' ? 'Link’s address' : 'Long line')} problems={[{ path: 'link.href', message: 'There is no page at /help/fitings.' }]} />
         </div>
       </AdminSection>
 

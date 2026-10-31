@@ -14,7 +14,7 @@ import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
-import { addRevision, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
+import { addRevision, changedPaths, checkForSave, conflictFor, currentFacts, readableTitle, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
 import { placesSentence, whereLinked } from './usage'
 
 /*
@@ -51,11 +51,10 @@ export interface OfficePageRow {
   updatedAt: Date
 }
 
-const titleOf = (value: unknown) => (value as Partial<PageDocument> | null)?.title
-
-/** Every page, by section and order, for the Pages screen. */
+/** Every page, by section and order, for the Pages screen (titles with their facts filled in). */
 export async function listOfficePages(): Promise<OfficePageRow[]> {
-  const rows = await db.select().from(contentPages).orderBy(asc(contentPages.section), asc(contentPages.sort), asc(contentPages.id))
+  const [rows, facts] = await Promise.all([db.select().from(contentPages).orderBy(asc(contentPages.section), asc(contentPages.sort), asc(contentPages.id)), currentFacts()])
+  const titleOf = (value: unknown) => readableTitle(value, facts)
   return rows.map((r) => ({
     id: r.id,
     href: r.href,
@@ -301,7 +300,7 @@ export async function removePage(actor: Actor, id: number, version: number): Pro
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
     await tx.delete(contentPages).where(eq(contentPages.id, id))
-    await recordAction(tx, actor, 'page.removed', 'page', row.href, { id, title: titleOf(row.draft ?? row.published) ?? null })
+    await recordAction(tx, actor, 'page.removed', 'page', row.href, { id, title: readableTitle(row.draft ?? row.published, await currentFacts()) })
     return { ok: true, version: row.version, message: `${row.href} is removed.` }
   })
   if (result.ok) expire(current.href, true)
