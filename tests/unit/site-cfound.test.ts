@@ -20,11 +20,12 @@ import { checkCopy, problemsByField, type CopyField } from '@/lib/site/copy-chec
 import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces } from '@/lib/site/facts'
-import { isKnownSitePath, pagePath } from '@/lib/site/links'
+import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, setIn } from '@/lib/site/edit'
+import { addressProblem, isKnownSitePath, pagePath } from '@/lib/site/links'
 import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, type SiteSettings } from '@/lib/site/settings'
 import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
 import { startingSettings } from '@/lib/site/starting-settings'
-import { changedLine, conflictMessage, draftLine, whenPhrase } from '@/lib/site/versions'
+import { changedLine, conflictMessage, draftLine, historyRows, whenPhrase } from '@/lib/site/versions'
 import { appearanceFromTokens, startingDocument, startingDocuments, startingPages, startingSiteSettings, startingStories } from '@/server/site/starting-content'
 import { CATEGORIES, PRODUCTS } from '@/server/data/catalogue'
 import { store } from '@/theme/store'
@@ -321,5 +322,55 @@ describe('editorial photographs', () => {
     expect(editorialImage({ src: '/uploads/site/2026/a.jpg', width: 2000, height: 1333 })).toEqual({ src: '/uploads/site/2026/a.jpg', width: 2000, height: 1333 })
     expect(() => editorialImage({ src: '/uploads/site/2026/a.jpg' })).toThrow(/No size/)
     expect(() => editorialImage({ src: '/images/editorial/nothing.jpg' })).toThrow(/Unknown image/)
+  })
+})
+
+/* ───────────────────────── Editors ───────────────────────── */
+
+describe('the editors’ helpers', () => {
+  it('read and change a value at a field path without touching the original', () => {
+    const value = { link: { label: 'Book', href: '/x' }, rows: [{ title: 'a' }, { title: 'b' }] }
+    expect(getIn(value, 'rows.1.title')).toBe('b')
+    const next = setIn(value, 'rows.1.title', 'c')
+    expect(next.rows[1]!.title).toBe('c')
+    expect(value.rows[1]!.title).toBe('b')
+    expect(next.link).toBe(value.link)
+    expect(setIn(value, 'link.href', '/y').link).toEqual({ label: 'Book', href: '/y' })
+  })
+
+  it('move, remove and insert rows, and keep the server’s problems beside the rows they were about', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
+    expect(moveItem(['a', 'b'], 1, 9)).toEqual(['a', 'b'])
+    expect(removeItem(['a', 'b', 'c'], 1)).toEqual(['a', 'c'])
+    expect(insertItem(['a', 'c'], 'b', 1)).toEqual(['a', 'b', 'c'])
+    expect(errorsUnder({ 'link.href': 'No page', link: 'Whole', text: 'Long' }, 'link')).toEqual({ href: 'No page', '': 'Whole' })
+    // Row 2 moved to the top: its problem follows it; row 0's problem moves down.
+    expect(errorsAfterReorder({ 'rows.2.title': 'Two', 'rows.0.title': 'Zero', text: 'Other' }, 'rows', [2, 0, 1])).toEqual({ 'rows.0.title': 'Two', 'rows.1.title': 'Zero', text: 'Other' })
+    // A removed row's problem goes with it.
+    expect(errorsAfterReorder({ 'rows.1.title': 'One' }, 'rows', [0, 2])).toEqual({})
+  })
+
+  it('check an address as it is typed', () => {
+    const paths = ['/help/returns', '/help/delivery']
+    expect(addressProblem('/help/returns#refunds', paths)).toBeNull()
+    expect(addressProblem('/bag', paths)).toBeNull()
+    expect(addressProblem('/help/retruns', paths)).toBe('There is no page at /help/retruns. Check the address, or choose a page from the list.')
+    expect(addressProblem('javascript:alert(1)', paths)).toMatch(/Use an address on this site/)
+    expect(addressProblem('{{whatsappHref}}', paths)).toBeNull()
+    expect(addressProblem('tel:+912269000418', paths)).toBeNull()
+  })
+
+  it('list versions in words, the one open now without Restore', () => {
+    const now = new Date('2026-10-29T10:10:00Z')
+    const rows = historyRows(
+      [
+        { id: 9, version: 3, state: 'published', note: null, createdAt: new Date('2026-10-29T10:00:00Z'), staffName: 'Priya Nair' },
+        { id: 1, version: 1, state: 'published', note: 'Starting content', createdAt: new Date('2026-10-21T12:30:00Z'), staffName: null },
+      ],
+      3,
+      now,
+    )
+    expect(rows[0]).toEqual({ id: 9, version: 3, label: 'Published', when: 'Today, 3:30 pm', by: 'Priya Nair', current: true })
+    expect(rows[1]).toMatchObject({ label: 'Published: Starting content', by: 'Loaded with the shop', current: false })
   })
 })

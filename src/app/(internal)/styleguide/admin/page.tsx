@@ -19,7 +19,9 @@ import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import { ToastRegion } from '@/ui/Toast'
+import { PreviewBand } from '@/ui/admin/PreviewFrame'
 import { commerceStyleguideAvailable } from '../commerce/available'
+import { EditorDemos } from './EditorDemos'
 import styles from './admin-styleguide.module.css'
 
 export const metadata = pageMetadata({
@@ -60,6 +62,12 @@ async function demoCancelAction(_previous: AdminResult | null, form: FormData): 
   const note = String(form.get('note') ?? '').trim()
   if (!note) return { ok: false, message: 'Please check the details.', fieldErrors: { note: 'Say why the order is cancelled.' } }
   return { ok: true, message: `Order ${String(form.get('number'))} cancelled.` }
+}
+
+/** A stand-in for a site editor's action (restore, discard): says what it did. */
+async function demoSiteAction(_previous: unknown, form: FormData): Promise<AdminResult> {
+  'use server'
+  return { ok: true, message: form.get('revision') ? `Version ${String(form.get('revision'))} restored as the draft.` : 'Draft discarded.' }
 }
 
 /** /styleguide/admin: the office's components, for development only (as the commerce style guide). */
@@ -173,6 +181,11 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
           />
         </AdminSection>
       </div>
+      <h2 className={styles.groupTitle}>Site editors</h2>
+      <EditorDemos demoAction={demoSiteAction} />
+      <AdminSection title="PreviewFrame" description="The band above a staff-only preview of a draft (/admin/preview/…), over the shop's own frame.">
+        <PreviewBand what="the draft of Delivery" backHref="/styleguide/admin" shopHref="/help/delivery" />
+      </AdminSection>
       <p className={styles.note}>
         Returns use the same parts, for example <Link href="/styleguide/admin?q=RT">{returnNumberFor(121)}</Link>.
       </p>

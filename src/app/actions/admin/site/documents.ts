@@ -1,0 +1,66 @@
+'use server'
+
+import { refused } from '@/lib/admin-result'
+import { DOCUMENTS } from '@/lib/site/documents'
+import { discardDocumentDraft, publishDocument, restoreDocument, saveDocument } from '@/server/admin/site/documents'
+import type { SiteResult } from '@/server/admin/site/engine'
+import { authorizeStaff } from '@/server/admin/session'
+import { documentKeyField, done, idField, RELOAD, versionField, wantsPublish } from './shared'
+
+/*
+ * The generic Server Actions for site documents (src/lib/site/documents.ts), for any editor:
+ * every one takes `key` and `version` (the version the form was opened at) and checks the
+ * document's own permission here (content.edit, or settings.edit for the owner's settings); the
+ * server function checks it again. See src/server/site/README.md.
+ */
+
+/**
+ * Saves a document sent whole as JSON in `value`: `intent` = publish (or a document without
+ * drafts) puts it on the shop, `intent` = draft keeps it as the draft. Problems come back by the
+ * document's field paths ("headline.text", "lookRows.0.title"), with house-style `notes`.
+ */
+export async function saveDocumentAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const key = documentKeyField.safeParse(form.get('key'))
+  const at = versionField.safeParse(form.get('version'))
+  if (!key.success || !at.success) return refused(RELOAD)
+  const access = await authorizeStaff(DOCUMENTS[key.data].edit)
+  if (!access.ok) return refused(access.message)
+  let value: unknown
+  try {
+    value = JSON.parse(String(form.get('value') ?? ''))
+  } catch {
+    return refused('The form did not arrive whole. Please try again.')
+  }
+  return done(await saveDocument(access.staff, key.data, value, at.data, { publish: wantsPublish(form) }))
+}
+
+/** Publishes a document's waiting draft as it was saved. */
+export async function publishDocumentAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const key = documentKeyField.safeParse(form.get('key'))
+  const at = versionField.safeParse(form.get('version'))
+  if (!key.success || !at.success) return refused(RELOAD)
+  const access = await authorizeStaff(DOCUMENTS[key.data].edit)
+  if (!access.ok) return refused(access.message)
+  return done(await publishDocument(access.staff, key.data, at.data))
+}
+
+/** Sets a document's waiting draft aside; the shop is unchanged and the draft stays in the history. */
+export async function discardDocumentDraftAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const key = documentKeyField.safeParse(form.get('key'))
+  const at = versionField.safeParse(form.get('version'))
+  if (!key.success || !at.success) return refused(RELOAD)
+  const access = await authorizeStaff(DOCUMENTS[key.data].edit)
+  if (!access.ok) return refused(access.message)
+  return done(await discardDocumentDraft(access.staff, key.data, at.data))
+}
+
+/** Restores a kept version (`revision`) of a document as a new version. */
+export async function restoreDocumentAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const key = documentKeyField.safeParse(form.get('key'))
+  const at = versionField.safeParse(form.get('version'))
+  const revision = idField.safeParse(form.get('revision'))
+  if (!key.success || !at.success || !revision.success) return refused(RELOAD)
+  const access = await authorizeStaff(DOCUMENTS[key.data].edit)
+  if (!access.ok) return refused(access.message)
+  return done(await restoreDocument(access.staff, key.data, revision.data, at.data))
+}

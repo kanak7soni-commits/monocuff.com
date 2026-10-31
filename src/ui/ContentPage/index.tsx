@@ -38,7 +38,10 @@ export interface ContentPageProps {
   section?: SectionNav | null
   /** Catalogue cards for `product` blocks, by slug. */
   products?: Record<string, ProductCardData>
-  /** The live size charts, for a page with `sizeChart` sections (the size guide). */
+  /**
+   * The size charts for a page with `sizeChart` sections (the size guide). When not given, each
+   * chart is read live where it is drawn (getSizeCharts(), cached in the static shell).
+   */
   sizeCharts?: SizeCharts
   /** Anything after the blocks (for example structured data). */
   children?: ReactNode

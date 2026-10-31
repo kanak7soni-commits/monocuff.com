@@ -1,0 +1,73 @@
+/* In view at the foot of the editor while it scrolls: a hairline above, never a shadow (DESIGN.md §6). */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-6);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--hairline);
+  background: var(--ground);
+}
+
+.state {
+  display: flex;
+  gap: var(--s-1);
+  align-items: flex-start;
+  flex: 1 1 18rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ink);
+}
+
+.readOnly {
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2) var(--s-3);
+}
+
+.preview {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0 var(--s-1);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.preview:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Phones: the primary action runs the width, the others above it. */
+@media (max-width: 767px) {
+  .actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .actions > :last-child {
+    flex: 1 1 100%;
+  }
+}
+
+.conflictActions {
+  margin-top: var(--s-2);
+}

@@ -1,0 +1,403 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { and, desc, eq, inArray } from 'drizzle-orm'
+import sharp from 'sharp'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asBrowser, newBrowser, type Browser } from './setup'
+import { saveAnnouncementAction } from '@/app/actions/admin/site/announcement'
+import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { pickerPhotographsAction, removePhotographAction } from '@/app/actions/admin/site/photographs'
+import { pathsChangedAt } from '@/lib/catalogue-changes'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { signInStaff } from '@/server/admin/auth'
+import type { StaffRole } from '@/server/admin/permissions'
+import { discardDocumentDraft, documentHistory, publishDocument, readDocument, restoreDocument, saveDocument } from '@/server/admin/site/documents'
+import { listLibrary, removePhotograph, uploadPhotograph } from '@/server/admin/site/media'
+import { createPage, publishPage, removePage, unpublishPage } from '@/server/admin/site/pages'
+import { whereLinked } from '@/server/admin/site/usage'
+import { lastChange } from '@/server/admin/site/overview'
+import { db } from '@/server/db/client'
+import { contentPages, contentRevisions, journalStories, media, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import { readEditorialPaths } from '@/server/editorial-paths'
+import { loadStartingContent } from '@/server/site/load'
+import { readPublishedPages, readStoredDocument, readStoredSettings } from '@/server/site/stored'
+import { startingDocument, startingPages } from '@/server/site/starting-content'
+import { getSettings } from '@/server/site'
+
+/*
+ * The site's content foundation against a real database (CONTENT.md): the office's engine per role,
+ * versions and the conflict refusal, drafts, publish and discard, restore, audit entries, the shop's
+ * cache tags and the proxy's path lists, the checks before saving, the starting content loaded into
+ * an empty database and never over existing content, a stored value that fails its schema falling
+ * back, and the photographs library (upload, search, in use not removable). The announcement is the
+ * worked example: its action, as each role.
+ */
+
+/** What the engine asked of next/cache, recorded per test. */
+const cache = vi.hoisted(() => ({ tags: [] as unknown[][], refreshed: 0 }))
+vi.mock('next/cache', () => ({
+  cacheLife: () => {},
+  cacheTag: () => {},
+  updateTag: (tag: string) => void cache.tags.push([tag, 'update']),
+  revalidateTag: (...args: unknown[]) => void cache.tags.push(args),
+  refresh: () => void cache.refreshed++,
+}))
+
+const PASSWORD = 'atelier-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' }
+const uploads = mkdtempSync(join(tmpdir(), 'tenter-site-uploads-'))
+const office: Partial<Record<StaffRole, Browser>> = {}
+const ANNOUNCEMENT = startingSettings.announcement
+
+beforeAll(async () => {
+  execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
+  process.env.UPLOAD_DIR = uploads
+  await db.delete(rateLimitHits)
+  for (const role of ['owner', 'manager', 'assistant'] as const) {
+    const browser = newBrowser()
+    const signed = await asBrowser(browser, () => signInStaff(EMAIL[role], PASSWORD))
+    if (!signed.ok) throw new Error(`could not sign in ${role}`)
+    office[role] = browser
+  }
+}, 180_000)
+
+afterAll(() => {
+  rmSync(uploads, { recursive: true, force: true })
+})
+
+beforeEach(() => {
+  cache.tags = []
+  cache.refreshed = 0
+})
+
+async function actor(role: StaffRole) {
+  const [row] = await db.select({ id: staff.id, role: staff.role, name: staff.name }).from(staff).where(eq(staff.email, EMAIL[role]))
+  return row!
+}
+
+function as<T>(role: StaffRole, run: () => Promise<T>): Promise<T> {
+  return asBrowser(office[role]!, run)
+}
+
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData()
+  for (const [name, value] of Object.entries(fields)) data.append(name, value)
+  return data
+}
+
+async function versionOf(key: string): Promise<number> {
+  const [row] = await db.select({ version: siteDocuments.version }).from(siteDocuments).where(eq(siteDocuments.key, key))
+  return row!.version
+}
+
+const announcementForm = (version: number, changes: Partial<Record<string, string>> = {}) =>
+  form({
+    version: String(version),
+    on: 'on',
+    text: ANNOUNCEMENT.text,
+    shortText: ANNOUNCEMENT.shortText,
+    'link.label': ANNOUNCEMENT.link.label,
+    'link.href': ANNOUNCEMENT.link.href,
+    ...(changes as Record<string, string>),
+  })
+
+const tagsExpired = () => cache.tags.filter((t) => typeof t[1] === 'object').map((t) => t[0])
+
+async function jpeg(width = 1600, height = 1200): Promise<Uint8Array> {
+  return new Uint8Array(await sharp({ create: { width, height, channels: 3, background: { r: 40, g: 60, b: 90 } } }).jpeg().toBuffer())
+}
+
+describe('the announcement (the worked example)', () => {
+  it('is saved by a manager, live on the shop at once, with its version, history, audit entry and cache tags', async () => {
+    const before = await versionOf('settings.announcement')
+    const result = await as('manager', () => saveAnnouncementAction(null, announcementForm(before, { text: 'Gift wrapping is complimentary on every order, as ever.' })))
+    expect(result).toMatchObject({ ok: true, version: before + 1 })
+    expect(cache.refreshed).toBe(1)
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:doc:settings.announcement', 'site:settings']))
+
+    const stored = await readStoredDocument('settings.announcement')
+    expect(stored.text).toBe('Gift wrapping is complimentary on every order, as ever.')
+    expect((await getSettings()).announcement.text).toBe('Gift wrapping is complimentary on every order, as ever.')
+
+    const history = await documentHistory('settings.announcement')
+    expect(history[0]).toMatchObject({ version: before + 1, state: 'published', staffName: 'Arjun Shah' })
+    expect(history.at(-1)).toMatchObject({ version: 1, note: 'Starting content', staffName: null })
+
+    const [audit] = await db.select().from(staffActions).where(and(eq(staffActions.entity, 'document'), eq(staffActions.entityId, 'settings.announcement'))).orderBy(desc(staffActions.id)).limit(1)
+    expect(audit).toMatchObject({ action: 'document.saved' })
+    expect((audit!.detail as { changed: string[] }).changed).toEqual(['text'])
+    expect(await lastChange('site-announcement')).toMatchObject({ by: 'Arjun Shah' })
+  })
+
+  it('is refused to an assistant, by the action and by the engine, and nothing changes', async () => {
+    const before = await versionOf('settings.announcement')
+    const refused = await as('assistant', () => saveAnnouncementAction(null, announcementForm(before, { text: 'An assistant should not be able to change this line.' })))
+    expect(refused).toMatchObject({ ok: false })
+    expect(refused.message).toMatch(/managers and owners/i)
+    const engine = await saveDocument(await actor('assistant'), 'settings.announcement', { ...ANNOUNCEMENT }, before, { publish: true })
+    expect(engine.ok).toBe(false)
+    expect(await versionOf('settings.announcement')).toBe(before)
+    expect(cache.tags).toEqual([])
+  })
+
+  it('turns off and on again', async () => {
+    const before = await versionOf('settings.announcement')
+    const off = await as('owner', () => saveAnnouncementAction(null, announcementForm(before, { on: '' })))
+    expect(off.ok).toBe(true)
+    expect((await readStoredSettings()).announcement.on).toBe(false)
+    const on = await as('owner', () => saveAnnouncementAction(null, announcementForm(before + 1)))
+    expect(on.ok).toBe(true)
+    expect((await readStoredSettings()).announcement.on).toBe(true)
+  })
+
+  it('refuses a save over a newer version, saying who saved it and when', async () => {
+    const opened = await versionOf('settings.announcement')
+    const first = await as('owner', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Gift wrapping is complimentary' })))
+    expect(first.ok).toBe(true)
+    const second = await as('manager', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Book a fitting in Mumbai' })))
+    expect(second).toMatchObject({ ok: false, conflict: true })
+    expect(second.message).toMatch(/^Priya Nair saved this (at|today).*Open the latest version to see their changes\.$/)
+    expect((await readStoredDocument('settings.announcement')).shortText).toBe('Gift wrapping is complimentary')
+  })
+
+  it('checks before saving: unknown facts, links to no page and long lines are refused beside their fields', async () => {
+    const at = await versionOf('settings.announcement')
+    const result = await as('owner', () =>
+      saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', 'link.href': '/help/retruns', shortText: 'x'.repeat(61) })),
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.fieldErrors?.shortText).toBe('Keep the short line for phones to 60 characters.')
+    const facts = await as('owner', () => saveAnnouncementAction(null, announcementForm(at, { text: 'Returns within {{returnDay}} days of delivery, always.', 'link.href': '/help/retruns' })))
+    expect(facts.ok).toBe(false)
+    if (facts.ok) return
+    expect(facts.fieldErrors?.text).toMatch(/“returnDay” is not a fact/)
+    expect(facts.fieldErrors?.['link.href']).toMatch(/There is no page at \/help\/retruns/)
+    expect(await versionOf('settings.announcement')).toBe(at)
+  })
+
+  it('fills in facts and keeps house-style notes without blocking', async () => {
+    const at = await versionOf('settings.announcement')
+    const result = await as('owner', () => saveAnnouncementAction(null, announcementForm(at, { text: 'Free returns within {{returnDays}} days, click here!' })))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.notes?.map((n) => n.message).join(' ')).toMatch(/exclamation/)
+    expect((await getSettings()).announcement.text).toBe('Free returns within 30 days, click here!')
+    expect((await readStoredDocument('settings.announcement')).text).toBe('Free returns within {{returnDays}} days, click here!')
+  })
+
+  it('restores an earlier version as a new one, published at once, and records it', async () => {
+    const at = await versionOf('settings.announcement')
+    const starting = (await documentHistory('settings.announcement')).at(-1)!
+    const result = await as('manager', () => restoreDocumentAction(null, form({ key: 'settings.announcement', version: String(at), revision: String(starting.id) })))
+    expect(result).toMatchObject({ ok: true, version: at + 1 })
+    expect(await readStoredDocument('settings.announcement')).toEqual(startingDocument('settings.announcement'))
+    const [latest] = await documentHistory('settings.announcement', 1)
+    expect(latest!.note).toMatch(/^Restored from version 1/)
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:doc:settings.announcement', 'site:settings']))
+  })
+})
+
+describe('settings and permissions', () => {
+  it('lets only owners change the store’s settings or restore them', async () => {
+    const at = await versionOf('settings.store')
+    const value = { ...startingSettings.store, season: 'Spring 2027' }
+    const manager = await as('manager', () => saveDocumentAction(null, form({ key: 'settings.store', version: String(at), value: JSON.stringify(value), intent: 'publish' })))
+    expect(manager).toMatchObject({ ok: false })
+    expect(manager.message).toMatch(/owners/i)
+    const owner = await as('owner', () => saveDocumentAction(null, form({ key: 'settings.store', version: String(at), value: JSON.stringify(value), intent: 'publish' })))
+    expect(owner.ok).toBe(true)
+    expect((await readStoredSettings()).store.season).toBe('Spring 2027')
+    const starting = (await documentHistory('settings.store')).at(-1)!
+    const restoreByManager = await restoreDocument(await actor('manager'), 'settings.store', starting.id, at + 1)
+    expect(restoreByManager.ok).toBe(false)
+    const restore = await restoreDocument(await actor('owner'), 'settings.store', starting.id, at + 1)
+    expect(restore.ok).toBe(true)
+    expect((await readStoredSettings()).store.season).toBe(startingSettings.store.season)
+  })
+
+  it('refuses facts in the settings facts are worked out from', async () => {
+    const at = await versionOf('settings.store')
+    const result = await saveDocument(await actor('owner'), 'settings.store', { ...startingSettings.store, season: '{{season}}' }, at, { publish: true })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.fieldErrors?.season).toMatch(/Facts cannot be used here/)
+  })
+
+  it('falls back to the starting value for a stored group that fails its checks, and logs it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const [row] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'settings.delivery'))
+    await db.update(siteDocuments).set({ published: { carrier: '' } }).where(eq(siteDocuments.key, 'settings.delivery'))
+    try {
+      expect((await readStoredSettings()).delivery).toEqual(startingSettings.delivery)
+      expect(error).toHaveBeenCalledWith(expect.stringMatching(/settings \(delivery\)/))
+    } finally {
+      await db.update(siteDocuments).set({ published: row!.published }).where(eq(siteDocuments.key, 'settings.delivery'))
+      error.mockRestore()
+    }
+  })
+})
+
+describe('documents with drafts', () => {
+  it('keep a draft off the shop until it is published, then discard and restore work on drafts', async () => {
+    const owner = await actor('owner')
+    const at = await versionOf('home.women')
+    const home = startingDocument('home.women')
+    const draft = { ...home, headline: { ...home.headline, text: `${home.headline.text} again` } }
+
+    const saved = await as('manager', () => saveDocumentAction(null, form({ key: 'home.women', version: String(at), value: JSON.stringify(draft), intent: 'draft' })))
+    expect(saved).toMatchObject({ ok: true, version: at + 1 })
+    expect(tagsExpired()).toEqual([])
+    expect((await readStoredDocument('home.women')).headline.text).toBe(home.headline.text)
+    const editing = await readDocument('home.women')
+    expect(editing.info).toMatchObject({ hasDraft: true, version: at + 1, updatedBy: 'Arjun Shah' })
+    expect(editing.value.headline.text).toBe(draft.headline.text)
+
+    const discarded = await as('manager', () => discardDocumentDraftAction(null, form({ key: 'home.women', version: String(at + 1) })))
+    expect(discarded.ok).toBe(true)
+    expect((await readDocument('home.women')).info.hasDraft).toBe(false)
+
+    // The discarded draft stays in the history and comes back as the draft.
+    const kept = (await documentHistory('home.women')).find((r) => r.state === 'draft')!
+    const restored = await restoreDocument(owner, 'home.women', kept.id, at + 2)
+    expect(restored.ok).toBe(true)
+    expect((await readDocument('home.women')).value.headline.text).toBe(draft.headline.text)
+    expect((await readStoredDocument('home.women')).headline.text).toBe(home.headline.text)
+
+    const published = await publishDocument(owner, 'home.women', at + 3)
+    expect(published).toMatchObject({ ok: true, version: at + 4 })
+    expect((await readStoredDocument('home.women')).headline.text).toBe(draft.headline.text)
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:doc:home.women']))
+
+    const back = await saveDocument(owner, 'home.women', home, at + 4, { publish: true })
+    expect(back.ok).toBe(true)
+    expect(await discardDocumentDraft(owner, 'home.women', at + 5)).toMatchObject({ ok: false, message: 'There is no draft to discard.' })
+  })
+
+  it('refuses an amount in the house typeface and a chalk mark that is not a word of the headline', async () => {
+    const home = startingDocument('home.women')
+    const result = await saveDocument(await actor('owner'), 'home.women', { ...home, heroTitle: 'Coats from {{giftCardFrom}}', headline: { ...home.headline, chalk: 'nowhere' } }, await versionOf('home.women'), { publish: false })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.fieldErrors?.['headline.chalk']).toMatch(/word of the headline/)
+  })
+})
+
+describe('written pages and the proxy’s lists', () => {
+  it('open a new page at once, and close it again; a page that is linked to cannot be removed', async () => {
+    const manager = await actor('manager')
+    const document = { ...startingPages().find((p) => p.href === '/help/contact')!.document, title: 'Gift wrapping' }
+    const created = await createPage(manager, { section: 'help', slug: 'gift-wrapping', document })
+    expect(created).toMatchObject({ ok: true, href: '/help/gift-wrapping' })
+    if (!created.ok) return
+    expect(await readEditorialPaths()).not.toContain('/help/gift-wrapping')
+
+    const before = pathsChangedAt('editorial')
+    const published = await publishPage(manager, created.id, created.version)
+    expect(published.ok).toBe(true)
+    expect(pathsChangedAt('editorial')).toBeGreaterThanOrEqual(before)
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:pages', 'site:page:/help/gift-wrapping']))
+    expect(await readEditorialPaths()).toContain('/help/gift-wrapping')
+    expect((await readPublishedPages()).some((p) => p.href === '/help/gift-wrapping')).toBe(true)
+
+    const duplicate = await createPage(manager, { section: 'help', slug: 'gift-wrapping', document })
+    expect(duplicate.ok).toBe(false)
+    if (!duplicate.ok) expect(duplicate.fieldErrors?.slug).toMatch(/already a page at \/help\/gift-wrapping/)
+
+    const unpublished = await unpublishPage(manager, created.id, created.version + 1)
+    expect(unpublished.ok).toBe(true)
+    expect(await readEditorialPaths()).not.toContain('/help/gift-wrapping')
+    const removed = await removePage(manager, created.id, created.version + 2)
+    expect(removed.ok).toBe(true)
+    expect(await db.select().from(contentPages).where(eq(contentPages.href, '/help/gift-wrapping'))).toEqual([])
+
+    const returns = (await db.select().from(contentPages).where(eq(contentPages.href, '/help/returns')))[0]!
+    expect((await whereLinked('/help/returns')).map((p) => p.label)).toContain('Menus and footer')
+    const refused = await removePage(manager, returns.id, returns.version)
+    expect(refused.ok).toBe(false)
+    expect(refused.message).toMatch(/cannot be removed while .*Menus and footer/)
+    const fixed = (await db.select().from(contentPages).where(eq(contentPages.href, '/about')))[0]!
+    expect((await removePage(manager, fixed.id, fixed.version)).message).toMatch(/fixed pages/)
+    expect((await createPage(await actor('assistant'), { section: 'help', slug: 'nope', document })).ok).toBe(false)
+  })
+})
+
+describe('the photographs library', () => {
+  it('uploads a photograph as a 2,000 px JPEG, finds it, refuses to remove it while used, and removes it once unused', async () => {
+    const manager = await actor('manager')
+    expect((await uploadPhotograph(await actor('assistant'), await jpeg(), { name: 'Assistant upload', alt: 'A tailor at a work table by the window.', credit: null })).ok).toBe(false)
+
+    const uploaded = await uploadPhotograph(manager, await jpeg(2400, 1800), { name: 'Atelier window, October', alt: 'A tailor pins a sleeve at a table by the atelier window.', credit: 'Meera Iyer' })
+    expect(uploaded.ok).toBe(true)
+    if (!uploaded.ok) return
+    expect(uploaded.photo).toMatchObject({ kind: 'uploaded', width: 2000, height: 1500 })
+    expect(tagsExpired()).toEqual(['site:media'])
+    const [row] = await db.select().from(media).where(eq(media.id, uploaded.photo.id!))
+    expect(row).toMatchObject({ name: 'Atelier window, October', credit: 'Meera Iyer' })
+
+    const found = await as('assistant', () => pickerPhotographsAction('atelier window'))
+    expect(found.ok && found.photos.map((p) => p.src)).toEqual([uploaded.photo.src])
+    expect((await listLibrary({ kind: 'built-in' })).every((p) => p.kind === 'built-in')).toBe(true)
+
+    // Used in a story's draft: it cannot be removed, and the refusal says where.
+    const [story] = await db.select().from(journalStories).limit(1)
+    const draft = { ...(story!.published as Record<string, unknown>), hero: { src: uploaded.photo.src, width: 2000, height: 1500, alt: 'A tailor pins a sleeve at a table by the atelier window.' } }
+    await db.update(journalStories).set({ draft }).where(eq(journalStories.id, story!.id))
+    const inUse = await as('manager', () => removePhotographAction(null, form({ id: String(uploaded.photo.id) })))
+    expect(inUse.ok).toBe(false)
+    expect(inUse.message).toMatch(/is used in .*journal story/)
+
+    await db.update(journalStories).set({ draft: null }).where(eq(journalStories.id, story!.id))
+    expect((await removePhotograph(await actor('assistant'), uploaded.photo.id!)).ok).toBe(false)
+    const removed = await as('manager', () => removePhotographAction(null, form({ id: String(uploaded.photo.id) })))
+    expect(removed.ok).toBe(true)
+    expect(await db.select().from(media).where(eq(media.id, uploaded.photo.id!))).toEqual([])
+    const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'media'), eq(staffActions.entityId, String(uploaded.photo.id))))
+    expect(audit.map((a) => a.action).sort()).toEqual(['media.removed', 'media.uploaded'])
+  })
+
+  it('refuses a file that is not a photograph', async () => {
+    const result = await uploadPhotograph(await actor('owner'), new TextEncoder().encode('not a photograph'), { name: 'Text', alt: 'A tailor at a work table by the window.', credit: null })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.fieldErrors?.file).toBeTruthy()
+  })
+})
+
+describe('loading the starting content', () => {
+  it('fills empty content tables without touching the catalogue, adds only what is missing, and never overwrites a change', async () => {
+    await db.delete(contentRevisions)
+    await db.delete(siteDocuments)
+    await db.delete(contentPages)
+    await db.delete(journalStories)
+
+    const first = await loadStartingContent(db, { reset: false })
+    expect(first.documents).toBeGreaterThanOrEqual(14)
+    expect(first.pages).toBe(startingPages().length)
+    expect(first.stories).toBeGreaterThan(0)
+    expect(await db.select().from(contentRevisions).where(eq(contentRevisions.note, 'Starting content'))).toHaveLength(first.documents + first.pages + first.stories)
+
+    const owner = await actor('owner')
+    expect((await saveDocument(owner, 'settings.store', { ...startingSettings.store, season: 'Spring 2027' }, 1, { publish: true })).ok).toBe(true)
+    await db.delete(siteDocuments).where(eq(siteDocuments.key, 'size-charts'))
+
+    const second = await loadStartingContent(db, { reset: false })
+    expect(second).toEqual({ documents: 1, pages: 0, stories: 0 })
+    expect((await readStoredSettings()).store.season).toBe('Spring 2027')
+    expect(await db.select({ key: siteDocuments.key }).from(siteDocuments).where(inArray(siteDocuments.key, ['size-charts']))).toHaveLength(1)
+
+    const reset = await loadStartingContent(db, { reset: true })
+    expect(reset.pages).toBe(startingPages().length)
+    expect((await readStoredSettings()).store.season).toBe(startingSettings.store.season)
+  })
+
+  it('stores facts, not their values, and the office’s checks accept every starting document', async () => {
+    const [returns] = await db.select().from(contentPages).where(eq(contentPages.href, '/help/returns'))
+    expect(JSON.stringify(returns!.published)).toContain('{{returnDays}}')
+    const owner = await actor('owner')
+    for (const key of ['settings.announcement', 'settings.menus', 'home.women', 'home.men', 'home.bands', 'collections', 'journal.index', 'size-charts'] as const) {
+      const result = await saveDocument(owner, key, startingDocument(key), await versionOf(key), { publish: true })
+      expect(result.ok, `${key}: ${result.ok ? '' : JSON.stringify(result.fieldErrors)}`).toBe(true)
+    }
+  })
+})

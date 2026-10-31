@@ -4,12 +4,11 @@ import { eq } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import { DOCUMENTS, documentTag, SETTINGS_TAG, type DocumentDefinition, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import type { PathList } from '@/lib/catalogue-changes'
-import { restoredNote } from '@/lib/site/versions'
+import { restoredNote, STARTING_CONTENT_NOTE } from '@/lib/site/versions'
 import { db, type Tx } from '../../db/client'
 import { siteDocuments } from '../../db/schema'
 import { checked } from '../../site/stored'
 import { startingDocument } from '../../site/starting-content'
-import { STARTING_CONTENT_NOTE } from '../../site/load'
 import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
@@ -191,7 +190,7 @@ export async function documentHistory(key: DocumentKey, limit = 50): Promise<Rev
  * check and publish. Checked again first: an old version may no longer pass (a page it links to
  * was removed).
  */
-export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId: number, version: number): Promise<SiteResult> {
+export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId: number, version: number): Promise<SiteResult<{ value?: unknown }>> {
   const denied = permitted(actor, key)
   if (denied) return refused(denied)
   const definition = documentDefinition(key)
@@ -203,7 +202,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   }
   const live = !definition.drafts
   const note = restoredNote(revision)
-  const result = await db.transaction(async (tx): Promise<SiteResult> => {
+  const result = await db.transaction(async (tx): Promise<SiteResult<{ value?: unknown }>> => {
     const row = await lockRow(tx, key)
     const conflict = await conflictFor(tx, row, version)
     if (conflict) return conflict
@@ -218,6 +217,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
     return {
       ok: true,
       version: next,
+      value: verdict.value,
       notes: verdict.notes,
       message: live ? `${definition.label}: version ${revision.version} restored. It is on the shop now.` : `${definition.label}: version ${revision.version} restored as the draft. Publish it to put it on the shop.`,
     }

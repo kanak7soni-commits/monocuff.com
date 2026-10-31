@@ -2,6 +2,18 @@
 
 All customer-facing copy for the help, legal and house pages and the journal, and the store's own words on the home and collection pages, as typed data. There are no components or routes here. Pages render it using the shared UI. Another store replaces this folder's words; facts such as the name, contacts, policies and navigation come from `src/theme/store.ts`.
 
+**These files are the store's starting content.** The office now manages the site's words
+(src/server/site/README.md): a fresh database is loaded with what is here, and any value missing
+or failing its checks falls back to it. Edit these files to reskin a store before its first
+deployment; afterwards, use the office. Each file builds its words from a facts object `f`
+(`helpPagesWith(f)`, `legalPagesWith(f)`, `housePagesWith(f)`, `journalStoriesWith(f)`,
+`journalIndexWith(f)`, `campaignsWith(f)`, `atelierWith(f)`, `collectionWordsWith(f)`): with the
+starting facts they are the exports below (`helpPages`, `contentPages`, `campaigns`…, unchanged),
+and with token facts (`{{returnDays}}`) they are what is stored, so a policy changed in the office
+still changes every page that states it. Write a policy as `f.returnDays`, never as its value; the
+facts are listed in src/lib/site/facts.ts. `tests/unit/site-cfound.test.ts` proves the stored
+content, resolved with the starting settings, is exactly these pages.
+
 Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks the copy rules, links, photographs, reading times and size charts (and `tests/unit/copy-rules.test.ts` the lines in `campaign.ts` and `collections.ts`). Run it after any edit with `npx vitest run tests/unit/content.test.ts`.
 
 ## Files
@@ -46,6 +58,7 @@ Every page has `title` (the H1, and the document title before " | Tenter"), `des
 | `gallery` | Two figures side by side, each with its own caption; stacked on phones. |
 | `quote` | Pull quote with the tailor's chalk bracket; `cite` below it. |
 | `product` | The product card for that catalogue slug, with "Shop the Reading Coat" (full-scope link). |
+| `sizeChart` | `{ chart: 'women' \| 'menCoats' \| 'menKnitwear' \| 'gloves'; unit?: 'cm' \| 'in' }`: the size chart as a table, drawn by `ContentPage` from the live size charts (Catalogue, Size guide; `getSizeCharts()`), exactly as the table was written here before. |
 
 **Inline links.** Every text field can contain `[label](href)`, and nothing else is markup. Use `parseInline(text)` to get text and link runs. Render site paths (`isSitePath(href)`) with `<Link>`, and `https:`, `tel:` and `mailto:` links with `<a>` (`https:` links open in the same tab). Use `plainText(text)` wherever markup cannot go: meta tags, structured data, `aria-label`.
 

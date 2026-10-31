@@ -1,0 +1,254 @@
+import { mkdtemp, rm, rmdir, readdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect, test, type Browser, type Page } from '@playwright/test'
+import postgres from 'postgres'
+import sharp from 'sharp'
+
+/*
+ * The site's content foundation in the browser, at 1440 px (desktop) and 390 px (phone): the
+ * announcement changed in the office and seen on the shop at once, turned off and on, and restored
+ * from its first version; a photograph uploaded to the library, found and chosen in the photograph
+ * picker, and removed again; the grouped navigation for each role, and an assistant who can see the
+ * site's screens but not change them. Every test puts back what it changed, through the office (so
+ * the shop's cache follows), and the files it uploaded.
+ */
+
+const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+const PASSWORD = 'atelier-office-2026'
+const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const STARTING = {
+  text: 'Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.',
+  shortText: 'Order by 3 November for delivery before Diwali',
+}
+const uploadedFiles: string[] = []
+
+test.beforeEach(async () => {
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
+})
+
+test.afterAll(async ({ browser }) => {
+  // A test that stopped half way leaves the announcement changed: put it back through the office.
+  const [row] = await db<{ published: { on: boolean; text: string } }[]>`select published from site_documents where key = 'settings.announcement'`
+  if (row && (row.published.text !== STARTING.text || !row.published.on)) await restoreAnnouncement(browser)
+  const leftover = await db<{ url: string }[]>`select url from media where name like 'E2E %'`
+  await db`delete from media where name like 'E2E %'`
+  for (const url of [...uploadedFiles, ...leftover.map((r) => r.url)]) await removeUpload(url)
+  await db.end()
+})
+
+async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
+  await page.goto(path)
+  await expect(page).toHaveURL(/\/admin\/sign-in/)
+  await page.getByLabel('Email address').fill(EMAIL[who])
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+}
+
+/** A confirmation in the toast region (the words are also in a live region for screen readers). */
+function toast(page: Page, text: string | RegExp) {
+  return page.getByRole('region', { name: 'Notifications' }).getByText(text)
+}
+
+async function removeUpload(url: string) {
+  if (!/^\/uploads\/site\/\d{4}\/[a-z0-9-]+\.jpg$/.test(url)) return
+  const file = join(process.cwd(), 'public', url)
+  await rm(file, { force: true })
+  if (!(await readdir(dirname(file)).catch(() => ['?'])).length) await rmdir(dirname(file)).catch(() => {})
+}
+
+async function restoreAnnouncement(browser: Browser) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
+  await signIn(page, 'owner', '/admin/site/announcement')
+  await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
+  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await expect(toast(page, /version 1 restored/)).toBeVisible()
+  await context.close()
+}
+
+/** The announcement as a customer sees it: the long line from 768 px, the short one on phones. */
+function shopLine(page: Page, isPhone: boolean, words: { text: string; shortText: string }) {
+  return page.locator('header').getByText(isPhone ? words.shortText : words.text, { exact: true })
+}
+
+test('the announcement: changed in the office, seen on the shop at once, turned off and on, and restored', async ({ page, browser }, testInfo) => {
+  const isPhone = testInfo.project.name === 'phone'
+  const changed = { text: 'Free alterations on every coat this winter, at our Mumbai atelier.', shortText: 'Free alterations on every coat' }
+
+  await signIn(page, 'manager', '/admin/site/announcement')
+  await expect(page.getByRole('heading', { level: 1, name: 'Announcement' })).toBeVisible()
+  await expect(page.getByText('The line above the header on every page of the shop.')).toBeVisible()
+  await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/women')
+
+  await page.getByLabel('Long line').fill(changed.text)
+  await page.getByLabel('Short line for phones').fill(changed.shortText)
+  await expect(page.getByText('Changes not saved yet.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(toast(page, 'Announcement: saved and on the shop now.')).toBeVisible()
+  await expect(page.getByText(/Last changed today at .* by Arjun Shah\./)).toBeVisible()
+
+  const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  await shop.goto('/women')
+  await expect(shopLine(shop, isPhone, changed)).toBeVisible()
+
+  // Off: no line above the header at all.
+  const openNow = page.getByRole('listitem').filter({ hasText: 'Open now' })
+  const before = (await openNow.textContent()) ?? ''
+  await page.getByRole('switch', { name: 'Show the announcement' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(openNow).not.toHaveText(before)
+  await expect(page.getByText(/Changes not saved yet/)).toHaveCount(0)
+  await expect(page.getByText('The announcement is off')).toBeVisible()
+  await shop.goto('/help/delivery')
+  await expect(shop.locator('header').getByText(changed.shortText)).toHaveCount(0)
+  await expect(shop.locator('header').getByText(changed.text)).toHaveCount(0)
+
+  // A fact that does not exist is refused beside its field, and nothing is saved.
+  await page.getByRole('switch', { name: 'Show the announcement' }).click()
+  await page.getByLabel('Long line').fill('Returns within {{returnDay}} days of delivery.')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('alert').filter({ hasText: '“returnDay” is not a fact' })).toBeVisible()
+  await expect(page.getByLabel('Long line')).toBeFocused()
+
+  // Back to the starting words from the history.
+  await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
+  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await expect(toast(page, /version 1 restored\. It is on the shop now\./)).toBeVisible()
+  await expect(page.getByLabel('Long line')).toHaveValue(STARTING.text)
+  await shop.goto('/women')
+  await expect(shopLine(shop, isPhone, STARTING)).toBeVisible()
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+  await shop.close()
+})
+
+test('two editors: the second save over a newer version is refused, saying who saved first', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'Once is enough: the refusal is the same at every width.')
+  const priya = await browser.newPage()
+  const arjun = await browser.newPage()
+  await signIn(priya, 'owner', '/admin/site/announcement')
+  await signIn(arjun, 'manager', '/admin/site/announcement')
+
+  await priya.getByLabel('Short line for phones').fill('Gift wrapping is complimentary')
+  await priya.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(toast(priya, 'Announcement: saved and on the shop now.')).toBeVisible()
+
+  await arjun.getByLabel('Short line for phones').fill('Book a fitting in Mumbai')
+  await arjun.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(arjun.getByText(/Priya Nair saved this at .*\. Open the latest version to see their changes\./)).toBeVisible()
+  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Book a fitting in Mumbai')
+  await arjun.getByRole('button', { name: 'Open the latest version' }).click()
+  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Gift wrapping is complimentary')
+
+  await priya.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
+  await priya.getByRole('button', { name: 'Restore version 1' }).click()
+  await expect(toast(priya, /version 1 restored/)).toBeVisible()
+  await priya.close()
+  await arjun.close()
+})
+
+test('photographs: uploaded to the library, chosen in the photograph picker, and removed once unused', async ({ page }, testInfo) => {
+  const name = `E2E atelier window ${testInfo.project.name}`
+  const folder = await mkdtemp(join(tmpdir(), 'tenter-e2e-photo-'))
+  const file = join(folder, 'atelier-window.jpg')
+  await writeFile(file, await sharp({ create: { width: 2400, height: 1600, channels: 3, background: { r: 120, g: 110, b: 96 } } }).jpeg().toBuffer())
+
+  try {
+    await signIn(page, 'manager', '/admin/site/photographs')
+    await expect(page.getByRole('heading', { level: 1, name: 'Photographs' })).toBeVisible()
+    await page.getByLabel('Photograph', { exact: true }).setInputFiles(file)
+    await page.getByLabel('Name').fill(name)
+    await page.getByLabel('Description').fill('A tailor pins a sleeve at a table by the atelier window.')
+    await page.getByRole('button', { name: 'Upload photograph' }).click()
+    await expect(toast(page, `${name} is in the library.`)).toBeVisible()
+    await expect(page.getByRole('link', { name })).toBeVisible()
+    const [row] = await db<{ url: string; width: number }[]>`select url, width from media where name = ${name}`
+    expect(row?.width).toBe(2000)
+    uploadedFiles.push(row!.url)
+
+    // Found by the library's search.
+    await page.getByLabel('Search').fill('atelier window')
+    await page.getByRole('button', { name: 'Apply filters' }).click()
+    await expect(page.getByText(/^1 photograph match\.$/)).toBeVisible()
+
+    // Chosen in an editor's photograph picker (the style guide's, on this local test build).
+    await page.goto('/styleguide/admin')
+    const picker = page.getByRole('group', { name: 'Atelier band photograph' })
+    await picker.getByRole('button', { name: 'Change photograph' }).click()
+    const panel = page.getByRole('dialog', { name: 'Change photograph' })
+    await panel.getByLabel('Find a photograph').fill('atelier window')
+    await panel.getByRole('button', { name: new RegExp(name) }).click()
+    await expect(panel).toBeHidden()
+    await expect(picker.getByLabel('Description')).toBeFocused()
+    await expect(picker.getByLabel('Description')).toHaveValue('A tailor pins a sleeve at a table by the atelier window.')
+
+    // Not used anywhere, so it can be removed.
+    await page.goto('/admin/site/photographs')
+    await page.getByRole('link', { name }).click()
+    await expect(page).toHaveURL(/\/admin\/site\/photographs\/\d+$/)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await expect(page.getByText('Not used anywhere yet.').filter({ visible: true })).toHaveCount(1)
+    await page.getByRole('button', { name: 'Remove from the library' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove from the library' }).click()
+    await expect(page).toHaveURL(/\/admin\/site\/photographs$/)
+    await expect(page.getByRole('link', { name })).toHaveCount(0)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+test('the navigation is grouped, and each role sees what it may open', async ({ page }, testInfo) => {
+  const isPhone = testInfo.project.name === 'phone'
+  await signIn(page, 'assistant', '/admin/site')
+  await expect(page.getByRole('heading', { level: 1, name: 'Site' })).toBeVisible()
+  const nav = page.getByRole('navigation', { name: 'Atelier office' })
+  if (isPhone) {
+    for (const group of ['Shop', 'Catalogue', 'Site', 'Settings']) await expect(nav.getByRole('link', { name: group, exact: true })).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Site', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Announcement' })).toBeVisible()
+  } else {
+    for (const label of ['Overview', 'Orders', 'Products', 'Categories', 'Size guide', 'Home pages', 'Announcement', 'Photographs', 'Store details', 'Appearance']) {
+      await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
+    }
+  }
+  await expect(nav.getByRole('link', { name: 'Newsletter' })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0)
+
+  // An assistant reads the announcement but cannot change it.
+  await page.goto('/admin/site/announcement')
+  await expect(page.getByText('You can see the announcement but not change it. Managers and owners can.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Long line')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
+
+  // Settings are open to every role to read; the newsletter is not.
+  await page.goto('/admin/settings/policies')
+  await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
+  await page.goto('/admin/newsletter')
+  await expect(page).toHaveURL(/\/admin\/no-access/)
+
+  // The shop's existing sections keep their addresses.
+  for (const path of ['/admin/orders', '/admin/returns', '/admin/products', '/admin/stock', '/admin/customers', '/admin/messages']) {
+    const response = await page.goto(path)
+    expect(response?.status(), path).toBe(200)
+  }
+})
+
+test('a manager sees the newsletter but not staff; an owner sees both', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'The desktop column lists every section at once.')
+  await signIn(page, 'manager', '/admin/site')
+  const nav = page.getByRole('navigation', { name: 'Atelier office' })
+  await expect(nav.getByRole('link', { name: 'Newsletter' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0)
+  await page.goto('/admin/settings/store')
+  await expect(page.getByRole('heading', { level: 1, name: 'Store details' })).toBeVisible()
+
+  await page.context().clearCookies()
+  await signIn(page, 'owner', '/admin/settings')
+  await expect(nav.getByRole('link', { name: 'Staff' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Contact and legal' }).first()).toBeVisible()
+})

@@ -64,7 +64,12 @@ office page stays in memory for the next person at a shared computer.
 ## Roles and permissions (permissions.ts, pure)
 
 `can(role, permission)`, `PERMISSIONS`, `permissionsFor(role)`, `sectionsFor(role)`,
-`ROLE_LABELS`, `ROLE_DESCRIPTIONS`, `ADMIN_SECTIONS`, `permissionForPath(path)`.
+`ROLE_LABELS`, `ROLE_DESCRIPTIONS`, `ADMIN_SECTIONS`, `permissionForPath(path)`; the navigation's
+groups `ADMIN_GROUPS` (Shop, Catalogue, Site, Settings), `groupsFor(role)`, `sectionsInGroup(group)`,
+`groupForPath(path)`. Each section has a `group`, and Site and Settings sections a `description` (what
+the screen changes on the shop, in one line) and `shopHref`. `/admin/site` and `/admin/settings` list
+their group's screens with when each last changed; `/admin/preview/…` (staff-only previews of drafts)
+needs content.view.
 
 | Permission | owner | manager | assistant | Covers |
 |---|---|---|---|---|
@@ -81,6 +86,10 @@ office page stays in memory for the next person at a shared computer.
 | `products.publish` | yes | yes | no | Draft, active, archived |
 | `products.create` | yes | yes | no | New products |
 | `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
+| `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
+| `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
+| `settings.edit` | yes | no | no | Store details, contact and legal, policies and promises, delivery, appearance, Women and Men; restoring their versions |
+| `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
 
 Hiding a button is a courtesy; the check is always on the server.
 
@@ -263,6 +272,15 @@ Track an order read the order at request time and show the new state on their ne
   searchable).
 - **The GST invoice**: `/admin/orders/<number>/invoice` (the `(print)` group) renders the shop's
   `TaxInvoice` for staff once the order has shipped.
+
+## The site: settings, pages, journal, photographs (src/server/admin/site)
+
+The office's engine for everything customers read besides the catalogue (documents with drafts,
+versions, the conflict refusal, restore, the photographs library, previews) and how its screens are
+built is in **src/server/site/README.md**, with the Announcement (`/admin/site/announcement`) as the
+worked example. Its audit entities are `document` (the key), `page` (the address), `story` (the
+address) and `media` (the photograph's id); `category`, `fabric` and `subscriber` are reserved for the
+catalogue lists and the newsletter.
 
 ## Overview, customers and staff (overview.ts, customers.ts, staff.ts)
 

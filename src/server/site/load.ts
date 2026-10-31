@@ -22,11 +22,12 @@ import { count, inArray, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import type * as schema from '../db/schema'
 import { contentPages, contentRevisions, journalStories, siteDocuments } from '../db/schema'
+import { STARTING_CONTENT_NOTE } from '@/lib/site/versions'
 import { appearanceFromTokens, startingDocuments, startingPages, startingStories } from './starting-content'
 
 type Database = PostgresJsDatabase<typeof schema>
 
-export const STARTING_CONTENT_NOTE = 'Starting content'
+export { STARTING_CONTENT_NOTE }
 
 export interface LoadResult {
   documents: number

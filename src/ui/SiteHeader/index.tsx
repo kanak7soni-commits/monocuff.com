@@ -4,6 +4,7 @@ import { cache, Suspense } from 'react'
 import { getBagCount } from '@/server/cart'
 import { getCategories, getFabrics, listProducts, type ProductCardData } from '@/server/catalog'
 import { getSignedInUser } from '@/server/session'
+import { getSettings } from '@/server/site'
 import { getWishlist } from '@/server/wishlist'
 import { store, type Side } from '@/theme/store'
 import { AccountButton } from '@/ui/AccountButton'
@@ -16,6 +17,7 @@ import { Selvedge } from '@/ui/Selvedge'
 import { HomeSideSwitch, SideHomeLink, SideSwitch } from '@/ui/SideSwitch'
 import { WishlistSync } from '@/ui/WishlistButton'
 import { CurrentPageLink } from './CurrentPageLink'
+import { AnnouncementBar } from './Announcement'
 import { MenuSignInLink } from './MenuSignInLink'
 import styles from './SiteHeader.module.css'
 
@@ -118,18 +120,12 @@ async function headerData() {
  * state are request-time and stream in behind placeholders of exactly the same size.
  */
 export async function SiteHeader() {
-  const data = await headerData()
+  const [data, settings] = await Promise.all([headerData(), getSettings()])
 
   return (
     <header className={styles.header}>
       <Selvedge />
-      <div className={styles.announcement}>
-        <p className={styles.announceLong}>
-          <span>{store.announcement.text}</span>
-          <Link href={store.announcement.link.href}>{store.announcement.link.label}</Link>
-        </p>
-        <p className={styles.announceShort}>{store.announcement.shortText}</p>
-      </div>
+      <AnnouncementBar announcement={settings.announcement} />
 
       <div className={styles.bar}>
         <div className={styles.start}>

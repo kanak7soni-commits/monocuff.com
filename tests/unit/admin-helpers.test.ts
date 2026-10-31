@@ -206,10 +206,12 @@ describe('the office’s pages', () => {
       .filter((f) => /\/(page|route)\.tsx?$/.test(f))
       .map((f) => relative(ADMIN, f))
     expect(pages.length).toBeGreaterThanOrEqual(10)
-    const misplaced = pages.filter((p) => !p.startsWith('(office)/') && !p.startsWith('(bare)/') && !p.startsWith('(print)/') && p !== 'sign-out/route.ts')
+    const misplaced = pages.filter((p) => !p.startsWith('(office)/') && !p.startsWith('(bare)/') && !p.startsWith('(print)/') && !p.startsWith('(preview)/preview/') && p !== 'sign-out/route.ts')
     expect(misplaced).toEqual([])
     expect(pages.filter((p) => p.startsWith('(bare)/')).sort()).toEqual(['(bare)/password/page.tsx', '(bare)/sign-in/page.tsx'])
     // The office's GST tax invoice, printed without the header and navigation.
     expect(pages.filter((p) => p.startsWith('(print)/')).sort()).toEqual(['(print)/orders/[number]/invoice/page.tsx'])
+    // Staff-only previews of drafts, in the shop's own frame (src/ui/admin/PreviewFrame), all under /admin/preview.
+    expect(pages.filter((p) => p.startsWith('(preview)/')).length).toBeGreaterThanOrEqual(1)
   })
 })

@@ -2,8 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Fragment, type CSSProperties } from 'react'
 import { isSitePath, parseInline } from '@/content/text'
-import type { Block, Figure } from '@/content/types'
-import { sizeCharts as startingSizeCharts } from '@/content/size-charts'
+import type { Block, Figure, SizeChartKey } from '@/content/types'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
@@ -101,8 +100,8 @@ const isWide = (block: Block) =>
  * term lists, questions as an accordion, captioned photographs and the pull quote.
  */
 export function ContentBlocks({ blocks: given, variant = 'page', products = {}, sizeCharts, className }: ContentBlocksProps) {
-  // A size chart is drawn as the table it stands for, from the live charts.
-  const blocks = given.some((b) => b.type === 'sizeChart') ? given.map((b) => (b.type === 'sizeChart' ? sizeChartTable(sizeCharts ?? startingSizeCharts, b.chart, b.unit) : b)) : given
+  // A size chart is drawn as the table it stands for: from the charts given, or read live where it is drawn (LiveSizeChart).
+  const blocks = sizeCharts && given.some((b) => b.type === 'sizeChart') ? given.map((b) => (b.type === 'sizeChart' ? sizeChartTable(sizeCharts, b.chart, b.unit) : b)) : given
   if (variant === 'story') return <StoryBlocks blocks={blocks} products={products} className={className} />
   // A photograph among the first few blocks is on screen as the page opens (the About page's).
   const leadImage = blocks.findIndex((block) => block.type === 'image')
@@ -210,8 +209,8 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
     case 'table':
       return <ContentTable block={block} />
     case 'sizeChart':
-      // Drawn by ContentBlocks from the live charts; a chart reaching here is drawn from the starting ones.
-      return <ContentTable block={sizeChartTable(startingSizeCharts, block.chart, block.unit)} />
+      // The size charts as they are now (Catalogue, Size guide in the office).
+      return <LiveSizeChart chart={block.chart} unit={block.unit} />
     case 'note':
       return (
         <Notice tone="info" className={styles.note}>
@@ -324,6 +323,16 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
 
 /** Digits only ("84", "1 200"): the only cells set in tabular figures (DESIGN.md §5.2). "31.5" and "36–38" keep proportional figures. */
 const DIGITS_ONLY = /^[\d\s]+$/
+
+/**
+ * A size chart drawn from the size charts as they are now (Catalogue, Size guide in the office):
+ * getSizeCharts() is cached in the static shell and expired when the charts are saved, so the size
+ * guide page follows them at once. Read only where a page has a chart, so other pages never load it.
+ */
+async function LiveSizeChart({ chart, unit }: { chart: SizeChartKey; unit?: 'cm' | 'in' }) {
+  const { getSizeCharts } = await import('@/server/site')
+  return <ContentTable block={sizeChartTable(await getSizeCharts(), chart, unit)} />
+}
 
 function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
   const captionId = `table-${slugify(block.caption)}`

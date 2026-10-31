@@ -16,9 +16,10 @@
   border-bottom: 1px solid var(--hairline);
 }
 
+/* Three to a row on phones, so the longest names ("Announcement", "Contact and legal") wrap between words, never inside one. */
 .list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
   padding: 0 var(--s-2);
   list-style: none;
@@ -41,7 +42,7 @@
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* The groups read as labels: small capitals, spaced, in the muted ink until chosen. */
@@ -139,5 +140,23 @@
     padding: 0 var(--s-6);
     font-size: var(--fs-ui);
     text-align: left;
+  }
+}
+
+/*
+ * With a mouse, the column's rows are closer together so the four groups (24 sections for an
+ * owner) fit a laptop's screen without scrolling the column; touch screens keep 44 px rows.
+ */
+@media (min-width: 1080px) and (pointer: fine) {
+  .column {
+    padding-bottom: var(--s-4);
+  }
+
+  .column .link {
+    min-height: 30px;
+  }
+
+  .group + .group {
+    margin-top: var(--s-2);
   }
 }

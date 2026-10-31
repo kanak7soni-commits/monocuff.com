@@ -1,0 +1,106 @@
+/* The preview copies the shop's announcement bar (src/ui/SiteHeader): small muted words on the ground, a hairline under them. */
+.preview {
+  margin-bottom: var(--s-6);
+}
+
+.previewTitle {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.previewGrid {
+  display: grid;
+  gap: var(--s-4);
+  margin-top: var(--s-3);
+}
+
+.previewFigure {
+  margin: 0;
+}
+
+.previewCaption {
+  margin-bottom: var(--s-1);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.barLong,
+.barShort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  min-height: 34px;
+  padding: 6px 16px;
+  border: 1px solid var(--hairline);
+  background: var(--ground);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.barShort {
+  max-width: 390px;
+}
+
+.barLink {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.off {
+  margin-top: var(--s-2);
+  color: var(--ink-muted);
+}
+
+.form {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 46rem;
+}
+
+.fields {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+  margin: 0;
+  padding: var(--s-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+/* Each part of the form apart from the next by a hairline (DESIGN.md §6: group with hairlines, not boxes). */
+.group {
+  display: grid;
+  gap: var(--s-1);
+  justify-items: start;
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--hairline);
+}
+
+.group > * {
+  justify-self: stretch;
+}
+
+.group > button {
+  justify-self: start;
+}
+
+.note {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.history {
+  margin-top: var(--s-7);
+}
+
+@media (min-width: 1080px) {
+  .previewGrid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}

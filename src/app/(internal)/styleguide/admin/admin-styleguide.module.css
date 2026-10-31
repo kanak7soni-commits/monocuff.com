@@ -39,3 +39,23 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.groupTitle {
+  margin: var(--s-8) 0 var(--s-4);
+  font-size: 28px;
+}
+
+.editorStack {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 40rem;
+  justify-items: start;
+}
+
+.editorStack > * {
+  justify-self: stretch;
+}
+
+.editorStack > button {
+  justify-self: start;
+}

@@ -1,0 +1,167 @@
+.picker {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--s-2);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: flex-start;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.thumbImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.none {
+  padding: var(--s-2);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+.side {
+  display: grid;
+  gap: var(--s-2);
+  flex: 1 1 14rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  align-items: center;
+}
+
+.problem {
+  display: flex;
+  gap: var(--s-1);
+  align-items: flex-start;
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+.modes {
+  display: flex;
+  gap: 0;
+  margin-bottom: var(--s-4);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.mode {
+  min-height: var(--target-min);
+  padding: 0 var(--s-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mode[aria-pressed='true'] {
+  border-bottom-color: var(--thread);
+  color: var(--ink);
+}
+
+.mode:focus-visible,
+.tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.count {
+  margin: var(--s-2) 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0 0 var(--s-1);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tileFrame {
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--surface-sunk);
+  border: 2px solid transparent;
+}
+
+.tile[aria-pressed='true'] .tileFrame {
+  border-color: var(--ink);
+}
+
+.tileImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tileName {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tileMeta {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.upload {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.file {
+  min-height: var(--target-min);
+  font: inherit;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

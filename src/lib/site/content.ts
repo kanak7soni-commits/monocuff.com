@@ -133,7 +133,8 @@ export function toContentPage(row: { href: string; section: ContentSection; slug
 
 /** A page's words without its address, as stored. */
 export function pageDocumentOf(page: ContentPage): PageDocument {
-  const { slug: _slug, href: _href, section: _section, ...document } = page
+  const document: Record<string, unknown> = { ...page }
+  for (const key of ['slug', 'href', 'section']) delete document[key]
   return document as PageDocument
 }
 
@@ -173,7 +174,8 @@ export function toJournalStory(slug: string, document: StoryDocument, readMinute
 
 /** A story's words without its address and reading time (worked out from its words when shown). */
 export function storyDocumentOf(story: JournalStory): StoryDocument {
-  const { slug: _slug, href: _href, readMinutes: _minutes, ...document } = story
+  const document: Record<string, unknown> = { ...story }
+  for (const key of ['slug', 'href', 'readMinutes']) delete document[key]
   return document as StoryDocument
 }
 

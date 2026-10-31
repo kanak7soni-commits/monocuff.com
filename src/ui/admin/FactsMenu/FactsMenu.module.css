@@ -1,0 +1,77 @@
+.search {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.searchLabel {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.note,
+.count {
+  margin-top: var(--s-2);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.group {
+  margin-top: var(--s-4);
+}
+
+.groupTitle {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.facts {
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--s-3);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--s-2) var(--s-1);
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fact:hover {
+  background: var(--surface-sunk);
+}
+
+.fact:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.factLabel {
+  font-weight: 600;
+}
+
+.factValue {
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.factDescription {
+  grid-column: 1 / -1;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}

@@ -7,6 +7,7 @@
  *   conflictMessage  "Priya Nair saved this at 3:40 pm. Open the latest version to see their changes."
  */
 
+import { formatStamp } from '@/lib/admin-format'
 import { formatDayMonth, formatFullDate, formatTime, formatWeekdayDate, istParts } from '@/lib/dates'
 
 function sameDay(a: Date, b: Date): boolean {
@@ -40,6 +41,9 @@ export function conflictMessage(by: string | null, at: Date, now: Date = new Dat
   const who = by ?? 'Someone'
   return `${who} saved this ${whenPhrase(at, now)}. Open the latest version to see their changes.`
 }
+
+/** The note on version 1 of everything loaded from the starting content (src/server/site/load.ts). */
+export const STARTING_CONTENT_NOTE = 'Starting content'
 
 /** The refusal when the thing being changed was removed by someone else. */
 export const GONE_MESSAGE = 'This was removed by someone else. Go back to the list to see what is there now.'
@@ -87,4 +91,35 @@ export function revisionLabel(revision: { state: RevisionState; note: string | n
 /** The note on a restored version: "Restored from the version of 29 October, 3:40 pm". */
 export function restoredNote(from: { createdAt: Date; version: number }): string {
   return `Restored from version ${from.version}, saved ${formatDayMonth(from.createdAt)} at ${formatTime(from.createdAt)}`
+}
+
+/** A version as the history lists it, in words worked out on the server (so the browser shows the same). */
+export interface HistoryRow {
+  /** The kept version's id (content_revisions.id), sent as `revision` to restore it. */
+  id: number
+  version: number
+  /** "Published", "Draft", "Published: Starting content". */
+  label: string
+  /** "Today, 3:40 pm" */
+  when: string
+  /** Who saved it; "Loaded with the shop" for the starting content. */
+  by: string
+  /** It is what the editor holds now: it has no Restore. */
+  current: boolean
+}
+
+/** The history's rows, newest first, from the versions kept (revisionsOf in src/server/admin/site/engine.ts). */
+export function historyRows(
+  revisions: readonly { id: number; version: number; state: RevisionState; note: string | null; createdAt: Date; staffName: string | null }[],
+  currentVersion: number,
+  now: Date = new Date(),
+): HistoryRow[] {
+  return revisions.map((r) => ({
+    id: r.id,
+    version: r.version,
+    label: revisionLabel(r),
+    when: formatStamp(r.createdAt, now),
+    by: r.staffName ?? 'Loaded with the shop',
+    current: r.version === currentVersion,
+  }))
 }
