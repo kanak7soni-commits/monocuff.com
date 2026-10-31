@@ -12,8 +12,9 @@ import {
 } from '@/lib/order-summary'
 import type { Totals } from '@/lib/pricing'
 import { encodeQr, qrSvgPath } from '@/lib/qr'
-import { store } from '@/theme/store'
+import { shopRules } from '@/lib/shop-rules'
 import { getPaymentForViewer, paymentProvider } from './orders'
+import { getSettings } from './site'
 
 /**
  * Everything the payment page shows for one payment attempt, for the shopper who placed the
@@ -69,6 +70,8 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
   if (!found) return null
   const { payment, order } = found
   const provider = paymentProvider()
+  const settings = await getSettings()
+  const payee = { upiId: settings.contact.upiPayee, name: settings.contact.legalName }
 
   const expired = payment.status === 'pending' && payment.expiresAt !== null && payment.expiresAt < now
   const orderTimeUp = order.status === 'pending_payment' && order.paymentDueBy !== null && order.paymentDueBy < now
@@ -77,7 +80,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
 
   let qr: PaymentPageView['qr'] = null
   if (flow === 'qr' && payment.providerRef && provider.upiQrPayload) {
-    const payload = provider.upiQrPayload({ amount: payment.amount, orderNumber: order.number, providerRef: payment.providerRef })
+    const payload = provider.upiQrPayload({ amount: payment.amount, orderNumber: order.number, providerRef: payment.providerRef, payee })
     const code = encodeQr(payload, 'M')
     qr = { path: qrSvgPath(code), viewBox: code.size + 8, payload }
   }
@@ -98,7 +101,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     cardLast4: payment.cardLast4,
     methodDetail: paymentMethodDetail(payment),
     hostedPageUrl: ['card', 'emi', 'netbanking'].includes(payment.method) ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
-    payee: store.legalName,
+    payee: payee.name,
     order: {
       number: order.number,
       status: order.status,
@@ -112,7 +115,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       deliveryLabel: deliveryRowLabel(order.deliveryMethod, arrives),
       giftWrap: order.giftWrap,
       lines: orderSummaryRows(order.lines, { link: false }),
-      totals: orderTotals({ ...order, lines: order.lines }),
+      totals: orderTotals({ ...order, lines: order.lines }, shopRules(settings)),
     },
   }
 }

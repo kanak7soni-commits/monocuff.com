@@ -351,6 +351,19 @@ export interface AddressSnapshot {
   stateName: string
 }
 
+/**
+ * The seller as the order's GST invoice names them, kept when the order is placed: a GSTIN or
+ * registered office changed later in the office applies to new orders only (CGST + SGST or IGST
+ * follows the seller's state at the time).
+ */
+export interface SellerSnapshot {
+  legalName: string
+  registeredOffice: string
+  gstin: string
+  /** The GST state code, the GSTIN's first two digits ("27"). */
+  stateCode: string
+}
+
 export const orders = pgTable(
   'orders',
   {
@@ -376,6 +389,13 @@ export const orders = pgTable(
     shippingAddress: jsonb('shipping_address').$type<AddressSnapshot>().notNull(),
     billingAddress: jsonb('billing_address').$type<AddressSnapshot>(),
     gstin: text('gstin'),
+    /** Who sold it (null for orders placed before the office managed the seller's details). */
+    seller: jsonb('seller').$type<SellerSnapshot>(),
+    /**
+     * The return window promised when it was placed, in days from delivery: a window changed later
+     * in the office applies to new orders (null for orders placed before: the store's window now).
+     */
+    returnDays: integer('return_days'),
     giftWrap: boolean('gift_wrap').notNull().default(false),
     giftNote: text('gift_note'),
     whatsappUpdates: boolean('whatsapp_updates').notNull().default(false),

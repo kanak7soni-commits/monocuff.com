@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
-import { contentPages, journalStories } from '@/content'
 import { absoluteUrl } from '@/lib/metadata'
 import { getCategories, getProductSlugs } from '@/server/catalog'
+import { listPages, listStories } from '@/server/site'
 import { store, type Side } from '@/theme/store'
 
 const SIDES: Side[] = ['women', 'men']
@@ -16,9 +16,12 @@ const SIDES: Side[] = ['women', 'men']
  * its categories: a sitemap with every page linked from the menu is better than none.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [categoriesBySide, productSlugs] = await Promise.all([
+  const [categoriesBySide, productSlugs, stories, pages] = await Promise.all([
     Promise.all(SIDES.map(async (side) => ({ side, categories: await categoriesOf(side) }))),
     getProductSlugs(),
+    // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
+    listStories(),
+    listPages(),
   ])
 
   const entries = new Map<string, MetadataRoute.Sitemap[number]>()
@@ -46,9 +49,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   add('/fabrics')
   add('/journal')
-  for (const story of journalStories) add(story.href, { lastModified: story.date })
+  for (const story of stories) add(story.href, { lastModified: story.date })
 
-  for (const page of contentPages) add(page.href, page.updated ? { lastModified: page.updated } : {})
+  for (const page of pages) add(page.href, page.updated ? { lastModified: page.updated } : {})
 
   return [...entries.values()]
 }

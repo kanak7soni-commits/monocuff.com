@@ -13,7 +13,7 @@ import {
   sizeCharts,
   storiesForSide,
 } from '@/content'
-import { blockStrings, linksIn, pageStrings, parseInline, plainText, readingMinutes, storyStrings, wordCount } from '@/content/text'
+import { blockStrings, linksIn, pageStrings, parseInline, plainText, readingMinutes, rowCells, storyStrings, wordCount } from '@/content/text'
 import type { Block, ContentPage, JournalStory } from '@/content/types'
 
 /* ------------------------------------------------------------------------------------------ */
@@ -138,7 +138,7 @@ describe('content pages', () => {
       if (b.type === 'h2') expect(b.id).toBeTruthy()
       if (b.type === 'table') {
         expect(b.caption.trim()).not.toBe('')
-        for (const row of b.rows) expect(row.length).toBe(b.head.length)
+        for (const row of b.rows) expect(rowCells(row).length).toBe(b.head.length)
         if (b.numeric) expect(b.numeric.length).toBe(b.head.length)
       }
       if (b.type === 'list') expect(b.items.length).toBeGreaterThan(0)

@@ -7,8 +7,38 @@
  */
 
 import { z } from 'zod'
-import type { Block, ContentPage, ContentSection, Figure, JournalStory } from '@/content/types'
+import type { Block, ContentPage, ContentSection, Figure, JournalStory, OneSideWording, ShopState } from '@/content/types'
+import { normaliseShownWhen, SHOP_STATES } from '@/lib/sides'
 import { addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose } from './fields'
+
+/* ───────────────────────── What the shop sells (spec/SIDES.md §12) ───────────────────────── */
+
+/**
+ * "Show this when the shop sells": the states an item shows in. Left out (or all three ticked) means
+ * always; none ticked is refused.
+ */
+export const shownWhenSchema = z
+  .array(z.enum(SHOP_STATES, { error: 'Choose when it shows.' }))
+  .min(1, 'Tick at least one: Women and men, Women only or Men only.')
+  .optional()
+  .transform((when): ShopState[] | undefined => normaliseShownWhen(when))
+
+/** "Wording for one side" for a field: kept only when a version is written. */
+export function oneSideSchema(what: string, max: number, { singleLine = false }: { singleLine?: boolean } = {}) {
+  const version = z
+    .string()
+    .trim()
+    .max(max, `Keep ${what} for one side to ${max.toLocaleString('en-IN')} characters.`)
+    .refine((value) => !singleLine || !/[\r\n]/.test(value), `Keep ${what} on one line.`)
+    .optional()
+  return z
+    .object({ women: version, men: version })
+    .optional()
+    .transform((wording): OneSideWording | undefined => {
+      if (!wording?.women && !wording?.men) return undefined
+      return { ...(wording.women ? { women: wording.women } : {}), ...(wording.men ? { men: wording.men } : {}) }
+    })
+}
 
 /* ───────────────────────── Photographs ───────────────────────── */
 
@@ -28,6 +58,8 @@ export const figureSchema = z.object({
   /** Set in italic before the caption. */
   title: optionalProse('the photograph’s title', 80),
   caption: optionalProse('the caption', 300),
+  titleOneSide: oneSideSchema('the photograph’s title', 80, { singleLine: true }),
+  captionOneSide: oneSideSchema('the caption', 300),
 })
 
 /** A photograph with its crop, for the home pages and bands. */
@@ -49,33 +81,57 @@ const anchor = z
 
 const items = <T extends z.ZodTypeAny>(item: T, what: string, max: number) => z.array(item).min(1, `Add at least one ${what}.`).max(max, `Keep it to ${max} ${what}s.`)
 
+/** A point of a list: a string, or `{ text, oneSide, shownWhen }` when it has a condition or one-side wording (stored as a string otherwise). */
+const listItemSchema = z
+  .preprocess(
+    (value) => (typeof value === 'string' ? { text: value } : value),
+    z.object({ text: prose('the point', 400), oneSide: oneSideSchema('the point', 400), shownWhen: shownWhenSchema }),
+  )
+  .transform((item) =>
+    item.oneSide || item.shownWhen ? { text: item.text, ...(item.oneSide ? { oneSide: item.oneSide } : {}), ...(item.shownWhen ? { shownWhen: item.shownWhen } : {}) } : item.text,
+  )
+
+/** A row of a table: its cells, or `{ cells, shownWhen }` when it has a condition (stored as the cells otherwise). */
+const tableRowSchema = z
+  .preprocess(
+    (value) => (Array.isArray(value) ? { cells: value } : value),
+    z.object({ cells: z.array(z.string().trim().max(200, 'Keep each cell to 200 characters.')), shownWhen: shownWhenSchema }),
+  )
+  .transform((row) => (row.shownWhen ? { cells: row.cells, shownWhen: row.shownWhen } : row.cells))
+
+const cellsOf = (row: string[] | { cells: string[] }) => (Array.isArray(row) ? row : row.cells)
+
+const when = { shownWhen: shownWhenSchema }
+
 export const blockSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('p'), text: prose('the paragraph', 1500) }),
-  z.object({ type: z.literal('h2'), text: line('the heading', 80), id: anchor }),
-  z.object({ type: z.literal('h3'), text: line('the heading', 80), id: anchor.optional() }),
-  z.object({ type: z.literal('list'), items: items(prose('the point', 400), 'point', 30), ordered: z.boolean().optional() }),
+  z.object({ type: z.literal('p'), text: prose('the paragraph', 1500), oneSide: oneSideSchema('the paragraph', 1500), ...when }),
+  z.object({ type: z.literal('h2'), text: line('the heading', 80), id: anchor, oneSide: oneSideSchema('the heading', 80, { singleLine: true }), ...when }),
+  z.object({ type: z.literal('h3'), text: line('the heading', 80), id: anchor.optional(), oneSide: oneSideSchema('the heading', 80, { singleLine: true }), ...when }),
+  z.object({ type: z.literal('list'), items: items(listItemSchema, 'point', 30), ordered: z.boolean().optional(), ...when }),
   z
     .object({
       type: z.literal('table'),
       caption: line('the table’s caption', 120),
       head: z.array(line('the column’s heading', 40)).min(2, 'A table needs at least two columns.').max(8, 'Keep a table to 8 columns.'),
-      rows: z.array(z.array(z.string().trim().max(200, 'Keep each cell to 200 characters.'))).min(1, 'Add at least one row.').max(80, 'Keep a table to 80 rows.'),
+      rows: z.array(tableRowSchema).min(1, 'Add at least one row.').max(80, 'Keep a table to 80 rows.'),
       numeric: z.array(z.boolean()).optional(),
+      ...when,
     })
     .superRefine((table, ctx) => {
       table.rows.forEach((row, index) => {
-        if (row.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['rows', index], message: `Row ${index + 1} has ${row.length} cells; the table has ${table.head.length} columns.` })
+        const cells = cellsOf(row)
+        if (cells.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['rows', index], message: `Row ${index + 1} has ${cells.length} cells; the table has ${table.head.length} columns.` })
       })
       if (table.numeric && table.numeric.length !== table.head.length) ctx.addIssue({ code: 'custom', path: ['numeric'], message: 'Mark each column as words or figures.' })
     }),
-  z.object({ type: z.literal('note'), text: prose('the note', 400) }),
-  z.object({ type: z.literal('dl'), items: items(z.object({ term: line('the term', 40), text: prose('the description', 300) }), 'term', 20) }),
-  z.object({ type: z.literal('faq'), items: items(z.object({ question: line('the question', 160), answer: prose('the answer', 1200) }), 'question', 20) }),
-  z.object({ type: z.literal('image'), layout: z.enum(['full', 'wide', 'aside']).optional(), ...figureSchema.shape }),
-  z.object({ type: z.literal('gallery'), images: z.array(figureSchema).min(2, 'A gallery has two or three photographs.').max(3, 'A gallery has two or three photographs.') }),
-  z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('who said it', 100) }),
-  z.object({ type: z.literal('product'), slug: productSlugSchema }),
-  z.object({ type: z.literal('sizeChart'), chart: z.enum(['women', 'menCoats', 'menKnitwear', 'gloves']), unit: z.enum(['cm', 'in']).optional() }),
+  z.object({ type: z.literal('note'), text: prose('the note', 400), oneSide: oneSideSchema('the note', 400), ...when }),
+  z.object({ type: z.literal('dl'), items: items(z.object({ term: line('the term', 40), text: prose('the description', 300) }), 'term', 20), ...when }),
+  z.object({ type: z.literal('faq'), items: items(z.object({ question: line('the question', 160), answer: prose('the answer', 1200) }), 'question', 20), ...when }),
+  z.object({ type: z.literal('image'), layout: z.enum(['full', 'wide', 'aside']).optional(), ...figureSchema.shape, ...when }),
+  z.object({ type: z.literal('gallery'), images: z.array(figureSchema.extend(when)).min(2, 'A gallery has two or three photographs.').max(3, 'A gallery has two or three photographs.'), ...when }),
+  z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('who said it', 100), oneSide: oneSideSchema('the quotation', 300), ...when }),
+  z.object({ type: z.literal('product'), slug: productSlugSchema, ...when }),
+  z.object({ type: z.literal('sizeChart'), chart: z.enum(['women', 'menCoats', 'menKnitwear', 'gloves']), unit: z.enum(['cm', 'in']).optional(), ...when }),
 ])
 
 export const blocksSchema = z.array(blockSchema).min(1, 'Add at least one section of text.').max(120, 'Keep a page to 120 sections.')
@@ -84,7 +140,7 @@ export const blocksSchema = z.array(blockSchema).min(1, 'Add at least one sectio
 export const BLOCK_LABELS: Record<Block['type'], string> = {
   p: 'Paragraph',
   h2: 'Heading',
-  h3: 'Subheading',
+  h3: 'Smaller heading',
   list: 'List',
   table: 'Table',
   note: 'Note',
@@ -92,7 +148,7 @@ export const BLOCK_LABELS: Record<Block['type'], string> = {
   faq: 'Questions and answers',
   image: 'Photograph',
   gallery: 'Photographs side by side',
-  quote: 'Quotation',
+  quote: 'Quote',
   product: 'Product',
   sizeChart: 'Size chart',
 }
@@ -117,7 +173,9 @@ export const pageDocumentSchema = z.object({
   title: line('the title', 80),
   /** For search engines and link previews (checked at 160 characters with its facts filled in). */
   description: line('the description for search engines', 300, { min: 50 }),
+  descriptionOneSide: oneSideSchema('the description for search engines', 300, { singleLine: true }),
   intro: optionalProse('the introduction', 400),
+  introOneSide: oneSideSchema('the introduction', 400),
   /** Legal pages: "Last updated 26 October 2026". */
   updated: isoDateSchema.optional(),
   /** Buttons after the introduction; the first is the page's one filled button. */

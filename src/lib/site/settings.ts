@@ -9,10 +9,27 @@
 
 import { z } from 'zod'
 import { STATES } from '@/lib/states'
+import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
+import { store } from '@/theme/store'
 import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './fields'
 
 /* ───────────────────────── Store details ───────────────────────── */
+
+/**
+ * "Wording for one side" (spec SIDES.md §12.2): the words shown instead while the shop sells only
+ * women's or only men's clothing. A version left empty keeps the main words.
+ */
+function oneSideWording(what: string, max: number) {
+  const version = (side: string) =>
+    z
+      .string()
+      .trim()
+      .max(max, `Keep ${what} for ${side} to ${max} characters.`)
+      .refine((value) => !/[\r\n]/.test(value), `Keep ${what} for ${side} on one line.`)
+      .optional()
+  return z.object({ women: version('women only'), men: version('men only') }).optional()
+}
 
 export const storeSettingsSchema = z.object({
   /** As customers read it ("About …", the browser tab, messages). */
@@ -21,12 +38,34 @@ export const storeSettingsSchema = z.object({
   wordmark: line('the wordmark', 24),
   /** For search engines and link previews when a page has none of its own. */
   description: line('the description for search engines', 160, { min: 50 }),
+  /** The browser tab on a page without a title of its own reads the name, a colon and these words. */
+  titleLine: line('the words after the name', 80).default(store.titleLine),
+  /** The description and the title's words while one side of the shop is closed (SIDES.md §12.4). */
+  oneSide: z
+    .object({
+      description: oneSideWording('the description', 160),
+      titleLine: oneSideWording('the words after the name', 80),
+    })
+    .default({}),
   /** The season named on the home pages, New in and the collections ("Winter 2026"). */
   season: line('the season', 30),
   /** The office's name, in its header and the browser tab. */
   officeName: line('the office’s name', 40),
 })
 export type StoreSettings = z.output<typeof storeSettingsSchema>
+
+/**
+ * The store's description (search engines, link previews, structured data) and the browser tab's
+ * title on pages without one of their own, in the wording for the sides open now.
+ */
+export function storeWording(settings: Pick<SiteSettings, 'store' | 'sides'>): { description: string; title: string } {
+  const { state } = scopeOf(settings.sides)
+  const s = settings.store
+  return {
+    description: oneSide(s.description, s.oneSide.description, state),
+    title: `${s.name}: ${oneSide(s.titleLine, s.oneSide.titleLine, state)}`,
+  }
+}
 
 /* ───────────────────────── Contact and legal ───────────────────────── */
 
@@ -108,14 +147,18 @@ const months = (what: string) =>
     .max(6, `Offer 6 lengths at most for ${what}.`)
     .refine((values) => values.every((v, i) => i === 0 || v > values[i - 1]!), 'List the months from shortest to longest, each once.')
 
+/** A time in working days, ending with its longest number: "5 to 7 working days", "3 working days". */
+const workingDays = (what: string, example: string) =>
+  line(what, 40).refine((value) => /(\d+) working days?$/.test(value), `End ${what} with a number of working days, for example ${example}.`)
+
 export const promisesSchema = z.object({
   /** "HDFC Bank, ICICI Bank, Axis Bank and SBI" */
   noCostEmiBanks: line('the banks offering no-cost EMI', 160),
   returnCheckDays: count('the days to check a return', 1, 30),
-  /** "5 to 7 working days" */
-  refundWindow: line('the refund time', 40),
+  /** "5 to 7 working days": refunds are dated by its last number (src/lib/refunds.ts windowDays). */
+  refundWindow: workingDays('the refund time', '5 to 7 working days'),
   /** "3 working days" */
-  fastRefundWindow: line('the refund time for UPI and gift cards', 40),
+  fastRefundWindow: workingDays('the refund time for UPI and gift cards', '3 working days'),
   /** "within the hour during opening times" */
   whatsappReply: line('the WhatsApp reply time', 80),
   giftNoteCharacters: count('the length of a gift note', 20, 1000),

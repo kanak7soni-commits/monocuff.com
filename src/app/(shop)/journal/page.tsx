@@ -1,22 +1,26 @@
-import { journalIndex, journalStories } from '@/content'
+import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
+import { getDocument, getSettings, listStories } from '@/server/site'
 import { journalLabel, StoryCard } from '@/ui/StoryCard'
 import styles from './journal.module.css'
 
-export const metadata = pageMetadata({
-  title: journalIndex.title,
-  description: journalIndex.description,
-  path: '/journal',
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const [index, settings] = await Promise.all([getDocument('journal.index'), getSettings()])
+  return pageMetadata({ title: index.title, description: index.description, path: '/journal', siteName: settings.store.name })
+}
 
-/** The journal: the newest story at length, then the others, newest first. */
-export default function JournalIndexPage() {
-  const [lead, ...rest] = journalStories
+/**
+ * The journal (Site, Journal in the office): its title and introduction, the newest story at
+ * length, then the others, newest first. Every story published is here at once.
+ */
+export default async function JournalIndexPage() {
+  const [index, stories] = await Promise.all([getDocument('journal.index'), listStories()])
+  const [lead, ...rest] = stories
   return (
     <div className={`page-width ${styles.index}`}>
       <header className={styles.indexHeader}>
-        <h1 className={styles.indexTitle}>{journalIndex.title}</h1>
-        <p className={styles.indexIntro}>{journalIndex.intro}</p>
+        <h1 className={styles.indexTitle}>{index.title}</h1>
+        <p className={styles.indexIntro}>{index.intro}</p>
       </header>
       {lead ? (
         <StoryCard story={lead} variant="lead" kicker={journalLabel(lead)} headingLevel={2} standfirst preload className={styles.indexLead} />

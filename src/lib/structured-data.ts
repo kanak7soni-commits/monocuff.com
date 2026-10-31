@@ -2,20 +2,30 @@
  * Structured data (schema.org JSON-LD) for search engines. Pure builders: give them catalogue or
  * content data and render the result with `<JsonLd data={…} />` from '@/ui/JsonLd'.
  *
- *   Root layout or home      siteJsonLd()                          Organization + WebSite (with search)
- *   Product page             productJsonLd(product, { stock })     Product, Offer, AggregateRating
+ *   Root layout or home      siteJsonLd(settings)                  Organization + WebSite (with search)
+ *   Product page             productJsonLd(product, settings, { stock })  Product, Offer, AggregateRating
  *   Any page with a trail    breadcrumbJsonLd(items)               BreadcrumbList (same items as <Breadcrumbs>)
  *   Journal story            articleJsonLd(story)                  Article
  *   FAQs                     faqJsonLd(items)                      FAQPage
  *
  * Every address is absolute, built from SITE_URL. Amounts go out as decimal strings in rupees
- * ("68500.00"), never formatted. Company details, policies and delivery times come from
- * src/theme/store.ts, so reskinning the store updates the structured data too.
+ * ("68500.00"), never formatted. Company details, policies and delivery times are the store's live
+ * settings (src/server/site getSettings()), passed in, so a change made in the office reaches the
+ * structured data too.
  */
 
 import { store } from '@/theme/store'
 import { absoluteUrl, canonicalUrl } from './metadata'
 import { assertPaise, type Paise } from './money'
+import type { SiteSettings } from './site/settings'
+
+/** The settings the organisation and website nodes describe. */
+export type OrganizationSettings = Pick<SiteSettings, 'store' | 'contact'>
+/** The settings a product's offer follows: the name, the return window and the delivery days. */
+export type OfferSettings = Pick<SiteSettings, 'store' | 'policies' | 'delivery'>
+
+/** Prices are in rupees throughout (fixed in code: src/server/site/README.md). */
+const CURRENCY = store.currency
 
 const SCHEMA = 'https://schema.org'
 
@@ -82,7 +92,7 @@ function to24h(hour: string, minutes: string | undefined, meridiem: string): str
 }
 
 /**
- * Opening hours from the house-style sentence in store.clientServices.hours:
+ * Opening hours from the house-style sentence in the settings' client services hours:
  * "Monday to Saturday, 10 am to 7 pm IST" → Monday…Saturday, 10:00 to 19:00.
  * Returns null when the sentence is in another form, so the hours are simply left out.
  */
@@ -127,24 +137,26 @@ export const organizationId = () => `${absoluteUrl('/')}#organization`
 export const websiteId = () => `${absoluteUrl('/')}#website`
 
 /** A short reference to the organisation, for `seller`, `publisher` and `brand`. */
-function organizationRef(): JsonLdNode {
-  return { '@type': 'Organization', '@id': organizationId(), name: store.name }
+function organizationRef(name: string): JsonLdNode {
+  return { '@type': 'Organization', '@id': organizationId(), name }
 }
 
 /** The business: names, address, GSTIN, client services and the Grievance Officer. */
-export function organizationNode(): JsonLdNode {
-  const cs = store.clientServices
+export function organizationNode(settings: OrganizationSettings): JsonLdNode {
+  const { contact } = settings
+  const cs = contact.clientServices
+  const go = contact.grievanceOfficer
   const hours = parseOpeningHours(cs.hours)
   return {
     '@type': 'Organization',
     '@id': organizationId(),
-    name: store.name,
-    legalName: store.legalName,
+    name: settings.store.name,
+    legalName: contact.legalName,
     url: absoluteUrl('/'),
     email: cs.email,
     telephone: cs.phone,
-    taxID: store.gstin,
-    address: postalAddress(store.registeredOffice),
+    taxID: contact.gstin,
+    address: postalAddress(contact.registeredOffice),
     areaServed: { '@type': 'Country', name: 'India' },
     contactPoint: [
       {
@@ -159,9 +171,9 @@ export function organizationNode(): JsonLdNode {
       {
         '@type': 'ContactPoint',
         contactType: 'grievance officer',
-        name: store.grievanceOfficer.name,
-        telephone: store.grievanceOfficer.phone,
-        email: store.grievanceOfficer.email,
+        name: go.name,
+        telephone: go.phone,
+        email: go.email,
         areaServed: 'IN',
       },
     ],
@@ -169,12 +181,12 @@ export function organizationNode(): JsonLdNode {
 }
 
 /** The website, with the site search (/search?q=…) as a SearchAction. */
-export function websiteNode(): JsonLdNode {
+export function websiteNode(settings: Pick<SiteSettings, 'store'>): JsonLdNode {
   return {
     '@type': 'WebSite',
     '@id': websiteId(),
     url: absoluteUrl('/'),
-    name: store.name,
+    name: settings.store.name,
     inLanguage: 'en-IN',
     publisher: { '@id': organizationId() },
     potentialAction: {
@@ -185,17 +197,17 @@ export function websiteNode(): JsonLdNode {
   }
 }
 
-export function organizationJsonLd(): JsonLdDocument {
-  return { '@context': SCHEMA, ...organizationNode() }
+export function organizationJsonLd(settings: OrganizationSettings): JsonLdDocument {
+  return { '@context': SCHEMA, ...organizationNode(settings) }
 }
 
-export function websiteJsonLd(): JsonLdDocument {
-  return { '@context': SCHEMA, ...websiteNode() }
+export function websiteJsonLd(settings: Pick<SiteSettings, 'store'>): JsonLdDocument {
+  return { '@context': SCHEMA, ...websiteNode(settings) }
 }
 
 /** Organization and WebSite together, once per page (the root layout or the home pages). */
-export function siteJsonLd(): JsonLdDocument {
-  return { '@context': SCHEMA, '@graph': [organizationNode(), websiteNode()] }
+export function siteJsonLd(settings: OrganizationSettings): JsonLdDocument {
+  return { '@context': SCHEMA, '@graph': [organizationNode(settings), websiteNode(settings)] }
 }
 
 /* ───────────────────────── Product ───────────────────────── */
@@ -240,23 +252,23 @@ function productImageUrls(images: ProductLdInput['images']): string[] {
 }
 
 /** Free returns within the return window, collected from the door. */
-export function returnPolicyNode(): JsonLdNode {
+export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>): JsonLdNode {
   return {
     '@type': 'MerchantReturnPolicy',
     applicableCountry: 'IN',
     returnPolicyCategory: `${SCHEMA}/MerchantReturnFiniteReturnWindow`,
-    merchantReturnDays: store.policies.returnDays,
+    merchantReturnDays: settings.policies.returnDays,
     returnMethod: `${SCHEMA}/ReturnByMail`,
     returnFees: `${SCHEMA}/FreeReturn`,
   }
 }
 
 /** Free standard delivery across India: dispatched within a day, then the standard transit times. */
-export function shippingDetailsNode(): JsonLdNode {
-  const days = Object.values(store.delivery.standardDays)
+export function shippingDetailsNode(settings: Pick<SiteSettings, 'delivery'>): JsonLdNode {
+  const days = Object.values(settings.delivery.standardDays)
   return {
     '@type': 'OfferShippingDetails',
-    shippingRate: { '@type': 'MonetaryAmount', value: '0.00', currency: store.currency },
+    shippingRate: { '@type': 'MonetaryAmount', value: '0.00', currency: CURRENCY },
     shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
     deliveryTime: {
       '@type': 'ShippingDeliveryTime',
@@ -266,14 +278,14 @@ export function shippingDetailsNode(): JsonLdNode {
   }
 }
 
-export function productJsonLd(product: ProductLdInput, options: ProductLdOptions = {}): JsonLdDocument {
+export function productJsonLd(product: ProductLdInput, settings: OfferSettings, options: ProductLdOptions = {}): JsonLdDocument {
   const url = canonicalUrl(options.path ?? `/products/${product.slug}`)
   const onSale = product.compareAtPrice != null && product.compareAtPrice > product.price
   const priceSpecification: JsonLdNode[] = [
     {
       '@type': 'UnitPriceSpecification',
       price: paiseToDecimal(product.price),
-      priceCurrency: store.currency,
+      priceCurrency: CURRENCY,
       valueAddedTaxIncluded: true,
     },
   ]
@@ -282,7 +294,7 @@ export function productJsonLd(product: ProductLdInput, options: ProductLdOptions
       '@type': 'UnitPriceSpecification',
       priceType: `${SCHEMA}/StrikethroughPrice`,
       price: paiseToDecimal(product.compareAtPrice!),
-      priceCurrency: store.currency,
+      priceCurrency: CURRENCY,
       valueAddedTaxIncluded: true,
     })
   }
@@ -290,14 +302,14 @@ export function productJsonLd(product: ProductLdInput, options: ProductLdOptions
   const offer: JsonLdNode = {
     '@type': 'Offer',
     url,
-    priceCurrency: store.currency,
+    priceCurrency: CURRENCY,
     price: paiseToDecimal(product.price),
     priceSpecification,
     availability: options.stock === undefined ? undefined : `${SCHEMA}/${availabilityFor(stockUnits(options.stock))}`,
     itemCondition: `${SCHEMA}/NewCondition`,
-    seller: organizationRef(),
-    hasMerchantReturnPolicy: returnPolicyNode(),
-    shippingDetails: shippingDetailsNode(),
+    seller: organizationRef(settings.store.name),
+    hasMerchantReturnPolicy: returnPolicyNode(settings),
+    shippingDetails: shippingDetailsNode(settings),
   }
 
   const rated = product.rating != null && product.rating > 0 && product.reviewCount > 0
@@ -310,7 +322,7 @@ export function productJsonLd(product: ProductLdInput, options: ProductLdOptions
     url,
     sku: product.details.styleCode,
     image: productImageUrls(product.images),
-    brand: { '@type': 'Brand', name: store.name },
+    brand: { '@type': 'Brand', name: settings.store.name },
     category: product.category.name,
     material: product.fabric?.name,
     color: product.colours.length ? product.colours.map((c) => c.name).join(', ') : undefined,
@@ -361,7 +373,8 @@ export interface ArticleLdInput {
   hero: { src: string; alt?: string }
 }
 
-export function articleJsonLd(story: ArticleLdInput): JsonLdDocument {
+/** `publisher` is the store's name now (`getSettings().store.name`); left out, the starting content's. */
+export function articleJsonLd(story: ArticleLdInput, publisher: string = store.name): JsonLdDocument {
   const url = canonicalUrl(story.href)
   return {
     '@context': SCHEMA,
@@ -375,7 +388,7 @@ export function articleJsonLd(story: ArticleLdInput): JsonLdDocument {
     datePublished: story.date,
     dateModified: story.updated ?? story.date,
     author: [{ '@type': 'Person', name: story.author }],
-    publisher: organizationRef(),
+    publisher: organizationRef(publisher),
     articleSection: story.category,
     inLanguage: 'en-IN',
   }

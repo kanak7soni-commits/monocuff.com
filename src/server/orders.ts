@@ -3,16 +3,17 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
-import { facts } from '@/content/facts'
 import { deliveryOptions, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { inclusiveBreakdown } from '@/lib/gst'
 import { orderNumberFor } from '@/lib/ids'
+import { sellerSnapshot } from '@/lib/invoice'
+import { formatINR } from '@/lib/money'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
+import { emiMonthsOffered, shopRules, type ShopRules } from '@/lib/shop-rules'
 import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
-import { store } from '@/theme/store'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
 import { emptyCart, getCart, type CartView } from './cart'
@@ -37,13 +38,15 @@ import { isTestPayments } from './env'
 import { sendOrderConfirmation } from './messages'
 import { lookupPinCode } from './pincode'
 import { getViewer, requireViewer } from './session'
+import { getSettings } from './site'
 import { notifyBackInStock } from './back-in-stock'
 import { recordStockMovements, type StockMovement } from './stock-movements'
 import { testGateway } from './payments/test-gateway'
 import { EMI_BANKS, NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
 
 const PAYMENT_WINDOW_MINUTES = 15
-const UPI_LIMIT = `UPI is available on orders up to ${facts.upiMax}.`
+/** "UPI is available on orders up to ₹1,00,000.", with the store's limit now. */
+const upiLimit = (rules: Pick<ShopRules, 'upiMaxPerTransaction'>) => `UPI is available on orders up to ${formatINR(rules.upiMaxPerTransaction)}.`
 
 /** Raised inside the order transaction when stock ran out or the bag changed; rolls the transaction back. */
 class StockShortage extends Error {}
@@ -117,7 +120,8 @@ export const checkoutSchema = z.object({
     .nullable()
     .or(z.literal('')),
   deliveryMethod: z.enum(['standard', 'express']),
-  giftNote: z.string().trim().max(200).optional().nullable(),
+  // The store's own limit (Settings, Policies: the gift note's length) is checked once the order is read.
+  giftNote: z.string().trim().max(1000, 'Keep the gift note shorter.').optional().nullable(),
   payment: paymentSchema,
 })
 
@@ -157,6 +161,14 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }
   const input = parsed.data
   const mobile = normaliseMobile(input.mobile)!
+  // The limits and promises the customer was shown at checkout are the store's live settings: the
+  // order is checked against the same ones (src/server/site getSettings()).
+  const settings = await getSettings()
+  const rules = shopRules(settings)
+  const noteMax = settings.policies.promises.giftNoteCharacters
+  if (input.giftNote && input.giftNote.length > noteMax) {
+    return { ok: false, message: 'The gift note is too long.', fieldErrors: { giftNote: `Keep the gift note to ${noteMax} characters.` } }
+  }
 
   const pinInfo = lookupPinCode(input.address.pin)
   if (!pinInfo) {
@@ -169,8 +181,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       fieldErrors: { 'address.stateCode': `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` },
     }
   }
-  if (input.deliveryMethod === 'express' && !isExpressEligible(pinInfo.pin)) {
-    return { ok: false, message: 'Express delivery is not available at this PIN code.', fieldErrors: { deliveryMethod: `Express delivery is available in ${facts.expressCities}.` } }
+  if (input.deliveryMethod === 'express' && !isExpressEligible(pinInfo.pin, rules)) {
+    return { ok: false, message: 'Express delivery is not available at this PIN code.', fieldErrors: { deliveryMethod: `Express delivery is available in ${settings.delivery.expressCities}.` } }
   }
 
   const viewer = await requireViewer()
@@ -181,7 +193,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   // not lost (and the shopper not told it sold out) while the job is late or not yet set up.
   if (cart.lines.some((l) => l.quantity > l.stock) && (await expireStaleOrders()) > 0) cart = await getCart()
 
-  const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now)
+  const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now, rules)
   const chosen = options.find((o) => o.method === input.deliveryMethod) ?? options[0]!
   const productRows = await db
     .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn, sizeSystem: products.sizeSystem })
@@ -189,24 +201,25 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     .where(inArray(products.id, cart.lines.map((l) => l.productId)))
   const productById = new Map(productRows.map((p) => [p.id, p]))
   const pricedInput = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: productById.get(l.productId)!.gstRule }))
-  const t = totals(pricedInput, { deliveryFee: chosen.fee, placeOfSupplyStateCode: pinInfo.state.code })
+  const t = totals(pricedInput, rules, { deliveryFee: chosen.fee, placeOfSupplyStateCode: pinInfo.state.code })
 
   const choice = input.payment
   if (choice.method === 'upi' && !t.upiAvailable) {
-    return { ok: false, message: `${UPI_LIMIT} Please choose another way to pay.`, fieldErrors: { payment: UPI_LIMIT } }
+    return { ok: false, message: `${upiLimit(rules)} Please choose another way to pay.`, fieldErrors: { payment: upiLimit(rules) } }
   }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) {
     return { ok: false, message: 'Enter your UPI ID.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   }
   if (choice.method === 'cod' && !t.codAvailable) {
-    return { ok: false, message: `Cash on delivery is not available on orders above ${facts.codMax}.`, fieldErrors: { payment: `Not available on orders above ${facts.codMax}.` } }
+    const codMax = formatINR(rules.codMaxOrder)
+    return { ok: false, message: `Cash on delivery is not available on orders above ${codMax}.`, fieldErrors: { payment: `Not available on orders above ${codMax}.` } }
   }
-  const emiMonths: number[] = [...store.policies.emiNoCostMonths, ...store.policies.emiInterestMonths]
-  if (choice.method === 'emi' && (t.emiFrom === null || !emiMonths.includes(choice.months))) {
+  if (choice.method === 'emi' && (t.emiFrom === null || !emiMonthsOffered(rules).includes(choice.months))) {
+    const emiMin = formatINR(rules.emiMinOrder)
     return {
       ok: false,
-      message: t.emiFrom === null ? `EMI is available on orders from ${facts.emiMin}.` : 'Choose an EMI plan.',
-      fieldErrors: { payment: t.emiFrom === null ? `Available on orders from ${facts.emiMin}.` : 'Choose an EMI plan.' },
+      message: t.emiFrom === null ? `EMI is available on orders from ${emiMin}.` : 'Choose an EMI plan.',
+      fieldErrors: { payment: t.emiFrom === null ? `Available on orders from ${emiMin}.` : 'Choose an EMI plan.' },
     }
   }
 
@@ -290,6 +303,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         igst: t.split!.igst,
         total: t.total,
         placeOfSupply: pinInfo.state.code,
+        seller: sellerSnapshot(settings.contact),
+        returnDays: settings.policies.returnDays,
         shippingAddress: shipping,
         billingAddress: billing,
         gstin: input.gstin || null,
@@ -407,6 +422,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     amount: t.total,
     choice: paymentChoice,
     customer: { name: input.address.fullName, email: input.email, mobile },
+    payee: { upiId: settings.contact.upiPayee, name: settings.contact.legalName },
   })
   await db
     .update(payments)
@@ -517,7 +533,12 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
   }
   const choice = parsed.data
   if (choice.method === 'cod') return { ok: false, message: 'Cash on delivery cannot be chosen after the order is placed.' }
-  if (choice.method === 'upi' && order.total > store.policies.upiMaxPerTransaction) return { ok: false, message: UPI_LIMIT }
+  const settings = await getSettings()
+  const rules = shopRules(settings)
+  if (choice.method === 'upi' && order.total > rules.upiMaxPerTransaction) return { ok: false, message: upiLimit(rules) }
+  if (choice.method === 'emi' && (order.total < rules.emiMinOrder || !emiMonthsOffered(rules).includes(choice.months))) {
+    return { ok: false, message: order.total < rules.emiMinOrder ? `EMI is available on orders from ${formatINR(rules.emiMinOrder)}.` : 'Choose an EMI plan.' }
+  }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
@@ -553,6 +574,7 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
     amount: order.total,
     choice: paymentChoice,
     customer: { name: order.shippingAddress.fullName, email: order.email, mobile: order.mobile },
+    payee: { upiId: settings.contact.upiPayee, name: settings.contact.legalName },
   })
   // Still 'created' unless something closed it meanwhile (the order expired, or yet another attempt).
   await db

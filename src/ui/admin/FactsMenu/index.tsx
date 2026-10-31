@@ -24,7 +24,7 @@ export interface FactsMenuProps {
   label?: string
 }
 
-const GROUP_ORDER: FactGroup[] = ['Policies', 'Service promises', 'Delivery', 'Contact', 'Store']
+const GROUP_ORDER: FactGroup[] = ['Policies', 'Service promises', 'Delivery', 'Contact', 'Store', 'Shop']
 
 /** Puts text into an input or textarea at its cursor, the way typing would (React's onChange runs). */
 export function insertAtCursor(element: HTMLInputElement | HTMLTextAreaElement, text: string, range?: { start: number; end: number }): void {

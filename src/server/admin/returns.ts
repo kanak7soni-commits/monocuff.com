@@ -20,13 +20,13 @@ import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
 import { refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
-import { store } from '@/theme/store'
 import { statusChip } from '@/ui/admin/StatusChip'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
 import { orderLines, orders, payments, refunds, returnLines, returns, shipments, variants } from '../db/schema'
 import { sendReturnCancelled, sendReturnPickedUp, sendReturnReceived } from '../messages'
-import { deliveredOn } from '../returns'
+import { deliveredOn, returnWindowOf } from '../returns'
+import { getSettings } from '../site'
 import { moveStock, restockReturned } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
@@ -259,7 +259,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       customer: order.shippingAddress.fullName,
       paymentMethod: order.paymentMethod,
       refundsTo: refundBackTo(captured ?? (order.paymentMethod ? { method: order.paymentMethod } : null)),
-      returnUntil: delivered ? addDays(delivered, store.policies.returnDays) : null,
+      returnUntil: delivered ? addDays(delivered, returnWindowOf(order, (await getSettings()).policies.returnDays)) : null,
     },
     lines: lineRows.map(({ line, ordered }) => {
       const got = received.find((r) => r.id === line.id)
@@ -644,7 +644,7 @@ export async function cancelReturn(actor: Actor, raw: unknown, now = new Date())
     const lines = await linesOf(tx, ret.id)
     const [shipment] = await tx.select({ events: shipments.events }).from(shipments).where(eq(shipments.orderId, order.id)).limit(1)
     const delivered = deliveredOn({ status: order.status, estimatedDelivery: order.estimatedDelivery, shipment: shipment ?? null })
-    const until = delivered ? addDays(delivered, store.policies.returnDays) : null
+    const until = delivered ? addDays(delivered, returnWindowOf(order, (await getSettings()).policies.returnDays)) : null
     await sendReturnCancelled(
       {
         email: order.email,

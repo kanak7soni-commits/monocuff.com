@@ -7,7 +7,7 @@
 import { formatWeekdayDate } from './dates'
 import type { Paise } from './money'
 import type { Totals } from './pricing'
-import { store } from '@/theme/store'
+import type { ShopRules } from './shop-rules'
 
 export interface StoredOrderLine {
   id: number
@@ -51,14 +51,20 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
   }))
 }
 
-/** The order's stored totals in the shape OrderSummary reads; no EMI line once the order is placed. */
-export function orderTotals(order: {
-  subtotal: Paise
-  deliveryFee: Paise
-  taxTotal: Paise
-  total: Paise
-  lines: readonly { quantity: number }[]
-}): Totals {
+/**
+ * The order's stored totals in the shape OrderSummary reads; no EMI line once the order is placed.
+ * Which ways to pay its total still allows (a payment tried again) follow the store's limits now.
+ */
+export function orderTotals(
+  order: {
+    subtotal: Paise
+    deliveryFee: Paise
+    taxTotal: Paise
+    total: Paise
+    lines: readonly { quantity: number }[]
+  },
+  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>,
+): Totals {
   return {
     itemCount: order.lines.reduce((n, l) => n + l.quantity, 0),
     subtotal: order.subtotal,
@@ -67,8 +73,8 @@ export function orderTotals(order: {
     total: order.total,
     split: null,
     emiFrom: null,
-    upiAvailable: order.total <= store.policies.upiMaxPerTransaction,
-    codAvailable: order.total <= store.policies.codMaxOrder,
+    upiAvailable: order.total <= rules.upiMaxPerTransaction,
+    codAvailable: order.total <= rules.codMaxOrder,
   }
 }
 

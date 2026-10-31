@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { journalStories, storiesForSide } from '@/content'
 import { atelier, campaigns, gifting, photoCredit, type Campaign } from '@/content/campaign'
 import { coverSizes, staticImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
@@ -13,6 +12,7 @@ import { heightLabel } from '@/lib/sizes'
 import { siteJsonLd } from '@/lib/structured-data'
 import { getCategories, getFabrics, getProduct, listProducts, type ProductCardData } from '@/server/catalog'
 import { countNewArrivals, getCardStock, getLookPieces } from '@/server/editorial'
+import { listStories } from '@/server/site'
 import { store, type Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
@@ -115,8 +115,10 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
     .filter(Boolean)
     .join(' ')
 
-  const leadStory = storiesForSide(side)[0] ?? journalStories[0]!
-  const moreStories = journalStories.filter((s) => s.slug !== leadStory.slug).slice(0, 3)
+  // The journal's stories as published in the office (Site, Journal): this side's newest leads.
+  const stories = await listStories()
+  const leadStory = stories.find((s) => s.side === side || s.side === 'both') ?? stories[0]
+  const moreStories = stories.filter((s) => s.slug !== leadStory?.slug).slice(0, 3)
   const giftLine = `${store.announcement.text.split('. ')[0]?.replace(/\.$/, '')}.`
 
   // The category index, shown once: after "New in" on phones (MHome) and before it from 768 px (Home).
@@ -366,33 +368,35 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
       ) : null}
 
       {/* ───────── From the journal ───────── */}
-      <section aria-labelledby="home-journal" className={`page-width ${styles.section}`}>
-        <div className={styles.sectionHead}>
-          <h2 id="home-journal" className={styles.h2}>
-            From the journal
-          </h2>
-          <Link href="/journal" className={styles.textLink}>
-            All stories
-          </Link>
-        </div>
-        <div className={styles.journal}>
-          <StoryCard
-            story={leadStory}
-            variant="lead"
-            side={side}
-            // Beside the list of stories once the band is wide enough for both, full width before.
-            sizes="(min-width: 1440px) 790px, (min-width: 976px) 56vw, 92vw"
-            className={styles.leadStory}
-          />
-          <ul role="list" className={styles.storyList}>
-            {moreStories.map((story) => (
-              <li key={story.slug}>
-                <StoryCard story={story} variant="row" side={side} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      {leadStory ? (
+        <section aria-labelledby="home-journal" className={`page-width ${styles.section}`}>
+          <div className={styles.sectionHead}>
+            <h2 id="home-journal" className={styles.h2}>
+              From the journal
+            </h2>
+            <Link href="/journal" className={styles.textLink}>
+              All stories
+            </Link>
+          </div>
+          <div className={styles.journal}>
+            <StoryCard
+              story={leadStory}
+              variant="lead"
+              side={side}
+              // Beside the list of stories once the band is wide enough for both, full width before.
+              sizes="(min-width: 1440px) 790px, (min-width: 976px) 56vw, 92vw"
+              className={styles.leadStory}
+            />
+            <ul role="list" className={styles.storyList}>
+              {moreStories.map((story) => (
+                <li key={story.slug}>
+                  <StoryCard story={story} variant="row" side={side} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* ───────── Services ───────── */}
       <section aria-labelledby="home-services" className={`page-width ${styles.services}`}>

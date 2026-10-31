@@ -16,7 +16,7 @@ import { store } from '@/theme/store'
 import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
 
-export type FactGroup = 'Store' | 'Contact' | 'Policies' | 'Service promises' | 'Delivery'
+export type FactGroup = 'Store' | 'Shop' | 'Contact' | 'Policies' | 'Service promises' | 'Delivery'
 
 export interface FactDefinition {
   name: string
@@ -54,10 +54,26 @@ function standardTimes(s: SiteSettings): string {
 
 const mailLink = (email: string) => `[${email}](mailto:${email})`
 
+/** Who the shop sells to, as the sides open now say it (SIDES.md §12.3): "women and men", "women" or "men". */
+function sidesPhrase(s: SiteSettings): string {
+  const { women, men } = s.sides
+  return women && men ? 'women and men' : men ? 'men' : 'women'
+}
+
+/** "women’s and men’s clothing", "women’s clothing" or "men’s clothing" (SIDES.md §12.3). */
+function clothingPhrase(s: SiteSettings): string {
+  const { women, men } = s.sides
+  return women && men ? 'women’s and men’s clothing' : men ? 'men’s clothing' : 'women’s clothing'
+}
+
 export const FACTS = [
   // Store
   { name: 'name', label: 'Store name', description: 'The store’s name as customers read it.', group: 'Store', compute: (s) => s.store.name },
   { name: 'season', label: 'Season', description: 'The season on sale now, for example Winter 2026.', group: 'Store', compute: (s) => s.store.season },
+
+  // The shop: follows Women and Men being open (SIDES.md §12.3)
+  { name: 'sidesPhrase', label: 'Who we dress', description: 'Who the shop sells to now: women and men, or only women or only men while one side is closed. For example: Clothes for women and men, made in Portugal.', group: 'Shop', compute: sidesPhrase },
+  { name: 'clothingPhrase', label: 'What we sell', description: 'Women’s and men’s clothing, or only one of them while one side is closed. For example: We make women’s and men’s clothing for winter and travel.', group: 'Shop', compute: clothingPhrase },
 
   // Contact and legal
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },

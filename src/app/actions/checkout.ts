@@ -6,6 +6,7 @@ import { deliveryOptions } from '@/lib/delivery'
 import { isOrderNumber } from '@/lib/ids'
 import { placeOrder, retryPayment, type PlaceOrderResult } from '@/server/orders'
 import { lookupPinCode } from '@/server/pincode'
+import { getShopRules } from '@/server/site'
 
 export interface PinCheckResult {
   ok: boolean
@@ -25,7 +26,7 @@ export async function checkPinAction(pin: string): Promise<PinCheckResult> {
   if (typeof pin !== 'string' || pin.length > 12) return { ok: false, pin: '', message: 'We could not find that PIN code. Please check it.' }
   const info = lookupPinCode(pin)
   if (!info) return { ok: false, pin, message: 'We could not find that PIN code. Please check it.' }
-  const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date())
+  const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date(), await getShopRules())
   return {
     ok: true,
     pin: info.pin,

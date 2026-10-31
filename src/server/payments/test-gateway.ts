@@ -1,8 +1,7 @@
 import 'server-only'
 
 import { randomBytes } from 'node:crypto'
-import { store } from '@/theme/store'
-import type { PaymentProvider, StartPaymentInput } from './types'
+import type { PaymentProvider, StartPaymentInput, UpiPayee } from './types'
 
 /**
  * The built-in test gateway. It behaves like an Indian payment provider (UPI collect and QR,
@@ -13,10 +12,10 @@ import type { PaymentProvider, StartPaymentInput } from './types'
 
 const UPI_MINUTES = 5
 
-function upiQrPayload(input: { amount: number; orderNumber: string; providerRef: string }): string {
+function upiQrPayload(input: { amount: number; orderNumber: string; providerRef: string; payee: UpiPayee }): string {
   const params = new URLSearchParams({
-    pa: store.upiPayee,
-    pn: store.legalName,
+    pa: input.payee.upiId,
+    pn: input.payee.name,
     am: (input.amount / 100).toFixed(2),
     cu: 'INR',
     tn: `Order ${input.orderNumber}`,
@@ -41,7 +40,7 @@ export const testGateway: PaymentProvider = {
       return { providerRef, next: { kind: 'approve_in_upi_app', upiId: choice.upiId, expiresAt } }
     }
     if (choice.method === 'upi' && choice.flow === 'qr') {
-      const qrPayload = upiQrPayload({ amount: input.amount, orderNumber: input.orderNumber, providerRef })
+      const qrPayload = upiQrPayload({ amount: input.amount, orderNumber: input.orderNumber, providerRef, payee: input.payee })
       return { providerRef, next: { kind: 'scan_qr', qrPayload, expiresAt } }
     }
     if (choice.method === 'cod') return { providerRef, next: { kind: 'complete' } }

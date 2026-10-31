@@ -1,8 +1,35 @@
 /** Helpers for the GST tax invoice. */
 
+import type { SellerSnapshot } from '@/server/db/schema'
 import { store } from '@/theme/store'
 import { istParts } from './dates'
 import type { Paise } from './money'
+import { sellerStateCode, type ContactSettings } from './site/settings'
+
+export type { SellerSnapshot }
+
+/** The seller as an order keeps them (the store's contact and legal settings when it is placed). */
+export function sellerSnapshot(contact: Pick<ContactSettings, 'legalName' | 'registeredOffice' | 'gstin'>): SellerSnapshot {
+  return { legalName: contact.legalName, registeredOffice: contact.registeredOffice, gstin: contact.gstin, stateCode: sellerStateCode(contact.gstin) }
+}
+
+/**
+ * The seller an order's invoice names: the one kept with the order, or, for an order placed before
+ * the seller was kept, the store's details now.
+ */
+export function orderSeller(order: { seller?: SellerSnapshot | null }, now: Pick<ContactSettings, 'legalName' | 'registeredOffice' | 'gstin'>): SellerSnapshot {
+  return order.seller ?? sellerSnapshot(now)
+}
+
+/**
+ * Whether an order was taxed as an inter-state supply (IGST) rather than CGST + SGST: read from the
+ * split stored when it was placed, which never changes; for an order with no GST, from the states.
+ */
+export function isInterState(order: { igst: Paise; cgst: Paise; sgst: Paise; placeOfSupply: string }, seller: Pick<SellerSnapshot, 'stateCode'>): boolean {
+  if (order.igst > 0) return true
+  if (order.cgst > 0 || order.sgst > 0) return false
+  return order.placeOfSupply !== seller.stateCode
+}
 
 const ONES = [
   '', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',

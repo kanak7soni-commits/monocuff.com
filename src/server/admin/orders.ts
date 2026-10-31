@@ -5,7 +5,7 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, like, lt, ne, or, sql, 
 import { z } from 'zod'
 import {
   CANCEL_REASONS,
-  CARRIERS,
+  carriers,
   TRACKING_KINDS,
   canCancelOrder,
   canMarkDelivered,
@@ -25,13 +25,13 @@ import { pageWindow, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
-import { invoiceNumber } from '@/lib/invoice'
+import { invoiceNumber, isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { arrivalLabel } from '@/lib/order-summary'
 import { refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { invoiceRows } from '@/lib/tax-invoice'
-import { store } from '@/theme/store'
+import type { SiteSettings } from '@/lib/site/settings'
 import { statusChip } from '@/ui/admin/StatusChip'
 import { db, type Tx } from '../db/client'
 import {
@@ -57,6 +57,7 @@ import {
   type InvoiceForMessage,
   type OrderRecipient,
 } from '../messages'
+import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { listActions, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
@@ -422,10 +423,8 @@ export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResul
 
 const shipSchema = z.object({
   number: orderNumber,
-  carrier: z
-    .string()
-    .trim()
-    .refine((c) => CARRIERS.includes(c), 'Choose the courier.'),
+  // One of the couriers offered (the store's own, Settings, Delivery, and the others): checked in shipOrder.
+  carrier: z.string().trim().min(1, 'Choose the courier.'),
   awb: z
     .string()
     .trim()
@@ -436,8 +435,10 @@ const shipSchema = z.object({
 })
 
 /** The GST tax invoice's facts for the dispatch email (the same rows as the printed invoice). */
-function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSelect)[]): InvoiceForMessage {
-  const interState = order.placeOfSupply !== store.sellerStateCode
+function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSelect)[], settings: Pick<SiteSettings, 'contact'>): InvoiceForMessage {
+  // The seller kept with the order: a GSTIN changed since applies to new orders only.
+  const seller = orderSeller(order, settings.contact)
+  const interState = isInterState(order, seller)
   const { rows, totals } = invoiceRows({
     lines: lines.map((l) => ({
       description: l.name,
@@ -465,6 +466,7 @@ function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSe
     rows,
     totals,
     total: order.total,
+    seller,
   }
 }
 
@@ -480,6 +482,8 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
   const parsed = shipSchema.safeParse(raw)
   if (!parsed.success) return invalid(parsed.error)
   const input = parsed.data
+  const settings = await getSettings()
+  if (!carriers(settings.delivery.carrier).includes(input.carrier)) return { ok: false, message: 'Please check the details.', fieldErrors: { carrier: 'Choose the courier.' } }
   const late = checkArrival(input.arrives, now)
   if (late) return late
 
@@ -501,8 +505,8 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     const [packed] = (await listActionsWithin(tx, order.number, 'order.packed')).slice(-1)
     const deliveryCode = String(randomInt(1000, 10_000))
     const events: TrackingEvent[] = [
-      { at: (packed ?? now).toISOString(), label: 'Packed at the atelier', location: store.atelier.city },
-      { at: now.toISOString(), label: `Shipped with ${input.carrier}`, location: store.atelier.city },
+      { at: (packed ?? now).toISOString(), label: 'Packed at the atelier', location: settings.contact.atelier.city },
+      { at: now.toISOString(), label: `Shipped with ${input.carrier}`, location: settings.contact.atelier.city },
     ]
     try {
       await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb: input.awb, deliveryCode, events })
@@ -530,7 +534,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
         deliveryCode,
         arrives: arrivalLabel(input.arrives),
         arrivesWas: daysBetween(order.estimatedDelivery, input.arrives) > 0 ? arrivalLabel(order.estimatedDelivery) : null,
-        invoice: invoiceFor(order, lines),
+        invoice: invoiceFor(order, lines, settings),
         hasAccount: Boolean(order.userId),
       },
       tx,
@@ -683,7 +687,8 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
       {
         ...(await recipientOf(order, tx)),
         deliveredOn: formatWeekdayDate(at),
-        returnUntil: formatWeekdayDate(addDays(at, store.policies.returnDays)),
+        // The window promised with the order (or the store's now, for an order placed before it was kept).
+        returnUntil: formatWeekdayDate(addDays(at, order.returnDays ?? (await getSettings()).policies.returnDays)),
         hasAccount: Boolean(order.userId),
       },
       tx,

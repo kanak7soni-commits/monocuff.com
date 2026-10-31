@@ -16,7 +16,9 @@
  *
  * The root layout's title template adds " | Tenter" to `title`. Next.js replaces `openGraph`
  * and `twitter` wholesale when a page sets them, so `pageMetadata` always fills in the site
- * name, locale and a share image.
+ * name, locale and a share image. The store's name is a live setting (Settings, Store details):
+ * pages pass it as `siteName` from `getSettings()` (in `generateMetadata`); left out, it is the
+ * starting content's name.
  */
 
 import type { Metadata } from 'next'
@@ -29,8 +31,10 @@ export const DEFAULT_SITE_URL = 'http://localhost:3000'
 /** The separator between a page title and the store name, as on the boards ("Page not found | Tenter"). */
 export const TITLE_SEPARATOR = ' | '
 
-/** For the root layout: `title: { default: …, template: TITLE_TEMPLATE }`. */
-export const TITLE_TEMPLATE = `%s${TITLE_SEPARATOR}${store.name}`
+/** For the root layout: `title: { default: …, template: titleTemplate(name) }` ("%s | Tenter"). */
+export function titleTemplate(storeName: string): string {
+  return `%s${TITLE_SEPARATOR}${storeName}`
+}
 
 /** Open Graph locale for Indian English. */
 export const OG_LOCALE = 'en_IN'
@@ -84,10 +88,10 @@ export function canonicalUrl(path: string): string {
  * layout's template does not apply (`title.absolute`, the global error page). Without a title,
  * or when the title is already the store name, it returns the store name alone.
  */
-export function pageTitle(title?: string | null): string {
+export function pageTitle(title?: string | null, storeName: string = store.name): string {
   const t = title?.trim()
-  if (!t || t === store.name) return store.name
-  return `${t}${TITLE_SEPARATOR}${store.name}`
+  if (!t || t === storeName) return storeName
+  return `${t}${TITLE_SEPARATOR}${storeName}`
 }
 
 /* ───────────────────────── Open Graph images ───────────────────────── */
@@ -121,25 +125,27 @@ export function openGraphImage(image: ShareImage = defaultShareImage()) {
 
 /**
  * Site-wide defaults for the root layout's `metadata`: the title template, description,
- * `metadataBase`, and Open Graph and Twitter defaults including the share image.
+ * `metadataBase`, and Open Graph and Twitter defaults including the share image. `name` and
+ * `description` are the store's live settings; `title` is the browser tab's title on a page with
+ * none of its own ("Tenter: coats, knitwear and tailoring").
  */
-export function siteMetadata(description: string): Metadata {
+export function siteMetadata({ name, description, title = name }: { name: string; description: string; title?: string }): Metadata {
   const image = openGraphImage()
   return {
     metadataBase: new URL(`${siteUrl()}/`),
-    title: { default: store.name, template: TITLE_TEMPLATE },
+    title: { default: title, template: titleTemplate(name) },
     description,
-    applicationName: store.name,
+    applicationName: name,
     openGraph: {
       type: 'website',
-      siteName: store.name,
+      siteName: name,
       locale: OG_LOCALE,
       url: absoluteUrl('/'),
-      title: store.name,
+      title: name,
       description,
       images: [image],
     },
-    twitter: { card: 'summary_large_image', title: store.name, description, images: [image] },
+    twitter: { card: 'summary_large_image', title: name, description, images: [image] },
     formatDetection: { telephone: false },
   }
 }
@@ -161,6 +167,8 @@ export interface PageMetadataInput {
   article?: { publishedTime: string; modifiedTime?: string; authors?: string[]; section?: string }
   /** Keeps the page out of search results (account, checkout and payment pages). */
   noIndex?: boolean
+  /** The store's name now (`getSettings().store.name`), for og:site_name; the starting content's name when left out. */
+  siteName?: string
 }
 
 /** Metadata for one page: title, description, canonical link, Open Graph and Twitter card. */
@@ -168,13 +176,14 @@ export function pageMetadata(input: PageMetadataInput): Metadata {
   const url = canonicalUrl(input.path)
   const image = openGraphImage(input.image)
   const shared = { title: input.title, description: input.description }
+  const siteName = input.siteName ?? store.name
   const openGraph: Metadata['openGraph'] =
     input.type === 'article'
       ? {
           ...shared,
           type: 'article',
           url,
-          siteName: store.name,
+          siteName,
           locale: OG_LOCALE,
           images: [image],
           publishedTime: input.article?.publishedTime,
@@ -182,7 +191,7 @@ export function pageMetadata(input: PageMetadataInput): Metadata {
           authors: input.article?.authors,
           section: input.article?.section,
         }
-      : { ...shared, type: 'website', url, siteName: store.name, locale: OG_LOCALE, images: [image] }
+      : { ...shared, type: 'website', url, siteName, locale: OG_LOCALE, images: [image] }
 
   return {
     ...shared,

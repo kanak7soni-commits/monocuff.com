@@ -1,9 +1,11 @@
 /**
  * Helpers for reading the content model: split text into link runs for rendering, list every
- * customer-visible string of a block (for tests and search), and count words for reading time.
+ * customer-visible string of a block (for tests and search), count words for reading time, and
+ * show a page or story as the shop reads it in a state (both sides, Women only, Men only).
  */
 
-import type { Block, ContentPage, Figure, JournalStory } from './types'
+import { oneSide, shownIn } from '@/lib/sides'
+import type { Block, ContentPage, Figure, JournalStory, ListItem, OneSideWording, ShopState, TableRow } from './types'
 
 export type InlineRun = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
 
@@ -38,8 +40,25 @@ export function isSitePath(href: string): boolean {
   return href.startsWith('/') && !href.startsWith('//')
 }
 
+/* ───────────────────────── Items with conditions ───────────────────────── */
+
+/** A list's point as words, whether a plain string or a `ListItem`. */
+export function itemText(item: string | ListItem): string {
+  return typeof item === 'string' ? item : item.text
+}
+
+/** A table row's cells, whether a plain array or a `TableRow`. */
+export function rowCells(row: string[] | TableRow): string[] {
+  return Array.isArray(row) ? row : row.cells
+}
+
+/** The one-side versions of a field, as strings (for checks and tests). */
+function versions(wording: OneSideWording | undefined): string[] {
+  return [wording?.women, wording?.men].filter((s): s is string => !!s)
+}
+
 function figureStrings(f: Figure): string[] {
-  return [f.alt, f.title, f.caption].filter((s): s is string => !!s)
+  return [f.alt, f.title, f.caption, ...versions(f.titleOneSide), ...versions(f.captionOneSide)].filter((s): s is string => !!s)
 }
 
 /** Every string in a block that a customer can read or hear, still carrying link syntax. */
@@ -49,11 +68,11 @@ export function blockStrings(block: Block): string[] {
     case 'h2':
     case 'h3':
     case 'note':
-      return [block.text]
+      return [block.text, ...versions(block.oneSide)]
     case 'list':
-      return block.items
+      return block.items.flatMap((item) => [itemText(item), ...(typeof item === 'string' ? [] : versions(item.oneSide))])
     case 'table':
-      return [block.caption, ...block.head, ...block.rows.flat()]
+      return [block.caption, ...block.head, ...block.rows.flatMap(rowCells)]
     case 'dl':
       return block.items.flatMap((i) => [i.term, i.text])
     case 'faq':
@@ -63,7 +82,7 @@ export function blockStrings(block: Block): string[] {
     case 'gallery':
       return block.images.flatMap(figureStrings)
     case 'quote':
-      return [block.text, block.cite].filter((s): s is string => !!s)
+      return [block.text, block.cite, ...versions(block.oneSide)].filter((s): s is string => !!s)
     case 'product':
     case 'sizeChart':
       return []
@@ -75,7 +94,9 @@ export function pageStrings(page: ContentPage): string[] {
   return [
     page.title,
     page.description,
+    ...versions(page.descriptionOneSide),
     ...(page.intro ? [page.intro] : []),
+    ...versions(page.introOneSide),
     ...(page.actions ?? []).map((a) => a.label),
     ...page.blocks.flatMap(blockStrings),
   ]
@@ -103,7 +124,7 @@ export function wordCount(blocks: Block[]): number {
         case 'quote':
           return [b.text]
         case 'list':
-          return b.items
+          return b.items.map(itemText)
         case 'faq':
           return b.items.flatMap((i) => [i.question, i.answer])
         default:
@@ -137,4 +158,76 @@ export function readingMinutes(blocks: Block[], { hero = true }: { hero?: boolea
 /** "6-minute read" */
 export function readTimeLabel(minutes: number): string {
   return `${minutes}-minute read`
+}
+
+/* ───────────────────────── As the shop sells ───────────────────────── */
+
+/** A figure in a state: its one-side title and caption. */
+function figureFor<F extends Figure>(figure: F, state: ShopState): F {
+  if (state === 'both') return figure
+  const title = oneSide(figure.title, figure.titleOneSide, state)
+  const caption = oneSide(figure.caption, figure.captionOneSide, state)
+  return { ...figure, ...(title === undefined ? {} : { title }), ...(caption === undefined ? {} : { caption }) }
+}
+
+/**
+ * The sections as the shop shows them in a state (SIDES.md §11.2, §12): sections, points, rows
+ * and gallery photographs whose condition leaves the state out are left out, one-side wording
+ * replaces the words, and a gallery left with one photograph becomes a photograph beside the text.
+ * With both sides open, nothing whose condition includes 'both' changes.
+ */
+export function blocksFor(blocks: readonly Block[], state: ShopState): Block[] {
+  return blocks.flatMap((block): Block[] => {
+    if (!shownIn(block.shownWhen, state)) return []
+    switch (block.type) {
+      case 'p':
+      case 'h2':
+      case 'h3':
+      case 'note':
+      case 'quote':
+        return [{ ...block, text: oneSide(block.text, block.oneSide, state) }]
+      case 'list': {
+        const items = block.items.flatMap((item): (string | ListItem)[] =>
+          typeof item === 'string' ? [item] : shownIn(item.shownWhen, state) ? [{ ...item, text: oneSide(item.text, item.oneSide, state) }] : [],
+        )
+        return items.length ? [{ ...block, items }] : []
+      }
+      case 'table': {
+        const rows = block.rows.filter((row) => Array.isArray(row) || shownIn(row.shownWhen, state))
+        return rows.length ? [{ ...block, rows }] : []
+      }
+      case 'image':
+        return [figureFor(block, state)]
+      case 'gallery': {
+        const images = block.images.filter((figure) => shownIn(figure.shownWhen, state)).map((figure) => figureFor(figure, state))
+        if (!images.length) return []
+        if (images.length === 1) return [{ type: 'image', layout: 'aside', ...images[0]!, shownWhen: block.shownWhen }]
+        return [{ ...block, images }]
+      }
+      default:
+        return [block]
+    }
+  })
+}
+
+/** A written page as the shop shows it in a state (description, introduction and sections). */
+export function pageFor(page: ContentPage, state: ShopState): ContentPage {
+  return {
+    ...page,
+    description: oneSide(page.description, page.descriptionOneSide, state),
+    ...(page.intro === undefined ? {} : { intro: oneSide(page.intro, page.introOneSide, state) }),
+    blocks: blocksFor(page.blocks, state),
+  }
+}
+
+/** A journal story as the shop shows it in a state: its sections, its photographs' wording, and its reading time worked out from what shows. */
+export function storyFor(story: JournalStory, state: ShopState): JournalStory {
+  const blocks = blocksFor(story.blocks, state)
+  return {
+    ...story,
+    hero: figureFor(story.hero, state),
+    ...(story.teaser ? { teaser: figureFor(story.teaser, state) } : {}),
+    blocks,
+    readMinutes: readingMinutes(blocks),
+  }
 }

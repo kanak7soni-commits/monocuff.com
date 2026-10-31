@@ -27,6 +27,21 @@ export const store = {
   description:
     'Coats made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India, and fittings in Mumbai.',
   /**
+   * The browser tab's title on pages without one of their own is the name, then these words:
+   * "Tenter: coats, knitwear and tailoring".
+   */
+  titleLine: 'coats, knitwear and tailoring',
+  /**
+   * The description and the title's words while the shop sells only women's or only men's clothing
+   * (spec SIDES.md §12.4); a side left out keeps the words above.
+   */
+  oneSide: {
+    description: {
+      women: 'Coats made in Portugal and finished by hand, with knitwear from Italy. Complimentary delivery and returns across India, and fittings in Mumbai.',
+    },
+    titleLine: { women: 'coats, knitwear and silk' },
+  },
+  /**
    * The browser's toolbar colour on phones (`<meta name="theme-color">`). Keep it the same as the
    * page ground, `--c-chambray` in tokens.css; tests/unit/theme.test.ts checks that they match.
    */

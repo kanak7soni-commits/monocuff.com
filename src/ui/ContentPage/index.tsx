@@ -17,13 +17,21 @@ export interface SectionNav {
   links: readonly { label: string; href: string }[]
 }
 
+/** The first part of an address: "help" for /help/returns, "about" for /about/atelier and /about. */
+const sectionOf = (href: string) => href.split(/[/?#]/).filter(Boolean)[0] ?? ''
+
 /**
  * The footer column a page belongs to ("Client services", "The house", "Legal"), used as the
- * page's section: its title sits above the H1 and its links become the side list. Taken from
- * src/theme/store.ts, so a reskinned store keeps its own grouping.
+ * page's section: its title sits above the H1 and its links become the side list. The columns are
+ * the live footer (Site, Menus and footer: `getSettings().menus.footer.columns`); the starting
+ * content's when none are given. A page the footer does not list (one just added in the office)
+ * takes the column that lists the other pages of its part of the site (/help/…, /legal/…,
+ * /about/…), so it never stands without its section.
  */
-export function sectionFor(href: string): SectionNav | null {
-  const column = store.footer.columns.find((c) => c.links.some((l) => l.href === href))
+export function sectionFor(href: string, columns: readonly SectionNav[] = store.footer.columns): SectionNav | null {
+  const column =
+    columns.find((c) => c.links.some((l) => l.href === href)) ??
+    (sectionOf(href) ? columns.find((c) => c.links.some((l) => l.href.startsWith('/') && sectionOf(l.href) === sectionOf(href))) : undefined)
   return column ? { title: column.title, links: column.links } : null
 }
 
@@ -34,7 +42,7 @@ export function contentDate(iso: string): string {
 
 export interface ContentPageProps {
   page: ContentPageData
-  /** The side list and the line above the title. Defaults to the page's footer column. */
+  /** The side list and the line above the title. Defaults to the page's footer column (`sectionFor`). */
   section?: SectionNav | null
   /** Catalogue cards for `product` blocks, by slug. */
   products?: Record<string, ProductCardData>

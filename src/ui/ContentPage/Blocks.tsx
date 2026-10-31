@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Fragment, type CSSProperties } from 'react'
-import { isSitePath, parseInline } from '@/content/text'
+import { isSitePath, itemText, parseInline, rowCells } from '@/content/text'
 import type { Block, Figure, SizeChartKey } from '@/content/types'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { linkKind } from '@/lib/site/fields'
@@ -203,7 +203,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
     case 'list': {
       const items = block.items.map((item, i) => (
         <li key={i}>
-          <InlineText text={item} />
+          <InlineText text={itemText(item)} />
         </li>
       ))
       return block.ordered ? <ol className={styles.list}>{items}</ol> : <ul className={styles.list}>{items}</ul>
@@ -361,7 +361,7 @@ function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {
         <tbody>
           {block.rows.map((row, r) => (
             <tr key={r}>
-              {row.map((cell, i) =>
+              {rowCells(row).map((cell, i) =>
                 i === 0 ? (
                   <th key={i} scope="row">
                     <InlineText text={cell} />

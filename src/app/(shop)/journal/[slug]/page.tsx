@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { CSSProperties } from 'react'
-import { getStory, journalStories, readTimeLabel } from '@/content'
+import { readTimeLabel } from '@/content/text'
 import type { JournalStory } from '@/content/types'
 import { editorialImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
@@ -11,6 +11,7 @@ import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
 import { getCardStock, getLookPieces } from '@/server/editorial'
+import { getSettings, getStory, listStories } from '@/server/site'
 import { ContentBlocks, contentDate, FigureView } from '@/ui/ContentPage'
 import { JsonLd } from '@/ui/JsonLd'
 import { ProductCard } from '@/ui/ProductCard'
@@ -23,17 +24,21 @@ import styles from '../journal.module.css'
 /*
  * A journal story (Journal board): the full-bleed photograph under the title and byline, the
  * text at 21 px with a drop cap, captioned photographs, the pull quote with the chalk bracket,
- * "Shop the story" and "Read next". Prerendered from src/content/journal.ts; an unknown slug is a
- * 404, answered before anything streams.
+ * "Shop the story" and "Read next". The stories are the ones published in the office (Site,
+ * Journal), each prerendered; one published later renders on its first visit and is cached from
+ * then on (dynamic params). An address with no story on the journal is a 404, answered by
+ * src/proxy.ts before anything streams and, within the proxy's minute, here.
  */
 export const instant = false
 
-export function generateStaticParams() {
-  return journalStories.map((story) => ({ slug: story.slug }))
+export async function generateStaticParams() {
+  const slugs = (await listStories()).map((story) => ({ slug: story.slug }))
+  // Cache Components needs at least one; an address with no story answers 404.
+  return slugs.length ? slugs : [{ slug: 'none' }]
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const story = getStory((await params).slug)
+  const [story, settings] = await Promise.all([getStory((await params).slug), getSettings()])
   if (!story) return {}
   const hero = editorialImage(story.hero)
   return pageMetadata({
@@ -43,7 +48,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     type: 'article',
     image: { ...hero, alt: story.hero.alt },
     article: { publishedTime: story.date, authors: [story.author], section: story.category },
+    siteName: settings.store.name,
   })
+}
+
+/**
+ * "Read next": the story chosen for it, or, when that one is not on the journal (taken off, or
+ * hidden while the shop sells one side), the newest other story, so the band never stands empty.
+ */
+async function readNextFor(story: JournalStory): Promise<JournalStory | null> {
+  const stories = await listStories()
+  return stories.find((s) => s.slug === story.readNext && s.slug !== story.slug) ?? stories.find((s) => s.slug !== story.slug) ?? null
 }
 
 /** The story's seasonal ground, from its photographs (DESIGN.md §4.5). */
@@ -66,7 +81,7 @@ function byline(story: JournalStory): string {
 }
 
 export default async function JournalStoryPage({ params }: { params: Promise<{ slug: string }> }) {
-  const story = getStory((await params).slug)
+  const story = await getStory((await params).slug)
   if (!story) notFound()
 
   const blockSlugs = story.blocks.flatMap((b) => (b.type === 'product' ? [b.slug] : []))
@@ -77,7 +92,7 @@ export default async function JournalStoryPage({ params }: { params: Promise<{ s
   const bySlug = Object.fromEntries(cards.map((c) => [c.slug, c]))
   const shopCards = story.productSlugs.flatMap((slug) => (bySlug[slug] ? [bySlug[slug]] : []))
   const stock = await getCardStock(shopCards.map((c) => c.id))
-  const next = getStory(story.readNext)
+  const next = await readNextFor(story)
   const total = sum(pieces.map((p) => p.price))
   const columns = { phone: 2, tablet: 3, desktop: shopCards.length >= 4 ? 4 : 3 } as const
 

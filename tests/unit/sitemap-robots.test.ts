@@ -18,6 +18,10 @@ const catalog = vi.hoisted(() => ({
 }))
 vi.mock('@/server/catalog', () => catalog)
 
+// The written pages and stories as published (src/server/site): the starting content.
+const site = vi.hoisted(() => ({ listPages: vi.fn(), listStories: vi.fn() }))
+vi.mock('@/server/site', () => site)
+
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
 import { contentPages, journalStories } from '@/content'
@@ -25,6 +29,8 @@ import { contentPages, journalStories } from '@/content'
 beforeEach(() => {
   vi.stubEnv('SITE_URL', 'https://www.tenter.in')
   catalog.getCategories.mockImplementation(async (side: 'women' | 'men') => categories[side])
+  site.listPages.mockImplementation(async () => contentPages)
+  site.listStories.mockImplementation(async () => journalStories)
 })
 afterEach(() => vi.unstubAllEnvs())
 

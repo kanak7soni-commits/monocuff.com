@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { totals, type Totals } from '@/lib/pricing'
-import { store } from '@/theme/store'
+import type { ShopRules } from '@/lib/shop-rules'
 import type { CartView } from './cart'
 import { db } from './db/client'
 import { addresses, orders, products, users } from './db/schema'
@@ -140,19 +140,19 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
  * be, so the checkout shows the real figure (express adds its fee, and the GST inside it) and the
  * payment choices that figure allows (UPI, cash on delivery, EMI).
  */
-export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>): Promise<{ standard: Totals; express: Totals }> {
+export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: ShopRules): Promise<{ standard: Totals; express: Totals }> {
   const ids = [...new Set(cart.lines.map((l) => l.productId))]
-  const rules = ids.length
+  const gstRules = ids.length
     ? await db.select({ id: products.id, gstRule: products.gstRule }).from(products).where(inArray(products.id, ids))
     : []
-  const ruleById = new Map(rules.map((r) => [r.id, r.gstRule]))
+  const ruleById = new Map(gstRules.map((r) => [r.id, r.gstRule]))
   const priced = cart.lines.map((l) => ({
     unitPrice: l.unitPrice,
     quantity: l.quantity,
     gstRule: ruleById.get(l.productId) ?? ({ kind: 'apparel' } as const),
   }))
   return {
-    standard: totals(priced, { deliveryFee: 0 }),
-    express: totals(priced, { deliveryFee: store.policies.expressFee }),
+    standard: totals(priced, rules, { deliveryFee: 0 }),
+    express: totals(priced, rules, { deliveryFee: rules.expressFee }),
   }
 }

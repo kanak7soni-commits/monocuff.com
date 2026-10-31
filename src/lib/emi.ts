@@ -4,8 +4,11 @@
  * formula EMI = P·r·(1+r)^n / ((1+r)^n − 1). Monthly figures are rounded up to the rupee.
  */
 
-import { store } from '@/theme/store'
 import { ceilToRupee, type Paise } from './money'
+import type { ShopRules } from './shop-rules'
+
+/** The store's EMI terms (Settings, Policies): `ShopRules` or the policies settings fit. */
+export type EmiTerms = Pick<ShopRules, 'emiMinOrder' | 'emiNoCostMonths' | 'emiInterestMonths' | 'emiAnnualInterestRate'>
 
 export interface EmiPlan {
   months: number
@@ -26,8 +29,8 @@ export function interestMonthly(amount: Paise, months: number, annualRate: numbe
   return ceilToRupee((amount * r * factor) / (factor - 1))
 }
 
-export function emiPlans(amount: Paise): EmiPlan[] {
-  const { emiNoCostMonths, emiInterestMonths, emiAnnualInterestRate } = store.policies
+export function emiPlans(amount: Paise, terms: Omit<EmiTerms, 'emiMinOrder'>): EmiPlan[] {
+  const { emiNoCostMonths, emiInterestMonths, emiAnnualInterestRate } = terms
   const noCost = emiNoCostMonths.map((months) => {
     const monthly = noCostMonthly(amount, months)
     return { months, noCost: true, monthly, interest: 0, total: amount }
@@ -41,8 +44,8 @@ export function emiPlans(amount: Paise): EmiPlan[] {
 }
 
 /** The lowest monthly figure among no-cost plans, for "No-cost EMI from ₹… a month". */
-export function noCostEmiFrom(amount: Paise): Paise | null {
-  if (amount < store.policies.emiMinOrder) return null
-  const longest = Math.max(...store.policies.emiNoCostMonths)
+export function noCostEmiFrom(amount: Paise, terms: Pick<EmiTerms, 'emiMinOrder' | 'emiNoCostMonths'>): Paise | null {
+  if (amount < terms.emiMinOrder) return null
+  const longest = Math.max(...terms.emiNoCostMonths)
   return noCostMonthly(amount, longest)
 }

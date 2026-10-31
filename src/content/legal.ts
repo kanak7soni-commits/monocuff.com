@@ -250,7 +250,9 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Payment details: the method you used, the last four digits of a card or your UPI ID, and the transaction reference. Your bank and our payment partner handle your full card number; we never see it.',
           'Measurements and notes from a fitting, if you have one.',
           'Messages you send us by phone, WhatsApp or email.',
-          'Your wishlist and bag, and whether you browse Women or Men.',
+          // The side switch is shown only while the shop sells both (spec/SIDES.md §12.4).
+          { text: 'Your wishlist and bag, and whether you browse Women or Men.', shownWhen: ['both'] },
+          { text: 'Your wishlist and bag.', shownWhen: ['women', 'men'] },
           'Technical data: your IP address, browser and device type, and the times you visit, which we use to keep the site and your account secure.',
         ],
       },
@@ -387,6 +389,12 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: 'We use two cookies, both needed for the site to work: one keeps your bag, wishlist and sign-in, and one remembers whether you browse Women or Men. We do not use advertising or analytics cookies. [Cookie settings](/legal/cookies) gives the details.',
+        shownWhen: ['both'],
+      },
+      {
+        type: 'p',
+        text: 'We use one cookie, needed for the site to work: it keeps your bag, wishlist and sign-in. We do not use advertising or analytics cookies. [Cookie settings](/legal/cookies) gives the details.',
+        shownWhen: ['women', 'men'],
       },
 
       { type: 'h2', text: 'Changes to this policy', id: 'changes' },
@@ -406,6 +414,10 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     title: 'Cookie settings',
     description:
       `${f.name} uses only the two cookies the site needs to work: one for your bag and sign-in, one to remember Women or Men. No advertising or analytics cookies.`,
+    descriptionOneSide: (() => {
+      const oneCookie = `${f.name} uses only the cookie the site needs to work, for your bag and sign-in. No advertising or analytics cookies.`
+      return { women: oneCookie, men: oneCookie }
+    })(),
     intro:
       'We use only the cookies the site needs to work. We do not use advertising or analytics cookies, so there is nothing to switch on or off.',
     updated: UPDATED,
@@ -421,12 +433,18 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
             'Keeps your bag, wishlist and sign-in as you move between pages, and keeps checkout secure.',
             '90 days',
           ],
-          [f.sideCookie, 'Remembers whether you last browsed Women or Men, so the site opens there next time.', '1 year'],
+          { cells: [f.sideCookie, 'Remembers whether you last browsed Women or Men, so the site opens there next time.', '1 year'], shownWhen: ['both'] },
         ],
       },
       {
         type: 'p',
         text: 'Both are needed for the site to work, so they are always on. They are set by us alone, hold no personal details, and are not used to follow you around other websites.',
+        shownWhen: ['both'],
+      },
+      {
+        type: 'p',
+        text: 'It is needed for the site to work, so it is always on. It is set by us alone, holds no personal details, and is not used to follow you around other websites.',
+        shownWhen: ['women', 'men'],
       },
 
       { type: 'h2', text: 'Optional cookies', id: 'optional' },
@@ -445,6 +463,11 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: 'You can delete cookies in your browser settings at any time. You will then be signed out, a bag or wishlist you filled without signing in will be emptied, and the site will open on Women. Your orders, and the bag and wishlist in your account, are kept and will be there when you sign in again.',
+        oneSide: (() => {
+          const signedOut =
+            'You can delete cookies in your browser settings at any time. You will then be signed out, and a bag or wishlist you filled without signing in will be emptied. Your orders, and the bag and wishlist in your account, are kept and will be there when you sign in again.'
+          return { women: signedOut, men: signedOut }
+        })(),
       },
       {
         type: 'p',

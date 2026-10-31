@@ -111,12 +111,21 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     title: `About ${f.name}`,
     description:
       'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal, Italy and Scotland, and looked after in Mumbai.',
+    // Each side's wording where a sentence names a fabric or a place only one side's pieces use (spec/SIDES.md §12.4).
+    descriptionOneSide: {
+      women: 'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal and Italy, and looked after in Mumbai.',
+    },
     intro:
       `${f.name} makes coats, knitwear and the pieces worn with them, for winter in India and travel abroad. We are based in Mumbai, at an atelier in Kala Ghoda.`,
     blocks: [
       {
         type: 'p',
         text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well: double-faced wool from Biella, loden from the Tyrol, Shetland wool for our check, and tightly woven cotton for the trenches. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
+        oneSide: {
+          women:
+            'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well: double-faced wool from Biella, Shetland wool for our check, and tightly woven cotton for the trenches. Our knitwear and our gloves are made in Italy.',
+          men: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well, such as the loden from the Tyrol that our overcoats are cut from. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
+        },
       },
       {
         type: 'image',
@@ -125,12 +134,27 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         alt: 'A man in a long loden overcoat sits on a rock among dried grasses, in front of a rust-coloured wall',
         title: 'The Reading Coat in loden wool.',
         caption: 'Cut and sewn in Guimarães, Portugal.',
+        shownWhen: ['both', 'men'],
+      },
+      {
+        type: 'image',
+        layout: 'wide',
+        src: '/images/editorial/field-trench-landscape.jpg',
+        alt: 'A woman in an olive belted trench coat stands among bare branches and daffodils against a pale grey wall',
+        title: 'The Field Trench in waxed cotton.',
+        caption: 'Cut and sewn in Guimarães, Portugal.',
+        shownWhen: ['women'],
       },
 
       { type: 'h2', text: 'What we make', id: 'range' },
       {
         type: 'p',
         text: 'Coats are the centre of the range: long wool and loden coats for a Delhi December or a winter abroad, and cotton trenches for milder cities and the monsoon. Around them are the pieces we wear with them: fine merino and lambswool knits, washed-silk slips, cotton and linen shirts, and leather gloves.',
+        oneSide: {
+          women:
+            'Coats are the centre of the range: long wool coats for a Delhi December or a winter abroad, and cotton trenches for milder cities and the monsoon. Around them are the pieces we wear with them: fine merino knits, washed-silk slips, cotton and linen shirts, and leather gloves.',
+          men: 'Coats are the centre of the range: long loden and wool coats for a Delhi December or a winter abroad. Around them are the pieces we wear with them: fine merino and lambswool knits, cotton and linen shirts, and leather gloves.',
+        },
       },
       {
         type: 'p',
@@ -141,6 +165,10 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: 'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand. [Notes from the cutting table](/journal/making-the-reading-coat) follows one coat from the mill to Mumbai.',
+        oneSide: {
+          women:
+            'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand. [Why we still cut one layer at a time](/journal/why-we-cut-one-layer-at-a-time) explains the reasons.',
+        },
       },
 
       { type: 'h2', text: 'After you buy', id: 'service' },
@@ -264,6 +292,9 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: `A fitting at ${f.atelierShortAddress} takes ${s.fittingLength}. Bring the piece, and the clothes and shoes you mean to wear with it: a jumper under a coat changes where the sleeve falls, and a heel changes where the hem should end. A tailor checks the fit, pins the sleeves and hem, and tells you plainly what can be changed and what cannot.`,
+        oneSide: {
+          men: `A fitting at ${f.atelierShortAddress} takes ${s.fittingLength}. Bring the piece, and the clothes and shoes you mean to wear with it: a jumper under a coat changes where the sleeve falls, and a thicker sole changes where the hem should end. A tailor checks the fit, pins the sleeves and hem, and tells you plainly what can be changed and what cannot.`,
+        },
       },
       {
         type: 'p',

@@ -2,12 +2,14 @@ import 'server-only'
 
 import { desc } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
-import { readingMinutes } from '@/content/text'
+import { pageFor, storyFor } from '@/content/text'
 import type { ContentPage, ContentSection, JournalStory } from '@/content/types'
 import { toContentPage, toJournalStory } from '@/lib/site/content'
 import { documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { factValues, resolveFacts, settingsWithFacts, type FactValues } from '@/lib/site/facts'
 import type { SiteSettings } from '@/lib/site/settings'
+import { scopeOf } from '@/lib/sides'
+import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { db } from '../db/client'
 import { media } from '../db/schema'
@@ -38,6 +40,14 @@ export async function getSettings(): Promise<SiteSettings> {
   return settingsWithFacts(await readStoredSettings())
 }
 
+/**
+ * The rules the shop's sums and promises follow (delivery, the payment limits, EMI, the seller's GST
+ * state), from the live settings: pass them to src/lib/delivery, emi and pricing.
+ */
+export async function getShopRules(): Promise<ShopRules> {
+  return shopRules(await getSettings())
+}
+
 /** Every fact's value (src/lib/site/facts.ts), from the live settings. */
 export async function getFacts(): Promise<FactValues> {
   'use cache'
@@ -61,15 +71,22 @@ export async function getSizeCharts(): Promise<SizeCharts> {
   return getDocument('size-charts')
 }
 
+/*
+ * Pages and stories are shown as the shop sells now (src/lib/sides.ts, spec/SIDES.md §12): parts
+ * whose "Show this when the shop sells" leaves out the state are left out and one-side wording
+ * replaces the words. With both sides open (the starting content's setting) they read as stored.
+ * The state comes from settings.sides, so these reads carry SETTINGS_TAG already.
+ */
 async function publishedPages(): Promise<ContentPage[]> {
   'use cache'
   cacheLife(LIFE)
   cacheTag(PAGES_TAG, SETTINGS_TAG)
-  const [pages, facts] = await Promise.all([readPublishedPages(), getFacts()])
-  return pages.map((row) => toContentPage(row, resolveFacts(row.document, facts)))
+  const [pages, facts, settings] = await Promise.all([readPublishedPages(), getFacts(), getSettings()])
+  const { state } = scopeOf(settings.sides)
+  return pages.map((row) => pageFor(toContentPage(row, resolveFacts(row.document, facts)), state))
 }
 
-/** A written page on the shop by its address ("/help/returns", "/about"), or null. */
+/** A written page on the shop by its address ("/help/returns", "/about"), facts filled in and shown as the shop sells now; or null. */
 export async function getPage(href: string): Promise<ContentPage | null> {
   'use cache'
   cacheLife(LIFE)
@@ -88,11 +105,10 @@ export async function listStories(): Promise<JournalStory[]> {
   'use cache'
   cacheLife(LIFE)
   cacheTag(STORIES_TAG, SETTINGS_TAG)
-  const [stories, facts] = await Promise.all([readPublishedStories(), getFacts()])
-  return stories.map((row) => {
-    const document = resolveFacts(row.document, facts)
-    return toJournalStory(row.slug, document, readingMinutes(document.blocks))
-  })
+  const [stories, facts, settings] = await Promise.all([readPublishedStories(), getFacts(), getSettings()])
+  const { state } = scopeOf(settings.sides)
+  // The reading time is worked out from what shows (storyFor), as the office's editor shows it.
+  return stories.map((row) => storyFor(toJournalStory(row.slug, resolveFacts(row.document, facts), 0), state))
 }
 
 /** A journal story on the shop by its address ("making-the-reading-coat"), or null. */

@@ -4,11 +4,11 @@ import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
 import { returnNumberFor } from '@/lib/ids'
-import { store } from '@/theme/store'
 import { db } from './db/client'
 import { orders, returnLines, returns, variants } from './db/schema'
 import { sendReturnScheduled } from './messages'
 import { getOrderForViewer, type OrderView } from './orders'
+import { getSettings } from './site'
 
 export const RETURN_REASONS = [
   'Too big',
@@ -29,9 +29,15 @@ export function deliveredOn(order: DeliveryFacts): Date | null {
   return delivered ? new Date(delivered.at) : new Date(`${order.estimatedDelivery}T12:00:00+05:30`)
 }
 
-export function returnsCloseOn(order: DeliveryFacts): Date | null {
+/** The days an order can be returned in: the window promised when it was placed, else the store's now (Settings, Policies). */
+export function returnWindowOf(order: { returnDays?: number | null }, storeReturnDays: number): number {
+  return order.returnDays ?? storeReturnDays
+}
+
+/** The last day an order can be returned, or null before it is delivered. `storeReturnDays` is the store's window now. */
+export function returnsCloseOn(order: DeliveryFacts & { returnDays?: number | null }, storeReturnDays: number): Date | null {
   const d = deliveredOn(order)
-  return d ? addDays(d, store.policies.returnDays) : null
+  return d ? addDays(d, returnWindowOf(order, storeReturnDays)) : null
 }
 
 export interface ReturnableLine {
@@ -51,9 +57,10 @@ export interface ReturnableLine {
 }
 
 export async function getReturnable(orderNumber: string, now = new Date()) {
-  const order = await getOrderForViewer(orderNumber)
+  const [order, settings] = await Promise.all([getOrderForViewer(orderNumber), getSettings()])
   if (!order) return null
-  const closes = returnsCloseOn(order)
+  const days = returnWindowOf(order, settings.policies.returnDays)
+  const closes = returnsCloseOn(order, settings.policies.returnDays)
   const open = !!closes && closes > now
   // A cancelled return gives its items back: they can be returned again.
   const live = order.returns.filter((r) => r.status !== 'cancelled')
@@ -75,7 +82,7 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
       inReturn: ret ? { number: ret.number, status: ret.status } : null,
     }
   })
-  return { order, open, closesOn: closes, lines, pickupDates: pickupDates(now) }
+  return { order, open, closesOn: closes, returnDays: days, lines, pickupDates: pickupDates(now) }
 }
 
 /** The next three working days, as YYYY-MM-DD in IST. */
@@ -116,7 +123,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   const input = parsed.data
   const info = await getReturnable(input.orderNumber, now)
   if (!info) return { ok: false, message: 'We could not find that order.' }
-  if (!info.open) return { ok: false, message: `The ${store.policies.returnDays}-day return window for this order has closed. We can still alter or repair what you bought.` }
+  if (!info.open) return { ok: false, message: `The ${info.returnDays}-day return window for this order has closed. We can still alter or repair what you bought.` }
   if (!info.pickupDates.includes(input.pickupDate)) return { ok: false, message: 'Choose one of the pickup dates shown.' }
   // One entry per item: the same item twice could otherwise return more than was bought.
   if (new Set(input.lines.map((l) => l.orderLineId)).size !== input.lines.length) {

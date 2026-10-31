@@ -4,13 +4,18 @@
  * function per kind of document; `copyFieldsFor(key, value)` picks it for a document key.
  */
 
-import type { Block } from '@/content/types'
+import type { Block, OneSideWording } from '@/content/types'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument, JournalIndexDocument, PageDocument, StoryDocument } from './content'
 import type { CopyFace, CopyField } from './copy-checks'
 import type { AnnouncementSettings, MenusSettings } from './settings'
 
 type Photo = { src: string; width?: number; height?: number; alt: string }
-type Figure = Photo & { title?: string; caption?: string }
+type Figure = Photo & { title?: string; caption?: string; titleOneSide?: OneSideWording; captionOneSide?: OneSideWording }
+
+/** A field's one-side versions ("Wording for one side", spec/SIDES.md §12.2), checked as the field is: `${path}.women`, `${path}.men`. */
+export function oneSideFields(wording: OneSideWording | undefined, path: string, field: Omit<CopyField, 'path' | 'text'>): CopyField[] {
+  return (['women', 'men'] as const).flatMap((side) => (wording?.[side] ? [{ ...field, path: `${path}.${side}`, text: wording[side]! }] : []))
+}
 
 /** A photograph's address (it must be in the library, with its size) and its description. */
 export function photoFields(photo: Photo, path: string): CopyField[] {
@@ -24,7 +29,9 @@ function figureFields(figure: Figure, path: string, face: CopyFace): CopyField[]
   return [
     ...photoFields(figure, path),
     ...(figure.title ? [{ path: `${path}.title`, text: figure.title, kind: 'text' as const, face: 'serif' as const }] : []),
+    ...oneSideFields(figure.titleOneSide, `${path}.titleOneSide`, { kind: 'text', face: 'serif' }),
     ...(figure.caption ? [{ path: `${path}.caption`, text: figure.caption, kind: 'text' as const, face }] : []),
+    ...oneSideFields(figure.captionOneSide, `${path}.captionOneSide`, { kind: 'text', face }),
   ]
 }
 
@@ -39,17 +46,28 @@ export function blockFields(blocks: readonly Block[], prefix: string, body: Copy
     switch (block.type) {
       case 'p':
       case 'note':
-        return [{ path: `${at}.text`, text: block.text, kind: 'text', face: body, links: true }]
+        return [{ path: `${at}.text`, text: block.text, kind: 'text', face: body, links: true }, ...oneSideFields(block.oneSide, `${at}.oneSide`, { kind: 'text', face: body, links: true })]
       case 'h2':
       case 'h3':
-        return [{ path: `${at}.text`, text: block.text, kind: 'text', face: 'serif' }]
+        return [{ path: `${at}.text`, text: block.text, kind: 'text', face: 'serif' }, ...oneSideFields(block.oneSide, `${at}.oneSide`, { kind: 'text', face: 'serif' })]
       case 'list':
-        return block.items.map((item, i) => ({ path: `${at}.items.${i}`, text: item, kind: 'text', face: body, links: true }))
+        // A plain point is checked at items.<i>; a point with a condition or one-side wording at items.<i>.text.
+        return block.items.flatMap((item, i): CopyField[] =>
+          typeof item === 'string'
+            ? [{ path: `${at}.items.${i}`, text: item, kind: 'text', face: body, links: true }]
+            : [
+                { path: `${at}.items.${i}.text`, text: item.text, kind: 'text', face: body, links: true },
+                ...oneSideFields(item.oneSide, `${at}.items.${i}.oneSide`, { kind: 'text', face: body, links: true }),
+              ],
+        )
       case 'table':
         return [
           { path: `${at}.caption`, text: block.caption, kind: 'text', face: 'shop' },
           ...block.head.map((cell, i): CopyField => ({ path: `${at}.head.${i}`, text: cell, kind: 'text', face: 'shop' })),
-          ...block.rows.flatMap((row, r) => row.map((cell, c): CopyField => ({ path: `${at}.rows.${r}.${c}`, text: cell, kind: 'text', face: 'shop', links: true }))),
+          // A plain row's cells are at rows.<r>.<c>; a row with a condition's at rows.<r>.cells.<c>.
+          ...block.rows.flatMap((row, r) =>
+            (Array.isArray(row) ? row : row.cells).map((cell, c): CopyField => ({ path: Array.isArray(row) ? `${at}.rows.${r}.${c}` : `${at}.rows.${r}.cells.${c}`, text: cell, kind: 'text', face: 'shop', links: true })),
+          ),
         ]
       case 'dl':
         return block.items.flatMap((item, i): CopyField[] => [
@@ -68,6 +86,7 @@ export function blockFields(blocks: readonly Block[], prefix: string, body: Copy
       case 'quote':
         return [
           { path: `${at}.text`, text: block.text, kind: 'text', face: 'serif' },
+          ...oneSideFields(block.oneSide, `${at}.oneSide`, { kind: 'text', face: 'serif' }),
           ...(block.cite ? [{ path: `${at}.cite`, text: block.cite, kind: 'text' as const, face: 'shop' as const }] : []),
         ]
       case 'product':
@@ -82,7 +101,9 @@ export function pageFields(page: PageDocument): CopyField[] {
   return [
     { path: 'title', text: page.title, kind: 'text', face: 'serif' },
     { path: 'description', text: page.description, kind: 'meta' },
+    ...oneSideFields(page.descriptionOneSide, 'descriptionOneSide', { kind: 'meta' }),
     ...(page.intro ? [{ path: 'intro', text: page.intro, kind: 'text' as const, face: 'shop' as const, links: true }] : []),
+    ...oneSideFields(page.introOneSide, 'introOneSide', { kind: 'text', face: 'shop', links: true }),
     ...(page.actions ?? []).flatMap((action, i): CopyField[] => [
       { path: `actions.${i}.label`, text: action.label, kind: 'text', face: 'shop' },
       { path: `actions.${i}.href`, text: action.href, kind: 'href' },

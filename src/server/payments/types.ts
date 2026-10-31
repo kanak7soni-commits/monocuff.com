@@ -23,12 +23,19 @@ export type NextStep =
   /** Nothing more to pay now (cash on delivery). */
   | { kind: 'complete' }
 
+/** Who a UPI payment is made to: the store's UPI ID and legal name (Settings, Contact and legal). */
+export interface UpiPayee {
+  upiId: string
+  name: string
+}
+
 export interface StartPaymentInput {
   paymentId: string
   orderNumber: string
   amount: Paise
   choice: PaymentChoice
   customer: { name: string; email: string; mobile: string }
+  payee: UpiPayee
 }
 
 export interface RefundPaymentInput {
@@ -53,7 +60,7 @@ export interface PaymentProvider {
    * The UPI link a QR code payment encodes, so the payment page can draw the code again after a
    * reload. The same value `start` returned as `qrPayload`.
    */
-  upiQrPayload?(input: { amount: Paise; orderNumber: string; providerRef: string }): string
+  upiQrPayload?(input: { amount: Paise; orderNumber: string; providerRef: string; payee: UpiPayee }): string
   /** The provider's secure page for a card, EMI or net banking payment (the `redirect` step's URL). */
   hostedPageUrl?(paymentId: string): string
 }

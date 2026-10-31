@@ -23,6 +23,7 @@ import { db, type Tx } from '../db/client'
 import { orders, payments, refunds, returns, staff as staffTable, type PaymentEvent } from '../db/schema'
 import { sendRefundIssued } from '../messages'
 import { REFUND_DUE, paymentProvider } from '../orders'
+import { getSettings } from '../site'
 import { isUpiId } from '../payments/types'
 import { recordAction } from './audit'
 import { can, type StaffRole } from './permissions'
@@ -255,7 +256,9 @@ async function settle(
   }
 
   const speed = refundSpeed(refund.method, payment?.method ?? order.paymentMethod)
-  const expectedBy = refundExpectedBy(now, speed)
+  // The refund times the store promises now (Settings, Policies).
+  const windows = (await getSettings()).policies.promises
+  const expectedBy = refundExpectedBy(now, speed, windows)
   let returnNumber: string | null = null
   if (refund.returnId) {
     const [ret] = await tx
@@ -290,7 +293,7 @@ async function settle(
         payee: refund.payee,
       }),
       expectedBy: formatWeekdayDate(expectedBy),
-      window: refundWindow(speed),
+      window: refundWindow(speed, windows),
       dependsOnBank: speed === 'slow',
     },
   }

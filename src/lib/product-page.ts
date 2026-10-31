@@ -5,9 +5,10 @@
  * from the components so the wording is tested once.
  */
 
-import { facts, standIn } from '@/content/facts'
+import { hourLabel } from '@/content/facts'
 import type { CareInstruction } from '@/server/db/schema'
-import { store } from '@/theme/store'
+import { formatINR } from './money'
+import type { SiteSettings } from './site/settings'
 import type { SizeSystem } from './sizes'
 
 /** The woven label on the buy box: "Made in Portugal", "Made in the UK". */
@@ -129,17 +130,18 @@ export function netQuantity(sizeSystem: SizeSystem): string {
 
 /**
  * "Delivery & returns", as on the Product board: delivery times and express, free returns with
- * the refund window, and whether cash on delivery is offered at this price.
+ * the refund window, and whether cash on delivery is offered at this price. Every figure is the
+ * store's live settings (Settings, Policies and Delivery).
  */
-export function deliveryParagraphs(price: number, garment: string): string[] {
-  const days = facts.standardDays
+export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery'>): string[] {
+  const { policies, delivery } = settings
+  const days = delivery.standardDays
   const piece = garment === 'Garment' ? 'it' : `the ${garment.toLowerCase()}`
+  const codMax = formatINR(policies.codMaxOrder)
   return [
-    `Free delivery across India, in ${days.metro} to ${days.rest} working days to most PIN codes. Express next-day delivery is available in ${facts.expressCities} for ${facts.expressFee} when you order by ${facts.expressCutoff}.`,
-    `Free returns within ${facts.returnDays} days, with doorstep pickup. We refund to your original payment method within ${standIn.refundWindow} of receiving ${piece}.`,
-    price > store.policies.codMaxOrder
-      ? `Cash on delivery is not available on orders above ${facts.codMax}.`
-      : `Cash on delivery is available on orders up to ${facts.codMax}.`,
+    `Free delivery across India, in ${days.metro} to ${days.rest} working days to most PIN codes. Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`,
+    `Free returns within ${policies.returnDays} days, with doorstep pickup. We refund to your original payment method within ${policies.promises.refundWindow} of receiving ${piece}.`,
+    price > policies.codMaxOrder ? `Cash on delivery is not available on orders above ${codMax}.` : `Cash on delivery is available on orders up to ${codMax}.`,
   ]
 }
 

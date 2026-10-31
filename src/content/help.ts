@@ -7,7 +7,7 @@
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { sizeCharts, toHalfInch } from './size-charts'
-import type { Block, ContentPage } from './types'
+import type { Block, ContentPage, ShopState } from './types'
 
 export { sizeCharts, toHalfInch }
 export type { WomenSizeRow } from './size-charts'
@@ -21,31 +21,42 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
   /* The size guide. Its tables are drawn from the live size charts when the page renders.      */
   /* ------------------------------------------------------------------------------------------ */
 
+  /*
+   * Each part says when it shows (spec/SIDES.md §12.4): the women's sizes while the shop sells
+   * women, the men's while it sells men, so the guide reads right in all three states.
+   */
+  const women: ShopState[] = ['both', 'women']
+  const men: ShopState[] = ['both', 'men']
+
   const sizeGuideBlocks: Block[] = [
-    { type: 'h2', text: 'Women’s clothing', id: 'women' },
+    { type: 'h2', text: 'Women’s clothing', id: 'women', oneSide: { women: 'Clothing sizes' }, shownWhen: women },
     {
       type: 'p',
       text: 'Coats, dresses, knitwear, shirts and trousers share one size scale. The measurements below are of the body, not the garment.',
+      shownWhen: women,
     },
-    { type: 'sizeChart', chart: 'women', unit: 'cm' },
-    { type: 'sizeChart', chart: 'women', unit: 'in' },
+    { type: 'sizeChart', chart: 'women', unit: 'cm', shownWhen: women },
+    { type: 'sizeChart', chart: 'women', unit: 'in', shownWhen: women },
     {
       type: 'p',
       text: 'Our coats are cut with room for knitwear underneath. Each product page has a note on fit, for example where a style is generous and you may prefer the smaller size.',
+      shownWhen: women,
     },
 
-    { type: 'h2', text: 'Men’s coats and tailoring', id: 'men-coats' },
+    { type: 'h2', text: 'Men’s coats and tailoring', id: 'men-coats', oneSide: { men: 'Coats and tailoring' }, shownWhen: men },
     {
       type: 'p',
       text: 'Coats and jackets are sized by chest measurement in inches: a 40 fits a 40 in chest. Our coats are cut with room for a jacket underneath, so take your usual chest size.',
+      shownWhen: men,
     },
-    { type: 'sizeChart', chart: 'menCoats' },
+    { type: 'sizeChart', chart: 'menCoats', shownWhen: men },
 
-    { type: 'h2', text: 'Men’s knitwear', id: 'men-knitwear' },
-    { type: 'sizeChart', chart: 'menKnitwear' },
+    { type: 'h2', text: 'Men’s knitwear', id: 'men-knitwear', oneSide: { men: 'Knitwear' }, shownWhen: men },
+    { type: 'sizeChart', chart: 'menKnitwear', shownWhen: men },
     {
       type: 'p',
       text: 'If you are between sizes, take the larger for a relaxed fit over a shirt, or the smaller to wear close under a coat.',
+      shownWhen: men,
     },
 
     { type: 'h2', text: 'Gloves', id: 'gloves' },
@@ -63,10 +74,10 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     {
       type: 'list',
       items: [
-        'Bust: around the fullest part, with the tape level under the arms.',
-        'Waist: around the narrowest part, usually just above the navel.',
-        'Hip: around the fullest part, with your feet together.',
-        'Chest: around the fullest part of the chest, under the arms and across the shoulder blades, with the tape level.',
+        { text: 'Bust: around the fullest part, with the tape level under the arms.', shownWhen: women },
+        { text: 'Waist: around the narrowest part, usually just above the navel.', shownWhen: women },
+        { text: 'Hip: around the fullest part, with your feet together.', shownWhen: women },
+        { text: 'Chest: around the fullest part of the chest, under the arms and across the shoulder blades, with the tape level.', shownWhen: men },
         'Hand: around the knuckles of your writing hand, held flat, without the thumb.',
       ],
     },
@@ -310,8 +321,16 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     title: 'Size guide',
     description:
       'Women’s sizes with UK, India and EU equivalents, men’s coat and knitwear sizes, glove sizes, and how to measure yourself and a garment.',
+    descriptionOneSide: {
+      women: 'Women’s sizes with UK, India and EU equivalents, glove sizes, and how to measure yourself and a garment.',
+      men: 'Men’s coat, jacket and knitwear sizes, glove sizes, and how to measure yourself and a garment.',
+    },
     intro:
       'Women’s sizes follow UK and Indian numbering; men’s coats are sized by chest in inches. Each product page also gives the garment’s own measurements, and the model’s height and size.',
+    introOneSide: {
+      women: 'Our sizes follow UK and Indian numbering, with EU equivalents. Each product page also gives the garment’s own measurements, and the model’s height and size.',
+      men: 'Our coats and jackets are sized by chest in inches, and our knitwear from S to XL. Each product page also gives the garment’s own measurements, and the model’s height and size.',
+    },
     blocks: sizeGuideBlocks,
   }
 

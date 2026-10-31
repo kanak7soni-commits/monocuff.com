@@ -22,6 +22,11 @@ export const startingSettings: SiteSettings = {
     name: store.name,
     wordmark: store.wordmark,
     description: store.description,
+    titleLine: store.titleLine,
+    oneSide: {
+      description: { ...store.oneSide.description },
+      titleLine: { ...store.oneSide.titleLine },
+    },
     season: store.season,
     officeName: store.office.name,
   },

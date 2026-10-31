@@ -189,15 +189,26 @@ const oneLayerBlocks: Block[] = [
   {
     type: 'p',
     text: 'Our coats are cut differently. At the workshop in Guimarães that makes them, each coat is laid out alone on the table, the card pattern is chalked around by hand, and the pieces are cut with long shears. It is slower, and it uses more cloth. There are three reasons we do it.',
+    // With Men only, two of the three sections are hidden (spec/SIDES.md §12.4).
+    oneSide: {
+      men: 'Our coats are cut differently. At the workshop in Guimarães that makes them, each coat is laid out alone on the table, the card pattern is chalked around by hand, and the pieces are cut with long shears. It is slower, and it uses more cloth. The reason is in the cloth itself.',
+    },
   },
   { type: 'h2', text: 'Cloth with a direction', id: 'nap' },
   {
     type: 'p',
     text: 'Loden and brushed wool have a nap: the surface fibres lie one way, like the pile of velvet. Seen along the nap the cloth looks lighter, and against it darker. Every piece of a coat has to be laid with the nap running the same way, down the body, or the two sleeves will look like two shades of one colour as soon as you stand in daylight.',
+    oneSide: {
+      women:
+        'Brushed wool has a nap: the surface fibres lie one way, like the pile of velvet. Seen along the nap the cloth looks lighter, and against it darker. Every piece of a coat has to be laid with the nap running the same way, down the body, or the two sleeves will look like two shades of one colour as soon as you stand in daylight.',
+    },
   },
   {
     type: 'p',
     text: 'In a deep stack, heavy cloth also shifts. A double-faced wool of 620 grams a metre, like the one in the [Ink Coat](/products/the-ink-coat), settles under its own weight, and a knife pushing through it drifts slightly from the line by the time it reaches the bottom layers. Cut alone, every piece is exactly the shape of the pattern and lies the way its arrow points.',
+    oneSide: {
+      men: 'In a deep stack, heavy cloth also shifts. A loden of 540 grams a metre, like the one in the [Reading Coat](/products/the-reading-coat), settles under its own weight, and a knife pushing through it drifts slightly from the line by the time it reaches the bottom layers. Cut alone, every piece is exactly the shape of the pattern and lies the way its arrow points.',
+    },
   },
   {
     type: 'image',
@@ -206,10 +217,12 @@ const oneLayerBlocks: Block[] = [
     alt: 'Close-up of charcoal wool twill, the diagonal lines of the weave running across the frame',
     title: 'Double-faced wool from Biella.',
     caption: 'Two cloths woven as one and brushed on both faces, 620 grams a metre.',
+    shownWhen: ['both', 'women'],
   },
-  { type: 'h2', text: 'Checks that meet', id: 'checks' },
+  { type: 'h2', text: 'Checks that meet', id: 'checks', shownWhen: ['both', 'women'] },
   {
     type: 'p',
+    shownWhen: ['both', 'women'],
     text: 'The [Check Overcoat](/products/the-check-overcoat) is made in a small Shetland wool check. On a well-made coat, the check runs unbroken across the front edge, the side seams, the pockets and the back of the collar. That happens only if each piece is placed on the cloth by eye, so that a line of the check falls in the same place on every piece it has to meet. In a stack, no two layers lie exactly over each other, and the check wanders by a few millimetres from one coat to the next.',
   },
   {
@@ -219,10 +232,12 @@ const oneLayerBlocks: Block[] = [
     alt: 'A woman in a brown and cream check overcoat, seen from the front, waist up, one hand at her waist',
     title: 'The Check Overcoat.',
     caption: modelLine(172, 'S'),
+    shownWhen: ['both', 'women'],
   },
-  { type: 'h2', text: 'Silk on the bias', id: 'bias' },
+  { type: 'h2', text: 'Silk on the bias', id: 'bias', shownWhen: ['both', 'women'] },
   {
     type: 'p',
+    shownWhen: ['both', 'women'],
     text: 'The [Bias Slip](/products/the-bias-slip) is cut on the bias, at forty-five degrees to the weave, which is what lets washed silk follow the body without clinging. Silk this fine slides at the touch of the shears, so it is laid on a sheet of paper and cut through the paper, one slip at a time. The seams are then sewn as French seams, with every raw edge enclosed, and the hem is rolled by hand.',
   },
   { type: 'h2', text: 'What it changes', id: 'difference' },
@@ -237,6 +252,9 @@ const oneLayerBlocks: Block[] = [
   {
     type: 'p',
     text: 'You can check any coat in a minute, ours or anyone else’s. Stand by a window and compare the sleeves with the front: they should be the same shade. On a check, follow one line of it across the front edge and round the side seam. Then look inside. A coat that has been cut with care has usually been sewn with care too.',
+    oneSide: {
+      men: 'You can check any coat in a minute, ours or anyone else’s. Stand by a window and compare the sleeves with the front: they should be the same shade. Then look inside. A coat that has been cut with care has usually been sewn with care too.',
+    },
   },
   {
     type: 'p',
@@ -261,6 +279,7 @@ const oneLayer: JournalStory = {
     src: '/images/fabrics/loden.jpg',
     alt: 'Lengths of olive-green wool cloth, folded and stacked one on another',
     title: 'Loden, folded as it comes from the mill.',
+    titleOneSide: { women: 'Wool cloth, folded as it comes from the mill.' },
     caption: 'Each length has a nap, and the nap decides how every piece is laid.',
   },
   theme: 'sage',
@@ -299,10 +318,16 @@ const woolBlocks: Block[] = [
   {
     type: 'p',
     text: 'Shake it off and hang it on its hanger at room temperature, away from heaters, direct sun and hairdryers, which shrink and harden wool. Button it to hold the front in shape. Once it is completely dry, brush it to lift the nap. Loden and double-faced wool are made to shed light rain, so a shower is not a reason to send a coat to the dry cleaner.',
+    oneSide: {
+      women:
+        'Shake it off and hang it on its hanger at room temperature, away from heaters, direct sun and hairdryers, which shrink and harden wool. Button it to hold the front in shape. Once it is completely dry, brush it to lift the nap. Double-faced wool is made to shed light rain, so a shower is not a reason to send a coat to the dry cleaner.',
+      men: 'Shake it off and hang it on its hanger at room temperature, away from heaters, direct sun and hairdryers, which shrink and harden wool. Button it to hold the front in shape. Once it is completely dry, brush it to lift the nap. Loden is made to shed light rain, so a shower is not a reason to send a coat to the dry cleaner.',
+    },
   },
   {
     type: 'p',
     text: 'A waxed cotton trench needs only a wipe with a damp sponge. Never wash it, and never iron the waxed side.',
+    shownWhen: ['both', 'women'],
   },
   { type: 'h2', text: 'Before the monsoon', id: 'storing' },
   {
@@ -338,6 +363,7 @@ const woolBlocks: Block[] = [
         alt: 'Close-up of a grey-brown lambswool knit',
         title: 'Lambswool.',
         caption: 'Fold knitwear and store it in tissue, never on a hanger.',
+        shownWhen: ['both', 'men'],
       },
       {
         src: '/images/products/driving-gloves/1-still-life.jpg',
@@ -392,6 +418,9 @@ const fittingBlocks: Block[] = [
   {
     type: 'p',
     text: 'Bring the piece, if you have it, and wear or bring what you mean to wear with it. A thick jumper changes where a coat sleeve falls, a heel changes where a hem should end, and a coat fitted over a shirt in October will feel tight over knitwear in December. If you are between sizes, tell us when you book and we will have both ready.',
+    oneSide: {
+      men: 'Bring the piece, if you have it, and wear or bring what you mean to wear with it. A thick jumper changes where a coat sleeve falls, a thicker sole changes where a hem should end, and a coat fitted over a shirt in October will feel tight over knitwear in December. If you are between sizes, tell us when you book and we will have both ready.',
+    },
   },
   { type: 'h2', text: 'What the tailor looks at', id: 'fit' },
   {

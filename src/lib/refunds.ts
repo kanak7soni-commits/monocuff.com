@@ -8,10 +8,13 @@
  * lines, and the refunds of an order never add up to more than was paid.
  */
 
-import { standIn } from '@/content/facts'
 import { istNoon, istParts } from './dates'
 import type { Paise } from './money'
 import type { PaymentMethod } from './order-summary'
+import type { Promises } from './site/settings'
+
+/** The refund times the store promises (Settings, Policies): "5 to 7 working days", "3 working days". */
+export type RefundWindows = Pick<Promises, 'refundWindow' | 'fastRefundWindow'>
 
 export type RefundMethod = 'original' | 'upi' | 'bank'
 export type RefundStatus = 'pending' | 'processed'
@@ -109,8 +112,8 @@ export function refundSpeed(method: RefundMethod, paidBy: PaymentMethod | null |
 }
 
 /** "3 working days", "5 to 7 working days" (the Returns & exchanges page's table). */
-export function refundWindow(speed: RefundSpeed): string {
-  return speed === 'fast' ? standIn.fastRefundWindow : standIn.refundWindow
+export function refundWindow(speed: RefundSpeed, windows: RefundWindows): string {
+  return speed === 'fast' ? windows.fastRefundWindow : windows.refundWindow
 }
 
 /** The longest a window can take, in working days: "5 to 7 working days" → 7. */
@@ -133,8 +136,8 @@ export function addWorkingDays(from: Date, days: number): Date {
 }
 
 /** The day a refund made at `from` reaches the customer at the latest (noon IST on that day). */
-export function refundExpectedBy(from: Date, speed: RefundSpeed): Date {
-  return addWorkingDays(from, windowDays(refundWindow(speed)))
+export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows): Date {
+  return addWorkingDays(from, windowDays(refundWindow(speed, windows)))
 }
 
 /* ───────────────────────── Where it goes, in words ───────────────────────── */

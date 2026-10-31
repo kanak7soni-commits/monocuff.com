@@ -15,8 +15,16 @@ import { formatWeekdayDate } from './dates'
 import { formatINR } from './money'
 import type { OrderStatus } from './order-status'
 
-/** The couriers staff choose from when an order leaves: the store's own first (the default), then the others it can use. */
-export const CARRIERS: readonly string[] = [...new Set([store.delivery.carrier, 'Blue Dart', 'Delhivery', 'DTDC', 'India Post'])]
+/** The couriers the store can use besides its own. */
+export const OTHER_CARRIERS: readonly string[] = ['Blue Dart', 'Delhivery', 'DTDC', 'India Post']
+
+/**
+ * The couriers staff choose from when an order leaves: the store's own (Settings, Delivery) first,
+ * the default, then the others it can use.
+ */
+export function carriers(storeCarrier: string): string[] {
+  return [...new Set([storeCarrier, ...OTHER_CARRIERS])]
+}
 
 /** Why an order is cancelled: the staff member's words, and what the customer is told. */
 export const CANCEL_REASONS = [

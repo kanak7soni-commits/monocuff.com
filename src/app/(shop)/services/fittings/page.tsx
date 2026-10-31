@@ -1,12 +1,20 @@
-import { getContentPage } from '@/content'
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { pageMetadata } from '@/lib/metadata'
-import { ContentPage } from '@/ui/ContentPage'
+import { getPage, getSettings } from '@/server/site'
+import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
-const page = getContentPage('/services/fittings')!
+const HREF = '/services/fittings'
 
-export const metadata = pageMetadata({ title: page.title, description: page.description, path: page.href })
+export async function generateMetadata(): Promise<Metadata> {
+  const [page, settings] = await Promise.all([getPage(HREF), getSettings()])
+  if (!page) return {}
+  return pageMetadata({ title: page.title, description: page.description, path: page.href, siteName: settings.store.name })
+}
 
-/** Fittings, alterations and repairs (src/content/about.ts). */
-export default function FittingsPage() {
-  return <ContentPage page={page} />
+/** Fittings, alterations and repairs (Site, Pages in the office): one of the fixed pages, editable but never removed. */
+export default async function FittingsPage() {
+  const page = await getPage(HREF)
+  if (!page) notFound()
+  return <ShopContentPage page={page} />
 }

@@ -1,28 +1,34 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getContentPage, housePages } from '@/content'
 import { pageMetadata } from '@/lib/metadata'
-import { ContentPage } from '@/ui/ContentPage'
+import { getPage, getSettings, listPages } from '@/server/site'
+import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
-/** The atelier and careers pages, under /about (src/content/about.ts). An unknown slug is a 404. */
+/*
+ * The house's pages under /about (Site, Pages in the office): the atelier, careers and any page
+ * added to The house. Prerendered; a page published later renders on its first visit (dynamic
+ * params); an address with no page on the shop is a 404.
+ */
 export const instant = false
 
 const PREFIX = '/about/'
 
-export function generateStaticParams() {
-  return housePages.filter((page) => page.href.startsWith(PREFIX)).map((page) => ({ slug: page.href.slice(PREFIX.length) }))
+export async function generateStaticParams() {
+  const slugs = (await listPages('house')).filter((page) => page.href.startsWith(PREFIX)).map((page) => ({ slug: page.href.slice(PREFIX.length) }))
+  return slugs.length ? slugs : [{ slug: 'none' }]
 }
 
-const pageFor = (slug: string) => getContentPage(`${PREFIX}${slug}`)
+type Params = Promise<{ slug: string }>
+const pageAt = async (params: Params) => getPage(`${PREFIX}${(await params).slug}`)
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const page = pageFor((await params).slug)
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const [page, settings] = await Promise.all([pageAt(params), getSettings()])
   if (!page) return {}
-  return pageMetadata({ title: page.title, description: page.description, path: page.href })
+  return pageMetadata({ title: page.title, description: page.description, path: page.href, siteName: settings.store.name })
 }
 
-export default async function AboutSubPage({ params }: { params: Promise<{ slug: string }> }) {
-  const page = pageFor((await params).slug)
+export default async function AboutSubPage({ params }: { params: Params }) {
+  const page = await pageAt(params)
   if (!page) notFound()
-  return <ContentPage page={page} />
+  return <ShopContentPage page={page} />
 }

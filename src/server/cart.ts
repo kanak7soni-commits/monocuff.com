@@ -2,11 +2,13 @@ import 'server-only'
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { totals, type Totals } from '@/lib/pricing'
+import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { sizeLabel } from '@/lib/sizes'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, productColours, productImages, products, variants } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
+import { getSettings, getShopRules } from './site'
 import { addToWishlist } from './wishlist'
 
 export const MAX_PER_LINE = 5
@@ -39,7 +41,10 @@ export interface CartView {
   totals: Totals
 }
 
-const EMPTY: CartView = { id: null, lines: [], giftWrap: false, giftNote: null, totals: totals([]) }
+/** An empty bag, with what the store's rules say of a total of nothing. */
+function emptyView(rules: ShopRules): CartView {
+  return { id: null, lines: [], giftWrap: false, giftNote: null, totals: totals([], rules) }
+}
 
 async function findCart(viewer: Viewer) {
   const where = viewer.userId ? eq(carts.userId, viewer.userId) : eq(carts.sessionId, viewer.sessionId)
@@ -63,11 +68,11 @@ async function findOrCreateCart(viewer: Viewer) {
 
 /** The viewer's bag with live stock and totals. Request-time: use inside Suspense or actions. */
 export async function getCart(): Promise<CartView> {
-  const viewer = await getViewer()
-  if (!viewer) return EMPTY
+  const [viewer, rules] = await Promise.all([getViewer(), getShopRules()])
+  if (!viewer) return emptyView(rules)
   const cart = await findCart(viewer)
-  if (!cart) return EMPTY
-  return loadCart(cart)
+  if (!cart) return emptyView(rules)
+  return loadCart(cart, rules)
 }
 
 export async function getBagCount(): Promise<number> {
@@ -75,7 +80,7 @@ export async function getBagCount(): Promise<number> {
   return cart.totals.itemCount
 }
 
-async function loadCart(cart: typeof carts.$inferSelect): Promise<CartView> {
+async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules): Promise<CartView> {
   const rows = await db
     .select({ line: cartLines, variant: variants, product: products, colour: productColours })
     .from(cartLines)
@@ -115,7 +120,7 @@ async function loadCart(cart: typeof carts.$inferSelect): Promise<CartView> {
     }
   })
   const pricedInput = rows.map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
-  return { id: cart.id, lines, giftWrap: cart.giftWrap, giftNote: cart.giftNote, totals: totals(pricedInput) }
+  return { id: cart.id, lines, giftWrap: cart.giftWrap, giftNote: cart.giftNote, totals: totals(pricedInput, rules ?? (await getShopRules())) }
 }
 
 export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
@@ -216,7 +221,9 @@ export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
 export async function setGiftOptions(giftWrap: boolean, giftNote: string | null): Promise<BagResult> {
   const viewer = await requireViewer()
   const cart = await findOrCreateCart(viewer)
-  const note = giftNote?.trim().slice(0, 200) || null
+  // A gift note is as long as the store promises (Settings, Policies), and no longer.
+  const longest = (await getSettings()).policies.promises.giftNoteCharacters
+  const note = giftNote?.trim().slice(0, longest) || null
   await db.update(carts).set({ giftWrap, giftNote: giftWrap ? note : null }).where(eq(carts.id, cart.id))
   return { ok: true, cart: await loadCart({ ...cart, giftWrap, giftNote: giftWrap ? note : null }) }
 }
