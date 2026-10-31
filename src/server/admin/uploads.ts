@@ -5,7 +5,7 @@ import type { NextRequest } from 'next/server'
 /*
  * What the office's upload route handlers share (a photograph can be up to 15 MB, more than a
  * Server Action takes): only a form on this site may upload, and a body is read no further than
- * its limit. The products' route (products/[slug]/photographs) keeps its own copy of the same.
+ * its limit. Used by products/[slug]/photographs and site/photographs/upload.
  */
 
 /** Only a form on this site can upload: a request from another site is refused. */

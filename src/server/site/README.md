@@ -139,7 +139,10 @@ draft otherwise), after checking it again (a page it links to may have gone).
 
 **Checks before saving** (`src/lib/site/checks.ts`, `copy-checks.ts`): problems block saving, each by
 its field path (`blocks.3.text`, `link.href`): an amount in a field set in the house serif (written
-or as a fact), a link that is not a site address, https, tel or mailto, a site address with no page,
+or as a fact), a link that is not a site address, https, tel or mailto (`linkKind`; a backslash never
+makes a site address, since browsers read "/\\other.example" as another site), a site address with no page,
+a photograph that is not one of the shop's own files or in the library's storage (`isPhotoAddress`:
+/images/…, /uploads/…, Vercel Blob; another storage adds its host there, as in next.config.ts),
 missing or poor alt text, a description for search engines over 160 characters with its facts filled
 in, an unknown fact, a product not in the shop, a duplicate address (pages and stories). House-style
 notes (exclamation marks, [BRACKETS], "A · B", "click here", the glossary, American spelling, straight
@@ -174,7 +177,8 @@ section's own permission otherwise.
 
 Every Site and Settings screen starts with `SiteScreenHeader` (`_shell/SiteScreen.tsx`): breadcrumbs,
 the title, what it changes in one line (`ADMIN_SECTIONS[].description`), "View on the shop" (new tab)
-and "Last changed today at 3:40 pm by Priya Nair." from the audit log. Request-time parts render
+and "Last changed today at 3:40 pm by Priya Nair." from the audit log (shown only to staff who
+may open the screen). Request-time parts render
 inside Suspense. Each provisional screen is `SitePlaceholder`: replace its page.tsx.
 
 Editors are Client Components fed by a Server Component: the document, its version, the state line
@@ -185,13 +189,16 @@ in `CopyNotes`, `VersionHistory` below. `DraftBar`, `VersionHistory` and the dia
 their own, so they sit outside the editor's `<form>` (DraftBar's buttons submit it by id). For
 documents edited as a whole, keep the value in state and send it as JSON (`<input type="hidden"
 name="value" value={JSON.stringify(value)} />`); `getIn`, `setIn`, `moveItem`, `errorsUnder` and
-`errorsAfterReorder` (src/lib/site/edit.ts) help map the server's paths to fields.
+`errorsAfterReorder` (src/lib/site/edit.ts) help map the server's paths to fields. Hold the value
+and version with `useDocumentState` (src/ui/admin/DraftBar): when a newer version reaches the page
+while staff have typed, it keeps their words and the version they typed on, so saving is refused as
+a conflict instead of writing over someone else's change.
 
 **Preview convention**: a staff-only preview is a page under `/admin/preview/<kind>/<id>` in the
 `(preview)` route group: it calls `requireStaff('content.view', path)` inside Suspense, reads the
 draft, fills in facts from `readStoredSettings()` (fresh), and renders the shop's own component inside
 `<PreviewFrame what="the draft of …" backHref shopHref>`, which adds the Preview band and the shop's
-frame. Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
+frame (`current` when nothing is waiting to be published, so the band does not call it a draft). Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
 `/admin/preview/pages/[id]`. The editor's `DraftBar previewHref` links to it (new tab).
 
 ## Worked example: the announcement, end to end
@@ -267,8 +274,10 @@ lookups that parse them depend on them).
 - **Home pages and collections**: `getDocument('home.women' | 'home.men' | 'home.bands' | 'collections')`.
 - **Catalogue lists, sides, appearance, newsletter**: categories (`categories.hidden`), fabrics, size
   charts (`getSizeCharts()` for the drawer too), `settings.sides`, `settings.appearance`
-  (`contrastFailures` in src/lib/site/contrast.ts is the check tests/unit/theme.test.ts uses), the
-  subscribers list. A table of yours that holds library photographs (a fabric's swatch) must be
+  (`contrastFailures` in src/lib/site/contrast.ts is the check tests/unit/theme.test.ts uses; the
+  engine does not run it yet, so the appearance assignment adds the refusal to `saveDocument` and
+  `restoreDocument` for `settings.appearance` before anything reads the colours; `houseFace` is
+  already limited to HOUSE_FACES), the subscribers list. A table of yours that holds library photographs (a fabric's swatch) must be
   added to `photographUsage()` (src/server/admin/site/usage.ts), so the library says where each is
   used and refuses to remove one in use; a fabric or category added or removed calls
   `expireSiteContent([...], ['editorial' | 'collections'])` so the proxy answers it at once.

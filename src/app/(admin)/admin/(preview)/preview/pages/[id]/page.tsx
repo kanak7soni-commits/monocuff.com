@@ -33,8 +33,15 @@ async function Preview({ params }: { params: Promise<{ id: string }> }) {
   const [page, settings] = await Promise.all([readPage(pageId), readStoredSettings()])
   if (!page) notFound()
   const draft = toContentPage(page, resolveFacts(page.value, factValues(settings)))
+  // A published page with no draft waiting: the preview is what the shop shows.
+  const current = !page.info.hasDraft && page.info.isPublished
   return (
-    <PreviewFrame what={`the draft of ${draft.title}`} backHref="/admin/site/pages" shopHref={page.published ? page.href : null}>
+    <PreviewFrame
+      what={current ? draft.title : `the draft of ${draft.title}`}
+      current={current}
+      backHref="/admin/site/pages"
+      shopHref={page.published ? page.href : null}
+    >
       <ContentPage page={draft} />
     </PreviewFrame>
   )

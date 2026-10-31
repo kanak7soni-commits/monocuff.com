@@ -10,6 +10,11 @@ export interface PreviewFrameProps {
   backHref: string
   /** The page on the shop now, when it is there ("/help/delivery"). */
   shopHref?: string | null
+  /**
+   * Nothing is waiting to be published: what is shown is what the shop shows ("Delivery"). The band
+   * then says so rather than calling it a draft.
+   */
+  current?: boolean
   /** The shop page itself, rendered with the draft. */
   children: ReactNode
 }
@@ -27,21 +32,23 @@ export interface PreviewFrameProps {
  *     <ContentPage page={draftPage} />
  *   </PreviewFrame>
  */
-export function PreviewFrame({ what, backHref, shopHref, children }: PreviewFrameProps) {
+export function PreviewFrame({ what, backHref, shopHref, current, children }: PreviewFrameProps) {
   return (
     <>
-      <PreviewBand what={what} backHref={backHref} shopHref={shopHref} />
+      <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} />
       <ShopFrame>{children}</ShopFrame>
     </>
   )
 }
 
 /** The band alone (the style guide shows it; PreviewFrame puts it above the shop's frame). */
-export function PreviewBand({ what, backHref, shopHref }: Omit<PreviewFrameProps, 'children'>) {
+export function PreviewBand({ what, backHref, shopHref, current = false }: Omit<PreviewFrameProps, 'children'>) {
   return (
     <div className={styles.band} role="region" aria-label="Preview">
       <p className={styles.mark}>Preview</p>
-      <p className={styles.text}>This is {what}, as customers will see it once it is published. It is not on the shop yet.</p>
+      <p className={styles.text}>
+        {current ? `This is ${what}. It has no draft waiting, so customers see the same on the shop.` : `This is ${what}, as customers will see it once it is published. It is not on the shop yet.`}
+      </p>
       <p className={styles.links}>
         <Link href={backHref} className={styles.link}>
           Back to the editor

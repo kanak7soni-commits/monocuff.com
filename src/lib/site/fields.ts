@@ -63,10 +63,16 @@ export type LinkKind = (typeof LINK_KINDS)[number]
 /** Facts written {{name}} inside an address are allowed (a telephone link that follows the store's number). */
 const FACT = /\{\{\s*[a-zA-Z][a-zA-Z0-9]*\s*\}\}/
 
+/**
+ * A site path: one slash, then no whitespace and no backslash. Browsers read "/\\other.example" as
+ * "//other.example", another site, so a backslash never makes a site address.
+ */
+const SITE_PATH = /^\/(?![/\\])[^\s\\]*$/
+
 /** What kind of address this is, or null when it is none the shop can link to. */
 export function linkKind(href: string): LinkKind | null {
   const value = href.trim()
-  if (/^\/(?!\/)[^\s]*$/.test(value)) return 'site'
+  if (SITE_PATH.test(value)) return 'site'
   if (/^https:\/\/[^\s/]+\.[^\s]+$/i.test(value)) return 'https'
   if (/^tel:\+?[\d-]{3,20}$/.test(value)) return 'tel'
   if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'mailto'
@@ -86,6 +92,7 @@ export function hrefShapeAllowed(href: string): boolean {
   const at = value.search(FACT)
   if (at < 0) return linkKind(value) !== null
   const before = value.slice(0, at)
+  if (before.includes('\\')) return false
   return before === '' || /^\/(?!\/)\S*$/.test(before) || /^https:\/\/\S*$/i.test(before) || /^(tel|mailto):\S*$/.test(before)
 }
 
@@ -128,6 +135,18 @@ export const isoDateSchema = z
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Enter a real date.')
 
 /**
+ * Where a photograph can be: this site's own files (a built-in photograph, "/images/editorial/…", or
+ * one uploaded to the library on the local disk, "/uploads/site/…") or Vercel Blob, where the library
+ * keeps uploads on Vercel (src/server/storage). The same hosts as next.config.ts's
+ * `images.remotePatterns` and the Content-Security-Policy's img-src: a photograph anywhere else
+ * could not be shown. Adding another storage means adding its host here too.
+ */
+export function isPhotoAddress(value: string): boolean {
+  if (/[\s\\]/.test(value) || value.includes('..')) return false
+  return /^\/(images|uploads)\/[^/]\S*$/.test(value) || /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/\S+$/i.test(value)
+}
+
+/**
  * A photograph: a built-in one (a key of src/data/images.json, "/images/editorial/…") or one
  * uploaded to the library (its URL, "/uploads/site/…" or the storage's https address).
  */
@@ -136,7 +155,7 @@ export const photoSrcSchema = z
   .trim()
   .min(1, 'Choose a photograph.')
   .max(500, 'Choose a photograph from the library.')
-  .refine((value) => /^\/(images|uploads)\/[^\s]+$/.test(value) || /^https:\/\/[^\s]+$/.test(value), 'Choose a photograph from the library.')
+  .refine(isPhotoAddress, 'Choose a photograph from the library.')
 
 /** What the photograph shows, for customers who cannot see it (as product photographs). */
 export const altSchema = z

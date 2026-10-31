@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useMemo, useRef, useState } from 'react'
+import { plainText } from '@/content/text'
 import { factToken, type FactGroup, type FactOption } from '@/lib/site/facts'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
@@ -122,7 +123,8 @@ export function FactsMenu({ facts, target, serif = false, links = false, onInser
                   <li key={fact.name}>
                     <button type="button" className={styles.fact} onClick={() => choose(fact)}>
                       <span className={styles.factLabel}>{fact.label}</span>
-                      <span className={styles.factValue}>{fact.value}</span>
+                      {/* As customers read it: a fact written as a link shows its words. */}
+                      <span className={styles.factValue}>{plainText(fact.value)}</span>
                       <span className={styles.factDescription}>{fact.description}</span>
                     </button>
                   </li>

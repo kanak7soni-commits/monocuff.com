@@ -9,7 +9,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contentPages, journalIndex, journalStories } from '@/content'
 import { atelier, campaigns, gifting } from '@/content/campaign'
-import { collectionWordsWith } from '@/content/collections'
+import { collectionIntroduction, collectionWordsWith, FITTINGS_TILE, LOOK_ROWS, showsFittingsTile } from '@/content/collections'
+import type { CollectionKind } from '@/lib/listing'
 import { sizeCharts } from '@/content/size-charts'
 import { readingMinutes } from '@/content/text'
 import { builtInImageSize, editorialImage, staticImage } from '@/lib/images'
@@ -21,7 +22,8 @@ import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces } from '@/lib/site/facts'
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, setIn } from '@/lib/site/edit'
-import { hrefShapeAllowed } from '@/lib/site/fields'
+import { hrefShapeAllowed, isPhotoAddress, linkKind } from '@/lib/site/fields'
+import { builtInPhotos } from '@/lib/site/media'
 import { addressProblem, isKnownSitePath, pagePath } from '@/lib/site/links'
 import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, type SiteSettings } from '@/lib/site/settings'
 import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
@@ -88,10 +90,37 @@ describe('the schemas', () => {
       expect(hrefShapeAllowed(href), href).toBe(true)
     }
     expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Book a fitting', href: '{{whatsappHref}}' } }).success).toBe(true)
-    for (const href of ['javascript:alert(1)//{{name}}', 'JavaScript:{{name}}', 'data:text/html,{{name}}', '//other.example/{{name}}', 'http://{{name}}.example', ' javascript:{{name}}']) {
+    for (const href of ['javascript:alert(1)//{{name}}', 'JavaScript:{{name}}', 'data:text/html,{{name}}', '//other.example/{{name}}', 'http://{{name}}.example', ' javascript:{{name}}', '/\\other.example/{{name}}']) {
       expect(hrefShapeAllowed(href), href).toBe(false)
       expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Book a fitting', href } }).success, href).toBe(false)
     }
+  })
+
+  it('never take a backslash for a site address: browsers open "/\\\\other.example" as another site', () => {
+    for (const href of ['/\\other.example', '/\\\\other.example', '/help\\..\\x']) {
+      expect(linkKind(href), href).toBeNull()
+      expect(hrefShapeAllowed(href), href).toBe(false)
+      expect(addressProblem(href, ['/help/returns']), href).not.toBeNull()
+    }
+    expect(linkKind('/help/returns#refunds')).toBe('site')
+  })
+
+  it('take photographs only from the shop’s own files and the library’s storage, which the shop can show', () => {
+    for (const src of ['/images/editorial/atelier-tools.jpg', '/uploads/site/2026/0b0f2c1e.jpg', 'https://abc123.public.blob.vercel-storage.com/site/2026/0b0f.jpg']) {
+      expect(isPhotoAddress(src), src).toBe(true)
+    }
+    for (const src of ['https://other.example/photo.jpg', 'http://abc.public.blob.vercel-storage.com/x.jpg', '//other.example/x.jpg', '/uploads/../.env', '/images\\x.jpg', 'javascript:alert(1)']) {
+      expect(isPhotoAddress(src), src).toBe(false)
+    }
+    // The library offers photographs, not the drawing shown for a product without one.
+    const library = builtInPhotos()
+    expect(library.some((p) => p.src.endsWith('.svg') || p.src.includes('/placeholders/'))).toBe(false)
+    expect(library.some((p) => p.src === '/images/editorial/atelier-tools.jpg')).toBe(true)
+  })
+
+  it('offer only the house typefaces the shop can load', () => {
+    expect(SETTINGS_SCHEMAS.appearance.safeParse({ ...startingSettings.appearance, houseFace: 'castoro' }).success).toBe(true)
+    expect(SETTINGS_SCHEMAS.appearance.safeParse({ ...startingSettings.appearance, houseFace: 'Comic Sans; color: red' }).success).toBe(false)
   })
 })
 
@@ -103,7 +132,7 @@ describe('the starting content, stored with facts', () => {
     expect(stored.map((p) => p.href)).toEqual(contentPages.map((p) => p.href))
     for (const row of stored) {
       const resolved = toContentPage(row, resolveFacts(row.document, startingFacts))
-      expect(resolved, row.href).toEqual(contentPages.find((p) => p.href === row.href))
+      expect(resolved, row.href).toStrictEqual(contentPages.find((p) => p.href === row.href))
     }
   })
 
@@ -113,26 +142,51 @@ describe('the starting content, stored with facts', () => {
     for (const row of stored) {
       const document = resolveFacts(row.document, startingFacts)
       const today = journalStories.find((s) => s.slug === row.slug)!
-      expect(toJournalStory(row.slug, document, readingMinutes(document.blocks)), row.slug).toEqual(today)
+      expect(toJournalStory(row.slug, document, readingMinutes(document.blocks)), row.slug).toStrictEqual(today)
     }
-    expect(resolveFacts(startingDocument('journal.index'), startingFacts)).toEqual(journalIndex)
+    expect(resolveFacts(startingDocument('journal.index'), startingFacts)).toStrictEqual(journalIndex)
   })
 
   it('is today’s home pages, bands and collection words once their facts are filled in', () => {
     for (const side of ['women', 'men'] as const) {
       const { journal, ...home } = resolveFacts(startingDocument(`home.${side}`), startingFacts)
       expect(journal).toEqual([])
-      expect(home).toEqual(campaigns[side])
+      expect(home).toStrictEqual(campaigns[side])
     }
-    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toEqual({ gifting, atelier })
-    expect(resolveFacts(startingDocument('collections'), startingFacts)).toEqual(collectionWordsWith(startingFacts))
+    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ gifting, atelier })
+    expect(resolveFacts(startingDocument('collections'), startingFacts)).toStrictEqual(collectionWordsWith(startingFacts))
+  })
+
+  it('is exactly what the collection pages show today: introductions, look rows, the fittings tile and where it hides', () => {
+    const words = resolveFacts(startingDocument('collections'), startingFacts)
+    expect(words.lookRows).toStrictEqual(LOOK_ROWS)
+    expect(words.fittingsTile).toStrictEqual(FITTINGS_TILE)
+    for (const side of ['women', 'men'] as const) {
+      const keys: [CollectionKind, string][] = [['new-in', 'new-in'], ['sale', 'sale'], ...CATEGORIES.filter((c) => c.side === side).map((c): [CollectionKind, string] => ['category', c.slug])]
+      for (const [kind, slug] of keys) {
+        const key = `${side}/${kind === 'category' ? slug : kind}`
+        expect(words.introductions[key] ?? 'DESCRIPTION', key).toBe(collectionIntroduction(side, kind, slug, 'DESCRIPTION'))
+        expect(!words.fittingsTileHiddenIn.includes(key), key).toBe(showsFittingsTile(kind, slug, side))
+      }
+    }
   })
 
   it('is today’s settings once the menus’ facts are filled in', () => {
     const settings = startingSiteSettings()
-    expect(resolveFacts(settings.menus, factValues(settings))).toEqual(copy(startingSettings.menus))
-    expect(settings.announcement).toEqual({ on: true, ...copy(store.announcement) })
-    expect(settings.sides).toEqual({ women: true, men: true })
+    expect(resolveFacts(settings.menus, factValues(settings))).toStrictEqual(copy(startingSettings.menus))
+    expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement) })
+    expect(settings.sides).toStrictEqual({ women: true, men: true })
+    // Every other group is store.ts's values (and the promises of src/content/facts.ts), unchanged.
+    expect(settings.store).toStrictEqual({ name: store.name, wordmark: store.wordmark, description: store.description, season: store.season, officeName: store.office.name })
+    expect(settings.contact.gstin).toBe(store.gstin)
+    expect(settings.contact.clientServices).toStrictEqual({ phone: store.clientServices.phone, email: store.clientServices.email, hours: store.clientServices.hours })
+    expect(settings.contact.atelier).toStrictEqual({ ...store.atelier })
+    expect(settings.contact.grievanceOfficer).toStrictEqual({ ...store.grievanceOfficer })
+    for (const [name, value] of Object.entries(store.policies)) expect((settings.policies as Record<string, unknown>)[name], name).toStrictEqual(Array.isArray(value) ? [...value] : value)
+    expect(settings.delivery.standardDays).toStrictEqual({ ...store.delivery.standardDays })
+    expect(settings.delivery.expressPrefixes).toStrictEqual([...store.delivery.expressPrefixes])
+    expect(settings.delivery.remotePrefixes).toStrictEqual([...store.delivery.remotePrefixes])
+    expect(startingDocument('size-charts')).toStrictEqual(sizeCharts)
   })
 
   it('stores facts rather than their values, so a policy changed in the office changes the words', () => {

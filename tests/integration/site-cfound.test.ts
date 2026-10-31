@@ -277,6 +277,32 @@ describe('documents with drafts', () => {
     expect(await discardDocumentDraft(owner, 'home.women', at + 5)).toMatchObject({ ok: false, message: 'There is no draft to discard.' })
   })
 
+  it('refuses a photograph the shop cannot show and an address that would leave the site, beside their fields', async () => {
+    const home = startingDocument('home.women')
+    const before = await versionOf('home.women')
+    const result = await as('manager', () =>
+      saveDocumentAction(
+        null,
+        form({
+          key: 'home.women',
+          version: String(before),
+          value: JSON.stringify({ ...home, hero: { ...home.hero, src: 'https://other.example/coat.jpg', width: 2000, height: 1333 }, primary: { ...home.primary, href: '/\\other.example' } }),
+          intent: 'publish',
+        }),
+      ),
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.fieldErrors?.['hero.src']).toBe('Choose a photograph from the library.')
+    expect(result.fieldErrors?.['primary.href']).toMatch(/address on this site/)
+    expect(await versionOf('home.women')).toBe(before)
+    expect(tagsExpired()).toEqual([])
+    // An uploaded photograph in the library's storage is accepted (with its size).
+    const uploaded = await saveDocument(await actor('manager'), 'home.women', { ...home, hero: { ...home.hero, src: '/uploads/site/2026/review-check.jpg', width: 2000, height: 1333 } }, before, { publish: false })
+    expect(uploaded.ok).toBe(true)
+    await discardDocumentDraft(await actor('manager'), 'home.women', before + 1)
+  })
+
   it('refuses an amount in the house typeface and a chalk mark that is not a word of the headline', async () => {
     const home = startingDocument('home.women')
     const result = await saveDocument(await actor('owner'), 'home.women', { ...home, heroTitle: 'Coats from {{giftCardFrom}}', headline: { ...home.headline, chalk: 'nowhere' } }, await versionOf('home.women'), { publish: false })

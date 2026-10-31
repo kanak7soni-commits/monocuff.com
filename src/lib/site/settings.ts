@@ -9,6 +9,7 @@
 
 import { z } from 'zod'
 import { STATES } from '@/lib/states'
+import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './fields'
 
 /* ───────────────────────── Store details ───────────────────────── */
@@ -262,6 +263,8 @@ export type MenusSettings = z.output<typeof menusSettingsSchema>
  * The named colours of the dye book (src/theme/tokens.css, layer 1) that the office can change.
  * Roles (layer 2) keep pointing at them, so a colour changed here changes every role that uses it.
  */
+const HOUSE_FACE_KEYS = HOUSE_FACES.map((face) => face.key) as [HouseFaceKey, ...HouseFaceKey[]]
+
 export const NAMED_COLOURS = [
   'chambray',
   'chambray-deep',
@@ -291,7 +294,7 @@ export const appearanceSettingsSchema = z.object({
   /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value. */
   colours: z.partialRecord(z.enum(NAMED_COLOURS), hexSchema),
   /** The house typeface, a key of HOUSE_FACES in src/theme/faces.ts. */
-  houseFace: z.string().trim().min(1, 'Choose the house typeface.').max(40),
+  houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose one of the house typefaces.' }),
   /** The wordmark's letter spacing in em (0.34 in tokens.css). Null keeps tokens.css's. */
   wordmarkTracking: z.number().min(0, 'Choose a letter spacing of 0 or more.').max(0.6, 'Choose a letter spacing of 0.6 at most.').nullable(),
 })

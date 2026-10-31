@@ -21,8 +21,10 @@ export interface DocumentState<T> {
  * The value and version an editor holds, kept right while the page refreshes around it. After a save
  * the server sends the page again with the new version: the editor moves on to it at once (from the
  * save's result, so a second save straight away is not refused as a conflict with oneself) and keeps
- * what is on screen. A newer version arriving from the server for another reason (a restore from the
- * history) replaces the value, unless staff have typed since, which is never thrown away.
+ * what is on screen. A newer version arriving from the server for another reason replaces the value
+ * when nothing has been typed; when something has, both the words typed and the version they were
+ * typed on are kept, so saving them is refused as a conflict (with who saved and when) rather than
+ * silently writing over the newer version.
  *
  *   const doc = useDocumentState(props.value, props.version)
  *   const form = useAdminForm(saveAction, { onSuccess: (result) => { doc.saved(result); toast({ message: result.message }) } })
@@ -32,9 +34,9 @@ export function useDocumentState<T>(stored: T, storedVersion: number): DocumentS
   const [value, setRaw] = useState(stored)
   const [version, setVersion] = useState(storedVersion)
   const [edited, setEdited] = useState(false)
-  if (storedVersion > version) {
+  if (storedVersion > version && !edited) {
     setVersion(storedVersion)
-    if (!edited) setRaw(stored)
+    setRaw(stored)
   }
   return {
     value,

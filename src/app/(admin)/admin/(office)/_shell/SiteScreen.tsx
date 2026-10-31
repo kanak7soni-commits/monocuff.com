@@ -1,8 +1,8 @@
 import { Suspense, type ReactNode } from 'react'
 import { changedLine } from '@/lib/site/versions'
-import { ADMIN_GROUPS, type AdminSectionKey } from '@/server/admin/permissions'
+import { ADMIN_GROUPS, can, type AdminSectionKey } from '@/server/admin/permissions'
 import { lastChange, sectionByKey } from '@/server/admin/site/overview'
-import { requireStaff } from '@/server/admin/session'
+import { getStaff, requireStaff } from '@/server/admin/session'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
@@ -82,8 +82,13 @@ export function ViewOnShop({ href, label = 'View on the shop' }: { href: string;
   )
 }
 
-/** "Last changed today at 3:40 pm by Priya Nair." from the audit log. */
+/**
+ * "Last changed today at 3:40 pm by Priya Nair." from the audit log. Staff names are office data,
+ * so it is shown only to a staff member who may open the screen (the proxy checks too).
+ */
 export async function LastChanged({ section }: { section: AdminSectionKey }) {
+  const viewer = await getStaff()
+  if (!viewer || !can(viewer.role, sectionByKey(section).permission)) return null
   const change = await lastChange(section).catch(() => null)
   return <p className={styles.changed}>{changedLine(change?.at ?? null, change?.by ?? null)}</p>
 }
@@ -107,7 +112,7 @@ export function SitePlaceholder({ section, path }: { section: AdminSectionKey; p
 async function Checked({ path, permission }: { section: AdminSectionKey; path: string; permission: Parameters<typeof requireStaff>[0] }) {
   await requireStaff(permission, path)
   return (
-    <Notice tone="info" title="This screen is being set up">
+    <Notice tone="info" title="This screen is being set up.">
       Until it is ready, the shop keeps showing what it shows today.
     </Notice>
   )

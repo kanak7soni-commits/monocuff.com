@@ -52,18 +52,23 @@ export function builtInName(src: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
+/** Drawings the shop stands in for a missing product photograph: never offered as a photograph. */
+const STAND_INS = /^\/images\/products\/placeholders\/|\.svg$/
+
 /** The built-in photographs, as library entries. `alts` gives a description already used with each, when there is one. */
 export function builtInPhotos(alts: ReadonlyMap<string, string> = new Map()): LibraryPhoto[] {
-  return Object.entries(table).map(([src, entry]) => ({
-    kind: 'built-in' as const,
-    id: null,
-    src,
-    width: entry.width,
-    height: entry.height,
-    name: builtInName(src),
-    alt: alts.get(src) ?? '',
-    credit: entry.credit ?? null,
-  }))
+  return Object.entries(table)
+    .filter(([src]) => !STAND_INS.test(src))
+    .map(([src, entry]) => ({
+      kind: 'built-in' as const,
+      id: null,
+      src,
+      width: entry.width,
+      height: entry.height,
+      name: builtInName(src),
+      alt: alts.get(src) ?? '',
+      credit: entry.credit ?? null,
+    }))
 }
 
 /** Whether a photograph matches what was typed in the library's search (its name, description, credit or file). */
