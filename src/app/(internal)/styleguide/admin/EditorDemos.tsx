@@ -108,7 +108,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
           pending={false}
           discard={{ action: demoAction, hidden: { key: 'home.women', version: '4' } }}
         />
-        <DraftBar form="demo-draft-form" version={4} state="What you see here is on the shop. Saving puts your changes there at once." drafts={false} pending={false} readOnly="You can see the announcement but not change it. Managers and owners can." />
+        <DraftBar form="demo-draft-form" version={4} state="What you see here is on the shop." drafts={false} pending={false} readOnly="You can see the announcement but not change it. Managers and owners can." />
       </AdminSection>
     </>
   )

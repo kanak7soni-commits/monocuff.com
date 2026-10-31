@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { isSitePath } from '@/content/text'
+import { linkKind } from '@/lib/site/fields'
 import type { AnnouncementSettings } from '@/lib/site/settings'
 import styles from './SiteHeader.module.css'
 
@@ -16,7 +17,8 @@ export function AnnouncementBar({ announcement }: { announcement: AnnouncementSe
     <div className={styles.announcement}>
       <p className={styles.announceLong}>
         <span>{announcement.text}</span>
-        {isSitePath(href) ? <Link href={href}>{label}</Link> : <a href={href}>{label}</a>}
+        {/* An address of a kind the office refuses (never saved through it) is left out rather than linked. */}
+        {!linkKind(href) ? null : isSitePath(href) ? <Link href={href}>{label}</Link> : <a href={href}>{label}</a>}
       </p>
       <p className={styles.announceShort}>{announcement.shortText}</p>
     </div>

@@ -15,7 +15,7 @@ import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { discardDocumentDraft, documentHistory, publishDocument, readDocument, restoreDocument, saveDocument } from '@/server/admin/site/documents'
 import { listLibrary, removePhotograph, uploadPhotograph } from '@/server/admin/site/media'
-import { createPage, publishPage, removePage, savePage, unpublishPage } from '@/server/admin/site/pages'
+import { createPage, listOfficePages, publishPage, removePage, savePage, unpublishPage } from '@/server/admin/site/pages'
 import { createStory, publishStory, removeStory, restoreStory, saveStory, storyHistory, unpublishStory } from '@/server/admin/site/stories'
 import { whereLinked } from '@/server/admin/site/usage'
 import { lastChange } from '@/server/admin/site/overview'
@@ -26,6 +26,7 @@ import { loadStartingContent } from '@/server/site/load'
 import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from '@/server/site/stored'
 import { startingDocument, startingPages, startingStories } from '@/server/site/starting-content'
 import { getSettings } from '@/server/site'
+import { store } from '@/theme/store'
 
 /*
  * The site's content foundation against a real database (CONTENT.md): the office's engine per role,
@@ -413,6 +414,11 @@ describe('the photographs library', () => {
     const found = await as('assistant', () => pickerPhotographsAction('atelier window'))
     expect(found.ok && found.photos.map((p) => p.src)).toEqual([uploaded.photo.src])
     expect((await listLibrary({ kind: 'built-in' })).every((p) => p.kind === 'built-in')).toBe(true)
+    // Where each photograph is used, in the words staff read: titles with their facts filled in.
+    const wide = (await listLibrary({ kind: 'built-in' })).find((p) => p.src === '/images/editorial/reading-coat-wide.jpg')!
+    expect(wide.usedIn.map((p) => p.label)).toContain(`About ${store.name} (page)`)
+    expect(JSON.stringify(wide.usedIn)).not.toContain('{{')
+    expect((await listOfficePages()).filter((p) => p.title.includes('{{'))).toEqual([])
 
     // Used in a story's draft: it cannot be removed, and the refusal says where.
     const [story] = await db.select().from(journalStories).limit(1)

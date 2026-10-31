@@ -21,6 +21,7 @@ import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces } from '@/lib/site/facts'
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, setIn } from '@/lib/site/edit'
+import { hrefShapeAllowed } from '@/lib/site/fields'
 import { addressProblem, isKnownSitePath, pagePath } from '@/lib/site/links'
 import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, type SiteSettings } from '@/lib/site/settings'
 import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
@@ -80,6 +81,17 @@ describe('the schemas', () => {
     expect(messages).toContain('Keep the announcement to 140 characters.')
     expect(messages.some((m) => /address on this site/.test(m))).toBe(true)
     expect(messages.join(' ')).not.toMatch(/string|undefined|regex|schema/i)
+  })
+
+  it('never let a fact make a link to anything but a site page, https, tel or mailto', () => {
+    for (const href of ['{{whatsappHref}}', '{{phoneHref}}', '/help/{{season}}', 'https://wa.me/{{phone}}', 'mailto:{{email}}', '/help/returns#refunds']) {
+      expect(hrefShapeAllowed(href), href).toBe(true)
+    }
+    expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Book a fitting', href: '{{whatsappHref}}' } }).success).toBe(true)
+    for (const href of ['javascript:alert(1)//{{name}}', 'JavaScript:{{name}}', 'data:text/html,{{name}}', '//other.example/{{name}}', 'http://{{name}}.example', ' javascript:{{name}}']) {
+      expect(hrefShapeAllowed(href), href).toBe(false)
+      expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Book a fitting', href } }).success, href).toBe(false)
+    }
   })
 })
 

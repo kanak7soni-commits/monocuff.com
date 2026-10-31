@@ -167,7 +167,12 @@
   color: var(--thread-text);
 }
 
-.heart {
+/*
+ * Doubled, as SearchDialog's .cardHeart is: WishlistButton's own .icon sets `position: relative`
+ * with the same weight, and which of the two stylesheets a build loads last is not fixed, so a
+ * single class could leave the heart under the card instead of on the photograph.
+ */
+.heart.heart {
   position: absolute;
   top: 0;
   right: 0;

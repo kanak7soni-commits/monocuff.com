@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { formatStamp } from '@/lib/admin-format'
+import { coverSizes } from '@/lib/images'
 import { oneOf, param, type SearchParamsRecord } from '@/lib/admin-query'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -83,7 +84,7 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
               return (
                 <li key={photo.src} className={styles.card}>
                   <div className={styles.frame}>
-                    <Image src={photo.src} alt={photo.alt || ''} width={photo.width} height={photo.height} sizes="(min-width: 1080px) 220px, (min-width: 768px) 30vw, 44vw" quality={60} loading={index < 8 ? 'eager' : 'lazy'} className={styles.image} />
+                    <Image src={photo.src} alt={photo.alt || ''} width={photo.width} height={photo.height} sizes={coverSizes('(min-width: 1440px) 290px, (min-width: 1080px) 22vw, (min-width: 768px) 30vw, 46vw', photo, 4 / 5)} quality={60} loading={index < 8 ? 'eager' : 'lazy'} className={styles.image} />
                   </div>
                   <h3 className={styles.name}>{photo.kind === 'uploaded' && photo.id != null ? <Link href={`${PATH}/${photo.id}`}>{photo.name}</Link> : photo.name}</h3>
                   <p className={styles.meta}>

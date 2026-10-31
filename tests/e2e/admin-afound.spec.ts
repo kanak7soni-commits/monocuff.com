@@ -243,8 +243,8 @@ test.describe('the office for each role', () => {
       const response = await page.goto(path)
       expect(response!.status(), path).toBe(404)
       await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that' })).toBeVisible()
-      // Inside the office, not the shop: the navigation of the role, and no Bag.
-      await expect(office(page).getByRole('link', { name: 'Orders' })).toBeVisible()
+      // Inside the office, not the shop: the navigation of the role (on phones, its groups), and no Bag.
+      await expect(office(page).getByRole('link', { name: isPhone(page) ? 'Shop' : 'Orders', exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: /^Bag/ })).toHaveCount(0)
       await expect(page).toHaveTitle('Atelier office')
     }

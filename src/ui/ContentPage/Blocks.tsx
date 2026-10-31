@@ -4,6 +4,7 @@ import { Fragment, type CSSProperties } from 'react'
 import { isSitePath, parseInline } from '@/content/text'
 import type { Block, Figure, SizeChartKey } from '@/content/types'
 import { coverSizes, editorialImage } from '@/lib/images'
+import { linkKind } from '@/lib/site/fields'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
 import { Accordion } from '@/ui/Accordion'
@@ -21,13 +22,14 @@ export interface InlineTextProps {
 
 /**
  * Text with its [label](href) links: site paths as `<Link>`, and https:, tel: and mailto:
- * addresses as plain `<a>` (https: links open in the same tab).
+ * addresses as plain `<a>` (https: links open in the same tab). An address of any other kind
+ * (which the office refuses on saving) shows its words without a link.
  */
 export function InlineText({ text }: InlineTextProps) {
   return (
     <>
       {parseInline(text).map((run, index) =>
-        run.kind === 'text' ? (
+        run.kind === 'text' || !linkKind(run.href) ? (
           <Fragment key={index}>{run.text}</Fragment>
         ) : isSitePath(run.href) ? (
           <Link key={index} href={run.href}>

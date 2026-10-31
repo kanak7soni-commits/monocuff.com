@@ -35,7 +35,7 @@ async function Editor() {
     <AnnouncementEditor
       value={document.value}
       version={document.info.version}
-      state={document.info.hasDraft ? draftLine(document.info) : 'What you see here is on the shop. Saving puts your changes there at once.'}
+      state={document.info.hasDraft ? draftLine(document.info) : canEdit ? 'What you see here is on the shop. Saving puts your changes there at once.' : 'What you see here is on the shop.'}
       facts={context.facts}
       paths={context.paths}
       history={historyRows(history, document.info.version)}

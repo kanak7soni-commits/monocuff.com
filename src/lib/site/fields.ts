@@ -75,13 +75,27 @@ export function linkKind(href: string): LinkKind | null {
 
 export const HREF_PROBLEM = 'Use an address on this site, such as /help/returns, or one that starts with https://, tel: or mailto:.'
 
+/**
+ * Whether an address can be a link once its facts are filled in: without facts, one of LINK_KINDS;
+ * with them, whatever comes before the first fact already starts like one ("{{whatsappHref}}",
+ * "/help/…", "https://…", "tel:", "mailto:"), so a fact can never turn "javascript:" or "//other.site"
+ * into a link. The copy checks then check the address with its facts filled in.
+ */
+export function hrefShapeAllowed(href: string): boolean {
+  const value = href.trim()
+  const at = value.search(FACT)
+  if (at < 0) return linkKind(value) !== null
+  const before = value.slice(0, at)
+  return before === '' || /^\/(?!\/)\S*$/.test(before) || /^https:\/\/\S*$/i.test(before) || /^(tel|mailto):\S*$/.test(before)
+}
+
 /** An address, checked for its kind (the office also checks that a site address exists, see links.ts). */
 export const hrefSchema = z
   .string({ error: 'Enter the address the link opens.' })
   .trim()
   .min(1, 'Enter the address the link opens.')
   .max(300, 'Keep the address to 300 characters.')
-  .refine((value) => FACT.test(value) || linkKind(value) !== null, HREF_PROBLEM)
+  .refine(hrefShapeAllowed, HREF_PROBLEM)
 
 /** A link shown as words: a menu item, a button. */
 export const linkSchema = z.object({
