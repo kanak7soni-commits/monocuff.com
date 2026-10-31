@@ -107,12 +107,16 @@ export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   assistant: 'Packs and sends orders, receives returns and adjusts stock. Can see the site’s pages and settings but not change them. Cannot cancel orders, refund, or change products and prices.',
 }
 
-/** The groups of the office's navigation, in order. */
+/**
+ * The groups of the office's navigation, in order. `href` is where the group's name leads on
+ * phones and tablets (which show one group's sections at a time): its first section, or the
+ * overview of its screens for Site and Settings. Every role can open each of these.
+ */
 export const ADMIN_GROUPS = [
-  { key: 'shop', label: 'Shop' },
-  { key: 'catalogue', label: 'Catalogue' },
-  { key: 'site', label: 'Site' },
-  { key: 'settings', label: 'Settings' },
+  { key: 'shop', label: 'Shop', href: '/admin' },
+  { key: 'catalogue', label: 'Catalogue', href: '/admin/products' },
+  { key: 'site', label: 'Site', href: '/admin/site' },
+  { key: 'settings', label: 'Settings', href: '/admin/settings' },
 ] as const
 
 export type AdminGroupKey = (typeof ADMIN_GROUPS)[number]['key']
@@ -146,7 +150,7 @@ export const ADMIN_SECTIONS = [
   { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return and alteration windows, express delivery, payment limits, EMI and the service promises.', shopHref: '/help/returns' },
   { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Where express delivery goes, standard delivery times, remote areas and the courier.', shopHref: '/help/delivery' },
   { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'The shop’s colours, its house typeface and the wordmark’s letter spacing.', shopHref: '/women' },
-  { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage' },
+  { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage', description: 'Who can sign in to the office, and what each person’s role lets them do.' },
 ] as const satisfies readonly { key: string; group: AdminGroupKey; label: string; href: string; permission: Permission; description?: string; shopHref?: string }[]
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]
@@ -158,7 +162,7 @@ export function sectionsFor(role: StaffRole): AdminSection[] {
 }
 
 /** The navigation's groups for a role, each with the sections it includes (groups left empty are left out). */
-export function groupsFor(role: StaffRole): { key: AdminGroupKey; label: string; sections: AdminSection[] }[] {
+export function groupsFor(role: StaffRole): { key: AdminGroupKey; label: string; href: string; sections: AdminSection[] }[] {
   const sections = sectionsFor(role)
   return ADMIN_GROUPS.map((group) => ({ ...group, sections: sections.filter((s) => s.group === group.key) })).filter((g) => g.sections.length > 0)
 }
@@ -166,6 +170,14 @@ export function groupsFor(role: StaffRole): { key: AdminGroupKey; label: string;
 /** The sections of one group ("site", "settings"), for the group's own page. */
 export function sectionsInGroup(group: AdminGroupKey): AdminSection[] {
   return ADMIN_SECTIONS.filter((section) => section.group === group)
+}
+
+/** The group an office path belongs to (its section's, or the Site and Settings overviews'), or null. */
+export function groupForPath(pathname: string): AdminGroupKey | null {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  const section = ADMIN_SECTIONS.find((s) => isInSection(s.href, path))
+  if (section) return section.group
+  return ADMIN_GROUPS.find((g) => g.href !== '/admin' && isInSection(g.href, path))?.key ?? null
 }
 
 /**

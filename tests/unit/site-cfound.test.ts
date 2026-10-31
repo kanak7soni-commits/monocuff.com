@@ -307,7 +307,7 @@ describe('versions in words', () => {
       'On the shop. Published today at 3:40 pm by Arjun Shah.',
     )
     expect(draftLine({ hasDraft: false, isPublished: false, updatedAt: at, updatedBy: null, publishedAt: null, publishedBy: null }, now)).toBe('Not on the shop yet.')
-    expect(changedLine(null, null, now)).toBe('As the shop opened: not changed in the office yet.')
+    expect(changedLine(null, null, now)).toBe('Not changed in the office yet.')
     expect(changedLine(at, 'Priya Nair', now)).toBe('Last changed today at 3:40 pm by Priya Nair.')
   })
 })

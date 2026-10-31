@@ -209,3 +209,30 @@ export function settingsWithFacts(settings: SiteSettings, values: FactValues = f
   for (const group of GROUPS_WITH_FACTS) (resolved as Record<SettingsGroup, unknown>)[group] = resolveFacts(settings[group], values)
   return resolved
 }
+
+/** A fact as the facts menu lists it: what it is called, when to use it and its value now. */
+export interface FactOption {
+  name: FactName
+  label: string
+  description: string
+  group: FactGroup
+  /** The value with the settings on the shop now. */
+  value: string
+  /** An amount in rupees (never in the house typeface). */
+  amount: boolean
+  /** Written as a link. */
+  link: boolean
+}
+
+/** The facts menu's list, with each fact's value from `values`. */
+export function factOptions(values: FactValues): FactOption[] {
+  return (FACTS as readonly FactDefinition[]).map((f) => ({
+    name: f.name as FactName,
+    label: f.label,
+    description: f.description,
+    group: f.group,
+    value: values[f.name as FactName],
+    amount: Boolean(f.amount),
+    link: Boolean(f.link),
+  }))
+}

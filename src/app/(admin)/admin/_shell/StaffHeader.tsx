@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { ROLE_LABELS, sectionsFor } from '@/server/admin/permissions'
+import { groupsFor, ROLE_LABELS } from '@/server/admin/permissions'
 import { getStaff } from '@/server/admin/session'
 import { store } from '@/theme/store'
 import { AdminHeader, StaffMenu, StaffMenuSkeleton } from '@/ui/admin/AdminHeader'
@@ -27,7 +27,7 @@ async function SignedInStaff() {
   return <StaffMenu name={staff.name} roleLabel={ROLE_LABELS[staff.role]} />
 }
 
-/** The sections the staff member's role includes, streamed in. */
+/** The sections the staff member's role includes, in their groups, streamed in. */
 export function StaffSections() {
   return (
     <Suspense fallback={<AdminNavSkeleton />}>
@@ -39,6 +39,11 @@ export function StaffSections() {
 async function Sections() {
   const staff = await getStaff().catch(() => null)
   if (!staff) return null
-  const items = sectionsFor(staff.role).map(({ key, label, href }) => ({ key, label, href }))
-  return <AdminNav items={items} label={store.office.name} />
+  const groups = groupsFor(staff.role).map(({ key, label, href, sections }) => ({
+    key,
+    label,
+    href,
+    items: sections.map((s) => ({ key: s.key, label: s.label, href: s.href })),
+  }))
+  return <AdminNav groups={groups} label={store.office.name} />
 }

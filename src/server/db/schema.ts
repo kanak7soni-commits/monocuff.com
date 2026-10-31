@@ -635,8 +635,25 @@ export const staffSessions = pgTable(
   (t) => [index('staff_sessions_staff_idx').on(t.staffId), index('staff_sessions_expires_idx').on(t.expiresAt)],
 )
 
-/** What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and photographs (src/server/admin/site). */
-export type AuditEntity = 'order' | 'return' | 'product' | 'variant' | 'staff' | 'refund' | 'document' | 'page' | 'story' | 'media'
+/**
+ * What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and
+ * photographs (src/server/admin/site); `category`, `fabric` and `subscriber` are for the catalogue
+ * lists and the newsletter (their entity ids: the category's id, the fabric's slug, the subscriber's id).
+ */
+export type AuditEntity =
+  | 'order'
+  | 'return'
+  | 'product'
+  | 'variant'
+  | 'staff'
+  | 'refund'
+  | 'document'
+  | 'page'
+  | 'story'
+  | 'media'
+  | 'category'
+  | 'fabric'
+  | 'subscriber'
 
 /** The audit log: one row for every change made in the office, written in the same transaction as the change. */
 export const staffActions = pgTable(

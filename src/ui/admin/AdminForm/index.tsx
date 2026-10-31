@@ -66,7 +66,9 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
     event.preventDefault()
     if (pending) return
     formRef.current = event.currentTarget
-    const data = new FormData(event.currentTarget)
+    // The button pressed is sent too when it has a name ("Save draft" and "Publish" in one form send `intent`).
+    const submitter = (event.nativeEvent as SubmitEvent).submitter
+    const data = new FormData(event.currentTarget, submitter && submitter.getAttribute('name') ? submitter : undefined)
     startTransition(async () => {
       let next: Result
       try {

@@ -72,7 +72,7 @@ export function draftLine(state: VersionState, now: Date = new Date()): string {
 
 /** "Last changed today at 3:40 pm by Priya Nair.", or the starting content's line. */
 export function changedLine(at: Date | null, by: string | null, now: Date = new Date()): string {
-  if (!at || !by) return 'As the shop opened: not changed in the office yet.'
+  if (!at || !by) return 'Not changed in the office yet.'
   return `Last changed ${whenStandalone(at, now)} by ${by}.`
 }
 

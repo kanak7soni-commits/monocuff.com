@@ -1,0 +1,28 @@
+/* The header keeps its space below for the "Last changed" line, which closes it. */
+.header {
+  margin-bottom: var(--s-2);
+}
+
+.changed,
+.changedSkeleton {
+  display: block;
+  margin: 0 0 var(--s-6);
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+/* "View on the shop": a plain link that opens the shop page in a new tab. */
+.shopLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.shopLink:hover {
+  text-decoration-color: var(--thread);
+}
