@@ -174,7 +174,7 @@ export function AddLink({ target }: { target: string }) {
       </Button>
       {open ? (
         <div id={`${id}-panel`} ref={panelRef} className={styles.panel} role="group" aria-label="Add a link" onKeyDown={onKeyDown}>
-          <LinkField legend="The link" value={link} onChange={setLink} paths={paths} errors={errors} labelMax={80} labelHint="The words people click, for example Cookie settings." />
+          <LinkField legend="The link" value={link} onChange={setLink} paths={paths} errors={errors} labelMax={80} labelHint="The words that open the link, for example Cookie settings." />
           <div className={styles.panelActions}>
             <Button type="button" variant="secondary" onClick={add}>
               Add the link

@@ -18,6 +18,7 @@ const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant:
 
 /** The screens this spec changes, by document key. */
 const SCREENS = {
+  'settings.store': '/admin/settings/store',
   'settings.policies': '/admin/settings/policies',
   'settings.contact': '/admin/settings/contact',
   'settings.menus': '/admin/site/menus',
@@ -223,6 +224,29 @@ test('the express fee: changed in Policies, followed by the product page’s del
   await shopper.goto('/products/the-moss-crew')
   await expect(shopper.getByText(/for ₹750 when you order by 1 pm\./)).toBeAttached()
   await shopper.close()
+})
+
+test('the store’s name and wordmark: changed in Store details, followed by the header, the browser tab and the footer', async ({ page, browser }) => {
+  await signIn(page, 'owner', '/admin/settings/store')
+  await expect(page.getByRole('heading', { level: 1, name: 'Store details' })).toBeVisible()
+  await page.getByLabel('Store name').fill('Loom')
+  await page.getByLabel('Wordmark').fill('LOOM')
+  await save(page, 'Store details')
+
+  const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  await shop.goto('/help/delivery')
+  await expect(shop).toHaveTitle('Delivery | Loom')
+  // The header's wordmark is in the static shell: it follows at once too.
+  await expect(shop.getByRole('link', { name: 'Loom, home' }).first()).toHaveText('LOOM')
+  await expect(shop.getByRole('link', { name: 'Tenter, home' })).toHaveCount(0)
+  await expect(shop.getByRole('contentinfo').getByText('TENTER', { exact: true })).toHaveCount(0)
+  await expect(shop.getByRole('contentinfo').getByText('LOOM', { exact: true }).first()).toBeAttached()
+
+  await restoreStarting(page)
+  await shop.goto('/help/delivery')
+  await expect(shop).toHaveTitle('Delivery | Tenter')
+  await expect(shop.getByRole('link', { name: 'Tenter, home' }).first()).toHaveText('TENTER')
+  await shop.close()
 })
 
 test('a manager sees the store’s settings but cannot change them', async ({ page }) => {

@@ -76,7 +76,7 @@ function StandardTimes({ homeState }: { homeState: string }) {
   const days = (name: string) => (v[`standardDays.${name}`] ?? '').trim() || '…'
   const cities = (v.expressCities ?? '').trim() || 'the express cities'
   return (
-    <LiveNote>
+    <LiveNote wide>
       Customers read: {days('metro')} working days to {cities}, {days('sameState')} within {homeState}, {days('rest')} to the rest of India and up to{' '}
       {days('remote')} to remote areas.
     </LiveNote>

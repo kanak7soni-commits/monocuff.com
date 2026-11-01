@@ -212,7 +212,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
 export async function ItemsSection({ detail }: { detail: OrderDetail }) {
   const { order, lines, skus } = detail
   // CGST + SGST or IGST as the order was taxed (the seller kept with it; a GSTIN changed since applies to new orders only).
-  const interState = isInterState(order, orderSeller(order, (await getSettings()).contact))
+  const interState = isInterState(order, orderSeller(order))
   return (
     <AdminSection title="Items" description={countLabel(lines.reduce((t, l) => t + l.quantity, 0), 'item')}>
       {order.giftWrap ? (

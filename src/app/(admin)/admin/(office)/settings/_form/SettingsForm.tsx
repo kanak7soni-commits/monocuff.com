@@ -302,10 +302,14 @@ export function StatedLine({ stated }: { stated?: StatedIn }) {
   )
 }
 
-/** A quiet line under a field, read out as it changes ("Maharashtra, code 27"). */
-export function LiveNote({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'warning' }) {
+/**
+ * A quiet line under a field, read out as it changes ("Maharashtra, code 27"). `wide` when it sits
+ * among a section's fields rather than under one, so it takes the whole row.
+ */
+export function LiveNote({ children, tone = 'muted', wide }: { children: ReactNode; tone?: 'muted' | 'warning'; wide?: boolean }) {
+  const className = [styles.note, tone === 'warning' ? styles.noteWarning : null, wide ? styles.wide : null].filter(Boolean).join(' ')
   return (
-    <p className={tone === 'warning' ? `${styles.note} ${styles.noteWarning}` : styles.note} aria-live="polite">
+    <p className={className} aria-live="polite">
       {children}
     </p>
   )

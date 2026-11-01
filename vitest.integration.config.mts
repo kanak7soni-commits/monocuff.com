@@ -23,5 +23,8 @@ export default defineConfig({
       NODE_ENV: 'test',
     },
     testTimeout: 30_000,
+    // Most files migrate and reseed in beforeAll (the seed loads the site's starting content too): about
+    // 6 s on a quiet machine, more while a build runs beside it.
+    hookTimeout: 60_000,
   },
 })

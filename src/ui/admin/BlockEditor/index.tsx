@@ -167,9 +167,13 @@ export function BlockEditor({
     }
     const row = list.querySelector<HTMLElement>(`[data-section="${target.key}"]`)
     if (!row) return
+    // A fresh section's first field or chooser: not a disabled control, nor a list's own Move and
+    // Remove buttons (a gallery's first photograph cannot move up, so that button cannot take focus).
     const wanted =
       target.act === 'first'
-        ? row.querySelector<HTMLElement>('[data-body] input:not([type="hidden"]), [data-body] textarea, [data-body] select, [data-body] button')
+        ? Array.from(row.querySelectorAll<HTMLElement>('[data-body] input:not([type="hidden"]), [data-body] textarea, [data-body] select, [data-body] button')).find(
+            (element) => !element.matches(':disabled') && !element.hasAttribute('data-act'),
+          )
         : row.querySelector<HTMLElement>(`[data-act="${target.act}"]:not(:disabled)`)
     ;(wanted ?? row.querySelector<HTMLElement>('[data-act="toggle"]'))?.focus()
   })

@@ -386,3 +386,26 @@ test('moving between page editors leaves each field its own label and the bar on
   })
   expect(shared).toEqual([])
 })
+
+test('a section added from the menu takes the keyboard to its first field or chooser', async ({ page }) => {
+  // Nothing is saved: the new story is left as it is.
+  await signIn(page, 'manager', '/admin/site/journal/new')
+  const expected: [RegExp, (focused: Locator) => Promise<void>][] = [
+    [/^Photograph\b(?! side)/, (focused) => expect(focused).toHaveAccessibleName('Choose a photograph')],
+    // A gallery's first photograph cannot move up: its chooser takes the focus, not that button.
+    [/^Photographs side by side/, (focused) => expect(focused).toHaveAccessibleName('Choose a photograph')],
+    [/^Product/, (focused) => expect(focused).toHaveAccessibleName('Add a product')],
+    [/^Table/, (focused) => expect(focused).toHaveAccessibleName('Caption')],
+  ]
+  for (const [kind, check] of expected) {
+    const add = page.getByRole('button', { name: 'Add a section', exact: true })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: kind }).first().focus()
+    await page.keyboard.press('Enter')
+    const focused = page.locator(':focus')
+    await expect(focused).toHaveCount(1)
+    expect(await focused.evaluate((element) => element.closest('[data-section]') === [...document.querySelectorAll('[data-section]')].at(-1))).toBe(true)
+    await check(focused)
+  }
+})

@@ -77,7 +77,7 @@ export type InvoiceOrder = Pick<
 export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string }) {
   const settings = await getSettings()
   const { store, contact } = settings
-  const sold = orderSeller(order, contact)
+  const sold = orderSeller(order)
   const placed = order.placedAt ?? order.createdAt
   const interState = isInterState(order, sold)
   const supply = stateByCode(order.placeOfSupply)

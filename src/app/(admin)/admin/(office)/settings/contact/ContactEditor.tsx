@@ -38,7 +38,11 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
         <SettingField name="atelier.area" label="Area" hint="For “at our atelier in Kala Ghoda, Mumbai”." maxLength={60} />
       </Section>
 
-      <Section id="contact-legal" title="Company" description="On invoices, the terms of sale, product pages and the footer’s legal line.">
+      <Section
+        id="contact-legal"
+        title="Company"
+        description="On invoices, the terms of sale, product pages and the footer’s legal line. A change applies to orders placed after you save: orders already placed keep the legal name, registered office and GSTIN they were invoiced with."
+      >
         <SettingField name="legalName" label="Legal name" maxLength={120} wide />
         <SettingField name="registeredOffice" label="Registered office" maxLength={200} wide />
         <SettingField name="gstin" label="GSTIN" hint="15 characters, as on the GST registration certificate. The first two digits are the state’s code." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />

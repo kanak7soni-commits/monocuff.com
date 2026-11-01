@@ -5,6 +5,7 @@ import { store } from '@/theme/store'
 import { istParts } from './dates'
 import type { Paise } from './money'
 import { sellerStateCode, type ContactSettings } from './site/settings'
+import { startingSettings } from './site/starting-settings'
 
 export type { SellerSnapshot }
 
@@ -13,12 +14,22 @@ export function sellerSnapshot(contact: Pick<ContactSettings, 'legalName' | 'reg
   return { legalName: contact.legalName, registeredOffice: contact.registeredOffice, gstin: contact.gstin, stateCode: sellerStateCode(contact.gstin) }
 }
 
-/**
- * The seller an order's invoice names: the one kept with the order, or, for an order placed before
- * the seller was kept, the store's details now.
+/*
+ * What an order keeps from the settings it was sold under (orders.seller, orders.return_days), so a
+ * new GSTIN, registered office or return window applies to new orders only. An order placed before
+ * these were kept was sold under the starting content (src/theme/store.ts, which the shop read until
+ * the settings moved to the office), so it keeps those, whatever the settings say now: its invoice
+ * never pairs a later GSTIN with the tax split it was charged, and its return window never moves.
  */
-export function orderSeller(order: { seller?: SellerSnapshot | null }, now: Pick<ContactSettings, 'legalName' | 'registeredOffice' | 'gstin'>): SellerSnapshot {
-  return order.seller ?? sellerSnapshot(now)
+
+/** The seller an order's invoice names: the one kept with the order, else the starting content's. */
+export function orderSeller(order: { seller?: SellerSnapshot | null }): SellerSnapshot {
+  return order.seller ?? sellerSnapshot(startingSettings.contact)
+}
+
+/** The days an order can be returned in: the window promised when it was placed, else the starting content's. */
+export function orderReturnDays(order: { returnDays?: number | null }): number {
+  return order.returnDays ?? startingSettings.policies.returnDays
 }
 
 /**

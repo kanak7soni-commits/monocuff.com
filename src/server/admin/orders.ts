@@ -25,13 +25,12 @@ import { pageWindow, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
-import { invoiceNumber, isInterState, orderSeller } from '@/lib/invoice'
+import { invoiceNumber, isInterState, orderReturnDays, orderSeller } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { arrivalLabel } from '@/lib/order-summary'
 import { refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { invoiceRows } from '@/lib/tax-invoice'
-import type { SiteSettings } from '@/lib/site/settings'
 import { statusChip } from '@/ui/admin/StatusChip'
 import { db, type Tx } from '../db/client'
 import {
@@ -435,9 +434,9 @@ const shipSchema = z.object({
 })
 
 /** The GST tax invoice's facts for the dispatch email (the same rows as the printed invoice). */
-function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSelect)[], settings: Pick<SiteSettings, 'contact'>): InvoiceForMessage {
+function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSelect)[]): InvoiceForMessage {
   // The seller kept with the order: a GSTIN changed since applies to new orders only.
-  const seller = orderSeller(order, settings.contact)
+  const seller = orderSeller(order)
   const interState = isInterState(order, seller)
   const { rows, totals } = invoiceRows({
     lines: lines.map((l) => ({
@@ -534,7 +533,7 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
         deliveryCode,
         arrives: arrivalLabel(input.arrives),
         arrivesWas: daysBetween(order.estimatedDelivery, input.arrives) > 0 ? arrivalLabel(order.estimatedDelivery) : null,
-        invoice: invoiceFor(order, lines, settings),
+        invoice: invoiceFor(order, lines),
         hasAccount: Boolean(order.userId),
       },
       tx,
@@ -687,8 +686,8 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
       {
         ...(await recipientOf(order, tx)),
         deliveredOn: formatWeekdayDate(at),
-        // The window promised with the order (or the store's now, for an order placed before it was kept).
-        returnUntil: formatWeekdayDate(addDays(at, order.returnDays ?? (await getSettings()).policies.returnDays)),
+        // The window promised with the order (orderReturnDays: the starting one for an order placed before it was kept).
+        returnUntil: formatWeekdayDate(addDays(at, orderReturnDays(order))),
         hasAccount: Boolean(order.userId),
       },
       tx,

@@ -20,6 +20,7 @@ import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
+import { orderReturnDays } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import { getProduct, getStock, listProducts, type ProductCardData } from '@/server/catalog'
@@ -257,7 +258,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                   4
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Free returns within {order.returnDays ?? policies.returnDays} days, with doorstep pickup</span>
+                  <span className={styles.stepTitle}>Free returns within {orderReturnDays(order)} days, with doorstep pickup</span>
                   <span className={styles.stepBody}>
                     {signedIn
                       ? 'If something is not right, request a return from your account and choose a pickup date that suits you.'

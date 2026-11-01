@@ -522,6 +522,8 @@ test('links on dark grounds stay readable under the pointer', async ({ page }) =
   for (const link of links) {
     await link.scrollIntoViewIfNeeded()
     await link.hover()
+    // Read the colours once the hover's transitions have finished (a filled link changes ground and words together).
+    await link.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)))
     const [colour, ground] = await link.evaluate((el) => {
       let bg: Element | null = el
       while (bg && getComputedStyle(bg).backgroundColor === 'rgba(0, 0, 0, 0)') bg = bg.parentElement

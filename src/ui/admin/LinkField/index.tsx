@@ -33,7 +33,14 @@ export interface LinkFieldProps {
   labelHint?: string
   /** Only the address (a link whose words are fixed elsewhere). */
   addressOnly?: boolean
+  /**
+   * The line under the address: which addresses the shop can open. `null` leaves it out, for a long
+   * list of links whose section says it once (Site, Menus and footer).
+   */
+  addressHint?: string | null
 }
+
+const ADDRESS_HINT = 'A page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:.'
 
 /**
  * A link's words and address. The address suggests the pages of the site as it is typed (a
@@ -41,7 +48,7 @@ export interface LinkFieldProps {
  * has no page or an address is not one the shop can open (site addresses, https://, tel:, mailto:).
  * Problems are announced beside the field; the server's own check, on saving, wins.
  */
-export function LinkField({ legend, name, value, onChange, defaultValue, paths, errors, labelMax = 60, labelHint, addressOnly = false }: LinkFieldProps) {
+export function LinkField({ legend, name, value, onChange, defaultValue, paths, errors, labelMax = 60, labelHint, addressOnly = false, addressHint = ADDRESS_HINT }: LinkFieldProps) {
   const id = useId()
   const [local, setLocal] = useState<LinkValue>(value ?? defaultValue ?? { label: '', href: '' })
   const current = value ?? local
@@ -61,7 +68,7 @@ export function LinkField({ legend, name, value, onChange, defaultValue, paths, 
             {(p) => <TextInput {...p} name={name ? `${name}.label` : undefined} value={current.label} maxLength={labelMax} onChange={(e) => set({ ...current, label: e.target.value })} />}
           </Field>
         )}
-        <Field id={`${id}-href`} label="Address" hint="A page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:." error={hrefProblem ?? undefined}>
+        <Field id={`${id}-href`} label="Address" hint={addressHint ?? undefined} error={hrefProblem ?? undefined}>
           {(p) => (
             <TextInput
               {...p}

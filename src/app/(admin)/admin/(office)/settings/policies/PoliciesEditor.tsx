@@ -63,7 +63,7 @@ export function PoliciesEditor({ emiBanks, ...props }: PoliciesEditorProps) {
         <SettingField name="codMaxOrder" label="Largest order paid in cash on delivery" kind="rupees" />
         <SettingField name="emiMinOrder" label="Smallest order for EMI" kind="rupees" />
         <EmiMonths />
-        <SettingField name="emiAnnualInterestRate" label="Interest on longer EMI" kind="percent" hint="A year, for example 15." />
+        <SettingField name="emiAnnualInterestRate" label="Interest on longer EMI" kind="percent" hint="The yearly rate for EMI with interest, for example 15." />
         <SettingField
           name="promises.noCostEmiBanks"
           label="Banks offering no-cost EMI"

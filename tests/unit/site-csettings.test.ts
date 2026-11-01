@@ -4,7 +4,7 @@ import { carriers } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isExpressEligible, zoneFor } from '@/lib/delivery'
 import { emiPlans, noCostEmiFrom } from '@/lib/emi'
-import { isInterState, orderSeller, sellerSnapshot } from '@/lib/invoice'
+import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { titleTemplate } from '@/lib/metadata'
 import { orderTotals } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
@@ -143,10 +143,13 @@ describe('the seller’s GST state follows the GSTIN', () => {
   it('keeps the seller with an order, so a new GSTIN applies to new orders only', () => {
     const kept = sellerSnapshot(startingSettings.contact)
     expect(kept).toEqual({ legalName: startingSettings.contact.legalName, registeredOffice: startingSettings.contact.registeredOffice, gstin: '27ABCDE1234F1Z5', stateCode: '27' })
-    const now = settingsWith({ contact: { gstin: '29ABCDE1234F1Z5' } }).contact
-    expect(orderSeller({ seller: kept }, now).gstin).toBe('27ABCDE1234F1Z5')
-    // An order placed before sellers were kept names the store's details now.
-    expect(orderSeller({ seller: null }, now).stateCode).toBe('29')
+    const karnataka = sellerSnapshot(settingsWith({ contact: { gstin: '29ABCDE1234F1Z5' } }).contact)
+    expect(orderSeller({ seller: kept }).gstin).toBe('27ABCDE1234F1Z5')
+    expect(orderSeller({ seller: karnataka }).stateCode).toBe('29')
+    // An order placed before sellers were kept was sold under the starting content, whatever the settings say now.
+    expect(orderSeller({ seller: null })).toEqual(kept)
+    expect(orderReturnDays({ returnDays: 15 })).toBe(15)
+    expect(orderReturnDays({ returnDays: null })).toBe(startingSettings.policies.returnDays)
     // The tax split stored with the order decides, whatever the seller's state is now.
     expect(isInterState({ igst: 100, cgst: 0, sgst: 0, placeOfSupply: '27' }, { stateCode: '27' })).toBe(true)
     expect(isInterState({ igst: 0, cgst: 50, sgst: 50, placeOfSupply: '07' }, { stateCode: '29' })).toBe(false)

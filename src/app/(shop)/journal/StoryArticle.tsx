@@ -7,6 +7,7 @@ import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
 import { getCardStock, getLookPieces } from '@/server/editorial'
+import { getSettings } from '@/server/site'
 import { ContentBlocks, contentDate, FigureView } from '@/ui/ContentPage'
 import { JsonLd } from '@/ui/JsonLd'
 import { ProductCard } from '@/ui/ProductCard'
@@ -51,9 +52,10 @@ export interface StoryArticleProps {
 
 export async function StoryArticle({ story, next }: StoryArticleProps) {
   const blockSlugs = story.blocks.flatMap((b) => (b.type === 'product' ? [b.slug] : []))
-  const [cards, pieces] = await Promise.all([
+  const [cards, pieces, settings] = await Promise.all([
     listProducts({ slugs: [...new Set([...story.productSlugs, ...blockSlugs])] }),
     getLookPieces(story.productSlugs),
+    getSettings(),
   ])
   const bySlug = Object.fromEntries(cards.map((c) => [c.slug, c]))
   const shopCards = story.productSlugs.flatMap((slug) => (bySlug[slug] ? [bySlug[slug]] : []))
@@ -65,7 +67,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
     <div className={styles.themed} style={themeStyle(story.theme)}>
       <JsonLd
         data={[
-          articleJsonLd({ ...story, hero: { src: story.hero.src, alt: story.hero.alt } }),
+          articleJsonLd({ ...story, hero: { src: story.hero.src, alt: story.hero.alt } }, settings.store.name),
           breadcrumbJsonLd([{ label: 'Journal', href: '/journal' }, { label: story.title, href: story.href }]),
         ]}
       />

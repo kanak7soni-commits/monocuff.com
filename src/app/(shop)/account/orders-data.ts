@@ -76,7 +76,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     })
     .filter((l) => l.quantity > 0)
   const deliveredAt = deliveredOn(order)
-  const closes = returnsCloseOn(order, settings.policies.returnDays)
+  const closes = returnsCloseOn(order)
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt }
   const alterableIndex = products.findIndex((p) => p && p.category.slug !== 'accessories' && p.sizeSystem !== 'one-size')
   const sleeveAndHemIndex = products.findIndex((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
@@ -93,7 +93,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     returnable,
     deliveredAt,
     returnsCloseOn: closes,
-    returnDays: returnWindowOf(order, settings.policies.returnDays),
+    returnDays: returnWindowOf(order),
     returnsOpen: Boolean(closes && closes > now),
     headline: deliveryHeadline(state, now),
     sentence: statusSentence(state, now),

@@ -4,7 +4,6 @@ import type { ContentPage as ContentPageData } from '@/content/types'
 import { formatFullDate } from '@/lib/dates'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
-import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ContentBlocks, InlineText } from './Blocks'
 import styles from './ContentPage.module.css'
@@ -28,7 +27,7 @@ const sectionOf = (href: string) => href.split(/[/?#]/).filter(Boolean)[0] ?? ''
  * takes the column that lists the other pages of its part of the site (/help/…, /legal/…,
  * /about/…), so it never stands without its section.
  */
-export function sectionFor(href: string, columns: readonly SectionNav[] = store.footer.columns): SectionNav | null {
+export function sectionFor(href: string, columns: readonly SectionNav[]): SectionNav | null {
   const column =
     columns.find((c) => c.links.some((l) => l.href === href)) ??
     (sectionOf(href) ? columns.find((c) => c.links.some((l) => l.href.startsWith('/') && sectionOf(l.href) === sectionOf(href))) : undefined)
@@ -42,7 +41,7 @@ export function contentDate(iso: string): string {
 
 export interface ContentPageProps {
   page: ContentPageData
-  /** The side list and the line above the title. Defaults to the page's footer column (`sectionFor`). */
+  /** The side list and the line above the title: the page's column in the live footer (`sectionFor`), or none. */
   section?: SectionNav | null
   /** Catalogue cards for `product` blocks, by slug. */
   products?: Record<string, ProductCardData>
@@ -61,7 +60,7 @@ export interface ContentPageProps {
  * 1080 px a side column lists the other pages of the section and "On this page" (the page's
  * h2s); on smaller screens "On this page" opens above the text and the section's pages follow it.
  */
-export function ContentPage({ page, section = sectionFor(page.href), products, sizeCharts, children }: ContentPageProps) {
+export function ContentPage({ page, section = null, products, sizeCharts, children }: ContentPageProps) {
   const toc = page.blocks.flatMap((b) => (b.type === 'h2' ? [{ id: b.id, text: b.text }] : []))
   const showToc = toc.length >= 3
   const sectionLinks = section?.links ?? []

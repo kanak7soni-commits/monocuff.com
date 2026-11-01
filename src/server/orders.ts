@@ -188,6 +188,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   const viewer = await requireViewer()
   let cart = await getCart()
   if (!cart.id || cart.lines.length === 0) return { ok: false, message: 'Your bag is empty.' }
+  // A note kept with the bag under a longer limit is held to the limit now, as a typed one is.
+  if (cart.giftWrap && !input.giftNote && cart.giftNote && cart.giftNote.length > noteMax) {
+    return { ok: false, message: 'The gift note is too long.', fieldErrors: { giftNote: `Keep the gift note to ${noteMax} characters.` } }
+  }
   // A piece that looks sold out may only be held by another shopper's order whose time to pay has
   // run out and that the scheduled job has not released yet: release those first, so the sale is
   // not lost (and the shopper not told it sold out) while the job is late or not yet set up.

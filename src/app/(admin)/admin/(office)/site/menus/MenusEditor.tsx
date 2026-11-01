@@ -23,6 +23,8 @@ import { toast } from '@/ui/Toast'
 import styles from './menus.module.css'
 
 const FORM = 'menus-form'
+/** Said once per section rather than under every link's address. */
+const ADDRESSES = 'Each address is a page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:.'
 const KEY = 'settings.menus'
 
 type Link = { label: string; href: string }
@@ -107,6 +109,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             onChange={(link) => change({ ...item, ...link })}
             paths={paths}
             labelMax={32}
+            addressHint={null}
             errors={{ label: errors[`nav.${side}.${i}.label`], href: errors[`nav.${side}.${i}.href`] }}
           />
           <Checkbox
@@ -143,6 +146,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
           onChange={change}
           paths={paths}
           labelMax={labelMax}
+          addressHint={null}
           errors={{ label: errors[`${path}.${i}.label`], href: errors[`${path}.${i}.href`] }}
         />
       )}
@@ -167,7 +171,9 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             <h2 id="menus-nav" className={styles.title}>
               Navigation
             </h2>
-            <p className={styles.text}>The order here is the order on the shop. Links to a collection show its number of items in the phone menu.</p>
+            <p className={styles.text}>
+              The order here is the order on the shop. Links to a collection show its number of items in the phone menu. {ADDRESSES}
+            </p>
             <div className={styles.columns}>
               {navList('women')}
               {navList('men')}
@@ -178,6 +184,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             <h2 id="menus-services" className={styles.title}>
               Services and the phone menu
             </h2>
+            <p className={styles.text}>{ADDRESSES}</p>
             {linkList('services', 'Services column', 'The last column of each desktop menu panel. Up to 6 links.', 6, 60)}
             {linkList('menuLinks', 'Phone menu links', 'Under the categories in the phone menu, after Sign in, Wishlist and Track an order. Up to 10 links.', 10, 48)}
           </section>
@@ -249,7 +256,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
 
             <RepeatList<Column>
               legend="Footer columns"
-              hint="Columns of links side by side from 768 px; on phones each opens from its heading. Up to 4 columns of 10 links."
+              hint={`Columns of links side by side from 768 px; on phones each opens from its heading. Up to 4 columns of 10 links. ${ADDRESSES}`}
               items={value.footer.columns}
               onChange={(items, order) => {
                 update((v) => ({ ...v, footer: { ...v.footer, columns: items } }))
@@ -289,6 +296,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                           onChange={changeLink}
                           paths={paths}
                           labelMax={48}
+                          addressHint={null}
                           errors={{ label: under[`links.${i}.label`], href: under[`links.${i}.href`] }}
                         />
                       )}

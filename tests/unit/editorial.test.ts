@@ -16,6 +16,8 @@ const { addAllLabel, inSentence, pieceList, shopAllLabel } = await import('@/ui/
 const { journalLabel, storyKicker } = await import('@/ui/StoryCard')
 const { fabricFacts, itemCount } = await import('@/ui/FabricCard')
 const { ContentBlocks, ContentPage, contentDate, sectionFor, shopLabel, slugify } = await import('@/ui/ContentPage')
+const { startingSettings } = await import('@/lib/site/starting-settings')
+const footer = startingSettings.menus.footer.columns
 
 const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node)
 
@@ -99,10 +101,10 @@ describe('fabric facts', () => {
 
 describe('content pages', () => {
   it('takes each page’s section from the footer', () => {
-    expect(sectionFor('/help/delivery')?.title).toBe('Client services')
-    expect(sectionFor('/legal/terms')?.title).toBe('Legal')
-    expect(sectionFor('/about/atelier')?.title).toBe('The house')
-    expect(sectionFor('/credits')).toBeNull()
+    expect(sectionFor('/help/delivery', footer)?.title).toBe('Client services')
+    expect(sectionFor('/legal/terms', footer)?.title).toBe('Legal')
+    expect(sectionFor('/about/atelier', footer)?.title).toBe('The house')
+    expect(sectionFor('/credits', footer)).toBeNull()
   })
 
   it('writes dates in words, in India', () => {
@@ -116,7 +118,7 @@ describe('content pages', () => {
   })
 
   it('shows "Last updated" on legal pages, with the section list and the page marked', () => {
-    const html = render(h(ContentPage, { page: getLegalPage('terms')! }))
+    const html = render(h(ContentPage, { page: getLegalPage('terms')!, section: sectionFor('/legal/terms', footer) }))
     expect(html).toContain('<h1')
     expect(html).toContain('Terms of sale</h1>')
     expect(html).toMatch(/Last updated <time dateTime="2026-\d\d-\d\d">\d{1,2} \w+ 2026<\/time>/)
@@ -127,7 +129,7 @@ describe('content pages', () => {
   })
 
   it('lists every help page beside a help page', () => {
-    const html = render(h(ContentPage, { page: getHelpPage('delivery')! }))
+    const html = render(h(ContentPage, { page: getHelpPage('delivery')!, section: sectionFor('/help/delivery', footer) }))
     for (const href of ['/help/contact', '/help/returns', '/help/size-guide', '/help/faqs', '/track', '/gift-cards']) {
       expect(html).toContain(`href="${href}"`)
     }

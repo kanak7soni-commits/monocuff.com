@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { formatWeekdayDate } from '@/lib/dates'
+import { orderReturnDays } from '@/lib/invoice'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
@@ -177,7 +178,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       deliverTo: `${order.shippingAddress.city}, ${order.shippingAddress.stateName}`,
       mobileEnding: mobileEnding(order.mobile),
       storeCarrier: settings.delivery.carrier,
-      returnDays: order.returnDays ?? settings.policies.returnDays,
+      returnDays: orderReturnDays(order),
     },
   }
 }

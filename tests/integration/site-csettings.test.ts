@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
+import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { contactToForm, deliveryToForm, policiesToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
@@ -329,6 +330,32 @@ describe('the shop follows the settings at once', () => {
     expect(second!.igst).toBe(0)
     expect(second!.cgst + second!.sgst).toBe(second!.taxTotal)
     expect(second!.returnDays).toBe(15)
+  })
+
+  it('keeps an order placed before sellers were kept to the starting seller and return window', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const placed = await placeOrder(checkout({ method: 'cod' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    // As an order placed before drizzle/0006_order_seller.sql: neither is recorded.
+    await db.update(orders).set({ seller: null, returnDays: null }).where(eq(orders.number, placed.orderNumber))
+    expect((await saveSettings('owner', 'contact', { gstin: '29ABCDE1234F1Z5', registeredOffice: '1 MG Road, Bengaluru, Karnataka 560001' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'policies', { returnDays: '15' })).ok).toBe(true)
+    const [old] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    // Its invoice names the seller it was sold under (with the IGST it was charged), not the settings now.
+    expect(orderSeller(old!)).toEqual(sellerSnapshot(startingSettings.contact))
+    expect(isInterState(old!, orderSeller(old!))).toBe(true)
+    expect(orderReturnDays(old!)).toBe(startingSettings.policies.returnDays)
+  })
+
+  it('holds a gift note kept with the bag to the length set now', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const note = 'Happy Diwali, with all our love'
+    await setGiftOptions(true, note)
+    expect((await getCart()).giftNote).toBe(note)
+    expect((await saveSettings('owner', 'policies', { 'promises.giftNoteCharacters': '20' })).ok).toBe(true)
+    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { giftNote: 'Keep the gift note to 20 characters.' } })
+    expect((await placeOrder(checkout({ method: 'cod' }, { giftNote: 'Happy Diwali' }))).ok).toBe(true)
   })
 
   it('writes messages with the store’s name and courier as they are now', async () => {

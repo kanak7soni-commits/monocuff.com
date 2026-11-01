@@ -86,8 +86,10 @@
 .monthsLegend {
   padding: 0;
   margin-bottom: var(--s-1);
-  font-size: var(--fs-label, var(--fs-small));
-  font-weight: 600;
+  /* As the other fields' labels (src/ui/Field). */
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .monthChoices {
