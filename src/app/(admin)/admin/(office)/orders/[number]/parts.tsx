@@ -5,7 +5,7 @@ import { countLabel, formatStamp } from '@/lib/admin-format'
 import { templateLabel, CHANNEL_LABELS, recipientLabel } from '@/lib/admin-messages'
 import {
   CANCEL_REASONS,
-  CARRIERS,
+  carriers,
   REFUND_REASONS,
   TRACKING_KINDS,
   auditDetail,
@@ -17,6 +17,7 @@ import {
   nextOrderStep,
   refundBackTo,
 } from '@/lib/admin-orders'
+import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { arrivalLabel, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, isDispatched, timelineFor } from '@/lib/order-status'
@@ -28,7 +29,7 @@ import { can, type StaffRole } from '@/server/admin/permissions'
 import { paymentRefundDue, paymentTook } from '@/server/admin/refunds'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot, PaymentEvent } from '@/server/db/schema'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -76,7 +77,9 @@ function paidNote(detail: OrderDetail): string {
  * The order's steps, by its state: the next one as the primary button, the others outlined.
  * Cancelling and refunding appear for managers and owners only (the server checks again).
  */
-export function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
+export async function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
+  // The store's own courier first (Settings, Delivery), then the others it can use.
+  const storeCarrier = (await getSettings()).delivery.carrier
   const { order, money } = detail
   const n = order.number
   const step = nextOrderStep(order.status)
@@ -98,7 +101,7 @@ export function OrderActions({ detail, role, now }: { detail: OrderDetail; role:
           hidden={{ number: n }}
           action={shipOrderAction}
           fields={[
-            { name: 'carrier', label: 'Courier', kind: 'select', options: CARRIERS.map((c) => ({ value: c, label: c })), defaultValue: store.delivery.carrier },
+            { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(storeCarrier).map((c) => ({ value: c, label: c })), defaultValue: storeCarrier },
             { name: 'awb', label: 'AWB', hint: 'The tracking number on the courier’s label.', autoComplete: 'off', maxLength: 30 },
             {
               name: 'arrives',
@@ -206,9 +209,10 @@ export function OrderActions({ detail, role, now }: { detail: OrderDetail; role:
 
 /* ───────────────────────── Items ───────────────────────── */
 
-export function ItemsSection({ detail }: { detail: OrderDetail }) {
+export async function ItemsSection({ detail }: { detail: OrderDetail }) {
   const { order, lines, skus } = detail
-  const interState = order.placeOfSupply !== store.sellerStateCode
+  // CGST + SGST or IGST as the order was taxed (the seller kept with it; a GSTIN changed since applies to new orders only).
+  const interState = isInterState(order, orderSeller(order, (await getSettings()).contact))
   return (
     <AdminSection title="Items" description={countLabel(lines.reduce((t, l) => t + l.quantity, 0), 'item')}>
       {order.giftWrap ? (
@@ -305,7 +309,8 @@ export function ItemsSection({ detail }: { detail: OrderDetail }) {
 
 /* ───────────────────────── Delivery ───────────────────────── */
 
-export function DeliverySection({ detail, now }: { detail: OrderDetail; now: Date }) {
+export async function DeliverySection({ detail, now }: { detail: OrderDetail; now: Date }) {
+  const { contact } = await getSettings()
   const { order, shipment } = detail
   const delivered = shipment?.events.find((e) => e.label === 'Delivered')
   const headline = deliveryHeadline({ status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: delivered ? new Date(delivered.at) : null }, now)
@@ -316,6 +321,7 @@ export function DeliverySection({ detail, now }: { detail: OrderDetail; now: Dat
     estimatedDelivery: order.estimatedDelivery,
     shipmentEvents: shipment?.events,
     packedAt: order.updatedAt,
+    atelierCity: contact.atelier.city,
   })
   return (
     <AdminSection title="Delivery" description={order.status === 'cancelled' ? 'Cancelled before it left the atelier.' : headline}>

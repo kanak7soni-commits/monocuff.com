@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { rupees } from '@/lib/money'
 import { STATES } from '@/lib/states'
-import { store } from '@/theme/store'
+import { startingSettings } from '@/lib/site/starting-settings'
 import { Accordion } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
@@ -35,6 +35,8 @@ export const metadata: Metadata = {
 /** Internal reference: every wave-one primitive in each state. Not served in production. */
 export default function StyleguidePage() {
   if (process.env.NODE_ENV === 'production') notFound()
+  // A gallery of components, drawn with the starting content's store (the shop reads the live settings).
+  const { store, contact } = startingSettings
 
   return (
     <>
@@ -433,7 +435,7 @@ export default function StyleguidePage() {
                   title: 'Product details',
                   content: (
                     <p>
-                      Country of origin: Portugal. Marketed by {store.legalName}, {store.registeredOffice}. MRP ₹68,500, inclusive of all
+                      Country of origin: Portugal. Marketed by {contact.legalName}, {contact.registeredOffice}. MRP ₹68,500, inclusive of all
                       taxes. Net quantity: 1 coat.
                     </p>
                   ),

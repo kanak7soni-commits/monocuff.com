@@ -177,7 +177,15 @@ describe('the starting content, stored with facts', () => {
     expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement) })
     expect(settings.sides).toStrictEqual({ women: true, men: true })
     // Every other group is store.ts's values (and the promises of src/content/facts.ts), unchanged.
-    expect(settings.store).toStrictEqual({ name: store.name, wordmark: store.wordmark, description: store.description, season: store.season, officeName: store.office.name })
+    expect(settings.store).toStrictEqual({
+      name: store.name,
+      wordmark: store.wordmark,
+      description: store.description,
+      titleLine: store.titleLine,
+      oneSide: { description: { ...store.oneSide.description }, titleLine: { ...store.oneSide.titleLine } },
+      season: store.season,
+      officeName: store.office.name,
+    })
     expect(settings.contact.gstin).toBe(store.gstin)
     expect(settings.contact.clientServices).toStrictEqual({ phone: store.clientServices.phone, email: store.clientServices.email, hours: store.clientServices.hours })
     expect(settings.contact.atelier).toStrictEqual({ ...store.atelier })

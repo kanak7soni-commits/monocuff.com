@@ -1,14 +1,20 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
 import { ToastRegion } from '@/ui/Toast'
 import styles from './layout.module.css'
 
-/** Every office page is private: out of search results (the proxy also sends X-Robots-Tag), titled "Orders | Atelier office". */
-export const metadata: Metadata = {
-  // `absolute`: a page without its own title (the office's 404) is "Atelier office", not "Atelier office | Tenter".
-  title: { absolute: store.office.name, template: `%s | ${store.office.name}` },
-  robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+/**
+ * Every office page is private: out of search results (the proxy also sends X-Robots-Tag), titled
+ * "Orders | Atelier office" with the office's name now (Settings, Store details).
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const { store } = await getSettings()
+  return {
+    // `absolute`: a page without its own title (the office's 404) is "Atelier office", not "Atelier office | Tenter".
+    title: { absolute: store.officeName, template: `%s | ${store.officeName}` },
+    robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+  }
 }
 
 /**

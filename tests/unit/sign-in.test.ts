@@ -25,6 +25,14 @@ vi.mock('@/app/actions/auth', () => ({
 }))
 
 const { SignInForm } = await import('@/ui/SignInForm')
+const { BrandProvider } = await import('@/ui/Brand')
+/** The root layout gives every page the store's name; the form states it when the shop cannot be reached. */
+const inShop = (child: ReturnType<typeof h>) =>
+  h(BrandProvider, {
+    brand: { name: 'Tenter', wordmark: 'TENTER' },
+    contact: { phone: '+91 22 6900 0418', phoneHref: 'tel:+912269000418', whatsappHref: 'https://wa.me/912269000418' },
+    children: child,
+  })
 const { AccountButton } = await import('@/ui/AccountButton')
 const { SignInLink } = await import('@/ui/SignInDrawer/SignInLink')
 
@@ -158,7 +166,7 @@ describe('sign-in notes', () => {
 
 describe('sign-in components, as first drawn', () => {
   it('starts with the mobile number, +91 and the SMS hint', () => {
-    const html = renderToStaticMarkup(h(SignInForm, { variant: 'page' }))
+    const html = renderToStaticMarkup(inShop(h(SignInForm, { variant: 'page' })))
     expect(html).toContain('>Mobile number</label>')
     expect(html).toContain('>+91</span>')
     expect(html).toMatch(/type="tel"[^>]*inputMode="numeric"[^>]*autoComplete="tel-national"/)
@@ -171,7 +179,7 @@ describe('sign-in components, as first drawn', () => {
     expect(html).not.toMatch(/<form[^>]*method="get"/i)
     // The page lets the browser place focus; only the drawer marks its first field.
     expect(html).not.toContain('data-autofocus')
-    expect(renderToStaticMarkup(h(SignInForm, { variant: 'drawer' }))).toContain('data-autofocus')
+    expect(renderToStaticMarkup(inShop(h(SignInForm, { variant: 'drawer' })))).toContain('data-autofocus')
   })
 
   it('draws Account alike signed out (a button for the drawer) and signed in (a link)', () => {

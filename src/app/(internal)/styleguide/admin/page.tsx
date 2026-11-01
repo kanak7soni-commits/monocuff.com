@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
@@ -20,16 +21,22 @@ import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import { ToastRegion } from '@/ui/Toast'
 import { PreviewBand } from '@/ui/admin/PreviewFrame'
+import { getSettings } from '@/server/site'
 import { commerceStyleguideAvailable } from '../commerce/available'
+import { BlockEditorDemo } from './BlockEditorDemo'
 import { EditorDemos } from './EditorDemos'
 import styles from './admin-styleguide.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Office components',
-  description: 'The staff office’s shared components, in each state.',
-  path: '/styleguide/admin',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Office components',
+    description: 'The staff office’s shared components, in each state.',
+    path: '/styleguide/admin',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 /** 11 am IST on Thursday 29 October 2026. */
 const NOW = new Date('2026-10-29T05:30:00Z')
@@ -183,6 +190,7 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
       </div>
       <h2 className={styles.groupTitle}>Site editors</h2>
       <EditorDemos demoAction={demoSiteAction} />
+      <BlockEditorDemo />
       <AdminSection title="PreviewFrame" description="The band above a staff-only preview of a draft (/admin/preview/…), over the shop's own frame.">
         <PreviewBand what="the draft of Delivery" backHref="/styleguide/admin" shopHref="/help/delivery" />
       </AdminSection>

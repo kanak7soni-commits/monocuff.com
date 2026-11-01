@@ -1,14 +1,20 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { pageMetadata } from '@/lib/metadata'
 import { getFabrics } from '@/server/catalog'
+import { getSettings } from '@/server/site'
 import { FabricCard } from '@/ui/FabricCard'
 import styles from './fabrics.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Fabrics',
-  description: 'Where each of our fabrics is woven, what it weighs, and the coats, knitwear and dresses we make from it.',
-  path: '/fabrics',
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Fabrics',
+    description: 'Where each of our fabrics is woven, what it weighs, and the coats, knitwear and dresses we make from it.',
+    path: '/fabrics',
+    siteName: settings.store.name,
+  })
+}
 
 /*
  * The swatch widths of the grid below: two columns on phones, three on tablets, then as many 210 px

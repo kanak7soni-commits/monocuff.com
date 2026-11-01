@@ -11,7 +11,6 @@ import { signInHref } from '@/lib/sign-in'
 import type { PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getSignedInUser } from '@/server/session'
-import { store } from '@/theme/store'
 import { Price } from '@/ui/Price'
 import styles from './account.module.css'
 
@@ -52,10 +51,10 @@ export function shortName(name: string): string {
   return name.replace(/^The /, '')
 }
 
-/** A WhatsApp chat with client services that opens with the order number already written. */
-export function helpHref(orderNumber?: string): string {
-  if (!orderNumber) return store.clientServices.whatsappHref
-  return `${store.clientServices.whatsappHref}?text=${encodeURIComponent(`Hello, I have a question about order ${orderNumber}.`)}`
+/** A WhatsApp chat with client services (`whatsappHref`, from the settings) that opens with the order number already written. */
+export function helpHref(whatsappHref: string, orderNumber?: string): string {
+  if (!orderNumber) return whatsappHref
+  return `${whatsappHref}?text=${encodeURIComponent(`Hello, I have a question about order ${orderNumber}.`)}`
 }
 
 /** "2 October", or "3 June 2025" for an earlier year. */
@@ -63,9 +62,9 @@ export function placedLabel(date: Date, now = new Date()): string {
   return istParts(date).year === istParts(now).year ? formatDayMonth(date) : formatFullDate(date)
 }
 
-/** Where a refund goes: "your card ending 4417", "the UPI account you paid from". */
-export function refundDestination(paidWith: PaidWith | null, refundTo: 'original' | 'credit' = 'original'): string {
-  if (refundTo === 'credit') return `your ${store.name} credit`
+/** Where a refund goes: "your card ending 4417", "the UPI account you paid from", "your Tenter credit" (the store's name now). */
+export function refundDestination(paidWith: PaidWith | null, refundTo: 'original' | 'credit', storeName: string): string {
+  if (refundTo === 'credit') return `your ${storeName} credit`
   switch (paidWith?.method) {
     case 'card':
       return paidWith.cardLast4 ? `your card ending ${paidWith.cardLast4}` : 'the card you paid with'

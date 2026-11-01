@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { store } from '@/theme/store'
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
@@ -8,7 +7,8 @@ import type { TrackingEvent } from '@/lib/tracking'
 import type { AccountReturn } from '@/server/account'
 import { getProduct } from '@/server/catalog'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
-import { deliveredOn, returnsCloseOn } from '@/server/returns'
+import { deliveredOn, returnsCloseOn, returnWindowOf } from '@/server/returns'
+import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
 /**
@@ -34,6 +34,8 @@ export interface AccountOrder {
   deliveredAt: Date | null
   /** The last day of the return window; null until delivered. */
   returnsCloseOn: Date | null
+  /** Days it can be returned in after delivery: the window promised with the order (Settings, Policies when it was placed). */
+  returnDays: number
   returnsOpen: boolean
   /** "Arrives Tuesday 27 October", "Delivered on Tuesday 6 October" */
   headline: string
@@ -53,7 +55,7 @@ export interface AccountOrder {
 
 export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
   const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
-  const products = await Promise.all(order.lines.map((l) => (l.productId ? getProduct(l.productSlug) : Promise.resolve(null))))
+  const [products, settings] = await Promise.all([Promise.all(order.lines.map((l) => (l.productId ? getProduct(l.productSlug) : Promise.resolve(null)))), getSettings()])
   const lines = order.lines.map((l, i) => ({
     id: l.id,
     orderLineId: l.id,
@@ -74,11 +76,11 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     })
     .filter((l) => l.quantity > 0)
   const deliveredAt = deliveredOn(order)
-  const closes = returnsCloseOn(order)
+  const closes = returnsCloseOn(order, settings.policies.returnDays)
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt }
   const alterableIndex = products.findIndex((p) => p && p.category.slug !== 'accessories' && p.sizeSystem !== 'one-size')
   const sleeveAndHemIndex = products.findIndex((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
-  const alterationsUntil = deliveredAt ? addDays(deliveredAt, store.policies.alterationDays) : null
+  const alterationsUntil = deliveredAt ? addDays(deliveredAt, settings.policies.alterationDays) : null
   return {
     id: order.id,
     number: order.number,
@@ -91,6 +93,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     returnable,
     deliveredAt,
     returnsCloseOn: closes,
+    returnDays: returnWindowOf(order, settings.policies.returnDays),
     returnsOpen: Boolean(closes && closes > now),
     headline: deliveryHeadline(state, now),
     sentence: statusSentence(state, now),
@@ -101,6 +104,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
       estimatedDelivery: order.estimatedDelivery,
       shipmentEvents: order.shipment?.events,
       packedAt: order.updatedAt,
+      atelierCity: settings.contact.atelier.city,
     }),
     carrier: order.shipment?.carrier ?? null,
     awb: order.shipment?.awb ?? null,

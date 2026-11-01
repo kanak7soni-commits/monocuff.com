@@ -78,27 +78,30 @@ export function collectionWordsWith(f: FactValues) {
   }
 }
 
+/** The collection pages' words; the shop builds them with the live facts (`collectionWordsWith(await getFacts())`). */
+export type CollectionWords = ReturnType<typeof collectionWordsWith>
+
 const words = collectionWordsWith(startingFacts)
 
 export const LOOK_ROWS: LookRow[] = words.lookRows
 
 export const FITTINGS_TILE = words.fittingsTile
 
-/** The paragraph beside the collection's heading. */
-export function collectionIntroduction(side: Side, kind: CollectionKind, slug: string, description: string | null): string | null {
-  return words.introductions[collectionKey(side, kind, slug)] ?? description
+/** The paragraph beside the collection's heading (`from`: the words with the live facts; the starting ones by default). */
+export function collectionIntroduction(side: Side, kind: CollectionKind, slug: string, description: string | null, from: CollectionWords = words): string | null {
+  return from.introductions[collectionKey(side, kind, slug)] ?? description
 }
 
-/** A one-sentence description for search results and link previews (at most 160 characters). */
-export function collectionDescription(intro: string | null, title: string): string {
+/** A one-sentence description for search results and link previews (at most 160 characters), with the store's name now. */
+export function collectionDescription(intro: string | null, title: string, storeName: string): string {
   const firstSentence = intro?.split(/(?<=\.)\s/)[0]?.trim()
-  const text = firstSentence && firstSentence.length >= 30 ? firstSentence : `${title} from ${store.name}, with complimentary delivery and returns across India.`
+  const text = firstSentence && firstSentence.length >= 30 ? firstSentence : `${title} from ${storeName}, with complimentary delivery and returns across India.`
   return text.length <= 160 ? text : `${text.slice(0, 157).trimEnd()}…`
 }
 
-export function lookRowFor(side: Side, kind: CollectionKind, slug: string): LookRow | null {
+export function lookRowFor(side: Side, kind: CollectionKind, slug: string, from: CollectionWords = words): LookRow | null {
   if (kind !== 'category') return null
-  return LOOK_ROWS.find((row) => row.side === side && row.slug === slug) ?? null
+  return from.lookRows.find((row) => row.side === side && row.slug === slug) ?? null
 }
 
 /** Whether the fittings tile shows in a collection (gloves and bags are not altered). */

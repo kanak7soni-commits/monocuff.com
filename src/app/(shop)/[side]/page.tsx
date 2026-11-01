@@ -3,17 +3,18 @@ import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { atelier, campaigns, gifting, photoCredit, type Campaign } from '@/content/campaign'
+import { atelier, atelierWith, campaignsWith, gifting, photoCredit, type Campaign } from '@/content/campaign'
 import { coverSizes, staticImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { heightLabel } from '@/lib/sizes'
+import { derivedSettings } from '@/lib/site/settings'
 import { siteJsonLd } from '@/lib/structured-data'
 import { getCategories, getFabrics, getProduct, listProducts, type ProductCardData } from '@/server/catalog'
 import { countNewArrivals, getCardStock, getLookPieces } from '@/server/editorial'
-import { listStories } from '@/server/site'
-import { store, type Side } from '@/theme/store'
+import { getFacts, getSettings, listStories } from '@/server/site'
+import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
 import { FabricCard } from '@/ui/FabricCard'
@@ -57,12 +58,15 @@ const TITLES: Record<Side, string> = { women: 'Women’s clothing', men: 'Men’
 export async function generateMetadata({ params }: { params: Promise<{ side: string }> }): Promise<Metadata> {
   const side = asSide((await params).side)
   if (!side) return {}
-  const hero = staticImage(campaigns[side].hero.src)
+  const [facts, settings] = await Promise.all([getFacts(), getSettings()])
+  const campaign = campaignsWith(facts)[side]
+  const hero = staticImage(campaign.hero.src)
   return pageMetadata({
     title: TITLES[side],
-    description: campaigns[side].description,
+    description: campaign.description,
     path: `/${side}`,
-    image: { ...hero, alt: campaigns[side].hero.alt },
+    image: { ...hero, alt: campaign.hero.alt },
+    siteName: settings.store.name,
   })
 }
 
@@ -77,7 +81,13 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
   // Checked before anything streams, so an unknown first segment (/kids) answers with a 404 status.
   const side = asSide((await params).side)
   if (!side) notFound()
-  const campaign = campaigns[side]
+  // The store's settings and facts now (the season, the promises, the gift card's smallest value):
+  // the words themselves move to the home pages documents with the home pages assignment.
+  const [settings, facts] = await Promise.all([getSettings(), getFacts()])
+  const { policies } = settings
+  const { whatsappHref } = derivedSettings(settings)
+  const campaign = campaignsWith(facts)[side]
+  const atelierBand = atelierWith(facts)
 
   const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, gifts] = await Promise.all([
     getCategories(side),
@@ -108,7 +118,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
     `(min-width: 768px) ${Math.ceil(91 / Math.min(fabricColumns, 4))}vw`,
     '46vw',
   ].join(', ')
-  const giftFrom = Math.min(store.policies.giftCardFrom, ...gifts.map((g) => g.price)) as Paise
+  const giftFrom = Math.min(policies.giftCardFrom, ...gifts.map((g) => g.price)) as Paise
 
   const model = lead?.details.model
   const heroCaption = [model ? `The model is ${heightLabel(model.heightCm)} and wears size ${model.size}.` : null, photoCredit(campaign.hero.src)]
@@ -119,7 +129,8 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
   const stories = await listStories()
   const leadStory = stories.find((s) => s.side === side || s.side === 'both') ?? stories[0]
   const moreStories = stories.filter((s) => s.slug !== leadStory?.slug).slice(0, 3)
-  const giftLine = `${store.announcement.text.split('. ')[0]?.replace(/\.$/, '')}.`
+  // The gifting band opens with the announcement's first sentence, as it is on the shop now.
+  const giftLine = `${settings.announcement.text.split('. ')[0]?.replace(/\.$/, '')}.`
 
   // The category index, shown once: after "New in" on phones (MHome) and before it from 768 px (Home).
   const categoryIndex = (
@@ -151,7 +162,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
 
   return (
     <div className={styles.home}>
-      <JsonLd data={siteJsonLd()} />
+      <JsonLd data={siteJsonLd(settings)} />
 
       {/* ───────── Campaign ───────── */}
       <section aria-labelledby="home-title" className={styles.campaign}>
@@ -179,7 +190,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
 
         <div className={`page-width ${styles.intro}`}>
           <div className={styles.headline}>
-            <WovenLabel>{store.season}</WovenLabel>
+            <WovenLabel>{settings.store.season}</WovenLabel>
             <h1 id="home-title" className={styles.display}>
               <Headline text={campaign.headline.text} chalk={campaign.headline.chalk} />
             </h1>
@@ -231,7 +242,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
             </h2>
             {newShown.length < 4 ? (
               <p className={styles.newNote}>
-                New for {store.season}: {pieceList(newShown.map((p) => inSentence(p.name)))}.
+                New for {settings.store.season}: {pieceList(newShown.map((p) => inSentence(p.name)))}.
               </p>
             ) : null}
             <Link href={`/${side}/new-in`} className={styles.textLink}>
@@ -303,7 +314,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
               </li>
             ))}
             <li>
-              <GiftCardTile from={store.policies.giftCardFrom as Paise} />
+              <GiftCardTile from={policies.giftCardFrom as Paise} wordmark={settings.store.wordmark} />
             </li>
           </ul>
         </section>
@@ -316,24 +327,24 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
           <figure className={styles.atelierFigure}>
             <AtelierImage />
             <figcaption className={styles.atelierCaption}>
-              {atelier.caption} {photoCredit(atelier.image.src)}
+              {atelierBand.caption} {photoCredit(atelierBand.image.src)}
             </figcaption>
           </figure>
           <div className={styles.atelierText}>
             <p className={styles.atelierKicker}>The atelier</p>
             <h2 id="home-atelier" className={styles.h2}>
-              {atelier.title}
+              {atelierBand.title}
             </h2>
-            <p className={styles.atelierIntro}>{atelier.intro}</p>
+            <p className={styles.atelierIntro}>{atelierBand.intro}</p>
             <dl className={styles.atelierList}>
-              {atelier.details.map((d) => (
+              {atelierBand.details.map((d) => (
                 <div key={d.term} className={styles.atelierRow}>
                   <dt>{d.term}</dt>
                   <dd>{d.text}</dd>
                 </div>
               ))}
             </dl>
-            <p className={styles.atelierServices}>{atelier.services}</p>
+            <p className={styles.atelierServices}>{atelierBand.services}</p>
             <div className={styles.atelierActions}>
               <Button href="/about/atelier" variant="secondary" className={styles.atelierButton}>
                 Inside the atelier
@@ -406,11 +417,11 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
         <div className={styles.servicesWide}>
           <p className={styles.servicesSentence}>
             Delivery and returns are complimentary across India, as are sleeve and hem alterations within{' '}
-            {store.policies.alterationDays}&nbsp;days. We repair what we make for as long as you wear&nbsp;it.
+            {policies.alterationDays}&nbsp;days. We repair what we make for as long as you wear&nbsp;it.
           </p>
           <p className={styles.servicesLinks}>
             <Link href="/services/fittings">Book a fitting</Link>
-            <a href={store.clientServices.whatsappHref}>Chat with a client advisor on WhatsApp</a>
+            <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a>
           </p>
         </div>
         <ul className={styles.servicesList}>
@@ -419,7 +430,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
               <span className={styles.serviceText}>
                 <span className={styles.serviceName}>Delivery and returns</span>
                 <span className={styles.serviceDetail}>
-                  Complimentary across India. Free returns within {store.policies.returnDays}&nbsp;days, with doorstep pickup.
+                  Complimentary across India. Free returns within {policies.returnDays}&nbsp;days, with doorstep pickup.
                 </span>
               </span>
               <Icon name="chevron-right" size={16} />
@@ -430,7 +441,7 @@ export default async function SideHome({ params }: { params: Promise<{ side: str
               <span className={styles.serviceText}>
                 <span className={styles.serviceName}>Alterations</span>
                 <span className={styles.serviceDetail}>
-                  Complimentary sleeve and hem alterations within {store.policies.alterationDays}&nbsp;days.
+                  Complimentary sleeve and hem alterations within {policies.alterationDays}&nbsp;days.
                 </span>
               </span>
               <Icon name="chevron-right" size={16} />
@@ -551,7 +562,7 @@ function AtelierImage() {
 }
 
 /** The gift card, drawn as the card itself: indigo, the wordmark and the inverse selvedge. */
-function GiftCardTile({ from }: { from: Paise }) {
+function GiftCardTile({ from, wordmark }: { from: Paise; wordmark: string }) {
   return (
     <article className={styles.giftCard}>
       <div className={styles.giftCardMedia} aria-hidden="true">
@@ -559,7 +570,7 @@ function GiftCardTile({ from }: { from: Paise }) {
           <WovenLabel size="sm" className={styles.giftCardLabel}>
             Gift card
           </WovenLabel>
-          <span className={styles.giftCardMark}>{store.wordmark}</span>
+          <span className={styles.giftCardMark}>{wordmark}</span>
           <Selvedge inverse className={styles.giftCardEdge} />
         </span>
       </div>

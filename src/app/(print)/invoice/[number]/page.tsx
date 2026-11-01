@@ -7,6 +7,7 @@ import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
 import { getOrderForViewer } from '@/server/orders'
 import { getSignedInUser } from '@/server/session'
+import { getSettings } from '@/server/site'
 import { TaxInvoice } from './TaxInvoice'
 import styles from './invoice.module.css'
 
@@ -25,7 +26,9 @@ export const instant = false
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { number } = await params
   const valid = isOrderNumber(number)
+  const settings = await getSettings()
   return pageMetadata({
+    siteName: settings.store.name,
     title: valid ? `Tax invoice for order ${number}` : 'Tax invoice',
     description: 'The GST tax invoice for your order, to print or save as a PDF.',
     path: valid ? `/invoice/${number}` : '/account',

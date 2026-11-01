@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react'
 import { subscribeAction } from '@/app/actions/subscriptions'
-import { store } from '@/theme/store'
 import { Icon } from '@/ui/Icon'
 import styles from './SiteFooter.module.css'
 
@@ -18,7 +17,7 @@ const subscribeNothing = () => () => {}
  * address in the URL (a GET to the page), and a POST to a prerendered page is not answered with
  * the page under Cache Components, so there is no useful way to send it before then.
  */
-export function NewsletterForm() {
+export function NewsletterForm({ title, text }: { /** "Letters from the atelier" (Site, Menus and footer). */ title: string; text: string }) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const interactive = useSyncExternalStore(
@@ -53,9 +52,9 @@ export function NewsletterForm() {
   return (
     <form className={styles.newsletter} onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className={styles.newsletterTitle}>
-        {store.footer.newsletter.title}
+        {title}
       </h2>
-      <p className={styles.newsletterText}>{store.footer.newsletter.text}</p>
+      <p className={styles.newsletterText}>{text}</p>
       <label htmlFor={fieldId} className={styles.label}>
         Email address
       </label>

@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, type FormEvent, type ReactNode } from 'react'
 import { setSideAction } from '@/app/actions/subscriptions'
-import { store, type Side } from '@/theme/store'
+import type { Brand } from '@/lib/site/settings'
+import type { Side } from '@/theme/store'
 import { isSideHome, rememberSide, sideFromPath, useShopPathname, useSide } from './side'
 import styles from './SideSwitch.module.css'
 
@@ -93,12 +94,12 @@ export function HomeSideSwitch({ className }: { className?: string }) {
   return <SideSwitch variant="full" className={className} />
 }
 
-/** The wordmark, linking to the home page of the side being browsed. */
-export function SideHomeLink({ className, children }: { className?: string; children?: ReactNode }) {
+/** The wordmark, linking to the home page of the side being browsed. `brand` is the store's name and wordmark now (Settings, Store details). */
+export function SideHomeLink({ brand, className, children }: { brand: Brand; className?: string; children?: ReactNode }) {
   const side = useSide()
   return (
-    <Link href={`/${side}`} aria-label={`${store.name}, home`} className={className}>
-      {children ?? store.wordmark}
+    <Link href={`/${side}`} aria-label={`${brand.name}, home`} className={className}>
+      {children ?? brand.wordmark}
     </Link>
   )
 }

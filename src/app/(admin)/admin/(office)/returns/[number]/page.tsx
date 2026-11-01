@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { payRefundAction } from '@/app/actions/admin/orders'
 import { cancelReturnAction, markExchangedAction, markPickedUpAction, markReceivedAction, refundReturnAction } from '@/app/actions/admin/returns'
-import { standIn } from '@/content/facts'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { RETURN_CANCEL_REASONS, auditDetail, canCancelReturn, capitalise, inSentence, isReturnNumber, lineTitle, nextReturnStep } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
@@ -15,6 +14,7 @@ import { can, type StaffRole } from '@/server/admin/permissions'
 import { getReturnDetail, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
 import { formatMobile } from '@/server/auth'
+import { getSettings } from '@/server/site'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -66,7 +66,9 @@ const pickupDay = (date: string) => formatWeekdayDate(new Date(`${date}T12:00:00
 async function ReturnOffice({ params }: { params: Params }) {
   const { number } = await params
   const staff = await requireStaff('returns.view', `/admin/returns/${encodeURIComponent(number)}`)
-  const detail = isReturnNumber(number) ? await getReturnDetail(number) : null
+  const [detail, settings] = await Promise.all([isReturnNumber(number) ? getReturnDetail(number) : null, getSettings()])
+  // The promises staff repeat to the customer are the store's now (Settings, Policies).
+  const { promises } = settings.policies
   if (!detail) notFound()
   const { ret, order } = detail
   const now = new Date()
@@ -178,7 +180,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                     label: 'Goes to',
                     value: ret.refundAmount ? capitalise(order.refundsTo) : null,
                   },
-                  { label: 'Expected by', value: ret.refundExpectedBy ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod))} of the refund` },
+                  { label: 'Expected by', value: ret.refundExpectedBy ? pickupDay(ret.refundExpectedBy) : null, hint: ret.status === 'refunded' ? undefined : `Within ${refundWindow(refundSpeed('original', order.paymentMethod), promises)} of the refund` },
                 ]}
                 empty="Not yet"
               />
@@ -219,7 +221,7 @@ async function ReturnOffice({ params }: { params: Params }) {
             <KeyValue
               layout="stacked"
               items={[
-                { label: 'Day', value: ret.pickupDate ? pickupDay(ret.pickupDate) : null, hint: ret.pickupDate ? standIn.pickupHours.replace(/^between/, 'Between') : undefined },
+                { label: 'Day', value: ret.pickupDate ? pickupDay(ret.pickupDate) : null, hint: ret.pickupDate ? promises.pickupHours.replace(/^between/, 'Between') : undefined },
                 {
                   label: 'From',
                   value: (

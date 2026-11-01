@@ -283,6 +283,7 @@ describe('SizeGuideDrawer', () => {
     measurements,
     model: { heightCm: 177, size: 'S' },
     garment: 'Coat',
+    help: { whatsappHref: 'https://wa.me/912269000418', alterationDays: 30 },
   }
 
   it('charts the sizes with the coat laid flat and marks the size chosen', () => {

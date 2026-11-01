@@ -1,13 +1,13 @@
 import Link from 'next/link'
 import { formatFullDate } from '@/lib/dates'
-import { amountInWords, invoiceNumber } from '@/lib/invoice'
+import { amountInWords, invoiceNumber, isInterState, orderSeller } from '@/lib/invoice'
 import { paymentMethodName } from '@/lib/order-summary'
 import { stateByCode } from '@/lib/states'
 import { formatInvoiceAmount, halfRate, invoiceRows } from '@/lib/tax-invoice'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot } from '@/server/db/schema'
 import type { OrderView } from '@/server/orders'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { PrintButton } from './PrintButton'
 import styles from './invoice.module.css'
@@ -56,7 +56,10 @@ export type InvoiceOrder = Pick<
   | 'paymentMethod'
   | 'deliveryFee'
   | 'cgst'
+  | 'sgst'
+  | 'igst'
   | 'total'
+  | 'seller'
 > & {
   lines: readonly Pick<OrderView['lines'][number], 'name' | 'fabricLine' | 'colourName' | 'sizeLabel' | 'hsn' | 'quantity' | 'unitPrice' | 'taxable' | 'tax' | 'gstRate'>[]
   payments: readonly Pick<OrderView['payments'][number], 'status' | 'providerRef'>[]
@@ -65,12 +68,20 @@ export type InvoiceOrder = Pick<
 /**
  * The GST tax invoice for an order, with the way back (`back`) and Print above it. Shared by the
  * customer's page (/invoice/TN-0396) and the office's copy (/admin/orders/TN-0396/invoice).
+ *
+ * The seller (legal name, registered office, GSTIN and its state) is the one kept with the order
+ * when it was placed, so a GSTIN changed later in the office never rewrites an invoice; an order
+ * placed before sellers were kept names the store's details now. The store's name and the ways to
+ * reach client services are the live settings.
  */
-export function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string }) {
+export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string }) {
+  const settings = await getSettings()
+  const { store, contact } = settings
+  const sold = orderSeller(order, contact)
   const placed = order.placedAt ?? order.createdAt
-  const interState = order.placeOfSupply !== store.sellerStateCode
+  const interState = isInterState(order, sold)
   const supply = stateByCode(order.placeOfSupply)
-  const seller = stateByCode(store.sellerStateCode)
+  const seller = stateByCode(sold.stateCode)
   const billing = order.billingAddress ?? order.shippingAddress
   const paid = order.payments.find((p) => p.status === 'captured')
   const { rows, totals } = invoiceRows({
@@ -112,13 +123,13 @@ export function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string 
               <span className="visually-hidden">{store.name}</span>
             </p>
             <p className={styles.address}>
-              <strong>{store.legalName}</strong>
+              <strong>{sold.legalName}</strong>
               <br />
-              {store.registeredOffice}
+              {sold.registeredOffice}
               <br />
-              GSTIN {store.gstin}
+              GSTIN {sold.gstin}
               <br />
-              State {seller?.name}, code <span className="num">{store.sellerStateCode}</span>
+              State {seller?.name}, code <span className="num">{sold.stateCode}</span>
             </p>
           </div>
           <div className={styles.meta}>
@@ -281,8 +292,8 @@ export function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string 
         <footer className={styles.footer}>
           <p>This is a computer-generated invoice and needs no signature.</p>
           <p>
-            {store.legalName}, {store.registeredOffice}. Client services {store.clientServices.phone}, {store.clientServices.email}. Grievance
-            Officer: {store.grievanceOfficer.name}, {store.grievanceOfficer.email}.
+            {sold.legalName}, {sold.registeredOffice}. Client services {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
+            Officer: {contact.grievanceOfficer.name}, {contact.grievanceOfficer.email}.
           </p>
         </footer>
       </article>

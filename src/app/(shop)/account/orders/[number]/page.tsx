@@ -12,7 +12,9 @@ import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getOrderForViewer } from '@/server/orders'
-import { store } from '@/theme/store'
+import { shopRules } from '@/lib/shop-rules'
+import { derivedSettings } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -33,11 +35,13 @@ type Params = Promise<{ number: string }>
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { number } = await params
   const valid = isOrderNumber(number)
+  const settings = await getSettings()
   return pageMetadata({
     title: valid ? `Order ${number}` : 'Your order',
     description: 'Delivery and tracking, the items, the GST invoice and returns for one of your orders.',
     path: valid ? `/account/orders/${number}` : '/account',
     noIndex: true,
+    siteName: settings.store.name,
   })
 }
 
@@ -94,8 +98,10 @@ async function OrderContent({ params }: { params: Params }) {
   const order = await loadOrder(params)
   await connection()
   const now = new Date()
-  const returns = await listAccountReturns()
+  const [returns, settings] = await Promise.all([listAccountReturns(), getSettings()])
   const view = await accountOrder(order, returns, now)
+  const cs = settings.contact.clientServices
+  const { phoneHref, whatsappHref } = derivedSettings(settings)
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const mobile = formatMobile(order.mobile)
   const address = order.shippingAddress
@@ -142,7 +148,7 @@ async function OrderContent({ params }: { params: Params }) {
       <div className={styles.split}>
         <OrderSummary
           lines={view.lines.map((l) => ({ ...l, href: l.href ?? undefined }))}
-          totals={orderTotals(order)}
+          totals={orderTotals(order, shopRules(settings))}
           deliveryLabel={
             order.status === 'delivered' || order.status === 'cancelled' || view.headline === 'Running late'
               ? order.deliveryMethod === 'express'
@@ -179,7 +185,7 @@ async function OrderContent({ params }: { params: Params }) {
             <div className={styles.fact}>
               <dt className={styles.factLabel}>Delivery</dt>
               <dd className={styles.factValue}>
-                {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {view.carrier ?? store.delivery.carrier}
+                {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {view.carrier ?? settings.delivery.carrier}
                 <span className={styles.factNote}>
                   {order.deliveryFee ? (
                     <>
@@ -246,15 +252,16 @@ async function OrderContent({ params }: { params: Params }) {
       </div>
 
       <p className={styles.help}>
-        Questions about this order? <a href={helpHref(order.number)}>Chat with a client advisor on WhatsApp</a>, or call{' '}
-        <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>, {store.clientServices.hours}.
+        Questions about this order? <a href={helpHref(whatsappHref, order.number)}>Chat with a client advisor on WhatsApp</a>, or call{' '}
+        <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
       </p>
     </div>
   )
 }
 
 /** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. */
-function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
+async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
+  const settings = await getSettings()
   return (
     <section aria-labelledby="h-status" className={styles.status}>
       <Selvedge />
@@ -272,7 +279,7 @@ function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
             </p>
           ) : view.status === 'delivered' ? null : (
             <p>
-              {view.sentence} We send the tracking number as soon as {store.delivery.carrier} collects your parcel.
+              {view.sentence} We send the tracking number as soon as {settings.delivery.carrier} collects your parcel.
             </p>
           )}
           {view.headline === 'Running late' ? (
@@ -309,7 +316,7 @@ function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
               Download GST invoice
             </Button>
           ) : null}
-          <a href={helpHref(view.number)} className={shared.textLink}>
+          <a href={helpHref(derivedSettings(settings).whatsappHref, view.number)} className={shared.textLink}>
             Get help with this order
           </a>
         </div>
@@ -324,7 +331,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (!view.deliveredAt) {
     return (
       <p className={styles.body}>
-        Free returns within {store.policies.returnDays} days of delivery, with doorstep pickup. Once your order arrives, you can
+        Free returns within {view.returnDays} days of delivery, with doorstep pickup. Once your order arrives, you can
         request a return or exchange here.
       </p>
     )

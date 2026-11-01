@@ -4,6 +4,9 @@ import { useRef, useState } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import { formatINR, type Paise } from '@/lib/money'
 import { noCostEmiFrom } from '@/lib/emi'
+import { STARTING_RULES } from '@/lib/shop-rules'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { whatsappHref } from '@/lib/site/settings'
 import type { GarmentMeasurement } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
 import { Button } from '@/ui/Button'
@@ -14,6 +17,10 @@ import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePic
 import { toast } from '@/ui/Toast'
 import { WishlistButton } from '@/ui/WishlistButton'
 import styles from './commerce.module.css'
+
+/** The styleguide shows the starting content's promises (the shop reads the live settings). */
+const EXPRESS = { cities: startingSettings.delivery.expressCities, cutoffHour: startingSettings.policies.expressCutoffHour }
+const HELP = { whatsappHref: whatsappHref(startingSettings.contact.clientServices.phone), alterationDays: startingSettings.policies.alterationDays }
 
 export interface DemoProduct {
   id: number
@@ -55,7 +62,7 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
   const sizes = sizesFor(product, colour)
   const chosen = sizes.find((s) => s.size === size) ?? null
   const colourName = product.colours.find((c) => c.id === colour)?.name ?? ''
-  const emi = noCostEmiFrom(product.price)
+  const emi = noCostEmiFrom(product.price, STARTING_RULES)
 
   async function addToBag() {
     setAdded(null)
@@ -131,9 +138,10 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
         <WishlistButton productId={product.id} productName={product.name} initiallySaved={false} variant="button" image={{ src: product.image }} />
       </div>
       <div className={styles.rows}>
-        <PinCheck />
+        <PinCheck express={EXPRESS} />
       </div>
       <SizeGuideDrawer
+        help={HELP}
         open={guide}
         onClose={() => setGuide(false)}
         productName={product.name}
@@ -210,6 +218,7 @@ export function SizeGuideDemo({
         {label}
       </Button>
       <SizeGuideDrawer
+        help={HELP}
         open={open}
         onClose={() => setOpen(false)}
         productName={product.name}

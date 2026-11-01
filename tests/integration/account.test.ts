@@ -237,8 +237,8 @@ describe('returns and payments for the account pages', () => {
   it('works out the return window from an order in the account list', async () => {
     const list = await listOrdersForUser(await userId(ANANYA))
     const tn0371 = list.find((o) => o.number === 'TN-0371')!
-    expect(returnsCloseOn(tn0371)?.toISOString()).toBe(new Date('2026-11-05T13:22:00+05:30').toISOString())
-    expect(returnsCloseOn(list.find((o) => o.number === 'TN-0396')!)).toBeNull()
+    expect(returnsCloseOn(tn0371, 30)?.toISOString()).toBe(new Date('2026-11-05T13:22:00+05:30').toISOString())
+    expect(returnsCloseOn(list.find((o) => o.number === 'TN-0396')!, 30)).toBeNull()
   })
 })
 

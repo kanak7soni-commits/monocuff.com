@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JournalStory } from '@/content'
 import { journalStories } from '@/content'
 import { rupees } from '@/lib/money'
+import { startingSettings as S } from '@/lib/site/starting-settings'
 import {
   LOW_STOCK_UNITS,
   articleJsonLd,
@@ -56,7 +57,7 @@ const get = (value: unknown, ...keys: (string | number)[]): unknown =>
 describe('serializeJsonLd', () => {
   it('escapes characters that could end the script element', () => {
     const json = serializeJsonLd(
-      productJsonLd({ ...inkCoat, summary: 'Wool </script><script>alert(1)</script> & <!-- more' }),
+      productJsonLd({ ...inkCoat, summary: 'Wool </script><script>alert(1)</script> & <!-- more' }, S),
     )
     expect(json).not.toMatch(/[<>]/)
     expect(json).not.toContain('&')
@@ -64,7 +65,7 @@ describe('serializeJsonLd', () => {
     expect(json).toContain('\\u0026')
   })
   it('round-trips to the same value', () => {
-    const doc = productJsonLd({ ...inkCoat, summary: 'Line one\u2028line two <b>&</b>' })
+    const doc = productJsonLd({ ...inkCoat, summary: 'Line one\u2028line two <b>&</b>' }, S)
     expect(JSON.parse(serializeJsonLd(doc))).toEqual(JSON.parse(JSON.stringify(doc)))
     expect(serializeJsonLd(doc)).not.toContain('\u2028')
   })
@@ -73,7 +74,7 @@ describe('serializeJsonLd', () => {
 describe('<JsonLd>', () => {
   it('renders one script element whose text cannot close it early', () => {
     const html = renderToStaticMarkup(
-      h(JsonLd, { data: productJsonLd({ ...inkCoat, name: 'Coat</script><script>alert(1)</script>' }), id: 'product-ld' }),
+      h(JsonLd, { data: productJsonLd({ ...inkCoat, name: 'Coat</script><script>alert(1)</script>' }, S), id: 'product-ld' }),
     )
     expect(html.startsWith('<script id="product-ld" type="application/ld+json">')).toBe(true)
     expect(html.match(/<\/script>/g)).toHaveLength(1)
@@ -146,7 +147,7 @@ describe('helpers', () => {
 
 describe('organisation and website', () => {
   it('describes the business with Indian contact routes and legal details', () => {
-    const org = organizationJsonLd()
+    const org = organizationJsonLd(S)
     expect(org).toMatchObject({
       '@context': 'https://schema.org',
       '@type': 'Organization',
@@ -167,7 +168,7 @@ describe('organisation and website', () => {
     expect(get(org, 'contactPoint', 1)).toMatchObject({ contactType: 'grievance officer', name: 'Rohan Desai' })
   })
   it('offers the site search as a SearchAction', () => {
-    const site = websiteJsonLd()
+    const site = websiteJsonLd(S)
     expect(site).toMatchObject({
       '@type': 'WebSite',
       url: 'https://www.tenter.in/',
@@ -180,14 +181,14 @@ describe('organisation and website', () => {
     })
   })
   it('puts both in one graph for the layout', () => {
-    const graph = get(siteJsonLd(), '@graph') as { '@type': string }[]
+    const graph = get(siteJsonLd(S), '@graph') as { '@type': string }[]
     expect(graph.map((n) => n['@type'])).toEqual(['Organization', 'WebSite'])
   })
 })
 
 describe('productJsonLd', () => {
   it('describes the product and its offer in rupees', () => {
-    const doc = productJsonLd(inkCoat, { stock: 18 })
+    const doc = productJsonLd(inkCoat, S, { stock: 18 })
     expect(doc).toMatchObject({
       '@context': 'https://schema.org',
       '@type': 'Product',
@@ -216,31 +217,31 @@ describe('productJsonLd', () => {
     ])
   })
   it('lists photographs only, main image first, as absolute URLs', () => {
-    expect(get(productJsonLd(inkCoat), 'image')).toEqual([
+    expect(get(productJsonLd(inkCoat, S), 'image')).toEqual([
       'https://www.tenter.in/images/products/ink-coat/1-full-length.jpg',
       'https://www.tenter.in/images/products/ink-coat/2-front.jpg',
     ])
   })
   it('includes the rating out of five when there are reviews', () => {
-    expect(get(productJsonLd(inkCoat), 'aggregateRating')).toEqual({
+    expect(get(productJsonLd(inkCoat, S), 'aggregateRating')).toEqual({
       '@type': 'AggregateRating',
       ratingValue: '4.8',
       bestRating: '5',
       worstRating: '1',
       reviewCount: 32,
     })
-    expect(get(productJsonLd({ ...inkCoat, rating: null, reviewCount: 0 }), 'aggregateRating')).toBeUndefined()
-    expect(get(productJsonLd({ ...inkCoat, rating: 45, reviewCount: 0 }), 'aggregateRating')).toBeUndefined()
+    expect(get(productJsonLd({ ...inkCoat, rating: null, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
+    expect(get(productJsonLd({ ...inkCoat, rating: 45, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
   })
   it('follows live stock for availability', () => {
-    expect(get(productJsonLd(inkCoat, { stock: { 1: 0, 2: 0 } }), 'offers', 'availability')).toBe('https://schema.org/OutOfStock')
-    expect(get(productJsonLd(inkCoat, { stock: { 1: 2, 2: 0 } }), 'offers', 'availability')).toBe(
+    expect(get(productJsonLd(inkCoat, S, { stock: { 1: 0, 2: 0 } }), 'offers', 'availability')).toBe('https://schema.org/OutOfStock')
+    expect(get(productJsonLd(inkCoat, S, { stock: { 1: 2, 2: 0 } }), 'offers', 'availability')).toBe(
       'https://schema.org/LimitedAvailability',
     )
-    expect(get(productJsonLd(inkCoat), 'offers', 'availability')).toBeUndefined()
+    expect(get(productJsonLd(inkCoat, S), 'offers', 'availability')).toBeUndefined()
   })
   it('shows the sale price with the earlier price struck through', () => {
-    const doc = productJsonLd({ ...inkCoat, price: rupees(47_950), compareAtPrice: rupees(68_500) })
+    const doc = productJsonLd({ ...inkCoat, price: rupees(47_950), compareAtPrice: rupees(68_500) }, S)
     expect(get(doc, 'offers', 'price')).toBe('47950.00')
     expect(get(doc, 'offers', 'priceSpecification', 1)).toEqual({
       '@type': 'UnitPriceSpecification',
@@ -251,8 +252,8 @@ describe('productJsonLd', () => {
     })
   })
   it('marks men’s and unisex pieces', () => {
-    expect(get(productJsonLd({ ...inkCoat, side: 'men' }), 'audience', 'suggestedGender')).toBe('male')
-    expect(get(productJsonLd({ ...inkCoat, side: 'unisex' }), 'audience', 'suggestedGender')).toBe('unisex')
+    expect(get(productJsonLd({ ...inkCoat, side: 'men' }, S), 'audience', 'suggestedGender')).toBe('male')
+    expect(get(productJsonLd({ ...inkCoat, side: 'unisex' }, S), 'audience', 'suggestedGender')).toBe('unisex')
   })
 })
 

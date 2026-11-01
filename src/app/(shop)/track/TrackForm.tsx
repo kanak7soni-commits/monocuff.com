@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { trackOrderAction, type TrackedOrder } from '@/app/actions/track'
-import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
+import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX } from '@/lib/ids'
 import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -12,7 +12,6 @@ import { lineDetail } from '@/ui/OrderSummary'
 import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
-import { store } from '@/theme/store'
 import styles from './track.module.css'
 
 const NUMBER_ERROR = `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.`
@@ -97,7 +96,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
               // The headline already gives the date, so this line says what comes next (as in the account).
               <p>
-                {order.statusName}. We send the tracking number as soon as {store.delivery.carrier} collects your parcel.
+                {order.statusName}. We send the tracking number as soon as {order.storeCarrier} collects your parcel.
               </p>
             )}
             {order.headline === 'Running late' ? <p className={styles.muted}>We expected to deliver it on {order.estimated}.</p> : null}
@@ -148,7 +147,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             ) : null}
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
-                Free returns within {store.policies.returnDays} days of delivery, with doorstep pickup. To arrange one, sign in to your account or{' '}
+                Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange one, sign in to your account or{' '}
                 <a href={whatsappHref}>chat with a client advisor</a>.
               </p>
             ) : null}
@@ -178,7 +177,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
       <p id="track-intro" className={styles.intro}>
         Enter the order number from your confirmation email and the mobile number you gave at checkout.
       </p>
-      <Field id="track-number" label="Order number" error={errors.number} hint={`It begins with ${store.orderPrefix}, for example ${EXAMPLE_ORDER_NUMBER}`}>
+      <Field id="track-number" label="Order number" error={errors.number} hint={`It begins with ${ORDER_PREFIX}, for example ${EXAMPLE_ORDER_NUMBER}`}>
         {(p) => (
           <TextInput
             {...p}

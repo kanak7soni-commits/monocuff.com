@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -7,6 +8,7 @@ import { listProducts, type ProductCardData } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getYouMayAlsoLike } from '@/server/related'
 import { getWishlistView } from '@/server/shopper'
+import { getSettings } from '@/server/site'
 import { store, type Side } from '@/theme/store'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
@@ -14,12 +16,16 @@ import { Skeleton } from '@/ui/Skeleton'
 import { WishlistHead, WishlistView } from './WishlistView'
 import styles from './wishlist.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Wishlist',
-  description: 'Your wishlist, with the sizes still in stock.',
-  path: '/wishlist',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Wishlist',
+    description: 'Your wishlist, with the sizes still in stock.',
+    path: '/wishlist',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 /*
  * The wishlist (Wishlist board). Everything on it belongs to the viewer, so the heading is the

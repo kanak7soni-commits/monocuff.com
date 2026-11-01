@@ -7,6 +7,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PaymentOptions, type PaymentState } from '@/app/(checkout)/checkout/PaymentOptions'
+import { STARTING_RULES } from '@/lib/shop-rules'
 
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
@@ -31,6 +32,7 @@ const render = (value: PaymentState, total = 88_300_00) =>
       emiBanks: ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card'],
       idPrefix: 'co',
       legend: 'How you would like to pay',
+      rules: STARTING_RULES,
     }),
   )
 

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { checkPinAction } from '@/app/actions/checkout'
@@ -5,17 +6,23 @@ import { pageMetadata } from '@/lib/metadata'
 import { getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { EMI_BANKS, NETBANKING_BANKS } from '@/server/payments/types'
+import { getSettings } from '@/server/site'
+import { shopRules } from '@/lib/shop-rules'
 import { Skeleton } from '@/ui/Skeleton'
 import { CheckoutForm, type PaymentMethodKey } from './CheckoutForm'
 import { EmptyBagRedirect } from './EmptyBag'
 import styles from './checkout-page.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Checkout',
-  description: 'Contact details, delivery address and payment for your order, with the total including GST.',
-  path: '/checkout',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Checkout',
+    description: 'Contact details, delivery address and payment for your order, with the total including GST.',
+    path: '/checkout',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 const METHODS: readonly PaymentMethodKey[] = ['upi', 'card', 'netbanking', 'emi', 'cod']
 
@@ -38,11 +45,13 @@ export default function CheckoutPage({ searchParams }: { searchParams: SearchPar
 async function CheckoutContent({ searchParams }: { searchParams: SearchParams }) {
   // Delivery dates depend on the time of the request.
   await connection()
-  const [cart, defaults, query] = await Promise.all([getCart(), getCheckoutDefaults(), searchParams])
+  const [cart, defaults, query, settings] = await Promise.all([getCart(), getCheckoutDefaults(), searchParams, getSettings()])
   if (cart.lines.length === 0) return <EmptyBagRedirect />
 
+  // The limits, fees and promises shown are the store's live settings; placing the order checks the same ones.
+  const rules = shopRules(settings)
   const pin = defaults.address?.pin
-  const [totalsByMethod, pinInfo] = await Promise.all([getDeliveryTotals(cart), pin ? checkPinAction(pin) : null])
+  const [totalsByMethod, pinInfo] = await Promise.all([getDeliveryTotals(cart, rules), pin ? checkPinAction(pin) : null])
   const asked = typeof query.pay === 'string' ? query.pay : null
   const initialMethod = METHODS.find((m) => m === asked) ?? null
 
@@ -58,6 +67,12 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       netbankingBanks={[...NETBANKING_BANKS]}
       emiBanks={[...EMI_BANKS]}
       now={new Date().toISOString()}
+      rules={rules}
+      words={{
+        returnDays: settings.policies.returnDays,
+        giftNoteCharacters: settings.policies.promises.giftNoteCharacters,
+        newsletterTitle: settings.menus.footer.newsletter.title,
+      }}
     />
   )
 }

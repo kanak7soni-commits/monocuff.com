@@ -10,7 +10,7 @@ import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { ColourPicker } from '@/ui/ColourPicker'
 import { Icon } from '@/ui/Icon'
-import { SizeGuideDrawer } from '@/ui/SizeGuideDrawer'
+import { SizeGuideDrawer, type SizeHelp } from '@/ui/SizeGuideDrawer'
 import { SizePicker, type SizeOption, type SizePickerHandle } from '@/ui/SizePicker'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { ProductChoiceProvider, useProductChoice, type ProductChoice } from './context'
@@ -53,6 +53,8 @@ export interface BuyBoxProps {
   stock: Readonly<Record<number, number>> | null
   /** Whether the piece is in the viewer's wishlist (`WishlistSync` corrects it either way). */
   inWishlist?: boolean
+  /** The size guide's WhatsApp link and alterations promise, from the store's settings. */
+  help: SizeHelp
   className?: string
 }
 
@@ -90,7 +92,7 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function BuyBoxBody({ product, stock, inWishlist = false, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
+function BuyBoxBody({ product, stock, inWishlist = false, help, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
   const { colourId, setColourId, size, setSize, guideOpen, setGuideOpen } = choice
   const { openBag } = useBag()
   const picker = useRef<SizePickerHandle>(null)
@@ -231,6 +233,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, className, choice }: B
         model={product.model}
         garment={product.garment}
         stock={stock ? sizeStock : null}
+        help={help}
         onChoose={(next) => {
           setSize(next)
           setError(null)

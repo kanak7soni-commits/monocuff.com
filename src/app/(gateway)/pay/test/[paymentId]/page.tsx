@@ -38,7 +38,7 @@ async function GatewayContent({ params }: { params: Params }) {
   const returnUrl = `/checkout/pay/${view.paymentId}`
   if (view.status !== 'pending' && view.status !== 'created') redirect(returnUrl)
 
-  const plan = view.emi ? emiPlans(view.amount).find((p) => p.months === view.emi!.months) ?? null : null
+  const plan = view.emi ? emiPlans(view.amount, view.rules).find((p) => p.months === view.emi!.months) ?? null : null
   return (
     <TestGateway
       paymentId={view.paymentId}

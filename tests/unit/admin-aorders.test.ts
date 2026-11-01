@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
 import {
-  CARRIERS,
+  carriers,
   auditDetail,
   canCancelOrder,
   canCancelReturn,
@@ -61,8 +61,10 @@ describe('the order of an order’s steps', () => {
   })
 
   it('offers the store’s own courier first', () => {
-    expect(CARRIERS[0]).toBe('Blue Dart')
-    expect(new Set(CARRIERS).size).toBe(CARRIERS.length)
+    // The store's own courier (Settings, Delivery) comes first and is the default; none is listed twice.
+    expect(carriers('Blue Dart')[0]).toBe('Blue Dart')
+    expect(new Set(carriers('Blue Dart')).size).toBe(carriers('Blue Dart').length)
+    expect(carriers('Shree Maruti')).toEqual(['Shree Maruti', 'Blue Dart', 'Delhivery', 'DTDC', 'India Post'])
   })
 })
 
@@ -140,7 +142,7 @@ describe('refunds', () => {
     expect(windowDays('3 working days')).toBe(3)
     // Friday 30 October plus three working days skips Sunday 1 November.
     expect(formatWeekdayDate(addWorkingDays(new Date('2026-10-30T06:30:00Z'), 3))).toBe('Tuesday 3 November')
-    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow'))).toBe('Saturday 7 November')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', { refundWindow: '5 to 7 working days', fastRefundWindow: '3 working days' }))).toBe('Saturday 7 November')
   })
 
   it('names where the money goes, for the customer and for staff, never showing a whole account number', () => {

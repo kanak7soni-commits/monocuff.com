@@ -1,21 +1,30 @@
+import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
-import { store } from '@/theme/store'
+import { derivedSettings } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { TrackForm } from './TrackForm'
 import styles from './track.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Track an order',
-  description: 'Follow your order with its order number and the mobile number you gave at checkout, without signing in.',
-  path: '/track',
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Track an order',
+    description: 'Follow your order with its order number and the mobile number you gave at checkout, without signing in.',
+    path: '/track',
+    siteName: settings.store.name,
+  })
+}
 
 /**
  * Track an order (from the SignIn board's "Ordered as a guest?"): the order number and the mobile
  * number given at checkout show where an order is, without an account. Static: the look-up
  * happens in a Server Action, limited to ten an hour for each browser session (src/server/track.ts).
  */
-export default function TrackPage() {
+export default async function TrackPage() {
+  const settings = await getSettings()
+  const cs = settings.contact.clientServices
+  const { phoneHref, whatsappHref } = derivedSettings(settings)
   return (
     <div className={styles.page}>
       <noscript>
@@ -27,10 +36,10 @@ export default function TrackPage() {
           <noscript>
             <p className={styles.noscript}>
               Tracking an order needs JavaScript. Please turn it on in your browser and reload this page, or call client services on{' '}
-              {store.clientServices.phone}.
+              {cs.phone}.
             </p>
           </noscript>
-          <TrackForm phone={store.clientServices.phone} phoneHref={store.clientServices.phoneHref} whatsappHref={store.clientServices.whatsappHref} />
+          <TrackForm phone={cs.phone} phoneHref={phoneHref} whatsappHref={whatsappHref} />
         </div>
         <aside className={styles.aside} aria-label="More ways to follow an order">
           <section aria-labelledby="h-account" className={styles.note}>
@@ -45,11 +54,11 @@ export default function TrackPage() {
               Cannot find your order number?
             </h2>
             <p className={styles.noteText}>
-              It begins with TN and is in your order confirmation email. A client advisor can also find it for you, {store.clientServices.hours}.
+              It begins with TN and is in your order confirmation email. A client advisor can also find it for you, {cs.hours}.
             </p>
             <p className={styles.noteText}>
-              <a href={store.clientServices.whatsappHref}>Chat with a client advisor on WhatsApp</a> or call{' '}
-              <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>
+              <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a> or call{' '}
+              <a href={phoneHref}>{cs.phone}</a>
             </p>
           </section>
         </aside>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObje
 import { latestOrderAction } from '@/app/actions/auth'
 import type { LatestOrderNote } from '@/lib/latest-order'
 import { safeReturnPath } from '@/lib/sign-in'
-import { store } from '@/theme/store'
+import { useBrand } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
@@ -37,6 +37,7 @@ const TITLE = 'Sign in or create an account'
  * page moves there.
  */
 export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }: SignInDrawerProps) {
+  const brand = useBrand()
   const [step, setStep] = useState<SignInStep>('mobile')
   const [done, setDone] = useState<SignInSuccess | null>(null)
   const [latest, setLatest] = useState<LatestOrderNote | null>(null)
@@ -119,7 +120,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
             <Icon name="check-circle" size={22} className={styles.welcomeIcon} />
             <p>
               {done.isNewCustomer
-                ? `Welcome to ${store.name}. Your account is ready, and your bag and wishlist are saved to it.`
+                ? `Welcome to ${brand.name}. Your account is ready, and your bag and wishlist are saved to it.`
                 : `Welcome back${firstName ? `, ${firstName}` : ''}. Your bag and wishlist are saved to your account.`}
             </p>
           </div>
@@ -147,7 +148,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
           <SignInForm variant="drawer" next={returnPath ?? undefined} onSuccess={onSuccess} onStepChange={setStep} />
           {step === 'mobile' ? (
             <>
-              <NewCustomerNote />
+              <NewCustomerNote storeName={brand.name} />
               <GuestOrderNote onNavigate={closeOnNavigate} />
             </>
           ) : null}

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
@@ -5,16 +6,21 @@ import { pageMetadata } from '@/lib/metadata'
 import { isTestPayments } from '@/server/env'
 import { getPaymentPage } from '@/server/payment-page'
 import { EMI_BANKS, NETBANKING_BANKS } from '@/server/payments/types'
+import { getSettings } from '@/server/site'
 import { Skeleton } from '@/ui/Skeleton'
 import { PaymentView } from './PaymentView'
 import styles from './payment.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Payment',
-  description: 'Approve or complete the payment for your order.',
-  path: '/checkout/pay',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Payment',
+    description: 'Approve or complete the payment for your order.',
+    path: '/checkout/pay',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 type Params = Promise<{ paymentId: string }>
 

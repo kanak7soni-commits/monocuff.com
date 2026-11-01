@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ADMIN_HOME, ADMIN_PASSWORD, ADMIN_SIGN_OUT } from '@/lib/admin-paths'
-import { store } from '@/theme/store'
+import type { Brand } from '@/lib/site/settings'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './AdminHeader.module.css'
@@ -9,6 +9,10 @@ import styles from './AdminHeader.module.css'
 export interface AdminHeaderProps {
   /** The signed-in staff member (`StaffMenu`), streamed in its own Suspense boundary; nothing when signed out. */
   children?: ReactNode
+  /** The store's name and wordmark (Settings, Store details). */
+  brand: Brand
+  /** "Atelier office" (Settings, Store details). */
+  officeName: string
 }
 
 /**
@@ -16,15 +20,15 @@ export interface AdminHeaderProps {
  * overview), and the signed-in staff member at the end. Quiet and short, never sticky, so tables
  * keep the screen.
  */
-export function AdminHeader({ children }: AdminHeaderProps) {
+export function AdminHeader({ children, brand, officeName }: AdminHeaderProps) {
   return (
     <header className={styles.header}>
       <Selvedge />
       <div className={styles.bar}>
         {/* Named with the words it shows ("Tenter Atelier office"), then where it goes. */}
-        <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${store.name} ${store.office.name}, overview`}>
-          <span className={styles.wordmark}>{store.wordmark}</span>{' '}
-          <span className={styles.office}>{store.office.name}</span>
+        <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${officeName}, overview`}>
+          <span className={styles.wordmark}>{brand.wordmark}</span>{' '}
+          <span className={styles.office}>{officeName}</span>
         </Link>
         <div className={styles.end}>{children}</div>
       </div>

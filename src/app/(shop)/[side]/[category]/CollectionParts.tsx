@@ -18,6 +18,7 @@ import { heightLabel } from '@/lib/sizes'
 import { getCategories, getProduct, listProducts } from '@/server/catalog'
 import { getLookPieces } from '@/server/editorial'
 import { getListingItems, getListingPage, type Collection } from '@/server/listing'
+import { getFacts } from '@/server/site'
 import type { Side } from '@/theme/store'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { Price } from '@/ui/Price'
@@ -25,7 +26,7 @@ import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid, ProductGridItem, ProductGridRow } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { Skeleton } from '@/ui/Skeleton'
-import { FITTINGS_TILE, showsFittingsTile, type LookRow as LookRowContent } from '@/content/collections'
+import { collectionWordsWith, showsFittingsTile, type LookRow as LookRowContent } from '@/content/collections'
 import { FilterControls, FilterLink, ListingFrame, LoadMore } from './ListingControls'
 import styles from './collection.module.css'
 
@@ -312,7 +313,9 @@ export async function LookRow({ look, side, copy = 'all' }: { look: LookRowConte
 /* ───────────────────────── Fittings tile ───────────────────────── */
 
 /** `eager` when the tile sits in the first row (a collection of one or two items), above the fold. */
-function FittingsTile({ eager = false }: { eager?: boolean }) {
+async function FittingsTile({ eager = false }: { eager?: boolean }) {
+  // Its words state the alterations window and the atelier's city as they are now (the live facts).
+  const FITTINGS_TILE = collectionWordsWith(await getFacts()).fittingsTile
   const image = staticImage(FITTINGS_TILE.image.src)
   return (
     <aside className={styles.tile} aria-labelledby="fittings-tile">

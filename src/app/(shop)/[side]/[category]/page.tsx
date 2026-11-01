@@ -5,9 +5,10 @@ import { itemCount, PAGE_SIZE } from '@/lib/listing'
 import { pageMetadata } from '@/lib/metadata'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { collectionTitle, getCollection, getCollectionParams, getListingItems } from '@/server/listing'
+import { getFacts, getSettings } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { JsonLd } from '@/ui/JsonLd'
-import { collectionDescription, collectionIntroduction, lookRowFor } from '@/content/collections'
+import { collectionDescription, collectionIntroduction, collectionWordsWith, lookRowFor } from '@/content/collections'
 import { CollectionResults, EmptyCollection, LookRow, ResultsSkeleton, ViewCount, type RenderLook } from './CollectionParts'
 import styles from './collection.module.css'
 
@@ -39,12 +40,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { side, category } = await params
   const collection = await getCollection(side, category)
   if (!collection) return {}
-  const items = await getListingItems(collection.side, collection.kind, collection.slug)
+  const [items, facts, settings] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug), getFacts(), getSettings()])
   const title = collectionTitle(collection)
-  const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description)
+  const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, collectionWordsWith(facts))
   return pageMetadata({
+    siteName: settings.store.name,
     title,
-    description: collectionDescription(intro, title),
+    description: collectionDescription(intro, title, settings.store.name),
     path: collection.path,
     // An empty collection has nothing to offer a search engine yet.
     noIndex: items.length === 0,
@@ -57,9 +59,12 @@ export default async function CollectionPage({ params, searchParams }: { params:
   const collection = await getCollection(side, category)
   if (!collection) notFound()
 
-  const items = await getListingItems(collection.side, collection.kind, collection.slug)
-  const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description)
-  const look = lookRowFor(collection.side, collection.kind, collection.slug)
+  // The words follow the live facts (the season, the return and alteration windows); the words
+  // themselves move to the collections document with the collections assignment.
+  const [items, facts] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug), getFacts()])
+  const words = collectionWordsWith(facts)
+  const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
+  const look = lookRowFor(collection.side, collection.kind, collection.slug, words)
   const renderLook: RenderLook | null = look
     ? (copy) => <LookRow look={look} side={collection.side} copy={copy} />
     : null

@@ -381,6 +381,19 @@ export function settingsKey(group: SettingsGroup): `settings.${SettingsGroup}` {
   return `settings.${group}`
 }
 
+/**
+ * The store's name and wordmark, as a Client Component receives them from its server parent
+ * (`brandOf(await getSettings())`): the header's wordmark, "Tenter, home", "New to Tenter?".
+ */
+export interface Brand {
+  name: string
+  wordmark: string
+}
+
+export function brandOf(settings: Pick<SiteSettings, 'store'>): Brand {
+  return { name: settings.store.name, wordmark: settings.store.wordmark }
+}
+
 /** Values the shop works out from the settings rather than storing them. */
 export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
   const { contact } = settings

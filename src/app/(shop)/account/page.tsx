@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { connection } from 'next/server'
@@ -9,7 +10,8 @@ import { arrivalLabel } from '@/lib/order-summary'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { listOrdersForUser } from '@/server/orders'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
+import { derivedSettings } from '@/lib/site/settings'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
@@ -25,12 +27,16 @@ import { helpHref, isSwatchImage, LineItem, placedLabel, requireAccount, shortNa
 import shared from './account.module.css'
 import styles from './overview.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Orders & returns',
-  description: 'Track your orders, follow returns and refunds, and download GST invoices.',
-  path: '/account',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Orders & returns',
+    description: 'Track your orders, follow returns and refunds, and download GST invoices.',
+    path: '/account',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 /**
  * Orders & returns (Account board): the order on its way with its tracking and delivery code,
@@ -90,7 +96,9 @@ async function Overview() {
 }
 
 /** The order on its way: delivery date, carrier and AWB, the items, the delivery code and the tracking steps. */
-function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
+async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
+  const settings = await getSettings()
+  const { whatsappHref } = derivedSettings(settings)
   const kickerId = `o-${order.number}-k`
   const headingId = `o-${order.number}`
   return (
@@ -111,13 +119,13 @@ function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string 
                 <span className="num">{order.awb}</span>
               </>
             ) : (
-              `${statusName(order.status)}. We send the tracking number as soon as ${store.delivery.carrier} collects your parcel.`
+              `${statusName(order.status)}. We send the tracking number as soon as ${settings.delivery.carrier} collects your parcel.`
             )}
           </p>
           {order.headline === 'Running late' ? (
             <p className={shared.muted}>
               We expected to deliver it on {arrivalLabel(order.estimatedDelivery)}. For the latest news,{' '}
-              <a href={helpHref(order.number)}>chat with a client advisor</a>.
+              <a href={helpHref(whatsappHref, order.number)}>chat with a client advisor</a>.
             </p>
           ) : null}
         </div>
@@ -169,7 +177,7 @@ function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string 
             <Link href={`/account/orders/${order.number}`} className={shared.textLink}>
               Order details
             </Link>
-            <a href={helpHref(order.number)} className={shared.textLink}>
+            <a href={helpHref(whatsappHref, order.number)} className={shared.textLink}>
               Get help with this order
             </a>
           </div>
@@ -329,7 +337,8 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
 }
 
 /** Fittings and repairs (Account board), for the latest piece that can still be altered at no charge. */
-function Fittings({ piece }: { piece: string | null }) {
+async function Fittings({ piece }: { piece: string | null }) {
+  const { policies, contact } = await getSettings()
   const name = piece ? shortName(piece) : null
   return (
     <section aria-labelledby="h-fit" className={styles.fit}>
@@ -343,8 +352,8 @@ function Fittings({ piece }: { piece: string | null }) {
         </h2>
         <p className={styles.body}>
           {name
-            ? `Your ${name} comes with complimentary sleeve and hem alterations within ${store.policies.alterationDays} days of delivery. Book a fitting at our atelier in ${store.atelier.area}, or by video from anywhere in India.`
-            : `Sleeve and hem alterations are complimentary within ${store.policies.alterationDays} days of delivery. Book a fitting at our atelier in ${store.atelier.area}, or by video from anywhere in India.`}
+            ? `Your ${name} comes with complimentary sleeve and hem alterations within ${policies.alterationDays} days of delivery. Book a fitting at our atelier in ${contact.atelier.area}, or by video from anywhere in India.`
+            : `Sleeve and hem alterations are complimentary within ${policies.alterationDays} days of delivery. Book a fitting at our atelier in ${contact.atelier.area}, or by video from anywhere in India.`}
         </p>
         <p className={styles.small}>Relining, new buttons and other repairs are booked the same way.</p>
         <div className={styles.fitButtons}>
@@ -358,7 +367,8 @@ function Fittings({ piece }: { piece: string | null }) {
   )
 }
 
-function NoOrders() {
+async function NoOrders() {
+  const { policies } = await getSettings()
   return (
     <section aria-labelledby="h-none" className={styles.empty}>
       <h2 id="h-none" className={shared.h2}>
@@ -366,7 +376,7 @@ function NoOrders() {
       </h2>
       <p className={styles.body}>
         Your orders, deliveries, returns and GST invoices will appear here. Delivery is free across India, and returns are free within{' '}
-        {store.policies.returnDays} days, with doorstep pickup.
+        {policies.returnDays} days, with doorstep pickup.
       </p>
       <div className={shared.actions}>
         <Link href="/women/new-in" className={shared.textLink}>

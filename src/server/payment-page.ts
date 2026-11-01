@@ -12,7 +12,8 @@ import {
 } from '@/lib/order-summary'
 import type { Totals } from '@/lib/pricing'
 import { encodeQr, qrSvgPath } from '@/lib/qr'
-import { shopRules } from '@/lib/shop-rules'
+import { shopRules, type ShopRules } from '@/lib/shop-rules'
+import { whatsappHref } from '@/lib/site/settings'
 import { getPaymentForViewer, paymentProvider } from './orders'
 import { getSettings } from './site'
 
@@ -45,6 +46,12 @@ export interface PaymentPageView {
   /** The provider's secure page, for card, EMI and net banking. */
   hostedPageUrl: string | null
   payee: string
+  /** The store's payment limits and EMI terms now (Settings, Policies), for choosing another way to pay. */
+  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'emiMinOrder' | 'emiNoCostMonths' | 'emiInterestMonths' | 'emiAnnualInterestRate'>
+  /** Client services on WhatsApp ("Need help? Chat on WhatsApp"). */
+  whatsappHref: string
+  /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
+  refundWindow: string
   order: {
     number: string
     status: string
@@ -72,6 +79,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
   const provider = paymentProvider()
   const settings = await getSettings()
   const payee = { upiId: settings.contact.upiPayee, name: settings.contact.legalName }
+  const rules = shopRules(settings)
 
   const expired = payment.status === 'pending' && payment.expiresAt !== null && payment.expiresAt < now
   const orderTimeUp = order.status === 'pending_payment' && order.paymentDueBy !== null && order.paymentDueBy < now
@@ -102,6 +110,16 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     methodDetail: paymentMethodDetail(payment),
     hostedPageUrl: ['card', 'emi', 'netbanking'].includes(payment.method) ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
     payee: payee.name,
+    rules: {
+      upiMaxPerTransaction: rules.upiMaxPerTransaction,
+      codMaxOrder: rules.codMaxOrder,
+      emiMinOrder: rules.emiMinOrder,
+      emiNoCostMonths: rules.emiNoCostMonths,
+      emiInterestMonths: rules.emiInterestMonths,
+      emiAnnualInterestRate: rules.emiAnnualInterestRate,
+    },
+    whatsappHref: whatsappHref(settings.contact.clientServices.phone),
+    refundWindow: settings.policies.promises.refundWindow,
     order: {
       number: order.number,
       status: order.status,
@@ -115,7 +133,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       deliveryLabel: deliveryRowLabel(order.deliveryMethod, arrives),
       giftWrap: order.giftWrap,
       lines: orderSummaryRows(order.lines, { link: false }),
-      totals: orderTotals({ ...order, lines: order.lines }, shopRules(settings)),
+      totals: orderTotals({ ...order, lines: order.lines }, rules),
     },
   }
 }

@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
-import { facts } from '@/content/facts'
 import { noCostEmiFrom } from '@/lib/emi'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR } from '@/lib/money'
@@ -18,23 +17,25 @@ import {
   productCrumbs,
 } from '@/lib/product-page'
 import { modelNote } from '@/lib/size-chart'
+import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
 import { getProduct, getProductSlugs, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getCompleteTheLook, getImageColours, getYouMayAlsoLike } from '@/server/related'
 import { getSavedPin } from '@/server/shopper'
+import { getSettings } from '@/server/site'
 import { getWishlistProductIds } from '@/server/wishlist'
-import { store } from '@/theme/store'
 import { Accordion, type AccordionItem } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { BuyBox, ProductChoiceProvider, SizeGuideLink, type BuyBoxProduct } from '@/ui/BuyBox'
 import { CareSymbol } from '@/ui/CareSymbol'
 import { Icon } from '@/ui/Icon'
 import { JsonLd } from '@/ui/JsonLd'
-import { PinCheck } from '@/ui/PinCheck'
+import { PinCheck, type PinCheckExpress } from '@/ui/PinCheck'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
+import type { SizeHelp } from '@/ui/SizeGuideDrawer'
 import { WovenLabel } from '@/ui/WovenLabel'
 import { OpenOnDesktop, ProductPhotos, type ProductPhoto } from './ProductPhotos'
 import styles from './product.module.css'
@@ -61,7 +62,7 @@ type Params = Promise<{ slug: string }>
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params
-  const product = await getProduct(slug)
+  const [product, settings] = await Promise.all([getProduct(slug), getSettings()])
   if (!product) return {}
   const main = product.images.find((i) => i.role === 'main') ?? product.images[0]
   return pageMetadata({
@@ -69,13 +70,19 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: product.summary,
     path: `/products/${product.slug}`,
     image: main ? { src: main.src, width: main.width, height: main.height, alt: main.alt } : undefined,
+    siteName: settings.store.name,
   })
 }
 
 export default async function ProductPage({ params }: { params: Params }) {
   const { slug } = await params
-  const product = await getProduct(slug)
+  const [product, settings] = await Promise.all([getProduct(slug), getSettings()])
   if (!product) notFound()
+  // The store's promises and contact details now (Settings in the office), cached in the static shell.
+  const { policies } = settings
+  const { whatsappHref } = derivedSettings(settings)
+  const help: SizeHelp = { whatsappHref, alterationDays: policies.alterationDays }
+  const express: PinCheckExpress = { cities: settings.delivery.expressCities, cutoffHour: policies.expressCutoffHour }
 
   const [look, alsoLike, imageColours] = await Promise.all([
     getCompleteTheLook(product.slug),
@@ -94,7 +101,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   const photographed = product.colours.map((c) => c.id).filter((id) => photos.some((p) => p.colourId === id))
   const model = product.details.model ?? null
   const measurements = product.details.measurements ?? null
-  const emi = noCostEmiFrom(product.price)
+  const emi = noCostEmiFrom(product.price, policies)
   const box: BuyBoxProduct = {
     id: product.id,
     name: product.name,
@@ -159,34 +166,34 @@ export default async function ProductPage({ params }: { params: Params }) {
               </p>
             </div>
 
-            <Suspense fallback={<BuyBox product={box} stock={null} />}>
-              <LiveBuyBox product={product} box={box} />
+            <Suspense fallback={<BuyBox product={box} stock={null} help={help} />}>
+              <LiveBuyBox product={product} box={box} help={help} settings={settings} />
             </Suspense>
 
             <section aria-label="Delivery and returns" className={styles.service}>
               <div className={styles.serviceRow}>
-                <Suspense fallback={<PinCheck />}>
-                  <SavedPinCheck />
+                <Suspense fallback={<PinCheck express={express} />}>
+                  <SavedPinCheck express={express} />
                 </Suspense>
               </div>
               <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
                 <Icon name="return" size={20} className={styles.serviceIcon} />
                 <p className={styles.serviceText}>
-                  <span>Free returns within {facts.returnDays} days, with doorstep pickup.</span>
+                  <span>Free returns within {policies.returnDays} days, with doorstep pickup.</span>
                   {offersSleeveAndHemAlterations(product.category.slug, product.sizeSystem) ? (
-                    <span className={styles.muted}>Complimentary sleeve and hem alterations within {facts.alterationDays} days.</span>
+                    <span className={styles.muted}>Complimentary sleeve and hem alterations within {policies.alterationDays} days.</span>
                   ) : null}
                 </p>
               </div>
               <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
                 <Icon name="whatsapp" size={20} className={styles.serviceIcon} />
-                <a href={facts.whatsappHref} className={styles.serviceLink}>
+                <a href={whatsappHref} className={styles.serviceLink}>
                   Chat with a client advisor on WhatsApp
                 </a>
               </div>
             </section>
 
-            <Accordion items={accordionItems(product, garment)} className={styles.accordion} />
+            <Accordion items={accordionItems(product, garment, settings)} className={styles.accordion} />
             <OpenOnDesktop ids={['fabric-care', 'size-fit']} />
           </div>
         </div>
@@ -247,34 +254,36 @@ function RailCard({ card, stock, sizes }: { card: ProductCardData; stock: Awaite
  * cannot be read (the database out of reach for a moment), the buy box stays as it was drawn
  * before them: every size offered, with the bag checking stock when something is added.
  */
-async function LiveBuyBox({ product, box }: { product: ProductData; box: BuyBoxProduct }) {
+async function LiveBuyBox({ product, box, help, settings }: { product: ProductData; box: BuyBoxProduct; help: SizeHelp; settings: SiteSettings }) {
   const live = await Promise.all([getStock(product.id), getWishlistProductIds()]).catch((error: unknown) => {
     unstable_rethrow(error)
     console.error('[product] could not read live stock', error)
     return null
   })
-  if (!live) return <BuyBox product={box} stock={null} />
+  if (!live) return <BuyBox product={box} stock={null} help={help} />
   const [stock, saved] = live
   return (
     <>
       {/* No reviews are published on the page, so no rating is claimed for it either. */}
-      <JsonLd data={productJsonLd({ ...product, rating: null, reviewCount: 0 }, { stock })} />
-      <BuyBox product={box} stock={stock} inWishlist={saved.includes(product.id)} />
+      <JsonLd data={productJsonLd({ ...product, rating: null, reviewCount: 0 }, settings, { stock })} />
+      <BuyBox product={box} stock={stock} inWishlist={saved.includes(product.id)} help={help} />
     </>
   )
 }
 
 /** Request-time: the delivery check starts from a signed-in customer's saved PIN code (or none, if it cannot be read). */
-async function SavedPinCheck() {
+async function SavedPinCheck({ express }: { express: PinCheckExpress }) {
   const pin = await getSavedPin().catch((error: unknown) => {
     unstable_rethrow(error)
     return null
   })
-  return <PinCheck initialPin={pin} />
+  return <PinCheck initialPin={pin} express={express} />
 }
 
 /** Description, Fabric & care, Size & fit, Delivery & returns and Product details (Product board). */
-function accordionItems(product: ProductData, garment: string): AccordionItem[] {
+function accordionItems(product: ProductData, garment: string, settings: SiteSettings): AccordionItem[] {
+  const { contact } = settings
+  const go = contact.grievanceOfficer
   const d = product.details
   const model = d.model
   const measurements = d.measurements ?? []
@@ -307,7 +316,7 @@ function accordionItems(product: ProductData, garment: string): AccordionItem[] 
       content: (
         <div className={styles.fabric}>
           <div className={styles.satin} aria-hidden="true">
-            <span className={styles.satinMark}>{store.wordmark}</span>
+            <span className={styles.satinMark}>{settings.store.wordmark}</span>
             <span>
               {careLabelLines(d).map((line, index) => (
                 <span key={line} className={styles.satinLine}>
@@ -377,7 +386,7 @@ function accordionItems(product: ProductData, garment: string): AccordionItem[] 
       title: 'Delivery & returns',
       content: (
         <>
-          {deliveryParagraphs(product.price, garment).map((paragraph) => (
+          {deliveryParagraphs(product.price, garment, settings).map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
           <p>
@@ -398,7 +407,7 @@ function accordionItems(product: ProductData, garment: string): AccordionItem[] 
           <div>
             <dt>Imported and marketed by</dt>
             <dd>
-              {store.legalName}, {store.registeredOffice}
+              {contact.legalName}, {contact.registeredOffice}
             </dd>
           </div>
           <div>
@@ -424,14 +433,14 @@ function accordionItems(product: ProductData, garment: string): AccordionItem[] 
           <div>
             <dt>Customer care</dt>
             <dd>
-              <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>, {store.clientServices.hours}
+              <a href={derivedSettings(settings).phoneHref}>{contact.clientServices.phone}</a>, {contact.clientServices.hours}
             </dd>
           </div>
           <div>
             <dt>Grievance Officer</dt>
             <dd>
-              {store.grievanceOfficer.name}, <a href={`mailto:${store.grievanceOfficer.email}`}>{store.grievanceOfficer.email}</a>,{' '}
-              {store.grievanceOfficer.phone}
+              {go.name}, <a href={`mailto:${go.email}`}>{go.email}</a>,{' '}
+              {go.phone}
             </dd>
           </div>
         </dl>

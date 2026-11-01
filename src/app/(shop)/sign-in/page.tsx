@@ -1,20 +1,25 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { DEFAULT_RETURN_PATH, safeReturnPath } from '@/lib/sign-in'
 import { getSignedInUser } from '@/server/session'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
 import { SignInForm } from '@/ui/SignInForm'
 import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/notes'
 import styles from './sign-in.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Sign in',
-  description: `Sign in to ${store.name} or create an account with your mobile number, to track orders and returns and keep your wishlist.`,
-  path: '/sign-in',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const { store } = await getSettings()
+  return pageMetadata({
+    title: 'Sign in',
+    description: `Sign in to ${store.name} or create an account with your mobile number, to track orders and returns and keep your wishlist.`,
+    path: '/sign-in',
+    noIndex: true,
+    siteName: store.name,
+  })
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -28,8 +33,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
  * customer in. `next` must be a path on this site; anything else, and no `next` at all, returns to
  * the account.
  */
-export default function SignInPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function SignInPage({ searchParams }: { searchParams: SearchParams }) {
   const next = searchParams.then((params) => safeReturnPath(params.next))
+  const { store } = await getSettings()
 
   return (
     <div className={styles.page}>
@@ -53,7 +59,7 @@ export default function SignInPage({ searchParams }: { searchParams: SearchParam
         </div>
 
         <aside className={styles.aside} aria-label="About accounts">
-          <NewCustomerNote headingLevel={2} />
+          <NewCustomerNote headingLevel={2} storeName={store.name} />
           <GuestOrderNote headingLevel={2} />
         </aside>
 

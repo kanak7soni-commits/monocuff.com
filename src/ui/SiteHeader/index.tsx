@@ -6,7 +6,8 @@ import { getCategories, getFabrics, listProducts, type ProductCardData } from '@
 import { getSignedInUser } from '@/server/session'
 import { getSettings } from '@/server/site'
 import { getWishlist } from '@/server/wishlist'
-import { store, type Side } from '@/theme/store'
+import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'
+import type { Side } from '@/theme/store'
 import { AccountButton } from '@/ui/AccountButton'
 import { BagButton } from '@/ui/BagDrawer'
 import { Icon } from '@/ui/Icon'
@@ -23,15 +24,10 @@ import styles from './SiteHeader.module.css'
 
 const SIDES: Side[] = ['women', 'men']
 
-const SERVICES: MegaMenuLink[] = [...store.services]
-
-/** "Track an order" goes where the footer's Client services column sends it (store.ts). */
-const FOOTER_LINKS: readonly { label: string; href: string }[] = store.footer.columns.flatMap(
-  (column): readonly { label: string; href: string }[] => column.links,
-)
-const TRACK_ORDER_HREF = FOOTER_LINKS.find((link) => link.label === 'Track an order')?.href ?? '/track'
-
-const MENU_LINKS: MobileMenuEntry[] = [...store.menuLinks]
+/** "Track an order" goes where the footer's Client services column sends it (Site, Menus and footer). */
+function trackOrderHref(menus: SiteSettings['menus']): string {
+  return menus.footer.columns.flatMap((column) => column.links).find((link) => link.label === 'Track an order')?.href ?? '/track'
+}
 
 function toFeature(card: ProductCardData | undefined): MegaMenuFeature | null {
   if (!card) return null
@@ -46,11 +42,12 @@ function toFeature(card: ProductCardData | undefined): MegaMenuFeature | null {
 }
 
 /**
- * Everything the header shows that comes from the catalogue: navigation with category counts,
- * fabrics, a featured piece for each category's panel, and the search dialog's suggestions.
- * All cached reads, so the header is part of each page's static shell.
+ * Everything the header shows that comes from the catalogue and the menus (Site, Menus and footer):
+ * navigation with category counts, fabrics, a featured piece for each category's panel, and the
+ * search dialog's suggestions. All cached reads, so the header is part of each page's static shell,
+ * and a menu changed in the office shows at once (its tag expires the shell).
  */
-async function headerData() {
+async function headerData(menus: SiteSettings['menus']) {
   const [fabrics, newIn, ...sideData] = await Promise.all([
     getFabrics(),
     listProducts({ isNew: true, limit: 3 }),
@@ -74,20 +71,20 @@ async function headerData() {
 
     sides[side] = {
       categories: categories.map((c) => ({ label: c.name, href: `/${side}/${c.slug}`, count: c.count })),
-      items: store.nav[side].map((item) => ({
+      items: menus.nav[side].map((item) => ({
         label: item.label,
         href: item.href,
-        sale: 'emphasis' in item && item.emphasis === 'sale',
+        sale: item.emphasis === 'sale',
         panel: counts.has(item.href) ? { feature: featureFor.get(item.href) ?? null } : undefined,
       })),
     }
 
-    sections[side] = store.nav[side]
+    sections[side] = menus.nav[side]
       .filter((item) => item.href !== '/journal')
       .map((item) => ({
         label: item.label,
         href: item.href,
-        sale: 'emphasis' in item && item.emphasis === 'sale',
+        sale: item.emphasis === 'sale',
         count: counts.get(item.href),
       }))
 
@@ -120,7 +117,13 @@ async function headerData() {
  * state are request-time and stream in behind placeholders of exactly the same size.
  */
 export async function SiteHeader() {
-  const [data, settings] = await Promise.all([headerData(), getSettings()])
+  const settings = await getSettings()
+  const data = await headerData(settings.menus)
+  const brand = brandOf(settings)
+  const { whatsappHref } = derivedSettings(settings)
+  const trackHref = trackOrderHref(settings.menus)
+  const menuLinks: MobileMenuEntry[] = settings.menus.menuLinks.map(({ label, href }) => ({ label, href }))
+  const services: MegaMenuLink[] = settings.menus.services.map(({ label, href }) => ({ label, href }))
 
   return (
     <header className={styles.header}>
@@ -138,15 +141,17 @@ export async function SiteHeader() {
             <Suspense fallback={<MenuButtonPlaceholder />}>
               <MobileMenu
                 sections={data.sections}
-                links={MENU_LINKS}
+                links={menuLinks}
+                brand={brand}
+                regionLine={settings.menus.footer.regionLine}
                 bag={
                   <Suspense fallback={<BagButton count={null} mode="link" />}>
                     <BagCount mode="link" />
                   </Suspense>
                 }
                 account={
-                  <Suspense fallback={<MenuAccountLinks signedIn={false} wishlistCount={0} />}>
-                    <MenuAccount />
+                  <Suspense fallback={<MenuAccountLinks signedIn={false} wishlistCount={0} trackHref={trackHref} />}>
+                    <MenuAccount trackHref={trackHref} />
                   </Suspense>
                 }
               />
@@ -156,12 +161,12 @@ export async function SiteHeader() {
 
         <Suspense
           fallback={
-            <Link href="/" aria-label={`${store.name}, home`} className={styles.wordmark}>
-              {store.wordmark}
+            <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
+              {brand.wordmark}
             </Link>
           }
         >
-          <SideHomeLink className={styles.wordmark} />
+          <SideHomeLink brand={brand} className={styles.wordmark} />
         </Suspense>
 
         <div className={styles.end}>
@@ -182,7 +187,7 @@ export async function SiteHeader() {
 
       <div className={styles.desktopOnly}>
         <Suspense fallback={<NavPlaceholder items={data.sides.women.items} />}>
-          <MegaMenu sides={data.sides} fabrics={data.fabrics} services={SERVICES} />
+          <MegaMenu sides={data.sides} fabrics={data.fabrics} services={services} />
         </Suspense>
       </div>
 
@@ -191,7 +196,12 @@ export async function SiteHeader() {
       </Suspense>
 
       <Suspense fallback={null}>
-        <SearchDialog categories={data.search.categories} fabrics={data.search.fabrics} newIn={data.search.newIn} />
+        <SearchDialog
+          categories={data.search.categories}
+          fabrics={data.search.fabrics}
+          newIn={data.search.newIn}
+          words={{ brand, popularSearches: settings.menus.popularSearches, hours: settings.contact.clientServices.hours, whatsappHref }}
+        />
       </Suspense>
     </header>
   )
@@ -242,10 +252,10 @@ async function WishlistCount() {
   )
 }
 
-async function MenuAccount() {
+async function MenuAccount({ trackHref }: { trackHref: string }) {
   const [user, saved] = await Promise.all([settled(getSignedInUser()), settled(wishlist())])
-  if (!user.ok || !saved.ok) return <MenuAccountLinks signedIn={false} wishlistCount={0} />
-  return <MenuAccountLinks signedIn={Boolean(user.value)} wishlistCount={saved.value.length} />
+  if (!user.ok || !saved.ok) return <MenuAccountLinks signedIn={false} wishlistCount={0} trackHref={trackHref} />
+  return <MenuAccountLinks signedIn={Boolean(user.value)} wishlistCount={saved.value.length} trackHref={trackHref} />
 }
 
 function firstNameOf(name: string | null | undefined): string | null {
@@ -269,12 +279,12 @@ function WishlistLink({ count, current = false }: { count: number; current?: boo
   )
 }
 
-function MenuAccountLinks({ signedIn, wishlistCount }: { signedIn: boolean; wishlistCount: number }) {
+function MenuAccountLinks({ signedIn, wishlistCount, trackHref }: { signedIn: boolean; wishlistCount: number; trackHref: string }) {
   return (
     <div className={styles.menuAccount}>
       {signedIn ? <Link href="/account">Account</Link> : <MenuSignInLink />}
       <Link href="/wishlist">{wishlistCount ? `Wishlist (${wishlistCount})` : 'Wishlist'}</Link>
-      <Link href={TRACK_ORDER_HREF}>Track an order</Link>
+      <Link href={trackHref}>Track an order</Link>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { store } from '@/theme/store'
+import { useClientServices } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import styles from './error.module.css'
 
@@ -11,13 +11,13 @@ import styles from './error.module.css'
  * whole document being replaced by the global error page. The wording is the global error's.
  */
 export default function ShopError({ error, retry }: { error: unknown; retry: () => void }) {
+  const { phone, phoneHref } = useClientServices()
   useEffect(() => {
     console.error(error)
   }, [error])
 
   const digest =
     typeof error === 'object' && error !== null && 'digest' in error && typeof error.digest === 'string' ? error.digest : null
-  const { phone, phoneHref } = store.clientServices
 
   return (
     <div className={styles.body}>

@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { safeAdminPath } from '@/lib/admin-paths'
 import { getStaff } from '@/server/admin/session'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
 import { AdminBare } from '@/ui/admin/AdminBare'
 import { ResetWhenHidden } from '@/ui/admin/ResetWhenHidden'
 import { STAFF_SIGN_IN_FORM, StaffSignInForm } from './StaffSignInForm'
@@ -18,13 +18,14 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
  * (and without JavaScript); where to go afterwards is read from the address and added to the form
  * as a hidden field when it streams in. Only paths in the office are followed.
  */
-export default function StaffSignInPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function StaffSignInPage({ searchParams }: { searchParams: SearchParams }) {
   const next = searchParams.then((params) => safeAdminPath(params.next))
+  const { store } = await getSettings()
   return (
     <AdminBare>
       <div className={styles.intro}>
         <h1 className={styles.title}>Sign in</h1>
-        <p className={styles.lede}>The {store.office.name} is for staff. Sign in with your work email address and password.</p>
+        <p className={styles.lede}>The {store.officeName} is for staff. Sign in with your work email address and password.</p>
       </div>
       <ResetWhenHidden>
         <StaffSignInForm />

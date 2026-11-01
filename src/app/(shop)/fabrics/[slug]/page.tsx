@@ -8,6 +8,7 @@ import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { getFabrics, listProducts } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
+import { getSettings } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { FabricCard, itemCount } from '@/ui/FabricCard'
 import { JsonLd } from '@/ui/JsonLd'
@@ -38,10 +39,11 @@ function clip(text: string, max = 155): string {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const fabric = await fabricFor((await params).slug)
+  const [fabric, settings] = await Promise.all([fabricFor((await params).slug), getSettings()])
   if (!fabric) return {}
   const swatch = staticImage(fabric.swatchImage)
   return pageMetadata({
+    siteName: settings.store.name,
     title: `${fabric.name}, from ${fabric.origin}`,
     description: clip(`${fabric.name} from ${fabric.origin}. ${fabric.description}`),
     path: `/fabrics/${fabric.slug}`,

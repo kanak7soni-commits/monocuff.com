@@ -1,17 +1,23 @@
+import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/sizes'
 import { getCart } from '@/server/cart'
 import { getProduct, getStock, listProducts } from '@/server/catalog'
 import { getWishlist } from '@/server/wishlist'
+import { getSettings } from '@/server/site'
 import { BagView, type BagWishlistItem } from './BagView'
 import styles from './bag.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Your bag',
-  description: 'The items in your bag, with delivery, gift wrapping and the total including GST.',
-  path: '/bag',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Your bag',
+    description: 'The items in your bag, with delivery, gift wrapping and the total including GST.',
+    path: '/bag',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 /*
  * The bag is read before anything streams, so this route blocks on the server (instant = false)

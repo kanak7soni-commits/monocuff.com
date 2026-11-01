@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
 import { updateDetailsAction } from '@/app/actions/account'
-import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -23,7 +22,15 @@ export interface DetailsValue {
  * The customer's name and email address (saved together), and the two communication choices,
  * each saved as soon as it is switched. Consent is never on until the customer turns it on.
  */
-export function DetailsForm({ initial, mobile }: { initial: DetailsValue; mobile: string | null }) {
+/** What the form states from the store's settings: client services' number and the newsletter. */
+export interface DetailsWords {
+  phone: string
+  phoneHref: string
+  /** "Letters from the atelier" and its line (Site, Menus and footer). */
+  newsletter: { title: string; text: string }
+}
+
+export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue; mobile: string | null; words: DetailsWords }) {
   const [saved, setSaved] = useState(initial)
   const [name, setName] = useState(initial.name)
   const [email, setEmail] = useState(initial.email)
@@ -87,8 +94,8 @@ export function DetailsForm({ initial, mobile }: { initial: DetailsValue; mobile
               ? 'Order updates will come on WhatsApp.'
               : 'Order updates will come by SMS.'
             : on
-              ? `You are subscribed to ${store.footer.newsletter.title}.`
-              : `You are unsubscribed from ${store.footer.newsletter.title}.`,
+              ? `You are subscribed to ${words.newsletter.title}.`
+              : `You are unsubscribed from ${words.newsletter.title}.`,
         )
       } else {
         setSaved(before)
@@ -147,7 +154,7 @@ export function DetailsForm({ initial, mobile }: { initial: DetailsValue; mobile
             <span className={`${styles.readOnlyValue} num`}>{mobile ?? 'Not added'}</span>
             <span className={styles.hint}>
               You sign in with this number. To change it, please call client services on{' '}
-              <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>.
+              <a href={words.phoneHref}>{words.phone}</a>.
             </span>
           </div>
           <div className={styles.formActions}>
@@ -189,8 +196,8 @@ export function DetailsForm({ initial, mobile }: { initial: DetailsValue; mobile
           <Switch
             checked={saved.newsletter}
             onChange={(on) => setConsent('newsletter', on)}
-            label={store.footer.newsletter.title}
-            description={`${store.footer.newsletter.text} By email to ${saved.email || 'your email address'}.`}
+            label={words.newsletter.title}
+            description={`${words.newsletter.text} By email to ${saved.email || 'your email address'}.`}
           />
         </div>
         <p className="visually-hidden" role="status">

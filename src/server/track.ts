@@ -2,16 +2,16 @@ import 'server-only'
 
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { formatWeekdayDate } from '@/lib/dates'
-import { EXAMPLE_ORDER_NUMBER, orderNumberFor } from '@/lib/ids'
+import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import type { TrackingEvent } from '@/lib/tracking'
-import { store } from '@/theme/store'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
 import { orderLines, orders, shipments } from './db/schema'
 import { clientAddress, takeRate } from './rate-limit'
 import { requireViewer } from './session'
+import { getSettings } from './site'
 
 /**
  * Guest order tracking (/track): an order number and the mobile number used at checkout show the
@@ -33,8 +33,8 @@ const WINDOW_SECONDS = 60 * 60
 export const NOT_FOUND_MESSAGE =
   'We could not find an order with that order number and mobile number. Please check both and try again.'
 
-/** As typed: the store's prefix (TN), then the number, with or without the hyphen. */
-const TYPED_ORDER_NUMBER = new RegExp(`^(?:${store.orderPrefix})?-?(\\d{1,6})$`)
+/** As typed: the store's prefix (TN, fixed in code: src/server/site/README.md), then the number, with or without the hyphen. */
+const TYPED_ORDER_NUMBER = new RegExp(`^(?:${ORDER_PREFIX})?-?(\\d{1,6})$`)
 
 /** "TN-0396", "tn0396", "TN 396" or "396" → "TN-0396"; anything else → null. */
 export function normaliseOrderNumber(raw: unknown): string | null {
@@ -78,6 +78,10 @@ export interface TrackedOrder {
   deliverTo: string
   /** The last three digits of the mobile number, for "the mobile number ending 873". */
   mobileEnding: string
+  /** The courier named before the parcel is collected: the store's (Settings, Delivery). */
+  storeCarrier: string
+  /** Days it can be returned in after delivery: the window promised with the order, else the store's now. */
+  returnDays: number
 }
 
 export type TrackResult =
@@ -98,7 +102,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
     }
   }
 
-  const [viewer, address] = await Promise.all([requireViewer(), clientAddress()])
+  const [viewer, address, settings] = await Promise.all([requireViewer(), clientAddress(), getSettings()])
   const allowed = await takeRate(
     [
       { bucket: 'track:session', key: viewer.sessionId, max: TRACK_LIMIT, windowSeconds: WINDOW_SECONDS },
@@ -108,7 +112,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
   )
   if (!allowed.ok) {
     const minutes = Math.max(1, Math.ceil(allowed.retryInSeconds / 60))
-    const wait = `Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call client services on ${store.clientServices.phone}.`
+    const wait = `Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call client services on ${settings.contact.clientServices.phone}.`
     return {
       ok: false,
       limited: true,
@@ -143,6 +147,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
     estimatedDelivery: order.estimatedDelivery,
     shipmentEvents: shipment?.events,
     packedAt: order.updatedAt,
+    atelierCity: settings.contact.atelier.city,
   })
 
   return {
@@ -171,6 +176,8 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       })),
       deliverTo: `${order.shippingAddress.city}, ${order.shippingAddress.stateName}`,
       mobileEnding: mobileEnding(order.mobile),
+      storeCarrier: settings.delivery.carrier,
+      returnDays: order.returnDays ?? settings.policies.returnDays,
     },
   }
 }

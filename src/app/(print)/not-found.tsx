@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { store } from '@/theme/store'
+import { derivedSettings } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import styles from './print.module.css'
 
@@ -14,7 +15,9 @@ export const metadata: Metadata = {
  * another customer). It stays inside the plain print frame, so it says the same thing in both
  * cases and offers the ways back.
  */
-export default function PrintNotFound() {
+export default async function PrintNotFound() {
+  const settings = await getSettings()
+  const { store } = settings
   return (
     <div className={styles.missing}>
       <Selvedge />
@@ -35,7 +38,7 @@ export default function PrintNotFound() {
             <Link href="/track">Track an order</Link>
           </li>
           <li>
-            <a href={store.clientServices.whatsappHref}>Chat with a client advisor on WhatsApp</a>
+            <a href={derivedSettings(settings).whatsappHref}>Chat with a client advisor on WhatsApp</a>
           </li>
         </ul>
       </div>

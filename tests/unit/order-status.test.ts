@@ -62,7 +62,7 @@ describe('order status wording', () => {
 
 describe('the tracking timeline for an order', () => {
   const placed = ist('2026-10-25T11:00:00')
-  const base = { placedAt: placed, createdAt: placed, estimatedDelivery: '2026-10-29' }
+  const base = { placedAt: placed, createdAt: placed, estimatedDelivery: '2026-10-29', atelierCity: 'Mumbai' }
 
   it('leads with the order being placed and shows packing and shipping ahead before dispatch', () => {
     const t = timelineFor({ ...base, status: 'confirmed', shipmentEvents: null })!

@@ -5,6 +5,7 @@ import { DOCUMENTS, isDocumentKey } from '@/lib/site/documents'
 import { linkKind } from '@/lib/site/fields'
 import { pagePath } from '@/lib/site/links'
 import { stringsIn } from '@/lib/site/checks'
+import { factsIn } from '@/lib/site/facts'
 import { db } from '../../db/client'
 import { contentPages, journalStories, siteDocuments } from '../../db/schema'
 import { currentFacts, readableTitle } from './engine'
@@ -107,6 +108,20 @@ export async function photographUsage(): Promise<Map<string, Place[]>> {
 /** Where one photograph is used. */
 export async function whereUsed(src: string): Promise<Place[]> {
   return (await photographUsage()).get(src) ?? []
+}
+
+/**
+ * Where each fact is stated: the documents, pages and stories (published or in a draft) whose words
+ * write it ({{returnDays}}), by fact name. The settings screens list these under each value ("Pages
+ * that state this"), since changing the value changes what each of them says.
+ */
+export async function factUsage(): Promise<Map<string, Place[]>> {
+  const usage = new Map<string, Place[]>()
+  for (const item of await scanSite()) {
+    const names = new Set(stringsIn(item.value).flatMap(({ text }) => factsIn(text)))
+    for (const name of names) usage.set(name, [...(usage.get(name) ?? []), item.place])
+  }
+  return usage
 }
 
 /** "the footer and the About page": places listed in a sentence. */

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from 'react'
 import { passwordSignInAction, sendCodeAction, verifyCodeAction } from '@/app/actions/auth'
 import { displayMobile, formatCountdown, formatMobileInput, mobileDigits, safeReturnPath } from '@/lib/sign-in'
-import { store } from '@/theme/store'
+import { useBrand } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -37,7 +37,8 @@ type Busy = 'send' | 'resend' | 'verify' | 'password' | null
 type FocusTarget = 'mobile' | 'code' | 'email' | 'password'
 type Message = { tone: 'status' | 'alert'; text: string }
 
-const OFFLINE = `We could not reach ${store.name} just now. Please check your connection and try again.`
+/** When the shop cannot be reached, with the store's name now. */
+const offline = (storeName: string) => `We could not reach ${storeName} just now. Please check your connection and try again.`
 
 /** Enough of an email address to be worth asking the server about: something@something.something. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -51,6 +52,7 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, className }: SignInFormProps) {
   const router = useRouter()
   const id = useId()
+  const brand = useBrand()
   const [isPending, startTransition] = useTransition()
   const [busy, setBusy] = useState<Busy>(null)
 
@@ -129,7 +131,7 @@ export function SignInForm({ next, onSuccess, variant = 'page', onStepChange, cl
       try {
         await task()
       } catch {
-        onFailure(OFFLINE)
+        onFailure(offline(brand.name))
       }
     })
   }

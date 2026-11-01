@@ -11,6 +11,7 @@ import { applyPaymentOutcome, getOrderForViewer, listOrdersForUser, placeOrder, 
 import { getPaymentPage } from '@/server/payment-page'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { signInAs } from '@/server/session'
+import { STARTING_RULES } from '@/lib/shop-rules'
 
 const env = { ...process.env }
 
@@ -125,7 +126,7 @@ describe('getDeliveryTotals', () => {
     const coat = await variantId('the-ink-coat', 'S')
     await addToBag(coat.id)
     const cart = await getCart()
-    const { standard, express } = await getDeliveryTotals(cart)
+    const { standard, express } = await getDeliveryTotals(cart, STARTING_RULES)
     expect(standard.total).toBe(cart.totals.total)
     expect(standard.deliveryFee).toBe(0)
     expect(express.deliveryFee).toBe(750_00)
@@ -138,7 +139,7 @@ describe('getDeliveryTotals', () => {
   })
 
   it('is zero for an empty bag', async () => {
-    const { standard } = await getDeliveryTotals({ lines: [] })
+    const { standard } = await getDeliveryTotals({ lines: [] }, STARTING_RULES)
     expect(standard.total).toBe(0)
   })
 })

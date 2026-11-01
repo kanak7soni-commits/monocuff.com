@@ -1,13 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState, useTransition, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type RefObject } from 'react'
 import { addToBagAction, setGiftAction } from '@/app/actions/bag'
 import { checkPinAction } from '@/app/actions/checkout'
-import { formatINR } from '@/lib/money'
+import { formatINR, type Paise } from '@/lib/money'
 import type { Totals } from '@/lib/pricing'
 import type { CartLineView, CartView } from '@/server/cart'
-import { store, type Side } from '@/theme/store'
+import type { Side } from '@/theme/store'
 import { inSentence, type BagLineChange } from '@/ui/BagLine'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -19,6 +19,21 @@ import styles from './BagDrawer.module.css'
  * Pieces shared by the bag drawer and the full-page bag (/bag): the change notice with Undo,
  * the gift wrap option, the checkout buttons and the empty state.
  */
+
+/** What the bag promises, from the store's live settings (Settings, Policies): the return window and the UPI limit. */
+export interface BagPromises {
+  returnDays: number
+  upiMaxPerTransaction: Paise
+}
+
+/** Given by BagProvider (its server parent, ShopFrame, reads the settings). */
+export const BagPromisesContext = createContext<BagPromises | null>(null)
+
+function useBagPromises(): BagPromises {
+  const promises = useContext(BagPromisesContext)
+  if (!promises) throw new Error('The bag’s pieces render inside BagProvider.')
+  return promises
+}
 
 export interface BagNoticeState {
   text: string
@@ -181,6 +196,7 @@ export function GiftWrapOption({ editor, checked, id, className }: { editor: Bag
 }
 
 export function CheckoutActions({ totals }: { totals: Totals }) {
+  const { returnDays, upiMaxPerTransaction } = useBagPromises()
   return (
     <div className={styles.actions}>
       <Button href="/checkout" size="lg" fullWidth icon={<Icon name="lock" size={16} />}>
@@ -192,24 +208,25 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
         </Button>
       ) : (
         <p className={styles.upiNote}>
-          UPI is available on orders up to {formatINR(store.policies.upiMaxPerTransaction)}. Pay by card, net banking or EMI.
+          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. Pay by card, net banking or EMI.
         </p>
       )}
       <p className={styles.policy}>
         <Icon name="return" size={16} />
-        Free returns within {store.policies.returnDays} days, with doorstep pickup
+        Free returns within {returnDays} days, with doorstep pickup
       </p>
     </div>
   )
 }
 
 export function EmptyBag({ side, compact = false }: { side: Side; compact?: boolean }) {
+  const { returnDays } = useBagPromises()
   return (
     <div className={compact ? `${styles.empty} ${styles.emptyCompact}` : styles.empty}>
       <div className={styles.emptyPanel}>
         <p className={styles.emptyTitle}>Your bag is empty.</p>
         <p className={styles.emptyText}>
-          Standard delivery across India is free, and returns are free within {store.policies.returnDays} days, with doorstep
+          Standard delivery across India is free, and returns are free within {returnDays} days, with doorstep
           pickup.
         </p>
       </div>

@@ -3,10 +3,10 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { searchAction } from '@/app/actions/search'
 import type { ProductCardData } from '@/server/catalog'
-import { store as shop } from '@/theme/store'
+import type { Brand } from '@/lib/site/settings'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
@@ -38,13 +38,27 @@ export interface SearchDialogProps {
   fabrics: SearchFabric[]
   /** Shown when nothing matches ("New this week"). */
   newIn: ProductCardData[]
+  /** The store's words the dialog states, from the live settings (src/server/site getSettings()). */
+  words: SearchWords
 }
 
-/** Product searches offered before typing and when nothing matches. */
-const POPULAR: { label: string; query?: string; href?: string }[] = [
-  ...shop.popularSearches,
-  { label: 'Gift cards', href: '/gift-cards' },
-]
+/** What the dialog says that the office changes: the wordmark, the popular searches and the client advisor line. */
+export interface SearchWords {
+  brand: Brand
+  /** Product searches offered before typing and when nothing matches (Site, Menus and footer); Gift cards follows them. */
+  popularSearches: readonly { label: string; query: string }[]
+  /** "Monday to Saturday, 10 am to 7 pm IST" */
+  hours: string
+  whatsappHref: string
+}
+
+const Words = createContext<SearchWords | null>(null)
+
+function useWords(): SearchWords {
+  const words = useContext(Words)
+  if (!words) throw new Error('The search dialog’s pieces render inside it.')
+  return words
+}
 
 const DEBOUNCE_MS = 250
 const MIN_QUERY = 2
@@ -64,7 +78,7 @@ interface Results {
  * Close button and a press on the scrim close it, and focus returns to the opener. Uses the
  * path, so render it inside <Suspense>.
  */
-export function SearchDialog({ categories, fabrics, newIn }: SearchDialogProps) {
+export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialogProps) {
   const open = useSearchOpen()
   const router = useRouter()
   const pathname = usePathname()
@@ -212,6 +226,7 @@ export function SearchDialog({ categories, fabrics, newIn }: SearchDialogProps) 
         : ''
 
   return (
+    <Words.Provider value={words}>
     <dialog
       ref={dialogRef}
       className={styles.dialog}
@@ -230,8 +245,8 @@ export function SearchDialog({ categories, fabrics, newIn }: SearchDialogProps) 
       <div className={styles.panel}>
         <Selvedge />
         <div className={styles.bar}>
-          <Link href={`/${side}`} aria-label={`${shop.name}, home`} className={styles.wordmark}>
-            {shop.wordmark}
+          <Link href={`/${side}`} aria-label={`${words.brand.name}, home`} className={styles.wordmark}>
+            {words.brand.wordmark}
           </Link>
           <form role="search" action="/search" className={styles.form} onSubmit={submit}>
             <Icon name="search" size={20} strokeWidth={1.4} className={styles.formIcon} />
@@ -294,6 +309,7 @@ export function SearchDialog({ categories, fabrics, newIn }: SearchDialogProps) 
         </div>
       </div>
     </dialog>
+    </Words.Provider>
   )
 }
 
@@ -475,14 +491,15 @@ function ResultsSkeleton() {
 /* ───────────────────────── Pieces ───────────────────────── */
 
 function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
+  const popular: { label: string; query?: string; href?: string }[] = [...useWords().popularSearches, { label: 'Gift cards', href: '/gift-cards' }]
   return (
     <section aria-labelledby="search-popular" className={styles.section}>
       <h2 id="search-popular" className={styles.sectionTitle}>
         Popular searches
       </h2>
       <ul className={styles.pills}>
-        {POPULAR.map((item) => (
-          <li key={item.label}>
+        {popular.map((item, index) => (
+          <li key={`${index}-${item.label}`}>
             {item.href ? (
               <Link href={item.href} className={styles.pill}>
                 {item.label}
@@ -500,12 +517,13 @@ function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
 }
 
 function Advisor({ ruled = false }: { ruled?: boolean }) {
+  const { hours, whatsappHref } = useWords()
   return (
     <div className={ruled ? `${styles.advisor} ${styles.ruled}` : styles.advisor}>
       <p className={styles.advisorText}>
-        Looking for something specific? A client advisor can help, {shop.clientServices.hours}.
+        Looking for something specific? A client advisor can help, {hours}.
       </p>
-      <a href={shop.clientServices.whatsappHref} className={styles.advisorLink}>
+      <a href={whatsappHref} className={styles.advisorLink}>
         Chat with a client advisor on WhatsApp
       </a>
     </div>

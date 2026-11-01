@@ -17,12 +17,11 @@
  * The root layout's title template adds " | Tenter" to `title`. Next.js replaces `openGraph`
  * and `twitter` wholesale when a page sets them, so `pageMetadata` always fills in the site
  * name, locale and a share image. The store's name is a live setting (Settings, Store details):
- * pages pass it as `siteName` from `getSettings()` (in `generateMetadata`); left out, it is the
- * starting content's name.
+ * pages pass it as `siteName` from `getSettings()` (in `generateMetadata`), and the root layout's
+ * title template follows it.
  */
 
 import type { Metadata } from 'next'
-import { store } from '@/theme/store'
 import { hostSiteUrl } from './hosting'
 import { staticImage } from './images'
 
@@ -88,7 +87,7 @@ export function canonicalUrl(path: string): string {
  * layout's template does not apply (`title.absolute`, the global error page). Without a title,
  * or when the title is already the store name, it returns the store name alone.
  */
-export function pageTitle(title?: string | null, storeName: string = store.name): string {
+export function pageTitle(title: string | null | undefined, storeName: string): string {
   const t = title?.trim()
   if (!t || t === storeName) return storeName
   return `${t}${TITLE_SEPARATOR}${storeName}`
@@ -167,8 +166,8 @@ export interface PageMetadataInput {
   article?: { publishedTime: string; modifiedTime?: string; authors?: string[]; section?: string }
   /** Keeps the page out of search results (account, checkout and payment pages). */
   noIndex?: boolean
-  /** The store's name now (`getSettings().store.name`), for og:site_name; the starting content's name when left out. */
-  siteName?: string
+  /** The store's name now (`getSettings().store.name`), for og:site_name. */
+  siteName: string
 }
 
 /** Metadata for one page: title, description, canonical link, Open Graph and Twitter card. */
@@ -176,7 +175,7 @@ export function pageMetadata(input: PageMetadataInput): Metadata {
   const url = canonicalUrl(input.path)
   const image = openGraphImage(input.image)
   const shared = { title: input.title, description: input.description }
-  const siteName = input.siteName ?? store.name
+  const siteName = input.siteName
   const openGraph: Metadata['openGraph'] =
     input.type === 'article'
       ? {

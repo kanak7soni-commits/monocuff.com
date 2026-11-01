@@ -6,6 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { totals } from '@/lib/pricing'
+import { STARTING_RULES } from '@/lib/shop-rules'
 
 let pathname = '/women'
 vi.mock('next/navigation', () => ({
@@ -120,7 +121,7 @@ describe('MobileMenu', () => {
 
   it('lists the side in the path with counts, and marks the current section as the desktop row does', () => {
     pathname = '/fabrics/loden'
-    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null }))
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Tenter', wordmark: 'TENTER' }, regionLine: 'Delivering across India. Prices in ₹, including GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-label="Women’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)
@@ -134,7 +135,7 @@ describe('OrderSummary', () => {
   const sum = totals([
     { unitPrice: 68_500_00, quantity: 1, gstRule: { kind: 'apparel' } },
     { unitPrice: 19_800_00, quantity: 1, gstRule: { kind: 'apparel' } },
-  ])
+  ], STARTING_RULES)
 
   it('formats the detail line and the item count', () => {
     expect(lineDetail({ colourName: 'Ink', sizeLabel: 'Size S (UK 8)' })).toBe('Ink, size S (UK 8)')

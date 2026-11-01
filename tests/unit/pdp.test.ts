@@ -18,6 +18,7 @@ import {
   withModelNote,
 } from '@/lib/product-page'
 import { frameNames, photoPosition } from '@/ui/ProductGallery/layout'
+import { startingSettings } from '@/lib/site/starting-settings'
 
 describe('madeInLabel', () => {
   it('names the country as the woven label does', () => {
@@ -122,19 +123,19 @@ describe('withModelNote', () => {
 
 describe('deliveryParagraphs', () => {
   it('states delivery, express, returns and cash on delivery for the price', () => {
-    const [delivery, returns, cod] = deliveryParagraphs(68_500_00, 'Coat')
+    const [delivery, returns, cod] = deliveryParagraphs(68_500_00, 'Coat', startingSettings)
     expect(delivery).toBe(
       'Free delivery across India, in 3 to 5 working days to most PIN codes. Express next-day delivery is available in Mumbai, Delhi NCR and Bengaluru for ₹750 when you order by 1 pm.',
     )
     expect(returns).toBe('Free returns within 30 days, with doorstep pickup. We refund to your original payment method within 5 to 7 working days of receiving the coat.')
     expect(cod).toBe('Cash on delivery is not available on orders above ₹50,000.')
-    expect(deliveryParagraphs(8_900_00, 'Gloves')[2]).toBe('Cash on delivery is available on orders up to ₹50,000.')
-    expect(deliveryParagraphs(8_900_00, 'Gloves')[1]).toContain('of receiving the gloves.')
-    expect(deliveryParagraphs(8_900_00, 'Garment')[1]).toContain('of receiving it.')
+    expect(deliveryParagraphs(8_900_00, 'Gloves', startingSettings)[2]).toBe('Cash on delivery is available on orders up to ₹50,000.')
+    expect(deliveryParagraphs(8_900_00, 'Gloves', startingSettings)[1]).toContain('of receiving the gloves.')
+    expect(deliveryParagraphs(8_900_00, 'Garment', startingSettings)[1]).toContain('of receiving it.')
   })
 
   it('never uses an exclamation mark or a middot', () => {
-    for (const line of deliveryParagraphs(68_500_00, 'Coat')) expect(line).not.toMatch(/[!·]/)
+    for (const line of deliveryParagraphs(68_500_00, 'Coat', startingSettings)) expect(line).not.toMatch(/[!·]/)
   })
 })
 

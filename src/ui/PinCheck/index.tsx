@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
-import { facts, hourLabel } from '@/content/facts'
+import { hourLabel } from '@/content/facts'
 import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { expressDeliveryLine, standardDeliveryLine } from '@/lib/product-display'
@@ -38,10 +38,9 @@ function rememberPin(pin: string) {
   }
 }
 
-/** The express sentence for a result, judged against the time in India now. */
-function expressText(result: PinCheckResult, now: Date): string {
+/** The express sentence for a result, judged against the time in India now and the store's cut-off hour. */
+function expressText(result: PinCheckResult, now: Date, cutoffHour: number): string {
   const ist = istParts(now)
-  const cutoffHour = store.policies.expressCutoffHour
   return expressDeliveryLine(result.express ? { arrives: result.express.arrives, fee: formatINR(result.express.fee) } : null, {
     tomorrow: formatWeekdayDate(addDays(now, 1)),
     beforeCutoff: ist.weekday !== 0 && ist.hour < cutoffHour,
@@ -49,9 +48,19 @@ function expressText(result: PinCheckResult, now: Date): string {
   })
 }
 
+/** What the check says of express delivery before and after a PIN code (Settings, Policies and Delivery). */
+export interface PinCheckExpress {
+  /** "Mumbai, Delhi NCR and Bengaluru" */
+  cities: string
+  /** Orders placed before this hour (IST) go out the same day: 13 for 1 pm. */
+  cutoffHour: number
+}
+
 export interface PinCheckProps {
   /** A PIN code known for this shopper (a saved address). Otherwise the remembered one is used. */
   initialPin?: string | null
+  /** The store's express delivery now, from its server parent (`getSettings()`). */
+  express: PinCheckExpress
   className?: string
 }
 
@@ -67,7 +76,7 @@ function subscribeStorage(onChange: () => void) {
  * promise and whether express is offered. The PIN code is checked with `checkPinAction` and
  * remembered in this browser (localStorage, under store.storageKeys.pin) so checkout can fill it in.
  */
-export function PinCheck({ initialPin, className }: PinCheckProps) {
+export function PinCheck({ initialPin, express, className }: PinCheckProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const changeRef = useRef<HTMLButtonElement>(null)
@@ -135,7 +144,7 @@ export function PinCheck({ initialPin, className }: PinCheckProps) {
         [
           `Delivering to ${place(found)}.`,
           found.standardArrives ? standardDeliveryLine(found.standardArrives) : '',
-          expressText(found, new Date()),
+          expressText(found, new Date(), express.cutoffHour),
         ]
           .filter(Boolean)
           .join(' '),
@@ -227,13 +236,13 @@ export function PinCheck({ initialPin, className }: PinCheckProps) {
         {result && phase !== 'starting' ? (
           <>
             {result.standardArrives ? <span>{standardDeliveryLine(result.standardArrives)}</span> : null}
-            <span className={styles.muted}>{expressText(result, new Date())}</span>
+            <span className={styles.muted}>{expressText(result, new Date(), express.cutoffHour)}</span>
           </>
         ) : null}
 
         {!result && phase === 'editing' ? (
           <span className={styles.muted}>
-            Free delivery across India. Express next day in {facts.expressCities}.
+            Free delivery across India. Express next day in {express.cities}.
           </span>
         ) : null}
       </div>

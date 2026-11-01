@@ -5,12 +5,11 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from 'react'
 import { retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction, testPaymentOutcomeAction, type PaymentStatusView } from '@/app/actions/payments'
-import { standIn } from '@/content/facts'
 import { formatINR } from '@/lib/money'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { formatCountdown } from '@/lib/sign-in'
 import type { PaymentPageView } from '@/server/payment-page'
-import { store } from '@/theme/store'
+import { longestNoCostMonths } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
@@ -191,7 +190,7 @@ export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: Payme
   const amount = <Price amount={view.amount} className={styles.amount} />
   const help = (
     <p className={styles.help}>
-      Need help? <a href={store.clientServices.whatsappHref}>Chat on WhatsApp</a>
+      Need help? <a href={view.whatsappHref}>Chat on WhatsApp</a>
     </p>
   )
   const errorNotice = retryError ? (
@@ -263,7 +262,7 @@ export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: Payme
     panel = (
       <Panel headingRef={headingRef} title="Your payment did not go through" tone="error">
         <p className={styles.p}>
-          No money has been taken from your account. If your bank shows a deduction, it will be reversed within {standIn.refundWindow}.
+          No money has been taken from your account. If your bank shows a deduction, it will be reversed within {view.refundWindow}.
         </p>
         <dl className={styles.kv}>
           <div>
@@ -558,10 +557,10 @@ function ChooseAnother({
     upiId: view.upiId ?? '',
     bank: netbankingBanks[0] ?? '',
     emiBank: view.emi?.bank ?? emiBanks[0] ?? '',
-    emiMonths: view.emi?.months ?? Math.max(...store.policies.emiNoCostMonths),
+    emiMonths: view.emi?.months ?? longestNoCostMonths(view.rules),
   })
   const [upiError, setUpiError] = useState<string | null>(null)
-  const method = effectiveMethod(state, methodAvailability(view.amount, false))
+  const method = effectiveMethod(state, methodAvailability(view.amount, false, view.rules))
 
   function pay() {
     if (method === 'upi' && state.upiFlow === 'collect' && !looksLikeUpiId(state.upiId)) {
@@ -592,6 +591,7 @@ function ChooseAnother({
         errors={errors}
         idPrefix="retry"
         legend={<span className="visually-hidden">How you would like to pay</span>}
+        rules={view.rules}
       />
       {error && !error.field ? <Notice tone="error">{error.message}</Notice> : null}
       <div className={styles.actions}>

@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from 'react'
+import { getSettings } from '@/server/site'
 import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
 import { SiteFooter } from '@/ui/SiteFooter'
 import { SiteHeader } from '@/ui/SiteHeader'
@@ -25,9 +26,10 @@ export function ShopFrame({ children, deferPath = false }: ShopFrameProps) {
   return deferPath ? <DeferPath>{frame}</DeferPath> : frame
 }
 
-function Frame({ children }: { children: ReactNode }) {
+async function Frame({ children }: { children: ReactNode }) {
+  const { policies } = await getSettings()
   return (
-    <BagProvider>
+    <BagProvider promises={{ returnDays: policies.returnDays, upiMaxPerTransaction: policies.upiMaxPerTransaction }}>
       <div className={styles.frame}>
         <a href="#main" className="skip-link">
           Skip to content

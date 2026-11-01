@@ -12,7 +12,7 @@ import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults } from '@/server/checkout-defaults'
 import { hourLabel } from '@/content/facts'
-import { store } from '@/theme/store'
+import { longestNoCostMonths, type ShopRules } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -55,6 +55,20 @@ export interface CheckoutFormProps {
   emiBanks: string[]
   /** The server's clock (ISO), for "Arrives tomorrow" and the express cut-off. */
   now: string
+  /** The store's rules now (Settings, Policies and Delivery): the payment limits, EMI and the express cut-off. */
+  rules: ShopRules
+  /** What the page states from the store's settings. */
+  words: CheckoutWords
+}
+
+/** What checkout states from the store's live settings. */
+export interface CheckoutWords {
+  /** "Free returns within 30 days" */
+  returnDays: number
+  /** The longest gift note, in characters. */
+  giftNoteCharacters: number
+  /** "Send me Letters from the atelier" */
+  newsletterTitle: string
 }
 
 /** Server field error keys in the order the fields appear, with the element each one focuses and its label. */
@@ -85,14 +99,12 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
   { key: 'payment.months', id: 'co-pm-emi', label: 'EMI plan' },
 ]
 
-const GIFT_NOTE_MAX = 200
-
-/** "Arrives tomorrow, Monday 26 October, when you order by 1 pm" (Checkout board). */
-function expressDescription(arrives: string, now: Date): string {
+/** "Arrives tomorrow, Monday 26 October, when you order by 1 pm" (Checkout board), with the store's cut-off hour. */
+function expressDescription(arrives: string, now: Date, cutoffHour: number): string {
   const ist = istParts(now)
-  const beforeCutoff = ist.weekday !== 0 && ist.hour < store.policies.expressCutoffHour
+  const beforeCutoff = ist.weekday !== 0 && ist.hour < cutoffHour
   if (!beforeCutoff) return `Arrives ${arrives}`
-  const cutoff = hourLabel(store.policies.expressCutoffHour)
+  const cutoff = hourLabel(cutoffHour)
   if (arrives === formatWeekdayDate(addDays(now, 1))) return `Arrives tomorrow, ${arrives}, when you order by ${cutoff}`
   return `Arrives ${arrives}, when you order by ${cutoff}`
 }
@@ -119,6 +131,8 @@ export function CheckoutForm({
   netbankingBanks,
   emiBanks,
   now: nowIso,
+  rules,
+  words,
 }: CheckoutFormProps) {
   const router = useRouter()
   const now = new Date(nowIso)
@@ -141,7 +155,7 @@ export function CheckoutForm({
     upiId: '',
     bank: netbankingBanks[0] ?? '',
     emiBank: emiBanks[0] ?? '',
-    emiMonths: Math.max(...store.policies.emiNoCostMonths),
+    emiMonths: longestNoCostMonths(rules),
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<{ message: string; fields: { id: string; label: string }[]; toBag: boolean } | null>(null)
@@ -182,7 +196,7 @@ export function CheckoutForm({
   const expressOffered = Boolean(pinInfo?.express)
   const deliveryMethod = deliveryChoice === 'express' && expressOffered ? 'express' : 'standard'
   const totals = totalsByMethod[deliveryMethod]
-  const available = methodAvailability(totals.total, true)
+  const available = methodAvailability(totals.total, true, rules)
   const method = effectiveMethod(payment, available)
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
   const deliveryLabel = arrives ? deliveryRowLabel(deliveryMethod, arrives) : deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'
@@ -431,7 +445,7 @@ export function CheckoutForm({
                 />
                 <Checkbox
                   id="co-newsletter"
-                  label={`Send me ${store.footer.newsletter.title}`}
+                  label={`Send me ${words.newsletterTitle}`}
                   checked={newsletter}
                   onChange={(event) => setNewsletter(event.currentTarget.checked)}
                 />
@@ -533,7 +547,7 @@ export function CheckoutForm({
                     checked={deliveryMethod === 'express'}
                     onChange={() => setDeliveryChoice('express')}
                     title="Express delivery"
-                    description={expressDescription(pinInfo.express.arrives, now)}
+                    description={expressDescription(pinInfo.express.arrives, now, rules.expressCutoffHour)}
                     aside={<Price amount={pinInfo.express.fee} />}
                   />
                 ) : null}
@@ -571,7 +585,7 @@ export function CheckoutForm({
                           setGiftNote(event.target.value)
                           clearError('giftNote')
                         }}
-                        maxLength={GIFT_NOTE_MAX}
+                        maxLength={words.giftNoteCharacters}
                         rows={3}
                       />
                     )}
@@ -601,6 +615,7 @@ export function CheckoutForm({
                 errors={errors}
                 idPrefix="co"
                 legend={<span className="visually-hidden">How you would like to pay</span>}
+                rules={rules}
               />
 
               {recapReady ? (
@@ -680,7 +695,7 @@ export function CheckoutForm({
             {summary('order-summary')}
             <p className={pageStyles.returns}>
               <Icon name="return" size={16} />
-              Free returns within {store.policies.returnDays} days, with doorstep pickup
+              Free returns within {words.returnDays} days, with doorstep pickup
             </p>
           </aside>
         </div>

@@ -7,7 +7,9 @@ import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes } from '@/lib/product-display'
 import { getCategories, listProducts, searchProducts } from '@/server/catalog'
 import { countSearchResults } from '@/server/listing'
-import { store, type Side } from '@/theme/store'
+import { getSettings } from '@/server/site'
+import { derivedSettings } from '@/lib/site/settings'
+import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { ProductCard } from '@/ui/ProductCard'
@@ -28,9 +30,6 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 /** The results page lists at most this many; the heading still gives the full count. */
 const RESULTS_LIMIT = 60
 
-/** Product searches offered when nothing matches (as in the search dialog). */
-const POPULAR: readonly { label: string; query: string }[] = store.popularSearches
-
 function queryOf(params: Record<string, string | string[] | undefined>): string {
   const raw = params.q
   const value = Array.isArray(raw) ? raw[0] : raw
@@ -38,12 +37,16 @@ function queryOf(params: Record<string, string | string[] | undefined>): string 
 }
 
 // A fixed title, so the page has one from its first byte (the query is in the heading).
-export const metadata: Metadata = pageMetadata({
-  title: 'Search',
-  description: `Search ${store.name} for coats, knitwear, tailoring and accessories, across women and men.`,
-  path: '/search',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Search',
+    description: `Search ${settings.store.name} for coats, knitwear, tailoring and accessories, across women and men.`,
+    path: '/search',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 export default function SearchPage({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -176,8 +179,12 @@ async function matchingCategories(q: string) {
 /** Popular searches, a client advisor, the categories and what is new: for an empty or unmatched search. */
 async function Suggestions({ query }: { query: string | null }) {
   const sides: Side[] = ['women', 'men']
-  const [women, men, newIn] = await Promise.all([getCategories('women'), getCategories('men'), listProducts({ isNew: true, limit: 3 })])
+  const [women, men, newIn, settings] = await Promise.all([getCategories('women'), getCategories('men'), listProducts({ isNew: true, limit: 3 }), getSettings()])
   const lists = { women, men }
+  // Product searches offered when nothing matches, as in the search dialog (Site, Menus and footer).
+  const popular = settings.menus.popularSearches
+  const { hours } = settings.contact.clientServices
+  const { whatsappHref } = derivedSettings(settings)
 
   return (
     <div className={styles.suggestions}>
@@ -187,8 +194,8 @@ async function Suggestions({ query }: { query: string | null }) {
             Popular searches
           </h2>
           <ul className={styles.pills}>
-            {POPULAR.filter((p) => p.query !== query?.toLowerCase()).map((p) => (
-              <li key={p.query}>
+            {popular.filter((p) => p.query !== query?.toLowerCase()).map((p, index) => (
+              <li key={`${index}-${p.query}`}>
                 <Link href={`/search?q=${encodeURIComponent(p.query)}`} className={styles.pill}>
                   {p.label}
                 </Link>
@@ -230,8 +237,8 @@ async function Suggestions({ query }: { query: string | null }) {
         </section>
 
         <div className={styles.advisor}>
-          <p className={styles.advisorText}>Looking for something specific? A client advisor can help, {store.clientServices.hours}.</p>
-          <a href={store.clientServices.whatsappHref} className={styles.advisorLink}>
+          <p className={styles.advisorText}>Looking for something specific? A client advisor can help, {hours}.</p>
+          <a href={whatsappHref} className={styles.advisorLink}>
             Chat with a client advisor on WhatsApp
           </a>
         </div>

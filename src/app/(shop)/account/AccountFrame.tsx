@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
 import { getWishlistProductIds } from '@/server/wishlist'
-import { store } from '@/theme/store'
+import { derivedSettings } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { SignOutButton } from './SignOutButton'
 import { requireAccount } from './shared'
 import styles from './account.module.css'
@@ -21,7 +22,8 @@ export interface AccountFrameProps {
  * then the account navigation beside the page. From 1080 px the navigation is a column on the
  * left; below that it is a row of links under the heading.
  */
-export function AccountFrame({ current, heading, children }: AccountFrameProps) {
+export async function AccountFrame({ current, heading, children }: AccountFrameProps) {
+  const { whatsappHref } = derivedSettings(await getSettings())
   return (
     <>
       <div className={styles.header}>
@@ -29,7 +31,7 @@ export function AccountFrame({ current, heading, children }: AccountFrameProps) 
         <p className={styles.help}>
           Questions about an order?
           <br />
-          <a href={store.clientServices.whatsappHref}>Chat with a client advisor on WhatsApp</a>
+          <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a>
         </p>
       </div>
       <div className={styles.columns}>

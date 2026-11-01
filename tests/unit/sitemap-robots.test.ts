@@ -19,18 +19,21 @@ const catalog = vi.hoisted(() => ({
 vi.mock('@/server/catalog', () => catalog)
 
 // The written pages and stories as published (src/server/site): the starting content.
-const site = vi.hoisted(() => ({ listPages: vi.fn(), listStories: vi.fn() }))
+const site = vi.hoisted(() => ({ listPages: vi.fn(), listStories: vi.fn(), getSettings: vi.fn() }))
 vi.mock('@/server/site', () => site)
 
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
 import { contentPages, journalStories } from '@/content'
+import { startingSettings } from '@/lib/site/starting-settings'
 
 beforeEach(() => {
   vi.stubEnv('SITE_URL', 'https://www.tenter.in')
   catalog.getCategories.mockImplementation(async (side: 'women' | 'men') => categories[side])
   site.listPages.mockImplementation(async () => contentPages)
   site.listStories.mockImplementation(async () => journalStories)
+  // The menus as edited in the office: the starting ones (New in and Sale come from them).
+  site.getSettings.mockImplementation(async () => startingSettings)
 })
 afterEach(() => vi.unstubAllEnvs())
 

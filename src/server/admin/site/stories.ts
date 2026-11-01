@@ -13,7 +13,7 @@ import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
-import { addRevision, currentFacts, readableTitle, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
+import { addRevision, currentFacts, readableTitle, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, staffNames, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
 import { placesSentence, whereLinked, whereStoryChosen } from './usage'
 
 /*
@@ -35,12 +35,18 @@ export interface OfficeStoryRow {
   hasDraft: boolean
   version: number
   updatedAt: Date
+  /** Who saved it last (null for the starting content). */
+  updatedBy: string | null
+  /** The kind of story and the journal it belongs to, from the draft when there is one. */
+  category: string | null
+  side: 'women' | 'men' | 'both' | null
 }
-
 
 /** Every story, newest first, for the Journal screen. */
 export async function listOfficeStories(): Promise<OfficeStoryRow[]> {
   const [rows, facts] = await Promise.all([db.select().from(journalStories).orderBy(desc(journalStories.storyDate), desc(journalStories.id)), currentFacts()])
+  const names = await staffNames(rows.map((r) => r.updatedBy))
+  const field = (value: unknown, key: 'category' | 'side') => (value && typeof value === 'object' ? ((value as Record<string, unknown>)[key] as string | undefined) : undefined)
   return rows.map((r) => ({
     id: r.id,
     slug: r.slug,
@@ -50,6 +56,9 @@ export async function listOfficeStories(): Promise<OfficeStoryRow[]> {
     hasDraft: r.draft != null,
     version: r.version,
     updatedAt: r.updatedAt,
+    updatedBy: r.updatedBy ? (names.get(r.updatedBy) ?? null) : null,
+    category: field(r.draft, 'category') ?? field(r.published, 'category') ?? null,
+    side: (field(r.draft, 'side') ?? field(r.published, 'side') ?? null) as OfficeStoryRow['side'],
   }))
 }
 

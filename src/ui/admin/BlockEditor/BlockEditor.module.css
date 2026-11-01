@@ -1,0 +1,410 @@
+/*
+ * The section editor: sections as hairline rows (DESIGN.md §6: group with hairlines and spacing,
+ * not boxes), each opened to its form; the kinds menu and the link panel sit in place, quiet,
+ * without shadows (shadows are for drawers, dialogs and menus that float).
+ */
+
+.editor {
+  min-width: 0;
+}
+
+.legend {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.hint {
+  margin-top: var(--s-1);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.error {
+  display: flex;
+  gap: var(--s-1);
+  align-items: flex-start;
+  margin-top: var(--s-2);
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+.sections {
+  margin: var(--s-4) 0 var(--s-4);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.section {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.sectionHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--s-2);
+  padding: var(--s-1) 0;
+}
+
+.position {
+  min-width: 1.5rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+/* The whole line opens the section: a 44 px target, words left-aligned, wrapping on phones. */
+.toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s-2);
+  min-width: 0;
+  min-height: var(--target-min);
+  padding: var(--s-1) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toggle:hover .kind {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toggle:focus-visible,
+.control:focus-visible,
+.disclosure:focus-visible,
+.kindButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.kind {
+  font-weight: 600;
+}
+
+.excerpt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.empty,
+.when {
+  color: var(--ink-muted);
+}
+
+.when {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+}
+
+.flag {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  gap: var(--s-1);
+}
+
+/* Quiet buttons with a 44 px target; their words show from 768 px. */
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.control span {
+  display: none;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--line);
+}
+
+.control:disabled {
+  color: var(--hairline);
+  cursor: default;
+}
+
+.up {
+  transform: rotate(180deg);
+}
+
+.left {
+  transform: rotate(90deg);
+}
+
+.right {
+  transform: rotate(-90deg);
+}
+
+.body {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-2) 0 var(--s-5);
+}
+
+.bodyFields {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.words {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-3);
+}
+
+/* Add link: in place, under its field, set apart by a rule on the left. */
+.panel {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--s-3);
+  margin: var(--s-2) 0;
+  padding: var(--s-3) 0 var(--s-3) var(--s-3);
+  border-left: 2px solid var(--line);
+}
+
+.panelActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+/* When the shop sells one side */
+.sides {
+  border-top: 1px solid var(--hairline);
+}
+
+.disclosure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s-2);
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--s-1) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chevron,
+.chevronOpen {
+  flex: none;
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.disclosureName {
+  font-weight: 600;
+}
+
+.disclosureLine {
+  flex-basis: 100%;
+  padding-left: calc(16px + var(--s-2));
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.sidesBody {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-2) 0 var(--s-3) var(--s-3);
+  border-left: 2px solid var(--line);
+}
+
+.states,
+.wording,
+.columns {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.statesLegend {
+  padding: 0;
+  font-weight: 600;
+}
+
+/* A table's columns and a row's cells */
+.columnList {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.column {
+  display: grid;
+  gap: var(--s-1);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.columnTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.columnButtons {
+  display: flex;
+  gap: var(--s-1);
+}
+
+.cells {
+  display: grid;
+  gap: var(--s-3);
+}
+
+/* Problems found as staff type: quiet madder words, not an alert (the server's own are announced beside their fields). */
+.live {
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--thread-text);
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+.liveTitle {
+  font-weight: 600;
+}
+
+.liveList {
+  margin: var(--s-1) 0 0;
+  padding-left: 1.2em;
+}
+
+.where {
+  font-weight: 600;
+}
+
+/* Add a section, and its menu of kinds */
+.add {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-2);
+}
+
+.addEnd {
+  margin-top: var(--s-2);
+}
+
+.kindsPanel {
+  width: 100%;
+}
+
+.kinds {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.kinds li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.kindButton {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--s-2) var(--s-1);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kindButton:hover {
+  background: var(--surface-sunk);
+}
+
+.kindName {
+  font-weight: 600;
+}
+
+.kindHint {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+@media (min-width: 768px) {
+  .sectionHead {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .controls {
+    grid-column: auto;
+  }
+
+  .control span {
+    display: inline;
+  }
+
+  .kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s-4);
+  }
+
+  .cells {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+
+  .columnList {
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .chevronOpen {
+    transition: none;
+  }
+}

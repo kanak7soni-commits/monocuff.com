@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
-import { store, type Side } from '@/theme/store'
+import type { Brand } from '@/lib/site/settings'
+import type { Side } from '@/theme/store'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SideSwitch } from '@/ui/SideSwitch'
@@ -28,6 +29,10 @@ export interface MobileMenuProps {
   bag: ReactNode
   /** Account or Sign in, Wishlist (n) and Track an order. Request-time, like `bag`. */
   account: ReactNode
+  /** The store's name and wordmark (Settings, Store details). */
+  brand: Brand
+  /** "Delivering across India. Prices in ₹, including GST." (Site, Menus and footer). */
+  regionLine: string
   className?: string
 }
 
@@ -38,7 +43,7 @@ export interface MobileMenuProps {
  * Account (or Sign in), Wishlist and Track an order at the foot. Uses the path, so render it
  * inside <Suspense>.
  */
-export function MobileMenu({ sections, links, bag, account, className }: MobileMenuProps) {
+export function MobileMenu({ sections, links, bag, account, brand, regionLine, className }: MobileMenuProps) {
   const router = useRouter()
   const pathname = useShopPathname()
   const current = useSide()
@@ -73,8 +78,8 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
         <Icon name="close" size={18} strokeWidth={1.4} />
         Close<span className="visually-hidden"> menu</span>
       </button>
-      <Link href={`/${side}`} aria-label={`${store.name}, home`} className={styles.wordmark}>
-        {store.wordmark}
+      <Link href={`/${side}`} aria-label={`${brand.name}, home`} className={styles.wordmark}>
+        {brand.wordmark}
       </Link>
       <div className={styles.barEnd}>{bag}</div>
     </div>
@@ -107,7 +112,7 @@ export function MobileMenu({ sections, links, bag, account, className }: MobileM
         footer={
           <>
             <div onClick={closeOnLink}>{account}</div>
-            <p className={styles.region}>{store.footer.regionLine}</p>
+            <p className={styles.region}>{regionLine}</p>
           </>
         }
       >

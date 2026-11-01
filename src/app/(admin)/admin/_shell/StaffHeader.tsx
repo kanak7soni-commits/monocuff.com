@@ -1,7 +1,8 @@
 import { Suspense } from 'react'
 import { groupsFor, ROLE_LABELS } from '@/server/admin/permissions'
 import { getStaff } from '@/server/admin/session'
-import { store } from '@/theme/store'
+import { brandOf } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { AdminHeader, StaffMenu, StaffMenuSkeleton } from '@/ui/admin/AdminHeader'
 import { AdminNav } from '@/ui/admin/AdminNav'
 import { AdminNavSkeleton } from '@/ui/admin/AdminNav/skeleton'
@@ -10,9 +11,10 @@ import { AdminNavSkeleton } from '@/ui/admin/AdminNav/skeleton'
  * The office's header with who is signed in, streamed in (the frame itself is static). `quiet`
  * leaves out the placeholder while it is read, for pages usually seen signed out (sign-in).
  */
-export function StaffHeader({ quiet = false }: { quiet?: boolean }) {
+export async function StaffHeader({ quiet = false }: { quiet?: boolean }) {
+  const settings = await getSettings()
   return (
-    <AdminHeader>
+    <AdminHeader brand={brandOf(settings)} officeName={settings.store.officeName}>
       <Suspense fallback={quiet ? null : <StaffMenuSkeleton />}>
         <SignedInStaff />
       </Suspense>
@@ -45,5 +47,6 @@ async function Sections() {
     href,
     items: sections.map((s) => ({ key: s.key, label: s.label, href: s.href })),
   }))
-  return <AdminNav groups={groups} label={store.office.name} />
+  const { store } = await getSettings()
+  return <AdminNav groups={groups} label={store.officeName} />
 }

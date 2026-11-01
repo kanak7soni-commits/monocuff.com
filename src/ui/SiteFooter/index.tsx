@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { cacheLife } from 'next/cache'
 import type { ReactNode } from 'react'
-import { store } from '@/theme/store'
+import { derivedSettings } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
 import { NewsletterForm } from './NewsletterForm'
 import styles from './SiteFooter.module.css'
@@ -33,27 +34,32 @@ function slug(text: string) {
  * The full shop footer from the boards, on indigo deep with the inverse selvedge: the newsletter
  * sign-up, the three link columns (accordions on phones), client services by phone, WhatsApp and
  * at the atelier, the region and accepted payments, and the legal line with the company, GSTIN
- * and Grievance Officer required by the Consumer Protection (E-Commerce) Rules.
+ * and Grievance Officer required by the Consumer Protection (E-Commerce) Rules. Every word and link
+ * is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
+ * cached in the static shell.
  */
 export async function SiteFooter() {
-  const year = await copyrightYear()
-  const { clientServices, grievanceOfficer, footer } = store
+  const [year, settings] = await Promise.all([copyrightYear(), getSettings()])
+  const { contact } = settings
+  const { clientServices, grievanceOfficer } = contact
+  const { footer } = settings.menus
+  const { phoneHref, whatsappHref } = derivedSettings(settings)
 
   return (
     <footer className={`inverse ${styles.footer}`}>
       <Selvedge inverse />
       <div className={styles.inner}>
         <div className={styles.top}>
-          <NewsletterForm />
+          <NewsletterForm title={footer.newsletter.title} text={footer.newsletter.text} />
           <div className={styles.columns}>
-            {footer.columns.map((column) => (
-              <nav key={column.title} aria-labelledby={`footer-${slug(column.title)}`} className={styles.column}>
+            {footer.columns.map((column, c) => (
+              <nav key={`${c}-${column.title}`} aria-labelledby={`footer-${slug(column.title)}`} className={styles.column}>
                 <h2 id={`footer-${slug(column.title)}`} className={styles.columnTitle}>
                   {column.title}
                 </h2>
                 <ul>
-                  {column.links.map((link) => (
-                    <li key={link.href}>
+                  {column.links.map((link, index) => (
+                    <li key={`${index}-${link.href}`}>
                       <FooterLink href={link.href} className={styles.columnLink}>
                         {link.label}
                       </FooterLink>
@@ -67,23 +73,23 @@ export async function SiteFooter() {
 
         {/* Phones: two quick routes to a person, then the columns as accordions. */}
         <div className={styles.quick}>
-          <a href={clientServices.phoneHref} className={styles.quickLink}>
+          <a href={phoneHref} className={styles.quickLink}>
             Call us
           </a>
-          <a href={clientServices.whatsappHref} className={styles.quickLink}>
+          <a href={whatsappHref} className={styles.quickLink}>
             Chat on WhatsApp
           </a>
         </div>
         <nav aria-label="Footer" className={styles.accordions}>
-          {footer.columns.map((column) => (
-            <details key={column.title} className={styles.accordion}>
+          {footer.columns.map((column, c) => (
+            <details key={`${c}-${column.title}`} className={styles.accordion}>
               <summary className={styles.summary}>
                 {column.title}
                 <span className={styles.marker} aria-hidden="true" />
               </summary>
               <ul className={styles.accordionLinks}>
-                {column.links.map((link) => (
-                  <li key={link.href}>
+                {column.links.map((link, index) => (
+                  <li key={`${index}-${link.href}`}>
                     <FooterLink href={link.href} className={styles.columnLink}>
                       {link.label}
                     </FooterLink>
@@ -97,22 +103,22 @@ export async function SiteFooter() {
         <div className={styles.contact}>
           <div className={styles.contactBlock}>
             <span className={styles.contactLabel}>Speak to a client advisor</span>
-            <a href={clientServices.phoneHref} className={styles.contactLink}>
+            <a href={phoneHref} className={styles.contactLink}>
               {clientServices.phone}
             </a>
             <span className={styles.contactNote}>{clientServices.hours}</span>
           </div>
           <div className={styles.contactBlock}>
             <span className={styles.contactLabel}>On WhatsApp</span>
-            <a href={clientServices.whatsappHref} className={styles.contactLink}>
+            <a href={whatsappHref} className={styles.contactLink}>
               Chat with a client advisor
             </a>
-            <span className={styles.contactNote}>We reply within the hour during opening times</span>
+            <span className={styles.contactNote}>We reply {settings.policies.promises.whatsappReply}</span>
           </div>
           <div className={styles.contactBlock}>
             <span className={styles.contactLabel}>Visit the atelier</span>
             <Link href="/help/contact#atelier" className={styles.contactLink}>
-              {store.atelier.shortAddress}
+              {contact.atelier.shortAddress}
             </Link>
             <span className={styles.contactNote}>Fittings in person, or by video from anywhere in India</span>
           </div>
@@ -128,16 +134,16 @@ export async function SiteFooter() {
 
         <div className={styles.bottom}>
           <p className={styles.mark}>
-            <span className={styles.wordmark}>{store.wordmark}</span>
+            <span className={styles.wordmark}>{settings.store.wordmark}</span>
             <span>
-              © {year} {store.legalName}
+              © {year} {contact.legalName}
             </span>
           </p>
           <p>{footer.regionLine}</p>
           <p className={styles.payments}>
             <span className="visually-hidden">{footer.acceptedPaymentsSentence}</span>
-            {footer.acceptedPayments.map((method) => (
-              <span key={method} className={styles.payment} aria-hidden="true">
+            {footer.acceptedPayments.map((method, index) => (
+              <span key={`${index}-${method}`} className={styles.payment} aria-hidden="true">
                 {method}
               </span>
             ))}
@@ -146,11 +152,11 @@ export async function SiteFooter() {
 
         <div className={styles.legal}>
           <span className={styles.legalWordmark} aria-hidden="true">
-            {store.wordmark}
+            {settings.store.wordmark}
           </span>
           <p>
             <span className={styles.phoneOnly}>© {year} </span>
-            {store.legalName}, {store.registeredOffice}. GSTIN {store.gstin}.{' '}
+            {contact.legalName}, {contact.registeredOffice}. GSTIN {contact.gstin}.{' '}
             <span className={styles.grievance}>
               Grievance Officer: {grievanceOfficer.name}, <a href={`mailto:${grievanceOfficer.email}`}>{grievanceOfficer.email}</a>,{' '}
               <span className={styles.nowrap}>{grievanceOfficer.phone}</span>.

@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { useId, useState } from 'react'
-import { facts } from '@/content/facts'
 import {
   bodyMeasureNotes,
   defaultHeightBand,
@@ -26,6 +25,14 @@ import { SizeFinder, type SizeFinderState } from './SizeFinder'
 import styles from './SizeGuideDrawer.module.css'
 
 export type { GarmentMeasurement }
+
+/** Where to ask and what alterations cost, as the guide states them (the store's live settings). */
+export interface SizeHelp {
+  /** Client services on WhatsApp ("Chat with a client advisor on WhatsApp"). */
+  whatsappHref: string
+  /** Days after delivery that sleeve and hem alterations are complimentary. */
+  alterationDays: number
+}
 
 export interface SizeGuideDrawerProps {
   open: boolean
@@ -55,6 +62,8 @@ export interface SizeGuideDrawerProps {
    * button is left out when this is not given.
    */
   onChoose?: (size: string) => void
+  /** From the server parent's settings (`getSettings()`). */
+  help: SizeHelp
 }
 
 /**
@@ -76,6 +85,7 @@ export function SizeGuideDrawer({
   garment = 'Garment',
   stock,
   onChoose,
+  help,
 }: SizeGuideDrawerProps) {
   const id = useId()
   const [unit, setUnit] = useState<Unit>(() => defaultUnit(system))
@@ -231,6 +241,7 @@ export function SizeGuideDrawer({
             length={fall}
             askHeight={askHeight}
             onChoose={onChoose ? choose : undefined}
+            alterationDays={help.alterationDays}
           />
         ) : null}
 
@@ -289,7 +300,7 @@ export function SizeGuideDrawer({
         ) : null}
 
         <p className={`${styles.unsure} ${styles.ruled}`}>
-          Still unsure? <a href={facts.whatsappHref}>Chat with a client advisor on WhatsApp</a>, or{' '}
+          Still unsure? <a href={help.whatsappHref}>Chat with a client advisor on WhatsApp</a>, or{' '}
           <Link href="/services/fittings">book a video fitting</Link>.
         </p>
       </div>

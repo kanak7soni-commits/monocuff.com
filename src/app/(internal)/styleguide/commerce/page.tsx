@@ -1,11 +1,14 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { startingSettings } from '@/lib/site/starting-settings'
 import { modelNote } from '@/lib/size-chart'
 import type { TrackingEvent } from '@/lib/tracking'
 import { getProduct, getStock, listProducts, type ProductCardData, type ProductData } from '@/server/catalog'
+import { getSettings } from '@/server/site'
 import { NotifyMe } from '@/ui/NotifyMe'
 import { PinCheck } from '@/ui/PinCheck'
 import { ProductCard } from '@/ui/ProductCard'
@@ -20,12 +23,19 @@ import { commerceStyleguideAvailable } from './available'
 import { BuyBoxDemo, ColourPickerState, SizeGuideDemo, SizePickerState, type DemoProduct } from './Demos'
 import styles from './commerce.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Commerce components',
-  description: 'Product cards, the buy box, the size guide, the gallery and tracking, in each state.',
-  path: '/styleguide/commerce',
-  noIndex: true,
-})
+/** The delivery check shows the starting content's express promise here (the shop reads the live settings). */
+const EXPRESS = { cities: startingSettings.delivery.expressCities, cutoffHour: startingSettings.policies.expressCutoffHour }
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Commerce components',
+    description: 'Product cards, the buy box, the size guide, the gallery and tracking, in each state.',
+    path: '/styleguide/commerce',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 /** The shipment of order TN-0396 in the seeded data, as the account page shows it. */
 const SHIPMENT: TrackingEvent[] = [
@@ -266,12 +276,12 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.grid2}>
             <Demo caption="Delivery check. Try 400050, then 403001, then 12345.">
               <div className={styles.rows} id="pin-check">
-                <PinCheck />
+                <PinCheck express={EXPRESS} />
               </div>
             </Demo>
             <Demo caption="A PIN code from a saved address, checked as the page opens">
               <div className={styles.rows} id="pin-known">
-                <PinCheck initialPin="110017" />
+                <PinCheck initialPin="110017" express={EXPRESS} />
               </div>
             </Demo>
             <Demo caption="Notify me for a sold-out size, on its own">

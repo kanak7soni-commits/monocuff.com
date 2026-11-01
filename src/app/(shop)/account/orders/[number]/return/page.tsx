@@ -2,16 +2,16 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
-import { standIn } from '@/content/facts'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/sizes'
 import { isOrderNumber } from '@/lib/ids'
+import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { getProduct, getStock } from '@/server/catalog'
 import { deliveredOn, getReturnable, RETURN_REASONS, type ReturnableLine } from '@/server/returns'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { Button } from '@/ui/Button'
 import { Skeleton } from '@/ui/Skeleton'
@@ -24,9 +24,11 @@ type Params = Promise<{ number: string }>
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { number } = await params
   const valid = isOrderNumber(number)
+  const { store, policies } = await getSettings()
   return pageMetadata({
+    siteName: store.name,
     title: valid ? `Return items from order ${number}` : 'Return items',
-    description: `Free returns within ${store.policies.returnDays} days, with doorstep pickup: choose the items, a refund or another size, and a pickup date.`,
+    description: `Free returns within ${policies.returnDays} days, with doorstep pickup: choose the items, a refund or another size, and a pickup date.`,
     path: valid ? `/account/orders/${number}/return` : '/account',
     noIndex: true,
   })
@@ -52,9 +54,13 @@ async function ReturnContent({ params }: { params: Params }) {
   if (!isOrderNumber(number)) notFound()
   await connection()
   const now = new Date()
-  const info = await getReturnable(number, now)
+  const [info, settings] = await Promise.all([getReturnable(number, now), getSettings()])
   if (!info) notFound()
   const { order } = info
+  // The store's promises now (Settings, Policies); the return window is the one promised with the order.
+  const { promises } = settings.policies
+  const { whatsappHref } = derivedSettings(settings)
+  const help = helpHref(whatsappHref, order.number)
   if (order.status === 'pending_payment') redirect(`/order/${number}`)
 
   const crumbs = (
@@ -77,12 +83,12 @@ async function ReturnContent({ params }: { params: Params }) {
           <p className={styles.lead}>
             {order.status === 'cancelled'
               ? `Order ${order.number} was cancelled, so there is nothing to return.`
-              : `Order ${order.number} is on its way. Once it has been delivered, you have ${store.policies.returnDays} days to return or exchange anything, with free doorstep pickup.`}
+              : `Order ${order.number} is on its way. Once it has been delivered, you have ${info.returnDays} days to return or exchange anything, with free doorstep pickup.`}
           </p>
         </div>
         <div className={styles.closedActions}>
           <Button href={`/account/orders/${order.number}`}>{order.status === 'cancelled' ? 'View the order' : 'Track your order'}</Button>
-          <a href={helpHref(order.number)} className={styles.textLink}>
+          <a href={help} className={styles.textLink}>
             Chat with a client advisor on WhatsApp
           </a>
         </div>
@@ -97,17 +103,17 @@ async function ReturnContent({ params }: { params: Params }) {
         <div className={styles.intro}>
           <h1 className={styles.title}>Return items</h1>
           <p className={styles.lead}>
-            Order {order.number} was delivered on {formatDayMonth(delivered)}. The {store.policies.returnDays}-day return window closed on{' '}
+            Order {order.number} was delivered on {formatDayMonth(delivered)}. The {info.returnDays}-day return window closed on{' '}
             {formatWeekdayDate(info.closesOn)}, so these items can no longer be returned.
           </p>
           <p className={styles.body}>
             We alter and repair what we make for as long as you wear it, charging only for materials and the tailor&rsquo;s time. If an
-            item has a fault in the making, it is covered for {standIn.faultMonths} months from delivery: please chat with a client advisor.
+            item has a fault in the making, it is covered for {promises.faultMonths} months from delivery: please chat with a client advisor.
           </p>
         </div>
         <div className={styles.closedActions}>
           <Button href="/services/fittings#repairs">Book a repair</Button>
-          <a href={helpHref(order.number)} className={styles.textLink}>
+          <a href={help} className={styles.textLink}>
             Chat with a client advisor on WhatsApp
           </a>
         </div>
@@ -142,13 +148,13 @@ async function ReturnContent({ params }: { params: Params }) {
           landmark: a.landmark ?? null,
           mobile,
         }}
-        refund={refundRoute(paid, mobile)}
+        refund={refundRoute(paid, mobile, promises)}
         contact={{ mobile, email: order.email || user.email || null }}
-        pickupHours={standIn.pickupHours}
-        checkDays={standIn.returnCheckDays}
-        returnDays={store.policies.returnDays}
-        carrier={store.delivery.carrier}
-        helpHref={helpHref(order.number)}
+        pickupHours={promises.pickupHours}
+        checkDays={promises.returnCheckDays}
+        returnDays={info.returnDays}
+        carrier={settings.delivery.carrier}
+        helpHref={help}
       />
     </div>
   )
@@ -223,10 +229,10 @@ function noteFor(line: Omit<ReturnLineOption, 'note'>, returns: AccountReturn[],
 }
 
 /** Where a refund goes and how soon, from how the order was paid (Returns & exchanges page). */
-function refundRoute(paid: PaidWith | null | undefined, mobile: string): RefundRoute {
+function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises: Pick<Promises, 'refundWindow' | 'fastRefundWindow'>): RefundRoute {
   const after = 'of the item reaching us'
-  const slow = `within ${standIn.refundWindow} ${after}`
-  const fast = `within ${standIn.fastRefundWindow} ${after}`
+  const slow = `within ${promises.refundWindow} ${after}`
+  const fast = `within ${promises.fastRefundWindow} ${after}`
   switch (paid?.method) {
     case 'upi':
       return { destination: 'the UPI account you paid from', detail: `${paid.upiId ? `UPI ID ${paid.upiId}. ` : ''}Arrives ${fast}.`, timing: fast }

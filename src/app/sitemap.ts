@@ -1,8 +1,8 @@
 import type { MetadataRoute } from 'next'
 import { absoluteUrl } from '@/lib/metadata'
 import { getCategories, getProductSlugs } from '@/server/catalog'
-import { listPages, listStories } from '@/server/site'
-import { store, type Side } from '@/theme/store'
+import { getSettings, listPages, listStories } from '@/server/site'
+import type { Side } from '@/theme/store'
 
 const SIDES: Side[] = ['women', 'men']
 
@@ -16,13 +16,16 @@ const SIDES: Side[] = ['women', 'men']
  * its categories: a sitemap with every page linked from the menu is better than none.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [categoriesBySide, productSlugs, stories, pages] = await Promise.all([
+  const [categoriesBySide, productSlugs, stories, pages, settings] = await Promise.all([
     Promise.all(SIDES.map(async (side) => ({ side, categories: await categoriesOf(side) }))),
     getProductSlugs(),
     // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
     listStories(),
     listPages(),
+    // New in and Sale come from the menus as edited in the office (Site, Menus and footer).
+    getSettings(),
   ])
+  const nav = settings.menus.nav
 
   const entries = new Map<string, MetadataRoute.Sitemap[number]>()
   const add = (path: string, extra: Omit<MetadataRoute.Sitemap[number], 'url'> = {}) => {
@@ -33,12 +36,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const { side, categories } of categoriesBySide) {
     add(`/${side}`)
     if (!categories) {
-      for (const item of store.nav[side]) if (item.href.startsWith(`/${side}/`)) add(item.href)
+      for (const item of nav[side]) if (item.href.startsWith(`/${side}/`)) add(item.href)
       continue
     }
     const slugs = new Set(categories.map((c) => c.slug))
     // New in and Sale come from the navigation: they are views across categories, not categories.
-    for (const item of store.nav[side]) {
+    for (const item of nav[side]) {
       const slug = item.href.split('/')[2]
       if (item.href.startsWith(`/${side}/`) && slug && !slugs.has(slug)) add(item.href)
     }

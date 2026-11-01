@@ -14,7 +14,7 @@ import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
-import { addRevision, changedPaths, checkForSave, conflictFor, currentFacts, readableTitle, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
+import { addRevision, changedPaths, checkForSave, conflictFor, currentFacts, readableTitle, revisionById, revisionsOf, staffNames, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
 import { placesSentence, whereLinked } from './usage'
 
 /*
@@ -49,12 +49,15 @@ export interface OfficePageRow {
   hasDraft: boolean
   version: number
   updatedAt: Date
+  /** Who saved it last (null for the starting content, loaded by a script). */
+  updatedBy: string | null
 }
 
-/** Every page, by section and order, for the Pages screen (titles with their facts filled in). */
+/** Every page, by section and order, for the Pages screen (titles with their facts filled in, and who changed each last). */
 export async function listOfficePages(): Promise<OfficePageRow[]> {
   const [rows, facts] = await Promise.all([db.select().from(contentPages).orderBy(asc(contentPages.section), asc(contentPages.sort), asc(contentPages.id)), currentFacts()])
   const titleOf = (value: unknown) => readableTitle(value, facts)
+  const names = await staffNames(rows.map((r) => r.updatedBy))
   return rows.map((r) => ({
     id: r.id,
     href: r.href,
@@ -67,6 +70,7 @@ export async function listOfficePages(): Promise<OfficePageRow[]> {
     hasDraft: r.draft != null,
     version: r.version,
     updatedAt: r.updatedAt,
+    updatedBy: r.updatedBy ? (names.get(r.updatedBy) ?? null) : null,
   }))
 }
 

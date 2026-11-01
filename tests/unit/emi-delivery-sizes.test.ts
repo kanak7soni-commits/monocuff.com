@@ -4,17 +4,18 @@ import { rupees } from '@/lib/money'
 import { deliveryOptions, dispatchDate, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
 import { heightLabel, sizeConversionLine, sizeLabel } from '@/lib/sizes'
+import { STARTING_RULES as R } from '@/lib/shop-rules'
 
 describe('EMI', () => {
   it('no-cost EMI over 6 months rounds up to the rupee', () => {
-    expect(noCostEmiFrom(rupees(68_500))).toBe(rupees(11_417))
-    expect(noCostEmiFrom(rupees(88_300))).toBe(rupees(14_717))
+    expect(noCostEmiFrom(rupees(68_500), R)).toBe(rupees(11_417))
+    expect(noCostEmiFrom(rupees(88_300), R)).toBe(rupees(14_717))
   })
   it('is not offered under ₹15,000', () => {
-    expect(noCostEmiFrom(rupees(8_900))).toBeNull()
+    expect(noCostEmiFrom(rupees(8_900), R)).toBeNull()
   })
   it('interest plans total monthly × months', () => {
-    const nine = emiPlans(rupees(88_300)).find((p) => p.months === 9)!
+    const nine = emiPlans(rupees(88_300), R).find((p) => p.months === 9)!
     expect(nine.noCost).toBe(false)
     expect(nine.total).toBe(nine.monthly * 9)
     expect(nine.monthly).toBe(rupees(10_435))
@@ -29,21 +30,21 @@ describe('delivery', () => {
   const mondayAfterCutoff = new Date('2026-10-26T08:30:00Z')
 
   it('does not dispatch on Sunday', () => {
-    expect(formatWeekdayDate(dispatchDate(sundayMorning))).toBe('Monday 26 October')
+    expect(formatWeekdayDate(dispatchDate(sundayMorning, R))).toBe('Monday 26 October')
   })
   it('dispatches the same day before 1 pm and the next working day after', () => {
-    expect(formatWeekdayDate(dispatchDate(mondayBeforeCutoff))).toBe('Monday 26 October')
-    expect(formatWeekdayDate(dispatchDate(mondayAfterCutoff))).toBe('Tuesday 27 October')
+    expect(formatWeekdayDate(dispatchDate(mondayBeforeCutoff, R))).toBe('Monday 26 October')
+    expect(formatWeekdayDate(dispatchDate(mondayAfterCutoff, R))).toBe('Tuesday 27 October')
   })
   it('offers express only in Mumbai, Delhi NCR and Bengaluru', () => {
-    expect(isExpressEligible('400050')).toBe(true)
-    expect(isExpressEligible('110017')).toBe(true)
-    expect(isExpressEligible('560001')).toBe(true)
-    expect(isExpressEligible('380015')).toBe(false)
-    expect(deliveryOptions('380015', '24', mondayBeforeCutoff)).toHaveLength(1)
+    expect(isExpressEligible('400050', R)).toBe(true)
+    expect(isExpressEligible('110017', R)).toBe(true)
+    expect(isExpressEligible('560001', R)).toBe(true)
+    expect(isExpressEligible('380015', R)).toBe(false)
+    expect(deliveryOptions('380015', '24', mondayBeforeCutoff, R)).toHaveLength(1)
   })
   it('promises Mumbai standard delivery in three working days', () => {
-    const [standard, express] = deliveryOptions('400050', '27', mondayBeforeCutoff)
+    const [standard, express] = deliveryOptions('400050', '27', mondayBeforeCutoff, R)
     expect(formatWeekdayDate(standard!.arrives)).toBe('Thursday 29 October')
     expect(formatWeekdayDate(express!.arrives)).toBe('Tuesday 27 October')
     expect(express!.fee).toBe(rupees(750))

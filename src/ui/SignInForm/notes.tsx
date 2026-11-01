@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { useId } from 'react'
-import { store } from '@/theme/store'
 import styles from './notes.module.css'
 
 /*
@@ -25,14 +24,14 @@ interface NoteProps {
   className?: string
 }
 
-/** "New to Tenter?": how an account is created, and what it is for. */
-export function NewCustomerNote({ headingLevel = 3, className }: NoteProps) {
+/** "New to Tenter?": how an account is created, and what it is for. `storeName` is the store's name now (Settings, Store details). */
+export function NewCustomerNote({ headingLevel = 3, className, storeName }: NoteProps & { storeName: string }) {
   const id = useId()
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
     <section aria-labelledby={id} className={className ? `${styles.note} ${className}` : styles.note}>
       <Heading id={id} className={styles.title}>
-        New to {store.name}?
+        New to {storeName}?
       </Heading>
       <p className={styles.text}>We will create your account when you confirm your mobile number. With an account you can:</p>
       <ul className={styles.benefits}>

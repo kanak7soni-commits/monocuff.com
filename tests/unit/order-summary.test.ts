@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { STARTING_RULES } from '@/lib/shop-rules'
 import {
   arrivalLabel,
   deliveryRowLabel,
@@ -39,7 +40,7 @@ describe('order summary helpers', () => {
   })
 
   it('uses the stored totals as they are', () => {
-    const t = orderTotals({ subtotal: 137_000_00, deliveryFee: 750_00, taxTotal: 20_898_00, total: 137_750_00, lines: [line] })
+    const t = orderTotals({ subtotal: 137_000_00, deliveryFee: 750_00, taxTotal: 20_898_00, total: 137_750_00, lines: [line] }, STARTING_RULES)
     expect(t).toMatchObject({ itemCount: 2, subtotal: 137_000_00, deliveryFee: 750_00, tax: 20_898_00, total: 137_750_00, emiFrom: null })
     expect(t.upiAvailable).toBe(false)
     expect(t.codAvailable).toBe(false)

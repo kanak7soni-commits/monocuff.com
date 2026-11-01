@@ -77,8 +77,10 @@ export const NETBANKING_BANKS = [
 ] as const
 
 /**
- * Credit cards offered for EMI (PaymentStates board). No-cost EMI is offered on every one of them, so
- * this list and `standIn.noCostEmiBanks` in src/content/facts.ts (the terms and FAQs) name the same banks.
+ * Credit cards offered for EMI (PaymentStates board): what the payment provider supports, so fixed in
+ * code. No-cost EMI is offered on every one of them, so the banks the store's words name (Settings,
+ * Policies: "Banks offering no-cost EMI", the {{noCostEmiBanks}} fact in the terms and FAQs) should be
+ * these; the Policies screen lists them beside that field.
  */
 export const EMI_BANKS = ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card'] as const
 

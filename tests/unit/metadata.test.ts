@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SITE_URL,
-  TITLE_TEMPLATE,
   absoluteUrl,
   canonicalPath,
   canonicalUrl,
@@ -11,6 +10,7 @@ import {
   pageTitle,
   siteMetadata,
   siteUrl,
+  titleTemplate,
 } from '@/lib/metadata'
 
 beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.tenter.in'))
@@ -56,13 +56,16 @@ describe('absoluteUrl and canonical URLs', () => {
 
 describe('pageTitle', () => {
   it('adds the store name with the house separator', () => {
-    expect(pageTitle('Page not found')).toBe('Page not found | Tenter')
-    expect(TITLE_TEMPLATE).toBe('%s | Tenter')
+    expect(pageTitle('Page not found', 'Tenter')).toBe('Page not found | Tenter')
+    expect(titleTemplate('Tenter')).toBe('%s | Tenter')
+    // The store's name is a live setting (Settings, Store details).
+    expect(pageTitle('Page not found', 'Loom & Co')).toBe('Page not found | Loom & Co')
+    expect(titleTemplate('Loom & Co')).toBe('%s | Loom & Co')
   })
   it('returns the store name alone without a title', () => {
-    expect(pageTitle()).toBe('Tenter')
-    expect(pageTitle('  ')).toBe('Tenter')
-    expect(pageTitle('Tenter')).toBe('Tenter')
+    expect(pageTitle(undefined, 'Tenter')).toBe('Tenter')
+    expect(pageTitle('  ', 'Tenter')).toBe('Tenter')
+    expect(pageTitle('Tenter', 'Tenter')).toBe('Tenter')
   })
 })
 
@@ -83,6 +86,7 @@ describe('pageMetadata', () => {
       title: "Women's coats & jackets",
       description: 'Wool, loden and cotton coats, cut and sewn in Portugal and finished by hand.',
       path: '/women/coats-jackets?sort=new',
+      siteName: 'Tenter',
     })
     expect(m.title).toBe("Women's coats & jackets")
     expect(m.alternates?.canonical).toBe('https://www.tenter.in/women/coats-jackets')
@@ -102,6 +106,7 @@ describe('pageMetadata', () => {
       description: 'A long, single-breasted coat in double-faced wool.',
       path: '/products/the-ink-coat',
       image: { src: '/images/products/ink-coat/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Ink Coat, full length' },
+      siteName: 'Tenter',
     })
     expect(m.openGraph).toMatchObject({
       images: [{ url: 'https://www.tenter.in/images/products/ink-coat/1-full-length.jpg', width: 1200, height: 1800 }],
@@ -114,20 +119,28 @@ describe('pageMetadata', () => {
       path: '/journal/making-the-reading-coat',
       type: 'article',
       article: { publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making' },
+      siteName: 'Loom & Co',
     })
-    expect(m.openGraph).toMatchObject({ type: 'article', publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making' })
+    expect(m.openGraph).toMatchObject({ type: 'article', publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making', siteName: 'Loom & Co' })
   })
   it('keeps private pages out of search results', () => {
-    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true })
+    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true, siteName: 'Tenter' })
     expect(m.robots).toEqual({ index: false, follow: true })
   })
 })
 
 describe('siteMetadata', () => {
   it('gives the layout a title template, base URL and share image', () => {
-    const m = siteMetadata('Coats, knitwear and tailoring.')
+    const m = siteMetadata({ name: 'Tenter', description: 'Coats, knitwear and tailoring.', title: 'Tenter: coats, knitwear and tailoring' })
     expect(m.metadataBase?.toString()).toBe('https://www.tenter.in/')
-    expect(m.title).toEqual({ default: 'Tenter', template: '%s | Tenter' })
+    expect(m.title).toEqual({ default: 'Tenter: coats, knitwear and tailoring', template: '%s | Tenter' })
     expect(m.openGraph).toMatchObject({ siteName: 'Tenter', locale: 'en_IN', images: [{ width: expect.any(Number) }] })
+    expect(m.description).toBe('Coats, knitwear and tailoring.')
+  })
+  it('follows the store’s name, and titles a page without its own with the name alone by default', () => {
+    const m = siteMetadata({ name: 'Loom & Co', description: 'Shirts made in Kerala, finished by hand.' })
+    expect(m.title).toEqual({ default: 'Loom & Co', template: '%s | Loom & Co' })
+    expect(m.applicationName).toBe('Loom & Co')
+    expect(m.openGraph).toMatchObject({ siteName: 'Loom & Co', title: 'Loom & Co' })
   })
 })

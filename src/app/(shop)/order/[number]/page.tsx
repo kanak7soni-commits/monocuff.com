@@ -1,8 +1,8 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
-import { standIn } from '@/content/facts'
 import { formatWeekdayDate } from '@/lib/dates'
 import { dispatchDate } from '@/lib/delivery'
 import { pageMetadata } from '@/lib/metadata'
@@ -20,10 +20,12 @@ import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
+import { shopRules } from '@/lib/shop-rules'
+import { derivedSettings } from '@/lib/site/settings'
 import { getProduct, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
-import { store } from '@/theme/store'
+import { getSettings } from '@/server/site'
 import { Button } from '@/ui/Button'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { PatternPaper } from '@/ui/PatternPaper'
@@ -35,12 +37,16 @@ import { Skeleton } from '@/ui/Skeleton'
 import { WhatsappUpdates } from './WhatsappUpdates'
 import styles from './order.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Order confirmation',
-  description: 'Your order number, delivery date, address, payment and what happens next.',
-  path: '/order',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Order confirmation',
+    description: 'Your order number, delivery date, address, payment and what happens next.',
+    path: '/order',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 type Params = Promise<{ number: string }>
 
@@ -87,11 +93,17 @@ async function OrderContent({ params }: { params: Params }) {
 }
 
 async function Confirmation({ order }: { order: OrderView }) {
+  // The store's promises and contact details now (Settings in the office); the return window is the order's own.
+  const settings = await getSettings()
+  const { store, policies, contact } = settings
+  const cs = contact.clientServices
+  const { phoneHref, whatsappHref } = derivedSettings(settings)
+  const rules = shopRules(settings)
   const firstName = order.shippingAddress.fullName.trim().split(/\s+/)[0] ?? ''
   const mobile = formatMobile(order.mobile)
   const arrives = arrivalLabel(order.estimatedDelivery)
   const placedAt = order.placedAt ?? order.createdAt
-  const dispatch = formatWeekdayDate(dispatchDate(placedAt))
+  const dispatch = formatWeekdayDate(dispatchDate(placedAt, rules))
   const isCod = order.paymentMethod === 'cod'
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
@@ -144,7 +156,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             </h2>
             <p className={styles.factValue}>Arrives {arrives}</p>
             <p className={styles.factLine}>
-              {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {store.delivery.carrier}
+              {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {settings.delivery.carrier}
               {order.giftWrap ? (
                 <>
                   <br />
@@ -225,7 +237,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 </span>
                 <span className={styles.stepText}>
                   <span className={styles.stepTitle}>Your tracking number arrives {order.whatsappUpdates ? 'on WhatsApp' : 'by SMS'} and by email</span>
-                  <span className={styles.stepBody}>We send it as soon as {store.delivery.carrier} collects your parcel.</span>
+                  <span className={styles.stepBody}>We send it as soon as {settings.delivery.carrier} collects your parcel.</span>
                 </span>
               </li>
               <li className={styles.step}>
@@ -245,7 +257,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                   4
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Free returns within {store.policies.returnDays} days, with doorstep pickup</span>
+                  <span className={styles.stepTitle}>Free returns within {order.returnDays ?? policies.returnDays} days, with doorstep pickup</span>
                   <span className={styles.stepBody}>
                     {signedIn
                       ? 'If something is not right, request a return from your account and choose a pickup date that suits you.'
@@ -295,15 +307,15 @@ async function Confirmation({ order }: { order: OrderView }) {
           )}
 
           <p className={styles.small}>
-            Questions about your order? <a href={store.clientServices.whatsappHref}>Chat with a client advisor on WhatsApp</a>, or call{' '}
-            <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>, {store.clientServices.hours}.
+            Questions about your order? <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a>, or call{' '}
+            <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
           </p>
         </div>
 
         <aside aria-label="Your order" className={styles.aside}>
           <OrderSummary
             lines={lines}
-            totals={orderTotals(order)}
+            totals={orderTotals(order, rules)}
             deliveryLabel={deliveryRowLabel(order.deliveryMethod, arrives)}
             giftWrap={order.giftWrap}
             note={isCod ? 'To pay in cash on delivery' : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
@@ -315,9 +327,9 @@ async function Confirmation({ order }: { order: OrderView }) {
               </PatternPaper>
               <div className={styles.alterationsText}>
                 <h2 id="h-alterations" className={styles.smallHeading}>
-                  Complimentary sleeve and hem alterations within {store.policies.alterationDays} days
+                  Complimentary sleeve and hem alterations within {policies.alterationDays} days
                 </h2>
-                <p className={styles.muted}>Book a fitting at our {store.atelier.city} atelier, or by video from anywhere in India.</p>
+                <p className={styles.muted}>Book a fitting at our {contact.atelier.city} atelier, or by video from anywhere in India.</p>
                 <Link href="/services/fittings" className={styles.textLink}>
                   Book a fitting
                 </Link>
@@ -373,7 +385,11 @@ async function youMayAlsoLike(order: OrderView): Promise<{ product: ProductCardD
  * same bag again (nothing was charged and the items went back on sale), or it was cancelled
  * after it was placed.
  */
-function NotCompleted({ number, reason }: { number: string; reason: 'expired' | 'replaced' | 'cancelled' }) {
+async function NotCompleted({ number, reason }: { number: string; reason: 'expired' | 'replaced' | 'cancelled' }) {
+  const settings = await getSettings()
+  const cs = settings.contact.clientServices
+  const { phoneHref } = derivedSettings(settings)
+  const { refundWindow } = settings.policies.promises
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
@@ -381,9 +397,9 @@ function NotCompleted({ number, reason }: { number: string; reason: 'expired' | 
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order {number} has been cancelled. Anything you paid is refunded to your original payment method within {standIn.refundWindow}.
-              Questions? Call client services on <a href={store.clientServices.phoneHref}>{store.clientServices.phone}</a>,{' '}
-              {store.clientServices.hours}.
+              Order {number} has been cancelled. Anything you paid is refunded to your original payment method within {refundWindow}.
+              Questions? Call client services on <a href={phoneHref}>{cs.phone}</a>,{' '}
+              {cs.hours}.
             </>
           ) : (
             <>
@@ -391,7 +407,7 @@ function NotCompleted({ number, reason }: { number: string; reason: 'expired' | 
                 ? 'You placed this order again, so we cancelled this one and no money was taken for it.'
                 : 'The time to pay ran out, so no money was taken and we released the items we were holding.'}{' '}
               Anything still in your bag is ready to check out. If your bank shows a deduction, it will be reversed within{' '}
-              {standIn.refundWindow}.
+              {refundWindow}.
             </>
           )}
         </p>

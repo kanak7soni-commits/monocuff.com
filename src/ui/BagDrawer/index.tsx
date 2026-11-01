@@ -22,10 +22,10 @@ import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
-import { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, useBagEditor, useDeliveryLabel } from './parts'
+import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, GiftWrapOption, useBagEditor, useDeliveryLabel, type BagPromises } from './parts'
 import styles from './BagDrawer.module.css'
 
-export { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, useBagEditor, useDeliveryLabel, type BagEditor } from './parts'
+export { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, useBagEditor, useDeliveryLabel, type BagEditor, type BagPromises } from './parts'
 
 export interface OpenBagOptions {
   /** Shows "Added to your bag" with the loden check instead of "Your bag". */
@@ -62,8 +62,12 @@ const BagStoreContext = createContext<BagStore | null>(null)
 
 const CLOSED: BagState = { open: false, opened: 0, cart: null, added: false, loading: false, loadError: null }
 
-/** Holds the bag drawer's state for the shop layout. Put BagDrawer anywhere inside it. */
-export function BagProvider({ children }: { children: ReactNode }) {
+/**
+ * Holds the bag drawer's state for the shop layout. Put BagDrawer anywhere inside it. `promises` is
+ * what the bag states from the store's live settings (the return window, the UPI limit), read by its
+ * server parent.
+ */
+export function BagProvider({ promises, children }: { promises: BagPromises; children: ReactNode }) {
   const [state, setState] = useState<BagState>(CLOSED)
   const request = useRef(0)
 
@@ -105,7 +109,9 @@ export function BagProvider({ children }: { children: ReactNode }) {
 
   return (
     <BagApiContext.Provider value={api}>
-      <BagStoreContext.Provider value={store}>{children}</BagStoreContext.Provider>
+      <BagStoreContext.Provider value={store}>
+        <BagPromisesContext.Provider value={promises}>{children}</BagPromisesContext.Provider>
+      </BagStoreContext.Provider>
     </BagApiContext.Provider>
   )
 }

@@ -1,13 +1,22 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
-import { siteMetadata, TITLE_TEMPLATE } from '@/lib/metadata'
+import { siteMetadata } from '@/lib/metadata'
+import { brandOf, derivedSettings, storeWording } from '@/lib/site/settings'
+import { getSettings } from '@/server/site'
 import { store } from '@/theme/store'
 import { houseFont, shopFont } from '@/theme/fonts'
+import { BrandProvider } from '@/ui/Brand'
 import './globals.css'
 
-export const metadata: Metadata = {
-  ...siteMetadata(store.description),
-  title: { default: `${store.name}: coats, knitwear and tailoring`, template: TITLE_TEMPLATE },
+/**
+ * The site's defaults from the store's live settings (Settings, Store details): the description,
+ * the title of a page without its own ("Tenter: coats, knitwear and tailoring", in the wording for
+ * the sides open now) and the title template ("Delivery | Tenter").
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  const { description, title } = storeWording(settings)
+  return siteMetadata({ name: settings.store.name, description, title })
 }
 
 export const viewport: Viewport = {
@@ -16,10 +25,16 @@ export const viewport: Viewport = {
   initialScale: 1,
 }
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const settings = await getSettings()
+  const { phoneHref, whatsappHref } = derivedSettings(settings)
   return (
     <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable}`}>
-      <body>{children}</body>
+      <body>
+        <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}>
+          {children}
+        </BrandProvider>
+      </body>
     </html>
   )
 }

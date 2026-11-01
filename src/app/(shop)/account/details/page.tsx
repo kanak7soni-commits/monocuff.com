@@ -1,21 +1,28 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
+import { derivedSettings } from '@/lib/site/settings'
 import { signInHref } from '@/lib/sign-in'
 import { getAccountDetails } from '@/server/account'
 import { formatMobile } from '@/server/auth'
+import { getSettings } from '@/server/site'
 import { Skeleton } from '@/ui/Skeleton'
 import { AccountFrame, TitleBlock } from '../AccountFrame'
 import { requireAccount } from '../shared'
 import { DetailsForm } from './DetailsForm'
 import styles from '../forms.module.css'
 
-export const metadata = pageMetadata({
-  title: 'Account details',
-  description: 'Your name and email address, and how we keep in touch about orders and new arrivals.',
-  path: '/account/details',
-  noIndex: true,
-})
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSettings()
+  return pageMetadata({
+    title: 'Account details',
+    description: 'Your name and email address, and how we keep in touch about orders and new arrivals.',
+    path: '/account/details',
+    noIndex: true,
+    siteName: settings.store.name,
+  })
+}
 
 /** Account details: name and email address, the mobile number used to sign in, and communication choices. */
 export default function DetailsPage() {
@@ -30,9 +37,14 @@ export default function DetailsPage() {
 
 async function Details() {
   await requireAccount('/account/details')
-  const details = await getAccountDetails()
+  const [details, settings] = await Promise.all([getAccountDetails(), getSettings()])
   if (!details) redirect(signInHref('/account/details'))
-  return <DetailsForm initial={details} mobile={details.mobile ? formatMobile(details.mobile) : null} />
+  const words = {
+    phone: settings.contact.clientServices.phone,
+    phoneHref: derivedSettings(settings).phoneHref,
+    newsletter: settings.menus.footer.newsletter,
+  }
+  return <DetailsForm initial={details} mobile={details.mobile ? formatMobile(details.mobile) : null} words={words} />
 }
 
 function DetailsPlaceholder() {
