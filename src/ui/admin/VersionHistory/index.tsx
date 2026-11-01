@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import type { HistoryRow } from '@/lib/site/versions'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -40,10 +40,12 @@ export interface VersionHistoryProps {
  */
 export function VersionHistory({ versions, restore, outcome, title = 'Versions', initial = 10 }: VersionHistoryProps) {
   const [all, setAll] = useState(false)
+  // Made for this list: the office keeps the editor it left mounted but hidden, so a fixed id would be on the page twice.
+  const titleId = useId()
   const shown = all ? versions : versions.slice(0, initial)
   return (
-    <section className={styles.history} aria-labelledby="version-history-title">
-      <h2 id="version-history-title" className={styles.title}>
+    <section className={styles.history} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.title}>
         {title}
       </h2>
       <p className={styles.intro}>Every saved version is kept. {restore ? `Restoring one keeps the version it replaces too. ${outcome}` : null}</p>

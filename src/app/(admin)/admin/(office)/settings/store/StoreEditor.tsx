@@ -22,7 +22,7 @@ export function StoreEditor(props: StoreEditorProps) {
   return (
     <SettingsForm group="store" documentKey="settings.store" toForm={storeToForm} {...props}>
       <Section id="store-name" title="Name" description="How customers and staff read the store’s name: in the header, the browser tab, messages and the office.">
-        <SettingField name="name" label="Store name" hint="As customers read it, for example Tenter. Up to 40 characters." maxLength={40} />
+        <SettingField name="name" label="Store name" hint="As customers read it, in words with capitals where they belong. Up to 40 characters." maxLength={40} />
         <SettingField name="wordmark" label="Wordmark" hint="The letters in the header and footer, usually the name in capitals. Up to 24 characters." maxLength={24} />
         <SettingField name="officeName" label="The office’s name" hint="Beside the wordmark at the top of every office page. Up to 40 characters." maxLength={40} />
       </Section>

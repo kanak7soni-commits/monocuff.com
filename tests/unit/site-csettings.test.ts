@@ -181,7 +181,7 @@ describe('the store’s details everywhere', () => {
     expect(titleTemplate(settings.store.name)).toBe('%s | Loom & Co')
     expect(organizationNode(settings)).toMatchObject({ name: 'Loom & Co', legalName: 'Loom and Company LLP', taxID: '29ABCDE1234F1Z5' })
     const product = { slug: 'x', name: 'The Coat', fabricLine: 'in wool', summary: 'A coat.', side: 'women', price: 100_00, compareAtPrice: null, rating: null, reviewCount: 0, category: { name: 'Coats' }, fabric: null, colours: [], details: { styleCode: '1', countryOfOrigin: 'India' }, images: [] } as unknown as ProductLdInput
-    const offer = productJsonLd(product, settingsWith({ policies: { returnDays: 15 } })).offers as Record<string, Record<string, unknown>>
+    const offer = (productJsonLd(product, settingsWith({ policies: { returnDays: 15 } })) as Record<string, unknown>).offers as Record<string, Record<string, unknown>>
     expect(offer.hasMerchantReturnPolicy!.merchantReturnDays).toBe(15)
     expect(carriers('Delhivery')[0]).toBe('Delhivery')
   })

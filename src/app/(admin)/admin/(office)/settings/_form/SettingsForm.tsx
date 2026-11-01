@@ -221,7 +221,22 @@ export function ChoiceField({ name, label, hint, options }: { name: string; labe
 }
 
 /** Months to tick (EMI lengths), sent as one field "3,6". */
-export function MonthsField({ name, legend, hint, choices, unavailable }: { name: string; legend: string; hint?: ReactNode; choices: readonly number[]; unavailable?: readonly number[] }) {
+export function MonthsField({
+  name,
+  legend,
+  hint,
+  choices,
+  unavailable,
+  after,
+}: {
+  name: string
+  legend: string
+  hint?: ReactNode
+  choices: readonly number[]
+  unavailable?: readonly number[]
+  /** Shown under the hint (a live note on what the choice means). */
+  after?: ReactNode
+}) {
   const { doc, errors, set, stated, readOnly } = useSettingsForm()
   const chosen = new Set((doc.value[name] ?? '').split(',').filter(Boolean).map(Number))
   const error = errors[name]
@@ -257,6 +272,7 @@ export function MonthsField({ name, legend, hint, choices, unavailable }: { name
           {hint}
         </p>
       ) : null}
+      {after}
       <StatedLine stated={stated[name]} />
     </fieldset>
   )

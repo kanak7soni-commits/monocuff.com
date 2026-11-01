@@ -139,6 +139,13 @@ describe('the section editor’s helpers', () => {
     expect(blockExcerpt({ type: 'list', items: ['One', { text: 'Two' }] })).toBe('2 points: One')
     expect(blockExcerpt({ type: 'product', slug: 'the-ink-coat' }, () => 'The Ink Coat')).toBe('The Ink Coat')
     expect(blockExcerpt({ type: 'sizeChart', chart: 'menCoats' })).toBe('Men’s coats and tailoring')
+    // The two women's charts of the size guide are told apart by their unit.
+    expect(blockExcerpt({ type: 'sizeChart', chart: 'women', unit: 'cm' })).toBe('Women’s sizes, centimetres')
+    expect(blockExcerpt({ type: 'sizeChart', chart: 'women', unit: 'in' })).toBe('Women’s sizes, inches')
+    // Facts are filled in before the links are taken out, so a fact that is a link reads as its words.
+    const fill = (text: string) => text.replace('{{phoneLink}}', '[+91 22 6900 0418](tel:+912269000418)')
+    expect(blockExcerpt({ type: 'p', text: 'Call {{phoneLink}}, Monday to Saturday.' }, undefined, fill)).toBe('Call +91 22 6900 0418, Monday to Saturday.')
+    expect(blockName({ type: 'p', text: 'Call {{phoneLink}}.' }, 0, undefined, fill)).toBe('Paragraph: Call +91 22 6900 0418.')
   })
 
   it('stores points and rows plainly unless they carry a condition or their own words', () => {

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { discardPageDraftAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
-import { removeStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
+import { removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
 import { plainText, readingMinutes } from '@/content/text'
 import type { Block, ContentPage } from '@/content/types'
 import { pageDocumentOf } from '@/lib/site/content'
@@ -12,7 +12,7 @@ import { startingFacts } from '@/lib/site/facts'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { listOfficePages, pageHistory } from '@/server/admin/site/pages'
-import { listOfficeStories } from '@/server/admin/site/stories'
+import { listOfficeStories, storyHistory } from '@/server/admin/site/stories'
 import { loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
 import { db } from '@/server/db/client'
 import { contentPages, contentRevisions, journalStories, rateLimitHits, siteDocuments, staffActions } from '@/server/db/schema'
@@ -310,6 +310,53 @@ describe('Site, Journal: a story added, published and removed through the action
     expect(await getStory('monsoon-coat')).toBeNull()
     expect((await as('manager', () => removeStoryAction(null, form({ id: added.id!, version: 3 })))).ok).toBe(true)
     expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'monsoon-coat'))).toEqual([])
+  })
+
+  it('refuses a save over a newer version, restores an older version as the draft, and keeps a story offered as Read next on the journal', async () => {
+    const base = startingStories().find((s) => s.slug === 'wool-that-lasts')!.document
+    const first = { ...base, title: 'Darning a jumper', date: '2026-10-29', productSlugs: [], readNext: 'wool-that-lasts' }
+    const added = await as('owner', () => saveStoryAction(null, form({ slug: 'darning-a-jumper', version: 0, value: JSON.stringify(first), intent: 'publish' })))
+    expect(added).toMatchObject({ ok: true, slug: 'darning-a-jumper', message: 'The story is added and on the journal now.' })
+    if (!added.ok) return
+    const id = added.id!
+    const [row] = await db.select().from(journalStories).where(eq(journalStories.id, id))
+    const at = row!.version
+
+    // A draft stays off the journal.
+    const saved = await as('owner', () => saveStoryAction(null, form({ id, version: at, value: JSON.stringify({ ...first, title: 'Darning a winter jumper' }), intent: 'draft' })))
+    expect(saved).toMatchObject({ ok: true, version: at + 1, message: 'Draft saved. The journal is unchanged until you publish.' })
+    expect((await getStory('darning-a-jumper'))?.title).toBe('Darning a jumper')
+
+    // Someone who opened the story before that save is refused, with who saved it.
+    const late = await as('manager', () => saveStoryAction(null, form({ id, version: at, value: JSON.stringify({ ...first, title: 'Mending' }), intent: 'publish' })))
+    expect(late).toMatchObject({ ok: false, conflict: true })
+    expect(late.message).toMatch(/^Priya Nair saved this at .*\. Open the latest version to see their changes\.$/)
+    expect((await getStory('darning-a-jumper'))?.title).toBe('Darning a jumper')
+
+    // The first version comes back as the draft, its words handed to the editor.
+    const oldest = (await storyHistory(id)).at(-1)!
+    const restored = await as('manager', () => restoreStoryAction(null, form({ id, version: at + 1, revision: oldest.id })))
+    expect(restored).toMatchObject({ ok: true, version: at + 2, message: `Version ${oldest.version} restored as the draft. Publish it to put it on the journal.` })
+    if (restored.ok) expect((restored.value as { title: string }).title).toBe('Darning a jumper')
+    expect((await as('assistant', () => restoreStoryAction(null, form({ id, version: at + 2, revision: oldest.id })))).ok).toBe(false)
+
+    // While another story offers it as Read next, it cannot leave the journal; the refusal says where.
+    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))
+    const offering = await as('manager', () => saveStoryAction(null, form({ id: wool!.id, version: wool!.version, value: JSON.stringify({ ...(wool!.published as object), readNext: 'darning-a-jumper' }), intent: 'publish' })))
+    expect(offering.ok).toBe(true)
+    const refused = await as('manager', () => unpublishStoryAction(null, form({ id, version: at + 2 })))
+    expect(refused).toMatchObject({ ok: false })
+    expect(refused.message).toBe('This story cannot be unpublished while Wool that lasts: brushing, airing and storing a coat through the monsoon (journal story) links to it or offers it. Change those first.')
+    expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(false)
+    expect(await getStory('darning-a-jumper')).not.toBeNull()
+
+    // Wool that lasts offers its starting story again; then the new one can go.
+    const [woolNow] = await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))
+    expect((await as('manager', () => saveStoryAction(null, form({ id: wool!.id, version: woolNow!.version, value: JSON.stringify(wool!.published), intent: 'publish' })))).ok).toBe(true)
+    expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(true)
+    expect(await getStory('darning-a-jumper')).toBeNull()
+    const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'story'), eq(staffActions.entityId, 'darning-a-jumper')))
+    expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['story.created', 'story.published', 'story.draft_saved', 'story.restored', 'story.removed']))
   })
 
   it('keeps the journal page’s words as a draft until published', async () => {

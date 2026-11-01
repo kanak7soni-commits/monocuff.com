@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import type { JournalIndexDocument } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
@@ -16,7 +16,6 @@ import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { toast } from '@/ui/Toast'
 import styles from '../../pages/pages.module.css'
 
-const FORM = 'journal-index-form'
 const KEY = 'journal.index'
 const LABELS: Record<string, string> = { title: 'Title', intro: 'Introduction', description: 'Description for search engines' }
 
@@ -36,6 +35,9 @@ export interface JournalIndexEditorProps {
  * draft until published; Preview shows the journal with the draft.
  */
 export function JournalIndexEditor({ value: stored, version, state, hasDraft, facts, history, readOnly }: JournalIndexEditorProps) {
+  // Ids made for this editor, so a copy the office keeps hidden after leaving never shares them.
+  const uid = useId()
+  const FORM = `${uid}form`
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
   const [intent, setIntent] = useState<DraftIntent | null>(null)
@@ -57,7 +59,7 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, fa
     form.onSubmit(event)
   }
 
-  const tools = { idBase: 'journal-index', name: '', facts, values, paths: [], canUpload: false, readOnly: Boolean(readOnly), variant: 'story' as const, products: {}, rememberProduct: () => {} }
+  const tools = { idBase: uid, name: '', facts, values, paths: [], canUpload: false, readOnly: Boolean(readOnly), variant: 'story' as const, products: {}, rememberProduct: () => {} }
 
   return (
     <>
@@ -69,14 +71,14 @@ export function JournalIndexEditor({ value: stored, version, state, hasDraft, fa
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">The journal’s page</legend>
             <div className={styles.group}>
-              <WordsField id="journal-title" name="title" label="Title" hint="The heading at the top of the journal." value={value.title} onChange={(title) => set({ title })} error={form.errors.title} max={60} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the journal." value={value.title} onChange={(title) => set({ title })} error={form.errors.title} max={60} serif />
             </div>
             <div className={styles.group}>
-              <WordsField id="journal-intro" name="intro" label="Introduction" hint="One line under the title, in the house typeface." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} serif />
+              <WordsField id={`${uid}intro`} name="intro" label="Introduction" hint="One line under the title, in the house typeface." value={value.intro} onChange={(intro) => set({ intro })} error={form.errors.intro} multiline rows={2} max={200} serif />
             </div>
             <div className={styles.group}>
               <WordsField
-                id="journal-description"
+                id={`${uid}description`}
                 name="description"
                 label="Description for search engines"
                 hint="One or two plain sentences that search engines and link previews show."

@@ -104,6 +104,12 @@ function EmiMonths() {
   const noCost = (values.emiNoCostMonths ?? '').split(',').filter(Boolean).map(Number)
   const interest = (values.emiInterestMonths ?? '').split(',').filter(Boolean).map(Number)
   const min = paiseFrom(values.emiMinOrder ?? '')
+  const example =
+    typeof min === 'number' && Number.isFinite(min) && min > 0 && noCost.length ? (
+      <LiveNote>
+        An order of {formatINR(min)} can be paid in {Math.max(...noCost)} no-cost instalments of about {formatINR(Math.ceil(min / Math.max(...noCost) / 100) * 100)}.
+      </LiveNote>
+    ) : null
   return (
     <>
       <MonthsField
@@ -112,13 +118,9 @@ function EmiMonths() {
         choices={EMI_MONTH_CHOICES}
         unavailable={interest}
         hint="The longest is offered first: “No-cost EMI from … a month”."
+        after={example}
       />
       <MonthsField name="emiInterestMonths" legend="EMI with interest" choices={EMI_MONTH_CHOICES} unavailable={noCost} hint="A length cannot be both no-cost and with interest." />
-      {typeof min === 'number' && Number.isFinite(min) && noCost.length ? (
-        <LiveNote>
-          An order of {formatINR(min)} can be paid in {Math.max(...noCost)} no-cost instalments of about {formatINR(Math.ceil(min / Math.max(...noCost) / 100) * 100)}.
-        </LiveNote>
-      ) : null}
     </>
   )
 }

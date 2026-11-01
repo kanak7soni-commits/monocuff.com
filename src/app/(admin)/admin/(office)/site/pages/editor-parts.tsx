@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { errorsAfterReorder } from '@/lib/site/edit'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -53,15 +53,17 @@ export interface TakeOffProps {
 
 /**
  * Taking a page or story off the shop (its address answers Page not found at once; its words are
- * kept as a draft) or removing it (its versions stay in the history). Both ask first. While anything
- * links to it both are refused, so the places are listed instead, each a link to change it there.
+ * kept as a draft) or removing it (for good: its versions stay in the database, but no screen reaches
+ * them any more, so the dialog says they go). Both ask first. While anything links to it both are
+ * refused, so the places are listed instead, each a link to change it there.
  */
 export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, unpublish, remove, listHref }: TakeOffProps) {
   const router = useRouter()
+  const titleId = useId()
   const thing = what === 'page' ? 'page' : 'story'
   return (
-    <section className={styles.danger} aria-labelledby={`${what}-off-title`}>
-      <h2 id={`${what}-off-title`} className={styles.dangerTitle}>
+    <section className={styles.danger} aria-labelledby={titleId}>
+      <h2 id={titleId} className={styles.dangerTitle}>
         Take the {thing} off {where}
       </h2>
       {linkedFrom.length ? (
@@ -79,8 +81,8 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
         <>
           <p className={styles.note}>
             {isPublished
-              ? `Taking it off ${where} keeps its words as a draft, to publish again later; ${href} then shows Page not found. Removing it deletes it for good; its versions stay in the history.`
-              : `It is not on ${where}. Removing it deletes it for good; its versions stay in the history.`}
+              ? `Taking it off ${where} keeps its words as a draft, to publish again later; ${href} then shows Page not found. Removing it deletes it and its versions for good.`
+              : `It is not on ${where} now. Removing it deletes it and its versions for good.`}
           </p>
           <div className={styles.dangerActions}>
             {isPublished ? (
@@ -110,7 +112,9 @@ export function TakeOff({ what, href, where, isPublished, linkedFrom, hidden, un
               }}
             >
               <p>
-                {isPublished ? `It goes from ${where} at once, and ${href} shows Page not found.` : `It was never on ${where}.`} This cannot be undone, but its versions stay in the history.
+                {isPublished
+                  ? `It goes from ${where} at once, and ${href} shows Page not found. Its words and versions go too, and this cannot be undone. To keep them, take it off ${where} instead.`
+                  : `It is not on ${where} now. Its words and versions go too, and this cannot be undone.`}
               </p>
             </ConfirmDialog>
           </div>

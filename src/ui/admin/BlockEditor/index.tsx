@@ -53,6 +53,9 @@ export interface BlockEditorProps {
 /** A key no section has yet. */
 const freshKey = (keys: readonly number[]) => Math.max(-1, ...keys) + 1
 
+/** The rows' keys for these sections (placeholders while the keys catch up with a change from outside). */
+const rowKeysOf = (keys: readonly number[], blocks: readonly Block[]) => (keys.length === blocks.length ? [...keys] : blocks.map((_, i) => keys[i] ?? -1 - i))
+
 /** The problems and notes under one section, with its path taken off ("text", "items.2"). */
 function under(issues: readonly CopyIssue[], at: string): CopyIssue[] {
   return issues.flatMap((issue) => (issue.path === at ? [{ ...issue, path: '' }] : issue.path.startsWith(`${at}.`) ? [{ ...issue, path: issue.path.slice(at.length + 1) }] : []))
@@ -115,22 +118,25 @@ export function BlockEditor({
   const idBase = useId()
   const listRef = useRef<HTMLOListElement>(null)
   const [keys, setKeys] = useState<number[]>(() => blocks.map((_, i) => i))
-  // Sections opened and closed by hand; sections added in this visit (their heading's address follows its words).
-  const [opened, setOpened] = useState<Set<number>>(() => new Set())
+  // Sections opened and closed by hand (an empty one, as on a new page, starts open); sections added in this visit (their heading's address follows its words).
+  const [opened, setOpened] = useState<Set<number>>(() => new Set(blocks.flatMap((block, i) => (blockExcerpt(block) ? [] : [i]))))
   const [closed, setClosed] = useState<Set<number>>(() => new Set())
   const [fresh, setFresh] = useState<Set<number>>(() => new Set())
   const [products, setProducts] = useState<Record<string, PickedProduct>>({ ...initialProducts })
   const [said, setSaid] = useState('')
   const focusNext = useRef<{ key: number; act: string } | 'add' | null>(null)
   if (keys.length !== blocks.length) setKeys(blocks.map((_, i) => keys[i] ?? freshKey(keys) + i))
-  const rowKeys = keys.length === blocks.length ? keys : blocks.map((_, i) => keys[i] ?? -1 - i)
+  const rowKeys = rowKeysOf(keys, blocks)
 
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const report = useMemo(() => checkCopy(blockFields(blocks, name, variant === 'story' ? 'serif' : 'shop'), { facts: values, sitePaths: { paths } }), [blocks, name, variant, values, paths])
   const sides = useMemo(() => sideNotes(blocks, name), [blocks, name])
   const productName = (slug: string) => products[slug]?.name
-  // What staff read in the list and in buttons: the words with their facts filled in ("within 30 days").
-  const label = (block: Block, index: number) => withFacts(blockName(block, index, productName), values)
+  // What staff read in the list and in buttons: the words with their facts filled in ("within 30 days"), links as their words.
+  const fill = (text: string) => withFacts(text, values)
+  const label = (block: Block, index: number) => blockName(block, index, productName, fill)
+  // The sections as they are now, for an Undo pressed after later changes.
+  const latest = useRef({ blocks, keys: rowKeysOf(keys, blocks) })
 
   const tools: EditorTools = {
     idBase,
@@ -144,6 +150,10 @@ export function BlockEditor({
     products,
     rememberProduct: (product) => setProducts((current) => ({ ...current, [product.slug]: product })),
   }
+
+  useEffect(() => {
+    latest.current = { blocks, keys: rowKeys }
+  })
 
   useEffect(() => {
     const target = focusNext.current
@@ -204,8 +214,8 @@ export function BlockEditor({
   }
 
   function remove(index: number) {
-    const before = [...blocks]
-    const beforeKeys = [...rowKeys]
+    const removed = blocks[index]!
+    const removedKey = rowKeys[index]!
     const removedName = label(blocks[index]!, index)
     const order = removeItem(
       blocks.map((_, i) => i),
@@ -222,11 +232,19 @@ export function BlockEditor({
       action: {
         label: 'Undo',
         onClick: () => {
-          setKeys(beforeKeys)
+          // Put back where it was, into the sections as they are now (changes made since are kept).
+          const now = latest.current
+          if (now.keys.includes(removedKey)) return
+          const at = Math.min(index, now.blocks.length)
+          setKeys(insertItem(now.keys, removedKey, at))
           setSaid(`${removedName} put back.`)
           onChange(
-            before,
-            before.map((_, i) => i),
+            insertItem(now.blocks, removed, at),
+            insertItem(
+              now.blocks.map((_, i) => i),
+              -1,
+              at,
+            ),
           )
         },
       },
@@ -281,7 +299,7 @@ export function BlockEditor({
             const open = opened.has(key) || (Object.keys(own).length > 0 && !closed.has(key))
             const sectionName = label(block, index)
             const whenLine = blockWhenLine(block)
-            const excerpt = withFacts(blockExcerpt(block, productName), values)
+            const excerpt = blockExcerpt(block, productName, fill)
             const bodyId = `${idBase}-body-${key}`
             return (
               <li key={key} data-section={key} className={styles.section}>

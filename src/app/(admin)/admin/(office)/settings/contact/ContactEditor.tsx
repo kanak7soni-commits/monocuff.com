@@ -25,7 +25,7 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
   return (
     <SettingsForm group="contact" documentKey="settings.contact" toForm={contactToForm} {...props}>
       <Section id="contact-services" title="Client services" description="On every page’s footer, the help pages, checkout, product pages, messages and invoices.">
-        <SettingField name="clientServices.phone" label="Telephone" kind="tel" hint="With +91, as customers dial it, for example +91 22 6900 0418." maxLength={20} after={<PhoneLinks />} />
+        <SettingField name="clientServices.phone" label="Telephone" kind="tel" hint="With +91 and the area code, as customers dial it." maxLength={20} after={<PhoneLinks />} />
         <SettingField name="clientServices.email" label="Email address" kind="email" maxLength={120} />
         <SettingField name="clientServices.hours" label="Opening hours" hint="For example Monday to Saturday, 10 am to 7 pm IST. Up to 80 characters." maxLength={80} wide />
       </Section>
@@ -41,7 +41,7 @@ export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {
       <Section id="contact-legal" title="Company" description="On invoices, the terms of sale, product pages and the footer’s legal line.">
         <SettingField name="legalName" label="Legal name" maxLength={120} wide />
         <SettingField name="registeredOffice" label="Registered office" maxLength={200} wide />
-        <SettingField name="gstin" label="GSTIN" hint="15 characters, for example 27ABCDE1234F1Z5." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />
+        <SettingField name="gstin" label="GSTIN" hint="15 characters, as on the GST registration certificate. The first two digits are the state’s code." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />
         <SettingField name="upiPayee" label="UPI ID payments go to" hint="Shown in the UPI QR code at payment, for example yourstore@icici." maxLength={110} after={<UpiNote />} />
       </Section>
 

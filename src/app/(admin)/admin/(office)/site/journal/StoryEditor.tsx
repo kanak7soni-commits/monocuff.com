@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardStoryDraftAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction, type StoryActionResult } from '@/app/actions/admin/site/stories'
 import { blocksFor, readingMinutes, readTimeLabel } from '@/content/text'
 import type { Block, Figure } from '@/content/types'
@@ -28,8 +28,6 @@ import { toast } from '@/ui/Toast'
 import { TakeOff, useShiftingErrors } from '../pages/editor-parts'
 import styles from '../pages/pages.module.css'
 
-const FORM = 'story-form'
-
 const LABELS: Record<string, string> = {
   title: 'Title',
   description: 'Description for search engines',
@@ -43,6 +41,10 @@ const LABELS: Record<string, string> = {
   'hero.alt': 'Description of the photograph at the top',
   'hero.title': 'Title of the photograph at the top',
   'hero.caption': 'Caption of the photograph at the top',
+  'hero.titleOneSide.women': 'Title of the photograph at the top, women only',
+  'hero.titleOneSide.men': 'Title of the photograph at the top, men only',
+  'hero.captionOneSide.women': 'Caption of the photograph at the top, women only',
+  'hero.captionOneSide.men': 'Caption of the photograph at the top, men only',
   'teaser.src': 'Photograph on the journal’s cards',
   'teaser.alt': 'Description of the card’s photograph',
   readNext: 'Read next',
@@ -100,6 +102,9 @@ export interface StoryEditorProps {
  */
 export function StoryEditor(props: StoryEditorProps) {
   const { id, slug: storedSlug, facts, paths, stories, history, linkedFrom, readOnly, canUpload } = props
+  // Ids made for this editor: the office keeps a page it left mounted but hidden (Cache Components), so a fixed id would be on the page twice and the bar's buttons could send the hidden form.
+  const uid = useId()
+  const FORM = `${uid}form`
   const router = useRouter()
   const doc = useDocumentState(props.value, props.version)
   const { value, setValue } = doc
@@ -140,7 +145,7 @@ export function StoryEditor(props: StoryEditorProps) {
     form.onSubmit(event)
   }
 
-  const tools = { idBase: 'story', name: '', facts, values, paths, canUpload, readOnly: Boolean(readOnly), variant: 'story' as const, products: props.products, rememberProduct: () => {} }
+  const tools = { idBase: uid, name: '', facts, values, paths, canUpload, readOnly: Boolean(readOnly), variant: 'story' as const, products: props.products, rememberProduct: () => {} }
   const figure = (part: 'hero' | 'teaser') => (value[part] as Figure | undefined) ?? { src: '', alt: '' }
   const setFigure = (part: 'hero' | 'teaser', next: Partial<Figure>) => set({ [part]: { ...figure(part), ...next } } as Partial<StoryDocument>)
 
@@ -158,7 +163,7 @@ export function StoryEditor(props: StoryEditorProps) {
 
             <div className={styles.group}>
               {adding ? (
-                <Field id="story-slug" label="Address" hint="Worked out from the title. It cannot change once the story is added, so links to it keep working." error={errors.slug}>
+                <Field id={`${uid}slug`} label="Address" hint="Worked out from the title. It cannot change once the story is added, so links to it keep working." error={errors.slug}>
                   {(p) => (
                     <span className={styles.slugRow}>
                       <span className={styles.prefix} aria-hidden="true">
@@ -189,13 +194,13 @@ export function StoryEditor(props: StoryEditorProps) {
             </div>
 
             <div className={styles.group}>
-              <WordsField id="story-title" name="title" label="Title" hint="Set large in the house typeface, which has no rupee sign: no amounts." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} serif />
-              <WordsField id="story-standfirst" name="standfirst" label="Standfirst" hint="The line in italic under the title, and on the journal’s cards." value={value.standfirst} onChange={(standfirst) => set({ standfirst })} error={errors.standfirst} multiline rows={2} max={300} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="Set large in the house typeface, which has no rupee sign: no amounts." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} serif />
+              <WordsField id={`${uid}standfirst`} name="standfirst" label="Standfirst" hint="The line in italic under the title, and on the journal’s cards." value={value.standfirst} onChange={(standfirst) => set({ standfirst })} error={errors.standfirst} multiline rows={2} max={300} serif />
             </div>
 
             <div className={styles.group}>
               <WordsField
-                id="story-description"
+                id={`${uid}description`}
                 name="description"
                 label="Description for search engines"
                 hint="One or two plain sentences that search engines and link previews show."
@@ -213,7 +218,7 @@ export function StoryEditor(props: StoryEditorProps) {
 
             <div className={styles.group}>
               <div className={styles.pair}>
-                <Field id="story-category" label="Kind of story" hint="Shown above the title." error={errors.category}>
+                <Field id={`${uid}category`} label="Kind of story" hint="Shown above the title." error={errors.category}>
                   {(p) => (
                     <Select {...p} name="category" value={value.category} onChange={(e) => set({ category: e.target.value as StoryDocument['category'] })}>
                       {JOURNAL_CATEGORIES.map((c) => (
@@ -224,7 +229,7 @@ export function StoryEditor(props: StoryEditorProps) {
                     </Select>
                   )}
                 </Field>
-                <Field id="story-side" label="Journal" hint="Women’s or Men’s journal, or both. While the shop sells one side, a story for the other is hidden." error={errors.side}>
+                <Field id={`${uid}side`} label="Journal" hint="Women’s or Men’s journal, or both. While the shop sells one side, a story for the other is hidden." error={errors.side}>
                   {(p) => (
                     <Select {...p} name="side" value={value.side} onChange={(e) => set({ side: e.target.value as StoryDocument['side'] })}>
                       {(['both', 'women', 'men'] as const).map((s) => (
@@ -235,16 +240,16 @@ export function StoryEditor(props: StoryEditorProps) {
                     </Select>
                   )}
                 </Field>
-                <Field id="story-author" label="Written by" error={errors.author}>
+                <Field id={`${uid}author`} label="Written by" error={errors.author}>
                   {(p) => <TextInput {...p} name="author" value={value.author} maxLength={60} autoComplete="off" onChange={(e) => set({ author: e.target.value })} />}
                 </Field>
-                <Field id="story-photographer" label="Photographs by" optional error={errors.photographer}>
+                <Field id={`${uid}photographer`} label="Photographs by" optional error={errors.photographer}>
                   {(p) => <TextInput {...p} name="photographer" value={value.photographer ?? ''} maxLength={60} autoComplete="off" onChange={(e) => set({ photographer: e.target.value })} />}
                 </Field>
-                <Field id="story-date" label="Date" hint="The journal lists stories newest first by this date." error={errors.date}>
+                <Field id={`${uid}date`} label="Date" hint="The journal lists stories newest first by this date." error={errors.date}>
                   {(p) => <TextInput {...p} name="date" type="date" value={value.date} onChange={(e) => set({ date: e.target.value as StoryDocument['date'] })} />}
                 </Field>
-                <Field id="story-theme" label="Seasonal ground" optional hint="The page’s background colour, taken from the photographs." error={errors.theme}>
+                <Field id={`${uid}theme`} label="Seasonal ground" optional hint="The page’s background colour, taken from the photographs." error={errors.theme}>
                   {(p) => (
                     <Select {...p} name="theme" value={value.theme ?? ''} onChange={(e) => set({ theme: (e.target.value || undefined) as StoryDocument['theme'] })}>
                       <option value="">None: the shop’s own ground</option>
@@ -268,10 +273,10 @@ export function StoryEditor(props: StoryEditorProps) {
                 canUpload={canUpload && !readOnly}
                 name="hero"
               />
-              <WordsField id="story-hero-title" name="hero.title" label="Its title" hint="In italic before the caption." value={value.hero.title ?? ''} onChange={(title) => setFigure('hero', { title: title || undefined })} error={errors['hero.title']} max={80} serif optional />
-              <WordsField id="story-hero-caption" name="hero.caption" label="Its caption" value={value.hero.caption ?? ''} onChange={(caption) => setFigure('hero', { caption: caption || undefined })} error={errors['hero.caption']} multiline rows={2} max={300} serif optional />
+              <WordsField id={`${uid}hero-title`} name="hero.title" label="Its title" hint="In italic before the caption." value={value.hero.title ?? ''} onChange={(title) => setFigure('hero', { title: title || undefined })} error={errors['hero.title']} max={80} serif optional />
+              <WordsField id={`${uid}hero-caption`} name="hero.caption" label="Its caption" value={value.hero.caption ?? ''} onChange={(caption) => setFigure('hero', { caption: caption || undefined })} error={errors['hero.caption']} multiline rows={2} max={300} serif optional />
               <SideOptions
-                id="story-hero-side"
+                id={`${uid}hero-side`}
                 what="the photograph’s words"
                 wordings={[
                   { label: 'its title', value: value.hero.titleOneSide, onChange: (titleOneSide) => setFigure('hero', { titleOneSide }), path: 'hero.titleOneSide', errors: { women: errors['hero.titleOneSide.women'], men: errors['hero.titleOneSide.men'] }, max: 80, serif: true },
@@ -336,7 +341,7 @@ export function StoryEditor(props: StoryEditorProps) {
             />
           </div>
           <div className={styles.group}>
-            <Field id="story-read-next" label="Read next" hint="The story offered at the end. Should it leave the journal, the newest other story takes its place." error={errors.readNext}>
+            <Field id={`${uid}read-next`} label="Read next" hint="The story offered at the end. Should it leave the journal, the newest other story takes its place." error={errors.readNext}>
               {(p) => (
                 <Select {...p} name="readNext" value={value.readNext} onChange={(e) => set({ readNext: e.target.value })}>
                   {stories.some((s) => s.slug === value.readNext) ? null : <option value={value.readNext}>{value.readNext ? `${value.readNext} (not on the journal)` : 'Choose a story'}</option>}

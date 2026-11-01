@@ -89,13 +89,18 @@ export function newBlock(type: BlockType): Block {
   }
 }
 
-const clip = (text: string, max = 70) => {
+const clipped = (text: string, max = 70) => {
   const plain = plainText(text).replace(/\s+/g, ' ').trim()
   return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain
 }
 
-/** The words that sum a section up in the list: its heading, its first words, its photograph's description. */
-export function blockExcerpt(block: Block, productName?: (slug: string) => string | undefined): string {
+/**
+ * The words that sum a section up in the list: its heading, its first words, its photograph's
+ * description. `fill` fills in facts before the words are cut short and their links taken out, so
+ * a fact that is a link ({{phoneLink}}) reads as its words.
+ */
+export function blockExcerpt(block: Block, productName?: (slug: string) => string | undefined, fill: (text: string) => string = (text) => text): string {
+  const clip = (text: string, max = 70) => clipped(fill(text), max)
   switch (block.type) {
     case 'p':
     case 'h2':
@@ -126,13 +131,14 @@ export function blockExcerpt(block: Block, productName?: (slug: string) => strin
     case 'product':
       return block.slug ? (productName?.(block.slug) ?? block.slug) : ''
     case 'sizeChart':
-      return SIZE_CHART_LABELS[block.chart]
+      // The women's chart is shown in one unit at a time, so two of them are told apart by it.
+      return block.chart === 'women' ? `${SIZE_CHART_LABELS.women}, ${block.unit === 'in' ? 'inches' : 'centimetres'}` : SIZE_CHART_LABELS[block.chart]
   }
 }
 
 /** "Heading: Refunds" for buttons and announcements ("Move Heading: Refunds up"). */
-export function blockName(block: Block, index: number, productName?: (slug: string) => string | undefined): string {
-  const excerpt = blockExcerpt(block, productName)
+export function blockName(block: Block, index: number, productName?: (slug: string) => string | undefined, fill?: (text: string) => string): string {
+  const excerpt = blockExcerpt(block, productName, fill)
   return excerpt ? `${BLOCK_LABELS[block.type]}: ${excerpt}` : `${BLOCK_LABELS[block.type]} ${index + 1}`
 }
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardPageDraftAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction, type PageActionResult } from '@/app/actions/admin/site/pages'
 import type { Block, ContentSection } from '@/content/types'
 import { anchorFor } from '@/lib/site/block-editing'
@@ -26,8 +26,6 @@ import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { TakeOff, todayInIndia, useShiftingErrors } from './editor-parts'
 import styles from './pages.module.css'
-
-const FORM = 'page-form'
 
 /** What each part of the page is called in notes and problems. */
 const LABELS: Record<string, string> = {
@@ -95,6 +93,9 @@ export interface PageEditorProps {
  */
 export function PageEditor(props: PageEditorProps) {
   const { id, href, fixed, facts, paths, history, linkedFrom, readOnly, canUpload } = props
+  // Ids made for this editor: the office keeps a page it left mounted but hidden (Cache Components), so a fixed id would be on the page twice and the bar's buttons could send the hidden form.
+  const uid = useId()
+  const FORM = `${uid}form`
   const router = useRouter()
   const doc = useDocumentState(props.value, props.version)
   const { value, setValue } = doc
@@ -132,7 +133,7 @@ export function PageEditor(props: PageEditorProps) {
   }
 
   const tools = {
-    idBase: 'page',
+    idBase: uid,
     name: '',
     facts,
     values,
@@ -159,7 +160,7 @@ export function PageEditor(props: PageEditorProps) {
             <div className={styles.group}>
               {adding ? (
                 <>
-                  <Field id="page-section" label="Part of the site" hint="Where the page belongs: its address starts with the part’s." error={errors.section}>
+                  <Field id={`${uid}section`} label="Part of the site" hint="Where the page belongs: its address starts with the part’s." error={errors.section}>
                     {(p) => (
                       <Select {...p} name="section" value={section} onChange={(e) => setSection(e.target.value as ContentSection)}>
                         {CONTENT_SECTIONS.map((s) => (
@@ -170,7 +171,7 @@ export function PageEditor(props: PageEditorProps) {
                       </Select>
                     )}
                   </Field>
-                  <Field id="page-slug" label="Address" hint="Worked out from the title. It cannot change once the page is added, so links to it keep working." error={errors.slug}>
+                  <Field id={`${uid}slug`} label="Address" hint="Worked out from the title. It cannot change once the page is added, so links to it keep working." error={errors.slug}>
                     {(p) => (
                       <span className={styles.slugRow}>
                         <span className={styles.prefix} aria-hidden="true">
@@ -202,12 +203,12 @@ export function PageEditor(props: PageEditorProps) {
             </div>
 
             <div className={styles.group}>
-              <WordsField id="page-title" name="title" label="Title" hint="The heading at the top of the page and the browser tab’s title." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={80} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="The heading at the top of the page and the browser tab’s title." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={80} serif />
             </div>
 
             <div className={styles.group}>
               <WordsField
-                id="page-description"
+                id={`${uid}description`}
                 name="description"
                 label="Description for search engines"
                 hint="One or two plain sentences that search engines and link previews show under the title."
@@ -222,7 +223,7 @@ export function PageEditor(props: PageEditorProps) {
                 {descriptionLength > META_MAX ? `: ${descriptionLength - META_MAX} too many.` : '.'}
               </p>
               <SideOptions
-                id="page-description-side"
+                id={`${uid}description-side`}
                 what="the description"
                 wordings={[
                   {
@@ -240,7 +241,7 @@ export function PageEditor(props: PageEditorProps) {
 
             <div className={styles.group}>
               <WordsField
-                id="page-intro"
+                id={`${uid}intro`}
                 name="intro"
                 label="Introduction"
                 hint="The larger words under the title."
@@ -254,7 +255,7 @@ export function PageEditor(props: PageEditorProps) {
                 optional
               />
               <SideOptions
-                id="page-intro-side"
+                id={`${uid}intro-side`}
                 what="the introduction"
                 wordings={[
                   {
@@ -274,7 +275,7 @@ export function PageEditor(props: PageEditorProps) {
             <div className={styles.group}>
               <div className={styles.dateRow}>
                 <Field
-                  id="page-updated"
+                  id={`${uid}updated`}
                   label="Last updated"
                   optional
                   hint="Shown under the introduction, as on the legal pages: Last updated 26 October 2026. Leave empty to leave it out."

@@ -30,16 +30,29 @@ Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks t
 | `facts.ts` | Facts derived from `src/theme/store.ts` (`facts`) and stand-in policies not yet in the store config (`standIn`) |
 | `campaign.ts` | The Women and Men home pages (`@/content/campaign`): each side's photograph, headline, paragraph, look, description for search engines and gifts (`campaigns`), the gifting band's words (`gifting`), the atelier band (`atelier`) and `photoCredit(src)` |
 | `collections.ts` | The collection pages (`@/content/collections`): the introduction beside each heading, the description for search engines, the "shop the look" rows and the fittings tile |
-| `text.ts` | `parseInline`, `plainText`, `linksIn`, `blockStrings`, `wordCount`, `readingMinutes`, `readTimeLabel` |
+| `text.ts` | `parseInline`, `plainText`, `linksIn`, `itemText`, `rowCells`, `blockStrings`, `wordCount`, `readingMinutes`, `readTimeLabel`, and the shop's state applied: `blocksFor(blocks, state)`, `pageFor(page, state)`, `storyFor(story, state)` |
 
 ## Routes
 
-| Route | Source |
+The routes no longer read these files: they read the pages and stories as published in the office
+(`getPage`, `listPages`, `getStory`, `listStories`, `getDocument('journal.index')` from
+`@/server/site`; the routes and the editors are listed in src/server/site/README.md, "Written pages
+and the journal"). These are the pages loaded into a fresh database:
+
+| Route | Starting content |
 |---|---|
-| `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/accessibility`, `/legal/grievance` | `getLegalPage(slug)`, `generateStaticParams` from `legalPages` |
-| `/help/delivery`, `/help/returns`, `/help/size-guide`, `/help/contact`, `/help/faqs` | `getHelpPage(slug)` |
-| `/about`, `/about/atelier`, `/about/careers`, `/services/fittings`, `/gift-cards`, `/credits` | `getContentPage(href)` |
-| `/journal`, `/journal/[slug]` | `journalIndex`, `journalStories`, `getStory(slug)`, `storiesForSide(side)` for the Women and Men journals |
+| `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/accessibility`, `/legal/grievance` | `legalPagesWith(f)` |
+| `/help/delivery`, `/help/returns`, `/help/size-guide`, `/help/contact`, `/help/faqs` | `helpPagesWith(f)` |
+| `/about`, `/about/atelier`, `/about/careers`, `/services/fittings`, `/gift-cards`, `/credits` | `housePagesWith(f)` |
+| `/journal`, `/journal/[slug]` | `journalIndexWith(f)`, `journalStoriesWith(f)` |
+
+**When the shop sells one side** (spec/SIDES.md §12). A section, a list point (`ListItem`), a table
+row (`TableRow`) or a gallery's photograph may say when it shows (`shownWhen: ['both', 'women']`;
+absent means always), and words may carry `oneSide` (`{ women?, men? }`) used instead while the shop
+sells one side: a block's `text`, a page's `descriptionOneSide` and `introOneSide`, a figure's
+`titleOneSide` and `captionOneSide`. `pageFor`, `storyFor` and `blocksFor` in `text.ts` give a page
+or story as it reads in a state; with both sides open it reads exactly as written. The size guide,
+privacy and cookie policies, About, Fittings and the journal carry the settings SIDES.md §12.4 lists.
 
 Every page has `title` (the H1, and the document title before " | Tenter"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 26 October 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 

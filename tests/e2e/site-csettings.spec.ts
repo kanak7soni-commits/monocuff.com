@@ -200,16 +200,10 @@ test('the express fee: changed in Policies, followed by the product page’s del
   await shopper.goto('/products/the-moss-crew')
   // The delivery check, with a Mumbai PIN code.
   const check = shopper.getByRole('region', { name: 'Delivery and returns' })
-  await expect(async () => {
-    const pin = check.getByLabel(/PIN code/)
-    if (await pin.isVisible()) {
-      await pin.fill('400050')
-      await check.getByRole('button', { name: 'Check' }).click()
-    } else {
-      await check.getByRole('button', { name: /Change/ }).click()
-    }
-    await expect(check.getByText(/Express .*₹900/)).toBeVisible({ timeout: 2000 })
-  }).toPass({ timeout: 30_000 })
+  await check.getByLabel('PIN code').fill('400050')
+  await check.getByRole('button', { name: 'Check' }).click()
+  await expect(check.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
+  await expect(check.getByText(/^Express for ₹900 arrives [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+\.$/)).toBeVisible()
   await expect(shopper.getByText(/for ₹900 when you order by 1 pm\./)).toBeAttached()
 
   await addToBag(shopper, 'the-moss-crew', 'M')

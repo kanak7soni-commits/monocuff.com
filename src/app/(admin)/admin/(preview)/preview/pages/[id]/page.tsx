@@ -47,7 +47,7 @@ async function Preview({ params }: { params: Promise<{ id: string }> }) {
       what={current ? draft.title : `the draft of ${draft.title}`}
       current={current}
       backHref={`/admin/site/pages/${page.id}`}
-      shopHref={page.published ? page.href : null}
+      shopHref={page.info.isPublished ? page.href : null}
     >
       <ContentPage page={draft} section={sectionFor(page.href, settingsWithFacts(settings).menus.footer.columns)} products={Object.fromEntries(cards.map((card) => [card.slug, card]))} />
     </PreviewFrame>

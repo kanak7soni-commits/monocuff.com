@@ -40,7 +40,7 @@ async function Preview({ params }: { params: Promise<{ id: string }> }) {
   const draft = storyFor(toJournalStory(row.slug, resolved, readingMinutes(resolved.blocks)), scopeOf(settings.sides).state)
   const current = !row.info.hasDraft && row.info.isPublished
   return (
-    <PreviewFrame what={current ? draft.title : `the draft of ${draft.title}`} current={current} backHref={`/admin/site/journal/${row.id}`} shopHref={row.published ? draft.href : null}>
+    <PreviewFrame what={current ? draft.title : `the draft of ${draft.title}`} current={current} backHref={`/admin/site/journal/${row.id}`} shopHref={row.info.isPublished ? draft.href : null}>
       <StoryArticle story={draft} next={readNextFor(draft, stories)} />
     </PreviewFrame>
   )
