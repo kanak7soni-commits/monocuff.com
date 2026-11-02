@@ -1,11 +1,25 @@
 import 'server-only'
 
 import type { JournalStory } from '@/content/types'
-import type { HomeDocument } from '@/lib/site/content'
+import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { GIFTS_SHOWN, introFor, journalBand, primaryLink, secondaryLink, shownPicks, type HomeLink } from '@/lib/site/home'
 import type { ShopScope, Side } from '@/lib/sides'
 import { getCategories, listProducts } from '../catalog'
+import { getDocument } from './index'
 import { shownAddresses, shownProductSlugs, shownStories } from './shown'
+
+/**
+ * The site's content the home pages read, whatever the side: both sides' documents, the bands they
+ * share and the stories shown (the journal band), facts filled in. The shop's page reads it together
+ * with the address, never after it: Next.js keeps one shell for /[side], and that shell's saved reads
+ * hold what both pages read, so it must carry the tags of all of it. Then publishing either page, the
+ * bands or a story expires that shell as well as /women and /men, and the first visit after a change
+ * already shows it (src/server/site/README.md, "Publishing shows at once").
+ */
+export async function homeContent(): Promise<{ women: HomeDocument; men: HomeDocument; bands: HomeBandsDocument }> {
+  const [women, men, bands] = await Promise.all([getDocument('home.women'), getDocument('home.men'), getDocument('home.bands'), shownStories()])
+  return { women, men, bands }
+}
 
 /*
  * A home page's picks as the shop shows them now (spec/SIDES.md §5, §5.1, §5.4): the editor's

@@ -126,12 +126,13 @@ export function CollectionEditor(props: CollectionEditorProps) {
 
   const empty = emptyCollection(collection, resolveFacts(value, values), scopeOf({ women: true, men: true }))
   const piecesShown = row ? shownPicks(row.productSlugs, shown).map((slug) => productFor(known, slug).name) : []
+  // The introduction is left out on phones (the heading and its count stand alone there), so say so
+  // before someone checks the shop on a phone and looks for it.
+  const where = 'Beside the heading on tablets and computers; phones show the heading alone.'
   const introHint =
-    collection.kind === 'category'
-      ? collection.description
-        ? `Beside the heading. Leave it empty to show the category’s own description from Catalogue, Categories: “${collection.description}”`
-        : 'Beside the heading. Leave it empty for none.'
-      : 'Beside the heading. Leave it empty for none.'
+    collection.kind === 'category' && collection.description
+      ? `${where} Leave it empty to show the category’s own description from Catalogue, Categories: “${collection.description}”`
+      : `${where} Leave it empty for none.`
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null

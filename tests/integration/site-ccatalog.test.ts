@@ -13,6 +13,7 @@ import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/s
 import { addFabricAction, moveFabricAction, removeFabricAction, updateFabricAction } from '@/app/actions/admin/site/fabrics'
 import { removePhotographAction } from '@/app/actions/admin/site/photographs'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
+import { productCrumbs } from '@/lib/product-page'
 import { dyeBookFrom } from '@/lib/site/appearance'
 import { appearanceSettingsSchema, type AppearanceSettings } from '@/lib/site/settings'
 import type { SizeCharts } from '@/lib/site/size-charts'
@@ -26,7 +27,7 @@ import { documentHistory, readDocument } from '@/server/admin/site/documents'
 import { listOfficeFabrics } from '@/server/admin/site/fabrics'
 import { listLibrary, uploadPhotograph } from '@/server/admin/site/media'
 import { productFormOptions } from '@/server/admin/products'
-import { getCategories, getCategory, getFabrics } from '@/server/catalog'
+import { getCategories, getCategory, getFabrics, getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, contentRevisions, fabrics, newsletterSubscribers, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
@@ -243,9 +244,14 @@ describe('categories', () => {
     expect((await getSettings()).menus.nav.women.map((item) => item.href)).not.toContain('/women/knitwear')
     // The stored menus keep the link for when it is shown again.
     expect((await readDocument('settings.menus')).value.nav.women.map((item) => item.href)).toContain('/women/knitwear')
-    // Its products stay on sale: their own pages and New in.
+    // Its products stay on sale: their own pages and New in. A product page's breadcrumb leaves the
+    // hidden collection out rather than leading to "not found"; a men's knitwear page keeps its own.
     expect((await getCollection('women', 'new-in'))?.kind).toBe('new-in')
     expect((await db.select({ status: products.status }).from(products).where(eq(products.slug, 'the-roll-neck')))[0]?.status).toBe('active')
+    const rollNeckPage = (await getProduct('the-roll-neck'))!
+    expect(rollNeckPage.category).toMatchObject({ slug: 'knitwear', shown: false })
+    expect(productCrumbs(rollNeckPage).map((crumb) => crumb.label)).toEqual(['Women', rollNeckPage.name])
+    expect((await getProduct('the-moss-crew'))!.category).toMatchObject({ slug: 'knitwear', shown: true })
     // The office still reads it, marked.
     expect((await listOfficeCategories()).find((c) => c.id === knitwear.id)).toMatchObject({ hidden: true, path: '/women/knitwear' })
 
@@ -255,6 +261,7 @@ describe('categories', () => {
     expect(shown.message).toBe('Knitwear is on the shop again at /women/knitwear, with its menu links.')
     expect((await getSettings()).menus.nav.women.map((item) => item.href)).toContain('/women/knitwear')
     expect((await readCollectionSlugs()).women).toContain('knitwear')
+    expect((await getProduct('the-roll-neck'))!.category.shown).toBe(true)
     expect(await audit('category', knitwear.id)).toEqual(['category.hidden', 'category.shown'])
   })
 

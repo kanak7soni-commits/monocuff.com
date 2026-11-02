@@ -50,6 +50,7 @@ import { appearanceSettingsSchema, NAMED_COLOURS, type AppearanceSettings } from
 import { addMeasurement, blankRow, CHART_DEFINITIONS, cellsToCharts, chartsToCells, editorColumns, numberOrText, removeMeasurement, restoreMeasurement } from '@/lib/site/size-chart-editing'
 import { sizeChartsSchema, sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import { startingSettings } from '@/lib/site/starting-settings'
+import { productCrumbs } from '@/lib/product-page'
 import { conversionLine, sizeGuideTable, sizeRangeLine, STARTING_BODY_CHARTS, usualSizeOptions } from '@/lib/size-chart'
 import { appearanceFromTokens } from '@/server/site/starting-content'
 import { HOUSE_FACES, STARTING_HOUSE_FACE } from '@/theme/faces'
@@ -258,6 +259,16 @@ describe('the menus and a category', () => {
     expect(JSON.stringify(menus)).toContain('/women/knitwear')
     expect(menusWithout(menus, new Set())).toBe(menus)
   })
+
+  it('leaves a hidden category out of a product page’s breadcrumb, which would otherwise lead to “not found”', () => {
+    const piece = { name: 'The Bias Slip', side: 'women' as const, category: { slug: 'dresses', name: 'Dresses' } }
+    expect(productCrumbs({ ...piece, category: { ...piece.category, shown: true } })).toEqual(productCrumbs(piece))
+    expect(productCrumbs(piece).map((crumb) => crumb.label)).toEqual(['Women', 'Dresses', 'The Bias Slip'])
+    expect(productCrumbs({ ...piece, category: { ...piece.category, shown: false } })).toEqual([
+      { label: 'Women', href: '/women' },
+      { label: 'The Bias Slip', href: undefined },
+    ])
+  })
 })
 
 /* ───────────────────────── Fabrics ───────────────────────── */
@@ -409,11 +420,22 @@ describe('the house typeface', () => {
   it('is one of the four faces of the Reskin board, each loaded by next/font, only the face in use preloaded', () => {
     expect(HOUSE_FACES.map((face) => face.label)).toEqual(['Baskervville', 'Brygada 1918', 'Bona Nova', 'Castoro'])
     expect(appearanceSettingsSchema.safeParse(appearance({}, { houseFace: 'garamond' as never })).error?.issues[0]?.message).toBe('Choose one of the house typefaces.')
-    const fonts = readFileSync(join(root, 'src', 'theme', 'fonts.ts'), 'utf8')
-    for (const name of ['Baskervville(', 'Brygada_1918(', 'Bona_Nova(', 'Castoro(']) expect(fonts).toContain(name)
-    // The three faces not in use when the shop starts are never preloaded.
-    expect(fonts.match(/preload: false/g)).toHaveLength(3)
-    for (const face of HOUSE_FACES) expect(fonts).toContain(`variable: '${houseFaceVariable(face.key)}'`)
+    const starting = readFileSync(join(root, 'src', 'theme', 'fonts.ts'), 'utf8')
+    const others = readFileSync(join(root, 'src', 'theme', 'house-faces.ts'), 'utf8')
+    expect(starting).toContain('Baskervville(')
+    for (const name of ['Brygada_1918(', 'Bona_Nova(', 'Castoro(']) expect(others).toContain(name)
+    // The starting face is preloaded as before; the three others never are.
+    expect(starting).not.toContain('preload: false')
+    expect(others.match(/preload: false/g)).toHaveLength(3)
+    for (const face of HOUSE_FACES) expect(`${starting}${others}`).toContain(`variable: '${houseFaceVariable(face.key)}'`)
+  })
+
+  it('loads the other faces after the shop’s own stylesheets, so none of those changes its place in the order', () => {
+    const layout = readFileSync(join(root, 'src', 'app', 'layout.tsx'), 'utf8')
+    const at = (text: string) => layout.indexOf(text)
+    expect(at("import { houseFont, shopFont } from '@/theme/fonts'")).toBeGreaterThan(-1)
+    expect(at("import './globals.css'")).toBeGreaterThan(at("import { houseFont, shopFont } from '@/theme/fonts'"))
+    expect(at("from '@/theme/house-faces'")).toBeGreaterThan(at("import './globals.css'"))
   })
 
   it('keeps tokens.css drawing every house heading through one variable the root layout can point elsewhere', () => {

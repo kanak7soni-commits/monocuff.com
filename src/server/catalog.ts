@@ -176,7 +176,8 @@ export interface ProductData {
   label: string | null
   rating: number | null
   reviewCount: number
-  category: { side: 'women' | 'men' | 'unisex'; slug: string; name: string }
+  /** `shown`: whether the collection the breadcrumb links to is on the shop (a category hidden in Catalogue, Categories is not). */
+  category: { side: 'women' | 'men' | 'unisex'; slug: string; name: string; shown: boolean }
   fabric: { slug: string; name: string; origin: string; weight: string | null; description: string; swatchImage: string } | null
   colours: { id: number; name: string; hex: string }[]
   /** Sizes in display order (from the first colour). */
@@ -199,10 +200,18 @@ export async function getProduct(slug: string): Promise<ProductData | null> {
     .limit(1)
   if (!row) return null
   const p = row.product
-  const [colourRows, variantRows, imageRows] = await Promise.all([
+  // The breadcrumb links to the collection at its side's address (a unisex piece's, the women's);
+  // a category hidden in Catalogue, Categories has none on the shop, so the link is left out.
+  const crumbSide = p.side === 'men' ? 'men' : 'women'
+  const [colourRows, variantRows, imageRows, shownRows] = await Promise.all([
     db.select().from(productColours).where(eq(productColours.productId, p.id)).orderBy(asc(productColours.sort)),
     db.select().from(variants).where(eq(variants.productId, p.id)).orderBy(asc(variants.colourId), asc(variants.sort)),
     db.select().from(productImages).where(eq(productImages.productId, p.id)).orderBy(asc(productImages.sort)),
+    db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.side, crumbSide), eq(categories.slug, row.category.slug), eq(categories.hidden, false)))
+      .limit(1),
   ])
   const firstColour = colourRows[0]?.id
   return {
@@ -221,7 +230,7 @@ export async function getProduct(slug: string): Promise<ProductData | null> {
     label: p.label,
     rating: p.rating,
     reviewCount: p.reviewCount,
-    category: { side: row.category.side, slug: row.category.slug, name: row.category.name },
+    category: { side: row.category.side, slug: row.category.slug, name: row.category.name, shown: shownRows.length > 0 },
     fabric: row.fabric
       ? {
           slug: row.fabric.slug,

@@ -162,6 +162,10 @@ test('a category: added with its menu link, given a product, open on the shop, h
   await shop.goto('/women/coats-jackets')
   await expect((await womenNav(shop, isPhone)).getByRole('link', { name: menuLink })).toHaveCount(0)
   expect((await shop.goto('/products/the-bias-slip'))?.status()).toBe(200)
+  // Its breadcrumb leaves the hidden collection out instead of leading to "not found".
+  const crumbs = shop.getByRole('navigation', { name: 'Breadcrumb' })
+  await expect(crumbs.getByRole('link', { name: 'Women', exact: true }).first()).toBeAttached()
+  await expect(crumbs.getByRole('link', { name })).toHaveCount(0)
 
   // Put back: the piece returns to Dresses, and the category is removed with its menu link.
   await moveProduct(page, 'the-bias-slip', 'Dresses')

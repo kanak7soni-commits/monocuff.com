@@ -48,17 +48,19 @@ export interface Crumb {
 
 /**
  * "Women / Coats & jackets / The Ink Coat". Unisex pieces sit under Women, where they are
- * listed first. The collection paths are /women/coats-jackets and so on.
+ * listed first. The collection paths are /women/coats-jackets and so on. A category hidden in
+ * Catalogue, Categories (`shown: false`) has no collection on the shop, so its crumb is left out
+ * ("Women / The Bias Slip") rather than leading to "not found"; the piece stays on sale.
  */
 export function productCrumbs(product: {
   name: string
   side: 'women' | 'men' | 'unisex'
-  category: { slug: string; name: string }
+  category: { slug: string; name: string; shown?: boolean }
 }): Crumb[] {
   const side = product.side === 'men' ? 'men' : 'women'
   return [
     { label: side === 'men' ? 'Men' : 'Women', href: `/${side}` },
-    { label: product.category.name, href: `/${side}/${product.category.slug}` },
+    ...(product.category.shown === false ? [] : [{ label: product.category.name, href: `/${side}/${product.category.slug}` }]),
     { label: product.name, href: undefined },
   ]
 }

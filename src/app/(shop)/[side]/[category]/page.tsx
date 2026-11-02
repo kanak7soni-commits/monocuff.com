@@ -14,8 +14,9 @@ import { CollectionView } from './CollectionView'
  * row; the view the address asks for (filters, sort, "Load more") reads searchParams and streams
  * in behind a placeholder of the same shape. The words (introduction, look row, fittings tile,
  * empty collection) are the published collection words (Site, Collections), read cached with
- * their facts filled in. An unknown side or category is answered with a 404 before anything
- * streams (see src/proxy.ts for the first request to an address that was not prerendered).
+ * their facts filled in, together with the address (see below). An unknown side or category is
+ * answered with a 404 before anything streams (see src/proxy.ts for the first request to an address
+ * that was not prerendered).
  */
 
 /**
@@ -50,10 +51,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function CollectionPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  // The words are read with the address, not after it: Next.js keeps one shell for every collection
+  // of a side (/women/[category]) and serves it to the first visit after a change, so that shell must
+  // carry the words' tag too, or it would answer with the words of before (src/server/site/README.md,
+  // "Publishing shows at once").
+  const [{ side, category }, words, settings] = await Promise.all([params, getDocument('collections'), getSettings()])
   // Checked before anything streams, so an unknown category (/women/kids) answers with a 404 status.
-  const { side, category } = await params
   const collection = await getCollection(side, category)
   if (!collection) notFound()
-  const [words, settings] = await Promise.all([getDocument('collections'), getSettings()])
   return <CollectionView collection={collection} words={words} settings={settings} searchParams={searchParams} />
 }

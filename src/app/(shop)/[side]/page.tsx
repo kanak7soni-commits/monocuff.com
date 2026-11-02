@@ -4,6 +4,7 @@ import { editorialImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { defaultHomeTitle, homeKey } from '@/lib/site/home'
 import { getDocument, getSettings } from '@/server/site'
+import { homeContent } from '@/server/site/home'
 import type { Side } from '@/theme/store'
 import { HomeView } from './HomeView'
 
@@ -12,7 +13,8 @@ import { HomeView } from './HomeView'
  * pages: home.women or home.men, and home.bands), facts filled in from the live settings, drawn by
  * HomeView with the catalogue. Every read is cached ('use cache', tagged with the document, the
  * settings and the catalogue), so the page is prerendered with the static shell, and publishing in
- * the office expires its tags: the next request shows the change.
+ * the office expires its tags: the next request shows the change. The words are read together with
+ * the address so that the route's shared shell carries their tags too (homeContent).
  */
 
 /**
@@ -47,9 +49,11 @@ export async function generateMetadata({ params }: { params: Promise<{ side: str
 }
 
 export default async function SideHome({ params }: { params: Promise<{ side: string }> }) {
+  // The words are read with the address, not after it (homeContent says why): the shell shared by
+  // /women and /men must carry their tags, so a change published in the office shows at once.
+  const [{ side: value }, content, settings] = await Promise.all([params, homeContent(), getSettings()])
   // Checked before anything streams, so an unknown first segment (/kids) answers with a 404 status.
-  const side = asSide((await params).side)
+  const side = asSide(value)
   if (!side) notFound()
-  const [home, bands, settings] = await Promise.all([getDocument(homeKey(side)), getDocument('home.bands'), getSettings()])
-  return <HomeView side={side} home={home} bands={bands} settings={settings} />
+  return <HomeView side={side} home={content[side]} bands={content.bands} settings={settings} />
 }

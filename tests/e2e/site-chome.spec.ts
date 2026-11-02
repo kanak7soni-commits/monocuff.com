@@ -56,6 +56,10 @@ async function restoreStarting(browser: Browser, path: string) {
   const page = await context.newPage()
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await signIn(page, 'owner', path)
+  // A long history shows its latest ten versions first.
+  await expect(page.getByRole('heading', { level: 2, name: /^Versions/ })).toBeVisible()
+  const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
+  if (await showAll.count()) await showAll.click()
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored as the draft/)).toBeVisible()
@@ -82,6 +86,14 @@ async function removeStory(browser: Browser, id: number, published: boolean) {
   await context.close()
 }
 
+/**
+ * Keeps the office page from loading shop pages (its links to the shop are prefetched), so the
+ * shop's first visit after a publish is the test's own: the change must show on that visit.
+ */
+async function keepOfficeOffShop(page: Page) {
+  await page.route((url) => url.pathname === '/' || /^\/(women|men|journal|products|fabrics|search)(\/|$)/.test(url.pathname), (route) => route.abort())
+}
+
 /** No sideways scrolling at this width. */
 async function expectNoOverflow(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -94,6 +106,7 @@ function chalkWord(heading: Locator) {
 }
 
 test('the women’s headline and chalk word: a draft, previewed, the shop unchanged, then published', async ({ page, browser }) => {
+  await keepOfficeOffShop(page)
   try {
     await signIn(page, 'manager', '/admin/site/home')
     await expect(page.getByRole('heading', { level: 1, name: 'Home pages' })).toBeVisible()
@@ -162,6 +175,7 @@ test('a journal story published in the office leads the home page’s journal ba
     insert into journal_stories (slug, draft, status, version, story_date)
     values (${slug}, ${db.json(draft as never)}, 'draft', 1, '2026-10-30') returning id`
   let published = false
+  await keepOfficeOffShop(page)
   try {
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/women')
@@ -194,8 +208,12 @@ test('a journal story published in the office leads the home page’s journal ba
   await check.close()
 })
 
-test('a collection’s introduction and shop-the-look row: changed, previewed and followed by the shop', async ({ page, browser }) => {
+test('a collection’s introduction and shop-the-look row: changed, previewed and followed by the shop', async ({ page, browser }, testInfo) => {
   const intro = 'Coats cut and sewn in Portugal, in cotton for a mild winter and wool for the north. Every coat includes complimentary sleeve and hem alterations.'
+  // Phones show a collection's heading without its introduction (the editor says so): there it is checked in the page.
+  const introShows = (where: Page) =>
+    testInfo.project.name === 'phone' ? expect(where.getByText(intro)).toHaveCount(1) : expect(where.getByText(intro)).toBeVisible()
+  await keepOfficeOffShop(page)
   try {
     await signIn(page, 'manager', '/admin/site/collections')
     await expect(page.getByRole('heading', { level: 1, name: 'Collections' })).toBeVisible()
@@ -218,16 +236,17 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
     const preview = await page.context().newPage()
     await preview.setViewportSize(page.viewportSize() ?? { width: 1440, height: 900 })
     await preview.goto('/admin/preview/collections/women/coats-jackets')
-    await expect(preview.getByText(intro)).toBeVisible()
+    await introShows(preview)
     await expect(preview.getByRole('heading', { name: 'Layered for the evening', exact: true }).first()).toBeVisible()
     await preview.close()
 
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, 'Collections: saved and on the shop now.')).toBeVisible()
     await shop.goto('/women/coats-jackets')
-    await expect(shop.getByText(intro)).toBeVisible()
+    await introShows(shop)
     await expect(shop.getByRole('heading', { name: 'Layered for the evening', exact: true }).first()).toBeVisible()
-    await expect(shop.getByText('The Bias Slip, worn under the Ecru Trench.').first()).toBeVisible()
+    // The row is placed once for phones and once for wider screens: the one this width shows.
+    await expect(shop.getByText('The Bias Slip, worn under the Ecru Trench.').filter({ visible: true })).toHaveCount(1)
     await expectNoOverflow(shop)
     await shop.close()
   } finally {
@@ -241,6 +260,7 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
 
 test('one gift left: the gifts band in two halves, one above the other on phones', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
+  await keepOfficeOffShop(page)
   try {
     await signIn(page, 'manager', '/admin/site/home/women')
     const gifts = page.getByRole('group', { name: 'Gifts, in order' })
