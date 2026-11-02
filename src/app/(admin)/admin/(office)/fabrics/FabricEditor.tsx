@@ -78,7 +78,9 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
   const setOneSide = (field: 'usedFor' | 'description', side: 'women' | 'men', text: string) =>
     setValue((v) => ({ ...v, oneSide: { ...v.oneSide, [field]: { ...v.oneSide[field], [side]: text } } }))
   const sent = adding ? { ...value, slug: address } : value
-  const oneSideOpen = Boolean(value.oneSide.usedFor?.women || value.oneSide.usedFor?.men || value.oneSide.description?.women || value.oneSide.description?.men)
+  // Open when the fabric has wording for one side or a problem in it; after that it stays as staff leave it (emptying the boxes does not close it while they type).
+  const [oneSideOpen, setOneSideOpen] = useState(() => Boolean(value.oneSide.usedFor?.women || value.oneSide.usedFor?.men || value.oneSide.description?.women || value.oneSide.description?.men))
+  if (!oneSideOpen && Object.keys(errors).some((path) => path.startsWith('oneSide.'))) setOneSideOpen(true)
 
   return (
     <>
@@ -154,7 +156,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
             <p className={styles.groupText}>Shown square, close up, on /fabrics, the fabric’s page, Shop by fabric and search, and behind each colour on its products’ pages.</p>
           </div>
 
-          <details className={styles.disclosure} open={oneSideOpen || undefined}>
+          <details className={styles.disclosure} open={oneSideOpen} onToggle={(event) => setOneSideOpen(event.currentTarget.open)}>
             <summary>Wording for one side</summary>
             <div className={styles.disclosureBody}>
               <p className={styles.groupText}>Words used instead while the shop sells only women’s or only men’s clothing. Leave a box empty to keep the words above.</p>

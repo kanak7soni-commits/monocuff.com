@@ -75,8 +75,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function ProductPage({ params }: { params: Params }) {
-  const { slug } = await params
-  const [product, settings, charts] = await Promise.all([getProduct(slug), getSettings(), getSizeCharts()])
+  // The size charts are read together with the address, not after it, so the route's shared shell
+  // (/products/[slug]) carries their tag too and a change in Catalogue, Size guide shows in the
+  // drawer on the first visit after it (src/server/site/README.md, "the route's shared shell").
+  const [{ slug }, charts] = await Promise.all([params, getSizeCharts()])
+  const [product, settings] = await Promise.all([getProduct(slug), getSettings()])
   if (!product) notFound()
   // The store's promises and contact details now (Settings in the office), cached in the static shell;
   // the size charts as edited in Catalogue, Size guide (the drawer, the size finder and the size line follow them).

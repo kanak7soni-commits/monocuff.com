@@ -17,6 +17,13 @@
   line-height: 1.5;
 }
 
+/* A section's sentences and its action, spaced apart (Catalogue, Categories: On the shop). */
+.stack {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
+}
+
 .note a,
 .inlineLink {
   color: var(--ink);
@@ -175,9 +182,35 @@
 .disclosure > summary {
   display: flex;
   align-items: center;
+  gap: var(--s-2);
   min-height: var(--target-min);
+  list-style: none;
   cursor: pointer;
   font-weight: 500;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron, so the closed disclosure reads as something to open (down when closed, up when open). */
+.disclosure > summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.3px solid currentColor;
+  border-bottom: 1.3px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.disclosure[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.disclosure > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .disclosure > summary:focus-visible {

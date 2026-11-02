@@ -85,7 +85,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
         <FilterSelect
           name="category"
           label="Category"
-          options={options.categories.map((c) => ({ value: String(c.id), label: `${c.name} (${SIDE_LABELS[c.side].toLowerCase()})` }))}
+          options={options.categories.map((c) => ({ value: String(c.id), label: `${c.name} (${SIDE_LABELS[c.side].toLowerCase()}${c.hidden ? ', hidden from the shop' : ''})` }))}
           defaultValue={categoryId ? String(categoryId) : undefined}
         />
         <FilterSelect name="status" label="Status" options={statusOptions('product')} defaultValue={status} />

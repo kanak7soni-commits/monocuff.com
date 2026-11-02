@@ -27,7 +27,7 @@ import { pieceList } from '@/ui/ShopTheLook/words'
 import { toast } from '@/ui/Toast'
 import { EditorLink, markEdited, Part } from '../home/parts'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { collectionLabel, problemsElsewhere } from './labels'
+import { collectionFieldLabel, collectionLabel, problemsElsewhere } from './labels'
 import styles from '../home/editor.module.css'
 
 const KEY = 'collections'
@@ -150,7 +150,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
         <input type="hidden" name="value" value={JSON.stringify(value)} />
         {collection.hidden ? (
           <p className={styles.note}>
-            This category is hidden from the shop in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>. Its words are kept and show once it is shown again.
+            This category is hidden from the shop in <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>. Its words are kept and show once it is shown again; it can be previewed then.
           </p>
         ) : null}
         <ToolsContext.Provider value={tools}>
@@ -240,7 +240,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
           </fieldset>
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
-        <CopyNotes notes={notes} problems={elsewhere} labelFor={(path) => path} />
+        <CopyNotes notes={notes} problems={elsewhere} labelFor={collectionFieldLabel} />
         {props.waiting.length ? (
           <p className={styles.note}>
             The draft also holds changes to {props.waiting.map((w) => w.label).join(', ')}. Publishing puts them on the shop too.
@@ -254,7 +254,8 @@ export function CollectionEditor(props: CollectionEditorProps) {
         state={props.state}
         drafts
         hasDraft={props.hasDraft}
-        previewHref={`/admin/preview/collections/${collection.side}/${collection.slug}`}
+        // A hidden category has no page on the shop to preview.
+        previewHref={collection.hidden ? undefined : `/admin/preview/collections/${collection.side}/${collection.slug}`}
         pending={form.pending}
         intent={intent}
         discard={{ action: discardDocumentDraftAction, hidden: { key: KEY, version: String(doc.version) } }}

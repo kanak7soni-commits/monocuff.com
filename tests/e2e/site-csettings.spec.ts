@@ -204,7 +204,8 @@ test('the express fee: changed in Policies, followed by the product page’s del
   await check.getByLabel('PIN code').fill('400050')
   await check.getByRole('button', { name: 'Check' }).click()
   await expect(check.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
-  await expect(check.getByText(/^Express for ₹900 arrives [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+\.$/)).toBeVisible()
+  // Whatever the hour (src/lib/product-display.ts, expressDeliveryLine): next day by the cut-off, a dated day after it, the day alone on a Saturday morning.
+  await expect(check.getByText(/^Express (next day for ₹900 if you order by 1 pm|for ₹900 by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+|for ₹900 by Monday if you order by 1 pm)\.$/)).toBeVisible()
   await expect(shopper.getByText(/for ₹900 when you order by 1 pm\./)).toBeAttached()
 
   await addToBag(shopper, 'the-moss-crew', 'M')

@@ -30,7 +30,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function HelpPage({ params }: { params: Params }) {
-  const page = await pageAt(params)
+  // The page is read with the address, not after it: Next.js keeps one shell for every page of this
+  // part of the site and answers the first visit after a publish from it, so that shell must carry
+  // the pages' tag too, or it would show the words of before (src/server/site/README.md,
+  // "Publishing shows at once").
+  const [{ slug }, pages] = await Promise.all([params, listPages()])
+  const page = pages.find((p) => p.href === `/help/${slug}`)
   if (!page) notFound()
   return <ShopContentPage page={page} />
 }

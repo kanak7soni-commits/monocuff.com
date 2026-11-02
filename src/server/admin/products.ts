@@ -360,10 +360,10 @@ export async function productHistory(productId: number, limit = 40): Promise<Aud
   }))
 }
 
-/** The choices the product form offers: categories by side, fabrics, and the pieces for Complete the look. */
+/** The choices the product form offers: categories by side (with whether each is hidden from the shop, Catalogue, Categories), fabrics, and the pieces for Complete the look. */
 export async function productFormOptions() {
   const [categoryRows, fabricRows, productRows] = await Promise.all([
-    db.select({ id: categories.id, side: categories.side, slug: categories.slug, name: categories.name }).from(categories).orderBy(asc(categories.side), asc(categories.sort)),
+    db.select({ id: categories.id, side: categories.side, slug: categories.slug, name: categories.name, hidden: categories.hidden }).from(categories).orderBy(asc(categories.side), asc(categories.sort), asc(categories.id)),
     db.select({ id: fabrics.id, name: fabrics.name }).from(fabrics).orderBy(asc(fabrics.sort)),
     db
       .select({ slug: products.slug, name: products.name, fabricLine: products.fabricLine, side: products.side, status: products.status })

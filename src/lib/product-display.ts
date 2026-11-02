@@ -139,17 +139,36 @@ export function standardDeliveryLine(arrives: string): string {
 /**
  * The express line under the delivery promise, from the PIN check's express option:
  * "Express next day for ₹750 if you order by 1 pm." (the Product board) when it would arrive
- * tomorrow; "Express for ₹750 arrives Monday 2 November if you order by 1 pm." when the next
- * working day is further off (a Saturday order); "Express for ₹750 arrives Wednesday 28 October."
+ * tomorrow; "Express for ₹750 by Monday if you order by 1 pm." when the next working day is further
+ * off (a Saturday order: the day alone, two days away); "Express for ₹750 by Wednesday 28 October."
  * once the cut-off has passed; and a plain sentence where express is not offered. `fee` is the
- * formatted amount; `cutoff` the time ("1 pm").
+ * formatted amount; `cutoff` the time ("1 pm"); `arrives` "Monday 2 November".
+ *
+ * Each sentence fits one line of the buy box on a 390 px phone whatever the day and hour (the
+ * longest: "Express for ₹750 by Wednesday 30 September."), so the promise is as tall as its
+ * placeholder in the static shell, which cannot know the time (src/ui/PinCheck, `.loading`).
+ * Check a new wording against EXPRESS_LINE_SAMPLES at 390 px (tests/e2e/product.spec.ts).
  */
 export function expressDeliveryLine(
   express: { arrives: string; fee: string } | null | undefined,
   options: { tomorrow: string; beforeCutoff: boolean; cutoff: string },
 ): string {
   if (!express) return 'Express delivery is not available to this PIN code.'
-  if (!options.beforeCutoff) return `Express for ${express.fee} arrives ${express.arrives}.`
+  if (!options.beforeCutoff) return `Express for ${express.fee} by ${express.arrives}.`
   if (express.arrives === options.tomorrow) return `Express next day for ${express.fee} if you order by ${options.cutoff}.`
-  return `Express for ${express.fee} arrives ${express.arrives} if you order by ${options.cutoff}.`
+  return `Express for ${express.fee} by ${express.arrives.split(' ')[0]} if you order by ${options.cutoff}.`
 }
+
+/**
+ * Every form the express line takes with the starting express fee and cut-off, at its longest
+ * (the longest weekday and month it can name): the sentences tests/e2e/product.spec.ts sets in the
+ * promise at 390 px to prove it keeps its placeholder's height at any hour. Before the cut-off the
+ * day is named only on a Saturday, so it is always Monday (src/lib/delivery.ts: no Sunday
+ * dispatch or delivery).
+ */
+export const EXPRESS_LINE_SAMPLES: readonly string[] = [
+  expressDeliveryLine({ arrives: 'Wednesday 30 September', fee: '₹750' }, { tomorrow: 'Wednesday 30 September', beforeCutoff: true, cutoff: '1 pm' }),
+  expressDeliveryLine({ arrives: 'Wednesday 30 September', fee: '₹750' }, { tomorrow: 'Tuesday 29 September', beforeCutoff: false, cutoff: '1 pm' }),
+  expressDeliveryLine({ arrives: 'Monday 30 September', fee: '₹750' }, { tomorrow: 'Sunday 29 September', beforeCutoff: true, cutoff: '1 pm' }),
+  expressDeliveryLine(null, { tomorrow: 'Tuesday 29 September', beforeCutoff: true, cutoff: '1 pm' }),
+]

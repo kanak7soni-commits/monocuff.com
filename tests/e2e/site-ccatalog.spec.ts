@@ -220,7 +220,20 @@ test('a fabric: added with a swatch from the library, on /fabrics and its own pa
   await shop.close()
 })
 
+/**
+ * Keeps the office page from prefetching shop pages, so the shop's visit after a save is the first
+ * the server answers (the route's shared shell must carry the content's tag: src/server/site/README.md).
+ */
+async function keepOfficeOffShop(page: Page) {
+  await page.route((url) => url.pathname === '/' || /^\/(women|men|journal|products|fabrics|search|help)(\/|$)/.test(url.pathname), (route) => route.abort())
+}
+
 test('a size chart: a measurement out of order explained, a change and a measurement of the shop’s own saved and seen in the size guide, then restored', async ({ page, browser }) => {
+  // The product page as the shop has it before the change, so the visit after saving is the first after it.
+  const before = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  await before.goto('/products/the-ink-coat')
+  await before.close()
+  await keepOfficeOffShop(page)
   await signIn(page, 'manager', '/admin/size-guide')
   await expect(page.getByRole('heading', { level: 1, name: 'Size guide' })).toBeVisible()
   const bust = page.getByRole('textbox', { name: 'Bust in centimetres, size M' })
@@ -240,6 +253,7 @@ test('a size chart: a measurement out of order explained, a change and a measure
   for (const [index, value] of ['76', '77', '78', '79', '80'].entries()) await legs.nth(index).fill(value)
   await save(page, 'Size charts: saved and on the shop now.')
 
+  // The first visit after saving already draws the new chart in the drawer.
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   await shop.goto('/products/the-ink-coat')
   await shop.getByRole('button', { name: /size guide/i }).first().click()

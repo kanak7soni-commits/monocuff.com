@@ -38,7 +38,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function JournalStoryPage({ params }: { params: Promise<{ slug: string }> }) {
-  const story = await getStory((await params).slug)
+  // The stories are read with the address, not after it: Next.js keeps one shell for every story
+  // and answers the first visit after a publish from it, so that shell must carry the stories' tag
+  // too, or it would show the words of before (src/server/site/README.md, "Publishing shows at once").
+  const [{ slug }, stories] = await Promise.all([params, listStories()])
+  const story = stories.find((s) => s.slug === slug)
   if (!story) notFound()
-  return <StoryArticle story={story} next={readNextFor(story, await listStories())} />
+  return <StoryArticle story={story} next={readNextFor(story, stories)} />
 }

@@ -9,7 +9,7 @@ import { listActions } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { categoryLinks, getOfficeCategory, menuLinksTo } from '@/server/admin/site/categories'
-import { placesSentence } from '@/server/admin/site/usage'
+import { placesSentence, type Place } from '@/server/admin/site/usage'
 import { ActionButton } from '@/ui/admin/ActionButton'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
@@ -81,37 +81,47 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
 
       {category.side === 'unisex' ? null : (
         <AdminSection title="On the shop">
-          {category.hidden ? (
-            <p className={styles.note}>
-              Hidden. Its page at {category.path} answers “not found”, and it is left out of the {side} menu, Shop by category, search and the sitemap. Its products are still on sale on their own pages, in New in,
-              Sale and search.
-            </p>
-          ) : (
-            <p className={styles.note}>
-              On the shop at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
-              {menus.length ? `, linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
-            </p>
-          )}
-          {canEdit ? (
-            category.hidden ? (
-              <ActionButton label="Show on the shop" pendingLabel="Showing it on the shop" action={setCategoryHiddenAction} hidden={{ id: String(category.id), hidden: 'false' }} variant="secondary" />
-            ) : (
-              <ConfirmDialog
-                title={`Hide ${category.name}?`}
-                confirmLabel={`Hide ${category.name}`}
-                pendingLabel="Hiding the category"
-                trigger={{ label: 'Hide from the shop', variant: 'secondary' }}
-                hidden={{ id: String(category.id), hidden: 'true' }}
-                action={setCategoryHiddenAction}
-              >
-                <p>
-                  Its page at {category.path} will answer “not found” at once, and it leaves the {side} menu, Shop by category, search and the sitemap. Its {countLabel(category.onSale, 'item')} stay on sale on
-                  their own pages, in New in, Sale and search. Nothing is deleted: show it again at any time and everything comes back as it was.
+          <div className={styles.stack}>
+            {category.hidden ? (
+              <>
+                <p className={styles.note}>
+                  Hidden. Its page at {category.path} answers “not found”, and it is left out of the {side} menu, Shop by category, search and the sitemap. Its products are still on sale on their own pages, in New
+                  in, Sale and search.
                 </p>
-                {links.length ? <p>{placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it in the words of the page; those links will lead to “not found” while it is hidden.</p> : null}
-              </ConfirmDialog>
-            )
-          ) : null}
+                {links.length ? (
+                  <p className={styles.note} data-testid="hidden-category-links">
+                    {links.length === 1 ? 'A link' : 'Links'} to it in the words of <PlaceLinks places={links} /> {links.length === 1 ? 'leads' : 'lead'} to “not found” while it is hidden. Change{' '}
+                    {links.length === 1 ? 'that link' : 'those links'}, or show the category again.
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className={styles.note}>
+                On the shop at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
+                {menus.length ? `, linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
+              </p>
+            )}
+            {canEdit ? (
+              category.hidden ? (
+                <ActionButton label="Show on the shop" pendingLabel="Showing it on the shop" action={setCategoryHiddenAction} hidden={{ id: String(category.id), hidden: 'false' }} variant="secondary" />
+              ) : (
+                <ConfirmDialog
+                  title={`Hide ${category.name}?`}
+                  confirmLabel={`Hide ${category.name}`}
+                  pendingLabel="Hiding the category"
+                  trigger={{ label: 'Hide from the shop', variant: 'secondary' }}
+                  hidden={{ id: String(category.id), hidden: 'true' }}
+                  action={setCategoryHiddenAction}
+                >
+                  <p>
+                    Its page at {category.path} will answer “not found” at once, and it leaves the {side} menu, Shop by category, search and the sitemap. Its {countLabel(category.onSale, 'item')} stay on sale on
+                    their own pages, in New in, Sale and search. Nothing is deleted: show it again at any time and everything comes back as it was.
+                  </p>
+                  {links.length ? <p>{placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it in the words of the page; those links will lead to “not found” while it is hidden.</p> : null}
+                </ConfirmDialog>
+              )
+            ) : null}
+          </div>
         </AdminSection>
       )}
 
@@ -145,6 +155,21 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
           empty="No changes made in the office yet."
         />
       </div>
+    </>
+  )
+}
+
+/** "About us (page) and the women’s home page", each linked to where it is changed in the office. */
+function PlaceLinks({ places }: { places: readonly Place[] }) {
+  const unique = places.filter((place, index) => places.findIndex((p) => p.label === place.label) === index)
+  return (
+    <>
+      {unique.map((place, index) => (
+        <span key={place.label}>
+          {index === 0 ? '' : index === unique.length - 1 ? ' and ' : ', '}
+          <Link href={place.officeHref}>{place.label}</Link>
+        </span>
+      ))}
     </>
   )
 }

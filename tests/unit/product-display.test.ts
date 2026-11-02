@@ -8,6 +8,7 @@ import {
   cardLabel,
   colourSummary,
   expressDeliveryLine,
+  EXPRESS_LINE_SAMPLES,
   sizeStockNote,
   standardDeliveryLine,
   stockBySize,
@@ -130,17 +131,26 @@ describe('delivery promise', () => {
     expect(expressDeliveryLine(express, { ...options, beforeCutoff: true })).toBe(
       'Express next day for ₹750 if you order by 1 pm.',
     )
+    // A Saturday order: Monday, two days off, named by its day so the line stays one line on phones.
     expect(expressDeliveryLine({ ...express, arrives: 'Monday 2 November' }, { ...options, beforeCutoff: true })).toBe(
-      'Express for ₹750 arrives Monday 2 November if you order by 1 pm.',
+      'Express for ₹750 by Monday if you order by 1 pm.',
     )
   })
   it('gives the later date after the cut-off, and says when express is not offered', () => {
     expect(expressDeliveryLine({ arrives: 'Wednesday 28 October', fee: '₹750' }, { ...options, beforeCutoff: false })).toBe(
-      'Express for ₹750 arrives Wednesday 28 October.',
+      'Express for ₹750 by Wednesday 28 October.',
     )
     expect(expressDeliveryLine(undefined, { ...options, beforeCutoff: true })).toBe(
       'Express delivery is not available to this PIN code.',
     )
+  })
+  it('gives the samples the phone layout test sets in the promise, each form at its longest', () => {
+    expect(EXPRESS_LINE_SAMPLES).toEqual([
+      'Express next day for ₹750 if you order by 1 pm.',
+      'Express for ₹750 by Wednesday 30 September.',
+      'Express for ₹750 by Monday if you order by 1 pm.',
+      'Express delivery is not available to this PIN code.',
+    ])
   })
 })
 

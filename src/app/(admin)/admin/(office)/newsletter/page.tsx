@@ -31,7 +31,8 @@ const PATH = '/admin/newsletter'
 export default function NewsletterScreen({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <SiteScreenHeader section="newsletter" />
+      {/* No "Last changed" line: the list changes as people sign up and leave, and a download changes nothing. */}
+      <SiteScreenHeader section="newsletter" noLastChange />
       <Suspense fallback={<Skeleton lines={12} />}>
         <SubscribersList searchParams={searchParams} />
       </Suspense>

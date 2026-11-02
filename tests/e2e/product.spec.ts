@@ -95,7 +95,7 @@ test.describe('commerce components', () => {
     await expect(section.getByText(/^Arrives (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d{1,2} [A-Z][a-z]+\. Free delivery\.$/)).toBeVisible()
     // Before 1 pm the Product board's line; after it, the date express would arrive.
     await expect(
-      section.getByText(/^Express (next day for ₹750 if you order by 1 pm|for ₹750 arrives [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+( if you order by 1 pm)?)\.$/),
+      section.getByText(/^Express (next day for ₹750 if you order by 1 pm|for ₹750 by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+|for ₹750 by Monday if you order by 1 pm)\.$/),
     ).toBeVisible()
     await expect(section.getByRole('button', { name: 'Change the PIN code' })).toBeFocused()
     expect(await page.evaluate(() => window.localStorage.getItem('tenter_pin'))).toBe('400050')
@@ -155,6 +155,21 @@ test.describe('commerce components', () => {
     await expect(known.getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
     const promise = await known.locator('> *').first().boundingBox()
     expect(placeholder && promise ? Math.abs(promise.height - placeholder.height) : Infinity).toBeLessThanOrEqual(1)
+
+    // Whatever the hour: the express line's every form at its longest (EXPRESS_LINE_SAMPLES in
+    // src/lib/product-display.ts, the longest weekday and month) keeps the promise at the
+    // placeholder's height, so the evening's sentence moves nothing either.
+    const express = known.getByText(/^Express /)
+    for (const sentence of [
+      'Express next day for ₹750 if you order by 1 pm.',
+      'Express for ₹750 by Wednesday 30 September.',
+      'Express for ₹750 by Monday if you order by 1 pm.',
+      'Express delivery is not available to this PIN code.',
+    ]) {
+      await express.evaluate((element, text) => (element.textContent = text), sentence)
+      const height = await known.locator('> *').first().evaluate((element) => element.getBoundingClientRect().height)
+      expect(placeholder ? Math.abs(height - placeholder.height) : Infinity, sentence).toBeLessThanOrEqual(1)
+    }
   })
 
   test('Notify me takes an email address and confirms in place', async ({ page }) => {

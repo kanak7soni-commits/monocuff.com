@@ -40,6 +40,11 @@
   user-select: none;
 }
 
+fieldset[disabled] .area {
+  cursor: default;
+  touch-action: auto;
+}
+
 .wholeImage {
   display: block;
   width: 100%;

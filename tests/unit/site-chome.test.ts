@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { atelier, campaigns, firstSentence, gifting } from '@/content/campaign'
+import { collectionFieldLabel } from '@/app/(admin)/admin/(office)/site/collections/labels'
 import { collectionWordsWith, emptyCollection, emptySentence, lookRowFor, showsFittingsTile, withEmptyWords } from '@/content/collections'
 import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
@@ -247,5 +248,20 @@ describe('the collection words', () => {
     const stored = collectionWordsWith(tokenFacts)
     expect(stored.lookRows[0]!.eyebrow).toBe('{{season}}')
     expect(stored.introductions['women/new-in']).toContain('{{season}}')
+  })
+})
+
+describe('a collection’s editor', () => {
+  it('names each field in its notes as staff read it, never by its place in the stored words', () => {
+    const notes = checkCopy([{ path: 'introductions.women/coats-jackets', text: 'Click here for coats!', kind: 'text', face: 'shop' }, { path: 'lookRows.0.caption', text: 'Worn together!', kind: 'text', face: 'shop' }], { facts: startingFacts }).notes
+    expect(notes.length).toBeGreaterThan(0)
+    for (const note of notes) expect(collectionFieldLabel(note.path)).not.toMatch(/introductions\.|lookRows\./)
+    expect(collectionFieldLabel('introductions.women/coats-jackets')).toBe('Words beside the heading')
+    expect(collectionFieldLabel('lookRows.0.caption')).toBe('Caption')
+    expect(collectionFieldLabel('lookRows.1.productSlugs.2')).toBe('The pieces')
+    expect(collectionFieldLabel('lookRows.0.image.alt')).toBe('Description of the photograph')
+    expect(collectionFieldLabel('lookRows.0')).toBe('Shop the look')
+    // A label already written for staff (another collection's problem) stays as it is.
+    expect(collectionFieldLabel('The shop-the-look row of Knitwear (Men)')).toBe('The shop-the-look row of Knitwear (Men)')
   })
 })

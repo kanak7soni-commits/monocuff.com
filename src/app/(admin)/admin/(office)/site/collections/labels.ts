@@ -19,6 +19,27 @@ function labelForKey(key: string, collections: readonly OfficeCollection[]): str
   return found ? collectionLabel(found) : key
 }
 
+const LOOK_ROW_LABELS: Record<string, string> = {
+  eyebrow: 'Small line above the title',
+  title: 'The look row’s title',
+  caption: 'Caption',
+  'image.src': 'Photograph',
+  'image.alt': 'Description of the photograph',
+}
+
+/**
+ * What a collection's editor calls a field in its notes and problems ("Words beside the heading",
+ * "Caption"), by the field's path in the collection words ("introductions.women/coats-jackets",
+ * "lookRows.0.caption"); a label already written for staff (problemsElsewhere) is kept as it is.
+ */
+export function collectionFieldLabel(path: string): string {
+  if (path.startsWith('introductions.')) return 'Words beside the heading'
+  const row = /^lookRows\.\d+\.(.+)$/.exec(path)
+  if (row) return row[1]!.startsWith('productSlugs') ? 'The pieces' : (LOOK_ROW_LABELS[row[1]!] ?? 'Shop the look')
+  if (/^lookRows\.\d+$/.test(path)) return 'Shop the look'
+  return path
+}
+
 /** The problems that belong to other parts of the collection words, each named. */
 export function problemsElsewhere(
   errors: Readonly<Record<string, string>>,

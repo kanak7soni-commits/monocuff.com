@@ -31,6 +31,12 @@ test.afterAll(async ({ browser }) => {
   if (JSON.stringify(menus?.published ?? '').includes('/help/alterations-')) await restoreStarting(browser, '/admin/site/menus')
   const [returns] = await db<{ id: number; version: number }[]>`select id, version from content_pages where href = '/help/returns'`
   if (returns && returns.version > 1) await restoreStarting(browser, `/admin/site/pages/${returns.id}`, { publish: true })
+  for (const href of ['/legal/terms']) {
+    const [row] = await db<{ id: number; version: number }[]>`select id, version from content_pages where href = ${href}`
+    if (row && row.version > 1) await restoreStarting(browser, `/admin/site/pages/${row.id}`, { publish: true })
+  }
+  const [fitting] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'what-happens-at-a-fitting'`
+  if (fitting && fitting.version > 1) await restoreStarting(browser, `/admin/site/journal/${fitting.id}`, { publish: true })
   await db`delete from content_pages where href like '/help/alterations-%'`
   await db`delete from journal_stories where slug like 'mending-a-winter-coat-%'`
   const leftover = await db<{ url: string }[]>`select url from media where name like 'E2E %'`
@@ -71,7 +77,7 @@ async function restoreStarting(browser: Browser, path: string, options: { publis
   await expect(toast(page, /Version 1 restored|version 1 restored/)).toBeVisible()
   if (options.publish) {
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, /on the shop now/)).toBeVisible()
+    await expect(toast(page, /on the (shop|journal) now/)).toBeVisible()
   }
   await context.close()
 }
@@ -330,6 +336,44 @@ test('the returns page’s words take a fact from the facts menu, and the shop s
   await shop.goto('/help/returns')
   await expect(shop.getByText(/Couriers collect returns/)).toHaveCount(0)
   await shop.close()
+})
+
+test('a page and a story changed in the office show their new words on the shop’s very first visit', async ({ page, browser }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'Once is enough: the shop’s cache is the same at every width.')
+  // The office page must not load shop pages itself (its links to the shop are prefetched), so the
+  // shop's visit after Publish is the first: Next.js keeps one shell for every page of /legal and of
+  // /journal, and it must not answer that visit with the words of before.
+  await page.route((url) => /^\/(help|legal|about|journal)(\/|$)/.test(url.pathname), (route) => route.abort())
+  const [terms] = await db<{ id: number }[]>`select id from content_pages where href = '/legal/terms'`
+  const [story] = await db<{ id: number }[]>`select id from journal_stories where slug = 'what-happens-at-a-fitting'`
+  const intro = 'These terms were brought up to date in the office this morning.'
+  const title = 'What happens at a fitting, from the first pin to the last'
+  try {
+    await signIn(page, 'manager', `/admin/site/pages/${terms!.id}`)
+    await page.getByRole('textbox', { name: /^Introduction/ }).fill(intro)
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(toast(page, '/legal/terms is saved and on the shop now.')).toBeVisible()
+    const shop = await browser.newPage()
+    await shop.goto('/legal/terms')
+    await expect(shop.getByText(intro)).toBeVisible()
+
+    await page.goto(`/admin/site/journal/${story!.id}`)
+    await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title)
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(toast(page, 'The story is saved and on the journal now.')).toBeVisible()
+    await shop.goto('/journal/what-happens-at-a-fitting')
+    await expect(shop.getByRole('heading', { level: 1 })).toHaveText(title)
+    await shop.close()
+  } finally {
+    await restoreStarting(browser, `/admin/site/pages/${terms!.id}`, { publish: true })
+    await restoreStarting(browser, `/admin/site/journal/${story!.id}`, { publish: true })
+  }
+  const check = await browser.newPage()
+  await check.goto('/legal/terms')
+  await expect(check.getByText(intro)).toHaveCount(0)
+  await check.goto('/journal/what-happens-at-a-fitting')
+  await expect(check.getByRole('heading', { level: 1 })).toHaveText('What happens at a fitting')
+  await check.close()
 })
 
 test('an assistant reads the pages and stories but cannot change them', async ({ page }) => {

@@ -252,8 +252,11 @@ describe('categories', () => {
     expect(rollNeckPage.category).toMatchObject({ slug: 'knitwear', shown: false })
     expect(productCrumbs(rollNeckPage).map((crumb) => crumb.label)).toEqual(['Women', rollNeckPage.name])
     expect((await getProduct('the-moss-crew'))!.category).toMatchObject({ slug: 'knitwear', shown: true })
-    // The office still reads it, marked.
+    // The office still reads it, marked, and the product editor's category list says it is hidden.
     expect((await listOfficeCategories()).find((c) => c.id === knitwear.id)).toMatchObject({ hidden: true, path: '/women/knitwear' })
+    const choices = (await productFormOptions()).categories
+    expect(choices.find((c) => c.id === knitwear.id)).toMatchObject({ name: 'Knitwear', hidden: true })
+    expect(choices.find((c) => c.side === 'women' && c.slug === 'coats-jackets')).toMatchObject({ hidden: false })
 
     const again = await as('manager', () => setCategoryHiddenAction(null, form({ id: String(knitwear.id), hidden: 'true' })))
     expect(again).toMatchObject({ ok: true, message: 'Knitwear is already hidden.' })

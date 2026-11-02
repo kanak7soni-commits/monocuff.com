@@ -67,7 +67,8 @@ export interface ProductFormValues {
 }
 
 export interface ProductFormOptions {
-  categories: { id: number; side: ProductSide; name: string }[]
+  /** `hidden`: hidden from the shop in Catalogue, Categories (its collection answers “not found”; the product stays on sale). */
+  categories: { id: number; side: ProductSide; name: string; hidden?: boolean }[]
   fabrics: { id: number; name: string }[]
   products: { slug: string; name: string; fabricLine: string; side: ProductSide; status: 'draft' | 'active' | 'archived' }[]
 }
@@ -206,7 +207,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                 <option value="">Choose a category</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {c.hidden ? `${c.name} (hidden from the shop)` : c.name}
                   </option>
                 ))}
               </Select>

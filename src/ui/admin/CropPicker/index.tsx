@@ -66,6 +66,8 @@ export function CropPicker({ legend, photo, value, onChange, frames, fallback = 
   const height = photo.height ?? 800
 
   function pointAt(event: PointerEvent<HTMLDivElement>) {
+    // Read-only (inside a disabled form part, as an assistant sees the editor): the sliders are off, so is this.
+    if (area.current?.closest('fieldset[disabled]')) return
     const box = area.current?.getBoundingClientRect()
     if (!box || box.width === 0 || box.height === 0) return
     const nx = Math.round(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * 100)
