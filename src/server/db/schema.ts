@@ -51,6 +51,11 @@ export const categories = pgTable(
     sort: integer('sort').notNull().default(0),
     /** Hidden from the shop (its menu, collection page and lists) while staff prepare it; products keep it. */
     hidden: boolean('hidden').notNull().default(false),
+    /** Catalogue, Categories: the version a form was opened at is checked on saving (no silent overwrite). */
+    version: integer('version').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Null for the starting catalogue, loaded by a script. */
+    updatedBy: uuid('updated_by'),
   },
   (t) => [uniqueIndex('categories_side_slug').on(t.side, t.slug)],
 )
@@ -63,9 +68,27 @@ export const fabrics = pgTable('fabrics', {
   weight: text('weight'),
   description: text('description').notNull(),
   swatchImage: text('swatch_image').notNull(),
+  /** An uploaded swatch's size (a built-in photograph's is in src/data/images.json). */
+  swatchWidth: integer('swatch_width'),
+  swatchHeight: integer('swatch_height'),
+  /** What the swatch shows, for screen readers; null reads "<name>, close up". */
+  swatchAlt: text('swatch_alt'),
   usedFor: text('used_for').notNull(),
+  /** "Wording for one side" (spec SIDES.md §9, §12.2): `{ usedFor?: { women?, men? }, description?: { women?, men? } }`. */
+  oneSide: jsonb('one_side').$type<FabricOneSide>().notNull().default({}),
   sort: integer('sort').notNull().default(0),
+  /** Catalogue, Fabrics: the version a form was opened at is checked on saving (no silent overwrite). */
+  version: integer('version').notNull().default(1),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Null for the starting catalogue, loaded by a script. */
+  updatedBy: uuid('updated_by'),
 })
+
+/** A fabric's words while the shop sells one side; a version left out keeps the main words. */
+export interface FabricOneSide {
+  usedFor?: { women?: string; men?: string }
+  description?: { women?: string; men?: string }
+}
 
 export interface CareInstruction {
   /** ISO 3758 symbol key, drawn by the CareSymbol component. */
@@ -581,12 +604,17 @@ export const outbox = pgTable(
   (t) => [index('outbox_recipient_idx').on(t.recipient, t.createdAt), index('outbox_created_idx').on(t.createdAt)],
 )
 
-export const newsletterSubscribers = pgTable('newsletter_subscribers', {
-  email: text('email').primaryKey(),
-  consentAt: timestamp('consent_at', { withTimezone: true }).notNull().defaultNow(),
-  source: text('source').notNull(),
-  unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
-})
+export const newsletterSubscribers = pgTable(
+  'newsletter_subscribers',
+  {
+    email: text('email').primaryKey(),
+    consentAt: timestamp('consent_at', { withTimezone: true }).notNull().defaultNow(),
+    source: text('source').notNull(),
+    unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
+  },
+  // Shop, Newsletter lists them newest first and by the day they signed up.
+  (t) => [index('newsletter_subscribers_consent_idx').on(t.consentAt)],
+)
 
 /* ───────────────────────── Rate limits ───────────────────────── */
 

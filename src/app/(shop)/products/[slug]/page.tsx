@@ -23,7 +23,7 @@ import { getProduct, getProductSlugs, getStock, type ProductCardData, type Produ
 import { getCardStock } from '@/server/editorial'
 import { getCompleteTheLook, getImageColours, getYouMayAlsoLike } from '@/server/related'
 import { getSavedPin } from '@/server/shopper'
-import { getSettings } from '@/server/site'
+import { getSettings, getSizeCharts } from '@/server/site'
 import { getWishlistProductIds } from '@/server/wishlist'
 import { Accordion, type AccordionItem } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -76,12 +76,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function ProductPage({ params }: { params: Params }) {
   const { slug } = await params
-  const [product, settings] = await Promise.all([getProduct(slug), getSettings()])
+  const [product, settings, charts] = await Promise.all([getProduct(slug), getSettings(), getSizeCharts()])
   if (!product) notFound()
-  // The store's promises and contact details now (Settings in the office), cached in the static shell.
+  // The store's promises and contact details now (Settings in the office), cached in the static shell;
+  // the size charts as edited in Catalogue, Size guide (the drawer, the size finder and the size line follow them).
   const { policies } = settings
   const { whatsappHref } = derivedSettings(settings)
-  const help: SizeHelp = { whatsappHref, alterationDays: policies.alterationDays }
+  const help: SizeHelp = { whatsappHref, alterationDays: policies.alterationDays, charts }
   const express: PinCheckExpress = { cities: settings.delivery.expressCities, cutoffHour: policies.expressCutoffHour }
 
   const [look, alsoLike, imageColours] = await Promise.all([

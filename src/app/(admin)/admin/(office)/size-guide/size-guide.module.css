@@ -1,0 +1,164 @@
+/* Catalogue, Size guide: each chart a table of cells, apart from the next by a hairline. */
+.form {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+  max-width: 60rem;
+}
+
+.fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chart {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-5) 0 var(--s-6);
+  border-top: 1px solid var(--hairline);
+}
+
+.title {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.note {
+  max-width: 42rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+/* A wide chart scrolls inside its own frame on a phone; the page itself never scrolls sideways. */
+.scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-ui);
+}
+
+.table th {
+  padding: 0 var(--s-2) var(--s-2) 0;
+  border-bottom: 1px solid var(--ink);
+  color: var(--ink-muted);
+  font-weight: 500;
+  text-align: left;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--s-2) var(--s-2) var(--s-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.input {
+  width: 100%;
+  min-width: 4.5rem;
+  min-height: var(--target-min);
+  padding: 0 var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.sizeInput {
+  min-width: 4rem;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+td[data-invalid] .input {
+  border-color: var(--negative);
+  border-width: 2px;
+}
+
+.problem {
+  display: block;
+  margin-top: var(--s-1);
+  max-width: 16rem;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+
+.rowTools {
+  white-space: nowrap;
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--line);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.control:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.up {
+  transform: rotate(180deg);
+}
+
+.add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.add:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.add:disabled {
+  color: var(--ink-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.history {
+  margin-top: var(--s-8);
+}

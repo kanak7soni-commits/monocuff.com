@@ -46,3 +46,11 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* The shop's page in the shop's palette (the office around it keeps its own). */
+.shop {
+  background-color: var(--ground);
+  background-image: var(--texture-grain);
+  background-size: 256px 256px;
+  color: var(--ink);
+}

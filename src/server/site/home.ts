@@ -1,0 +1,67 @@
+import 'server-only'
+
+import type { JournalStory } from '@/content/types'
+import type { HomeDocument } from '@/lib/site/content'
+import { GIFTS_SHOWN, introFor, journalBand, primaryLink, secondaryLink, shownPicks, type HomeLink } from '@/lib/site/home'
+import type { ShopScope, Side } from '@/lib/sides'
+import { getCategories, listProducts } from '../catalog'
+import { shownAddresses, shownProductSlugs, shownStories } from './shown'
+
+/*
+ * A home page's picks as the shop shows them now (spec/SIDES.md §5, §5.1, §5.4): the editor's
+ * choices that are shown (src/lib/site/shown.ts decides), and the stand-in for each one that is not.
+ * The shop's page and the staff preview both read through this, so the preview shows what the
+ * shop will. Built only from cached reads, so the home pages stay in the static shell.
+ */
+
+export interface HomePicks {
+  /** The look's pieces shown, in order: none leaves the caption alone. */
+  look: string[]
+  /** The first two gifts shown (the band's form follows how many). */
+  gifts: string[]
+  /** The product beside Shop by category: the editor's, its stand-in, or none (the index then takes the full width). */
+  feature: { slug: string; position?: string; standIn: boolean } | null
+  /** The page's one filled button: the editor's, or "Shop new in" when its address is not shown. */
+  primary: HomeLink & { standIn: boolean }
+  /** The second link in the words for this state, or none when its address is not shown. */
+  secondary: HomeLink | null
+  /** The paragraph in the words for this state. */
+  intro: string
+  /** The journal band: its lead and the rows beside it. */
+  journal: { lead: JournalStory | null; rows: JournalStory[] }
+}
+
+/**
+ * The stand-in for the photograph beside Shop by category (SIDES.md §5.4): the newest piece shown
+ * in the first category of the index that holds one, cropped at the centre.
+ */
+async function featureStandIn(side: Side, shown: ReadonlySet<string>): Promise<string | null> {
+  const categories = (await getCategories(side)).filter((c) => c.count > 0)
+  for (const category of categories) {
+    const newest = await listProducts({ side, category: category.slug, sort: 'new', limit: 12 })
+    const piece = newest.find((p) => shown.has(p.slug))
+    if (piece) return piece.slug
+  }
+  return null
+}
+
+/** The picks of a side's home page (published, or a draft for the preview), shown as the shop sells now. */
+export async function homePicks(side: Side, home: HomeDocument, scope: ShopScope): Promise<HomePicks> {
+  const [slugs, stories, addresses] = await Promise.all([shownProductSlugs(), shownStories(), shownAddresses()])
+  const shown = new Set(slugs)
+  const featureShown = shown.has(home.categoryFeature.slug)
+  const standIn = featureShown ? null : await featureStandIn(side, shown)
+  return {
+    look: shownPicks(home.look, shown),
+    gifts: shownPicks(home.gifts, shown, GIFTS_SHOWN),
+    feature: featureShown
+      ? { slug: home.categoryFeature.slug, position: home.categoryFeature.position, standIn: false }
+      : standIn
+        ? { slug: standIn, standIn: true }
+        : null,
+    primary: primaryLink(home.primary, side, addresses),
+    secondary: secondaryLink(home.secondary, home.secondaryOneSide, scope, addresses),
+    intro: introFor(home.intro, home.introOneSide, scope),
+    journal: journalBand(home.journal, stories, side),
+  }
+}

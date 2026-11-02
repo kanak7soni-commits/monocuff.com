@@ -5,9 +5,15 @@
  *   1. Named colours (the dye book). Another store swaps only these.
  *   2. Roles. Components reference roles, never named colours.
  *   3. Type, space, layout and motion scales.
+ *
+ * These are the starting values. The office can change the named colours, the house face and the
+ * wordmark's spacing (Settings, Appearance): the root layout sets the changed ones on <html>. An
+ * element marked `data-palette` works the tokens out again from here (with any values set on it),
+ * so the office keeps this palette whatever the shop's, and a staff preview shows the shop's.
  */
 
-:root {
+:root,
+[data-palette] {
   /* 1. Named colours */
   --c-chambray: #f0f1f3;
   --c-chambray-deep: #e1e4e8;
@@ -88,7 +94,9 @@
   --texture-pattern-paper: url('/textures/dot-cross.svg');
 
   /* 3a. Type. Fluid between a 390 px phone and a 1440 px desktop. */
-  --font-house-stack: var(--font-house), Georgia, 'Times New Roman', serif;
+  /* The house face in use: next/font defines --font-house and one variable per face (src/theme/fonts.ts). */
+  --font-house-face: var(--font-house);
+  --font-house-stack: var(--font-house-face), Georgia, 'Times New Roman', serif;
   --font-shop-stack: var(--font-shop), system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 
   --fs-display: clamp(52px, 35.66px + 4.19vw, 96px);
@@ -156,7 +164,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  [data-palette] {
     --dur-quick: 0ms;
     --dur-base: 0ms;
     --dur-thread: 0ms;

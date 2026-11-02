@@ -359,7 +359,8 @@ describe('the contrast check', () => {
   it('refuses a palette that fails, naming the pair', () => {
     const failures = contrastFailures(roleColours(tokens, { '--c-washed-indigo': '#9aa0b0' }))
     expect(failures.length).toBeGreaterThan(0)
-    expect(contrastMessage(failures[0]!)).toMatch(/^Secondary text on the page is \d\.\d\d : 1; it needs 4\.5 : 1\.$/)
+    // The wording staff read on Settings, Appearance (the ratio rounded down, so a pair just short never reads as passing).
+    expect(contrastMessage(failures[0]!)).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)
   })
 })
 

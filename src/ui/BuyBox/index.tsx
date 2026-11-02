@@ -191,6 +191,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, className, choic
           error={error}
           onGuide={() => setGuideOpen(true)}
           fitNote={product.fitNote}
+          charts={help.charts}
         />
       </div>
 

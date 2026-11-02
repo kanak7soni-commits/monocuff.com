@@ -29,8 +29,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * recently visited pages in the document (hidden) to return to them quickly.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
+  // data-palette: the office keeps tokens.css's colours, typeface and wordmark whatever Settings,
+  // Appearance gives the shop (a staff preview puts the shop's back, src/ui/admin/PreviewFrame).
   return (
-    <div className={styles.frame}>
+    <div className={styles.frame} data-palette="office">
       {children}
       <ToastRegion />
     </div>

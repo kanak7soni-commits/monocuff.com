@@ -141,30 +141,37 @@ const linkFields = (link: { label: string; href: string }, path: string): CopyFi
 ]
 
 export function homeFields(home: HomeDocument): CopyField[] {
+  const oneSideLinks = (['women', 'men'] as const).flatMap((side) => (home.secondaryOneSide?.[side] ? linkFields(home.secondaryOneSide[side]!, `secondaryOneSide.${side}`) : []))
   return [
+    ...(home.title ? [{ path: 'title', text: home.title, kind: 'text' as const, face: 'shop' as const }] : []),
     { path: 'description', text: home.description, kind: 'meta' },
     ...photoFields(home.hero, 'hero'),
     ...photoFields(home.phoneHero, 'phoneHero'),
     { path: 'heroTitle', text: home.heroTitle, kind: 'text', face: 'serif' },
     { path: 'headline.text', text: home.headline.text, kind: 'text', face: 'serif' },
     { path: 'intro', text: home.intro, kind: 'text', face: 'serif' },
+    ...oneSideFields(home.introOneSide, 'introOneSide', { kind: 'text', face: 'serif' }),
     ...linkFields(home.primary, 'primary'),
     ...linkFields(home.secondary, 'secondary'),
+    ...oneSideLinks,
     ...home.look.map((slug, i): CopyField => ({ path: `look.${i}`, text: slug, kind: 'product' })),
     { path: 'categoryFeature.slug', text: home.categoryFeature.slug, kind: 'product' },
     ...home.gifts.map((slug, i): CopyField => ({ path: `gifts.${i}`, text: slug, kind: 'product' })),
+    // The journal band's stories must be on the journal.
+    ...home.journal.map((slug, i): CopyField => ({ path: `journal.${i}`, text: slug, kind: 'story' })),
   ]
 }
 
 export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
   return [
     { path: 'gifting.title', text: bands.gifting.title, kind: 'text', face: 'serif' },
-    { path: 'gifting.categoryLabel', text: bands.gifting.categoryLabel, kind: 'text', face: 'shop' },
+    ...(bands.gifting.line ? [{ path: 'gifting.line', text: bands.gifting.line, kind: 'text' as const, face: 'shop' as const }] : []),
+    { path: 'gifting.categoryLabel', text: bands.gifting.categoryLabel, kind: 'text', face: 'serif' },
     { path: 'gifting.note', text: bands.gifting.note, kind: 'text', face: 'shop' },
     ...photoFields(bands.atelier.image, 'atelier.image'),
     { path: 'atelier.caption', text: bands.atelier.caption, kind: 'text', face: 'shop' },
     { path: 'atelier.title', text: bands.atelier.title, kind: 'text', face: 'serif' },
-    { path: 'atelier.intro', text: bands.atelier.intro, kind: 'text', face: 'serif' },
+    { path: 'atelier.intro', text: bands.atelier.intro, kind: 'text', face: 'shop' },
     ...bands.atelier.details.flatMap((detail, i): CopyField[] => [
       { path: `atelier.details.${i}.term`, text: detail.term, kind: 'text', face: 'serif' },
       { path: `atelier.details.${i}.text`, text: detail.text, kind: 'text', face: 'shop' },
@@ -174,6 +181,11 @@ export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
 }
 
 export function collectionsFields(collections: CollectionsDocument): CopyField[] {
+  const empty = collections.empty
+  const sentence = (value: { before: string; after: string }, path: string): CopyField[] => [
+    { path: `${path}.before`, text: value.before, kind: 'text', face: 'shop' },
+    { path: `${path}.after`, text: value.after, kind: 'text', face: 'shop' },
+  ]
   return [
     ...Object.entries(collections.introductions).map(([key, text]): CopyField => ({ path: `introductions.${key}`, text, kind: 'text', face: 'shop', links: true })),
     ...collections.lookRows.flatMap((row, i): CopyField[] => [
@@ -188,6 +200,18 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
     { path: 'fittingsTile.text', text: collections.fittingsTile.text, kind: 'text', face: 'shop' },
     ...linkFields(collections.fittingsTile.link, 'fittingsTile.link'),
     ...photoFields(collections.fittingsTile.image, 'fittingsTile.image'),
+    ...(empty
+      ? [
+          { path: 'empty.title', text: empty.title, kind: 'text' as const, face: 'serif' as const },
+          ...sentence(empty.category.women, 'empty.category.women'),
+          ...sentence(empty.category.men, 'empty.category.men'),
+          ...sentence(empty.categoryOneSide.women, 'empty.categoryOneSide.women'),
+          ...sentence(empty.categoryOneSide.men, 'empty.categoryOneSide.men'),
+          { path: 'empty.newIn', text: empty.newIn, kind: 'text' as const, face: 'shop' as const },
+          { path: 'empty.saleTitle', text: empty.saleTitle, kind: 'text' as const, face: 'serif' as const },
+          { path: 'empty.sale', text: empty.sale, kind: 'text' as const, face: 'shop' as const },
+        ]
+      : []),
   ]
 }
 

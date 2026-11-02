@@ -1,0 +1,75 @@
+'use server'
+
+import { refused } from '@/lib/admin-result'
+import { addCategory, moveCategory, removeCategory, setCategoryHidden, updateCategory } from '@/server/admin/site/categories'
+import type { SiteResult } from '@/server/admin/site/engine'
+import { authorizeStaff } from '@/server/admin/session'
+import { done, idField, RELOAD, versionField } from './shared'
+
+/*
+ * Catalogue, Categories (src/server/admin/site/categories.ts). Every action checks content.edit
+ * here and the server function checks it again; each takes the category's `id` and the `version`
+ * its form was opened at (a newer one is refused with who saved it), except adding.
+ */
+
+const text = (form: FormData, name: string) => {
+  const value = form.get(name)
+  return typeof value === 'string' ? value : ''
+}
+const ticked = (form: FormData, name: string) => form.get(name) === 'on' || form.get(name) === 'true'
+
+/** Adds a category: `side`, `name`, `slug` (its address), `description`, `addToMenu`, `hidden`. The result carries its `id` and `path`. */
+export async function addCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult<{ id?: number; path?: string }>> {
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  return done(
+    await addCategory(access.staff, {
+      side: text(form, 'side'),
+      name: text(form, 'name'),
+      slug: text(form, 'slug'),
+      description: text(form, 'description'),
+      addToMenu: ticked(form, 'addToMenu'),
+      hidden: !ticked(form, 'shown'),
+    }),
+  )
+}
+
+/** Renames or describes a category: `name`, `description`. */
+export async function updateCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const id = idField.safeParse(form.get('id'))
+  const at = versionField.safeParse(form.get('version'))
+  if (!id.success || !at.success) return refused(RELOAD)
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  return done(await updateCategory(access.staff, id.data, { name: text(form, 'name'), description: text(form, 'description') }, at.data))
+}
+
+/** Shows (`hidden` = false) or hides (`hidden` = true) a category on the shop. */
+export async function setCategoryHiddenAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const id = idField.safeParse(form.get('id'))
+  const hidden = form.get('hidden')
+  if (!id.success || (hidden !== 'true' && hidden !== 'false')) return refused(RELOAD)
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  return done(await setCategoryHidden(access.staff, id.data, hidden === 'true'))
+}
+
+/** Moves a category one place `up` or `down` its side's list. */
+export async function moveCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const id = idField.safeParse(form.get('id'))
+  const direction = form.get('direction')
+  if (!id.success || (direction !== 'up' && direction !== 'down')) return refused(RELOAD)
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  return done(await moveCategory(access.staff, id.data, direction))
+}
+
+/** Removes a category no product uses (asked first on the screen). */
+export async function removeCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
+  const id = idField.safeParse(form.get('id'))
+  const at = versionField.safeParse(form.get('version'))
+  if (!id.success || !at.success) return refused(RELOAD)
+  const access = await authorizeStaff('content.edit')
+  if (!access.ok) return refused(access.message)
+  return done(await removeCategory(access.staff, id.data, at.data))
+}

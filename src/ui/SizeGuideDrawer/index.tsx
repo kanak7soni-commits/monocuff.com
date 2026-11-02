@@ -14,6 +14,7 @@ import {
   modelNote,
   recommendSize,
   sizeGuideTable,
+  type BodyCharts,
   type GarmentMeasurement,
   type Unit,
 } from '@/lib/size-chart'
@@ -32,6 +33,11 @@ export interface SizeHelp {
   whatsappHref: string
   /** Days after delivery that sleeve and hem alterations are complimentary. */
   alterationDays: number
+  /**
+   * The size charts as edited in the office (Catalogue, Size guide; `getSizeCharts()`): the chart,
+   * the size finder and the lines under the size buttons follow them. The starting charts when left out.
+   */
+  charts?: BodyCharts
 }
 
 export interface SizeGuideDrawerProps {
@@ -89,7 +95,7 @@ export function SizeGuideDrawer({
 }: SizeGuideDrawerProps) {
   const id = useId()
   const [unit, setUnit] = useState<Unit>(() => defaultUnit(system))
-  const table = sizeGuideTable({ system, sizes, measurements, unit, garment })
+  const table = sizeGuideTable({ system, sizes, measurements, unit, garment, charts: help.charts })
   const order = sizes?.length ? [...sizes] : (table?.rows.map((row) => row.size) ?? [])
 
   // Find your size: the size usually worn starts at the size chosen, else the model's.
@@ -242,6 +248,7 @@ export function SizeGuideDrawer({
             askHeight={askHeight}
             onChoose={onChoose ? choose : undefined}
             alterationDays={help.alterationDays}
+            charts={help.charts}
           />
         ) : null}
 

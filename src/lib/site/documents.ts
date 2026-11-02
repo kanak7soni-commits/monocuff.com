@@ -212,3 +212,8 @@ export const STORIES_TAG = 'site:stories'
 export const storyTag = (slug: string) => `site:story:${slug}`
 /** The photographs library. */
 export const MEDIA_TAG = 'site:media'
+/**
+ * The categories shown or hidden (Catalogue, Categories): getSettings() leaves a hidden category's
+ * links out of the menus, so hiding or showing one expires it with the catalogue's 'catalog' tag.
+ */
+export const CATEGORIES_TAG = 'site:categories'

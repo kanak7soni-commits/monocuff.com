@@ -1,13 +1,16 @@
 /**
- * Written content for the collection pages: the introduction beside each heading, the editorial
- * rows and the fittings tile. Facts (counts, prices, the model's height and size) come from the
- * catalogue; policies and the season are facts (src/lib/site/facts.ts), so `collectionWordsWith(f)`
- * builds the words from a value for each, for today's pages and for the starting content the office
- * stores (Site, Collections).
+ * The starting content of the collection pages (the office's Site, Collections edits the live words,
+ * stored as the document `collections`): the introduction beside each heading, the editorial
+ * rows, the fittings tile and the words of an empty collection. Facts (counts, prices, the model's
+ * height and size) come from the catalogue; policies and the season are facts
+ * (src/lib/site/facts.ts), so `collectionWordsWith(f)` builds the words from a value for each, for
+ * the starting content the office stores. The helpers below read the words the shop is given (the
+ * published document, or a draft in the staff preview).
  */
 
 import type { CollectionKind } from '@/lib/listing'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
+import { oneSide, type ShopScope } from '@/lib/sides'
 import { store, type Side } from '@/theme/store'
 
 /**
@@ -25,7 +28,37 @@ export interface LookRow {
   caption: string
   /** The pieces in the photograph, in the order listed. */
   productSlugs: string[]
-  image: { src: string; alt: string }
+  /** A built-in photograph, or one from the library with its size. */
+  image: { src: string; alt: string; width?: number; height?: number }
+}
+
+/** The tile that fills a short last row of a collection, the size of a card. */
+export interface FittingsTileWords {
+  eyebrow: string
+  title: string
+  text: string
+  link: { label: string; href: string }
+  /** A built-in photograph, or one from the library with its size. */
+  image: { src: string; alt: string; width?: number; height?: number }
+}
+
+/** The words of an empty category, around its name in lower case: "We have no" tailoring "for men in the shop yet." */
+export interface EmptySentence {
+  before: string
+  after: string
+}
+
+/** What an empty collection says (a new category, New in between arrivals, the Sale between seasons). */
+export interface EmptyWords {
+  /** The heading of an empty category or New in. */
+  title: string
+  /** An empty category's sentence, by side, while the shop sells both. */
+  category: Record<Side, EmptySentence>
+  /** The same while the shop sells only that side (spec/SIDES.md §6): "We have no tailoring in the shop yet." */
+  categoryOneSide: Record<Side, EmptySentence>
+  newIn: string
+  saleTitle: string
+  sale: string
 }
 
 /** The key of a collection's words: "women/coats-jackets", "men/new-in", "women/sale". */
@@ -67,19 +100,38 @@ export function collectionWordsWith(f: FactValues) {
       eyebrow: 'Fittings at the atelier',
       title: `Complimentary sleeve and hem alterations within ${f.alterationDays} days`,
       text: `In person at our ${f.atelierCity} atelier, or by video from anywhere in India.`,
-      link: { label: 'Book a fitting', href: store.announcement.link.href as string },
+      link: { label: 'Book a fitting', href: store.announcement.link.href },
       image: {
         src: '/images/editorial/atelier-tools.jpg',
         alt: 'Hands pinning a paper pattern to black fabric, beside gold tailor’s shears, a tape measure, a box of pins and a tray of pins',
       },
-    },
+    } as FittingsTileWords,
     /** Collections where the fittings tile is not relevant (gloves and bags are not altered). */
     fittingsTileHiddenIn: ['women/accessories', 'men/accessories'],
+    /** What an empty collection says. */
+    empty: {
+      title: 'Nothing here at the moment',
+      category: {
+        women: { before: 'We have no', after: 'for women in the shop yet.' },
+        men: { before: 'We have no', after: 'for men in the shop yet.' },
+      },
+      categoryOneSide: {
+        women: { before: 'We have no', after: 'in the shop yet.' },
+        men: { before: 'We have no', after: 'in the shop yet.' },
+      },
+      newIn: 'New pieces appear here as they arrive.',
+      saleTitle: 'The sale is not on at the moment',
+      sale: 'Sale items appear here when a sale begins.',
+    } as EmptyWords,
   }
 }
 
-/** The collection pages' words; the shop builds them with the live facts (`collectionWordsWith(await getFacts())`). */
-export type CollectionWords = ReturnType<typeof collectionWordsWith>
+/**
+ * The collection pages' words as the shop reads them (`getDocument('collections')`, facts filled
+ * in). A document stored before the empty-collection words were editable has none: the starting
+ * words stand in (`emptyWordsOf`).
+ */
+export type CollectionWords = Omit<ReturnType<typeof collectionWordsWith>, 'empty'> & { empty?: EmptyWords }
 
 const words = collectionWordsWith(startingFacts)
 
@@ -99,13 +151,43 @@ export function collectionDescription(intro: string | null, title: string, store
   return text.length <= 160 ? text : `${text.slice(0, 157).trimEnd()}…`
 }
 
+/** The collection's "shop the look" row, if it has one (a category, New in or Sale). */
 export function lookRowFor(side: Side, kind: CollectionKind, slug: string, from: CollectionWords = words): LookRow | null {
-  if (kind !== 'category') return null
-  return from.lookRows.find((row) => row.side === side && row.slug === slug) ?? null
+  const at = kind === 'category' ? slug : kind
+  return from.lookRows.find((row) => row.side === side && row.slug === at) ?? null
 }
 
 /** Whether the fittings tile shows in a collection (gloves and bags are not altered). */
-export function showsFittingsTile(kind: CollectionKind, slug: string, side?: Side): boolean {
-  if (kind !== 'category') return true
-  return !words.fittingsTileHiddenIn.some((key) => (side ? key === collectionKey(side, kind, slug) : key.endsWith(`/${slug}`)))
+export function showsFittingsTile(kind: CollectionKind, slug: string, side?: Side, from: CollectionWords = words): boolean {
+  const at = kind === 'category' ? slug : kind
+  return !from.fittingsTileHiddenIn.some((key) => (side ? key === `${side}/${at}` : key.endsWith(`/${at}`)))
+}
+
+/** The empty-collection words to use: the document's, or the starting ones for a document stored before they were editable. */
+export function emptyWordsOf(from: CollectionWords): EmptyWords {
+  return from.empty ?? words.empty
+}
+
+/** The words with their empty-collection words filled in (the starting ones for a value stored before they were editable). */
+export function withEmptyWords<T extends CollectionWords>(from: T): T & { empty: EmptyWords } {
+  return { ...from, empty: emptyWordsOf(from) }
+}
+
+/** An empty category's sentence for its name: "We have no tailoring for men in the shop yet."; "&" reads "or". */
+export function emptySentence(sentence: EmptySentence, name: string): string {
+  const noun = name.toLowerCase().replace(' & ', ' or ')
+  return [sentence.before, noun, sentence.after].map((part) => part.trim()).filter(Boolean).join(' ')
+}
+
+/**
+ * What an empty collection says: its heading and sentence. A category's sentence names it, in the
+ * one-side words while the shop sells only its side (spec/SIDES.md §6); New in and the Sale have
+ * their own.
+ */
+export function emptyCollection(collection: { side: Side; kind: CollectionKind; name: string }, from: CollectionWords, scope: ShopScope): { title: string; text: string } {
+  const empty = emptyWordsOf(from)
+  if (collection.kind === 'sale') return { title: empty.saleTitle, text: empty.sale }
+  if (collection.kind === 'new-in') return { title: empty.title, text: empty.newIn }
+  const sentence = oneSide(empty.category[collection.side], { [collection.side]: empty.categoryOneSide[collection.side] }, scope.state)
+  return { title: empty.title, text: emptySentence(sentence, collection.name) }
 }

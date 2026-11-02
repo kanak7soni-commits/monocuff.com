@@ -5,6 +5,7 @@ import {
   FIT_PREFERENCES,
   HEIGHT_BANDS,
   usualSizeOptions,
+  type BodyCharts,
   type FitPreference,
   type SizeRecommendation,
 } from '@/lib/size-chart'
@@ -33,6 +34,8 @@ interface SizeFinderProps {
   onChoose?: (size: string) => void
   /** Days after delivery that sleeve and hem alterations are complimentary (Settings, Policies). */
   alterationDays: number
+  /** The live size charts (the usual sizes' equivalents); the starting ones when left out. */
+  charts?: BodyCharts
 }
 
 /**
@@ -40,9 +43,9 @@ interface SizeFinderProps {
  * they like, then the recommendation with where the hem will fall and a button that chooses the
  * size in the buy box. The recommendation is a polite status, so each change is read out.
  */
-export function SizeFinder({ system, sizes, state, onState, recommendation, length, askHeight, onChoose, alterationDays }: SizeFinderProps) {
+export function SizeFinder({ system, sizes, state, onState, recommendation, length, askHeight, onChoose, alterationDays, charts }: SizeFinderProps) {
   const id = useId()
-  const usual = usualSizeOptions(system, sizes)
+  const usual = usualSizeOptions(system, sizes, charts)
 
   return (
     <section aria-labelledby={`${id}-h`} className={`${styles.section} ${styles.ruled}`}>

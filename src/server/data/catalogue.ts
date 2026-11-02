@@ -113,6 +113,8 @@ export const FABRICS = [
     usedFor: 'Shirts and dresses',
     description: 'A close, dense linen woven in Northern Ireland. It creases less than most linen and softens with every wash.',
     swatchImage: '/images/fabrics/irish-linen.jpg',
+    // With Men only the shop makes no dresses (spec SIDES.md §9); nothing shows until a linen piece is on sale.
+    oneSide: { usedFor: { men: 'Shirts' } },
   },
   {
     slug: 'washed-silk',

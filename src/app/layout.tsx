@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from 'next'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { siteMetadata } from '@/lib/metadata'
+import { appearanceStyle, themeColourOf } from '@/lib/site/appearance'
 import { brandOf, derivedSettings, storeWording } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
+import { getDyeBook } from '@/server/site/dye-book'
+import { fontClasses } from '@/theme/fonts'
 import { store } from '@/theme/store'
-import { houseFont, shopFont } from '@/theme/fonts'
 import { BrandProvider } from '@/ui/Brand'
 import './globals.css'
 
@@ -19,17 +21,21 @@ export async function generateMetadata(): Promise<Metadata> {
   return siteMetadata({ name: settings.store.name, description, title })
 }
 
-export const viewport: Viewport = {
-  themeColor: store.themeColor,
-  width: 'device-width',
-  initialScale: 1,
+/** The browser bar's colour on phones follows the page background (Settings, Appearance). */
+export async function generateViewport(): Promise<Viewport> {
+  const { appearance } = await getSettings()
+  const book = getDyeBook()
+  return { themeColor: book ? themeColourOf(appearance, book) : store.themeColor, width: 'device-width', initialScale: 1 }
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const settings = await getSettings()
   const { phoneHref, whatsappHref } = derivedSettings(settings)
+  // The colours, house face and wordmark spacing changed in Settings, Appearance; nothing for the starting appearance.
+  const book = getDyeBook()
+  const appearance = book ? appearanceStyle(settings.appearance, book) : {}
   return (
-    <html lang="en-IN" className={`${houseFont.variable} ${shopFont.variable}`}>
+    <html lang="en-IN" className={fontClasses} style={Object.keys(appearance).length ? (appearance as CSSProperties) : undefined}>
       <body>
         <BrandProvider brand={brandOf(settings)} contact={{ phone: settings.contact.clientServices.phone, phoneHref, whatsappHref }}>
           {children}

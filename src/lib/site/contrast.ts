@@ -25,33 +25,37 @@ export interface ContrastPair {
   /** The role behind it ("--ground"). */
   ground: string
   min: number
-  /** In words, for a refusal: "Text on the page". */
+  /** In words, for a refusal: "Muted text on the page background". */
   label: string
+  /** The label names several things ("Sale prices"): "are too faint". */
+  plural?: true
+  /** The edges of controls, which must be seen rather than read (3 : 1). */
+  edge?: true
 }
 
 /** Text roles on the light grounds, the inverse text on indigo deep, and the controls' edge. */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...(
     [
-      ['--ink', 'Text'],
-      ['--ink-muted', 'Secondary text'],
-      ['--thread-text', 'Alerts and the thread in text'],
-      ['--negative', 'Errors'],
-      ['--sale', 'Sale prices'],
-      ['--positive', 'In stock and delivered'],
-      ['--chalk', 'The chalk mark'],
+      ['--ink', 'Text', false],
+      ['--ink-muted', 'Muted text', false],
+      ['--thread-text', 'Alerts and link hovers', true],
+      ['--negative', 'Error messages', true],
+      ['--sale', 'Sale prices', true],
+      ['--positive', '“In stock” and “Delivered”', true],
+      ['--chalk', 'The chalk mark', false],
     ] as const
-  ).flatMap(([text, label]) => [
-    { text, ground: '--ground', min: 4.5, label: `${label} on the page` },
-    { text, ground: '--surface', min: 4.5, label: `${label} on panels` },
+  ).flatMap(([text, label, plural]): ContrastPair[] => [
+    { text, ground: '--ground', min: 4.5, label: `${label} on the page background`, ...(plural ? { plural: true as const } : {}) },
+    { text, ground: '--surface', min: 4.5, label: `${label} on panels and drawers`, ...(plural ? { plural: true as const } : {}) },
   ]),
-  { text: '--ink', ground: '--tag', min: 4.5, label: 'Text on labels and tags' },
-  { text: '--ink-muted', ground: '--tag', min: 4.5, label: 'Secondary text on labels and tags' },
-  { text: '--surface', ground: '--ink', min: 4.5, label: 'Text on filled buttons' },
-  { text: '--inverse-text', ground: '--inverse', min: 4.5, label: 'Text on the footer' },
-  { text: '--inverse-muted', ground: '--inverse', min: 4.5, label: 'Secondary text on the footer' },
+  { text: '--ink', ground: '--tag', min: 4.5, label: 'Text on woven labels and tags' },
+  { text: '--ink-muted', ground: '--tag', min: 4.5, label: 'Muted text on woven labels and tags' },
+  { text: '--surface', ground: '--ink', min: 4.5, label: 'Words on filled buttons' },
+  { text: '--inverse-text', ground: '--inverse', min: 4.5, label: 'Headings on the footer', plural: true },
+  { text: '--inverse-muted', ground: '--inverse', min: 4.5, label: 'Muted text on the footer' },
   { text: '--inverse-small', ground: '--inverse', min: 4.5, label: 'Small print on the footer' },
-  { text: '--line', ground: '--ground', min: 3, label: 'The edges of fields and size buttons' },
+  { text: '--line', ground: '--ground', min: 3, label: 'The edges of fields and size buttons on the page background', plural: true, edge: true },
 ]
 
 export interface ContrastFailure {
@@ -64,9 +68,18 @@ export function contrastFailures(colour: (role: string) => string): ContrastFail
   return CONTRAST_PAIRS.map((pair) => ({ pair, ratio: contrastRatio(colour(pair.text), colour(pair.ground)) })).filter(({ pair, ratio }) => ratio < pair.min)
 }
 
-/** "Secondary text on the page is 3.9 : 1; it needs 4.5 : 1." */
+/** A ratio as staff read it, rounded down so a pair just short never reads as passing: 4.49 → "4.4". */
+export function ratioWords(ratio: number): string {
+  return (Math.floor(ratio * 10) / 10).toFixed(1).replace(/\.0$/, '')
+}
+
+/**
+ * "Muted text on the page background is too faint to read: 3.9 to 1, it needs 4.5 to 1." (edges:
+ * "…are too faint to see: 2.8 to 1, they need 3 to 1.")
+ */
 export function contrastMessage({ pair, ratio }: ContrastFailure): string {
-  return `${pair.label} is ${(Math.floor(ratio * 100) / 100).toFixed(2)} : 1; it needs ${pair.min} : 1.`
+  const [is, it] = pair.plural ? ['are', 'they need'] : ['is', 'it needs']
+  return `${pair.label} ${is} too faint to ${pair.edge ? 'see' : 'read'}: ${ratioWords(ratio)} to 1, ${it} ${pair.min} to 1.`
 }
 
 /**

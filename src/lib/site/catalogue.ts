@@ -1,0 +1,275 @@
+/**
+ * The catalogue's lists as the office edits them (Catalogue: Categories, Fabrics): the rules a
+ * category's address follows, the forms of a category and a fabric, the words checked before
+ * saving, which menu links a hidden category takes off the shop, and how the fabric grids are laid
+ * out by how many fabrics there are (spec SIDES.md §9, decision 30). Pure, so the office's forms,
+ * the server and the unit tests share them.
+ */
+
+import { z } from 'zod'
+import { slugify, SPECIAL_COLLECTIONS } from '@/lib/listing'
+import { oneSide, type ShopState } from '@/lib/sides'
+import type { CopyField } from './copy-checks'
+import { ADDRESS_PART, altSchema, line, photoSrcSchema } from './fields'
+import type { MenusSettings } from './settings'
+
+/* ───────────────────────── Categories ───────────────────────── */
+
+/** The sides a category belongs to. Categories "for women and men" hold pieces sold on both sides (the gloves); they have no page of their own. */
+export type CategorySide = 'women' | 'men' | 'unisex'
+
+export const CATEGORY_SIDE_NAMES: Record<CategorySide, string> = { women: 'Women', men: 'Men', unisex: 'For women and men' }
+
+/** The longest address a category can have ("/women/" and up to 40 characters). */
+export const CATEGORY_ADDRESS_MAX = 40
+
+/** Addresses every side already uses for its own collections: New in and Sale. */
+export const RESERVED_CATEGORY_ADDRESSES: readonly string[] = SPECIAL_COLLECTIONS
+
+/** The address offered for a new category's name: "Evening wear" → "evening-wear". */
+export function suggestedCategoryAddress(name: string): string {
+  return slugify(name).slice(0, CATEGORY_ADDRESS_MAX).replace(/-+$/, '')
+}
+
+/**
+ * Why an address cannot be a new category's, in words, or null when it can: the form it must take,
+ * New in and Sale (every side has them), and an address the side already has. `taken` lists the
+ * side's addresses in use, hidden categories included.
+ */
+export function categoryAddressProblem(address: string, side: CategorySide, taken: readonly string[]): string | null {
+  const value = address.trim()
+  if (!value) return 'Enter the address.'
+  if (value.length < 2) return 'Make the address at least 2 characters long.'
+  if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the address to ${CATEGORY_ADDRESS_MAX} characters.`
+  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example evening-wear.'
+  const prefix = side === 'unisex' ? '' : `/${side}/`
+  if (RESERVED_CATEGORY_ADDRESSES.includes(value)) {
+    return `${prefix}${value} is the address of ${value === 'sale' ? 'Sale' : 'New in'}, which every side has. Choose another address.`
+  }
+  if (taken.includes(value)) {
+    return side === 'unisex' ? `There is already a category for women and men at ${value}.` : `${CATEGORY_SIDE_NAMES[side]} already has a category at ${prefix}${value}.`
+  }
+  return null
+}
+
+/** The shop address of a side's category: "/women/coats-jackets" (null for the categories for women and men, which have none). */
+export function categoryPath(side: CategorySide, slug: string): string | null {
+  return side === 'unisex' ? null : `/${side}/${slug}`
+}
+
+/** What can change once a category exists (its address cannot). */
+export const categoryDetailsSchema = z.object({
+  /** In the menus and as the collection's heading. */
+  name: line('the category’s name', 32),
+  /** A sentence about it, used where its collection has no introduction of its own. */
+  description: z
+    .string()
+    .trim()
+    .max(200, 'Keep the description to 200 characters.')
+    .refine((value) => !/[\r\n]/.test(value), 'Keep the description on one line.')
+    .transform((value) => value || null),
+})
+export type CategoryDetails = z.output<typeof categoryDetailsSchema>
+
+export const newCategorySchema = categoryDetailsSchema.extend({
+  side: z.enum(['women', 'men'], { error: 'Choose Women or Men.' }),
+  slug: z.string({ error: 'Enter the address.' }).trim().toLowerCase(),
+  /** Add a link to the side's menu (Site, Menus and footer) as it is added. */
+  addToMenu: z.boolean(),
+  /** Show it on the shop at once, or keep it hidden while it is prepared. */
+  hidden: z.boolean(),
+})
+export type NewCategory = z.output<typeof newCategorySchema>
+
+/** A category's words for the copy checks: its name and description are set in the house serif (the collection's heading and introduction). */
+export function categoryFields(value: { name: string; description: string | null }): CopyField[] {
+  return [
+    { path: 'name', text: value.name, kind: 'text', face: 'serif' },
+    { path: 'description', text: value.description ?? '', kind: 'text', face: 'serif' },
+  ]
+}
+
+/** Where a new category's link goes in its side's menu: after the side's last category link, else before Sale and the journal, else at the end. */
+export function menuWithCategory(items: MenusSettings['nav']['women'], link: { label: string; href: string }, categoryPaths: readonly string[]): MenusSettings['nav']['women'] {
+  if (items.some((item) => item.href === link.href)) return items
+  const lastCategory = items.reduce((at, item, index) => (categoryPaths.includes(item.href) ? index : at), -1)
+  const beforeSale = items.findIndex((item) => item.emphasis === 'sale' || item.href === '/journal' || /\/sale$/.test(item.href))
+  const at = lastCategory >= 0 ? lastCategory + 1 : beforeSale >= 0 ? beforeSale : items.length
+  return [...items.slice(0, at), { label: link.label, href: link.href }, ...items.slice(at)]
+}
+
+/**
+ * The menus as the shop shows them while some categories are hidden: every link to a hidden
+ * category's collection is left out (the Women and Men menus, the services column, the phone menu
+ * and the footer's columns). The stored menus keep the links, so showing the category again brings
+ * them back. A footer column left with no link is left out too.
+ */
+export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<string>): MenusSettings {
+  if (!hiddenPaths.size) return menus
+  const open = <T extends { href: string }>(links: readonly T[]) => links.filter((link) => !hiddenPaths.has(link.href.split(/[?#]/)[0]!.replace(/\/+$/, '')))
+  return {
+    ...menus,
+    nav: { women: open(menus.nav.women), men: open(menus.nav.men) },
+    services: open(menus.services),
+    menuLinks: open(menus.menuLinks),
+    footer: {
+      ...menus.footer,
+      columns: menus.footer.columns.map((column) => ({ ...column, links: open(column.links) })).filter((column) => column.links.length > 0),
+    },
+  }
+}
+
+/* ───────────────────────── Fabrics ───────────────────────── */
+
+/** "Wording for one side" for one field: the words shown instead while the shop sells only women or only men (SIDES.md §12.2). */
+function oneSideVersion(what: string, max: number) {
+  const version = (side: string) =>
+    z
+      .string()
+      .trim()
+      .max(max, `Keep ${what} for ${side} to ${max} characters.`)
+      .optional()
+      .transform((value) => value || undefined)
+  return z
+    .object({ women: version('women only'), men: version('men only') })
+    .optional()
+    .transform((value) => (value && (value.women || value.men) ? value : undefined))
+}
+
+export const fabricSchema = z.object({
+  name: line('the fabric’s name', 40),
+  /** "Biella, Italy": where it is woven. */
+  origin: line('where it is woven', 60),
+  /** "620 g per metre" */
+  weight: z
+    .string()
+    .trim()
+    .max(40, 'Keep the weight to 40 characters.')
+    .refine((value) => !/[\r\n]/.test(value), 'Keep the weight on one line.')
+    .transform((value) => value || null),
+  /** What it is like, set in the house serif on its page. */
+  description: z
+    .string({ error: 'Describe the fabric.' })
+    .trim()
+    .min(20, 'Describe the fabric in a sentence or two.')
+    .max(400, 'Keep the description to 400 characters.'),
+  /** What we make from it: "Coats", "Shirts and dresses". Shown once a piece in it is on sale. */
+  usedFor: line('what we make from it', 60),
+  swatch: z.object({
+    src: photoSrcSchema,
+    width: z.number().int().positive().nullable().optional(),
+    height: z.number().int().positive().nullable().optional(),
+    alt: altSchema,
+  }),
+  oneSide: z
+    .object({
+      usedFor: oneSideVersion('what we make from it', 60),
+      description: oneSideVersion('the description', 400),
+    })
+    .optional()
+    .transform((value) => {
+      const out: { usedFor?: { women?: string; men?: string }; description?: { women?: string; men?: string } } = {}
+      if (!value) return out
+      if (value.usedFor) out.usedFor = value.usedFor
+      if (value.description) out.description = value.description
+      return out
+    }),
+})
+export type FabricInput = z.input<typeof fabricSchema>
+export type FabricValue = z.output<typeof fabricSchema>
+
+export const newFabricSchema = fabricSchema.extend({
+  slug: z.string({ error: 'Enter the address.' }).trim().toLowerCase(),
+})
+
+/** Why an address cannot be a new fabric's ("/fabrics/<address>"), or null. */
+export function fabricAddressProblem(address: string, taken: readonly string[]): string | null {
+  const value = address.trim()
+  if (!value) return 'Enter the address.'
+  if (value.length < 2) return 'Make the address at least 2 characters long.'
+  if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the address to ${CATEGORY_ADDRESS_MAX} characters.`
+  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example harris-tweed.'
+  if (taken.includes(value)) return `There is already a fabric at /fabrics/${value}.`
+  return null
+}
+
+/** The description of a swatch when none is written: "Loden, close up" (as the shop has always said). */
+export function swatchAlt(fabric: { name: string; swatchAlt?: string | null }): string {
+  return fabric.swatchAlt?.trim() || `${fabric.name}, close up`
+}
+
+/** A fabric's words for the copy checks (its name and description are in the house serif). */
+export function fabricFields(value: { name: string; origin: string; weight: string | null; description: string; usedFor: string; swatch: { src: string; width?: number | null; height?: number | null; alt: string }; oneSide?: FabricValue['oneSide'] }): CopyField[] {
+  const fields: CopyField[] = [
+    { path: 'name', text: value.name, kind: 'text', face: 'serif' },
+    { path: 'origin', text: value.origin, kind: 'text' },
+    { path: 'weight', text: value.weight ?? '', kind: 'text' },
+    { path: 'description', text: value.description, kind: 'text', face: 'serif' },
+    { path: 'usedFor', text: value.usedFor, kind: 'text' },
+    { path: 'swatch.src', text: value.swatch.src, kind: 'photo', photo: { width: value.swatch.width ?? undefined, height: value.swatch.height ?? undefined } },
+    { path: 'swatch.alt', text: value.swatch.alt, kind: 'alt' },
+  ]
+  for (const side of ['women', 'men'] as const) {
+    const usedFor = value.oneSide?.usedFor?.[side]
+    const description = value.oneSide?.description?.[side]
+    if (usedFor) fields.push({ path: `oneSide.usedFor.${side}`, text: usedFor, kind: 'text' })
+    if (description) fields.push({ path: `oneSide.description.${side}`, text: description, kind: 'text', face: 'serif' })
+  }
+  return fields
+}
+
+/** A fabric's "Used for" and description as the shop shows them in a state (both sides: as stored). */
+export function fabricWording<F extends { usedFor: string | null; description: string; oneSide?: FabricValue['oneSide'] | null }>(fabric: F, state: ShopState): F {
+  if (state === 'both' || !fabric.oneSide) return fabric
+  return {
+    ...fabric,
+    usedFor: fabric.usedFor === null ? null : oneSide(fabric.usedFor, fabric.oneSide.usedFor, state),
+    description: oneSide(fabric.description, fabric.oneSide.description, state),
+  }
+}
+
+/* ───────────────────────── The fabric grids, by count (SIDES.md §9, decision 30) ───────────────────────── */
+
+/**
+ * How /fabrics lays out its swatches from 1080 px: five or more in today's auto-fill grid
+ * (`auto`), three or four in that many equal columns (`columns`), one or two in the first columns
+ * of a three-column grid with the closing line beside them (`beside`). Phones and tablets keep two
+ * and three columns whatever the count.
+ */
+export type FabricIndexForm = { kind: 'auto' } | { kind: 'columns'; columns: 3 | 4 } | { kind: 'beside' }
+
+export function fabricIndexForm(count: number): FabricIndexForm {
+  if (count >= 5) return { kind: 'auto' }
+  if (count >= 3) return { kind: 'columns', columns: count as 3 | 4 }
+  return { kind: 'beside' }
+}
+
+/**
+ * How a fabric page's "Other fabrics" lays out: one to three in the home band's short form (the
+ * heading, a note and "All fabrics (n)" take the columns the swatches leave: two or three of four
+ * from 1080 px, one of three from 768 px); four or more in the auto-fill row as built.
+ *
+ * SIDES.md decision 30 also gives four swatches four equal columns from 1080 px. That changes the
+ * starting content's fabric pages at 1440 px (four in five tracks today), so it waits for the sides
+ * assignment, which turns it on here: `count === 4 ? { kind: 'four' } : …` with `.othersFour`.
+ */
+export type OtherFabricsForm = { kind: 'auto' } | { kind: 'short'; count: 1 | 2 | 3 }
+
+export function otherFabricsForm(count: number): OtherFabricsForm {
+  if (count >= 4 || count < 1) return { kind: 'auto' }
+  return { kind: 'short', count: count as 1 | 2 | 3 }
+}
+
+/** The image `sizes` of a swatch in each /fabrics form (the frame's width). */
+export function fabricIndexSizes(form: FabricIndexForm): string {
+  switch (form.kind) {
+    case 'auto':
+      return '(min-width: 1440px) 245px, (min-width: 1080px) 21vw, (min-width: 768px) 30vw, 46vw'
+    case 'columns':
+      return form.columns === 3
+        ? '(min-width: 1440px) 421px, (min-width: 1080px) 29vw, (min-width: 768px) 30vw, 46vw'
+        : '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-width: 768px) 30vw, 46vw'
+    case 'beside':
+      return '(min-width: 1440px) 421px, (min-width: 1080px) 29vw, (min-width: 768px) 30vw, 46vw'
+  }
+}

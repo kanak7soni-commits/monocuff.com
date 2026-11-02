@@ -1,7 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { staticImage } from '@/lib/images'
 import { formatINR } from '@/lib/money'
 import {
   filterCount,
@@ -14,11 +13,13 @@ import {
   type ListingQuery,
 } from '@/lib/listing'
 import { cardImageSizes } from '@/lib/product-display'
-import { heightLabel } from '@/lib/sizes'
+import { editorialImage } from '@/lib/images'
+import { lookModelLine, shownPicks } from '@/lib/site/home'
+import type { ShopScope } from '@/lib/sides'
 import { getCategories, getProduct, listProducts } from '@/server/catalog'
 import { getLookPieces } from '@/server/editorial'
 import { getListingItems, getListingPage, type Collection } from '@/server/listing'
-import { getFacts } from '@/server/site'
+import { shownProductSlugs } from '@/server/site/shown'
 import type { Side } from '@/theme/store'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { Price } from '@/ui/Price'
@@ -26,7 +27,7 @@ import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid, ProductGridItem, ProductGridRow } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { Skeleton } from '@/ui/Skeleton'
-import { collectionWordsWith, showsFittingsTile, type LookRow as LookRowContent } from '@/content/collections'
+import { emptyCollection, showsFittingsTile, type CollectionWords, type LookRow as LookRowContent } from '@/content/collections'
 import { FilterControls, FilterLink, ListingFrame, LoadMore } from './ListingControls'
 import styles from './collection.module.css'
 
@@ -54,19 +55,23 @@ export interface CollectionResultsProps {
   searchParams: SearchParams
   /** The "shop the look" row, also part of the static shell's placeholder. */
   renderLook: RenderLook | null
+  /** The collection words (Site, Collections): published, or the draft in the staff preview. */
+  words: CollectionWords
+  /** What the shop sells now. */
+  scope: ShopScope
 }
 
 /** Filters, applied filters, the grid and "Load more" for the view the address describes. */
-export async function CollectionResults({ collection, searchParams, renderLook }: CollectionResultsProps) {
+export async function CollectionResults({ collection, searchParams, renderLook, words, scope }: CollectionResultsProps) {
   const requested = parseListingQuery(await searchParams)
   const view = await getListingPage(collection, requested)
   const { query, facets, total, cards, collectionTotal } = view
-  if (collectionTotal === 0) return <EmptyCollection collection={collection} />
+  if (collectionTotal === 0) return <EmptyCollection collection={collection} words={words} scope={scope} />
   const shown = cards.length
   // Look and tile follow the collection, not a narrowed view (a size alone still shows the look).
   const showLook = renderLook != null && filterCount({ ...query, sizes: [] }) === 0
   const allShown = shown >= total
-  const tile = allShown && showsFittingsTile(collection.kind, collection.slug) ? tileClass(shown) : null
+  const tile = allShown && showsFittingsTile(collection.kind, collection.slug, collection.side, words) ? tileClass(shown) : null
 
   return (
     <>
@@ -99,7 +104,7 @@ export async function CollectionResults({ collection, searchParams, renderLook }
               )}
               {tile ? (
                 <ProductGridItem key="fittings" className={tile === 'both' ? undefined : styles[tile]}>
-                  <FittingsTile eager={shown < 3} />
+                  <FittingsTile tile={words.fittingsTile} eager={shown < 3} />
                 </ProductGridItem>
               ) : null}
             </ProductGrid>
@@ -176,26 +181,17 @@ function NoMatches({ query, collectionTotal, name }: { query: ListingQuery; coll
   )
 }
 
-/** A collection with nothing in it yet (a new category, or the Sale between seasons). */
-export async function EmptyCollection({ collection }: { collection: Collection }) {
+/** A collection with nothing in it yet (a new category, New in between arrivals, or the Sale between seasons): the words of Site, Collections. */
+export async function EmptyCollection({ collection, words, scope }: { collection: Collection; words: CollectionWords; scope: ShopScope }) {
   const categories = (await getCategories(collection.side)).filter((c) => c.count > 0 && c.slug !== collection.slug)
-  const owner = collection.side === 'men' ? 'men' : 'women'
-  const title = collection.kind === 'sale' ? 'The sale is not on at the moment' : 'Nothing here at the moment'
-  // "We have no tailoring for men in the shop yet." reads correctly for plural and mass nouns alike.
-  const noun = collection.name.toLowerCase().replace(' & ', ' or ')
+  const { title, text } = emptyCollection(collection, words, scope)
   return (
     <section className={styles.empty} aria-labelledby="empty-collection">
       <div className={styles.emptyText}>
         <h2 id="empty-collection" className={styles.emptyTitle}>
           {title}
         </h2>
-        <p className={styles.emptyLede}>
-          {collection.kind === 'sale'
-            ? 'Sale items appear here when a sale begins.'
-            : collection.kind === 'new-in'
-              ? 'New pieces appear here as they arrive.'
-              : `We have no ${noun} for ${owner} in the shop yet.`}
-        </p>
+        <p className={styles.emptyLede}>{text}</p>
         {categories.length ? (
           <nav aria-labelledby="empty-categories" className={styles.emptyNav}>
             <h3 id="empty-categories" className={styles.emptyNavTitle}>
@@ -242,25 +238,23 @@ function EmptyFigure() {
 
 /* ───────────────────────── The look row ───────────────────────── */
 
-/** "Layered for evening": the campaign photograph, the pieces in it and their prices, from the catalogue. */
+/**
+ * "Layered for evening": the campaign photograph, the pieces in it and their prices, from the
+ * catalogue. A piece no longer shown leaves the row (spec/SIDES.md §6), and the model's line follows
+ * the pieces left; with none left the row is not shown and the grid runs on.
+ */
 export async function LookRow({ look, side, copy = 'all' }: { look: LookRowContent; side: Side; copy?: LookCopy }) {
+  const slugs = shownPicks(look.productSlugs, new Set(await shownProductSlugs()))
+  if (slugs.length === 0) return null
   const [cards, details, pieces] = await Promise.all([
-    listProducts({ slugs: look.productSlugs, limit: look.productSlugs.length }),
-    Promise.all(look.productSlugs.map((slug) => getProduct(slug))),
-    getLookPieces(look.productSlugs),
+    listProducts({ slugs, limit: slugs.length }),
+    Promise.all(slugs.map((slug) => getProduct(slug))),
+    getLookPieces(slugs),
   ])
   if (cards.length === 0) return null
-  const models = details.map((p) => p?.details.model ?? null)
-  const sameModel =
-    models.length > 1 &&
-    models.every((m) => m && m.heightCm === models[0]!.heightCm && m.size === models[0]!.size) &&
-    models[0]
-  // Non-breaking spaces keep "5 ft 8 in" and "size S" together.
-  const modelLine = sameModel
-    ? `The model is ${heightLabel(sameModel.heightCm).replace(/ /g, '\u00a0')} and wears size\u00a0${sameModel.size} in ${models.length === 2 ? 'both' : 'each'}.`
-    : null
+  const modelLine = lookModelLine(details.map((p) => p?.details.model ?? null))
   const lookTotal = pieces.reduce((sum, piece) => sum + piece.price, 0)
-  const image = staticImage(look.image.src)
+  const image = editorialImage(look.image)
   const headingId = `look-${look.slug}-${copy}`
 
   return (
@@ -313,10 +307,9 @@ export async function LookRow({ look, side, copy = 'all' }: { look: LookRowConte
 /* ───────────────────────── Fittings tile ───────────────────────── */
 
 /** `eager` when the tile sits in the first row (a collection of one or two items), above the fold. */
-async function FittingsTile({ eager = false }: { eager?: boolean }) {
-  // Its words state the alterations window and the atelier's city as they are now (the live facts).
-  const FITTINGS_TILE = collectionWordsWith(await getFacts()).fittingsTile
-  const image = staticImage(FITTINGS_TILE.image.src)
+function FittingsTile({ tile, eager = false }: { tile: CollectionWords['fittingsTile']; eager?: boolean }) {
+  // Its words state the alterations window and the atelier's city as they are now (the facts are filled in).
+  const image = editorialImage(tile.image)
   return (
     <aside className={styles.tile} aria-labelledby="fittings-tile">
       <div className={styles.tileMedia}>
@@ -324,23 +317,23 @@ async function FittingsTile({ eager = false }: { eager?: boolean }) {
           src={image.src}
           width={image.width}
           height={image.height}
-          alt={FITTINGS_TILE.image.alt}
+          alt={tile.image.alt}
           sizes={cardImageSizes()}
           quality={75}
           loading={eager ? 'eager' : 'lazy'}
           className={styles.tileImage}
         />
         <div className={styles.tileOverlay}>
-          <p className={styles.tileEyebrow}>{FITTINGS_TILE.eyebrow}</p>
+          <p className={styles.tileEyebrow}>{tile.eyebrow}</p>
           <h2 id="fittings-tile" className={styles.tileTitle}>
-            {FITTINGS_TILE.title}
+            {tile.title}
           </h2>
         </div>
       </div>
       <div className={styles.tileBody}>
-        <p className={styles.tileText}>{FITTINGS_TILE.text}</p>
-        <Link href={FITTINGS_TILE.link.href} className={styles.tileLink}>
-          {FITTINGS_TILE.link.label}
+        <p className={styles.tileText}>{tile.text}</p>
+        <Link href={tile.link.href} className={styles.tileLink}>
+          {tile.link.label}
         </Link>
       </div>
     </aside>

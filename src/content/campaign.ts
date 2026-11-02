@@ -1,8 +1,12 @@
 /**
- * The home page campaign for each side: the photograph, the season's headline and paragraph,
- * the look shown in the photograph, the photograph beside "Shop by category" and the gifts.
- * Words follow the Home (women) and MHome (men) boards; prices, counts and sizes come from the
- * catalogue when the page is built. Change the season here and in src/theme/store.ts.
+ * The starting content of the home pages (the office's Site, Home pages edits the live ones, stored
+ * as the documents home.women, home.men and home.bands): for each side the photograph, the season's
+ * headline and paragraph, the look shown in the photograph, the photograph beside "Shop by
+ * category", the gifts and the words search engines show; and the bands both pages share (the
+ * gifting band and the atelier band). Words follow the Home (women) and MHome (men) boards; prices,
+ * counts and sizes come from the catalogue when the page is built. "Wording for one side" and the
+ * Women gifts list follow spec/SIDES.md §5 and §5.1 (with both sides open the page reads as the
+ * boards).
  */
 
 import images from '@/data/images.json'
@@ -18,7 +22,15 @@ export interface CampaignImage {
   position?: string
 }
 
+/** A link shown as words. */
+export interface CampaignLink {
+  label: string
+  href: string
+}
+
 export interface Campaign {
+  /** The browser tab's and search results' title, before " | Tenter": "Women’s clothing". */
+  title: string
   /** The side's home page in search results and link previews (at most 160 characters). */
   description: string
   /** The full-bleed photograph from 768 px. */
@@ -32,13 +44,17 @@ export interface Campaign {
   /** The display headline, with the one word that carries the tailor's chalk mark. */
   headline: { text: string; chalk: string }
   intro: string
+  /** The paragraph while the shop sells this side only (spec/SIDES.md §5): left out, the paragraph stands. */
+  introOneSide?: { women?: string; men?: string }
   /** The one filled button, a full-scope link. */
-  primary: { label: string; href: string }
+  primary: CampaignLink
   /** The story behind the season. */
-  secondary: { label: string; href: string }
+  secondary: CampaignLink
+  /** The second link while the shop sells this side only (spec/SIDES.md §5). */
+  secondaryOneSide?: { women?: CampaignLink; men?: CampaignLink }
   /** The product photographed beside "Shop by category". */
   categoryFeature: { slug: string; position?: string }
-  /** Gift pieces for the gifting band, in order; the first runs across two columns. */
+  /** Gift pieces for the gifting band, in order: the band shows the first two on sale, the first across two columns. */
   gifts: string[]
 }
 
@@ -54,6 +70,7 @@ export function photoCredit(src: string): string | null {
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
   return {
     women: {
+      title: 'Women’s clothing',
       description:
         'Coats for winter and travel, made in Portugal and finished by hand, with knitwear and silk. Complimentary delivery and returns across India.',
       hero: {
@@ -70,12 +87,20 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
       look: ['the-ink-coat', 'the-roll-neck'],
       headline: { text: 'Coats for winter and travel', chalk: 'travel' },
       intro: `Our ${f.season} coats range from showerproof cotton trenches for milder cities to double-faced wool and loden for a Delhi December or a winter abroad. Each one is made in Portugal, with its seams, buttons and hems finished by hand.`,
+      // With Women only, loden (a fabric only men's pieces use) leaves the paragraph (SIDES.md §5).
+      introOneSide: {
+        women: `Our ${f.season} coats range from showerproof cotton trenches for milder cities to double-faced wool for a Delhi December or a winter abroad. Each one is made in Portugal, with its seams, buttons and hems finished by hand.`,
+      },
       primary: { label: 'Shop women’s coats', href: '/women/coats-jackets' },
       secondary: { label: 'How a coat is finished', href: '/journal/making-the-reading-coat' },
+      // With Women only, the men's story gives way to one written for both (SIDES.md §5).
+      secondaryOneSide: { women: { label: 'How a coat is cut', href: '/journal/why-we-cut-one-layer-at-a-time' } },
       categoryFeature: { slug: 'the-ecru-trench', position: '50% 70%' },
-      gifts: ['the-driving-gloves', 'the-merino-crew'],
+      // The band shows the first two on sale: the gloves and the Merino Crew, or with Women only the gloves and the Roll-neck (SIDES.md §5.1).
+      gifts: ['the-driving-gloves', 'the-merino-crew', 'the-roll-neck'],
     },
     men: {
+      title: 'Men’s clothing',
       description:
         'Loden and wool coats for men, made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India.',
       hero: {
@@ -103,23 +128,33 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
 
 export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
 
+/** The announcement's first sentence (src/theme/store.ts): "Order by Tuesday 3 November for delivery before Diwali." */
+export function firstSentence(text: string): string {
+  return `${text.split('. ')[0]?.replace(/\.$/, '')}.`
+}
+
 /**
  * The gifting band on both home pages and its row under "Shop by category": the season's gifts,
- * then the gift card. The first line of the band is the announcement's first sentence (store.ts).
+ * then the gift card. Its first line starts as the announcement's first sentence.
  */
 export const gifting = {
+  /** Whether the band (and its row under Shop by category) shows, on both home pages. */
+  on: true,
   title: 'Diwali gifts',
+  /** The band's first line, under its title. */
+  line: firstSentence(store.announcement.text),
   /** The row in the category index that leads to the band. */
   categoryLabel: 'Diwali gifts & gift cards',
   note: 'Gift wrapping and a handwritten card are complimentary. We never include prices in a gift parcel.',
-} as const
+}
 
 /** The atelier band, the same on both sides, with each fact's value from `f`. */
 export function atelierWith(f: FactValues) {
   return {
     image: {
       src: '/images/editorial/atelier-threading.jpg',
-      alt: 'A tailor threads a needle at a work table, a tape measure around her neck',
+      // No pronoun for the tailor (spec/SIDES.md §3, §12.4), as the fitting story describes the same photograph.
+      alt: 'A tailor threads a needle at a work table, a tape measure around the neck',
     },
     caption: 'Threading a needle for a hand-felled hem.',
     title: 'Finished by hand',

@@ -69,6 +69,36 @@
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   }
+
+  /* Three or four fabrics: that many equal columns, so no track is left empty. */
+  .grid.columns3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .grid.columns4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* One or two: the swatches in the first columns of three, the closing line beside them in the last, top-aligned and without its rule. */
+  .besideFrame {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 24px;
+    align-items: start;
+  }
+
+  .grid.beside {
+    grid-column: 1 / span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .besideFrame > .footnote {
+    grid-column: 3;
+    grid-row: 1;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 /* ───────── One fabric ───────── */
@@ -204,5 +234,165 @@
 
   .swatchImage {
     aspect-ratio: 1 / 1;
+  }
+}
+
+/*
+ * "Other fabrics" with one to three swatches (SIDES.md §9): phones as built, the heading and its
+ * link above two columns (one swatch: the note and the link beside it); from 768 px the swatches
+ * keep one column each of three at the right and the heading, a note and the link take the columns
+ * left over; from 1080 px the same in four columns.
+ */
+.short {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 12px;
+  align-items: start;
+}
+
+.shortHead {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.shortNote {
+  display: none;
+  max-width: 24em;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-editorial);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.shortGrid {
+  grid-column: 1 / -1;
+}
+
+.short[data-count='1'] .shortGrid {
+  grid-column: 1;
+  grid-row: 2;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.short[data-count='1'] .shortHead {
+  grid-column: 2;
+  grid-row: 2;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.short[data-count='1'] .shortHead > .h2 {
+  font-size: var(--fs-h3);
+}
+
+@media (min-width: 768px) {
+  .short {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 24px;
+  }
+
+  .shortHead,
+  .short[data-count='1'] .shortHead {
+    grid-row: 1;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 16px;
+    padding-right: 24px;
+  }
+
+  .short[data-count='1'] .shortHead > .h2 {
+    font-size: var(--fs-h2);
+  }
+
+  .shortNote {
+    display: block;
+  }
+
+  .short[data-count='1'] .shortHead {
+    grid-column: 1 / span 2;
+  }
+
+  .short[data-count='2'] .shortHead {
+    grid-column: 1;
+  }
+
+  /* Three swatches fill the three columns: the heading sits above them, as built. */
+  .short[data-count='3'] .shortHead {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 28px;
+    padding-right: 0;
+  }
+
+  .short[data-count='3'] .shortNote {
+    display: none;
+  }
+
+  .shortGrid,
+  .short[data-count='1'] .shortGrid {
+    grid-row: 1;
+  }
+
+  .short[data-count='1'] .shortGrid {
+    grid-column: 3;
+  }
+
+  .short[data-count='2'] .shortGrid {
+    grid-column: 2 / span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .short[data-count='3'] .shortGrid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1080px) {
+  .short {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .short[data-count='3'] .shortHead {
+    grid-column: 1;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    margin-bottom: 0;
+    padding-right: 24px;
+  }
+
+  .short[data-count='3'] .shortNote {
+    display: block;
+  }
+
+  .short[data-count='1'] .shortHead {
+    grid-column: 1 / span 3;
+  }
+
+  .short[data-count='1'] .shortGrid {
+    grid-column: 4;
+  }
+
+  .short[data-count='2'] .shortHead {
+    grid-column: 1 / span 2;
+  }
+
+  .short[data-count='2'] .shortGrid {
+    grid-column: 3 / span 2;
+  }
+
+  .short[data-count='3'] .shortGrid {
+    grid-column: 2 / span 3;
+    grid-row: 1;
   }
 }

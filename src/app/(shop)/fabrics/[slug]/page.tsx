@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { coverSizes, staticImage } from '@/lib/images'
+import { coverSizes, editorialImage } from '@/lib/images'
+import { otherFabricsForm, swatchAlt } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
@@ -41,15 +42,23 @@ function clip(text: string, max = 155): string {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const [fabric, settings] = await Promise.all([fabricFor((await params).slug), getSettings()])
   if (!fabric) return {}
-  const swatch = staticImage(fabric.swatchImage)
+  const swatch = swatchOf(fabric)
   return pageMetadata({
     siteName: settings.store.name,
     title: `${fabric.name}, from ${fabric.origin}`,
     description: clip(`${fabric.name} from ${fabric.origin}. ${fabric.description}`),
     path: `/fabrics/${fabric.slug}`,
-    image: { ...swatch, alt: `${fabric.name}, close up` },
+    image: { ...swatch, alt: swatchAlt(fabric) },
   })
 }
+
+/** A fabric's swatch for next/image: a built-in photograph, or one from the library with its size. */
+function swatchOf(fabric: { swatchImage: string; swatchWidth?: number | null; swatchHeight?: number | null }) {
+  return editorialImage({ src: fabric.swatchImage, width: fabric.swatchWidth, height: fabric.swatchHeight })
+}
+
+/** The swatches of "Other fabrics" in the short form: a quarter of the row from 1080 px, a third from 768 px. */
+const SHORT_SIZES = '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-width: 768px) 30vw, 46vw'
 
 const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const
 
@@ -68,7 +77,8 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
   if (!fabric) notFound()
   const stock = await getCardStock(products.map((p) => p.id))
   const others = fabrics.filter((f) => f.slug !== fabric.slug)
-  const swatch = staticImage(fabric.swatchImage)
+  const othersForm = otherFabricsForm(others.length)
+  const swatch = swatchOf(fabric)
   // The swatch is square from 1080 px (seven twelfths of the page beside the facts) and 4 : 3 below.
   const swatchSizes = [
     coverSizes('(min-width: 1440px) 728px, (min-width: 1080px) calc(53vw - 37px)', swatch, 1),
@@ -87,7 +97,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
             src={swatch.src}
             width={swatch.width}
             height={swatch.height}
-            alt={`${fabric.name}, close up`}
+            alt={swatchAlt(fabric)}
             sizes={swatchSizes}
             preload
             className={styles.swatchImage}
@@ -144,7 +154,27 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
         )}
       </section>
 
-      {others.length ? (
+      {othersForm.kind === 'short' ? (
+        // One to three: the heading, a note and the link take the columns the swatches leave (SIDES.md §9, the home band's short form).
+        <section aria-labelledby="fabric-others" className={`${styles.section} ${styles.short}`} data-count={othersForm.count}>
+          <div className={styles.shortHead}>
+            <h2 id="fabric-others" className={styles.h2}>
+              Other fabrics
+            </h2>
+            <p className={styles.shortNote}>Where each fabric is woven, what it weighs, and what we make from it.</p>
+            <Link href="/fabrics" className={styles.textLink}>
+              All fabrics ({fabrics.length})
+            </Link>
+          </div>
+          <ul role="list" className={`${styles.grid} ${styles.shortGrid}`}>
+            {others.map((other) => (
+              <li key={other.slug}>
+                <FabricCard fabric={other} sizes={SHORT_SIZES} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : others.length ? (
         <section aria-labelledby="fabric-others" className={styles.section}>
           <div className={styles.sectionHead}>
             <h2 id="fabric-others" className={styles.h2}>

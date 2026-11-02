@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { coverSizes, staticImage } from '@/lib/images'
+import { coverSizes, editorialImage } from '@/lib/images'
+import { swatchAlt } from '@/lib/site/catalogue'
 import styles from './FabricCard.module.css'
 
 export interface FabricCardData {
@@ -8,7 +9,12 @@ export interface FabricCardData {
   name: string
   origin: string
   weight: string | null
+  /** A built-in photograph, or one from the office's library with its size (Catalogue, Fabrics). */
   swatchImage: string
+  swatchWidth?: number | null
+  swatchHeight?: number | null
+  /** What the swatch shows; "<name>, close up" when none is written. */
+  swatchAlt?: string | null
   /** What we make from it: "Coats", "Shirts and dresses". */
   usedFor: string | null
   /** Products made in it. */
@@ -48,7 +54,7 @@ export function FabricCard({
   eager = false,
   className,
 }: FabricCardProps) {
-  const image = staticImage(fabric.swatchImage)
+  const image = editorialImage({ src: fabric.swatchImage, width: fabric.swatchWidth, height: fabric.swatchHeight })
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
     <article className={className ? `${styles.card} ${className}` : styles.card}>
@@ -58,7 +64,7 @@ export function FabricCard({
           src={image.src}
           width={image.width}
           height={image.height}
-          alt={`${fabric.name}, close up`}
+          alt={swatchAlt(fabric)}
           sizes={coverSizes(sizes, image)}
           loading={eager ? 'eager' : 'lazy'}
           className={styles.image}

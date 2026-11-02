@@ -13,7 +13,10 @@ import { recordAction } from '../audit'
 import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
-import { addRevision, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteResult, type VersionInfo } from './engine'
+import { addRevision, changedPaths, checkForSave, conflictFor, revisionById, revisionsOf, versionInfo, type Actor, type Revision, type SiteFailure, type SiteResult, type VersionInfo } from './engine'
+import { appearanceProblems } from '@/lib/site/appearance'
+import type { AppearanceSettings } from '@/lib/site/settings'
+import { getDyeBook } from '../../site/dye-book'
 
 /*
  * The office's engine for the site's documents (src/lib/site/documents.ts): the settings groups,
@@ -86,6 +89,25 @@ function invalidation(key: DocumentKey): { tags: string[]; lists: PathList[] } {
   return { tags, lists }
 }
 
+/**
+ * What a document must pass beyond its schema and the copy checks: a palette (Settings, Appearance)
+ * whose text would be too faint to read is refused, with each pair named beside its colours
+ * (DESIGN.md §4.3, the check tests/unit/theme.test.ts runs on tokens.css). Null when it passes.
+ */
+function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
+  if (key !== 'settings.appearance') return null
+  const book = getDyeBook()
+  if (!book) return refused('The starting colours could not be read, so this palette cannot be checked. Nothing has been saved. Please try again later.')
+  const problems = appearanceProblems(value as AppearanceSettings, book)
+  const messages = [...new Set(Object.values(problems))]
+  if (!messages.length) return null
+  return {
+    ok: false,
+    message: messages.length === 1 ? `${messages[0]} Nothing has been saved yet.` : `${messages.length} pairs of colours are too faint to read. Nothing has been saved yet.`,
+    fieldErrors: problems,
+  }
+}
+
 function permitted(actor: Actor, key: DocumentKey): string | null {
   const needed = DOCUMENTS[key].edit
   return can(actor.role, needed) ? null : refusalFor(needed)
@@ -102,6 +124,8 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
   const definition = documentDefinition(key)
   const verdict = await checkForSave(definition.schema, input, { copy: definition.copy, factsAllowed: definition.facts })
   if (!verdict.ok) return verdict
+  const refusal = documentRefusal(key, verdict.value)
+  if (refusal) return refusal
   const value = verdict.value
   const live = publish || !definition.drafts
 
@@ -200,6 +224,8 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
   if (!verdict.ok) {
     return { ...verdict, message: 'That version cannot be restored as it is: it no longer passes the checks (for example a page it links to has gone). Open it, correct it and save instead.' }
   }
+  const refusal = documentRefusal(key, verdict.value)
+  if (refusal) return { ...refusal, message: `That version cannot be restored: ${refusal.message.replace(/ Nothing has been saved yet\.$/, '')} Nothing has changed on the shop.` }
   const live = !definition.drafts
   const note = restoredNote(revision)
   const result = await db.transaction(async (tx): Promise<SiteResult<{ value?: unknown }>> => {

@@ -7,7 +7,7 @@ import { pagePath } from '@/lib/site/links'
 import { stringsIn } from '@/lib/site/checks'
 import { factsIn } from '@/lib/site/facts'
 import { db } from '../../db/client'
-import { contentPages, journalStories, siteDocuments } from '../../db/schema'
+import { contentPages, fabrics, journalStories, siteDocuments } from '../../db/schema'
 import { currentFacts, readableTitle } from './engine'
 
 /*
@@ -95,13 +95,15 @@ export async function whereStoryChosen(slug: string, exceptStoryId?: number): Pr
   return places
 }
 
-/** Where each photograph is used (by its address), across every document, page and story. */
+/** Where each photograph is used (by its address), across every document, page and story, and as a fabric's swatch (Catalogue, Fabrics). */
 export async function photographUsage(): Promise<Map<string, Place[]>> {
   const usage = new Map<string, Place[]>()
   for (const item of await scanSite()) {
     const sources = new Set(stringsIn(item.value).filter(({ path }) => path.split('.').at(-1) === 'src').map(({ text }) => text))
     for (const src of sources) usage.set(src, [...(usage.get(src) ?? []), item.place])
   }
+  const swatches = await db.select({ id: fabrics.id, name: fabrics.name, src: fabrics.swatchImage }).from(fabrics)
+  for (const swatch of swatches) usage.set(swatch.src, [...(usage.get(swatch.src) ?? []), { label: `${swatch.name} (fabric swatch)`, officeHref: `/admin/fabrics/${swatch.id}` }])
   return usage
 }
 

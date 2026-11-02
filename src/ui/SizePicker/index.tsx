@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useId, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { sizeStockNote } from '@/lib/product-display'
-import { conversionLine, sizeRangeLine } from '@/lib/size-chart'
+import { conversionLine, sizeRangeLine, type BodyCharts } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
 import { Icon } from '@/ui/Icon'
 import { NotifyMe } from '@/ui/NotifyMe'
@@ -37,6 +37,8 @@ export interface SizePickerProps {
   fitNote?: string | null
   /** Offer "Notify me" for a sold-out size (default true). */
   notify?: boolean
+  /** The size charts as edited in the office, for the conversion line; the starting ones when left out. */
+  charts?: BodyCharts
   ref?: Ref<SizePickerHandle>
   className?: string
 }
@@ -57,6 +59,7 @@ export function SizePicker({
   guideHref,
   fitNote,
   notify = true,
+  charts,
   ref,
   className,
 }: SizePickerProps) {
@@ -78,7 +81,7 @@ export function SizePicker({
 
   const chosen = sizes.find((s) => s.size === value) ?? null
   const soldOut = sizes.filter((s) => s.stock <= 0)
-  const line = chosen ? conversionLine(system, chosen.size) : sizeRangeLine(system, sizes.map((s) => s.size))
+  const line = chosen ? conversionLine(system, chosen.size, charts) : sizeRangeLine(system, sizes.map((s) => s.size), charts)
   const count = sizes.length
   // Up to four sizes sit in one row; more go three to a row until the picker is wide enough for
   // all of them (a container query, so it fits whatever column the page puts it in).

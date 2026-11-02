@@ -31,9 +31,10 @@ export interface CopyField {
    * - `alt`: a photograph's description;
    * - `meta`: a description for search engines (160 characters with its facts filled in);
    * - `product`: a product's address;
-   * - `photo`: a photograph's address, with its size in `photo` (an uploaded one needs it).
+   * - `photo`: a photograph's address, with its size in `photo` (an uploaded one needs it);
+   * - `story`: a journal story's address part (a home page's journal band), looked up on the journal.
    */
-  kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo'
+  kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo' | 'story'
   /** A photograph's width and height in pixels (kind `photo`). */
   photo?: { width?: number; height?: number }
   /** The house serif (titles, headings, quotes, journal text) has no ₹. */
@@ -183,6 +184,10 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
       }
       case 'product': {
         if (ctx.productSlugs && !ctx.productSlugs.has(text.trim())) problem(field.path, 'That product is not in the shop. Pick a product from the list.')
+        break
+      }
+      case 'story': {
+        if (ctx.sitePaths && !isKnownSitePath(`/journal/${text.trim()}`, ctx.sitePaths)) problem(field.path, 'That story is not on the journal. Choose one of the stories listed.')
         break
       }
       case 'meta':

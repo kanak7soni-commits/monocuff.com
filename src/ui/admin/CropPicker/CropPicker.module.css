@@ -1,0 +1,135 @@
+/* Where a photograph is cropped (Site, Home pages): the whole photograph, the frames, two sliders. */
+.crop {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.hint {
+  max-width: 40rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  align-items: flex-start;
+}
+
+.whole {
+  flex: 0 1 240px;
+  min-width: 160px;
+}
+
+.area {
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.wholeImage {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The point kept in view: a ring that reads on light and dark photographs. */
+.marker {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  outline: 2px solid var(--ink);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: flex-end;
+  flex: 1 1 14rem;
+}
+
+.frame {
+  margin: 0;
+  width: 128px;
+}
+
+.frameBox {
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.frameImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.caption {
+  margin-top: var(--s-1);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.sliders {
+  display: grid;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-1);
+}
+
+.sliderLabel {
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.range {
+  width: 100%;
+  min-height: var(--target-min);
+  accent-color: var(--ink);
+}
+
+.range:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sliderValue {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.error {
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+@media (min-width: 768px) {
+  .sliders {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: var(--s-4);
+  }
+}

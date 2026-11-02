@@ -5,6 +5,9 @@ import { cacheLife, cacheTag } from 'next/cache'
 import type { Paise } from '@/lib/money'
 import type { SizeSystem } from '@/lib/sizes'
 import type { GstRule } from '@/lib/gst'
+import { fabricWording } from '@/lib/site/catalogue'
+import { SETTINGS_TAG } from '@/lib/site/documents'
+import { scopeOf } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { db } from './db/client'
 import {
@@ -16,6 +19,7 @@ import {
   variants,
   type ProductDetails,
 } from './db/schema'
+import { getSettings } from './site'
 
 /**
  * Catalogue reads. Product content is cached (tag "catalog") and becomes part of the static
@@ -261,6 +265,10 @@ export async function getProductSlugs(): Promise<string[]> {
   return rows.map((r) => r.slug)
 }
 
+/**
+ * A side's category by its address, or null when there is none or it is hidden (Catalogue,
+ * Categories): a hidden category's collection answers 404 while its products stay on sale.
+ */
 export async function getCategory(side: 'women' | 'men', slug: string) {
   'use cache'
   cacheLife('days')
@@ -268,11 +276,16 @@ export async function getCategory(side: 'women' | 'men', slug: string) {
   const [row] = await db
     .select()
     .from(categories)
-    .where(and(eq(categories.side, side), eq(categories.slug, slug)))
+    .where(and(eq(categories.side, side), eq(categories.slug, slug), eq(categories.hidden, false)))
     .limit(1)
   return row ?? null
 }
 
+/**
+ * A side's categories shown on the shop, in the order set in Catalogue, Categories, with how many
+ * items each collection holds (unisex pieces counted on both sides). A hidden category is left out
+ * everywhere this is read: the menus' category panels, Shop by category, search and the sitemap.
+ */
 export async function getCategories(side: 'women' | 'men') {
   'use cache'
   cacheLife('days')
@@ -284,29 +297,43 @@ export async function getCategories(side: 'women' | 'men') {
       count: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories}.${sql.identifier('slug')} and p.status = 'active' and (p.side = ${side} or p.side = 'unisex'))`,
     })
     .from(categories)
-    .where(eq(categories.side, side))
-    .orderBy(asc(categories.sort))
+    .where(and(eq(categories.side, side), eq(categories.hidden, false)))
+    .orderBy(asc(categories.sort), asc(categories.id))
   return rows
 }
 
+/**
+ * Every fabric, in the order set in Catalogue, Fabrics, with how many active items are made in it
+ * and its swatch (a built-in photograph, or one from the library with its size and description).
+ * "Used for" and the description are in the wording for the sides open now (SIDES.md §9, §12.2:
+ * as stored while both sides are open).
+ */
 export async function getFabrics() {
   'use cache'
   cacheLife('days')
-  cacheTag('catalog')
-  const rows = await db
-    .select({
-      slug: fabrics.slug,
-      name: fabrics.name,
-      origin: fabrics.origin,
-      weight: fabrics.weight,
-      description: fabrics.description,
-      swatchImage: fabrics.swatchImage,
-      usedFor: fabrics.usedFor,
-      count: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
-    })
-    .from(fabrics)
-    .orderBy(asc(fabrics.sort))
-  return rows
+  cacheTag('catalog', SETTINGS_TAG)
+  const [rows, settings] = await Promise.all([
+    db
+      .select({
+        slug: fabrics.slug,
+        name: fabrics.name,
+        origin: fabrics.origin,
+        weight: fabrics.weight,
+        description: fabrics.description,
+        swatchImage: fabrics.swatchImage,
+        swatchWidth: fabrics.swatchWidth,
+        swatchHeight: fabrics.swatchHeight,
+        swatchAlt: fabrics.swatchAlt,
+        usedFor: fabrics.usedFor,
+        oneSide: fabrics.oneSide,
+        count: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
+      })
+      .from(fabrics)
+      .orderBy(asc(fabrics.sort), asc(fabrics.id)),
+    getSettings(),
+  ])
+  const { state } = scopeOf(settings.sides)
+  return rows.map((row) => fabricWording(row, state))
 }
 
 /** Full-text search across names, fabric lines and summaries, with a substring fallback. */

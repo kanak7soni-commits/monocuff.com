@@ -10,6 +10,7 @@ import { z } from 'zod'
 import type { Block, ContentPage, ContentSection, Figure, JournalStory, OneSideWording, ShopState } from '@/content/types'
 import { normaliseShownWhen, SHOP_STATES } from '@/lib/sides'
 import { addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose } from './fields'
+import { chalkProblem } from './home'
 
 /* ───────────────────────── What the shop sells (spec/SIDES.md §12) ───────────────────────── */
 
@@ -246,11 +247,43 @@ export type JournalIndexDocument = z.output<typeof journalIndexSchema>
 
 /* ───────────────────────── Home pages ───────────────────────── */
 
-const slugs = (what: string, min: number, max: number) => z.array(productSlugSchema).min(min, `Choose at least ${min} ${what}.`).max(max, `Choose ${max} ${what} at most.`)
+/** Each address once in a list: a second time is refused at its place ("gifts.2"). */
+function onlyOnce(message: string) {
+  return (list: readonly string[], ctx: z.RefinementCtx) => {
+    list.forEach((item, index) => {
+      if (list.indexOf(item) !== index) ctx.addIssue({ code: 'custom', path: [index], message })
+    })
+  }
+}
 
-/** One side's home page (home.women, home.men): the campaign of src/content/campaign.ts. */
+const pieces = (what: string, max: number) =>
+  z.array(productSlugSchema).max(max, `Choose ${max} ${what} at most.`).superRefine(onlyOnce('This piece is in the list already.'))
+
+/** A link that may be left empty (both its words and address blank): kept only when written. */
+const optionalLinkSchema = z.preprocess((value) => {
+  if (!value || typeof value !== 'object') return undefined
+  const { label, href } = value as { label?: unknown; href?: unknown }
+  return !String(label ?? '').trim() && !String(href ?? '').trim() ? undefined : value
+}, linkSchema.optional())
+
+/** "Wording for one side" for a link: the link used instead while the shop sells only women or only men. */
+const linkOneSideSchema = z
+  .object({ women: optionalLinkSchema, men: optionalLinkSchema })
+  .optional()
+  .transform((wording) => {
+    if (!wording?.women && !wording?.men) return undefined
+    return { ...(wording.women ? { women: wording.women } : {}), ...(wording.men ? { men: wording.men } : {}) }
+  })
+
+/**
+ * One side's home page (home.women, home.men): the campaign of src/content/campaign.ts. Fields added
+ * after the starting content was first loaded (`title`, the one-side words) may be missing from a
+ * stored value: the shop then uses the side's own title and the main words.
+ */
 export const homeDocumentSchema = z
   .object({
+    /** The browser tab's and search results' title, before " | Tenter": "Women’s clothing". */
+    title: line('the title', 60).optional(),
     description: line('the description for search engines', 300, { min: 50 }),
     /** The full-width photograph from 768 px. */
     hero: framedPhotoSchema,
@@ -258,34 +291,49 @@ export const homeDocumentSchema = z
     phoneHero: framedPhotoSchema,
     /** The italic line under the photograph. */
     heroTitle: line('the line under the photograph', 100),
-    /** The pieces worn in the photograph, in order. */
-    look: slugs('pieces', 1, 4),
+    /** The pieces worn in the photograph, in order (none: the caption stands alone). */
+    look: pieces('pieces', 4),
     headline: z.object({
       text: line('the headline', 60),
-      /** The one word with the tailor's chalk mark: a word of the headline. */
+      /** The one word with the tailor's chalk mark: a word of the headline, as written there. */
       chalk: line('the marked word', 30),
     }),
     intro: prose('the paragraph', 600),
+    /** The paragraph while the shop sells this side only (spec/SIDES.md §5). */
+    introOneSide: oneSideSchema('the paragraph', 600),
     /** The page's one filled button. */
     primary: linkSchema,
     secondary: linkSchema,
+    /** The second link while the shop sells this side only (spec/SIDES.md §5). */
+    secondaryOneSide: linkOneSideSchema,
     /** The product beside Shop by category. */
     categoryFeature: z.object({ slug: productSlugSchema, position: cropSchema }),
-    /** The gifting band's pieces; the first runs across two columns. */
-    gifts: slugs('gifts', 1, 6),
-    /** The journal stories the band shows (their addresses); empty shows the newest four. */
-    journal: z.array(addressPart('the story')).max(4, 'Choose 4 stories at most.'),
+    /** The gifting band's pieces, in order: the band shows the first two on sale. */
+    gifts: pieces('gifts', 6),
+    /** The journal stories the band shows (their addresses), in order; none: the newest four. */
+    journal: z
+      .array(addressPart('the story'))
+      .max(4, 'Choose 4 stories at most.')
+      .superRefine(onlyOnce('This story is in the list already.')),
   })
   .superRefine((home, ctx) => {
-    const words = home.headline.text.toLowerCase().split(/[^\p{L}\p{N}’']+/u)
-    if (!words.includes(home.headline.chalk.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['headline', 'chalk'], message: 'The chalk mark goes under a word of the headline: write that word exactly as the headline has it.' })
+    const problem = chalkProblem(home.headline.text, home.headline.chalk)
+    if (problem) ctx.addIssue({ code: 'custom', path: ['headline', 'chalk'], message: problem })
   })
 export type HomeDocument = z.output<typeof homeDocumentSchema>
 
-/** The bands both home pages share (home.bands): gifting and the atelier. */
+/**
+ * The bands both home pages share (home.bands): gifting and the atelier. `gifting.on` and
+ * `gifting.line` may be missing from a value stored before they were editable: the band then shows,
+ * opening with the announcement's first sentence, as it did.
+ */
 export const homeBandsSchema = z.object({
   gifting: z.object({
+    /** The band, and its row under Shop by category, show on both home pages. */
+    on: z.boolean().optional(),
     title: line('the gifting band’s title', 40),
+    /** The band's first line, under its title. */
+    line: line('the first line', 140).optional(),
     /** The row under Shop by category that leads to the band. */
     categoryLabel: line('the row’s words', 48),
     note: prose('the note', 240),
@@ -313,20 +361,44 @@ export const collectionKeySchema = z
 
 export const lookRowSchema = z.object({
   side: z.enum(['women', 'men']),
-  /** The collection that shows it (a category's address). */
+  /** The collection that shows it (a category's address, new-in or sale). */
   slug: addressPart('the collection'),
   eyebrow: line('the small line above the title', 40),
   title: line('the title', 60),
   caption: line('the caption', 160),
-  productSlugs: slugs('pieces', 1, 4),
+  productSlugs: pieces('pieces', 4).refine((list) => list.length > 0, 'Choose at least one piece.'),
   image: framedPhotoSchema.omit({ position: true }),
+})
+
+const emptySentenceSchema = z.object({
+  before: line('the words before the name', 60),
+  after: line('the words after the name', 80),
+})
+
+/** What an empty collection says (spec/SIDES.md §6 for the one-side words). */
+export const emptyWordsSchema = z.object({
+  title: line('the heading', 60),
+  category: z.object({ women: emptySentenceSchema, men: emptySentenceSchema }),
+  categoryOneSide: z.object({ women: emptySentenceSchema, men: emptySentenceSchema }),
+  newIn: line('the line for New in', 160),
+  saleTitle: line('the heading for the Sale', 60),
+  sale: line('the line for the Sale', 160),
 })
 
 export const collectionsDocumentSchema = z.object({
   /** The paragraph beside a collection's heading, by collection; a collection without one shows its category's description. */
   introductions: z.record(collectionKeySchema, prose('the introduction', 400)),
-  /** Full-width "shop the look" rows inside a collection's grid. */
-  lookRows: z.array(lookRowSchema).max(12, 'Keep it to 12 rows.'),
+  /** Full-width "shop the look" rows inside a collection's grid, one per collection at most. */
+  lookRows: z
+    .array(lookRowSchema)
+    .max(40, 'Keep it to 40 rows.')
+    .superRefine((rows, ctx) => {
+      rows.forEach((row, index) => {
+        if (rows.findIndex((other) => other.side === row.side && other.slug === row.slug) !== index) {
+          ctx.addIssue({ code: 'custom', path: [index, 'slug'], message: 'This collection has a shop-the-look row already.' })
+        }
+      })
+    }),
   /** The tile that fills a short last row. */
   fittingsTile: z.object({
     eyebrow: line('the small line', 40),
@@ -336,7 +408,9 @@ export const collectionsDocumentSchema = z.object({
     image: framedPhotoSchema.omit({ position: true }),
   }),
   /** Collections where the fittings tile does not show (gloves and bags are not altered). */
-  fittingsTileHiddenIn: z.array(collectionKeySchema).max(40),
+  fittingsTileHiddenIn: z.array(collectionKeySchema).max(80),
+  /** What an empty collection says; missing from a value stored before it was editable (the starting words stand in). */
+  empty: emptyWordsSchema.optional(),
 })
 export type CollectionsDocument = z.output<typeof collectionsDocumentSchema>
 

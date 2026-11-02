@@ -1,0 +1,60 @@
+/* Shop, Newsletter: the counts and the download above the list, apart by spacing and a hairline. */
+.summary {
+  display: grid;
+  gap: var(--s-4);
+  justify-items: start;
+  margin-bottom: var(--s-6);
+  padding-bottom: var(--s-5);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-6);
+  color: var(--ink-muted);
+}
+
+.counts strong {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.download {
+  display: inline-grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px var(--s-2);
+  min-height: var(--target-min);
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.downloadLabel {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.download:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.downloadNote {
+  grid-column: 2;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+/* The download, an arrow pointing down. */
+.downloadIcon {
+  transform: rotate(90deg);
+}

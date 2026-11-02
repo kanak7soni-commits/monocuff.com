@@ -1,5 +1,8 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { appearanceStyle } from '@/lib/site/appearance'
+import { getSettings } from '@/server/site'
+import { getDyeBook } from '@/server/site/dye-book'
 import { ShopFrame } from '@/ui/ShopFrame'
 import styles from './PreviewFrame.module.css'
 
@@ -32,11 +35,16 @@ export interface PreviewFrameProps {
  *     <ContentPage page={draftPage} />
  *   </PreviewFrame>
  */
-export function PreviewFrame({ what, backHref, shopHref, current, children }: PreviewFrameProps) {
+export async function PreviewFrame({ what, backHref, shopHref, current, children }: PreviewFrameProps) {
+  // The office keeps its own palette (data-palette on its frame); the preview shows the shop's (Settings, Appearance).
+  const book = getDyeBook()
+  const palette = book ? appearanceStyle((await getSettings()).appearance, book) : {}
   return (
     <>
       <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} />
-      <ShopFrame>{children}</ShopFrame>
+      <div data-palette="shop" style={palette as CSSProperties} className={styles.shop}>
+        <ShopFrame>{children}</ShopFrame>
+      </div>
     </>
   )
 }

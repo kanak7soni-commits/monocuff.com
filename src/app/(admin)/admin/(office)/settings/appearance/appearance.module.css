@@ -1,0 +1,466 @@
+/*
+ * Settings, Appearance: the colours and typeface on the left, the shop's parts in the edited palette
+ * on the right from 1080 px (under them below). Parts apart by hairlines, no boxes; the preview is
+ * the one framed thing, since it stands for a page of the shop.
+ */
+.layout {
+  display: grid;
+  gap: var(--s-6);
+  min-width: 0;
+}
+
+.fields {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: var(--s-5) 0 var(--s-6);
+  border-top: 1px solid var(--hairline);
+}
+
+.sectionHead {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+.title {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.text {
+  max-width: 42rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.group {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: var(--s-4) 0 0;
+  padding: var(--s-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.groupTitle {
+  padding: 0;
+  font-weight: 600;
+}
+
+.colours {
+  display: grid;
+  gap: var(--s-4) var(--s-5);
+  margin-top: var(--s-2);
+  list-style: none;
+}
+
+.colour {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-width: 0;
+}
+
+.swatchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.swatch {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+}
+
+.colourName {
+  font-weight: 500;
+}
+
+/* The browser's colour chooser, at a 44 px target. */
+.picker {
+  width: 64px;
+  height: var(--target-min);
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.picker:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.colour[data-invalid] .picker {
+  border: 2px solid var(--negative);
+}
+
+.roles {
+  grid-column: 1 / -1;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.problem {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.problem > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.textButton {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.textButton:disabled {
+  color: var(--ink-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.textButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The live contrast check: a quiet line when every pair passes, the failing pairs in the error colour otherwise. */
+.check {
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.checkFailing {
+  color: var(--negative);
+}
+
+.checkTitle {
+  font-weight: 600;
+}
+
+.checkList {
+  display: grid;
+  gap: var(--s-1);
+  margin-top: var(--s-2);
+  padding-left: 1.2em;
+}
+
+.faces {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.face {
+  position: relative;
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-3) var(--s-3) calc(var(--s-3) + 28px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.face[data-checked] {
+  border: 2px solid var(--ink);
+  padding: calc(var(--s-3) - 1px) calc(var(--s-3) - 1px) calc(var(--s-3) - 1px) calc(var(--s-3) + 27px);
+}
+
+.radio {
+  position: absolute;
+  top: calc(var(--s-3) + 3px);
+  left: var(--s-3);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.radio:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.faceName {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.specimen {
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.specimen em {
+  display: block;
+  font-size: 18px;
+}
+
+.range {
+  width: min(100%, 24rem);
+  min-height: var(--target-min);
+  accent-color: var(--ink);
+}
+
+/* The preview: the shop's own roles, worked out again from the edited colours (data-palette, tokens.css). */
+.previewColumn {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.preview {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background-color: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-shop-stack);
+}
+
+.pSelvedge {
+  height: 5px;
+  background: linear-gradient(var(--ink) 0 1px, var(--surface) 1px 3px, var(--thread) 3px 4px, var(--surface) 4px 5px);
+}
+
+.pHeader {
+  display: flex;
+  justify-content: center;
+  padding: var(--s-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.pWordmark {
+  margin-right: calc(-1 * var(--tracking-wordmark));
+  font-family: var(--font-house-stack);
+  font-size: 22px;
+  letter-spacing: var(--tracking-wordmark);
+}
+
+.pBody {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-2);
+  padding: var(--s-4);
+}
+
+.pKicker {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.pHeading {
+  font-family: var(--font-house-stack);
+  font-size: 30px;
+  line-height: 1.05;
+}
+
+.pText {
+  font-size: var(--fs-body);
+}
+
+.pMuted {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.pCard {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.pTag {
+  justify-self: start;
+  padding: 2px 8px;
+  background: var(--tag);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.pName {
+  font-family: var(--font-house-stack);
+  font-size: 19px;
+}
+
+.pName em {
+  display: block;
+  font-size: 15px;
+}
+
+.pPrice {
+  font-size: var(--fs-ui);
+}
+
+.pSale {
+  color: var(--sale);
+}
+
+.pWas {
+  color: var(--ink-muted);
+}
+
+.pStock {
+  color: var(--positive);
+  font-size: var(--fs-small);
+}
+
+.pSizes {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.pSize {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+}
+
+.pSizeOn {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.pPrimary,
+.pSecondary {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.pPrimary {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.pSecondary {
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.pError {
+  color: var(--negative);
+  font-size: var(--fs-small);
+}
+
+.pPanel {
+  width: 100%;
+  padding: var(--s-3);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-small);
+}
+
+.pFooter {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-4);
+  background: var(--inverse);
+}
+
+.pFooterTitle {
+  color: var(--inverse-text);
+  font-family: var(--font-house-stack);
+  font-size: 18px;
+}
+
+.pFooterText {
+  color: var(--inverse-muted);
+  font-size: var(--fs-small);
+}
+
+.pFooterSmall {
+  color: var(--inverse-small);
+  font-size: 12px;
+}
+
+.alerts:empty {
+  display: none;
+}
+
+.history {
+  margin-top: var(--s-8);
+}
+
+@media (min-width: 768px) {
+  .colours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .faces {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1080px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    align-items: start;
+  }
+
+  .previewColumn {
+    position: sticky;
+    top: var(--s-5);
+    padding-top: var(--s-5);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .alerts {
+    grid-column: 1 / -1;
+  }
+}

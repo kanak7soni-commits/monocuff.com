@@ -5,7 +5,8 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { pageFor, storyFor } from '@/content/text'
 import type { ContentPage, ContentSection, JournalStory } from '@/content/types'
 import { toContentPage, toJournalStory } from '@/lib/site/content'
-import { documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
+import { menusWithout } from '@/lib/site/catalogue'
+import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
 import { factValues, resolveFacts, settingsWithFacts, type FactValues } from '@/lib/site/facts'
 import type { SiteSettings } from '@/lib/site/settings'
 import { scopeOf } from '@/lib/sides'
@@ -13,6 +14,7 @@ import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { db } from '../db/client'
 import { media } from '../db/schema'
+import { readHiddenCollectionPaths } from '../listing-paths'
 import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from './stored'
 
 /*
@@ -32,12 +34,18 @@ import { readPublishedPages, readPublishedStories, readStoredDocument, readStore
 
 const LIFE = 'hours'
 
-/** Every setting the shop reads (store details, contact, policies, delivery, announcement, menus, appearance, sides), with the facts in the announcement and menus filled in. */
+/**
+ * Every setting the shop reads (store details, contact, policies, delivery, announcement, menus,
+ * appearance, sides), with the facts in the announcement and menus filled in, and the menus without
+ * the links to categories hidden in Catalogue, Categories (they come back when it is shown again).
+ */
 export async function getSettings(): Promise<SiteSettings> {
   'use cache'
   cacheLife(LIFE)
-  cacheTag(SETTINGS_TAG)
-  return settingsWithFacts(await readStoredSettings())
+  cacheTag(SETTINGS_TAG, CATEGORIES_TAG)
+  const [stored, hidden] = await Promise.all([readStoredSettings(), readHiddenCollectionPaths()])
+  const settings = settingsWithFacts(stored)
+  return hidden.size ? { ...settings, menus: menusWithout(settings.menus, hidden) } : settings
 }
 
 /**
