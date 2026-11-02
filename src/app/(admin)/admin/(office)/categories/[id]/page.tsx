@@ -65,7 +65,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
           <span className={styles.muted}>Address</span>
           <span className={styles.address}>{category.path ?? 'No page of its own: its pieces show in the Women and Men collections at the same address.'}</span>
         </div>
-        <p className={styles.note}>
+        <p className={`${styles.note} ${styles.addressNote}`}>
           The address stays as it is: menus, pages and search engines link to it. The words beside the collection’s heading, and its shop-the-look row, are written in{' '}
           <Link href="/admin/site/collections">Site, Collections</Link>.
         </p>

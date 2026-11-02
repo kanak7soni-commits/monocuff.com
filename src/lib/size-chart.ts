@@ -12,12 +12,46 @@ import { sizeCharts as startingCharts } from '@/content/size-charts'
 import { heightLabel, type SizeSystem } from './sizes'
 import { LOW_SIZE_STOCK } from './product-display'
 
-/** The four body-measurement charts (the shape of src/lib/site/size-charts.ts's `SizeCharts`). */
+/** A measurement staff added to a chart (Catalogue, Size guide): its name and unit. */
+export interface AddedMeasurement {
+  label: string
+  unit: 'cm' | 'in'
+}
+
+/**
+ * The four body-measurement charts (the shape of src/lib/site/size-charts.ts's `SizeCharts`), each
+ * row with the numbers of the measurements staff added (`more`, in the order of `extra`).
+ */
 export interface BodyCharts {
-  women: readonly { size: string; uk: number; eu: number; bust: number; waist: number; hip: number }[]
-  menCoats: readonly { size: string; chestIn: number; chestCm: number; eu: number }[]
-  menKnitwear: readonly { size: string; chestIn: readonly [number, number] }[]
-  gloves: readonly { size: string; aroundIn: number; aroundCm: number }[]
+  women: readonly { size: string; uk: number; eu: number; bust: number; waist: number; hip: number; more?: readonly number[] }[]
+  menCoats: readonly { size: string; chestIn: number; chestCm: number; eu: number; more?: readonly number[] }[]
+  menKnitwear: readonly { size: string; chestIn: readonly [number, number]; more?: readonly number[] }[]
+  gloves: readonly { size: string; aroundIn: number; aroundCm: number; more?: readonly number[] }[]
+  extra?: Partial<Record<'women' | 'menCoats' | 'menKnitwear' | 'gloves', readonly AddedMeasurement[]>>
+}
+
+/** The chart a size system reads. */
+const CHART_OF: Partial<Record<SizeSystem, 'women' | 'menCoats' | 'menKnitwear' | 'gloves'>> = {
+  'women-letter': 'women',
+  'men-chest': 'menCoats',
+  'men-letter': 'menKnitwear',
+  glove: 'gloves',
+}
+
+/** The measurements staff added to a system's chart, with each size's value in centimetres. */
+function addedMeasurements(system: SizeSystem, charts: BodyCharts): { label: string; cmBySize: Record<string, number> }[] {
+  const key = CHART_OF[system]
+  if (!key) return []
+  const rows = charts[key] as readonly { size: string; more?: readonly number[] }[]
+  return (charts.extra?.[key] ?? []).map((column, index) => ({
+    label: column.label,
+    cmBySize: Object.fromEntries(
+      rows.flatMap((row) => {
+        const value = row.more?.[index]
+        return value === undefined ? [] : [[row.size, column.unit === 'in' ? value * 2.54 : value]]
+      }),
+    ),
+  }))
 }
 
 /** The charts the shop started with, for callers without the live ones (the styleguide, tests). */
@@ -250,7 +284,10 @@ export function sizeGuideTable({ system, sizes, measurements, unit, garment = 'G
   if (system === 'one-size') return null
   const order = sizes?.length ? [...sizes] : chartSizes(system, charts)
   if (!order.length) return null
-  const head = headings(system)
+  const own = headings(system)
+  // The measurements staff added follow the chart's own body measurements, in the unit shown.
+  const added = addedMeasurements(system, charts)
+  const head = { lead: own.lead, body: [...own.body, ...added.map((m) => m.label)] }
   const garmentRows = (measurements ?? []).filter((m) => order.some((size) => m.bySize[size] != null))
 
   const columns: SizeGuideColumn[] = [
@@ -261,11 +298,12 @@ export function sizeGuideTable({ system, sizes, measurements, unit, garment = 'G
 
   const rows = order.map((size) => {
     const part = bodyPart(system, size, unit, charts)
+    const more = added.map((m) => (m.cmBySize[size] == null ? MISSING : formatMeasure(m.cmBySize[size]!, unit)))
     const flat = garmentRows.map((m) => {
       const cm = m.bySize[size]
       return cm == null ? MISSING : formatMeasure(cm, unit)
     })
-    return { size, cells: [...part.lead, ...part.body, ...flat] }
+    return { size, cells: [...part.lead, ...part.body, ...more, ...flat] }
   })
 
   const groups = garmentRows.length

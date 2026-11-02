@@ -176,7 +176,12 @@ export function withEmptyWords<T extends CollectionWords>(from: T): T & { empty:
 /** An empty category's sentence for its name: "We have no tailoring for men in the shop yet."; "&" reads "or". */
 export function emptySentence(sentence: EmptySentence, name: string): string {
   const noun = name.toLowerCase().replace(' & ', ' or ')
-  return [sentence.before, noun, sentence.after].map((part) => part.trim()).filter(Boolean).join(' ')
+  // Words after the name that start with a full stop or comma follow it without a space ("tailoring.").
+  return [sentence.before, noun, sentence.after]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+([.,;:])/g, '$1')
 }
 
 /**

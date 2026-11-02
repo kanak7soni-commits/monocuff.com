@@ -36,8 +36,8 @@ async function Editor() {
     <>
       <p className={styles.note}>
         The charts on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on every product page,
-        with its size finder. The words around the charts are written in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). The columns are fixed: the size finder and the line under the size
-        buttons read them.
+        with its size finder. The words around the charts are written in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). Each chart keeps its own columns, because the size finder and the line
+        under the size buttons read them; add measurements of your own, such as an inside leg, under a chart.
       </p>
       <SizeChartsEditor
         value={document.value}

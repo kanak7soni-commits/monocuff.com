@@ -44,7 +44,7 @@ export function headlineWords(text: string): string[] {
 /** Why a chalk word cannot be saved, or null: it must be one of the headline's words, exactly as written. */
 export function chalkProblem(text: string, chalk: string): string | null {
   if (!chalk.trim()) return 'Choose the word the chalk mark goes under.'
-  if (!headlineWords(text).includes(chalk.trim())) return 'Choose the marked word from the headline’s words. It must be one of them, written as the headline has it.'
+  if (!headlineWords(text).includes(chalk.trim())) return 'The chalk mark goes under a word of the headline. Choose the marked word from the headline’s words, written as the headline has it.'
   return null
 }
 

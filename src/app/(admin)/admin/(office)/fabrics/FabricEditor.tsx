@@ -131,7 +131,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
               <Field id={`${formId}-origin`} label="Woven in" hint="Where the mill is: Biella, Italy. Up to 60 characters." error={errors.origin}>
                 {(p) => <TextInput {...p} value={value.origin} maxLength={60} onChange={(e) => set('origin', e.target.value)} />}
               </Field>
-              <Field id={`${formId}-weight`} label="Weight" optional hint="As a fact: 620 g per metre. Up to 40 characters." error={errors.weight}>
+              <Field id={`${formId}-weight`} label="Weight" optional hint="For example 620 g per metre. Up to 40 characters." error={errors.weight}>
                 {(p) => <TextInput {...p} value={value.weight ?? ''} maxLength={40} onChange={(e) => set('weight', e.target.value || null)} />}
               </Field>
             </div>

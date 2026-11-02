@@ -176,7 +176,7 @@ export function SharedEditor(props: SharedEditorProps) {
                     onChange={(next) => setEmpty({ category: { ...empty.category, [side]: next } })}
                     errors={{ before: errors[`empty.category.${side}.before`], after: errors[`empty.category.${side}.after`] }}
                   />
-                  <OneSideDisclosure side={side} what="sentence" written={JSON.stringify(empty.categoryOneSide[side]) !== JSON.stringify(empty.category[side])} problem={Boolean(errors[`empty.categoryOneSide.${side}.before`] || errors[`empty.categoryOneSide.${side}.after`])}>
+                  <OneSideDisclosure side={side} what="sentence" written={empty.categoryOneSide[side].before !== empty.category[side].before || empty.categoryOneSide[side].after !== empty.category[side].after} problem={Boolean(errors[`empty.categoryOneSide.${side}.before`] || errors[`empty.categoryOneSide.${side}.after`])}>
                     <SentenceField
                       legend={`While the shop sells ${side === 'men' ? 'men' : 'women'} only`}
                       sample={sample(side)}

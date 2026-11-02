@@ -14,7 +14,7 @@ import { categories, journalStories, products } from '../../db/schema'
 import { readStoredSettings } from '../../site/stored'
 import { documentHistory, readDocument, type EditableDocument } from './documents'
 import { editorContext, type EditorContext } from './editor'
-import type { Revision } from './engine'
+import { changedPaths, type Revision } from './engine'
 import { pickedProducts, type PickedProduct } from './products'
 
 /*
@@ -185,11 +185,13 @@ export async function officeCollection(side: string, slug: string): Promise<Offi
 export function collectionsChanged(a: CollectionsDocument, b: CollectionsDocument): Set<string> {
   const changed = new Set<string>()
   const keys = new Set([...Object.keys(a.introductions), ...Object.keys(b.introductions), ...a.lookRows.map((r) => `${r.side}/${r.slug}`), ...b.lookRows.map((r) => `${r.side}/${r.slug}`), ...a.fittingsTileHiddenIn, ...b.fittingsTileHiddenIn])
-  const rowOf = (doc: CollectionsDocument, key: string) => JSON.stringify(doc.lookRows.find((r) => `${r.side}/${r.slug}` === key) ?? null)
+  // Compared by value, never as JSON text: the database keeps an object's keys in its own order.
+  const same = (x: unknown, y: unknown) => changedPaths(x ?? null, y ?? null).length === 0
+  const rowOf = (doc: CollectionsDocument, key: string) => doc.lookRows.find((r) => `${r.side}/${r.slug}` === key) ?? null
   for (const key of keys) {
-    if ((a.introductions[key] ?? null) !== (b.introductions[key] ?? null) || rowOf(a, key) !== rowOf(b, key) || a.fittingsTileHiddenIn.includes(key) !== b.fittingsTileHiddenIn.includes(key)) changed.add(key)
+    if ((a.introductions[key] ?? null) !== (b.introductions[key] ?? null) || !same(rowOf(a, key), rowOf(b, key)) || a.fittingsTileHiddenIn.includes(key) !== b.fittingsTileHiddenIn.includes(key)) changed.add(key)
   }
-  if (JSON.stringify(a.fittingsTile) !== JSON.stringify(b.fittingsTile) || JSON.stringify(a.empty ?? null) !== JSON.stringify(b.empty ?? null)) changed.add('shared')
+  if (!same(a.fittingsTile, b.fittingsTile) || !same(a.empty, b.empty)) changed.add('shared')
   return changed
 }
 

@@ -13,7 +13,7 @@ import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
-import { Radio, RadioCardGroup } from '@/ui/RadioCard'
+import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from '../_catalogue/catalogue.module.css'
@@ -58,11 +58,17 @@ export function NewCategoryForm({ taken, side: startSide }: NewCategoryFormProps
       <fieldset className={styles.fields}>
         <legend className="visually-hidden">The new category</legend>
         <RadioCardGroup legend="Side" error={form.errors.side}>
-          <div className={styles.sides}>
-            {(['women', 'men'] as const).map((value) => (
-              <Radio key={value} name="side" value={value} checked={side === value} onChange={() => setSide(value)} label={value === 'women' ? 'Women' : 'Men'} />
-            ))}
-          </div>
+          {(['women', 'men'] as const).map((value) => (
+            <RadioCard
+              key={value}
+              name="side"
+              value={value}
+              checked={side === value}
+              onChange={() => setSide(value)}
+              title={value === 'women' ? 'Women' : 'Men'}
+              description={`In the ${value === 'women' ? 'Women' : 'Men'} menu and Shop by category, at /${value}/ and its address.`}
+            />
+          ))}
         </RadioCardGroup>
 
         <div className={styles.group}>

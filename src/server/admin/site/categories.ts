@@ -342,6 +342,11 @@ export async function moveCategory(actor: Actor, id: number, direction: 'up' | '
   return result
 }
 
+/** "Coats & jackets cannot be removed: 5 products are in it. Move them to another category first, or hide the category instead." */
+function inUse(name: string, used: number): string {
+  return `${name} cannot be removed: ${used === 1 ? '1 product is' : `${used} products are`} in it. Move ${used === 1 ? 'it' : 'them'} to another category first, or hide the category instead.`
+}
+
 /**
  * Removes a category no product uses (draft and archived products count: each product keeps its
  * category). Its links in the menus go with it; a link from a page, story or home page holds it
@@ -352,6 +357,9 @@ export async function removeCategory(actor: Actor, id: number, version: number):
   if (denied) return denied
   const [current] = await db.select().from(categories).where(eq(categories.id, id))
   if (!current) return refused(GONE_MESSAGE)
+  // Products first: the rule staff meet most, with the count and where to move them.
+  const [{ used } = { used: 0 }] = await db.select({ used: count() }).from(products).where(eq(products.categoryId, id))
+  if (used > 0) return refused(inUse(current.name, used))
   const links = await categoryLinks(current)
   if (links.length) {
     return refused(
@@ -364,10 +372,9 @@ export async function removeCategory(actor: Actor, id: number, version: number):
     if (!row) return refused(GONE_MESSAGE)
     const clash = await conflict(tx, row, version)
     if (clash) return clash
-    const [{ used } = { used: 0 }] = await tx.select({ used: count() }).from(products).where(eq(products.categoryId, id))
-    if (used > 0) {
-      return refused(`${row.name} cannot be removed: ${used === 1 ? '1 product is' : `${used} products are`} in it. Move ${used === 1 ? 'it' : 'them'} to another category first, or hide the category instead.`)
-    }
+    // Again inside the transaction: a product may have been given this category meanwhile.
+    const [{ used: now } = { used: 0 }] = await tx.select({ used: count() }).from(products).where(eq(products.categoryId, id))
+    if (now > 0) return refused(inUse(row.name, now))
     await tx.delete(categories).where(eq(categories.id, id))
     await recordAction(tx, actor, 'category.removed', 'category', id, { side: row.side, slug: row.slug, name: row.name })
     return { ok: true, version: row.version + 1, message: `${row.name} removed.` }

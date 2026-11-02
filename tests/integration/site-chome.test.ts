@@ -244,13 +244,24 @@ describe('the shop’s read of a home page: picks shown, and stand-ins for those
     await db.update(journalStories).set({ status: 'published' })
   })
 
-  it('leaves the photograph beside the index out when no piece at all is shown', async () => {
-    await db.update(products).set({ status: 'archived' }).where(eq(products.side, 'men'))
-    const picks = await homePicks('men', await getDocument('home.men'), both)
-    expect(picks.look).toEqual([])
-    expect(picks.feature).toBeNull()
-    expect(picks.gifts).toEqual(['the-driving-gloves'])
-    await db.update(products).set({ status: 'active' })
+  it('takes the newest piece shown in the first category with one, and leaves the photograph out when no piece at all is shown', async () => {
+    try {
+      // Every men's piece taken off: the gloves (for women and men) are the newest piece in the first
+      // category that still holds one, Accessories, so they stand in beside the index.
+      await db.update(products).set({ status: 'archived' }).where(eq(products.side, 'men'))
+      const some = await homePicks('men', await getDocument('home.men'), both)
+      expect(some.look).toEqual([])
+      expect(some.feature).toEqual({ slug: 'the-driving-gloves', standIn: true })
+      expect(some.gifts).toEqual(['the-driving-gloves'])
+
+      // Nothing at all for men: the index takes the full width and the band shows the gift card alone.
+      await db.update(products).set({ status: 'archived' }).where(inArray(products.side, ['men', 'unisex']))
+      const none = await homePicks('men', await getDocument('home.men'), both)
+      expect(none.feature).toBeNull()
+      expect(none.gifts).toEqual([])
+    } finally {
+      await db.update(products).set({ status: 'active' })
+    }
   })
 })
 
@@ -305,7 +316,7 @@ describe('Site, Collections: the collection words through the actions', () => {
     const shop = await getDocument('collections')
     const tailoring = { side: 'men' as const, kind: 'category' as const, name: 'Tailoring' }
     expect(emptyCollection(tailoring, shop, scopeOf({ women: true, men: true })).text).toBe('We are still making tailoring for men.')
-    expect(emptyCollection(tailoring, shop, scopeOf({ women: false, men: true })).text).toBe('We are still making tailoring .')
+    expect(emptyCollection(tailoring, shop, scopeOf({ women: false, men: true })).text).toBe('We are still making tailoring.')
 
     const [first] = await db
       .select({ id: contentRevisions.id })

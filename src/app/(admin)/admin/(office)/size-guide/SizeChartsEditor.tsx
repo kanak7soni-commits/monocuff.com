@@ -2,14 +2,29 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { blankRow, CHART_DEFINITIONS, cellsToCharts, chartsToCells, type ChartDefinition, type EditableCharts } from '@/lib/site/size-chart-editing'
-import { sizeChartsSchema, type SizeCharts } from '@/lib/site/size-charts'
+import {
+  addMeasurement,
+  blankRow,
+  CHART_DEFINITIONS,
+  cellsToCharts,
+  chartsToCells,
+  editorColumns,
+  removeMeasurement,
+  restoreMeasurement,
+  type ChartDefinition,
+  type ChartRows,
+  type ChartsInEditor,
+} from '@/lib/site/size-chart-editing'
+import { EXTRA_MEASUREMENTS_MAX, sizeChartsSchema, type ExtraColumn, type SizeCharts } from '@/lib/site/size-charts'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
+import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { Select } from '@/ui/Select'
+import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from './size-guide.module.css'
 
@@ -22,9 +37,9 @@ export interface SizeChartsEditorProps {
   readOnly: string | null
 }
 
-/** The schema's problems for the cells as typed, by cell path ("women.2.bust"), the first for each cell. */
-function liveProblems(cells: EditableCharts): Record<string, string> {
-  const parsed = sizeChartsSchema.safeParse(cellsToCharts(cells))
+/** The schema's problems for the cells as typed, by cell path ("women.2.bust"), the first for each. */
+function liveProblems(editor: ChartsInEditor): Record<string, string> {
+  const parsed = sizeChartsSchema.safeParse(cellsToCharts(editor))
   const out: Record<string, string> = {}
   if (parsed.success) return out
   for (const issue of parsed.error.issues) out[issue.path.map(String).join('.')] ??= issue.message
@@ -33,15 +48,17 @@ function liveProblems(cells: EditableCharts): Record<string, string> {
 
 /**
  * Catalogue, Size guide: the women's chart, men's coats, men's knitwear and gloves as tables, a row
- * per size: add a size at the end, move one up or down, remove one (with Undo). Each cell is checked
- * as it is left (numbers, each size once, every measurement larger than the size before), with the
- * problem beside the cell; the server checks again on saving. Saved at once: the size guide page,
- * the size guide on product pages, its size finder and the line under the size buttons follow.
+ * per size: add a size at the end, move one up or down, remove one (with Undo); add up to three
+ * measurements of the shop's own to a chart ("Inside leg", in centimetres or inches), each a column
+ * after the chart's, renamed or removed (with Undo). Each cell is checked as it is left (numbers,
+ * each size once, every measurement larger than the size before), with the problem beside the cell;
+ * the server checks again on saving. Saved at once: the size guide page, the size guide on product
+ * pages, its size finder and the line under the size buttons follow.
  */
 export function SizeChartsEditor({ value: stored, version, history, readOnly }: SizeChartsEditorProps) {
   const formId = useId()
-  const doc = useDocumentState(chartsToCells(stored), version)
-  const { value: cells, setValue } = doc
+  const doc = useDocumentState<ChartsInEditor>(chartsToCells(stored), version)
+  const { value: editor, setValue } = doc
   const [touched, setTouched] = useState<Set<string>>(() => new Set())
   const [announce, setAnnounce] = useState('')
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
@@ -52,35 +69,52 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
     },
   })
   const failed = form.result && !form.result.ok ? form.result : null
-  const live = useMemo(() => liveProblems(cells), [cells])
+  const live = useMemo(() => liveProblems(editor), [editor])
   const problemFor = (path: string) => form.errors[path] ?? (touched.has(path) ? live[path] : undefined)
+  const touch = (path: string) => setTouched((t) => (t.has(path) ? t : new Set(t).add(path)))
 
-  const setRows = (chart: ChartDefinition, rows: EditableCharts[typeof chart.key]) => setValue((v) => ({ ...v, [chart.key]: rows }))
+  const setRows = (chart: ChartDefinition, rows: ChartRows) => setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: rows } }))
   const setCell = (chart: ChartDefinition, index: number, key: string, text: string) =>
-    setRows(
-      chart,
-      cells[chart.key].map((row, i) => (i === index ? { ...row, [key]: text } : row)),
-    )
+    setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: v.rows[chart.key].map((row, i) => (i === index ? { ...row, [key]: text } : row)) } }))
   const move = (chart: ChartDefinition, index: number, by: -1 | 1) => {
-    const rows = [...cells[chart.key]]
+    const rows = [...editor.rows[chart.key]]
     const [row] = rows.splice(index, 1)
     rows.splice(index + by, 0, row!)
     setRows(chart, rows)
     setAnnounce(`Size ${row!.size || index + 1} moved to row ${index + by + 1} of ${rows.length}.`)
   }
   const remove = (chart: ChartDefinition, index: number) => {
-    const before = cells[chart.key]
-    const row = before[index]!
+    const row = editor.rows[chart.key][index]!
     setRows(
       chart,
-      before.filter((_, i) => i !== index),
+      editor.rows[chart.key].filter((_, i) => i !== index),
     )
-    toast({ message: `Size ${row.size || index + 1} removed from ${chart.title.toLowerCase()}.`, action: { label: 'Undo', onClick: () => setValue((v) => ({ ...v, [chart.key]: [...v[chart.key].slice(0, index), row, ...v[chart.key].slice(index)] })) } })
+    toast({
+      message: `Size ${row.size || index + 1} removed from ${chart.title.toLowerCase()}.`,
+      action: { label: 'Undo', onClick: () => setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: [...v.rows[chart.key].slice(0, index), row, ...v.rows[chart.key].slice(index)] } })) },
+    })
   }
   const add = (chart: ChartDefinition) => {
-    setRows(chart, [...cells[chart.key], blankRow(chart)])
+    setRows(chart, [...editor.rows[chart.key], blankRow(chart, editor.extra[chart.key])])
     setAnnounce(`A new size added at the end of ${chart.title.toLowerCase()}.`)
-    requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-${cells[chart.key].length}-size`)?.focus())
+    requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-${editor.rows[chart.key].length}-size`)?.focus())
+  }
+  const setMeasurement = (chart: ChartDefinition, index: number, change: Partial<ExtraColumn>) =>
+    setValue((v) => ({ ...v, extra: { ...v.extra, [chart.key]: v.extra[chart.key].map((column, i) => (i === index ? { ...column, ...change } : column)) } }))
+  const addColumn = (chart: ChartDefinition) => {
+    const at = editor.extra[chart.key].length
+    setValue((v) => addMeasurement(v, chart.key))
+    setAnnounce(`A measurement added to ${chart.title.toLowerCase()}. Name it, then enter it for each size.`)
+    requestAnimationFrame(() => document.getElementById(`${formId}-${chart.key}-measure-${at}`)?.focus())
+  }
+  const removeColumn = (chart: ChartDefinition, index: number) => {
+    const column = editor.extra[chart.key][index]!
+    const cells = editor.rows[chart.key].map((row) => row[`more.${index}`] ?? '')
+    setValue((v) => removeMeasurement(v, chart.key, index))
+    toast({
+      message: `${column.label.trim() || `Measurement ${index + 1}`} removed from ${chart.title.toLowerCase()}.`,
+      action: { label: 'Undo', onClick: () => setValue((v) => restoreMeasurement(v, chart.key, index, column, cells)) },
+    })
   }
 
   return (
@@ -88,15 +122,17 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
       <form id={`${formId}-form`} onSubmit={(event: FormEvent<HTMLFormElement>) => form.onSubmit(event)} noValidate className={styles.form}>
         <input type="hidden" name="key" value={KEY} />
         <input type="hidden" name="version" value={doc.version} />
-        <input type="hidden" name="value" value={JSON.stringify(cellsToCharts(cells))} />
+        <input type="hidden" name="value" value={JSON.stringify(cellsToCharts(editor))} />
         <p className="visually-hidden" aria-live="polite">
           {announce}
         </p>
         <fieldset disabled={Boolean(readOnly)} className={styles.fieldset}>
           <legend className="visually-hidden">Size charts</legend>
           {CHART_DEFINITIONS.map((chart) => {
-            const rows = cells[chart.key]
-            const chartProblem = form.errors[chart.key] ?? live[chart.key]
+            const rows = editor.rows[chart.key]
+            const added = editor.extra[chart.key]
+            const columns = editorColumns(chart, added)
+            const chartProblem = form.errors[chart.key] ?? live[chart.key] ?? form.errors[`extra.${chart.key}`]
             return (
               <section key={chart.key} aria-labelledby={`${formId}-${chart.key}`} className={styles.chart}>
                 <h2 id={`${formId}-${chart.key}`} className={styles.title}>
@@ -108,7 +144,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                     <caption className="visually-hidden">{chart.title}: one row for each size</caption>
                     <thead>
                       <tr>
-                        {chart.columns.map((column) => (
+                        {columns.map((column) => (
                           <th key={column.key} scope="col">
                             {column.label}
                           </th>
@@ -125,12 +161,12 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                         const name = row.size?.trim() || `row ${index + 1}`
                         return (
                           <tr key={index}>
-                            {chart.columns.map((column) => {
+                            {columns.map((column) => {
                               const path = `${chart.key}.${index}.${column.key}`
                               const problem = problemFor(path)
                               const cellId = `${formId}-${chart.key}-${index}-${column.key.replace('.', '-')}`
                               return (
-                                <td key={column.key} data-invalid={problem ? true : undefined}>
+                                <td key={column.key} data-label={column.label} data-invalid={problem ? true : undefined}>
                                   <input
                                     id={cellId}
                                     name={path}
@@ -144,7 +180,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                                     aria-invalid={problem ? true : undefined}
                                     aria-describedby={problem ? `${cellId}-problem` : undefined}
                                     onChange={(e) => setCell(chart, index, column.key, e.target.value)}
-                                    onBlur={() => setTouched((t) => (t.has(path) ? t : new Set(t).add(path)))}
+                                    onBlur={() => touch(path)}
                                   />
                                   {problem ? (
                                     <span id={`${cellId}-problem`} role="alert" className={styles.problem}>
@@ -184,6 +220,46 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                     Add a size to {chart.title.toLowerCase()}
                   </button>
                 )}
+                {added.length || !readOnly ? (
+                  <div className={styles.measures} role="group" aria-labelledby={`${formId}-${chart.key}-measures`}>
+                    <h3 id={`${formId}-${chart.key}-measures`} className={styles.measuresTitle}>
+                      Measurements of your own
+                    </h3>
+                    <p className={styles.note}>
+                      Up to {EXTRA_MEASUREMENTS_MAX} more, such as an inside leg or a sleeve, each a column after the chart’s own on the size guide page and in the size guide on product pages.
+                    </p>
+                    {added.map((column, index) => {
+                      const base = `extra.${chart.key}.${index}`
+                      const name = column.label.trim() || `Measurement ${index + 1}`
+                      return (
+                        <div key={index} className={styles.measure}>
+                          <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="Its name, for example Inside leg. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
+                            {(p) => <TextInput {...p} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={() => touch(`${base}.label`)} />}
+                          </Field>
+                          <Field id={`${formId}-${chart.key}-unit-${index}`} label="Measured in" error={form.errors[`${base}.unit`]}>
+                            {(p) => (
+                              <Select {...p} value={column.unit} onChange={(e) => setMeasurement(chart, index, { unit: e.target.value === 'in' ? 'in' : 'cm' })}>
+                                <option value="cm">Centimetres</option>
+                                <option value="in">Inches</option>
+                              </Select>
+                            )}
+                          </Field>
+                          {readOnly ? null : (
+                            <button type="button" className={styles.removeMeasure} onClick={() => removeColumn(chart, index)}>
+                              Remove {name.toLowerCase()}
+                            </button>
+                          )}
+                        </div>
+                      )
+                    })}
+                    {readOnly ? null : (
+                      <button type="button" className={styles.add} onClick={() => addColumn(chart)} disabled={added.length >= EXTRA_MEASUREMENTS_MAX}>
+                        <Icon name="plus" size={16} />
+                        Add a measurement to {chart.title.toLowerCase()}
+                      </button>
+                    )}
+                  </div>
+                ) : null}
               </section>
             )
           })}

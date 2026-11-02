@@ -140,6 +140,10 @@
   gap: var(--s-4);
 }
 
+.addressNote {
+  margin-bottom: var(--s-4);
+}
+
 .addressLine {
   display: flex;
   flex-wrap: wrap;
@@ -156,11 +160,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-3);
-}
-
-.sides {
-  display: grid;
-  gap: var(--s-2);
 }
 
 .history {

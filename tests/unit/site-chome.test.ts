@@ -229,6 +229,8 @@ describe('the collection words', () => {
     expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'New pieces appear here as they arrive.' })
     expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'The sale is not on at the moment', text: 'Sale items appear here when a sale begins.' })
     expect(emptySentence({ before: ' We have no ', after: '' }, 'Knitwear')).toBe('We have no knitwear')
+    // Words after the name that start with a full stop follow it without a space.
+    expect(emptySentence({ before: 'We are still making', after: '.' }, 'Tailoring')).toBe('We are still making tailoring.')
   })
 
   it('find a look row for New in and Sale as well as a category, and the fittings tile where the words say', () => {
