@@ -7,6 +7,7 @@ import postgres from 'postgres'
  * 390 px (phone), on a production build: a category added with its menu link, given a product in
  * the product editor, open on the shop with its header link, hidden (404 at once) and removed; a
  * fabric added with a swatch from the library, on /fabrics and its own page, then removed (404); a
+ * fabric's words and a category's name changed and seen on the first visit after saving; a
  * size chart edited and seen in the size guide on a product page, then restored; a colour changed
  * and seen on the shop, a pair too faint refused, the house typeface changed and seen in the
  * headline, then the starting appearance restored; the newsletter list downloaded; a manager who
@@ -39,6 +40,26 @@ test.afterAll(async ({ browser }) => {
       await removeFrom(page, `/admin/categories/${category.id}`, 'Remove category')
     }
     if (fabric) await removeFrom(page, `/admin/fabrics/${fabric.id}`, 'Remove fabric')
+    await context.close()
+  }
+  // Loden's "What we make from it" or Trousers & skirts' name, left changed by a test that stopped half way.
+  const [loden] = await db<{ id: number; usedFor: string | null }[]>`select id, used_for as "usedFor" from fabrics where slug = 'loden'`
+  const [trousers] = await db<{ id: number; name: string }[]>`select id, name from categories where side = 'women' and slug = 'trousers-skirts'`
+  if ((loden && loden.usedFor !== 'Coats') || (trousers && trousers.name !== 'Trousers & skirts')) {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await db`delete from rate_limit_hits where bucket like 'staff-%'`
+    await signIn(page, 'manager', '/admin/fabrics')
+    if (loden && loden.usedFor !== 'Coats') {
+      await page.goto(`/admin/fabrics/${loden.id}`)
+      await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Coats')
+      await save(page, 'Loden saved. The shop shows it now.')
+    }
+    if (trousers && trousers.name !== 'Trousers & skirts') {
+      await page.goto(`/admin/categories/${trousers.id}`)
+      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Trousers & skirts')
+      await save(page, 'Trousers & skirts saved. The shop shows it now.')
+    }
     await context.close()
   }
   await db`delete from newsletter_subscribers where email like '%@e2e.example.in'`
@@ -227,6 +248,49 @@ test('a fabric: added with a swatch from the library, on /fabrics and its own pa
 async function keepOfficeOffShop(page: Page) {
   await page.route((url) => url.pathname === '/' || /^\/(women|men|journal|products|fabrics|search|help)(\/|$)/.test(url.pathname), (route) => route.abort())
 }
+
+test('a fabric’s words and a category’s name: changed and seen on the first visit after saving, then put back', async ({ page, browser }, testInfo) => {
+  const isPhone = testInfo.project.name === 'phone'
+  const usedFor = isPhone ? 'Coats and capes' : 'Coats and hats'
+  const renamed = isPhone ? 'Trousers and skirts' : 'Skirts & trousers'
+  // The pages as the shop has them before the changes, so each visit after saving is the first after it.
+  const before = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  for (const path of ['/fabrics', '/fabrics/loden', '/women/trousers-skirts']) await before.goto(path)
+  await before.close()
+
+  await keepOfficeOffShop(page)
+  await signIn(page, 'manager', '/admin/fabrics')
+  await page.getByRole('link', { name: 'Loden', exact: true }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Loden' })).toBeVisible()
+  const fabricScreen = page.url()
+  await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill(usedFor)
+  await save(page, 'Loden saved. The shop shows it now.')
+
+  await page.goto('/admin/categories')
+  await page.getByRole('link', { name: 'Trousers & skirts', exact: true }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Trousers & skirts' })).toBeVisible()
+  const categoryScreen = page.url()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(renamed)
+  await save(page, `${renamed} saved. The shop shows it now.`)
+
+  const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  await shop.goto('/fabrics/loden')
+  await expect(shop.getByText(usedFor, { exact: true }).first()).toBeVisible()
+  await shop.goto('/fabrics')
+  await expect(shop.getByText(usedFor, { exact: true }).first()).toBeVisible()
+  await shop.goto('/women/trousers-skirts')
+  await expect(shop.getByRole('heading', { level: 1, name: renamed })).toBeVisible()
+  await expect((await womenNav(shop, isPhone)).getByRole('link', { name: new RegExp(`^${renamed}( \\d+ items?)?$`) })).toBeVisible()
+  await shop.close()
+
+  // Put back.
+  await page.goto(fabricScreen)
+  await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Coats')
+  await save(page, 'Loden saved. The shop shows it now.')
+  await page.goto(categoryScreen)
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Trousers & skirts')
+  await save(page, 'Trousers & skirts saved. The shop shows it now.')
+})
 
 test('a size chart: a measurement out of order explained, a change and a measurement of the shop’s own saved and seen in the size guide, then restored', async ({ page, browser }) => {
   // The product page as the shop has it before the change, so the visit after saving is the first after it.

@@ -7,7 +7,7 @@ import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
 import { isDispatched, isInTransit } from '@/lib/order-status'
-import { arrivalLabel, deliveryRowLabel, orderTotals, paymentMethodDetail, paymentMethodName } from '@/lib/order-summary'
+import { arrivalLabel, deliveryRowLabel, itemNames, orderTotals, paymentMethodDetail, paymentMethodName } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
 import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -132,10 +132,10 @@ async function OrderContent({ params }: { params: Params }) {
               <li key={ret.id}>
                 Return {ret.number}:{' '}
                 {ret.resolution === 'exchange' ? (
-                  <>exchanged {ret.lines.map((l) => l.name).join(', ')}.</>
+                  <>exchanged {inSentence(ret.lines.map((l) => l.name))}.</>
                 ) : (
                   <>
-                    <Amount value={ret.refundAmount} /> refunded for {ret.lines.map((l) => l.name).join(', ')}
+                    <Amount value={ret.refundAmount} /> refunded for {inSentence(ret.lines.map((l) => l.name))}
                     {ret.refundedAt ? ` on ${formatDayMonth(ret.refundedAt)}` : ''}.
                   </>
                 )}
@@ -387,4 +387,9 @@ function OrderPlaceholder() {
       <Skeleton lines={2} height={18} />
     </div>
   )
+}
+
+/** "the Atelier Shirt", "the Pinafore and the Atelier Shirt": the pieces of a finished return, in the middle of a sentence. */
+function inSentence(names: readonly string[]): string {
+  return itemNames(names).replace(/^The /, 'the ')
 }

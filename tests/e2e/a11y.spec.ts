@@ -630,7 +630,17 @@ test.describe('performance', () => {
       await page.waitForTimeout(800)
       const lcp = await page.evaluate(() => {
         const el = (window as unknown as { __lcp: Element | null }).__lcp
-        return el instanceof HTMLImageElement ? { lazy: el.loading === 'lazy', alt: el.alt } : null
+        if (!(el instanceof HTMLImageElement)) return null
+        // The area of a photograph inside the window, as the browser measures the largest paint.
+        const shown = (img: Element) => {
+          const r = img.getBoundingClientRect()
+          return Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0))
+        }
+        // Two photographs of one size side by side (the product gallery's first row on desktop): the
+        // browser names whichever is painted first, so a lazy one may win the tie on a busy machine.
+        // That is fine while a photograph fetched at once is as large.
+        const tied = [...document.images].some((img) => img !== el && img.loading !== 'lazy' && shown(img) >= shown(el) - 1)
+        return { lazy: el.loading === 'lazy' && !tied, alt: el.alt }
       })
       if (lcp) expect(lcp.lazy, `${path}: ${lcp.alt}`).toBe(false)
     }
