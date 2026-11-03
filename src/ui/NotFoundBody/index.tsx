@@ -1,28 +1,42 @@
 import Form from 'next/form'
 import Link from 'next/link'
+import { closedSidePage, notFoundLinks, type ShopScope, type Side } from '@/lib/sides'
+import { getCategories } from '@/server/catalog'
+import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
 import styles from './NotFoundBody.module.css'
 
-/** Four routes back into the shop, as on the approved NotFound board. */
-const HELPFUL_LINKS = [
-  { label: 'New in for women', href: '/women/new-in' },
-  { label: 'New in for men', href: '/men/new-in' },
-  { label: 'Women’s coats & jackets', href: '/women/coats-jackets' },
-  { label: 'Contact client services', href: '/help/contact' },
-] as const
-
 export interface NotFoundBodyProps {
   className?: string
+  /**
+   * The closed-side page (spec/SIDES.md §10.4): an address of the side that is off. It says the side
+   * is not sold at present and offers the side open, Gift cards, Track an order and client services.
+   */
+  closed?: Side | null
+  /** The shop's scope; the live one when left out (the office's preview passes another). */
+  scope?: ShopScope
+}
+
+/** The ordinary 404's four links (§10.3): with one side open, its New in and first category with items. */
+async function helpfulLinks(scope: ShopScope) {
+  if (!scope.only) return notFoundLinks(scope)
+  const categories = await getCategories(scope.only, scope)
+  const first = categories.find((c) => c.count > 0) ?? categories[0] ?? null
+  return notFoundLinks(scope, first)
 }
 
 /**
  * The body of the 404 page: a pattern piece on pattern paper (illustration only, no text on
  * it), "We can’t find that page", a site search and four helpful links. Self-contained, so it
- * can sit between any header and footer; the page supplies `<main>`.
+ * can sit between any header and footer; the page supplies `<main>`. The same layout serves the
+ * closed-side page (`closed`), with its own heading, sentence and links: four rows always.
  */
-export function NotFoundBody({ className }: NotFoundBodyProps) {
+export async function NotFoundBody({ className, closed = null, scope: given }: NotFoundBodyProps) {
+  const scope = given ?? (await getShopScope())
+  const words = closed ? closedSidePage(closed) : null
+  const links = words ? words.links : await helpfulLinks(scope)
   return (
     <div className={className ? `${styles.body} ${className}` : styles.body}>
       <div className={styles.figure} aria-hidden="true">
@@ -33,8 +47,8 @@ export function NotFoundBody({ className }: NotFoundBodyProps) {
 
       <div className={styles.text}>
         <div className={styles.heading}>
-          <h1 className={styles.title}>We can’t find that page</h1>
-          <p className={styles.lede}>The link may be out of date, or the page may have moved.</p>
+          <h1 className={styles.title}>{words ? words.title : 'We can’t find that page'}</h1>
+          <p className={styles.lede}>{words ? words.lede : 'The link may be out of date, or the page may have moved.'}</p>
         </div>
 
         <Form action="/search" role="search" className={styles.search}>
@@ -63,7 +77,7 @@ export function NotFoundBody({ className }: NotFoundBodyProps) {
             Helpful links
           </h2>
           <ul className={styles.list}>
-            {HELPFUL_LINKS.map((link) => (
+            {links.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className={styles.link}>
                   {link.label}

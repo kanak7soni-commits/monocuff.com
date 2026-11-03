@@ -21,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/checkout',
     noIndex: true,
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 

@@ -39,6 +39,10 @@ export interface MenusEditorProps {
   history: readonly HistoryRow[]
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
+  /** The side that is off, if one is: its menu stays editable, and customers do not see it (spec/SIDES.md §20.7). */
+  closedSide?: 'women' | 'men' | null
+  /** Popular searches that find nothing in the shop as it is: not offered (§4.6). */
+  notOffered?: readonly string[]
 }
 
 /** What staff call each part of the form, for the house-style notes ("Women menu, link 3: words"). */
@@ -65,7 +69,7 @@ function labelFor(path: string): string {
  * again on saving; words may hold facts ({{name}}). Saved as a whole with saveDocumentAction, on the
  * shop at once (the header's navigation and its placeholder included).
  */
-export function MenusEditor({ value: stored, version, state, facts, paths, history, readOnly }: MenusEditorProps) {
+export function MenusEditor({ value: stored, version, state, facts, paths, history, readOnly, closedSide = null, notOffered = [] }: MenusEditorProps) {
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
@@ -88,7 +92,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
   const navList = (side: 'women' | 'men') => (
     <RepeatList<SiteNavItem>
       legend={side === 'women' ? 'Women menu' : 'Men menu'}
-      hint={`The row under the header from 1080 px, and the ${side === 'women' ? 'Women' : 'Men'} list of the phone menu (Journal is left out there). Up to 12 links, each up to 32 characters.`}
+      hint={`${side === closedSide ? 'Off: customers do not see this. ' : ''}The row under the header from 1080 px, and the ${side === 'women' ? 'Women' : 'Men'} list of the phone menu (Journal is left out there). Up to 12 links, each up to 32 characters.`}
       items={value.nav[side]}
       onChange={(items, order) => {
         update((v) => ({ ...v, nav: { ...v.nav, [side]: items } }))
@@ -212,7 +216,12 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                   <Field id={`search-${i}-label`} label="Shown as" hint="Up to 32 characters." error={errors[`popularSearches.${i}.label`]}>
                     {(p) => <TextInput {...p} name={`popularSearches.${i}.label`} value={item.label} maxLength={32} onChange={(e) => change({ ...item, label: e.target.value })} />}
                   </Field>
-                  <Field id={`search-${i}-query`} label="Words searched for" hint="Up to 40 characters." error={errors[`popularSearches.${i}.query`]}>
+                  <Field
+                    id={`search-${i}-query`}
+                    label="Words searched for"
+                    hint={notOffered.includes(item.query.trim()) ? 'Not offered at present: it finds nothing in the shop as it is. Up to 40 characters.' : 'Up to 40 characters.'}
+                    error={errors[`popularSearches.${i}.query`]}
+                  >
                     {(p) => <TextInput {...p} name={`popularSearches.${i}.query`} value={item.query} maxLength={40} onChange={(e) => change({ ...item, query: e.target.value })} />}
                   </Field>
                 </div>

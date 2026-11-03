@@ -3,11 +3,13 @@ import 'server-only'
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { SizeStock } from '@/lib/product-display'
+import { scopeForState, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import type { LookPiece } from '@/ui/ShopTheLook/types'
-import { getProduct } from './catalog'
+import { getProduct, sellableWhere } from './catalog'
 import { db } from './db/client'
 import { categories, products, variants } from './db/schema'
+import { getShopScope } from './site/sides'
 
 /**
  * Reads for the editorial pages (the two home pages, the journal and the fabric pages). Kept out
@@ -58,16 +60,22 @@ export async function getCardStock(productIds: number[]): Promise<Record<number,
  * (/women/new-in) lists them: for "Shop all new arrivals (18)" on the home page, which shows only
  * the first few. Cached for a minute under the "catalog" tag, like the cards.
  */
-export async function countNewArrivals(side: Side): Promise<number> {
+export async function countNewArrivals(side: Side, scope?: ShopScope): Promise<number> {
+  return countNewArrivalsIn(side, (scope ?? (await getShopScope())).state)
+}
+
+async function countNewArrivalsIn(side: Side, state: ShopState): Promise<number> {
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog')
 
+  const scope = scopeForState(state)
+  if (!scope.open.includes(side)) return 0
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
-    .where(and(eq(products.status, 'active'), eq(products.isNew, true), or(eq(products.side, side), eq(products.side, 'unisex'))))
+    .where(and(sellableWhere(scope), eq(products.isNew, true), or(eq(products.side, side), eq(products.side, 'unisex'))))
   return row?.count ?? 0
 }
 
@@ -93,8 +101,8 @@ export async function getVariantStock(productIds: number[]): Promise<Record<numb
  * that are missing or no longer sold are left out. Built from `getProduct`, which is cached, so
  * this is part of the static shell; stock is read separately when the panel opens.
  */
-export async function getLookPieces(slugs: readonly string[]): Promise<LookPiece[]> {
-  const found = await Promise.all([...new Set(slugs)].map((slug) => getProduct(slug)))
+export async function getLookPieces(slugs: readonly string[], scope?: ShopScope): Promise<LookPiece[]> {
+  const found = await Promise.all([...new Set(slugs)].map((slug) => getProduct(slug, scope)))
   return found.flatMap((product): LookPiece[] => {
     if (!product) return []
     const image = product.images.find((i) => i.role === 'main') ?? product.images[0]

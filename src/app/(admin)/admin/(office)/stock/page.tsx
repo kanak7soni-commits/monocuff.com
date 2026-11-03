@@ -15,6 +15,8 @@ import { StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './stock.module.css'
+import { waitingForLine } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Stock' }
 
@@ -57,7 +59,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
   const all = param(params, 'all') === '1'
   const sort = sortParam(params, STOCK_SORTS, { key: 'product', dir: 'asc' })
   const page = pageParam(params)
-  const [{ rows, total }, counts] = await Promise.all([listStock({ q, state, side, product, all, sort, page }), stockCounts()])
+  const [{ rows, total }, counts, scope] = await Promise.all([listStock({ q, state, side, product, all, sort, page }), stockCounts(), getShopScope()])
   const mayAdjust = can(staff.role, 'stock.adjust')
   const active = [q, side, all ? 'all' : null].filter(Boolean).length
   const count = (view: StockState | null) => (view ? ` (${counts[view].toLocaleString('en-IN')})` : '')
@@ -133,7 +135,16 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
             sort: 'waiting',
             firstDir: 'desc',
             align: 'end',
-            cell: (r) => (r.waiting ? <strong className={styles.waiting}>{countLabel(r.waiting, 'request')}</strong> : <span className={styles.muted}>None</span>),
+            cell: (r) =>
+              r.waiting ? (
+                <>
+                  <strong className={styles.waiting}>{countLabel(r.waiting, 'request')}</strong>
+                  {/* A size of a side that is off waits for the side (spec/SIDES.md §20.7). */}
+                  {scope.closed && r.productSide === scope.closed ? <span className={styles.muted}> {waitingForLine(scope.closed)}</span> : null}
+                </>
+              ) : (
+                <span className={styles.muted}>None</span>
+              ),
           },
           {
             key: 'history',

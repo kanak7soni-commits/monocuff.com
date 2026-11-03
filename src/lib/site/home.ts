@@ -10,7 +10,7 @@
  */
 
 import type { OneSideWording } from '@/content/types'
-import { oneSide, type ShopScope, type Side } from '@/lib/sides'
+import { oneSide, sideOfPath, type ShopScope, type Side } from '@/lib/sides'
 import { heightLabel } from '@/lib/sizes'
 import type { StorySide } from './shown'
 
@@ -88,16 +88,20 @@ export interface ShownAddresses {
   stories: ReadonlySet<string>
   /** Each side's collections that answer ("/women/coats-jackets", "/men/new-in"); left out, collections are not looked up. */
   collections?: ReadonlySet<string>
+  /** The sides open: an address of a side that is off (its home, any collection) is not shown. Left out, every side counts as open. */
+  sides?: readonly Side[]
 }
 
 /**
  * Whether a link leads somewhere shown: a product's page while the product is shown, a story's
- * while the story is, a collection while it answers. Other addresses (written pages, the shop's own
- * pages, other sites) are checked when they are saved and stay. The sides assignment adds the
- * closed side's addresses here (spec/SIDES.md §12.5, `linkIsOpen`).
+ * while the story is, a collection while it answers, a side's pages while the side is open
+ * (spec/SIDES.md §12.5). Other addresses (written pages, the shop's own pages, other sites) are
+ * checked when they are saved and stay.
  */
 export function addressShown(href: string, shown: ShownAddresses): boolean {
   const path = href.trim().split(/[?#]/)[0] ?? ''
+  const side = sideOfPath(path)
+  if (side && shown.sides && !shown.sides.includes(side)) return false
   const product = /^\/products\/([^/]+)\/?$/.exec(path)
   if (product) return shown.products.has(product[1]!)
   const story = /^\/journal\/([^/]+)\/?$/.exec(path)

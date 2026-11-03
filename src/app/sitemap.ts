@@ -2,9 +2,9 @@ import type { MetadataRoute } from 'next'
 import { absoluteUrl } from '@/lib/metadata'
 import { getCategories, getProductSlugs } from '@/server/catalog'
 import { getSettings, listPages, listStories } from '@/server/site'
+import { getShopScope, getSidesChanges } from '@/server/site/sides'
+import type { ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
-
-const SIDES: Side[] = ['women', 'men']
 
 /**
  * /sitemap.xml: the pages worth indexing. Catalogue reads are cached ('use cache'), so the
@@ -14,11 +14,16 @@ const SIDES: Side[] = ['women', 'men']
  *
  * If the category read fails, the error is logged and that side's navigation links stand in for
  * its categories: a sitemap with every page linked from the menu is better than none.
+ *
+ * While a side is off (spec/SIDES.md §17.4) it lists only the side open: its home and collections,
+ * the products on sale, the stories shown. A side turned on again has its home and collections
+ * dated the moment it came back, so crawlers visit them again soon.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [scope, changes] = await Promise.all([getShopScope(), getSidesChanges()])
   const [categoriesBySide, productSlugs, stories, pages, settings] = await Promise.all([
-    Promise.all(SIDES.map(async (side) => ({ side, categories: await categoriesOf(side) }))),
-    getProductSlugs(),
+    Promise.all(scope.open.map(async (side) => ({ side, categories: await categoriesOf(side, scope) }))),
+    getProductSlugs(scope),
     // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
     listStories(),
     listPages(),
@@ -34,18 +39,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   for (const { side, categories } of categoriesBySide) {
-    add(`/${side}`)
+    // A side turned on again is dated the moment it came back (§17.4).
+    const back = changes.turnedOnAt[side]
+    const dated = back ? { lastModified: back } : {}
+    add(`/${side}`, dated)
     if (!categories) {
-      for (const item of nav[side]) if (item.href.startsWith(`/${side}/`)) add(item.href)
+      for (const item of nav[side]) if (item.href.startsWith(`/${side}/`)) add(item.href, dated)
       continue
     }
     const slugs = new Set(categories.map((c) => c.slug))
     // New in and Sale come from the navigation: they are views across categories, not categories.
     for (const item of nav[side]) {
       const slug = item.href.split('/')[2]
-      if (item.href.startsWith(`/${side}/`) && slug && !slugs.has(slug)) add(item.href)
+      if (item.href.startsWith(`/${side}/`) && slug && !slugs.has(slug)) add(item.href, dated)
     }
-    for (const category of categories) if (category.count > 0) add(`/${side}/${category.slug}`)
+    for (const category of categories) if (category.count > 0) add(`/${side}/${category.slug}`, dated)
   }
 
   for (const slug of [...productSlugs].sort()) add(`/products/${slug}`)
@@ -59,9 +67,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [...entries.values()]
 }
 
-async function categoriesOf(side: Side) {
+async function categoriesOf(side: Side, scope: ShopScope) {
   try {
-    return await getCategories(side)
+    return await getCategories(side, scope)
   } catch (error) {
     console.error(`[sitemap] Could not read the ${side} categories; listing the ${side} navigation instead.`, error)
     return null

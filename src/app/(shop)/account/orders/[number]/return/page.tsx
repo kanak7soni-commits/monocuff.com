@@ -9,7 +9,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { derivedSettings, type Promises } from '@/lib/site/settings'
 import { listAccountReturns, type AccountReturn, type PaidWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
-import { getProduct, getStock } from '@/server/catalog'
+import { getProductForOrder, getStock } from '@/server/catalog'
 import { deliveredOn, getReturnable, RETURN_REASONS, type ReturnableLine } from '@/server/returns'
 import { getSettings } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -24,9 +24,10 @@ type Params = Promise<{ number: string }>
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { number } = await params
   const valid = isOrderNumber(number)
-  const { store, policies } = await getSettings()
+  const { store, policies, sides } = await getSettings()
   return pageMetadata({
     siteName: store.name,
+    sides,
     title: valid ? `Return items from order ${number}` : 'Return items',
     description: `Free returns within ${policies.returnDays} days, with doorstep pickup: choose the items, a refund or another size, and a pickup date.`,
     path: valid ? `/account/orders/${number}/return` : '/account',
@@ -170,7 +171,8 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
       let exchangeSizes: ReturnLineOption['exchangeSizes'] = []
       let exchangeNote: string | null = 'This piece is no longer made, so it can be refunded but not exchanged.'
       if (ordered?.productId && ordered.variantId) {
-        const [product, stock] = await Promise.all([getProduct(ordered.productSlug), getStock(ordered.productId)])
+        // The after-sales read: a piece bought keeps its exchange sizes whatever the sides open (spec/SIDES.md §15).
+        const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId)])
         const variant = product?.variants.find((v) => v.id === ordered.variantId)
         if (product && variant) {
           exchangeSizes = product.variants

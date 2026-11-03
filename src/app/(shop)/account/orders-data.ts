@@ -5,7 +5,7 @@ import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from 
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import type { TrackingEvent } from '@/lib/tracking'
 import type { AccountReturn } from '@/server/account'
-import { getProduct } from '@/server/catalog'
+import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn, returnWindowOf } from '@/server/returns'
 import { getSettings } from '@/server/site'
@@ -55,7 +55,14 @@ export interface AccountOrder {
 
 export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
   const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
-  const [products, settings] = await Promise.all([Promise.all(order.lines.map((l) => (l.productId ? getProduct(l.productSlug) : Promise.resolve(null)))), getSettings()])
+  // What was bought, whatever the sides open (the after-sales read: its alterations stay), and which
+  // pieces are on sale now: a line's name links to its page only while it is (spec/SIDES.md §15).
+  const [products, onSale, settings] = await Promise.all([
+    Promise.all(order.lines.map((l) => (l.productId ? getProductForOrder(l.productSlug) : Promise.resolve(null)))),
+    getProductSlugs(),
+    getSettings(),
+  ])
+  const sold = new Set(onSale)
   const lines = order.lines.map((l, i) => ({
     id: l.id,
     orderLineId: l.id,
@@ -67,7 +74,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     quantity: l.quantity,
     unitPrice: l.unitPrice,
     image: { src: l.imageSrc, alt: l.imageAlt },
-    href: products[i] ? `/products/${l.productSlug}` : null,
+    href: products[i] && sold.has(l.productSlug) ? `/products/${l.productSlug}` : null,
   }))
   const returnable = order.lines
     .map((l) => {

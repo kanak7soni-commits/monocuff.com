@@ -6,7 +6,7 @@
 
 import images from '@/data/images.json'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
-import type { ContentPage } from './types'
+import type { ContentPage, Side, TableRow } from './types'
 
 /* ------------------------------------------------------------------------------------------ */
 /* Credits. Photographs are listed from src/data/images.json, so every photograph on the site    */
@@ -68,6 +68,39 @@ const NAMED: Record<string, string> = {
   '/images/fabrics/melton.jpg': 'Melton wool, up close',
   '/images/fabrics/washed-silk.jpg': 'Washed silk, up close',
   '/images/fabrics/wool-flannel.jpg': 'Wool flannel, up close',
+}
+
+/** The products of each side, by the folder their photographs are in (the Driving Gloves are for both). */
+const PRODUCT_SIDES: Record<string, Side> = {
+  'ink-coat': 'women',
+  'field-trench': 'women',
+  'check-overcoat': 'women',
+  'bias-slip': 'women',
+  'ecru-trench': 'women',
+  'swing-trench': 'women',
+  'roll-neck': 'women',
+  'reading-coat': 'men',
+  'moss-crew': 'men',
+  'merino-crew': 'men',
+}
+
+/** The editorial photographs and swatches shown only while one side is open (its home page, its stories, its fabrics). */
+const PHOTOGRAPH_SIDES: Record<string, Side> = {
+  '/images/editorial/women-hero-fog.jpg': 'women',
+  '/images/editorial/field-trench-landscape.jpg': 'women',
+  '/images/editorial/layered-for-evening.jpg': 'women',
+  '/images/editorial/reading-coat-newspaper.jpg': 'men',
+  '/images/editorial/reading-coat-wide.jpg': 'men',
+  '/images/fabrics/double-faced-wool.jpg': 'women',
+  '/images/fabrics/washed-silk.jpg': 'women',
+  '/images/fabrics/lambswool.jpg': 'men',
+}
+
+/** The side a photograph is shown for, or null when the shop shows it whichever sides are open. */
+export function photographSide(src: string): Side | null {
+  const product = /^\/images\/products\/([^/]+)\//.exec(src)?.[1]
+  if (product) return PRODUCT_SIDES[product] ?? null
+  return PHOTOGRAPH_SIDES[src] ?? null
 }
 
 /** "The Ink Coat, full length" from "/images/products/ink-coat/1-full-length.jpg". */
@@ -410,9 +443,20 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         type: 'table',
         caption: 'Photographs used on this website',
         head: ['Photograph', 'Credit'],
-        rows: creditedPhotographs.map((p) => {
+        // Only the photographs the shop shows in its state (SIDES.md §12.4): a photograph of one side's
+        // pieces or pages is listed while that side is open; the loden swatch, which heads a story
+        // for both, is "Wool cloth, folded" while the shop sells women only, as that story calls it.
+        rows: creditedPhotographs.flatMap((p): TableRow[] => {
           const credit = p.photographer ?? 'Pexels'
-          return [p.label, p.url ? `[${credit}](${p.url})` : credit]
+          const cells = [p.label, p.url ? `[${credit}](${p.url})` : credit]
+          const side = photographSide(p.src)
+          if (p.src === '/images/fabrics/loden.jpg') {
+            return [
+              { cells, shownWhen: ['both', 'men'] },
+              { cells: ['Wool cloth, folded', cells[1]!], shownWhen: ['women'] },
+            ]
+          }
+          return [side ? { cells, shownWhen: ['both', side] } : { cells }]
         }),
       },
 

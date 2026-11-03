@@ -136,6 +136,7 @@ export const ADMIN_SECTIONS = [
   { key: 'products', group: 'catalogue', label: 'Products', href: '/admin/products', permission: 'products.view' },
   { key: 'stock', group: 'catalogue', label: 'Stock', href: '/admin/stock', permission: 'stock.view' },
   { key: 'categories', group: 'catalogue', label: 'Categories', href: '/admin/categories', permission: 'content.view', description: 'The categories of the Women and Men collections: their names, order, and whether each is on the shop.', shopHref: '/women' },
+  { key: 'sides', group: 'catalogue', label: 'Women and Men', href: '/admin/sides', permission: 'content.view', description: 'Whether the shop sells women’s clothing, men’s clothing or both.', shopHref: '/' },
   { key: 'fabrics', group: 'catalogue', label: 'Fabrics', href: '/admin/fabrics', permission: 'content.view', description: 'The fabric pages, the fabrics in the menus and search, and Shop by fabric.', shopHref: '/fabrics' },
   { key: 'size-guide', group: 'catalogue', label: 'Size guide', href: '/admin/size-guide', permission: 'content.view', description: 'The size charts on the size guide page and in the size guide on product pages.', shopHref: '/help/size-guide' },
   { key: 'site-home', group: 'site', label: 'Home pages', href: '/admin/site/home', permission: 'content.view', description: 'The Women and Men home pages: photograph, headline, look, gifts and the bands below.', shopHref: '/women' },

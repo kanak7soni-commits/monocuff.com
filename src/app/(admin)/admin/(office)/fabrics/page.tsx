@@ -17,6 +17,8 @@ import { SiteScreenHeader } from '../_shell/SiteScreen'
 import { MoveButtons } from '../_catalogue/MoveButtons'
 import styles from '../_catalogue/catalogue.module.css'
 import fabricStyles from './fabrics.module.css'
+import { hiddenFabricLine } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Fabrics' }
 
@@ -40,7 +42,9 @@ export default function FabricsScreen() {
 
 async function FabricsList() {
   const staff = await requireStaff('content.view', PATH)
-  const rows = await listOfficeFabrics()
+  const [rows, scope] = await Promise.all([listOfficeFabrics(), getShopScope()])
+  // A fabric only the closed side's pieces use is hidden with it (spec/SIDES.md §9, §20.7).
+  const hiddenWith = (row: OfficeFabric) => (scope.closed && row.activeSides.length === 1 && row.activeSides[0] === scope.closed ? scope.closed : null)
   const canEdit = can(staff.role, 'content.edit')
   return (
     <>
@@ -80,7 +84,15 @@ async function FabricsList() {
               },
             },
             { key: 'address', header: 'Address', width: '24%', cell: (row) => <span className={styles.address}>/fabrics/{row.slug}</span> },
-            { key: 'items', header: 'Items on sale', width: '16%', cell: (row) => countLabel(row.onSale, 'item') },
+            {
+              key: 'items',
+              header: 'Items on sale',
+              width: '16%',
+              cell: (row) => {
+                const closed = hiddenWith(row)
+                return closed ? <span className={styles.muted}>{hiddenFabricLine(closed)}</span> : countLabel(row.onSale, 'item')
+              },
+            },
             ...(canEdit
               ? [
                   {

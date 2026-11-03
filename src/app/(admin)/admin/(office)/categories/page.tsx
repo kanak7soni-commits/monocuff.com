@@ -16,6 +16,8 @@ import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../_shell/SiteScreen'
 import { MoveButtons } from '../_catalogue/MoveButtons'
 import styles from '../_catalogue/catalogue.module.css'
+import { categoriesOffLine, notOnShopLine } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Categories' }
 
@@ -45,7 +47,7 @@ export default function CategoriesScreen() {
 
 async function CategoriesList() {
   const staff = await requireStaff('content.view', PATH)
-  const rows = await listOfficeCategories()
+  const [rows, scope] = await Promise.all([listOfficeCategories(), getShopScope()])
   const canEdit = can(staff.role, 'content.edit')
 
   return (
@@ -67,6 +69,12 @@ async function CategoriesList() {
         if (side === 'unisex' && !list.length) return null
         return (
           <AdminSection key={side} title={CATEGORY_SIDE_NAMES[side]} description={SIDE_LINES[side]}>
+            {side === scope.closed ? (
+              // A side that is off keeps its categories, editable, off the shop (spec/SIDES.md §20.1).
+              <p className={styles.note}>
+                {categoriesOffLine(scope.closed).text} <Link href="/admin/sides">{categoriesOffLine(scope.closed).link}</Link>
+              </p>
+            ) : null}
             <DataTable<OfficeCategory>
               caption={`${CATEGORY_SIDE_NAMES[side]} categories`}
               rows={list}
@@ -90,7 +98,16 @@ async function CategoriesList() {
                   key: 'state',
                   header: 'On the shop',
                   width: '18%',
-                  cell: (row) => (side === 'unisex' ? <span className={styles.muted}>In both sides’ collections</span> : row.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">On the shop</Chip>),
+                  cell: (row) =>
+                    side === 'unisex' ? (
+                      <span className={styles.muted}>{scope.only ? `In the ${scope.only === 'men' ? 'Men' : 'Women'} collections` : 'In both sides’ collections'}</span>
+                    ) : side === scope.closed ? (
+                      <span className={styles.muted}>{notOnShopLine(scope.closed)}</span>
+                    ) : row.hidden ? (
+                      <Chip tone="neutral">Hidden</Chip>
+                    ) : (
+                      <Chip tone="positive">On the shop</Chip>
+                    ),
                 },
                 { key: 'items', header: 'Items on sale', width: '14%', cell: (row) => countLabel(row.onSale, 'item') },
                 ...(canEdit

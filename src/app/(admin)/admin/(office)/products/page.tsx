@@ -17,6 +17,8 @@ import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './products.module.css'
+import { notOnSaleLine } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Products' }
 
@@ -73,7 +75,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
   const page = pageParam(params)
   const options = await productFormOptions()
   const categoryId = options.categories.some((c) => c.id === categoryParam) ? categoryParam : undefined
-  const { rows, total } = await listOfficeProducts({ q, side, status, stock, categoryId, sort, page })
+  const [{ rows, total }, scope] = await Promise.all([listOfficeProducts({ q, side, status, stock, categoryId, sort, page }), getShopScope()])
   const active = [q, side, status, stock, categoryId].filter(Boolean).length
   const now = new Date()
 
@@ -117,7 +119,18 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
               </span>
             ),
           },
-          { key: 'status', header: 'Status', phone: 'title', cell: (p) => <StatusChip kind="product" status={p.status} /> },
+          {
+            key: 'status',
+            header: 'Status',
+            phone: 'title',
+            cell: (p) => (
+              <>
+                <StatusChip kind="product" status={p.status} />
+                {/* While a side is off its products keep their status, and are not on sale (spec/SIDES.md §20.7). */}
+                {scope.closed && p.side === scope.closed ? <span className={styles.offLine}>{notOnSaleLine(scope.closed)}</span> : null}
+              </>
+            ),
+          },
           { key: 'category', header: 'Category', cell: (p) => `${SIDE_LABELS[p.side]}, ${p.category.toLowerCase()}` },
           { key: 'price', header: 'Price', sort: 'price', firstDir: 'desc', align: 'end', cell: (p) => <Price amount={p.price} was={p.compareAtPrice} size="sm" /> },
           {

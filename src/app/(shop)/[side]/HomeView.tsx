@@ -62,20 +62,22 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   const picks = await homePicks(side, home, scope)
   const giftsOn = bands.gifting.on !== false
 
+  // Every catalogue read takes the page's scope: the live one on the shop, the proposed one in the
+  // office's preview of a side turned off or on (spec/SIDES.md §20.8).
   const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, gifts] = await Promise.all([
-    getCategories(side),
-    listProducts({ side, isNew: true, limit: 4 }),
-    countNewArrivals(side),
-    getFabrics(),
-    getLookPieces(picks.look),
-    picks.look[0] ? getProduct(picks.look[0]) : null,
-    picks.feature ? getProduct(picks.feature.slug) : null,
-    giftsOn && picks.gifts.length ? listProducts({ slugs: picks.gifts, limit: picks.gifts.length }) : ([] as ProductCardData[]),
+    getCategories(side, scope),
+    listProducts({ side, isNew: true, limit: 4 }, scope),
+    countNewArrivals(side, scope),
+    getFabrics(scope),
+    getLookPieces(picks.look, scope),
+    picks.look[0] ? getProduct(picks.look[0], scope) : null,
+    picks.feature ? getProduct(picks.feature.slug, scope) : null,
+    giftsOn && picks.gifts.length ? listProducts({ slugs: picks.gifts, limit: picks.gifts.length }, scope) : ([] as ProductCardData[]),
   ])
   // A single new arrival is shown beside a second photograph of it, so the row reads as a feature.
   const [stock, newFeature] = await Promise.all([
     getCardStock([...newShown, ...gifts].map((p) => p.id)),
-    newShown.length === 1 ? getProduct(newShown[0]!.slug) : null,
+    newShown.length === 1 ? getProduct(newShown[0]!.slug, scope) : null,
   ])
   const featureImage = newFeature?.images.find((i) => i.role === 'gallery') ?? null
   const newHeadSpan = featureImage ? 1 : 4 - newShown.length

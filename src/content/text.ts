@@ -231,3 +231,76 @@ export function storyFor(story: JournalStory, state: ShopState): JournalStory {
     readMinutes: readingMinutes(blocks),
   }
 }
+
+/* ───────────────────────── With a side off (SIDES.md §11.2, §12.5) ───────────────────────── */
+
+/** What is hidden while a side is off: the products of that side, their own photographs, and the addresses that no longer answer. */
+export interface ClosedSide {
+  /** The addresses (slugs) of the products hidden with the side. */
+  products: ReadonlySet<string>
+  /** The photographs (`src`) that are a hidden product's own (`product_images.src`). */
+  photographs: ReadonlySet<string>
+  /** Whether a link still leads somewhere open (src/lib/sides.ts `linkIsOpen`). */
+  linkIsOpen: (href: string) => boolean
+}
+
+/** Running text with the links to hidden addresses taken out, their words kept, so a sentence never breaks (§12.5). */
+export function withOpenLinks(text: string, closed: Pick<ClosedSide, 'linkIsOpen'>): string {
+  return text.replace(LINK, (whole, label: string, href: string) => (isSitePath(href) && !closed.linkIsOpen(href) ? label : whole))
+}
+
+/**
+ * The sections without what a side that is off hides (§11.2): a product section of a hidden piece,
+ * a photograph that is one of a hidden piece's own (a gallery left with one becomes a photograph
+ * beside the text, as for a condition), and the links to hidden addresses (their words stay).
+ */
+export function blocksWithoutClosedSide(blocks: readonly Block[], closed: ClosedSide): Block[] {
+  const text = (value: string) => withOpenLinks(value, closed)
+  const figure = <F extends Figure>(f: F): F => ({ ...f, ...(f.caption === undefined ? {} : { caption: text(f.caption) }) })
+  return blocks.flatMap((block): Block[] => {
+    switch (block.type) {
+      case 'p':
+      case 'h2':
+      case 'h3':
+      case 'note':
+      case 'quote':
+        return [{ ...block, text: text(block.text) }]
+      case 'list':
+        return [{ ...block, items: block.items.map((item) => (typeof item === 'string' ? text(item) : { ...item, text: text(item.text) })) }]
+      case 'table':
+        return [{ ...block, rows: block.rows.map((row) => (Array.isArray(row) ? row.map(text) : { ...row, cells: row.cells.map(text) })) }]
+      case 'dl':
+        return [{ ...block, items: block.items.map((item) => ({ ...item, text: text(item.text) })) }]
+      case 'faq':
+        return [{ ...block, items: block.items.map((item) => ({ ...item, answer: text(item.answer) })) }]
+      case 'product':
+        return closed.products.has(block.slug) ? [] : [block]
+      case 'image':
+        return closed.photographs.has(block.src) ? [] : [figure(block)]
+      case 'gallery': {
+        const images = block.images.filter((f) => !closed.photographs.has(f.src)).map(figure)
+        if (!images.length) return []
+        if (images.length === 1) return [{ type: 'image', layout: 'aside', ...images[0]!, shownWhen: block.shownWhen }]
+        return [{ ...block, images }]
+      }
+      default:
+        return [block]
+    }
+  })
+}
+
+/** A written page without what a side that is off hides: its sections, the links in its introduction, and a button to a hidden address. */
+export function pageWithoutClosedSide(page: ContentPage, closed: ClosedSide): ContentPage {
+  return {
+    ...page,
+    ...(page.intro === undefined ? {} : { intro: withOpenLinks(page.intro, closed) }),
+    ...(page.actions ? { actions: page.actions.filter((action) => !isSitePath(action.href) || closed.linkIsOpen(action.href)) } : {}),
+    blocks: blocksWithoutClosedSide(page.blocks, closed),
+  }
+}
+
+/** A journal story without what a side that is off hides; Shop the story keeps the pieces on sale, and its reading time follows what is left. */
+export function storyWithoutClosedSide(story: JournalStory, closed: ClosedSide): JournalStory {
+  const blocks = blocksWithoutClosedSide(story.blocks, closed)
+  return { ...story, blocks, productSlugs: story.productSlugs.filter((slug) => !closed.products.has(slug)), readMinutes: readingMinutes(blocks) }
+}

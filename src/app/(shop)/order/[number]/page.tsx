@@ -23,10 +23,12 @@ import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
-import { getProduct, getStock, listProducts, type ProductCardData } from '@/server/catalog'
+import { homeSide } from '@/lib/sides'
+import { getProduct, getProductForOrder, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { PatternPaper } from '@/ui/PatternPaper'
@@ -46,6 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/order',
     noIndex: true,
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 
@@ -109,14 +112,18 @@ async function Confirmation({ order }: { order: OrderView }) {
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
-  const lines = orderSummaryRows(order.lines)
+  const [rows, onSale] = [orderSummaryRows(order.lines), new Set(await getProductSlugs())]
+  // Order lines are what was sold and always show; a piece no longer on sale (its side turned off,
+  // or archived) keeps its photograph, name and price, without a link to a page that is gone (§13.4).
+  const lines = rows.map((row, index) => (onSale.has(order.lines[index]!.productSlug) ? row : { ...row, href: undefined }))
   const itemCount = order.lines.reduce((n, l) => n + l.quantity, 0)
   const names = order.lines.length <= 3 ? itemNames(order.lines.map((l) => l.name)) : `Your ${itemCount} items`
   const plural = itemCount > 1 || order.lines.length > 1
   const updatesBy = order.whatsappUpdates ? 'on WhatsApp' : 'by SMS'
 
   const [products, recommendations] = await Promise.all([
-    Promise.all([...new Set(order.lines.map((l) => l.productSlug))].map((slug) => getProduct(slug))),
+    // What was bought, whatever the sides open: the alterations it offers stay (the after-sales read, §15).
+    Promise.all([...new Set(order.lines.map((l) => l.productSlug))].map((slug) => getProductForOrder(slug))),
     youMayAlsoLike(order),
   ])
   const alterable = products.some((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
@@ -362,8 +369,11 @@ async function Confirmation({ order }: { order: OrderView }) {
  */
 async function youMayAlsoLike(order: OrderView): Promise<{ product: ProductCardData; stock: string | null }[]> {
   const slugs = [...new Set(order.lines.map((l) => l.productSlug))]
-  const [ordered, looks] = await Promise.all([listProducts({ slugs }), Promise.all(slugs.map((slug) => getCompleteTheLook(slug)))])
-  const side = sideOf(ordered.find((p) => p.side !== 'unisex')?.side ?? 'women')
+  const [ordered, looks, scope] = await Promise.all([listProducts({ slugs }), Promise.all(slugs.map((slug) => getCompleteTheLook(slug))), getShopScope()])
+  // The side of the pieces bought while it is open; with one side open, always that side (an order
+  // of the closed side's pieces is followed by the open side's newest, §13.4).
+  const bought = ordered.find((p) => p.side !== 'unisex')?.side
+  const side = homeSide(scope, bought && bought !== 'unisex' ? sideOf(bought) : null)
   const sameSide = await listProducts({ side, limit: 16 })
   const seen = new Set(slugs)
   const candidates: ProductCardData[] = []

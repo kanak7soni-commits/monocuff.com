@@ -16,6 +16,9 @@ import { Chip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { Icon } from '@/ui/Icon'
 import styles from './overview.module.css'
+import { waitingForLine } from '@/lib/admin-sides'
+import type { Side } from '@/lib/sides'
+import { getShopScope } from '@/server/site/sides'
 
 /** A figure that adds up many orders, to the rupee. */
 const rupees = (amount: number) => formatINR(nearestRupee(amount))
@@ -54,7 +57,7 @@ function OverviewSkeleton() {
 async function Overview() {
   await requireStaff('overview.view', '/admin')
   const now = new Date()
-  const [figures, work] = await Promise.all([overviewFigures(now), overviewWork()])
+  const [figures, work, scope] = await Promise.all([overviewFigures(now), overviewWork(), getShopScope()])
   return (
     <>
       <div className={styles.periods}>
@@ -88,7 +91,7 @@ async function Overview() {
       </p>
 
       <h2 className={styles.workTitle}>Needs doing</h2>
-      <WorkLists work={work} now={now} />
+      <WorkLists work={work} now={now} closed={scope.closed} />
     </>
   )
 }
@@ -232,7 +235,7 @@ function stockTitle(row: StockWorkRow): string {
   return variantTitle(row.productName, row.size, row.colours > 1 ? row.colourName : null)
 }
 
-function WorkLists({ work, now }: { work: OverviewWork; now: Date }) {
+function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; closed: Side | null }) {
   const today = istDateValue(now)
   const stamp = (at: Date) => inSentence(formatStamp(at, now))
   return (
@@ -400,6 +403,8 @@ function WorkLists({ work, now }: { work: OverviewWork; now: Date }) {
             key={s.variantId}
             href={`/admin/stock/${s.variantId}`}
             title={stockTitle(s)}
+            // A size of a side that is off waits for the side, whatever its stock (spec/SIDES.md §20.7).
+            meta={closed && s.side === closed ? waitingForLine(closed) : undefined}
             end={countLabel(s.waiting, 'request')}
           />
         ))}

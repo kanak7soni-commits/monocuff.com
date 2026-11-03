@@ -7,7 +7,7 @@ import type { SizeSystem } from '@/lib/sizes'
 import type { GstRule } from '@/lib/gst'
 import { fabricWording } from '@/lib/site/catalogue'
 import { SETTINGS_TAG } from '@/lib/site/documents'
-import { scopeOf } from '@/lib/sides'
+import { BOTH_OPEN, listedSide, scopeForState, searchTerms, sellableSides, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { db } from './db/client'
 import {
@@ -19,13 +19,34 @@ import {
   variants,
   type ProductDetails,
 } from './db/schema'
-import { getSettings } from './site'
+import { getShopScope } from './site/sides'
 
 /**
  * Catalogue reads. Product content is cached (tag "catalog") and becomes part of the static
  * shell; stock is read at request time (getStock) or with a short life (card stock flags,
  * tag "stock") so availability is never stale by more than a minute.
+ *
+ * **The sellable rule** (spec/SIDES.md §2.4, §2.5) is applied here, at the lowest layer, so no page
+ * can leak the side that is off: listings, search, the product page, the categories and their
+ * counts, the fabrics and the sitemap's product list show only what is on sale (active, and its side
+ * open; a unisex piece while either side is). Each read takes an optional `scope`, defaulting to the
+ * live one (`getShopScope()`); the office's preview passes another. The scope's state is part of each
+ * cached read's key, so an entry worked out for one state can never answer for another, whatever the
+ * timing of the toggle that changed it (§18; src/server/admin/site/sides.ts). With both sides open
+ * every read returns what it always did. The after-sales read (`getProductForOrder`) and the static
+ * params' reads (`getAllProductSlugs`, `getCategories(side, BOTH_OPEN)`) are not filtered by side.
  */
+
+/** The live scope when none is given. */
+async function scopeOr(scope?: ShopScope): Promise<ShopScope> {
+  return scope ?? getShopScope()
+}
+
+/** The sellable rule in SQL: active, and its side open (unisex pieces while either side is). */
+export function sellableWhere(scope: ShopScope): SQL {
+  const sides = sellableSides(scope)
+  return sides.length === 3 ? eq(products.status, 'active') : and(eq(products.status, 'active'), inArray(products.side, sides))!
+}
 
 export interface ImageData {
   src: string
@@ -67,12 +88,20 @@ export interface ListFilter {
 
 const LOW_STOCK_TOTAL = 3
 
-export async function listProducts(filter: ListFilter): Promise<ProductCardData[]> {
+/** Product cards on sale, filtered and sorted: a side's (with unisex pieces), a category's, new, on sale, a fabric's, or by address. */
+export async function listProducts(filter: ListFilter, scope?: ShopScope): Promise<ProductCardData[]> {
+  return listProductsIn(filter, (await scopeOr(scope)).state)
+}
+
+async function listProductsIn(filter: ListFilter, state: ShopState): Promise<ProductCardData[]> {
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog', 'stock')
 
-  const where: SQL[] = [eq(products.status, 'active')]
+  const scope = scopeForState(state)
+  // A closed side has no pieces of its own on sale, nor unisex ones listed under it.
+  if (filter.side && !scope.open.includes(filter.side)) return []
+  const where: SQL[] = [sellableWhere(scope)]
   if (filter.side) where.push(or(eq(products.side, filter.side), eq(products.side, 'unisex'))!)
   if (filter.category) where.push(eq(categories.slug, filter.category))
   if (filter.isNew) where.push(eq(products.isNew, true))
@@ -186,23 +215,42 @@ export interface ProductData {
   images: (ImageData & { role: string })[]
 }
 
-export async function getProduct(slug: string): Promise<ProductData | null> {
+/**
+ * A product on sale, by its address, with everything its page shows; null when there is none, it
+ * is not active, or its side is off (its address then answers the closed-side page, src/proxy.ts).
+ */
+export async function getProduct(slug: string, scope?: ShopScope): Promise<ProductData | null> {
+  return productIn(slug, (await scopeOr(scope)).state)
+}
+
+/**
+ * The after-sales read (SIDES.md §2.5, §15): an active product whatever the sides open, for what a
+ * customer bought (exchange sizes on a return request, the alterations an order offers, invoices
+ * and the office). Null only for a product archived, made a draft again or removed.
+ */
+export async function getProductForOrder(slug: string): Promise<ProductData | null> {
+  return productIn(slug, 'any')
+}
+
+async function productIn(slug: string, state: ShopState | 'any'): Promise<ProductData | null> {
   'use cache'
   cacheLife('hours')
   cacheTag('catalog', `product:${slug}`)
 
+  const scope = state === 'any' ? BOTH_OPEN : scopeForState(state)
   const [row] = await db
     .select({ product: products, category: categories, fabric: fabrics })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(and(eq(products.slug, slug), eq(products.status, 'active')))
+    .where(and(eq(products.slug, slug), sellableWhere(scope)))
     .limit(1)
   if (!row) return null
   const p = row.product
-  // The breadcrumb links to the collection at its side's address (a unisex piece's, the women's);
-  // a category hidden in Catalogue, Categories has none on the shop, so the link is left out.
-  const crumbSide = p.side === 'men' ? 'men' : 'women'
+  // The breadcrumb links to the collection at its side's address (a unisex piece's, the side open:
+  // the women's while both are); a category hidden in Catalogue, Categories has none on the shop,
+  // so the link is left out.
+  const crumbSide = listedSide(p.side, scope)
   const [colourRows, variantRows, imageRows, shownRows] = await Promise.all([
     db.select().from(productColours).where(eq(productColours.productId, p.id)).orderBy(asc(productColours.sort)),
     db.select().from(variants).where(eq(variants.productId, p.id)).orderBy(asc(variants.colourId), asc(variants.sort)),
@@ -266,22 +314,41 @@ export async function productIdsInSize(size: string): Promise<number[]> {
   return rows.map((r) => r.productId)
 }
 
-export async function getProductSlugs(): Promise<string[]> {
+/** The addresses of the products on sale (the sitemap's list, SIDES.md §17.4). */
+export async function getProductSlugs(scope?: ShopScope): Promise<string[]> {
+  return productSlugsIn((await scopeOr(scope)).state)
+}
+
+async function productSlugsIn(state: ShopState): Promise<string[]> {
   'use cache'
   cacheLife('hours')
   cacheTag('catalog')
-  const rows = await db.select({ slug: products.slug }).from(products).where(eq(products.status, 'active'))
+  const rows = await db.select({ slug: products.slug }).from(products).where(sellableWhere(scopeForState(state)))
   return rows.map((r) => r.slug)
+}
+
+/**
+ * Every active product's address whatever the sides open, for `generateStaticParams` (SIDES.md
+ * §2.5, §18.3): a shell exists for every address, so turning a side on needs no rebuild.
+ */
+export async function getAllProductSlugs(): Promise<string[]> {
+  return productSlugsIn('both')
 }
 
 /**
  * A side's category by its address, or null when there is none or it is hidden (Catalogue,
  * Categories): a hidden category's collection answers 404 while its products stay on sale.
  */
-export async function getCategory(side: 'women' | 'men', slug: string) {
+export async function getCategory(side: 'women' | 'men', slug: string, scope?: ShopScope) {
+  return categoryIn(side, slug, (await scopeOr(scope)).state)
+}
+
+async function categoryIn(side: 'women' | 'men', slug: string, state: ShopState) {
   'use cache'
   cacheLife('days')
   cacheTag('catalog')
+  // A side that is off has no collections on the shop.
+  if (!scopeForState(state).open.includes(side)) return null
   const [row] = await db
     .select()
     .from(categories)
@@ -294,11 +361,17 @@ export async function getCategory(side: 'women' | 'men', slug: string) {
  * A side's categories shown on the shop, in the order set in Catalogue, Categories, with how many
  * items each collection holds (unisex pieces counted on both sides). A hidden category is left out
  * everywhere this is read: the menus' category panels, Shop by category, search and the sitemap.
+ * A side that is off has none (SIDES.md §2.5); pass `BOTH_OPEN` for every side's (static params).
  */
-export async function getCategories(side: 'women' | 'men') {
+export async function getCategories(side: 'women' | 'men', scope?: ShopScope) {
+  return categoriesIn(side, (await scopeOr(scope)).state)
+}
+
+async function categoriesIn(side: 'women' | 'men', state: ShopState) {
   'use cache'
   cacheLife('days')
   cacheTag('catalog')
+  if (!scopeForState(state).open.includes(side)) return []
   const rows = await db
     .select({
       slug: categories.slug,
@@ -312,17 +385,29 @@ export async function getCategories(side: 'women' | 'men') {
 }
 
 /**
- * Every fabric, in the order set in Catalogue, Fabrics, with how many active items are made in it
- * and its swatch (a built-in photograph, or one from the library with its size and description).
- * "Used for" and the description are in the wording for the sides open now (SIDES.md §9, §12.2:
- * as stored while both sides are open).
+ * The fabrics on the shop, in the order set in Catalogue, Fabrics, with how many items on sale are
+ * made in each and its swatch (a built-in photograph, or one from the library with its size and
+ * description). "Used for" and the description are in the wording for the sides open (SIDES.md §9,
+ * §12.2: as stored while both sides are open). A fabric whose active items are all on the side that
+ * is off is hidden with it (§9): it is left out here, so the fabric pages, the menus, search and
+ * Shop by fabric all lose it; a fabric with no items at all (Irish linen today) stays.
  */
-export async function getFabrics() {
+export async function getFabrics(scope?: ShopScope) {
+  return (await listFabrics(scope)).filter((fabric) => !fabric.hidden)
+}
+
+/** Every fabric with `hidden` (§9's rule) and its count of items on sale; `getFabrics()` leaves the hidden ones out. */
+export async function listFabrics(scope?: ShopScope) {
+  return fabricsIn((await scopeOr(scope)).state)
+}
+
+async function fabricsIn(state: ShopState) {
   'use cache'
   cacheLife('days')
   cacheTag('catalog', SETTINGS_TAG)
-  const [rows, settings] = await Promise.all([
-    db
+  const scope = scopeForState(state)
+  const sides = sellableSides(scope)
+  const rows = await db
       .select({
         slug: fabrics.slug,
         name: fabrics.name,
@@ -335,22 +420,32 @@ export async function getFabrics() {
         swatchAlt: fabrics.swatchAlt,
         usedFor: fabrics.usedFor,
         oneSide: fabrics.oneSide,
-        count: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
+        count: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active' and p.side::text in (${sql.join(sides.map((side) => sql`${side}`), sql`, `)}))`,
+        active: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
       })
       .from(fabrics)
-      .orderBy(asc(fabrics.sort), asc(fabrics.id)),
-    getSettings(),
-  ])
-  const { state } = scopeOf(settings.sides)
-  return rows.map((row) => fabricWording(row, state))
+      .orderBy(asc(fabrics.sort), asc(fabrics.id))
+  return rows.map(({ active, ...row }) => ({ ...fabricWording(row, state), hidden: row.count === 0 && active > 0 }))
 }
 
-/** Full-text search across names, fabric lines and summaries, with a substring fallback. */
-export async function searchProducts(query: string, limit = 24): Promise<ProductCardData[]> {
+/**
+ * Full-text search across names, fabric lines and summaries, with a substring fallback, among the
+ * pieces on sale. With one side open, the open side's own words are dropped from the query first
+ * ("women’s coats" looks for "coats"), and a query made only of them lists every piece on sale,
+ * newest first (SIDES.md §8.1).
+ */
+export async function searchProducts(query: string, limit = 24, scope?: ShopScope): Promise<ProductCardData[]> {
+  return searchProductsIn(query, limit, (await scopeOr(scope)).state)
+}
+
+async function searchProductsIn(query: string, limit: number, state: ShopState): Promise<ProductCardData[]> {
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog', 'stock')
-  const q = query.trim().slice(0, 80)
+  const scope = scopeForState(state)
+  const terms = searchTerms(query.slice(0, 80), scope)
+  if (terms.everything) return listProductsIn({ sort: 'new', limit }, state)
+  const q = terms.text.slice(0, 80)
   if (q.length < 2) return []
   const tsQuery = sql`websearch_to_tsquery('english', ${q})`
   const like = `%${q.replace(/[%_]/g, '')}%`
@@ -369,7 +464,7 @@ export async function searchProducts(query: string, limit = 24): Promise<Product
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
     .where(
       and(
-        eq(products.status, 'active'),
+        sellableWhere(scope),
         or(
           sql`${products.search} @@ ${tsQuery}`,
           ilike(products.name, like),

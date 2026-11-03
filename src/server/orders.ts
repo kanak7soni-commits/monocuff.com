@@ -14,6 +14,8 @@ import { totals } from '@/lib/pricing'
 import { emiMonthsOffered, shopRules, type ShopRules } from '@/lib/shop-rules'
 import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
+import { unavailableRefusal } from '@/lib/no-longer-available'
+import { sellableSides } from '@/lib/sides'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { formatMobile, normaliseMobile } from './auth'
 import { emptyCart, getCart, type CartView } from './cart'
@@ -39,7 +41,7 @@ import { sendOrderConfirmation } from './messages'
 import { lookupPinCode } from './pincode'
 import { getViewer, requireViewer } from './session'
 import { getSettings } from './site'
-import { notifyBackInStock } from './back-in-stock'
+import { notifyBackInStock, sidesIn } from './back-in-stock'
 import { recordStockMovements, type StockMovement } from './stock-movements'
 import { testGateway } from './payments/test-gateway'
 import { EMI_BANKS, NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
@@ -51,13 +53,21 @@ const upiLimit = (rules: Pick<ShopRules, 'upiMaxPerTransaction'>) => `UPI is ava
 /** Raised inside the order transaction when stock ran out or the bag changed; rolls the transaction back. */
 class StockShortage extends Error {}
 
+/** Raised inside the order transaction when a piece stopped being on sale between the check and the transaction (a side turned off). */
+class BecameUnavailable extends Error {
+  constructor(readonly variantIds: number[]) {
+    super('A piece is no longer available')
+  }
+}
+
 /** Another request changed the bag (or placed the order) while this one waited for it. */
 const BAG_CHANGED = 'Your bag has changed. Please check it and place your order again.'
 
-/** True when the bag holds exactly these lines (variant and quantity). */
+/** True when the bag holds exactly these lines (variant and quantity), those no longer available included. */
 function sameLines(cart: CartView, rows: readonly { variantId: number; quantity: number }[]): boolean {
-  if (rows.length !== cart.lines.length) return false
-  return cart.lines.every((l) => rows.some((r) => r.variantId === l.variantId && r.quantity === l.quantity))
+  const all = [...cart.lines, ...cart.unavailable]
+  if (rows.length !== all.length) return false
+  return all.every((l) => rows.some((r) => r.variantId === l.variantId && r.quantity === l.quantity))
 }
 
 /**
@@ -123,13 +133,38 @@ export const checkoutSchema = z.object({
   // The store's own limit (Settings, Policies: the gift note's length) is checked once the order is read.
   giftNote: z.string().trim().max(1000, 'Keep the gift note shorter.').optional().nullable(),
   payment: paymentSchema,
+  /**
+   * What the page showed (spec/SIDES.md §13.3): each line (variant and quantity) and the total in
+   * paise. When a piece shown has become unavailable since, nothing is reserved or charged and the
+   * new summary is returned instead.
+   */
+  expected: z
+    .object({
+      lines: z.array(z.object({ variantId: z.number().int().positive(), quantity: z.number().int().positive() })).max(50),
+      total: z.number().int().nonnegative(),
+    })
+    .optional(),
 })
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>
 
 export type PlaceOrderResult =
   | { ok: true; orderNumber: string; paymentId: string | null; next: NextStep }
-  | { ok: false; message: string; fieldErrors?: Record<string, string> }
+  | {
+      ok: false
+      message: string
+      fieldErrors?: Record<string, string>
+      /**
+       * Something the page showed is no longer available (§13.3): its names and the new total (null
+       * when nothing is left to order). Nothing was reserved or charged.
+       */
+      unavailable?: { names: string[]; total: number | null }
+    }
+
+/** The refusal when pieces shown at checkout are no longer available. */
+function unavailableResult(names: string[], total: number | null): PlaceOrderResult {
+  return { ok: false, message: unavailableRefusal(names, total).text, unavailable: { names, total } }
+}
 
 function snapshot(a: z.infer<typeof addressSchema>, mobile: string): AddressSnapshot {
   return {
@@ -187,7 +222,12 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
 
   const viewer = await requireViewer()
   let cart = await getCart()
-  if (!cart.id || cart.lines.length === 0) return { ok: false, message: 'Your bag is empty.' }
+  // Only the pieces on sale are ordered (the sellable rule, spec/SIDES.md §2.4): a bag left with
+  // none says so; one whose pieces all became unavailable while the page was open says that.
+  if (!cart.id || cart.lines.length === 0) {
+    if (cart.unavailable.length) return unavailableResult([], null)
+    return { ok: false, message: 'Your bag is empty.' }
+  }
   // A note kept with the bag under a longer limit is held to the limit now, as a typed one is.
   if (cart.giftWrap && !input.giftNote && cart.giftNote && cart.giftNote.length > noteMax) {
     return { ok: false, message: 'The gift note is too long.', fieldErrors: { giftNote: `Keep the gift note to ${noteMax} characters.` } }
@@ -206,6 +246,15 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   const productById = new Map(productRows.map((p) => [p.id, p]))
   const pricedInput = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: productById.get(l.productId)!.gstRule }))
   const t = totals(pricedInput, rules, { deliveryFee: chosen.fee, placeOfSupplyStateCode: pinInfo.state.code })
+
+  // What the page showed, compared with the bag now (§13.3): a piece shown that has become
+  // unavailable since (a side turned off while the shopper was paying) leaves the order, and the
+  // shopper is shown the new total before anything is reserved or charged.
+  if (input.expected) {
+    const sellable = new Set(cart.lines.map((l) => l.variantId))
+    const gone = cart.unavailable.filter((l) => input.expected!.lines.some((e) => e.variantId === l.variantId) && !sellable.has(l.variantId))
+    if (gone.length) return unavailableResult(gone.map((l) => l.name), t.total)
+  }
 
   const choice = input.payment
   if (choice.method === 'upi' && !t.upiAvailable) {
@@ -254,15 +303,16 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // never held, or paid for, twice.
     await releaseUnpaidOrdersOf(viewer, tx)
 
-    // A piece taken out of the shop in the office (archived, or back to draft) after it went in the
-    // bag is no longer for sale: the confirmation says it "leaves the shop at once".
+    // A piece taken out of the shop since the bag was read (archived, back to draft, or its side
+    // turned off in this very moment) is not ordered: nothing is reserved, and the shopper is shown
+    // the new summary (spec/SIDES.md §13.3). The sides are read in the transaction, never cached.
+    const sides = sellableSides(await sidesIn(tx))
     const offSale = await tx
       .select({ variantId: variants.id })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(inArray(variants.id, reserveOrder.map((l) => l.variantId)), ne(products.status, 'active')))
-    const withdrawn = reserveOrder.find((l) => offSale.some((o) => o.variantId === l.variantId))
-    if (withdrawn) throw new StockShortage(`${withdrawn.name} is no longer available. Please remove it from your bag.`)
+      .where(and(inArray(variants.id, reserveOrder.map((l) => l.variantId)), or(ne(products.status, 'active'), sql`${products.side}::text not in (${sql.join(sides.map((side) => sql`${side}`), sql`, `)})`)))
+    if (offSale.length) throw new BecameUnavailable(offSale.map((o) => o.variantId))
 
     // What each size's stock became, for the stock ledger once the order exists.
     const taken: { variantId: number; quantity: number; stockAfter: number }[] = []
@@ -395,14 +445,35 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     if (input.newsletter) {
       await tx.insert(newsletterSubscribers).values({ email: input.email, source: 'checkout' }).onConflictDoNothing()
     }
-    // Cash on delivery is confirmed at once, so its bag is emptied with the order.
-    if (isCod) await emptyCart(cart.id!, tx)
+    // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
+    if (isCod) await emptyCart(cart.id!, tx, cart.lines.map((l) => l.variantId))
     return { ok: true as const, order, payment: payment! }
   }).catch((error: unknown) => {
     if (error instanceof StockShortage) return { ok: false as const, message: error.message }
+    if (error instanceof BecameUnavailable) return { ok: false as const, message: '', becameUnavailable: error.variantIds as number[] | undefined }
     throw error
   })
-  if (!result.ok) return result
+  if (!result.ok) {
+    if ('becameUnavailable' in result && result.becameUnavailable) {
+      // The rare race between the check above and the transaction: the bag as it is now.
+      const gone = result.becameUnavailable
+      const now = await getCart()
+      const names = cart.lines.filter((l) => gone.includes(l.variantId)).map((l) => l.name)
+      if (!now.lines.length) return unavailableResult([], null)
+      const rows = await db.select({ id: products.id, gstRule: products.gstRule }).from(products).where(inArray(products.id, now.lines.map((l) => l.productId)))
+      const rule = new Map(rows.map((r) => [r.id, r.gstRule]))
+      const repriced = totals(
+        now.lines.flatMap((l) => {
+          const gstRule = rule.get(l.productId)
+          return gstRule ? [{ unitPrice: l.unitPrice, quantity: l.quantity, gstRule }] : []
+        }),
+        rules,
+        { deliveryFee: chosen.fee, placeOfSupplyStateCode: pinInfo.state.code },
+      )
+      return unavailableResult(names, repriced.total)
+    }
+    return result
+  }
 
   revalidateTag('stock', 'max')
 
@@ -513,7 +584,11 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     : confirmed.sessionId
       ? await db.select().from(carts).where(eq(carts.sessionId, confirmed.sessionId)).limit(1)
       : []
-  if (cartRow[0]) await emptyCart(cartRow[0].id)
+  if (cartRow[0]) {
+    // Only the lines ordered leave the bag; a line no longer available stays until it is removed (§13.4).
+    const ordered = await db.select({ variantId: orderLines.variantId }).from(orderLines).where(eq(orderLines.orderId, confirmed.id))
+    await emptyCart(cartRow[0].id, db, ordered.flatMap((l) => (l.variantId ? [l.variantId] : [])))
+  }
   await sendOrderConfirmation({
     email: confirmed.email,
     mobile: confirmed.mobile,

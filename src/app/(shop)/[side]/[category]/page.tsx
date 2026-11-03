@@ -5,6 +5,7 @@ import { plainText } from '@/content/text'
 import { pageMetadata } from '@/lib/metadata'
 import { collectionTitle, getCollection, getCollectionParams, getListingItems } from '@/server/listing'
 import { getDocument, getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { CollectionView } from './CollectionView'
 
 /*
@@ -27,7 +28,8 @@ import { CollectionView } from './CollectionView'
 export const instant = false
 
 export function generateStaticParams() {
-  return getCollectionParams()
+  // Both sides' collections whatever the sides open (SIDES.md §2.5, §18.3).
+  return getCollectionParams({ everySide: true })
 }
 
 type Params = Promise<{ side: string; category: string }>
@@ -42,6 +44,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
   return pageMetadata({
     siteName: settings.store.name,
+    sides: settings.sides,
     title,
     description: collectionDescription(intro ? plainText(intro) : null, title, settings.store.name),
     path: collection.path,
@@ -55,7 +58,7 @@ export default async function CollectionPage({ params, searchParams }: { params:
   // of a side (/women/[category]) and serves it to the first visit after a change, so that shell must
   // carry the words' tag too, or it would answer with the words of before (src/server/site/README.md,
   // "Publishing shows at once").
-  const [{ side, category }, words, settings] = await Promise.all([params, getDocument('collections'), getSettings()])
+  const [{ side, category }, words, settings] = await Promise.all([params, getDocument('collections'), getSettings(), getShopScope()])
   // Checked before anything streams, so an unknown category (/women/kids) answers with a 404 status.
   const collection = await getCollection(side, category)
   if (!collection) notFound()

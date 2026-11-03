@@ -15,6 +15,8 @@ import { ProductGrid } from '@/ui/ProductGrid'
 import { Skeleton } from '@/ui/Skeleton'
 import { WishlistHead, WishlistView } from './WishlistView'
 import styles from './wishlist.module.css'
+import { homeSide } from '@/lib/sides'
+import { getShopScope } from '@/server/site/sides'
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
@@ -24,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/wishlist',
     noIndex: true,
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 
@@ -47,8 +50,14 @@ export default function WishlistPage() {
   )
 }
 
+/**
+ * The side "Continue shopping" and the rail follow (spec/SIDES.md §2.5, §14): with one side open,
+ * that side, and the cookie is not read; with both, the side last browsed, Women by default.
+ */
 async function rememberedSide(): Promise<Side> {
-  return (await cookies()).get(store.storageKeys.side)?.value === 'men' ? 'men' : 'women'
+  const scope = await getShopScope()
+  if (scope.only) return homeSide(scope, null)
+  return homeSide(scope, (await cookies()).get(store.storageKeys.side)?.value === 'men' ? 'men' : null)
 }
 
 /** Request-time: the viewer's wishlist with live stock. */

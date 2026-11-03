@@ -7,6 +7,7 @@ import { getSignedInUser } from '@/server/session'
 import { getSettings } from '@/server/site'
 import { getWishlist } from '@/server/wishlist'
 import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'
+import type { ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { AccountButton } from '@/ui/AccountButton'
 import { BagButton } from '@/ui/BagDrawer'
@@ -47,15 +48,17 @@ function toFeature(card: ProductCardData | undefined): MegaMenuFeature | null {
  * search dialog's suggestions. All cached reads, so the header is part of each page's static shell,
  * and a menu changed in the office shows at once (its tag expires the shell).
  */
-async function headerData(menus: SiteSettings['menus']) {
+async function headerData(menus: SiteSettings['menus'], scope?: ShopScope) {
+  // The catalogue in the shop's scope: the live one, or the proposed one in the office's preview of
+  // a side turned off or on (spec/SIDES.md §20.8). A side that is off has no categories.
   const [fabrics, newIn, ...sideData] = await Promise.all([
-    getFabrics(),
-    listProducts({ isNew: true, limit: 3 }),
+    getFabrics(scope),
+    listProducts({ isNew: true, limit: 3 }, scope),
     ...SIDES.map(async (side) => {
-      const categories = await getCategories(side)
+      const categories = await getCategories(side, scope)
       const [fallback, ...features] = await Promise.all([
-        listProducts({ side, isNew: true, limit: 1 }),
-        ...categories.map((c) => (c.count > 0 ? listProducts({ side, category: c.slug, limit: 1 }) : Promise.resolve([]))),
+        listProducts({ side, isNew: true, limit: 1 }, scope),
+        ...categories.map((c) => (c.count > 0 ? listProducts({ side, category: c.slug, limit: 1 }, scope) : Promise.resolve([]))),
       ])
       return { side, categories, fallback: fallback[0], features: features.map((list) => list[0]) }
     }),
@@ -116,9 +119,9 @@ async function headerData(menus: SiteSettings['menus']) {
  * Men switch under it on the two side home pages. The bag count, wishlist count and signed-in
  * state are request-time and stream in behind placeholders of exactly the same size.
  */
-export async function SiteHeader() {
+export async function SiteHeader({ scope }: { scope?: ShopScope } = {}) {
   const settings = await getSettings()
-  const data = await headerData(settings.menus)
+  const data = await headerData(settings.menus, scope)
   const brand = brandOf(settings)
   const { whatsappHref } = derivedSettings(settings)
   const trackHref = trackOrderHref(settings.menus)

@@ -14,6 +14,8 @@ import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import styles from './pages.module.css'
+import { worthReadingFor } from '@/server/admin/site/sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Pages' }
 
@@ -51,8 +53,11 @@ export default function PagesScreen() {
 
 async function PagesList() {
   const staff = await requireStaff('content.view', PATH)
-  const rows = await listOfficePages()
+  const [rows, scope] = await Promise.all([listOfficePages(), getShopScope()])
   const canEdit = can(staff.role, 'content.edit')
+  // While a side is off, "Worth reading again" is noted on the pages it concerns (spec/SIDES.md §20.7).
+  const worth = scope.closed ? await worthReadingFor(scope.closed) : []
+  const notesFor = (id: number) => worth.filter((w) => w.href === `${PATH}/${id}`)
   const now = new Date()
 
   return (
@@ -85,9 +90,17 @@ async function PagesList() {
                   width: '30%',
                   phone: 'title',
                   cell: (row) => (
-                    <Link href={`${PATH}/${row.id}`} className={styles.title}>
-                      {row.title}
-                    </Link>
+                    <>
+                      <Link href={`${PATH}/${row.id}`} className={styles.title}>
+                        {row.title}
+                      </Link>
+                      {notesFor(row.id).map((note) => (
+                        <span key={note.text} className={styles.note}>
+                          {' '}
+                          Worth reading again: {note.text.replace(/^[^:]+: /, '')}
+                        </span>
+                      ))}
+                    </>
                   ),
                 },
                 { key: 'href', header: 'Address', width: '22%', cell: (row) => <span className={styles.address}>{row.href}</span> },

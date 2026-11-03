@@ -3,6 +3,7 @@ import { groupsFor, ROLE_LABELS } from '@/server/admin/permissions'
 import { getStaff } from '@/server/admin/session'
 import { brandOf } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { AdminHeader, StaffMenu, StaffMenuSkeleton } from '@/ui/admin/AdminHeader'
 import { AdminNav } from '@/ui/admin/AdminNav'
 import { AdminNavSkeleton } from '@/ui/admin/AdminNav/skeleton'
@@ -12,9 +13,9 @@ import { AdminNavSkeleton } from '@/ui/admin/AdminNav/skeleton'
  * leaves out the placeholder while it is read, for pages usually seen signed out (sign-in).
  */
 export async function StaffHeader({ quiet = false }: { quiet?: boolean }) {
-  const settings = await getSettings()
+  const [settings, scope] = await Promise.all([getSettings(), getShopScope()])
   return (
-    <AdminHeader brand={brandOf(settings)} officeName={settings.store.officeName}>
+    <AdminHeader brand={brandOf(settings)} officeName={settings.store.officeName} closedSide={quiet ? null : scope.closed}>
       <Suspense fallback={quiet ? null : <StaffMenuSkeleton />}>
         <SignedInStaff />
       </Suspense>

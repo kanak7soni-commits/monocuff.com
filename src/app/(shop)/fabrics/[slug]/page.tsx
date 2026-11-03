@@ -7,7 +7,8 @@ import { otherFabricsForm, swatchAlt } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
-import { getFabrics, listProducts } from '@/server/catalog'
+import { BOTH_OPEN } from '@/lib/sides'
+import { getFabrics, listFabrics, listProducts } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getSettings } from '@/server/site'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -24,7 +25,9 @@ import styles from '../fabrics.module.css'
 export const instant = false
 
 export async function generateStaticParams() {
-  const fabrics = await getFabrics()
+  // Every fabric's page, whatever the sides open (a fabric hidden with a side has its shell too, so
+  // turning the side on again needs no rebuild; SIDES.md §2.5, §18.3).
+  const fabrics = await listFabrics(BOTH_OPEN)
   return fabrics.map((fabric) => ({ slug: fabric.slug }))
 }
 
@@ -45,6 +48,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const swatch = swatchOf(fabric)
   return pageMetadata({
     siteName: settings.store.name,
+    sides: settings.sides,
     title: `${fabric.name}, from ${fabric.origin}`,
     description: clip(`${fabric.name} from ${fabric.origin}. ${fabric.description}`),
     path: `/fabrics/${fabric.slug}`,
@@ -71,8 +75,10 @@ function inSentence(name: string): string {
 }
 
 export default async function FabricPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params
-  const [fabrics, products] = await Promise.all([getFabrics(), listProducts({ fabric: slug })])
+  // The fabrics shown (which follow the sides open) are read with the address, so the route's shared
+  // shell carries their tags and a side turned off or on shows on the first visit after it.
+  const [{ slug }, fabrics] = await Promise.all([params, getFabrics()])
+  const products = await listProducts({ fabric: slug })
   const fabric = fabrics.find((f) => f.slug === slug)
   if (!fabric) notFound()
   const stock = await getCardStock(products.map((p) => p.id))

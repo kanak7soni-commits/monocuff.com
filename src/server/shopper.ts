@@ -6,9 +6,9 @@ import type { Paise } from '@/lib/money'
 import type { SizeSystem } from '@/lib/sizes'
 import { getProduct, type ImageData } from './catalog'
 import { db } from './db/client'
-import { addresses, products, variants } from './db/schema'
+import { addresses, productColours, productImages, products, variants } from './db/schema'
 import { getSignedInUser } from './session'
-import { getWishlist } from './wishlist'
+import { getWishlistEntries } from './wishlist'
 
 /**
  * Request-time reads about the shopper for the product and wishlist pages: the PIN code of a
@@ -54,10 +54,23 @@ export interface WishlistPiece {
   size: string | null
 }
 
+/** A saved piece that cannot be ordered at all (spec/SIDES.md §14): shown apart, with Remove only. */
+export interface UnavailablePiece {
+  productId: number
+  name: string
+  fabricLine: string
+  /** The colour saved with the piece, if any. */
+  colourName: string | null
+  /** The full-length photograph, shown small. */
+  image: ImageData
+}
+
 export interface WishlistView {
   signedIn: boolean
-  /** Most recently saved first. */
+  /** The pieces on sale, most recently saved first: what the grid, the count and the header show. */
   pieces: WishlistPiece[]
+  /** Pieces saved that are no longer available (a side turned off, a product archived), kept until removed. */
+  unavailable: UnavailablePiece[]
 }
 
 /**
@@ -66,9 +79,11 @@ export interface WishlistView {
  * Pieces no longer sold are left out. Read once per request, however many parts of a page ask.
  */
 export const getWishlistView = cache(async (): Promise<WishlistView> => {
-  const [entries, user] = await Promise.all([getWishlist(), getSignedInUser()])
+  const [all, user] = await Promise.all([getWishlistEntries(), getSignedInUser()])
   const signedIn = Boolean(user)
-  if (entries.length === 0) return { signedIn, pieces: [] }
+  const entries = all.filter((entry) => entry.sellable)
+  const unavailable = await unavailablePieces(all.filter((entry) => !entry.sellable))
+  if (entries.length === 0) return { signedIn, pieces: [], unavailable }
 
   const ids = entries.map((e) => e.productId)
   const [slugRows, stockRows] = await Promise.all([
@@ -110,5 +125,30 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       }
     }),
   )
-  return { signedIn, pieces: pieces.filter((p): p is WishlistPiece => p !== null) }
+  return { signedIn, pieces: pieces.filter((p): p is WishlistPiece => p !== null), unavailable }
 })
+
+/** The saved pieces no longer available, in the order saved, with the name, fabric, colour and photograph the group shows. */
+async function unavailablePieces(entries: readonly { productId: number; colourId: number | null }[]): Promise<UnavailablePiece[]> {
+  if (!entries.length) return []
+  const ids = entries.map((e) => e.productId)
+  const [rows, images, colours] = await Promise.all([
+    db.select({ id: products.id, name: products.name, fabricLine: products.fabricLine }).from(products).where(inArray(products.id, ids)),
+    db.select().from(productImages).where(inArray(productImages.productId, ids)).orderBy(asc(productImages.sort)),
+    db.select({ id: productColours.id, name: productColours.name }).from(productColours).where(inArray(productColours.productId, ids)),
+  ])
+  return entries.flatMap((entry): UnavailablePiece[] => {
+    const product = rows.find((r) => r.id === entry.productId)
+    const image = images.find((i) => i.productId === entry.productId && i.role === 'main') ?? images.find((i) => i.productId === entry.productId)
+    if (!product || !image) return []
+    return [
+      {
+        productId: product.id,
+        name: product.name,
+        fabricLine: product.fabricLine,
+        colourName: colours.find((c) => c.id === entry.colourId)?.name ?? null,
+        image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
+      },
+    ]
+  })
+}

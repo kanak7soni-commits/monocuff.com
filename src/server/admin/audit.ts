@@ -120,6 +120,8 @@ const LABELS: Record<string, string> = {
   'subscriber.exported': 'Subscribers exported',
   'media.changed': 'Photograph details changed',
   'media.removed': 'Photograph removed from the library',
+  'sides.turned_off': 'Side turned off',
+  'sides.turned_on': 'Side turned on',
 }
 
 export function auditLabel(action: string): string {

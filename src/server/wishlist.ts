@@ -1,9 +1,12 @@
 import 'server-only'
 
 import { and, desc, eq } from 'drizzle-orm'
+import { isSideOpen } from '@/lib/sides'
+import { sellableWhere } from './catalog'
 import { db } from './db/client'
 import { productColours, products, wishlistItems } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
+import { getShopScope } from './site/sides'
 
 function ownerFilter(viewer: Viewer) {
   return viewer.userId ? eq(wishlistItems.userId, viewer.userId) : eq(wishlistItems.sessionId, viewer.sessionId)
@@ -15,25 +18,46 @@ export interface WishlistEntry {
   size: string | null
 }
 
-/** Request-time. */
-export async function getWishlist(): Promise<WishlistEntry[]> {
+/**
+ * Everything the viewer saved, most recent first, with whether each piece can be ordered now (the
+ * sellable rule, spec/SIDES.md §2.4): kept whatever happens to the piece, until the customer
+ * removes it. Request-time.
+ */
+export async function getWishlistEntries(): Promise<(WishlistEntry & { sellable: boolean })[]> {
   const viewer = await getViewer()
   if (!viewer) return []
-  const rows = await db
-    .select({ productId: wishlistItems.productId, colourId: wishlistItems.colourId, size: wishlistItems.size })
-    .from(wishlistItems)
-    .where(ownerFilter(viewer))
-    .orderBy(desc(wishlistItems.createdAt))
-  return rows
+  const [rows, scope] = await Promise.all([
+    db
+      .select({ productId: wishlistItems.productId, colourId: wishlistItems.colourId, size: wishlistItems.size, status: products.status, side: products.side })
+      .from(wishlistItems)
+      .innerJoin(products, eq(products.id, wishlistItems.productId))
+      .where(ownerFilter(viewer))
+      .orderBy(desc(wishlistItems.createdAt)),
+    getShopScope(),
+  ])
+  return rows.map(({ status, side, ...entry }) => ({ ...entry, sellable: status === 'active' && isSideOpen(side, scope) }))
+}
+
+/**
+ * The pieces saved that are on sale now, most recent first: what the header counts ("Wishlist (2)")
+ * and every heart shows. A piece no longer available stays saved (getWishlistEntries) and is listed
+ * apart on the wishlist page. Request-time.
+ */
+export async function getWishlist(): Promise<WishlistEntry[]> {
+  return (await getWishlistEntries()).filter((entry) => entry.sellable).map(({ productId, colourId, size }) => ({ productId, colourId, size }))
 }
 
 export async function getWishlistProductIds(): Promise<number[]> {
   return (await getWishlist()).map((w) => w.productId)
 }
 
-/** Saves a product (with the colour, if it is one of the product's, and size). False when there is no such product. */
+/**
+ * Saves a product (with the colour, if it is one of the product's, and size). False when there is
+ * no such product on sale: a piece of a side that is off, or archived, is refused (SIDES.md §2.4).
+ */
 export async function addToWishlist(productId: number, options: { colourId?: number | null; size?: string | null } = {}): Promise<boolean> {
-  const [product] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId)).limit(1)
+  const scope = await getShopScope()
+  const [product] = await db.select({ id: products.id }).from(products).where(and(eq(products.id, productId), sellableWhere(scope))).limit(1)
   if (!product) return false
   const [colour] = options.colourId
     ? await db

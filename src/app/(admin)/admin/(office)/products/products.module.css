@@ -53,3 +53,12 @@
   font-size: var(--fs-small);
   color: var(--thread-text);
 }
+
+/* "Not on sale while Men is off" under a product's status (spec/SIDES.md §20.7). */
+.offLine {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}

@@ -17,6 +17,8 @@ import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import styles from '../pages/pages.module.css'
+import { OFF_FOR_CUSTOMERS } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Journal' }
 
@@ -47,7 +49,7 @@ export default function JournalScreen() {
 
 async function Stories() {
   const staff = await requireStaff('content.view', PATH)
-  const [rows, index, facts] = await Promise.all([listOfficeStories(), readDocument('journal.index'), currentFacts()])
+  const [rows, index, facts, scope] = await Promise.all([listOfficeStories(), readDocument('journal.index'), currentFacts(), getShopScope()])
   const canEdit = can(staff.role, 'content.edit')
   const now = new Date()
   return (
@@ -87,6 +89,8 @@ async function Stories() {
               header: 'On the journal',
               cell: (row) => {
                 const state = storyState(row)
+                // A story for the side that is off stays editable, off the journal (spec/SIDES.md §20.7).
+                if (row.status === 'published' && scope.closed && row.side === scope.closed) return <span className={styles.note}>{OFF_FOR_CUSTOMERS}</span>
                 return <Chip tone={state.tone}>{state.label}</Chip>
               },
             },

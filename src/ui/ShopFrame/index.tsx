@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from 'react'
+import type { ShopScope } from '@/lib/sides'
 import { getSettings } from '@/server/site'
 import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
 import { SiteFooter } from '@/ui/SiteFooter'
@@ -14,6 +15,8 @@ export interface ShopFrameProps {
    * the page has hydrated, so its cached HTML never claims a section or side it is not showing.
    */
   deferPath?: boolean
+  /** The shop's scope when it is not the live one (the office's preview of a side turned off or on, spec/SIDES.md §20.8). */
+  scope?: ShopScope
 }
 
 /**
@@ -21,12 +24,12 @@ export interface ShopFrameProps {
  * the bag drawer (BagProvider, so any page can call useBag().openBag) and the toast region.
  * Used by the (shop) layout and by the 404 page, which renders outside that layout.
  */
-export function ShopFrame({ children, deferPath = false }: ShopFrameProps) {
-  const frame = <Frame>{children}</Frame>
+export function ShopFrame({ children, deferPath = false, scope }: ShopFrameProps) {
+  const frame = <Frame scope={scope}>{children}</Frame>
   return deferPath ? <DeferPath>{frame}</DeferPath> : frame
 }
 
-async function Frame({ children }: { children: ReactNode }) {
+async function Frame({ children, scope }: { children: ReactNode; scope?: ShopScope }) {
   const { policies } = await getSettings()
   return (
     <BagProvider promises={{ returnDays: policies.returnDays, upiMaxPerTransaction: policies.upiMaxPerTransaction }}>
@@ -34,7 +37,7 @@ async function Frame({ children }: { children: ReactNode }) {
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <SiteHeader />
+        <SiteHeader scope={scope} />
         <main id="main" tabIndex={-1} className={styles.main}>
           {children}
         </main>

@@ -19,11 +19,12 @@ import {
 import { modelNote } from '@/lib/size-chart'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
-import { getProduct, getProductSlugs, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
+import { getAllProductSlugs, getProduct, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getCompleteTheLook, getImageColours, getYouMayAlsoLike } from '@/server/related'
 import { getSavedPin } from '@/server/shopper'
 import { getSettings, getSizeCharts } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { getWishlistProductIds } from '@/server/wishlist'
 import { Accordion, type AccordionItem } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
@@ -54,7 +55,9 @@ import styles from './product.module.css'
 export const instant = false
 
 export async function generateStaticParams() {
-  const slugs = await getProductSlugs()
+  // Every active product's address, whatever the sides open: a shell exists for a side that is off
+  // too, so turning it on again needs no rebuild (SIDES.md §2.5, §18.3).
+  const slugs = await getAllProductSlugs()
   return slugs.map((slug) => ({ slug }))
 }
 
@@ -71,6 +74,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     path: `/products/${product.slug}`,
     image: main ? { src: main.src, width: main.width, height: main.height, alt: main.alt } : undefined,
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 
@@ -78,7 +82,9 @@ export default async function ProductPage({ params }: { params: Params }) {
   // The size charts are read together with the address, not after it, so the route's shared shell
   // (/products/[slug]) carries their tag too and a change in Catalogue, Size guide shows in the
   // drawer on the first visit after it (src/server/site/README.md, "the route's shared shell").
-  const [{ slug }, charts] = await Promise.all([params, getSizeCharts()])
+  // The shop's scope is read with it too, so the shell carries `site:sides` and a side turned off or
+  // on shows on the first visit after it.
+  const [{ slug }, charts, scope] = await Promise.all([params, getSizeCharts(), getShopScope()])
   const [product, settings] = await Promise.all([getProduct(slug), getSettings()])
   if (!product) notFound()
   // The store's promises and contact details now (Settings in the office), cached in the static shell;
@@ -95,7 +101,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   ])
   const railStock = await getCardStock([...look, ...alsoLike.items].map((card) => card.id))
 
-  const crumbs = productCrumbs(product)
+  const crumbs = productCrumbs(product, scope)
   const garment = garmentWord(product.category.slug, product.sizeSystem)
   // The drawing shows the cut, not a colour, so it stays in the gallery whichever colour is chosen.
   const photos: ProductPhoto[] = product.images.map((image) => ({

@@ -49,22 +49,26 @@ export interface HomePicks {
  * The stand-in for the photograph beside Shop by category (SIDES.md §5.4): the newest piece shown
  * in the first category of the index that holds one, cropped at the centre.
  */
-async function featureStandIn(side: Side, shown: ReadonlySet<string>): Promise<string | null> {
-  const categories = (await getCategories(side)).filter((c) => c.count > 0)
+async function featureStandIn(side: Side, shown: ReadonlySet<string>, scope: ShopScope): Promise<string | null> {
+  const categories = (await getCategories(side, scope)).filter((c) => c.count > 0)
   for (const category of categories) {
-    const newest = await listProducts({ side, category: category.slug, sort: 'new', limit: 12 })
+    const newest = await listProducts({ side, category: category.slug, sort: 'new', limit: 12 }, scope)
     const piece = newest.find((p) => shown.has(p.slug))
     if (piece) return piece.slug
   }
   return null
 }
 
-/** The picks of a side's home page (published, or a draft for the preview), shown as the shop sells now. */
+/**
+ * The picks of a side's home page (published, or a draft for the preview), shown as the shop sells
+ * in `scope` (the live scope on the shop; the proposed one in the office's preview of a side turned
+ * off or on, SIDES.md §20.8).
+ */
 export async function homePicks(side: Side, home: HomeDocument, scope: ShopScope): Promise<HomePicks> {
-  const [slugs, stories, addresses] = await Promise.all([shownProductSlugs(), shownStories(), shownAddresses()])
+  const [slugs, stories, addresses] = await Promise.all([shownProductSlugs(scope), shownStories(scope), shownAddresses(scope)])
   const shown = new Set(slugs)
   const featureShown = shown.has(home.categoryFeature.slug)
-  const standIn = featureShown ? null : await featureStandIn(side, shown)
+  const standIn = featureShown ? null : await featureStandIn(side, shown, scope)
   return {
     look: shownPicks(home.look, shown),
     gifts: shownPicks(home.gifts, shown, GIFTS_SHOWN),

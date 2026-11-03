@@ -1,0 +1,30 @@
+/* The staff preview's bar (spec/SIDES.md §20.8): inverse, above the shop's announcement. */
+.band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  align-items: center;
+  justify-content: center;
+  padding: 10px var(--s-4);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+.text strong {
+  font-weight: 600;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--surface);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:focus-visible {
+  outline-color: var(--surface);
+}

@@ -110,6 +110,8 @@ export interface StockWorkRow {
   stock: number
   /** Notify me requests waiting. */
   waiting: number
+  /** The product's side (a side that is off: its requests wait for it, spec/SIDES.md §20.7). */
+  side: 'women' | 'men' | 'unisex'
 }
 
 export interface OverviewWork {
@@ -144,6 +146,7 @@ async function stockWork(where: SQL | undefined, order: SQL[], limit: number): P
         size: variants.size,
         stock: variants.stock,
         waiting: waitingCount,
+        side: products.side,
       })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))

@@ -4,12 +4,18 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { totals, type Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
+import { isSideOpen, type ShopScope } from '@/lib/sides'
 import { sizeLabel } from '@/lib/sizes'
+import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, productColours, productImages, products, variants } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
 import { getSettings, getShopRules } from './site'
+import { getShopScope } from './site/sides'
 import { addToWishlist } from './wishlist'
+import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
+
+export { NO_LONGER_AVAILABLE }
 
 export const MAX_PER_LINE = 5
 
@@ -35,7 +41,14 @@ export interface CartLineView {
 
 export interface CartView {
   id: string | null
+  /** The lines that can be ordered: counted, priced and charged. */
   lines: CartLineView[]
+  /**
+   * Lines of pieces that cannot be ordered at all (spec/SIDES.md §13.1): a side turned off, or a
+   * product archived or made a draft again. Kept until the customer removes them, never counted,
+   * priced or charged; they become ordinary lines again when the piece is back on sale.
+   */
+  unavailable: CartLineView[]
   giftWrap: boolean
   giftNote: string | null
   totals: Totals
@@ -43,7 +56,7 @@ export interface CartView {
 
 /** An empty bag, with what the store's rules say of a total of nothing. */
 function emptyView(rules: ShopRules): CartView {
-  return { id: null, lines: [], giftWrap: false, giftNote: null, totals: totals([], rules) }
+  return { id: null, lines: [], unavailable: [], giftWrap: false, giftNote: null, totals: totals([], rules) }
 }
 
 async function findCart(viewer: Viewer) {
@@ -80,15 +93,15 @@ export async function getBagCount(): Promise<number> {
   return cart.totals.itemCount
 }
 
-async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules): Promise<CartView> {
-  const rows = await db
+async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scope?: ShopScope): Promise<CartView> {
+  const [rows, live] = await Promise.all([db
     .select({ line: cartLines, variant: variants, product: products, colour: productColours })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(cartLines.cartId, cart.id))
-    .orderBy(asc(cartLines.addedAt))
+    .orderBy(asc(cartLines.addedAt)), scope ?? getShopScope()])
   const productIds = [...new Set(rows.map((r) => r.product.id))]
   const images = productIds.length
     ? await db
@@ -96,7 +109,7 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules): Pro
         .from(productImages)
         .where(and(inArray(productImages.productId, productIds), eq(productImages.role, 'main')))
     : []
-  const lines = rows.map(({ line, variant, product, colour }): CartLineView => {
+  const views = rows.map(({ line, variant, product, colour }): CartLineView => {
     const img = images.find((i) => i.productId === product.id)
     return {
       id: line.id,
@@ -119,8 +132,12 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules): Pro
         : { src: '/images/products/placeholders/shirt.svg', width: 200, height: 300, alt: product.name },
     }
   })
-  const pricedInput = rows.map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
-  return { id: cart.id, lines, giftWrap: cart.giftWrap, giftNote: cart.giftNote, totals: totals(pricedInput, rules ?? (await getShopRules())) }
+  // The sellable rule (SIDES.md §2.4): only lines of pieces on sale are counted and priced.
+  const sellable = rows.map((r) => r.product.status === 'active' && isSideOpen(r.product.side, live))
+  const lines = views.filter((_, i) => sellable[i])
+  const unavailable = views.filter((_, i) => !sellable[i])
+  const pricedInput = rows.filter((_, i) => sellable[i]).map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
+  return { id: cart.id, lines, unavailable, giftWrap: cart.giftWrap, giftNote: cart.giftNote, totals: totals(pricedInput, rules ?? (await getShopRules())) }
 }
 
 export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
@@ -129,13 +146,14 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PER_LINE) {
     return { ok: false, message: 'Please choose a quantity between 1 and 5.' }
   }
+  const scope = await getShopScope()
   const [variant] = await db
     .select({ stock: variants.stock, size: variants.size, name: products.name })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(and(eq(variants.id, variantId), eq(products.status, 'active')))
+    .where(and(eq(variants.id, variantId), sellableWhere(scope)))
     .limit(1)
-  if (!variant) return { ok: false, message: 'This item is no longer available.' }
+  if (!variant) return { ok: false, message: NO_LONGER_AVAILABLE }
   if (variant.stock < 1) return { ok: false, message: `Size ${variant.size} is sold out.` }
 
   const viewer = await requireViewer()
@@ -181,12 +199,15 @@ async function ownedLine(lineId: number) {
   const cart = await findCart(viewer)
   if (!cart) return null
   const [line] = await db
-    .select({ line: cartLines, stock: variants.stock })
+    .select({ line: cartLines, stock: variants.stock, status: products.status, side: products.side })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
     .where(and(eq(cartLines.id, lineId), eq(cartLines.cartId, cart.id)))
     .limit(1)
-  return line ? { cart, ...line } : null
+  if (!line) return null
+  const scope = await getShopScope()
+  return { cart, line: line.line, stock: line.stock, sellable: line.status === 'active' && isSideOpen(line.side, scope) }
 }
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {
@@ -195,6 +216,9 @@ export async function setLineQuantity(lineId: number, quantity: number): Promise
   if (!Number.isInteger(quantity) || quantity < 0) return { ok: false, message: 'Please choose a valid quantity.' }
   if (quantity === 0) {
     await db.delete(cartLines).where(eq(cartLines.id, lineId))
+  } else if (!owned.sellable) {
+    // Only Remove is offered for a piece no longer available (SIDES.md §13.1).
+    return { ok: false, message: NO_LONGER_AVAILABLE }
   } else {
     const allowed = Math.min(MAX_PER_LINE, owned.stock)
     if (quantity > allowed) {
@@ -212,6 +236,7 @@ export async function removeLine(lineId: number): Promise<BagResult> {
 export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
   const owned = await ownedLine(lineId)
   if (!owned) return { ok: false, message: 'That item is no longer in your bag.' }
+  if (!owned.sellable) return { ok: false, message: NO_LONGER_AVAILABLE }
   const [variant] = await db.select().from(variants).where(eq(variants.id, owned.line.variantId)).limit(1)
   if (variant) await addToWishlist(variant.productId, { colourId: variant.colourId, size: variant.size })
   await db.delete(cartLines).where(eq(cartLines.id, lineId))
@@ -228,7 +253,12 @@ export async function setGiftOptions(giftWrap: boolean, giftNote: string | null)
   return { ok: true, cart: await loadCart({ ...cart, giftWrap, giftNote: giftWrap ? note : null }) }
 }
 
-export async function emptyCart(cartId: string, tx: Tx | typeof db = db): Promise<void> {
-  await tx.delete(cartLines).where(eq(cartLines.cartId, cartId))
+/**
+ * Empties the bag after an order: the lines ordered (`variantIds`; every line when left out) and the
+ * gift wrap. Lines of pieces no longer available were not ordered, so they stay until the customer
+ * removes them (spec/SIDES.md §13.4).
+ */
+export async function emptyCart(cartId: string, tx: Tx | typeof db = db, variantIds?: readonly number[]): Promise<void> {
+  await tx.delete(cartLines).where(variantIds ? and(eq(cartLines.cartId, cartId), inArray(cartLines.variantId, variantIds.length ? [...variantIds] : [-1])) : eq(cartLines.cartId, cartId))
   await tx.update(carts).set({ giftWrap: false, giftNote: null }).where(eq(carts.id, cartId))
 }

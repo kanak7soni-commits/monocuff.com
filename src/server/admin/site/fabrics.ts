@@ -41,8 +41,10 @@ export interface OfficeFabric {
   version: number
   /** Products made in it, whatever their status (one holds it back from removal). */
   products: { slug: string; name: string; status: string }[]
-  /** Active items made in it (the count the shop shows). */
+  /** Active items made in it (the count the shop shows with both sides open). */
   onSale: number
+  /** The sides of its active items ('women', 'men', 'unisex'): a fabric only a closed side's pieces use is hidden with it (spec/SIDES.md §9). */
+  activeSides: string[]
   updatedAt: Date
   updatedBy: string | null
 }
@@ -51,7 +53,7 @@ export interface OfficeFabric {
 export async function listOfficeFabrics(): Promise<OfficeFabric[]> {
   const [rows, made] = await Promise.all([
     db.select().from(fabrics).orderBy(asc(fabrics.sort), asc(fabrics.id)),
-    db.select({ fabricId: products.fabricId, slug: products.slug, name: products.name, status: products.status }).from(products).where(sql`${products.fabricId} is not null`).orderBy(asc(products.name)),
+    db.select({ fabricId: products.fabricId, slug: products.slug, name: products.name, status: products.status, side: products.side }).from(products).where(sql`${products.fabricId} is not null`).orderBy(asc(products.name)),
   ])
   const names = await staffNames(rows.map((r) => r.updatedBy))
   return rows.map((row) => {
@@ -70,6 +72,7 @@ export async function listOfficeFabrics(): Promise<OfficeFabric[]> {
       version: row.version,
       products: own.map(({ slug, name, status }) => ({ slug, name, status })),
       onSale: own.filter((p) => p.status === 'active').length,
+      activeSides: [...new Set(own.filter((p) => p.status === 'active').map((p) => p.side))],
       updatedAt: row.updatedAt,
       updatedBy: row.updatedBy ? (names.get(row.updatedBy) ?? null) : null,
     }

@@ -42,6 +42,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     path: valid ? `/account/orders/${number}` : '/account',
     noIndex: true,
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 

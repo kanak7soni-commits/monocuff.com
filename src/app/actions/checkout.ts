@@ -40,7 +40,9 @@ export async function checkPinAction(pin: string): Promise<PinCheckResult> {
 
 export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult> {
   const result = await placeOrder(input)
-  if (result.ok) refresh()
+  // A piece that became unavailable while paying: the page is drawn again with the new summary and
+  // total on Pay (spec/SIDES.md §13.3); with nothing left it stays, saying so, with Back to bag.
+  if (result.ok || (result.unavailable && result.unavailable.total !== null)) refresh()
   return result
 }
 

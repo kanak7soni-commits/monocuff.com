@@ -21,7 +21,7 @@ import { otherHouseFaceClasses } from '@/theme/house-faces'
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   const { description, title } = storeWording(settings)
-  return siteMetadata({ name: settings.store.name, description, title })
+  return siteMetadata({ name: settings.store.name, description, title, sides: settings.sides })
 }
 
 /** The browser bar's colour on phones follows the page background (Settings, Appearance). */

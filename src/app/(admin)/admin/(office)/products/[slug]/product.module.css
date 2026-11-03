@@ -399,3 +399,16 @@
     overflow: visible;
   }
 }
+
+/* While the product's side is off (spec/SIDES.md §20.7). */
+.headerNote {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+}
+
+.sideOff {
+  margin-bottom: var(--s-5);
+}

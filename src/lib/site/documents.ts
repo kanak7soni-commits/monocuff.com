@@ -113,7 +113,7 @@ export const DOCUMENTS = {
     changes: 'Whether the Women and the Men sides of the shop are open.',
     shopHref: '/',
     edit: 'settings.edit',
-    officeHref: '/admin/categories',
+    officeHref: '/admin/sides',
   }),
   'home.women': {
     label: 'Women’s home page',
@@ -217,3 +217,9 @@ export const MEDIA_TAG = 'site:media'
  * links out of the menus, so hiding or showing one expires it with the catalogue's 'catalog' tag.
  */
 export const CATEGORIES_TAG = 'site:categories'
+/**
+ * Which sides of the shop are open (Catalogue, Women and Men; spec/SIDES.md §18): `getShopScope()`
+ * and every read that depends on the scope carry it, and turning a side on or off expires it with
+ * the catalogue's, the stock's and every content tag at once.
+ */
+export const SIDES_TAG = 'site:sides'

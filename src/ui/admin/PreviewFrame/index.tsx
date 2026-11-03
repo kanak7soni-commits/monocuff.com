@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { appearanceStyle } from '@/lib/site/appearance'
+import type { ShopScope } from '@/lib/sides'
 import { getSettings } from '@/server/site'
 import { getDyeBook } from '@/server/site/dye-book'
 import { ShopFrame } from '@/ui/ShopFrame'
@@ -20,6 +21,10 @@ export interface PreviewFrameProps {
   current?: boolean
   /** The shop page itself, rendered with the draft. */
   children: ReactNode
+  /** A band of its own in place of the Preview band (the staff preview of a side turned off or on, spec/SIDES.md §20.8). */
+  band?: ReactNode
+  /** The scope the shop's frame is drawn in, when it is not the live one. */
+  scope?: ShopScope
 }
 
 /**
@@ -35,15 +40,15 @@ export interface PreviewFrameProps {
  *     <ContentPage page={draftPage} />
  *   </PreviewFrame>
  */
-export async function PreviewFrame({ what, backHref, shopHref, current, children }: PreviewFrameProps) {
+export async function PreviewFrame({ what, backHref, shopHref, current, children, band, scope }: PreviewFrameProps) {
   // The office keeps its own palette (data-palette on its frame); the preview shows the shop's (Settings, Appearance).
   const book = getDyeBook()
   const palette = book ? appearanceStyle((await getSettings()).appearance, book) : {}
   return (
     <>
-      <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} />
+      {band ?? <PreviewBand what={what} backHref={backHref} shopHref={shopHref} current={current} />}
       <div data-palette="shop" style={palette as CSSProperties} className={styles.shop}>
-        <ShopFrame>{children}</ShopFrame>
+        <ShopFrame scope={scope}>{children}</ShopFrame>
       </div>
     </>
   )

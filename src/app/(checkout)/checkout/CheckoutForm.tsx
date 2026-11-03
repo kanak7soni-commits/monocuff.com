@@ -13,6 +13,7 @@ import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults } from '@/server/checkout-defaults'
 import { hourLabel } from '@/content/facts'
 import { longestNoCostMonths, type ShopRules } from '@/lib/shop-rules'
+import { unavailableRefusal } from '@/lib/no-longer-available'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -158,7 +159,13 @@ export function CheckoutForm({
     emiMonths: longestNoCostMonths(rules),
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [formError, setFormError] = useState<{ message: string; fields: { id: string; label: string }[]; toBag: boolean } | null>(null)
+  const [formError, setFormError] = useState<{
+    message: string
+    fields: { id: string; label: string }[]
+    toBag: boolean
+    /** Pieces shown that became unavailable while paying (spec/SIDES.md §13.3), with the new total (null: nothing left to order). */
+    unavailable?: { names: string[]; total: number | null }
+  } | null>(null)
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [placing, startPlacing] = useTransition()
@@ -302,6 +309,8 @@ export function CheckoutForm({
       deliveryMethod,
       giftNote: giftWrap ? giftNote.trim() || null : null,
       payment: paymentInput(payment, method),
+      // What this page shows, so a piece that became unavailable meanwhile is caught before anything is charged (§13.3).
+      expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), total: totals.total },
     }
     startPlacing(async () => {
       // Only cash on delivery empties the bag at once (see EmptyBag).
@@ -316,6 +325,11 @@ export function CheckoutForm({
         markOrderPlaced(false)
         if (result.fieldErrors && Object.keys(result.fieldErrors).length) {
           showErrors(result.fieldErrors, result.message)
+        } else if (result.unavailable) {
+          // Nothing was reserved or charged; the page shows the new summary and total (the action refreshed it).
+          setErrors({})
+          setFormError({ message: result.message, fields: [], toBag: false, unavailable: result.unavailable })
+          setFocusTarget({ id: 'co-form-error' })
         } else {
           setErrors({})
           setFormError({ message: result.message, fields: [], toBag: /bag/i.test(result.message) })
@@ -656,6 +670,8 @@ export function CheckoutForm({
                           </li>
                         ))}
                       </ul>
+                    ) : formError.unavailable ? (
+                      <UnavailableRefusal names={formError.unavailable.names} total={formError.unavailable.total} />
                     ) : (
                       <>
                         {formError.message}
@@ -674,16 +690,23 @@ export function CheckoutForm({
 
             {/* Below 1080 px the button stays at the foot of the screen while the form is in view (MCheckout board). */}
             <div className={styles.payBar}>
-              <Button
-                type="submit"
-                size="lg"
-                fullWidth
-                loading={placing}
-                loadingLabel="Placing your order"
-                icon={<Icon name="lock" size={16} />}
-              >
-                {payLabel}
-              </Button>
+              {formError?.unavailable && formError.unavailable.total === null ? (
+                // Nothing left to order (§13.3): the way back to the bag instead of Pay.
+                <Button href="/bag" variant="secondary" size="lg" fullWidth>
+                  Back to bag
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  size="lg"
+                  fullWidth
+                  loading={placing}
+                  loadingLabel="Placing your order"
+                  icon={<Icon name="lock" size={16} />}
+                >
+                  {payLabel}
+                </Button>
+              )}
               <p id="co-terms" className={styles.terms}>
                 By placing your order you agree to our <Link href="/legal/terms">Terms of sale</Link> and{' '}
                 <Link href="/legal/privacy">Privacy policy</Link>.
@@ -704,3 +727,15 @@ export function CheckoutForm({
   )
 }
 
+
+/** "The Reading Coat is no longer available, so it is not part of this order. Your total is now ₹68,500. No money has been taken." */
+function UnavailableRefusal({ names, total }: { names: string[]; total: number | null }) {
+  const words = unavailableRefusal(names, total)
+  return (
+    <>
+      {words.lead}
+      {words.total !== null ? <Price amount={words.total} /> : null}
+      {words.tail}
+    </>
+  )
+}

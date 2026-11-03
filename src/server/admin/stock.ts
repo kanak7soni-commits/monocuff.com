@@ -54,6 +54,8 @@ export interface StockRow {
   productSlug: string
   productName: string
   productStatus: 'draft' | 'active' | 'archived'
+  /** The product's side: a size of a side that is off waits for it (spec/SIDES.md §20.7). */
+  productSide: 'women' | 'men' | 'unisex'
   sizeSystem: SizeSystem
   colourName: string
   colourHex: string
@@ -107,6 +109,7 @@ export async function listStock(filter: StockFilter): Promise<{ rows: StockRow[]
         productSlug: products.slug,
         productName: products.name,
         productStatus: products.status,
+        productSide: products.side,
         sizeSystem: products.sizeSystem,
         colourName: productColours.name,
         colourHex: productColours.hex,
@@ -178,6 +181,7 @@ export async function getStockVariant(variantId: number): Promise<StockVariant |
       productSlug: products.slug,
       productName: products.name,
       productStatus: products.status,
+      productSide: products.side,
       sizeSystem: products.sizeSystem,
       colourName: productColours.name,
       colourHex: productColours.hex,

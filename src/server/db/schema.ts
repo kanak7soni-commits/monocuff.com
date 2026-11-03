@@ -702,6 +702,8 @@ export type AuditEntity =
   | 'category'
   | 'fabric'
   | 'subscriber'
+  /** The shop as a whole: which sides are open (entity id `settings.sides`, spec/SIDES.md §20.6). */
+  | 'site'
 
 /** The audit log: one row for every change made in the office, written in the same transaction as the change. */
 export const staffActions = pgTable(

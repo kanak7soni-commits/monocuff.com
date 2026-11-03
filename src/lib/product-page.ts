@@ -10,6 +10,7 @@ import type { CareInstruction } from '@/server/db/schema'
 import { formatINR } from './money'
 import type { SiteSettings } from './site/settings'
 import type { SizeSystem } from './sizes'
+import { BOTH_OPEN, breadcrumbRoot, listedSide, type ShopScope } from './sides'
 
 /** The woven label on the buy box: "Made in Portugal", "Made in the UK". */
 export function madeInLabel(country: string): string {
@@ -52,14 +53,19 @@ export interface Crumb {
  * Catalogue, Categories (`shown: false`) has no collection on the shop, so its crumb is left out
  * ("Women / The Bias Slip") rather than leading to "not found"; the piece stays on sale.
  */
-export function productCrumbs(product: {
-  name: string
-  side: 'women' | 'men' | 'unisex'
-  category: { slug: string; name: string; shown?: boolean }
-}): Crumb[] {
-  const side = product.side === 'men' ? 'men' : 'women'
+export function productCrumbs(
+  product: {
+    name: string
+    side: 'women' | 'men' | 'unisex'
+    category: { slug: string; name: string; shown?: boolean }
+  },
+  scope: ShopScope = BOTH_OPEN,
+): Crumb[] {
+  // A unisex piece is listed under the side open (Women while both are); with one side open the
+  // first crumb is "Home" (spec/SIDES.md §3, §7): a shop of one side has no "Women" level.
+  const side = listedSide(product.side, scope)
   return [
-    { label: side === 'men' ? 'Men' : 'Women', href: `/${side}` },
+    breadcrumbRoot(side, scope),
     ...(product.category.shown === false ? [] : [{ label: product.category.name, href: `/${side}/${product.category.slug}` }]),
     { label: product.name, href: undefined },
   ]

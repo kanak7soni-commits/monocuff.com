@@ -5,13 +5,14 @@
  * these two functions, on the shop (src/server/site/shown.ts) and in the office (the editors mark
  * a pick that is not shown), so what counts as shown is decided here and nowhere else.
  *
- * Today a product is shown while it is active (not a draft, not archived) and a story while it is
- * published. The sides assignment widens both to the sellable rule of spec/SIDES.md §2.4 here, in
- * one place: a product whose side is closed, and a story written for a closed side only, stop
- * being shown, and every pick that named them takes its stand-in (§5.4). Pure.
+ * A product is shown while it is sellable (spec/SIDES.md §2.4): active (not a draft, not archived)
+ * and its side open, a unisex piece while either side is. A story is shown while it is published
+ * and written for both sides or for a side that is open. A product whose side is closed, and a
+ * story written for a closed side only, are not shown, and every pick that named them takes its
+ * stand-in (§5.4). With both sides open this is today's rule: active, and published. Pure.
  */
 
-import type { ShopScope } from '@/lib/sides'
+import { isSideOpen, isStorySideOpen, type ShopScope } from '@/lib/sides'
 
 export type ProductStatus = 'draft' | 'active' | 'archived'
 export type ProductSide = 'women' | 'men' | 'unisex'
@@ -29,20 +30,12 @@ export interface StoryShownFacts {
   side: StorySide
 }
 
-/**
- * Whether a product is shown on the shop in this state: listed, picked, offered. Today: active.
- * The sides assignment adds `&& isSideOpen(product.side, scope)` (unisex: open with either side).
- */
+/** Whether a product is shown on the shop in this state (listed, picked, offered, sold): active, and its side open. */
 export function isProductShown(product: ProductShownFacts, scope: ShopScope): boolean {
-  void scope
-  return product.status === 'active'
+  return product.status === 'active' && isSideOpen(product.side, scope)
 }
 
-/**
- * Whether a journal story is shown on the shop in this state. Today: published. The sides
- * assignment adds `&& (story.side === 'both' || scope.open.includes(story.side))`.
- */
+/** Whether a journal story is shown on the shop in this state: published, and for both sides or a side open. */
 export function isStoryShown(story: StoryShownFacts, scope: ShopScope): boolean {
-  void scope
-  return story.published
+  return story.published && isStorySideOpen(story.side, scope)
 }

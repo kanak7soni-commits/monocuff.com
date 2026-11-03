@@ -9,6 +9,8 @@ import { sendBackInStockRequestConfirmed } from '@/server/messages'
 import { normaliseMobile } from '@/server/auth'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
 import { getViewer } from '@/server/session'
+import { getShopScope } from '@/server/site/sides'
+import { isSideOpen } from '@/lib/sides'
 import { store } from '@/theme/store'
 
 const HOUR = 3600
@@ -66,6 +68,7 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
   const [row] = await db
     .select({
       name: products.name,
+      side: products.side,
       size: variants.size,
       colour: productColours.name,
       colours: sql<number>`(select count(*) from product_colours c where c.product_id = ${products.id})::int`,
@@ -74,7 +77,9 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
     .innerJoin(products, eq(products.id, variants.productId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(variants.id, variantId))
-  if (!row) return { ok: false, message: 'This item is no longer available.' }
+  // A piece of a side that is off is not on sale: no request is taken (SIDES.md §16). (A draft's or
+  // archived piece's request waits until it is published, as it always did.)
+  if (!row || !isSideOpen(row.side, await getShopScope())) return { ok: false, message: 'This item is no longer available.' }
   const [asked] = await db
     .select({ id: notifyRequests.id })
     .from(notifyRequests)
@@ -87,8 +92,9 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
   return { ok: true, message: `We will let you know when size ${row.size} is back.` }
 }
 
-/** Remembers whether the shopper browses Women or Men. */
+/** Remembers whether the shopper browses Women or Men; nothing while one side is off (the cookie then means nothing, SIDES.md §17.3). */
 export async function setSideAction(side: 'women' | 'men'): Promise<void> {
   if (side !== 'women' && side !== 'men') return
+  if ((await getShopScope()).only) return
   ;(await cookies()).set(store.storageKeys.side, side, { path: '/', maxAge: 365 * 86_400, sameSite: 'lax' })
 }

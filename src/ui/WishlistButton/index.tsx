@@ -119,6 +119,14 @@ export function WishlistButton({
     try {
       const now = await toggleWishlistAction(productId)
       setKnown(productId, now)
+      if (!before && !now) {
+        // Not saved: the piece cannot be ordered any more (its side was turned off, or it was
+        // archived, on a page drawn before; spec/SIDES.md §18.4).
+        const message = 'This item is no longer available.'
+        if (toastOnChange) toast({ message, tone: 'info' })
+        else setSpoken(message)
+        return
+      }
       confirm(now, fromUndo)
     } catch {
       setKnown(productId, before)

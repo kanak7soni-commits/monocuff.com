@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ADMIN_HOME, ADMIN_PASSWORD, ADMIN_SIGN_OUT } from '@/lib/admin-paths'
+import { officeStateLine } from '@/lib/admin-sides'
 import type { Brand } from '@/lib/site/settings'
+import type { Side } from '@/lib/sides'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './AdminHeader.module.css'
@@ -13,6 +15,12 @@ export interface AdminHeaderProps {
   brand: Brand
   /** "Atelier office" (Settings, Store details). */
   officeName: string
+  /**
+   * The side that is off, if one is (spec/SIDES.md §20.5): "Men is off" beside the office's name,
+   * and on phones a line under the bar, on every office screen, so nobody on staff is surprised by a
+   * customer's question. It cannot be dismissed.
+   */
+  closedSide?: Side | null
 }
 
 /**
@@ -20,18 +28,31 @@ export interface AdminHeaderProps {
  * overview), and the signed-in staff member at the end. Quiet and short, never sticky, so tables
  * keep the screen.
  */
-export function AdminHeader({ children, brand, officeName }: AdminHeaderProps) {
+export function AdminHeader({ children, brand, officeName, closedSide = null }: AdminHeaderProps) {
+  const state = closedSide ? officeStateLine(closedSide) : null
   return (
     <header className={styles.header}>
       <Selvedge />
       <div className={styles.bar}>
-        {/* Named with the words it shows ("Tenter Atelier office"), then where it goes. */}
-        <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${officeName}, overview`}>
-          <span className={styles.wordmark}>{brand.wordmark}</span>{' '}
-          <span className={styles.office}>{officeName}</span>
-        </Link>
+        <div className={styles.start}>
+          {/* Named with the words it shows ("Tenter Atelier office"), then where it goes. */}
+          <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${officeName}, overview`}>
+            <span className={styles.wordmark}>{brand.wordmark}</span>{' '}
+            <span className={styles.office}>{officeName}</span>
+          </Link>
+          {state ? (
+            <Link href="/admin/sides" className={styles.state}>
+              {state.short}
+            </Link>
+          ) : null}
+        </div>
         <div className={styles.end}>{children}</div>
       </div>
+      {state ? (
+        <p className={styles.stateLine}>
+          {state.long} <Link href="/admin/sides">Women and Men</Link>
+        </p>
+      ) : null}
     </header>
   )
 }

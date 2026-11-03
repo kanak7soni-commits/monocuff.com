@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { collectionIntroduction, lookRowFor, type CollectionWords } from '@/content/collections'
 import { itemCount, PAGE_SIZE } from '@/lib/listing'
-import { scopeOf } from '@/lib/sides'
+import { breadcrumbRoot, scopeOf } from '@/lib/sides'
 import type { SiteSettings } from '@/lib/site/settings'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { getListingItems, type Collection } from '@/server/listing'
@@ -34,10 +34,8 @@ export async function CollectionView({ collection, words, settings, searchParams
   const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
   const look = lookRowFor(collection.side, collection.kind, collection.slug, words)
   const renderLook: RenderLook | null = look ? (copy) => <LookRow look={look} side={collection.side} copy={copy} /> : null
-  const crumbs = [
-    { label: collection.side === 'men' ? 'Men' : 'Women', href: `/${collection.side}` },
-    { label: collection.name, href: collection.path },
-  ]
+  // "Home / Coats & jackets" with one side open (spec/SIDES.md §6); "Women / Coats & jackets" with both.
+  const crumbs = [breadcrumbRoot(collection.side, scope), { label: collection.name, href: collection.path }]
 
   return (
     <div className={`page-width ${styles.page}`}>

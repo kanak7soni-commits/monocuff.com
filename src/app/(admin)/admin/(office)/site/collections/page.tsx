@@ -15,6 +15,8 @@ import { Notice } from '@/ui/Notice'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
 import styles from '../home/editor.module.css'
+import { closedEntryLine, OFF_FOR_CUSTOMERS } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Collections' }
 
@@ -45,7 +47,7 @@ export default function CollectionsScreen() {
 
 async function Collections() {
   await requireStaff('content.view', PATH)
-  const [{ document, collections, waiting }, facts] = await Promise.all([loadCollectionsOverview(), currentFacts()])
+  const [{ document, collections, waiting }, facts, scope] = await Promise.all([loadCollectionsOverview(), currentFacts(), getShopScope()])
   const words = document.value
   const named = waiting.map((key) => (key === 'shared' ? 'the fittings tile and empty collections' : (collections.find((c) => c.key === key)?.name ?? key)))
   return (
@@ -63,7 +65,7 @@ async function Collections() {
       </div>
 
       {(['women', 'men'] as const).map((side) => (
-        <AdminSection key={side} title={side === 'men' ? 'Men' : 'Women'}>
+        <AdminSection key={side} title={side === 'men' ? 'Men' : 'Women'} description={side === scope.closed ? `${OFF_FOR_CUSTOMERS}. ${closedEntryLine(side)}` : undefined}>
           <DataTable<OfficeCollection>
             caption={`${side === 'men' ? 'Men’s' : 'Women’s'} collections`}
             rows={collections.filter((c) => c.side === side)}

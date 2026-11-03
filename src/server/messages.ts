@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { asc, isNull } from 'drizzle-orm'
+import { getProductSlugs } from './catalog'
 import { db } from './db/client'
 import { outbox } from './db/schema'
 import type { CancelReason } from '@/lib/admin-orders'
@@ -415,4 +417,30 @@ export async function sendBackInStock(
     body,
     subject: channel === 'email' ? `${name}${separator} is back in stock` : undefined,
   })
+}
+
+/* ───────────────────────── For the sender ───────────────────────── */
+
+/**
+ * The messages a sender may deliver now, oldest first: every unsent row, except a back-in-stock
+ * message for a piece that is not on sale any more (its side was turned off, or it was archived,
+ * after the message was written). That message stays queued, unsent, and goes once the piece is
+ * on sale again (spec/SIDES.md §16). A real SMS, WhatsApp or email sender reads its work here and
+ * marks each row's `sent_at` once it has gone.
+ */
+export async function messagesReadyToSend(limit = 100): Promise<(typeof outbox.$inferSelect)[]> {
+  const rows = await db.select().from(outbox).where(isNull(outbox.sentAt)).orderBy(asc(outbox.createdAt)).limit(Math.min(Math.max(limit, 1), 500))
+  const slugs = [...new Set(rows.filter((r) => r.template === 'back-in-stock').map((r) => productSlugIn(r.body)).filter((s): s is string => Boolean(s)))]
+  if (!slugs.length) return rows
+  const onSale = new Set(await getProductSlugs())
+  return rows.filter((row) => {
+    if (row.template !== 'back-in-stock') return true
+    const slug = productSlugIn(row.body)
+    return !slug || onSale.has(slug)
+  })
+}
+
+/** The product a message links to ("…order it at https://…/products/the-reading-coat."), or null. */
+function productSlugIn(body: string): string | null {
+  return /\/products\/([a-z0-9-]+)/.exec(body)?.[1] ?? null
 }

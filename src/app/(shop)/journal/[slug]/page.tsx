@@ -17,7 +17,8 @@ import { StoryArticle } from '../StoryArticle'
 export const instant = false
 
 export async function generateStaticParams() {
-  const slugs = (await listStories()).map((story) => ({ slug: story.slug }))
+  // Every published story's address, whatever the sides open (SIDES.md §2.5, §18.3).
+  const slugs = (await listStories({ everySide: true })).map((story) => ({ slug: story.slug }))
   // Cache Components needs at least one; an address with no story answers 404.
   return slugs.length ? slugs : [{ slug: 'none' }]
 }
@@ -34,6 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     image: { ...hero, alt: story.hero.alt },
     article: { publishedTime: story.date, authors: [story.author], section: story.category },
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 

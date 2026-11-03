@@ -13,10 +13,12 @@ import {
   type ListingQuery,
   type ListingResult,
 } from '@/lib/listing'
+import { BOTH_OPEN, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
-import { getCategories, getCategory, listProducts, type ProductCardData } from './catalog'
+import { getCategories, getCategory, listProducts, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
+import { getShopScope } from './site/sides'
 
 /**
  * Collection pages (/women/coats-jackets, /men/new-in, /women/sale) and the search results count.
@@ -41,38 +43,52 @@ export function asSide(value: string): Side | null {
   return value === 'women' || value === 'men' ? value : null
 }
 
-/** Every collection address, for generateStaticParams: each side's categories, New in and Sale. */
-export async function getCollectionParams(): Promise<{ side: Side; category: string }[]> {
-  const sides: Side[] = ['women', 'men']
-  const lists = await Promise.all(sides.map((side) => getCategories(side)))
+/**
+ * Every collection address, for generateStaticParams: each side's categories, New in and Sale.
+ * `everySide` lists both sides' whatever the sides open (SIDES.md §2.5, §18.3), so a shell exists
+ * for every address and turning a side on needs no rebuild; static params always pass it.
+ */
+export async function getCollectionParams({ everySide = false }: { everySide?: boolean } = {}): Promise<{ side: Side; category: string }[]> {
+  const scope = everySide ? BOTH_OPEN : await getShopScope()
+  const sides = scope.open
+  const lists = await Promise.all(sides.map((side) => getCategories(side, scope)))
   return sides.flatMap((side, index) => [
     ...lists[index]!.map((c) => ({ side, category: c.slug })),
     ...SPECIAL_COLLECTIONS.map((category) => ({ side, category })),
   ])
 }
 
-/** The collection at /[side]/[category], or null when there is none (an unknown side or category). */
-export async function getCollection(sideParam: string, slug: string): Promise<Collection | null> {
+/** The collection at /[side]/[category], or null when there is none (an unknown side or category, or a side that is off). */
+export async function getCollection(sideParam: string, slug: string, scope?: ShopScope): Promise<Collection | null> {
   const side = asSide(sideParam)
   if (!side || !/^[a-z0-9-]{1,60}$/.test(slug)) return null
+  const live = scope ?? (await getShopScope())
+  if (!live.open.includes(side)) return null
   const path = `/${side}/${slug}`
   if (slug === 'new-in') return { side, kind: 'new-in', slug, name: 'New in', description: null, path }
   if (slug === 'sale') return { side, kind: 'sale', slug, name: 'Sale', description: null, path }
-  const category = await getCategory(side, slug)
+  const category = await getCategory(side, slug, live)
   if (!category) return null
   return { side, kind: 'category', slug, name: category.name, description: category.description, path }
 }
 
 /**
- * Every product in a collection, with what the filters need: sizes and stock by colour, colours,
- * fabric, price and order. Unisex pieces appear on both sides. Cached for a minute.
+ * Every product on sale in a collection, with what the filters need: sizes and stock by colour,
+ * colours, fabric, price and order. Unisex pieces appear on every side open; a side that is off
+ * has none. Cached for a minute.
  */
-export async function getListingItems(side: Side, kind: CollectionKind, slug: string): Promise<ListingItem[]> {
+export async function getListingItems(side: Side, kind: CollectionKind, slug: string, scope?: ShopScope): Promise<ListingItem[]> {
+  return listingItemsIn(side, kind, slug, (scope ?? (await getShopScope())).state)
+}
+
+async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, state: ShopState): Promise<ListingItem[]> {
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog', 'stock')
 
-  const where: SQL[] = [eq(products.status, 'active'), or(eq(products.side, side), eq(products.side, 'unisex'))!]
+  const scope = scopeForState(state)
+  if (!scope.open.includes(side)) return []
+  const where: SQL[] = [sellableWhere(scope), or(eq(products.side, side), eq(products.side, 'unisex'))!]
   if (kind === 'category') where.push(eq(categories.slug, slug))
   if (kind === 'new-in') where.push(eq(products.isNew, true))
   if (kind === 'sale') where.push(isNotNull(products.compareAtPrice), gt(products.compareAtPrice, products.price))
@@ -140,11 +156,12 @@ export interface ListingPage extends ListingResult {
 }
 
 /** One view of a collection: filtered, counted, sorted and paged, with its product cards. */
-export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug'>, query: ListingQuery): Promise<ListingPage> {
-  const items = await getListingItems(collection.side, collection.kind, collection.slug)
+export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
+  const live = scope ?? (await getShopScope())
+  const items = await getListingItems(collection.side, collection.kind, collection.slug, live)
   const result = runListing(items, query, collection.kind)
   const slugs = result.shown.map((item) => item.slug)
-  const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length }) : []
+  const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length }, live) : []
   const bySlug = new Map(cards.map((card) => [card.slug, card]))
   return {
     ...result,
@@ -158,14 +175,25 @@ export async function getListingPage(collection: Pick<Collection, 'side' | 'kind
 
 /**
  * How many products a search finds, by the same rules as searchProducts in catalog.ts (full text
- * across names, fabric lines and summaries, then names, fabric lines, fabric and colour names).
- * The search dialog uses it for "See all 12 results" and the results page for its heading.
+ * across names, fabric lines and summaries, then names, fabric lines, fabric and colour names, among
+ * the pieces on sale, the open side's own words dropped, SIDES.md §8.1). The search dialog uses it
+ * for "See all 12 results" and the results page for its heading.
  */
-export async function countSearchResults(query: string): Promise<number> {
+export async function countSearchResults(query: string, scope?: ShopScope): Promise<number> {
+  return countSearchResultsIn(query, (scope ?? (await getShopScope())).state)
+}
+
+async function countSearchResultsIn(query: string, state: ShopState): Promise<number> {
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog')
-  const q = query.trim().slice(0, 80)
+  const scope = scopeForState(state)
+  const terms = searchTerms(query.slice(0, 80), scope)
+  if (terms.everything) {
+    const [all] = await db.select({ count: sql<number>`count(*)::int` }).from(products).where(sellableWhere(scope))
+    return all?.count ?? 0
+  }
+  const q = terms.text.slice(0, 80)
   if (q.length < 2) return 0
   const tsQuery = sql`websearch_to_tsquery('english', ${q})`
   const like = `%${q.replace(/[%_]/g, '')}%`
@@ -175,7 +203,7 @@ export async function countSearchResults(query: string): Promise<number> {
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
     .where(
       and(
-        eq(products.status, 'active'),
+        sellableWhere(scope),
         or(
           sql`${products.search} @@ ${tsQuery}`,
           ilike(products.name, like),
@@ -196,3 +224,14 @@ export function collectionTitle(collection: Pick<Collection, 'side' | 'kind' | '
   return `${owner} ${collection.name.toLowerCase()}`
 }
 
+
+/**
+ * The popular searches that find at least one piece in the shop as it is (spec/SIDES.md §4.6): the
+ * search dialog offers only these, in every state, so an editor's list never offers a search that
+ * finds nothing. Each term's count is cached with the catalogue (countSearchResults).
+ */
+export async function searchesThatFind<T extends { query: string }>(searches: readonly T[], scope?: ShopScope): Promise<T[]> {
+  const live = scope ?? (await getShopScope())
+  const counts = await Promise.all(searches.map((search) => countSearchResults(search.query, live)))
+  return searches.filter((_, index) => counts[index]! > 0)
+}

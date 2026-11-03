@@ -5,6 +5,7 @@ import { pageMetadata } from '@/lib/metadata'
 import { defaultHomeTitle, homeKey } from '@/lib/site/home'
 import { getDocument, getSettings } from '@/server/site'
 import { homeContent } from '@/server/site/home'
+import { getShopScope } from '@/server/site/sides'
 import type { Side } from '@/theme/store'
 import { HomeView } from './HomeView'
 
@@ -35,8 +36,9 @@ function asSide(value: string): Side | null {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ side: string }> }): Promise<Metadata> {
-  const side = asSide((await params).side)
-  if (!side) return {}
+  const [{ side: value }, scope] = await Promise.all([params, getShopScope()])
+  const side = asSide(value)
+  if (!side || !scope.open.includes(side)) return {}
   const [home, settings] = await Promise.all([getDocument(homeKey(side)), getSettings()])
   const hero = editorialImage(home.hero)
   return pageMetadata({
@@ -45,15 +47,18 @@ export async function generateMetadata({ params }: { params: Promise<{ side: str
     path: `/${side}`,
     image: { ...hero, alt: home.hero.alt },
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 
 export default async function SideHome({ params }: { params: Promise<{ side: string }> }) {
   // The words are read with the address, not after it (homeContent says why): the shell shared by
   // /women and /men must carry their tags, so a change published in the office shows at once.
-  const [{ side: value }, content, settings] = await Promise.all([params, homeContent(), getSettings()])
-  // Checked before anything streams, so an unknown first segment (/kids) answers with a 404 status.
+  const [{ side: value }, content, settings, scope] = await Promise.all([params, homeContent(), getSettings(), getShopScope()])
+  // Checked before anything streams, so an unknown first segment (/kids) answers with a 404 status,
+  // and a side that is off the ordinary not-found body (the proxy answers it with the closed-side
+  // page first; this covers another server within its minute, SIDES.md §18.3).
   const side = asSide(value)
-  if (!side) notFound()
+  if (!side || !scope.open.includes(side)) notFound()
   return <HomeView side={side} home={content[side]} bands={content.bands} settings={settings} />
 }

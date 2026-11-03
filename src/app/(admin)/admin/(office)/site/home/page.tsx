@@ -11,6 +11,8 @@ import { Chip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader, ViewOnShop } from '../../_shell/SiteScreen'
 import styles from './editor.module.css'
+import { notOnShopLine, OFF_FOR_CUSTOMERS } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Home pages' }
 
@@ -46,7 +48,7 @@ export default function HomePagesScreen() {
 
 async function Pages() {
   await requireStaff('content.view', PATH)
-  const [women, men, bands] = await Promise.all([readDocument('home.women'), readDocument('home.men'), readDocument('home.bands')])
+  const [women, men, bands, scope] = await Promise.all([readDocument('home.women'), readDocument('home.men'), readDocument('home.bands'), getShopScope()])
   const now = new Date()
   const rows: Row[] = [
     { key: 'women', label: 'Women’s home page', what: 'Photograph, headline, paragraph and links, the look, the photograph beside Shop by category, the gifts and the journal band.', href: `${PATH}/women`, shopHref: '/women', info: women.info },
@@ -86,11 +88,16 @@ async function Pages() {
               header: 'Where it stands',
               cell: (row) => {
                 const state = stateOf(row.info)
-                return <Chip tone={state.tone}>{state.label}</Chip>
+                // The closed side's home page stays editable, off the shop (spec/SIDES.md §20.7).
+                return row.key === scope.closed ? (
+                  <span className={styles.note}>{OFF_FOR_CUSTOMERS}</span>
+                ) : (
+                  <Chip tone={state.tone}>{state.label}</Chip>
+                )
               },
             },
             { key: 'changed', header: 'Last change', cell: (row) => (row.info.updatedBy ? `${formatStamp(row.info.updatedAt, now)}, ${row.info.updatedBy}` : 'Loaded with the shop') },
-            { key: 'shop', header: 'On the shop', cell: (row) => <ViewOnShop href={row.shopHref} label="View" /> },
+            { key: 'shop', header: 'On the shop', cell: (row) => (row.key === scope.closed ? <span className={styles.note}>{notOnShopLine(scope.closed)}</span> : <ViewOnShop href={row.shopHref} label="View" />) },
           ]}
         />
       </AdminSection>

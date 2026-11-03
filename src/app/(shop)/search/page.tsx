@@ -45,6 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/search',
     noIndex: true,
     siteName: settings.store.name,
+    sides: settings.sides,
   })
 }
 

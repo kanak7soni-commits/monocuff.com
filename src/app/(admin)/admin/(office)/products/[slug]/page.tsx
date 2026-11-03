@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
 import { PageHeader } from '@/ui/admin/PageHeader'
+import { Notice } from '@/ui/Notice'
 import { StatusChip, stockStatus } from '@/ui/admin/StatusChip'
 import { StockAdjust } from '@/ui/admin/StockAdjust'
 import { Timeline } from '@/ui/admin/Timeline'
@@ -25,6 +26,9 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Photographs } from './Photographs'
 import { ColourForm, ColourList, PriceForm, SizeForm, SizeList, SkuForm } from './ProductParts'
 import styles from './product.module.css'
+import { notOnShopLine, productBanner, publishWhileOffLine } from '@/lib/admin-sides'
+import type { Side } from '@/lib/sides'
+import { getShopScope } from '@/server/site/sides'
 
 type Params = Promise<{ slug: string }>
 
@@ -57,7 +61,9 @@ async function ProductOffice({ params }: { params: Params }) {
   const staff = await requireStaff('products.view', `/admin/products/${raw}`)
   const product = await getOfficeProduct(slug)
   if (!product) notFound()
-  const [history, options] = await Promise.all([productHistory(product.id), productFormOptions()])
+  const [history, options, scope] = await Promise.all([productHistory(product.id), productFormOptions(), getShopScope()])
+  // Its side off (spec/SIDES.md §20.7): kept and editable, not on sale until the side is on again.
+  const closed = scope.closed && product.side === scope.closed ? scope.closed : null
   const may = {
     edit: can(staff.role, 'products.edit'),
     price: can(staff.role, 'products.price'),
@@ -81,7 +87,9 @@ async function ProductOffice({ params }: { params: Params }) {
         }
         actions={
           <>
-            {product.status === 'active' ? (
+            {product.status === 'active' && closed ? (
+              <span className={styles.headerNote}>{notOnShopLine(closed)}</span>
+            ) : product.status === 'active' ? (
               <a href={`/products/${product.slug}`} target="_blank" rel="noopener" className={styles.headerLink}>
                 View in the shop<span className="visually-hidden"> (opens in a new tab)</span>
               </a>
@@ -95,10 +103,16 @@ async function ProductOffice({ params }: { params: Params }) {
         }
       />
 
+      {closed ? (
+        <Notice tone="info" className={styles.sideOff}>
+          {productBanner(closed)}
+        </Notice>
+      ) : null}
+
       <div className={styles.layout}>
         <div className={styles.aside}>
           <AdminSection title="In the shop">
-            <StatusPanel product={product} mayPublish={may.publish} />
+            <StatusPanel product={product} mayPublish={may.publish} closed={closed} />
           </AdminSection>
           <AdminSection title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
             {may.price ? (
@@ -176,7 +190,7 @@ async function ProductOffice({ params }: { params: Params }) {
 
 /* ───────────────────────── In the shop ───────────────────────── */
 
-function StatusPanel({ product, mayPublish }: { product: OfficeProduct; mayPublish: boolean }) {
+function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; mayPublish: boolean; closed: Side | null }) {
   const waitingInStock = product.variants.filter((v) => v.stock > 0).reduce((sum, v) => sum + v.waiting, 0)
   const statusLine =
     product.status === 'active'
@@ -195,8 +209,17 @@ function StatusPanel({ product, mayPublish }: { product: OfficeProduct; mayPubli
         action={setStatusAction}
       >
         <p>
-          Customers can find and buy it at once, at {formatINR(product.salePrice ?? product.price)}
-          {product.salePrice != null ? ', in Sale' : ''}.
+          {closed ? (
+            <>
+              It is saved as on sale, at {formatINR(product.salePrice ?? product.price)}
+              {product.salePrice != null ? ', in Sale' : ''}. {publishWhileOffLine(closed)}
+            </>
+          ) : (
+            <>
+              Customers can find and buy it at once, at {formatINR(product.salePrice ?? product.price)}
+              {product.salePrice != null ? ', in Sale' : ''}.
+            </>
+          )}
         </p>
         {waitingInStock ? (
           <p>
