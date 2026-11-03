@@ -109,9 +109,10 @@ export function stockLine(
 
 export interface GridColumns {
   phone: 1 | 2
-  tablet: 2 | 3
-  /** 5 where a grid of four cards shares its row with a column as wide as a card (Read next in a story). */
-  desktop: 3 | 4 | 5
+  /** 1 or 2 where a short rail's cards share the row with its heading block (spec/SIDES.md §7.1, §11.3). */
+  tablet: 1 | 2 | 3
+  /** 5 where a grid of four cards shares its row with a column as wide as a card (Read next in a story); 1 or 2 in a short rail's form. */
+  desktop: 1 | 2 | 3 | 4 | 5
 }
 
 export const DEFAULT_GRID_COLUMNS: GridColumns = { phone: 2, tablet: 3, desktop: 3 }

@@ -164,7 +164,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
             </h2>
             {shopWords ? <div className={styles.shopWords}>{shopWords}</div> : null}
             <div className={styles.shopCardsShort}>
-              <ProductGrid columns={{ phone: shopCards.length === 2 ? 2 : 1, tablet: shopCards.length, desktop: shopCards.length }} label="Shop the story">
+              <ProductGrid columns={shopCards.length === 2 ? { phone: 2, tablet: 2, desktop: 2 } : { phone: 1, tablet: 1, desktop: 1 }} label="Shop the story">
                 {shopCards.map((card) => (
                   <ProductCard key={card.id} product={card} stockLine={stock[card.id] ? stockLine(stock[card.id]!) : null} sizes={plan.sizes} />
                 ))}
