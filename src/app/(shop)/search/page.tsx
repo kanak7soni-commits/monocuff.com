@@ -1,17 +1,22 @@
 import type { Metadata } from 'next'
 import Form from 'next/form'
+import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { itemCount, matchesSearch } from '@/lib/listing'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes } from '@/lib/product-display'
-import { getCategories, listProducts, searchProducts } from '@/server/catalog'
-import { countSearchResults } from '@/server/listing'
+import { getCategories, listProducts, searchProducts, type ProductCardData } from '@/server/catalog'
+import { countSearchResults, searchesThatFind } from '@/server/listing'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { derivedSettings } from '@/lib/site/settings'
+import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
+import { scopeOf, searchDescription, searchLede, searchTerms, type ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { Skeleton } from '@/ui/Skeleton'
@@ -23,6 +28,12 @@ import styles from './search.module.css'
  * and how many items it found, the results as product cards, and when nothing matches, a hint,
  * popular searches, the categories and what is new. The address carries the query, so the whole
  * view streams in behind a placeholder of the same shape. Kept out of search engines.
+ *
+ * While the shop sells one side (spec/SIDES.md §8): the lede and the description name no pair of
+ * sides, the categories are one list without the side's name (two columns where today's two lists
+ * stood side by side, from four rows; one ruled column for three or fewer), popular searches that
+ * find nothing are not offered, and "New this week" with fewer than three pieces is a list of
+ * compact rows. With both sides open the page is exactly as built.
  */
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -41,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Search',
-    description: `Search ${settings.store.name} for coats, knitwear, tailoring and accessories, across women and men.`,
+    description: searchDescription(settings.store.name, scopeOf(settings.sides)),
     path: '/search',
     noIndex: true,
     siteName: settings.store.name,
@@ -60,7 +71,8 @@ export default function SearchPage({ searchParams }: { searchParams: SearchParam
 }
 
 async function SearchView({ searchParams }: { searchParams: SearchParams }) {
-  const q = queryOf(await searchParams)
+  const [params, scope] = await Promise.all([searchParams, getShopScope()])
+  const q = queryOf(params)
   if (q.length < 2) {
     return (
       <>
@@ -68,10 +80,10 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
         <header className={styles.header}>
           <h1 className={styles.title}>Search</h1>
           <p className={styles.count}>
-            {q ? 'Type at least two letters to search.' : 'Search by name, fabric or colour, across women and men.'}
+            {q ? 'Type at least two letters to search.' : searchLede(scope)}
           </p>
         </header>
-        <Suggestions query={null} />
+        <Suggestions query={null} scope={scope} />
       </>
     )
   }
@@ -87,12 +99,12 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
           <h1 className={styles.title}>No results for “{q}”</h1>
           <p className={styles.count}>Check the spelling, or try a broader word such as coat or jacket.</p>
         </header>
-        <Suggestions query={q} />
+        <Suggestions query={q} scope={scope} />
       </>
     )
   }
 
-  const categories = await matchingCategories(q)
+  const categories = await matchingCategories(q, scope)
   return (
     <>
       <SearchForm query={q} />
@@ -166,26 +178,39 @@ function SearchForm({ query }: { query: string }) {
   )
 }
 
-/** Categories whose names match the search, on both sides, with how many items each holds. */
-async function matchingCategories(q: string) {
-  const sides: Side[] = ['women', 'men']
-  const lists = await Promise.all(sides.map((side) => getCategories(side)))
-  return sides.flatMap((side, index) =>
+/** A category's label in search: "Women’s coats & jackets" with both sides open, "Coats & jackets" with one (§3). */
+function categoryLabel(side: Side, name: string, scope: ShopScope): string {
+  return scope.only ? name : `${side === 'men' ? 'Men’s' : 'Women’s'} ${name.toLowerCase()}`
+}
+
+/**
+ * Categories whose names match the search, on the sides open, with how many items each holds. With
+ * one side open the side's own words are dropped from the query first (§8.1), so "women’s coats"
+ * still finds Coats & jackets in a women's shop, and a query of nothing else lists them all.
+ */
+async function matchingCategories(q: string, scope: ShopScope) {
+  const terms = searchTerms(q, scope)
+  const lists = await Promise.all(scope.open.map((side) => getCategories(side, scope)))
+  return scope.open.flatMap((side, index) =>
     lists[index]!.filter((c) => c.count > 0)
-      .map((c) => ({ label: `${side === 'men' ? 'Men’s' : 'Women’s'} ${c.name.toLowerCase()}`, href: `/${side}/${c.slug}`, count: c.count }))
-      .filter((c) => matchesSearch(c.label, q)),
+      .map((c) => ({ label: categoryLabel(side, c.name, scope), href: `/${side}/${c.slug}`, count: c.count }))
+      .filter((c) => terms.everything || matchesSearch(c.label, terms.text)),
   )
 }
 
 /** Popular searches, a client advisor, the categories and what is new: for an empty or unmatched search. */
-async function Suggestions({ query }: { query: string | null }) {
-  const sides: Side[] = ['women', 'men']
-  const [women, men, newIn, settings] = await Promise.all([getCategories('women'), getCategories('men'), listProducts({ isNew: true, limit: 3 }), getSettings()])
-  const lists = { women, men }
+async function Suggestions({ query, scope }: { query: string | null; scope: ShopScope }) {
+  const [lists, newIn, settings] = await Promise.all([
+    Promise.all(scope.open.map((side) => getCategories(side, scope))),
+    listProducts({ isNew: true, limit: 3 }, scope),
+    getSettings(),
+  ])
   // Product searches offered when nothing matches, as in the search dialog (Site, Menus and footer).
-  const popular = settings.menus.popularSearches
+  // With one side open, only those that find something in the shop as it is (§4.6).
+  const popular = scope.only ? await searchesThatFind(settings.menus.popularSearches, scope) : settings.menus.popularSearches
   const { hours } = settings.contact.clientServices
   const { whatsappHref } = derivedSettings(settings)
+  const oneList = scope.only ? (lists[0] ?? []).filter((c) => c.count > 0) : null
 
   return (
     <div className={styles.suggestions}>
@@ -214,27 +239,27 @@ async function Suggestions({ query }: { query: string | null }) {
           <h2 id="search-page-shop-by-category" className={styles.label}>
             Shop by category
           </h2>
-          <div className={styles.sideColumns}>
-            {sides.map((side) => (
-              <ul key={side} className={styles.rows} aria-label={side === 'men' ? 'Men' : 'Women'}>
-                {lists[side]
-                  .filter((c) => c.count > 0)
-                  .map((c) => (
-                    <li key={c.slug}>
-                      <Link href={`/${side}/${c.slug}`} className={styles.row}>
-                        <span>
-                          {side === 'men' ? 'Men’s' : 'Women’s'} {c.name.toLowerCase()}
-                        </span>
-                        <span className={`num ${styles.rowCount}`}>
-                          {c.count}
-                          <span className="visually-hidden">{c.count === 1 ? ' item' : ' items'}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-              </ul>
-            ))}
-          </div>
+          {oneList && scope.only ? (
+            // One side open: one list, named by the heading. Four rows or more flow into two columns
+            // where the two sides' lists stood; three or fewer stay one column, ruled, never 2 + 1.
+            <ul className={`${styles.rows} ${searchCategoryForm(oneList.length) === 'flow' ? styles.flowColumns : styles.ruledRows}`}>
+              {oneList.map((c) => (
+                <CategoryRow key={c.slug} side={scope.only!} slug={c.slug} label={c.name} count={c.count} />
+              ))}
+            </ul>
+          ) : (
+            <div className={styles.sideColumns}>
+              {scope.open.map((side, index) => (
+                <ul key={side} className={styles.rows} aria-label={side === 'men' ? 'Men' : 'Women'}>
+                  {lists[index]!
+                    .filter((c) => c.count > 0)
+                    .map((c) => (
+                      <CategoryRow key={c.slug} side={side} slug={c.slug} label={categoryLabel(side, c.name, scope)} count={c.count} />
+                    ))}
+                </ul>
+              ))}
+            </div>
+          )}
         </section>
 
         <div className={styles.advisor}>
@@ -250,15 +275,54 @@ async function Suggestions({ query }: { query: string | null }) {
           <h2 id="search-page-new" className={styles.label}>
             New this week
           </h2>
-          <ProductGrid label="New this week" columns={{ phone: 2, tablet: 3, desktop: 3 }}>
-            {/* On a desktop this row is in view as the page opens (the largest photographs on it). */}
-            {newIn.map((product) => (
-              <ProductCard key={product.id} product={product} eager sizes="(min-width: 1440px) 230px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw" />
-            ))}
-          </ProductGrid>
+          {newThisWeekForm(newIn.length) === 'rows' ? (
+            // Fewer than three: compact rows at every width, not a card grid with empty columns (§4.6, decision 31).
+            <ul className={styles.newRows} aria-label="New this week">
+              {newIn.map((product) => (
+                <li key={product.id}>
+                  <NewRow product={product} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ProductGrid label="New this week" columns={{ phone: 2, tablet: 3, desktop: 3 }}>
+              {/* On a desktop this row is in view as the page opens (the largest photographs on it). */}
+              {newIn.map((product) => (
+                <ProductCard key={product.id} product={product} eager sizes="(min-width: 1440px) 230px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw" />
+              ))}
+            </ProductGrid>
+          )}
         </section>
       ) : null}
     </div>
+  )
+}
+
+function CategoryRow({ side, slug, label, count }: { side: Side; slug: string; label: string; count: number }) {
+  return (
+    <li>
+      <Link href={`/${side}/${slug}`} className={styles.row}>
+        <span>{label}</span>
+        <span className={`num ${styles.rowCount}`}>
+          {count}
+          <span className="visually-hidden">{count === 1 ? ' item' : ' items'}</span>
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+/** A new piece as a compact row: the photograph (64 × 96), the name, the fabric and the price, as in the search dialog. */
+function NewRow({ product }: { product: ProductCardData }) {
+  return (
+    <Link href={product.href} className={styles.newRow}>
+      <Image src={product.image.src} alt="" width={64} height={96} sizes="64px" loading="eager" className={styles.newRowImage} />
+      <span className={styles.newRowText}>
+        <span className={styles.newRowName}>{product.name}</span>
+        <span className={styles.newRowFabric}>{product.fabricLine}</span>
+      </span>
+      <Price amount={product.price} was={product.compareAtPrice} size="sm" />
+    </Link>
   )
 }
 

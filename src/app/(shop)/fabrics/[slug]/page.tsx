@@ -11,6 +11,7 @@ import { BOTH_OPEN } from '@/lib/sides'
 import { getFabrics, listFabrics, listProducts } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { FabricCard, itemCount } from '@/ui/FabricCard'
 import { JsonLd } from '@/ui/JsonLd'
@@ -77,13 +78,13 @@ function inSentence(name: string): string {
 export default async function FabricPage({ params }: { params: Promise<{ slug: string }> }) {
   // The fabrics shown (which follow the sides open) are read with the address, so the route's shared
   // shell carries their tags and a side turned off or on shows on the first visit after it.
-  const [{ slug }, fabrics] = await Promise.all([params, getFabrics()])
+  const [{ slug }, fabrics, scope] = await Promise.all([params, getFabrics(), getShopScope()])
   const products = await listProducts({ fabric: slug })
   const fabric = fabrics.find((f) => f.slug === slug)
   if (!fabric) notFound()
   const stock = await getCardStock(products.map((p) => p.id))
   const others = fabrics.filter((f) => f.slug !== fabric.slug)
-  const othersForm = otherFabricsForm(others.length)
+  const othersForm = otherFabricsForm(others.length, { designed: scope.only !== null })
   const swatch = swatchOf(fabric)
   // The swatch is square from 1080 px (seven twelfths of the page beside the facts) and 4 : 3 below.
   const swatchSizes = [
@@ -190,10 +191,10 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
               All fabrics ({fabrics.length})
             </Link>
           </div>
-          <ul role="list" className={styles.grid}>
+          <ul role="list" className={othersForm.kind === 'four' ? `${styles.grid} ${styles.othersFour}` : styles.grid}>
             {others.map((other) => (
               <li key={other.slug}>
-                <FabricCard fabric={other} />
+                <FabricCard fabric={other} sizes={othersForm.kind === 'four' ? SHORT_SIZES : undefined} />
               </li>
             ))}
           </ul>

@@ -6,12 +6,14 @@ import { useId, useRef, useState, type CSSProperties } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import { restoreWishlistAction, setWishlistSizeAction, toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
+import { wishlistGroupSentence } from '@/lib/no-longer-available'
 import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
 import type { SizeSystem } from '@/lib/sizes'
 import { sizeLabel } from '@/lib/sizes'
 import { useBag } from '@/ui/BagDrawer'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { NotifyMe } from '@/ui/NotifyMe'
 import { Price } from '@/ui/Price'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
@@ -33,8 +35,19 @@ export interface WishlistCardData {
   size: string | null
 }
 
+/** A saved piece that cannot be ordered (its side is turned off): the shape of `getWishlistView()`'s `unavailable`. */
+export interface WishlistUnavailableData {
+  productId: number
+  name: string
+  fabricLine: string
+  colourName: string | null
+  image: { src: string; width: number; height: number; alt: string }
+}
+
 export interface WishlistViewProps {
   pieces: WishlistCardData[]
+  /** Saved pieces no longer available (SIDES.md §14), shown apart below the grid with Remove only. */
+  unavailable?: WishlistUnavailableData[]
   signedIn: boolean
   /** Where "Continue shopping" leads: the side last browsed. */
   shopHref: string
@@ -78,11 +91,25 @@ type Notice = { kind: 'removed'; piece: WishlistCardData; size: string | null; t
  * and struck through, low ones said in words), Add to bag, or Notify me for a sold-out size, and
  * the filled heart that removes it, with Undo.
  */
-export function WishlistView({ pieces, signedIn, shopHref }: WishlistViewProps) {
+export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: WishlistViewProps) {
   const [removed, setRemoved] = useState<number[]>([])
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeRef = useRef<HTMLParagraphElement>(null)
   const shown = pieces.filter((p) => !removed.includes(p.productId))
+  const unavailableShown = unavailable.filter((p) => !removed.includes(p.productId))
+  const unavailableRows: UnavailableRow[] = unavailableShown.map((p) => ({ key: p.productId, name: p.name, fabricLine: p.fabricLine, detail: p.colourName, image: p.image }))
+  // Anything saved here, on sale or not: a guest's sign-in line then keeps its "saved" wording (§14).
+  const anythingSaved = shown.length + unavailableShown.length > 0
+
+  /** Removes a piece of the "No longer available" group. It cannot be saved again while its side is off, so there is no Undo. */
+  async function removeUnavailable(row: UnavailableRow): Promise<string | null> {
+    const saved = await toggleWishlistAction(row.key)
+    if (saved) await toggleWishlistAction(row.key)
+    setRemoved((list) => [...list, row.key])
+    setNotice({ kind: 'info', text: `${hasOrHave(row.name)} been removed from your wishlist.` })
+    requestAnimationFrame(() => noticeRef.current?.focus())
+    return null
+  }
 
   async function remove(piece: WishlistCardData, size: string | null) {
     setRemoved((list) => [...list, piece.productId])
@@ -131,9 +158,9 @@ export function WishlistView({ pieces, signedIn, shopHref }: WishlistViewProps) 
 
       {!signedIn ? (
         <p className={styles.signIn}>
-          {shown.length ? 'Your wishlist is saved in this browser. ' : 'Have a wishlist on another device? '}
+          {anythingSaved ? 'Your wishlist is saved in this browser. ' : 'Have a wishlist on another device? '}
           <SignInLink next="/wishlist" />
-          {shown.length ? ' to keep it on every device.' : ' to see it here.'}
+          {anythingSaved ? ' to keep it on every device.' : ' to see it here.'}
         </p>
       ) : null}
 
@@ -154,6 +181,16 @@ export function WishlistView({ pieces, signedIn, shopHref }: WishlistViewProps) 
           ))}
         </ul>
       )}
+
+      {/* Below the grid and above You may also like: kept until removed, back in the grid when the side returns. */}
+      <NoLongerAvailable
+        id="wishlist-unavailable"
+        rows={unavailableRows}
+        sentence={wishlistGroupSentence(unavailableRows.length)}
+        layout="grid"
+        onRemove={removeUnavailable}
+        className={styles.unavailable}
+      />
     </>
   )
 }

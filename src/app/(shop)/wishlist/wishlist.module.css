@@ -475,3 +475,12 @@
     column-gap: 20px;
   }
 }
+
+/* "No longer available" (SIDES.md §14): below the grid (or the empty state), above You may also like. */
+.unavailable {
+  margin-top: 48px;
+}
+
+.empty ~ .unavailable {
+  margin-top: 16px;
+}

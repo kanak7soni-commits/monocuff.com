@@ -332,8 +332,10 @@ const DIGITS_ONLY = /^[\d\s]+$/
  * guide page follows them at once. Read only where a page has a chart, so other pages never load it.
  */
 async function LiveSizeChart({ chart, unit }: { chart: SizeChartKey; unit?: 'cm' | 'in' }) {
-  const { getSizeCharts } = await import('@/server/site')
-  return <ContentTable block={sizeChartTable(await getSizeCharts(), chart, unit)} />
+  const [{ getSizeCharts }, { getShopScope }] = await Promise.all([import('@/server/site'), import('@/server/site/sides')])
+  // The caption drops the side's name while the shop sells one side (SIDES.md §12.4).
+  const [charts, scope] = await Promise.all([getSizeCharts(), getShopScope()])
+  return <ContentTable block={sizeChartTable(charts, chart, unit, scope.state)} />
 }
 
 function ContentTable({ block }: { block: Extract<Block, { type: 'table' }> }) {

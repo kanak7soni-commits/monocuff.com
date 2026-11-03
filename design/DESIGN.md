@@ -6,7 +6,7 @@ https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: 
 **Demo brand:** *Tenter*. Tenter is a stand-in luxury clothing label selling in India, in Indian rupees. Every name, price, policy, address and date in the mockups is placeholder content to replace (see §16). The brand name and logo will be decided later; the wordmark is a typeset placeholder.
 
 **Scope:**
-- A luxury clothing store for women and men, with a Women / Men switch.
+- A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md).
 - The same pages can be re-skinned for other kinds of store (see §15).
 
 **What changed in this edition:**
@@ -311,20 +311,22 @@ The Components board on the canvas is the reference; build from it.
   - Selvedge edge.
   - A single static announcement line (no carousel). Currently: "Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.", followed by "Book a fitting".
   - Header row: the Women / Men switch on the left, the wordmark in the centre. On the right: a Search button with a visible label, Account, Wishlist and a filled "Bag (2)".
+  - With one side open, Search takes the switch's place at the start of the header row, 200 px wide, and Account, Wishlist and Bag stay at the end. The wordmark does not move.
   - The navigation row below is opaque. The current section is underlined in madder and carries `aria-current`. Sale is the last item, in madder.
   - **Women nav:** New in, Coats & jackets, Knitwear, Shirts & blouses, Dresses, Trousers & skirts, Accessories, Fabrics, Journal, Sale.
   - **Men nav:** New in, Coats & jackets, Tailoring, Knitwear, Shirts, Trousers, Accessories, Fabrics, Journal, Sale.
 - **Women / Men switch:**
+  - Shown only while both sides are open: never as a single segment.
   - A two-segment control (`role=group`, `aria-pressed`). It scopes the menu, home campaign and collections.
   - The choice is remembered.
   - Search, Wishlist and the bag span both sides; unisex items appear in both.
-  - On phones it sits under the header on home and at the top of the menu.
+  - On phones it sits under the header on home and at the top of the menu, while both sides are open.
 - **Mega menu:**
   - Opens on hover after a short delay, and on click, Enter or Space via a separate chevron button. Closes with Esc.
   - Columns: the category's sub-types, Shop by fabric, services, and one feature tile.
 - **Search:**
   - A dialog with the field focused and the query kept.
-  - Suggestions, a Fabrics group, and results across both sides labelled Women or Men.
+  - Suggestions, a Fabrics group, and results across the sides that are open.
   - "See all 7 results".
   - A no-results state with a spelling hint, popular searches and a client advisor link.
 - **Product card:** exactly two variants.
@@ -372,10 +374,12 @@ The Components board on the canvas is the reference; build from it.
   - "Diwali gifts", with still lifes, the gift card, and the gifting cut-off.
   - Journal teasers.
   - Services as one plain sentence with inline links.
+  - With one side open there is no switch under the phone header; Diwali gifts and Shop by fabric have designed forms for short rows (SIDES.md §5).
 - **Collection:**
   - Breadcrumb, H1 with count.
   - Filter toolbar and applied chips.
   - Three-column grid of full cards, with one full-width "shop the look" row on the standard ground. Where a row would otherwise be short, an editorial tile ("Fittings at the atelier") fills the slot at the same size as a card, with no price.
+  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing and keeps the fittings tile.
   - "Load more" with a tape-measure progress bar. No infinite scroll.
 - **Product:**
   - Breadcrumb.
@@ -391,6 +395,7 @@ The Components board on the canvas is the reference; build from it.
     - "Made in Portugal".
   - Accordions: Description, Fabric & care (care label), Size & fit, Delivery & returns, and Product details (country of origin, marketer and address, MRP inclusive of all taxes, net quantity, style code, customer care).
   - Then "Complete the look" and "You may also like".
+  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing and keeps the fittings tile.
 - **Size guide drawer:** cm / in switch, chart with UK/India and EU sizes, garment measurements linked to the flat drawing, a size finder, how to measure, and links to WhatsApp and a video fitting.
 - **Bag drawer:**
   - "Added to your bag", then the order summary with quantity controls, gift wrap, delivery date, total and GST.
@@ -405,16 +410,18 @@ The Components board on the canvas is the reference; build from it.
 - **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan, confirming your payment, and payment failed (with "No money has been taken").
 - **Order confirmation:** "Thank you, Ananya", the order number, delivery date, address, payment, order summary, what happens next, "Track your order", and the GST invoice.
 - **Sign in:** mobile number and a 6-digit one-time code; email and password as the alternative; "Continue as a guest".
-- **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist", then "You may also like".
+- **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist" (not built yet; when it is, it shares the pieces on sale only), then "You may also like". Pieces that can no longer be ordered sit below the cards in a quiet "No longer available" group (SIDES.md §14).
 - **Account:**
   - Orders & returns first. Tracking shows the date, progress, carrier and AWB, history, contents and actions.
   - The refund status.
   - Earlier orders with "Download GST invoice". "Return" appears only inside the 30-day window; "Book a repair" appears outside it.
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
 - **404:** "We can't find that page", search, and four routes back.
+- **Closed-side page** (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services.
 - **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 21 px with a drop cap, a pull quote with a chalk bracket, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
+  - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
 - **Phone:**
-  - Menu with categories first, the switch, Wishlist, Track an order and WhatsApp.
+  - Menu with categories first, the switch (the switch while both sides are open), Wishlist, Track an order and WhatsApp.
   - Two-column grid with a sticky filter button and the filter sheet.
   - Product page with thumbnails (not dots) and a sticky bar with Wishlist and Add to bag.
   - Full-screen bag with "Pay with UPI".
@@ -509,6 +516,7 @@ Everything else:
 - **Spelling and formats:** British-Indian spelling, dates in words ("Thursday 29 October"), times as "10 am".
 - **Literary voice** is allowed only in the home hero paragraph, the atelier band and journal text, and even there it stays factual.
 - **Copy to avoid:** "Elevate", "timeless essentials", "curated", exclamation marks, emoji, discount-led newsletter pitches.
+- **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3).
 
 **Glossary (one term per concept):**
 
@@ -528,6 +536,7 @@ Everything else:
 | Search | Search | Search coats, cloth… |
 | Sending goods | Delivery, arrives | Shipping |
 | Account | Sign in, Create an account, Continue as a guest | Log in (mixed) |
+| A piece that cannot be ordered at all (side off, archived) | "No longer available" (heading); "This item is no longer available." (sentence) | Unavailable, Discontinued, Out of stock (stock is "Sold out") |
 
 ## 14. Imagery direction
 

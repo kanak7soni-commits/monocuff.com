@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
@@ -24,6 +25,7 @@ import { orderReturnDays } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import { homeSide } from '@/lib/sides'
+import { railPlan } from '@/lib/rails'
 import { getAllProductSlugs, getProduct, getProductForOrder, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
@@ -32,6 +34,7 @@ import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { railParts, railSection } from '@/ui/RailForms'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
@@ -123,11 +126,18 @@ async function Confirmation({ order }: { order: OrderView }) {
   const plural = itemCount > 1 || order.lines.length > 1
   const updatesBy = order.whatsappUpdates ? 'on WhatsApp' : 'by SMS'
 
-  const [products, recommendations] = await Promise.all([
+  const [products, recommendations, scope] = await Promise.all([
     // What was bought, whatever the sides open: the alterations it offers stay (the after-sales read, §15).
     Promise.all([...new Set(order.lines.map((l) => l.productSlug))].map((slug) => getProductForOrder(slug))),
     youMayAlsoLike(order),
+    getShopScope(),
   ])
+  // While the shop sells one side a short rail takes the short-row rule's forms (SIDES.md §7.1, §13.4).
+  const railDesigned = scope.only !== null
+  const lone = railDesigned && recommendations.length === 1 ? await getProduct(recommendations[0]!.product.slug, scope) : null
+  const loneSecond = lone?.images.find((i) => i.role === 'gallery') ?? null
+  const railPlanned = railPlan('alsoLike', recommendations.length, { designed: railDesigned, secondPhoto: Boolean(loneSecond) })
+  const railForm = railSection(railPlanned)
   const alterable = products.some((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
 
   const paymentLines: string[] = []
@@ -350,13 +360,31 @@ async function Confirmation({ order }: { order: OrderView }) {
       </div>
 
       {recommendations.length ? (
-        <section aria-labelledby="h-also" className={styles.also}>
-          <h2 id="h-also" className={styles.h2}>
-            You may also like
-          </h2>
-          <ProductGrid columns={GRID} label="You may also like">
-            {recommendations.map(({ product, stock }) => (
-              <ProductCard key={product.id} product={product} stockLine={stock} sizes={cardImageSizes(GRID)} />
+        <section aria-labelledby="h-also" className={[styles.also, railForm.className].filter(Boolean).join(' ')} style={railForm.style}>
+          {railForm.className ? (
+            <div className={railParts.head}>
+              <h2 id="h-also" className={styles.h2}>
+                You may also like
+              </h2>
+            </div>
+          ) : (
+            <h2 id="h-also" className={styles.h2}>
+              You may also like
+            </h2>
+          )}
+          {railPlanned.desktop === 'single' && lone && loneSecond ? (
+            <Link href={`/products/${lone.slug}`} className={railParts.feature} tabIndex={-1} aria-hidden="true">
+              <Image src={loneSecond.src} width={loneSecond.width} height={loneSecond.height} alt="" sizes={railPlanned.featureSizes ?? undefined} className={railParts.featureImage} />
+            </Link>
+          ) : null}
+          <ProductGrid columns={GRID} label="You may also like" className={railForm.className ? railParts.cards : undefined}>
+            {recommendations.map(({ product, stock }, index) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                stockLine={stock}
+                sizes={railForm.className ? (index === 0 ? railPlanned.firstSizes : railPlanned.sizes) : cardImageSizes(GRID)}
+              />
             ))}
           </ProductGrid>
         </section>

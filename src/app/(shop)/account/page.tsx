@@ -11,6 +11,7 @@ import { listAccountReturns } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { listOrdersForUser } from '@/server/orders'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { derivedSettings } from '@/lib/site/settings'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -369,7 +370,7 @@ async function Fittings({ piece }: { piece: string | null }) {
 }
 
 async function NoOrders() {
-  const { policies } = await getSettings()
+  const [{ policies }, scope] = await Promise.all([getSettings(), getShopScope()])
   return (
     <section aria-labelledby="h-none" className={styles.empty}>
       <h2 id="h-none" className={shared.h2}>
@@ -380,12 +381,21 @@ async function NoOrders() {
         {policies.returnDays} days, with doorstep pickup.
       </p>
       <div className={shared.actions}>
-        <Link href="/women/new-in" className={shared.textLink}>
-          Shop women&rsquo;s new in
-        </Link>
-        <Link href="/men/new-in" className={shared.textLink}>
-          Shop men&rsquo;s new in
-        </Link>
+        {/* One link while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §15). */}
+        {scope.only ? (
+          <Link href={`/${scope.only}/new-in`} className={shared.textLink}>
+            Shop new in
+          </Link>
+        ) : (
+          <>
+            <Link href="/women/new-in" className={shared.textLink}>
+              Shop women&rsquo;s new in
+            </Link>
+            <Link href="/men/new-in" className={shared.textLink}>
+              Shop men&rsquo;s new in
+            </Link>
+          </>
+        )}
       </div>
     </section>
   )

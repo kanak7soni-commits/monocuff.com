@@ -267,6 +267,18 @@ export function closedSidePage(closed: Side): { title: string; description: stri
   }
 }
 
+/** The search page's lede with nothing typed (§8): "across women and men" only while both sides are open. */
+export function searchLede(scope: ShopScope): string {
+  return scope.only ? 'Search by name, fabric or colour.' : 'Search by name, fabric or colour, across women and men.'
+}
+
+/** The search page's meta description (§8): the clothes of the side open, never a pair of sides with one. */
+export function searchDescription(name: string, scope: ShopScope): string {
+  if (scope.only === 'women') return `Search ${name} for women’s coats, knitwear, dresses and accessories.`
+  if (scope.only === 'men') return `Search ${name} for men’s coats, knitwear, tailoring and accessories.`
+  return `Search ${name} for coats, knitwear, tailoring and accessories, across women and men.`
+}
+
 /** The first crumb of a collection or product page (§3, §6, §7): the side's name with both open, "Home" with one. */
 export function breadcrumbRoot(side: Side, scope: ShopScope): { label: string; href: string } {
   return { label: scope.only ? 'Home' : sideName(side), href: `/${side}` }

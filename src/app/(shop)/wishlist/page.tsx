@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
+import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
-import { listProducts, type ProductCardData } from '@/server/catalog'
+import { getProduct, listProducts, type ProductCardData } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getYouMayAlsoLike } from '@/server/related'
 import { getWishlistView } from '@/server/shopper'
@@ -16,6 +17,8 @@ import { Skeleton } from '@/ui/Skeleton'
 import { WishlistHead, WishlistView } from './WishlistView'
 import styles from './wishlist.module.css'
 import { homeSide } from '@/lib/sides'
+import { railPlan } from '@/lib/rails'
+import { railParts, railSection } from '@/ui/RailForms'
 import { getShopScope } from '@/server/site/sides'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -63,7 +66,7 @@ async function rememberedSide(): Promise<Side> {
 /** Request-time: the viewer's wishlist with live stock. */
 async function LiveWishlist() {
   const [view, side] = await Promise.all([getWishlistView(), rememberedSide()])
-  return <WishlistView pieces={view.pieces} signedIn={view.signedIn} shopHref={`/${side}`} />
+  return <WishlistView pieces={view.pieces} unavailable={view.unavailable} signedIn={view.signedIn} shopHref={`/${side}`} />
 }
 
 function WishlistFallback() {
@@ -87,10 +90,12 @@ const RAIL_LENGTH = 4
 
 /**
  * Request-time: more from the category of the piece saved last, topped up with the newest pieces
- * on the same side; with nothing saved, the newest pieces on the side last browsed.
+ * on the same side; with nothing saved, the newest pieces on the side last browsed (with one side
+ * open, that side: SIDES.md §14). While the shop sells one side a short rail takes the short-row
+ * rule's forms (§7.1), as on the product page.
  */
 async function AlsoLike() {
-  const [view, side] = await Promise.all([getWishlistView(), rememberedSide()])
+  const [view, side, scope] = await Promise.all([getWishlistView(), rememberedSide(), getShopScope()])
   const saved = new Set(view.pieces.map((p) => p.slug))
   const latest = view.pieces[0]
   let cards: ProductCardData[] = []
@@ -100,10 +105,12 @@ async function AlsoLike() {
     const related = await getYouMayAlsoLike(latest.slug, RAIL_LENGTH * 2)
     cards = related.items.filter((card) => !saved.has(card.slug))
     link = related.category
-    if (related.category?.href.startsWith('/men/')) railSide = 'men'
+    if (scope.only) railSide = scope.only
+    else if (related.category?.href.startsWith('/men/')) railSide = 'men'
     else if (related.category) railSide = 'women'
   } else {
-    link = { label: side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in', href: `/${side}/new-in` }
+    // "Shop new in" while the shop sells one side: the side's name only told the sides apart (§3).
+    link = { label: scope.only ? 'Shop new in' : side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in', href: `/${side}/new-in` }
   }
   // A short row is topped up with the newest pieces on the same side.
   if (cards.length < RAIL_LENGTH) {
@@ -113,10 +120,16 @@ async function AlsoLike() {
   }
   cards = cards.slice(0, RAIL_LENGTH)
   if (!cards.length) return null
+  const designed = scope.only !== null
+  const lone = designed && cards.length === 1 ? await getProduct(cards[0]!.slug, scope) : null
+  const loneSecond = lone?.images.find((i) => i.role === 'gallery') ?? null
+  const plan = railPlan('alsoLike', cards.length, { designed, secondPhoto: Boolean(loneSecond) })
+  const form = railSection(plan)
+  const builtSizes = cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })
   const stock = await getCardStock(cards.map((card) => card.id))
   return (
-    <section aria-labelledby="you-may-also-like" className={styles.rail}>
-      <div className={styles.railHead}>
+    <section aria-labelledby="you-may-also-like" className={[styles.rail, form.className].filter(Boolean).join(' ')} style={form.style}>
+      <div className={form.className ? `${styles.railHead} ${railParts.head}` : styles.railHead}>
         <h2 id="you-may-also-like" className={styles.h2}>
           You may also like
         </h2>
@@ -126,13 +139,22 @@ async function AlsoLike() {
           </Link>
         ) : null}
       </div>
-      <ProductGrid columns={{ phone: 2, tablet: 2, desktop: 4 }} label="You may also like" className={styles.railGrid}>
-        {cards.map((card) => (
+      {plan.desktop === 'single' && lone && loneSecond ? (
+        <Link href={`/products/${lone.slug}`} className={railParts.feature} tabIndex={-1} aria-hidden="true">
+          <Image src={loneSecond.src} width={loneSecond.width} height={loneSecond.height} alt="" sizes={plan.featureSizes ?? undefined} className={railParts.featureImage} />
+        </Link>
+      ) : null}
+      <ProductGrid
+        columns={{ phone: 2, tablet: 2, desktop: 4 }}
+        label="You may also like"
+        className={form.className ? `${styles.railGrid} ${railParts.cards}` : styles.railGrid}
+      >
+        {cards.map((card, index) => (
           <ProductCard
             key={card.id}
             product={card}
             stockLine={stockLine(stock[card.id] ?? [])}
-            sizes={cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })}
+            sizes={form.className ? (index === 0 ? plan.firstSizes : plan.sizes) : builtSizes}
             // With nothing saved, the rail sits just under the heading, in view as the page opens.
             eager={!latest}
           />

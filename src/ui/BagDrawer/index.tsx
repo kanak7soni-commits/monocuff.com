@@ -22,10 +22,10 @@ import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
-import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, GiftWrapOption, useBagEditor, useDeliveryLabel, type BagPromises } from './parts'
+import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, GiftWrapOption, UnavailableLines, useBagEditor, useDeliveryLabel, type BagPromises } from './parts'
 import styles from './BagDrawer.module.css'
 
-export { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, useBagEditor, useDeliveryLabel, type BagEditor, type BagPromises } from './parts'
+export { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, UnavailableLines, useBagEditor, useDeliveryLabel, type BagEditor, type BagPromises } from './parts'
 
 export interface OpenBagOptions {
   /** Shows "Added to your bag" with the loden check instead of "Your bag". */
@@ -205,6 +205,8 @@ function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCar
       ) : (
         <EmptyBag side={side} compact />
       )}
+      {/* Pieces whose side is turned off: kept, not counted, not charged (SIDES.md §13.1). */}
+      <UnavailableLines cart={cart} editor={editor} id="bag-drawer-unavailable" headingLevel={3} />
     </div>
   )
 }

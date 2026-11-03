@@ -153,3 +153,20 @@ export function railFormKeys(plan: RailPlan): string[] {
     .filter((bp) => plan[bp] !== 'built')
     .map((bp) => `${bp}${plan[bp].charAt(0).toUpperCase()}${plan[bp].slice(1)}`)
 }
+
+/* ───────────────────────── Search's lists by count (SIDES.md §4.6, §8, decision 15 and 31) ───────────────────────── */
+
+/**
+ * "Shop by category" in the search dialog and on /search while the shop sells one side: one list
+ * without the side's name. Four rows or more flow into two columns from 768 px (`flow`, the first
+ * column taking an odd extra row), filling the area the two sides' lists shared; three or fewer stay
+ * one column, each row ruled above and below (`ruled`), so the list never reads as a grid with a hole.
+ */
+export function searchCategoryForm(rows: number): 'flow' | 'ruled' {
+  return rows >= 4 ? 'flow' : 'ruled'
+}
+
+/** "New this week": three pieces or more as cards (as built); fewer as compact rows at every width (`rows`). */
+export function newThisWeekForm(count: number): 'cards' | 'rows' {
+  return count >= 3 ? 'cards' : 'rows'
+}

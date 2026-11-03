@@ -13,7 +13,7 @@ import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults } from '@/server/checkout-defaults'
 import { hourLabel } from '@/content/facts'
 import { longestNoCostMonths, type ShopRules } from '@/lib/shop-rules'
-import { unavailableRefusal } from '@/lib/no-longer-available'
+import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -360,6 +360,17 @@ export function CheckoutForm({
     <OrderSummary id={id} lines={cart.lines} totals={totals} deliveryLabel={deliveryLabel} giftWrap={giftWrap} />
   )
 
+  // Pieces in the bag whose side is turned off are left out of the order and the summary; a quiet note
+  // says so, always in view (SIDES.md §13.2). Nothing has failed, so it is not an alert.
+  const notIncluded = cart.unavailable.length ? notIncludedNote(cart.unavailable.map((line) => line.name)) : null
+  const note = (className: string | undefined) =>
+    notIncluded ? (
+      <p className={className}>
+        <Icon name="info" size={16} strokeWidth={1.4} />
+        <span>{notIncluded}</span>
+      </p>
+    ) : null
+
   return (
     <>
       <div className={pageStyles.summaryBar}>
@@ -380,6 +391,7 @@ export function CheckoutForm({
           {summary('order-summary-phone')}
         </div>
       </div>
+      {note(pageStyles.notIncludedBar)}
 
       <div className={pageStyles.page}>
         <h1 className={pageStyles.title}>Checkout</h1>
@@ -716,6 +728,7 @@ export function CheckoutForm({
 
           <aside aria-label="Your order" className={pageStyles.aside}>
             {summary('order-summary')}
+            {note(pageStyles.notIncluded)}
             <p className={pageStyles.returns}>
               <Icon name="return" size={16} />
               Free returns within {words.returnDays} days, with doorstep pickup

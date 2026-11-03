@@ -10,6 +10,7 @@ import type { Brand } from '@/lib/site/settings'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
+import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
 import { searchTerms, scopeForState } from '@/lib/sides'
 import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
@@ -354,7 +355,7 @@ function Idle({ categories, onPick, oneList = false }: { categories: SearchCateg
           <h2 id="search-categories" className={styles.sectionTitle}>
             Shop by category
           </h2>
-          <CategoryList items={categories} className={categories.length >= 4 ? styles.flowColumns : styles.ruledRows} />
+          <CategoryList items={categories} className={searchCategoryForm(categories.length) === 'flow' ? styles.flowColumns : styles.ruledRows} />
         </section>
       </div>
     )
@@ -466,7 +467,7 @@ function Found({
 
 function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCardData[]; onPick: (q: string) => void }) {
   // Fewer than three new pieces: the compact rows at every width, not a card grid with empty columns (SIDES.md §4.6).
-  const fewNew = newIn.length < 3
+  const fewNew = newThisWeekForm(newIn.length) === 'rows'
   return (
     <div className={`${styles.split} ${styles.noResults}`}>
       <div className={styles.aside}>

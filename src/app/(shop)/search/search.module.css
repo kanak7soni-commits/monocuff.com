@@ -292,3 +292,73 @@
     gap: 40px 24px;
   }
 }
+
+/*
+ * One side open (spec/SIDES.md §8, §4.6): one category list without the side's name. Four rows or
+ * more flow into two columns where the two sides' lists stood side by side (the first column takes
+ * an odd extra row); three or fewer stay one column, ruled above and below, never 2 + 1.
+ */
+.ruledRows {
+  border-top: 1px solid var(--hairline);
+}
+
+@container (min-width: 480px) {
+  .flowColumns {
+    columns: 2;
+    column-gap: 32px;
+  }
+
+  .flowColumns > li {
+    break-inside: avoid;
+  }
+}
+
+/* "New this week" with fewer than three pieces: compact rows at every width, at most 520 px wide. */
+.newRows {
+  list-style: none;
+  max-width: 520px;
+  border-top: 1px solid var(--hairline);
+}
+
+.newRow {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+  text-decoration: none;
+}
+
+.newRowImage {
+  width: 64px;
+  height: 96px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}
+
+.newRowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.newRowName {
+  font-family: var(--font-house-stack);
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.newRowFabric {
+  font-family: var(--font-house-stack);
+  font-style: italic;
+  font-size: var(--fs-card-fabric);
+  line-height: 1.3;
+  color: var(--ink-muted);
+}
+
+.newRow:hover .newRowName {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}

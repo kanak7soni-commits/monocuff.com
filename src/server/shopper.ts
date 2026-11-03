@@ -59,7 +59,7 @@ export interface UnavailablePiece {
   productId: number
   name: string
   fabricLine: string
-  /** The colour saved with the piece, if any. */
+  /** The colour saved with the piece, else the colour photographed. */
   colourName: string | null
   /** The full-length photograph, shown small. */
   image: ImageData
@@ -135,7 +135,11 @@ async function unavailablePieces(entries: readonly { productId: number; colourId
   const [rows, images, colours] = await Promise.all([
     db.select({ id: products.id, name: products.name, fabricLine: products.fabricLine }).from(products).where(inArray(products.id, ids)),
     db.select().from(productImages).where(inArray(productImages.productId, ids)).orderBy(asc(productImages.sort)),
-    db.select({ id: productColours.id, name: productColours.name }).from(productColours).where(inArray(productColours.productId, ids)),
+    db
+      .select({ id: productColours.id, productId: productColours.productId, name: productColours.name })
+      .from(productColours)
+      .where(inArray(productColours.productId, ids))
+      .orderBy(asc(productColours.sort), asc(productColours.id)),
   ])
   return entries.flatMap((entry): UnavailablePiece[] => {
     const product = rows.find((r) => r.id === entry.productId)
@@ -146,7 +150,8 @@ async function unavailablePieces(entries: readonly { productId: number; colourId
         productId: product.id,
         name: product.name,
         fabricLine: product.fabricLine,
-        colourName: colours.find((c) => c.id === entry.colourId)?.name ?? null,
+        // The colour saved with the piece, else the colour photographed (as the grid's cards do).
+        colourName: (colours.find((c) => c.id === entry.colourId) ?? colours.find((c) => c.productId === entry.productId))?.name ?? null,
         image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
       },
     ]

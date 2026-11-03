@@ -230,3 +230,13 @@
     column-gap: 64px;
   }
 }
+
+/* The "No longer available" group (SIDES.md §13.1): in the lines column, after gift wrap; on phones before the summary. */
+.unavailable {
+  margin-bottom: 24px;
+}
+
+.empty ~ .unavailable {
+  max-width: 420px;
+  margin-top: 16px;
+}

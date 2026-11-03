@@ -10,7 +10,7 @@
 
 import { z } from 'zod'
 import { inchesToCm, toHalfInch } from '@/content/size-charts'
-import type { Block, SizeChartKey } from '@/content/types'
+import type { Block, ShopState, SizeChartKey } from '@/content/types'
 
 const size = z.string({ error: 'Name the size.' }).trim().min(1, 'Name the size.').max(8, 'Keep a size to 8 characters.')
 const measure = (what: string, min: number, max: number) =>
@@ -252,13 +252,26 @@ export function extraValue(value: number | undefined, from: 'cm' | 'in', to: 'cm
 }
 
 /**
+ * A chart's caption while the shop sells one side (SIDES.md §12.4): the side's name only told the
+ * women's sizes from the men's, so with one side it goes ("Sizes, body measurements in centimetres",
+ * "Coat and jacket sizes", "Knitwear sizes"). Null: the caption as built.
+ */
+function oneSideCaption(chart: SizeChartKey, unit: 'cm' | 'in', state: ShopState): string | null {
+  if (state === 'women' && chart === 'women') return unit === 'in' ? 'Sizes, body measurements in inches' : 'Sizes, body measurements in centimetres'
+  if (state === 'men' && chart === 'menCoats') return 'Coat and jacket sizes'
+  if (state === 'men' && chart === 'menKnitwear') return 'Knitwear sizes'
+  return null
+}
+
+/**
  * A size chart as the size guide page's table: caption, headings, rows and which columns are
  * figures, with the measurements staff added after the chart's own columns. The women's chart is
  * drawn in centimetres or inches, so its added measurements are given in that unit under their
  * name; the other charts name the unit beside each ("Sleeve (cm)").
  */
-export function sizeChartTable(charts: SizeCharts, chart: SizeChartKey, unit: 'cm' | 'in' = 'cm'): TableBlock {
-  const table = ownTable(charts, chart, unit)
+export function sizeChartTable(charts: SizeCharts, chart: SizeChartKey, unit: 'cm' | 'in' = 'cm', state: ShopState = 'both'): TableBlock {
+  const own = ownTable(charts, chart, unit)
+  const table = { ...own, caption: oneSideCaption(chart, unit, state) ?? own.caption }
   const columns = charts.extra?.[chart] ?? []
   if (!columns.length) return table
   const rows = charts[chart] as { more?: number[] }[]

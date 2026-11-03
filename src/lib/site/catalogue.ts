@@ -247,15 +247,19 @@ export function fabricIndexForm(count: number): FabricIndexForm {
 /**
  * How a fabric page's "Other fabrics" lays out: one to three in the home band's short form (the
  * heading, a note and "All fabrics (n)" take the columns the swatches leave: two or three of four
- * from 1080 px, one of three from 768 px); four or more in the auto-fill row as built.
+ * from 1080 px, one of three from 768 px); four in four equal columns from 1080 px (`four`, so no
+ * track of the auto-fill row is left empty, SIDES.md decision 30); five or more in the auto-fill row
+ * as built.
  *
- * SIDES.md decision 30 also gives four swatches four equal columns from 1080 px. That changes the
- * starting content's fabric pages at 1440 px (four in five tracks today), so it waits for the sides
- * assignment, which turns it on here: `count === 4 ? { kind: 'four' } : …` with `.othersFour`.
+ * `designed`: whether the four-column form applies. Four other fabrics is the starting content with
+ * both sides open (four swatches in five tracks at 1440 px), which must render exactly as it always
+ * did, so the fabric page passes `scope.only !== null` and the four-column form is used only while
+ * the shop sells one side.
  */
-export type OtherFabricsForm = { kind: 'auto' } | { kind: 'short'; count: 1 | 2 | 3 }
+export type OtherFabricsForm = { kind: 'auto' } | { kind: 'four' } | { kind: 'short'; count: 1 | 2 | 3 }
 
-export function otherFabricsForm(count: number): OtherFabricsForm {
+export function otherFabricsForm(count: number, { designed = false }: { designed?: boolean } = {}): OtherFabricsForm {
+  if (count === 4 && designed) return { kind: 'four' }
   if (count >= 4 || count < 1) return { kind: 'auto' }
   return { kind: 'short', count: count as 1 | 2 | 3 }
 }

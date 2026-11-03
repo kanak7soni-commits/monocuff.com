@@ -2,9 +2,10 @@
 
 import Link from 'next/link'
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type RefObject } from 'react'
-import { addToBagAction, setGiftAction } from '@/app/actions/bag'
+import { addToBagAction, removeLineAction, setGiftAction } from '@/app/actions/bag'
 import { checkPinAction } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
+import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
 import type { Totals } from '@/lib/pricing'
 import type { CartLineView, CartView } from '@/server/cart'
 import type { Side } from '@/theme/store'
@@ -12,12 +13,15 @@ import { inSentence, type BagLineChange } from '@/ui/BagLine'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Icon } from '@/ui/Icon'
+import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
+import { lineDetail } from '@/ui/OrderSummary'
 import { readRememberedPin } from '@/ui/PinCheck'
+import { useOnlySide } from '@/ui/SideSwitch/side'
 import styles from './BagDrawer.module.css'
 
 /*
  * Pieces shared by the bag drawer and the full-page bag (/bag): the change notice with Undo,
- * the gift wrap option, the checkout buttons and the empty state.
+ * the gift wrap option, the checkout buttons, the empty state and the "No longer available" group.
  */
 
 /** What the bag promises, from the store's live settings (Settings, Policies): the return window and the UPI limit. */
@@ -53,6 +57,8 @@ export interface BagEditor {
   undoPending: boolean
   setGift: (wrap: boolean) => void
   giftPending: boolean
+  /** Removes a line of the "No longer available" group: the notice says so, without Undo (it cannot go back in). */
+  removeUnavailable: (line: CartLineView) => Promise<string | null>
 }
 
 /** State and actions around an editable bag. `setCart` replaces the bag with an action's result. */
@@ -113,7 +119,52 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     })
   }
 
-  return { notice, error, noticeRef, onLineChange, undo, undoPending, setGift, giftPending }
+  async function removeUnavailable(line: CartLineView): Promise<string | null> {
+    const result = await removeLineAction(line.id)
+    if (!result.ok) return result.message
+    setCart(result.cart)
+    setError(null)
+    setNotice({ text: `${line.name} has been removed from your bag.` })
+    focusNotice()
+    return null
+  }
+
+  return { notice, error, noticeRef, onLineChange, undo, undoPending, setGift, giftPending, removeUnavailable }
+}
+
+/**
+ * The sentence said once when a line of the bag shown has just become unavailable (its side turned
+ * off while the bag was open, SIDES.md §13.1): "The Reading Coat is no longer available, so it is not
+ * included in your total." Null otherwise, and again after the next change.
+ */
+export function useJustUnavailable(cart: CartView | null): string | null {
+  const [seen, setSeen] = useState(() => ({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: null as string | null }))
+  if (cart !== seen.cart) {
+    const moved = cart ? cart.unavailable.filter((line) => seen.lines.has(line.id)) : []
+    setSeen({ cart, lines: new Set(cart?.lines.map((l) => l.id) ?? []), message: moved.length ? moved.map((line) => justUnavailable(line.name)).join(' ') : null })
+  }
+  return seen.message
+}
+
+/** The bag's "No longer available" group (SIDES.md §13.1): after gift wrap, under a hairline; nothing while every line can be ordered. */
+export function UnavailableLines({ cart, editor, id, headingLevel = 2, className }: { cart: CartView | null; editor: BagEditor; id: string; headingLevel?: 2 | 3; className?: string }) {
+  const announcement = useJustUnavailable(cart)
+  const lines = cart?.unavailable ?? []
+  const rows: UnavailableRow[] = lines.map((line) => ({ key: line.id, name: line.name, fabricLine: line.fabricLine, detail: lineDetail(line), image: line.image }))
+  return (
+    <NoLongerAvailable
+      id={id}
+      rows={rows}
+      sentence={bagGroupSentence(lines.length)}
+      headingLevel={headingLevel}
+      announcement={announcement}
+      className={className}
+      onRemove={(row) => {
+        const line = lines.find((l) => l.id === row.key)
+        return line ? editor.removeUnavailable(line) : Promise.resolve(null)
+      }}
+    />
+  )
 }
 
 /**
@@ -221,6 +272,8 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
 
 export function EmptyBag({ side, compact = false }: { side: Side; compact?: boolean }) {
   const { returnDays } = useBagPromises()
+  // "Shop new in" while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §13.1).
+  const only = useOnlySide()
   return (
     <div className={compact ? `${styles.empty} ${styles.emptyCompact}` : styles.empty}>
       <div className={styles.emptyPanel}>
@@ -231,7 +284,7 @@ export function EmptyBag({ side, compact = false }: { side: Side; compact?: bool
         </p>
       </div>
       <Button href={`/${side}/new-in`} size="lg" fullWidth>
-        {side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in'}
+        {only ? 'Shop new in' : side === 'men' ? 'Shop men’s new in' : 'Shop women’s new in'}
       </Button>
       <Button href="/wishlist" variant="secondary" size="lg" fullWidth className={styles.inkOutline}>
         View your wishlist

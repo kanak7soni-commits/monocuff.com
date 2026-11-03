@@ -751,6 +751,34 @@ or settings through the root layout, so every shell carries a tag the toggle exp
 tests/e2e/sides-core.spec.ts proves on a production build that the first request for every route
 family after the toggle shows the new state, both ways.
 
+**What a visitor sees with one side open (SIDES.md §3 to §16).** The shop's state reaches every
+surface as `scope` (Server Components read `getShopScope()`; the shop frame hands it to Client
+Components through `ShopScopeProvider`, src/ui/SideSwitch/side.ts, read with `useOnlySide()`). With
+both sides open every surface below is exactly as built; the short layouts and the dropped side
+words apply only while `scope.only` is set.
+
+| Surface | With one side open | Where |
+|---|---|---|
+| Header from 1080 px | no Women / Men switch; Search takes its place at the start of the row (200 px), the end keeps Account, Wishlist, Bag; the wordmark is a plain link to the side open, also in the static shell; the navigation placeholder holds the open side's menu | src/ui/SiteHeader |
+| Navigation row, mega menu, phone menu | the open side's menu, labelled "Shop"; the fabric column lists the fabrics /fabrics shows; the phone menu has no switch and its sections start 12 px under the search field | src/ui/MegaMenu, src/ui/MobileMenu |
+| Phone switch under the header on the homes | not rendered; the campaign photograph starts at the header | src/ui/SiteHeader (`HomeSideSwitch`) |
+| Search dialog and /search | one category list without the side's name: two columns from four rows, one ruled column for three or fewer (`searchCategoryForm`); "New this week" below three pieces as compact rows (`newThisWeekForm`); popular searches that find nothing are left out (`searchesThatFind`); the page's lede and description name no pair of sides (`searchLede`, `searchDescription`) | src/ui/SearchDialog, src/app/(shop)/search, src/lib/rails.ts, src/lib/sides.ts |
+| Home | no gift kickers; gifts, fabrics and journal bands by count; category kickers; stand-ins for hidden picks | src/app/(shop)/[side]/HomeView.tsx, src/lib/site/home.ts |
+| Collections | "Home" as the first crumb; the empty sentence without the side ("We have no tailoring in the shop yet.") | src/app/(shop)/[side]/[category], `breadcrumbRoot`, `emptyCollection` |
+| Product rails, wishlist and confirmation rails, Shop the story | the short-row rule (§7.1): `railPlan(kind, count)` gives each width's form (as built, first card across both phone columns, heading across the free columns, New in's single form, two halves), the heading's span and the cards' `sizes`; `railSection(plan)` (src/ui/RailForms) gives the section its classes | src/lib/rails.ts, src/ui/RailForms, src/app/(shop)/products/[slug], src/app/(shop)/wishlist, src/app/(shop)/order/[number], src/app/(shop)/journal/StoryArticle.tsx |
+| Journal | the category as every kicker (`journalLabel`, `storyKicker`); the index's tiles by count (`journalGrid`); Shop the story by count, with Read next as the band when nothing of the story is on sale | src/ui/StoryCard, src/lib/journal-grid.ts, src/app/(shop)/journal |
+| Fabrics | /fabrics in three or four equal columns for three or four fabrics (`fabricIndexForm`); "Other fabrics" in the home band's short form for one to three, and in four columns for four (`otherFabricsForm(n, { designed })`) | src/lib/site/catalogue.ts, src/app/(shop)/fabrics |
+| Size guide | the open side's sections and headings (the starting content's conditions) and captions without the side's name (`sizeChartTable(…, state)`) | src/content/help.ts, src/lib/site/size-charts.ts |
+| 404 and the closed-side page | New in, the first category with items, Gift cards, client services; the closed side's addresses get "This page is not available" with status 404 | src/app/not-found.tsx, src/ui/NotFoundBody, `notFoundLinks`, `closedSidePage` |
+| Bag drawer, bag page | lines of the side that is off in a quiet "No longer available" group after gift wrap, with Remove only, never counted or charged; announced once when a line has just become unavailable; "Shop new in" for an empty bag | src/ui/NoLongerAvailable, src/ui/BagDrawer/parts.tsx (`UnavailableLines`, `useJustUnavailable`), src/app/(shop)/bag |
+| Checkout | "Not included: the Reading Coat, which is no longer available…" under the folded summary bar below 1080 px and under the order summary from 1080 px; the refusal on Pay with the new total (§13.3) | src/app/(checkout)/checkout/CheckoutForm.tsx, src/lib/no-longer-available.ts |
+| Wishlist | the group below the grid (one, two, three columns), the guest line keeping its "saved" wording, "Shop new in", the rail from the side open by the short-row rule | src/app/(shop)/wishlist |
+| Account | one "Shop new in" link with no orders; order lines of hidden pieces as plain names | src/app/(shop)/account |
+
+Two choices keep the shop with both sides open exactly as it was, where SIDES.md asks for a change
+in every state: the rails' short forms and "Other fabrics" in four columns apply only while one side
+is open (`designed: scope.only !== null`), and popular searches are filtered only then.
+
 ## What later assignments take over
 
 - **Store settings everywhere**: done (the section above). The home page's gifting line is now
@@ -774,10 +802,8 @@ family after the toggle shows the new state, both ways.
 - **Catalogue lists, appearance, newsletter**: done (the section above, with what it leaves to the
   sides assignment). Another table that holds library photographs must be added to
   `photographUsage()` as the fabrics' swatches are.
-- **Women and Men**: the model, the rules, the office and the customers' side are built (the section
-  above); the shop's visible surfaces of a one-side shop (header, menus, search dialog, home bands,
-  rails by count, journal grid, fabric grids, bag and wishlist groups, checkout note, 404 layouts)
-  are the next assignment's.
+- **Women and Men**: done (the section above): the model, the rules, the office, the customers'
+  side and every surface of a one-side shop.
 
 ## Tests
 
@@ -798,6 +824,12 @@ family after the toggle shows the new state, both ways.
 | `tests/unit/site-ccatalog.test.ts` | The size charts' checks in plain words on the cell that shows them ("Bust for size M must be larger than for size S.", ranges, each size once, numbers and whole numbers), the editor's cells both ways, measurements of the shop's own (named once, not after the chart's own columns, a number for every size, on the size guide page and in the drawer in the unit shown, removed and put back); the size lines, table and size finder following an edited chart; a category's address rules (its form, New in and Sale, the side's own) and its menu link's place; the menus without a hidden category's links, and a product page's breadcrumb without it; a fabric's form, its wording for one side, its address and swatch description; the fabric grids by count; the dye book read from tokens.css, every colour named with where it shows; the contrast refusal's wording by colour and pair; nothing set on `<html>` for the starting appearance, each change as a custom property, `themeColor` from the ground; the four house faces, only the starting one preloaded; the CSV file safe in a spreadsheet, the source in words, the masked address |
 | `tests/integration/site-ccatalog.test.ts` | Each screen's permission per role and every action refused to an assistant (the appearance to a manager too); categories added (address refused as reserved, taken, malformed; an amount in the name refused), in the menu, the proxy's list, Shop by category and the product form at once, renamed (the menu link following, a stale form refused), hidden (404, menus, lists; products still on sale, their breadcrumb without it) and shown, reordered, removal refused while products use it and allowed with its menu links; fabrics added (address and fields checked), edited with one-side wording, reordered, their side in the proxy's list, a library swatch in use not removable from the library, removal refused while products use it, the page off the proxy's list at once; size charts refused out of order beside the cell, measurements of the shop's own checked, saved for the drawer, restored; the appearance refusing a faint palette beside its colour, refusing to restore a faint version, limited to the four faces and a sensible spacing, saved and audited; the newsletter searched by address and dates, counted, exported as a safe CSV by managers and owners (403 for assistants, 401 signed out, the download audited), a subscriber removed and audited masked; the audit entries and cache tags of each |
 | `tests/e2e/site-ccatalog.spec.ts` | On a production build, at 1440 and 390 px: a category added with its menu link (New in's address refused as typed), given a product in the product editor, open on the shop (200) with its header link, hidden (404, the link gone, the product still on sale with its breadcrumb leaving the category out), its product moved back and the category removed (404); a fabric added with a swatch from the library, on /fabrics and its page (200), removed (404); a size chart's measurement out of order explained, a change and a measurement of the shop's own saved and seen in the size guide on a product page and the size guide page, restored; a colour and the page background changed and seen on the shop and in the browser bar's colour while the office keeps its own, a faint pair explained and refused, the house typeface changed and seen in the headline, the starting appearance restored (nothing set on the page); a manager reads the appearance but cannot change it; the newsletter list downloaded as a CSV file with a formula kept as text |
+
+| `tests/unit/sides-model.test.ts`, `sides-content.test.ts`, `sides-office.test.ts`, `sides-sitemap.test.ts`, `sides-notfound.test.ts`, `sides-page-cache.test.ts` | The model and its rules, the starting content in three states, the office's words and numbers, the sitemap, the 404 words, the page cache's guard (src/server/admin/README.md) |
+| `tests/unit/sides-surfaces.test.ts` | The short-row rule for every rail kind and count (forms, the heading's span, the cards' `sizes`; nothing changed with both sides open), the journal tiles by count, the fabric grids by count, search's lists by count, the search page's words, the size guide's captions and the journal's kickers |
+| `tests/integration/sides-catalogue.test.ts`, `sides-customers.test.ts`, `sides-office.test.ts` | The sellable rule at every choke point, bags, wishlists, Notify me and orders with a side off, the toggle and its refusals |
+| `tests/e2e/sides-core.spec.ts` | On a production build: addresses and status codes, the first request after the toggle on every route family both ways, the bag refused on Pay, search by the side's name, the office per role |
+| `tests/e2e/sides-surfaces.spec.ts` | On a production build, in each one-side state at 390 and 1440 px: the header, phone menu, search, home, a collection, product pages, the journal, fabrics, the wishlist and the bag walked, every visible word and link checked never to name or lead to the side that is off, the header balanced, the menu's rhythm, no row left with an empty column, no sideways scroll; the bag, checkout and wishlist groups with the other side's pieces |
 
 A spec that changes site content puts it back afterwards, through the office (so the shop's cache
 follows) or by clearing the draft it set.
