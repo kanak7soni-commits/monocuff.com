@@ -429,6 +429,17 @@ async function fabricsIn(state: ShopState) {
 }
 
 /**
+ * What a search's words are matched against (SIDES.md §8.1): a piece's name, fabric line and
+ * summary; with one side open, its category's name too. "Women’s coats" in a women's shop looks for
+ * "coats" once its side word is dropped, and finds the coats & jackets, as the category row
+ * "Women’s coats & jackets" answered it while both sides were open. With both open: as always.
+ */
+export function searchVector(scope: ShopScope): SQL {
+  if (!scope.only) return sql`${products.search}`
+  return sql`(${products.search} || to_tsvector('english', coalesce((select c.name from ${categories} c where c.id = ${products}.${sql.identifier('category_id')}), '')))`
+}
+
+/**
  * Full-text search across names, fabric lines and summaries, with a substring fallback, among the
  * pieces on sale. With one side open, the open side's own words are dropped from the query first
  * ("women’s coats" looks for "coats"), and a query made only of them lists every piece on sale,
@@ -466,7 +477,7 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
       and(
         sellableWhere(scope),
         or(
-          sql`${products.search} @@ ${tsQuery}`,
+          sql`${searchVector(scope)} @@ ${tsQuery}`,
           ilike(products.name, like),
           ilike(products.fabricLine, like),
           ilike(fabrics.name, like),
@@ -474,7 +485,7 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
         ),
       ),
     )
-    .orderBy(sql`ts_rank(${products.search}, ${tsQuery}) desc`, asc(products.sort))
+    .orderBy(sql`ts_rank(${searchVector(scope)}, ${tsQuery}) desc`, asc(products.sort))
     .limit(limit)
   return withCardExtras(rows)
 }

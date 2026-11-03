@@ -44,9 +44,10 @@ export interface CartView {
   /** The lines that can be ordered: counted, priced and charged. */
   lines: CartLineView[]
   /**
-   * Lines of pieces that cannot be ordered at all (spec/SIDES.md §13.1): a side turned off, or a
-   * product archived or made a draft again. Kept until the customer removes them, never counted,
-   * priced or charged; they become ordinary lines again when the piece is back on sale.
+   * Lines of pieces whose side is turned off (spec/SIDES.md §13.1): kept until the customer removes
+   * them, never counted, priced or charged; ordinary lines again when the side is turned on. (A
+   * product archived or made a draft again stays among `lines`, as it always did, and checkout
+   * refuses it: with both sides open the bag is exactly as it was.)
    */
   unavailable: CartLineView[]
   giftWrap: boolean
@@ -132,8 +133,8 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
         : { src: '/images/products/placeholders/shirt.svg', width: 200, height: 300, alt: product.name },
     }
   })
-  // The sellable rule (SIDES.md §2.4): only lines of pieces on sale are counted and priced.
-  const sellable = rows.map((r) => r.product.status === 'active' && isSideOpen(r.product.side, live))
+  // The sellable rule's side (SIDES.md §2.4): only lines of the sides open are counted and priced.
+  const sellable = rows.map((r) => isSideOpen(r.product.side, live))
   const lines = views.filter((_, i) => sellable[i])
   const unavailable = views.filter((_, i) => !sellable[i])
   const pricedInput = rows.filter((_, i) => sellable[i]).map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
@@ -199,7 +200,7 @@ async function ownedLine(lineId: number) {
   const cart = await findCart(viewer)
   if (!cart) return null
   const [line] = await db
-    .select({ line: cartLines, stock: variants.stock, status: products.status, side: products.side })
+    .select({ line: cartLines, stock: variants.stock, side: products.side })
     .from(cartLines)
     .innerJoin(variants, eq(variants.id, cartLines.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
@@ -207,7 +208,8 @@ async function ownedLine(lineId: number) {
     .limit(1)
   if (!line) return null
   const scope = await getShopScope()
-  return { cart, line: line.line, stock: line.stock, sellable: line.status === 'active' && isSideOpen(line.side, scope) }
+  // A line of a side that is off offers Remove only; an archived piece's line is as it always was.
+  return { cart, line: line.line, stock: line.stock, sellable: isSideOpen(line.side, scope) }
 }
 
 export async function setLineQuantity(lineId: number, quantity: number): Promise<BagResult> {

@@ -1,0 +1,137 @@
+/*
+ * The short-row rule (spec/SIDES.md §7.1): a product rail is never left with an empty column. Each
+ * form applies at its own width only; the rail's own styles hold everywhere else. Every selector
+ * starts with `.formed`, which only a rail that is not as built carries.
+ *
+ * .head    the heading block (H2 with its note or link)
+ * .cards   the list of cards (ProductGrid)
+ * .feature a lone card's second photograph (New in's single form, from 1080 px)
+ */
+
+.feature {
+  display: none;
+}
+
+/* ───────── Phones: two columns ───────── */
+
+@media (max-width: 767.98px) {
+  /* An odd count: the first card across both columns in a 3 : 2 frame, then pairs (the gifts band's phone form). */
+  .formed.phoneFirstWide .cards > li:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .formed.phoneFirstWide .cards > li:first-child article > :first-child {
+    aspect-ratio: 3 / 2;
+  }
+
+  /* Shop the story with one piece: the card in the left column, the note and the link in the right. */
+  .formed.phoneBeside .aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    align-items: start;
+  }
+}
+
+/* ───────── Tablets (768–1079 px) ───────── */
+
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .formed.tabletFirstWide .cards > li:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .formed.tabletFirstWide .cards > li:first-child article > :first-child {
+    aspect-ratio: 3 / 2;
+  }
+
+  .formed.tabletSpread,
+  .formed.tabletHalves {
+    display: grid;
+    grid-template-columns: repeat(var(--rail-grid-tablet, 3), minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .formed.tabletSpread > .head,
+  .formed.tabletHalves > .head {
+    grid-column: span var(--rail-head-tablet, 1);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 14px;
+    margin: 0;
+    padding-right: 24px;
+  }
+
+  .formed.tabletSpread > .cards,
+  .formed.tabletHalves > .cards {
+    grid-column: span var(--rail-cards-tablet, 2);
+    grid-template-columns: repeat(var(--rail-cards-tablet, 2), minmax(0, 1fr));
+  }
+
+  /* One card in the right half, in a 4 : 3 frame (the gifts band's one form). */
+  .formed.tabletHalves .cards article > :first-child {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* ───────── Desktops (1080 px and wider): four columns ───────── */
+
+@media (min-width: 1080px) {
+  .formed.desktopSpread,
+  .formed.desktopHalves,
+  .formed.desktopSingle {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 20px;
+    align-items: start;
+  }
+
+  .formed.desktopSpread > .head,
+  .formed.desktopHalves > .head,
+  .formed.desktopSingle > .head {
+    grid-column: span var(--rail-head-desktop, 1);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 14px;
+    margin: 0;
+    padding-right: 24px;
+  }
+
+  .formed.desktopSpread > .cards,
+  .formed.desktopHalves > .cards,
+  .formed.desktopSingle > .cards {
+    grid-column: span var(--rail-cards-desktop, 2);
+    grid-template-columns: repeat(var(--rail-cards-desktop, 2), minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
+  /* A lone card without a second photograph: two halves, the card across columns 3 and 4 in a 4 : 3 frame. */
+  .formed.desktopHalves .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formed.desktopHalves .cards article > :first-child {
+    aspect-ratio: 4 / 3;
+  }
+
+  /* New in's single form: the second photograph across columns 2 and 3, as tall as the card's beside it. */
+  .formed.desktopSingle > .feature {
+    display: block;
+    grid-column: span 2;
+    overflow: hidden;
+    container-type: inline-size;
+    background: var(--surface-sunk);
+  }
+
+  .formed.desktopSingle .featureImage {
+    display: block;
+    width: 100%;
+    height: calc((100cqi - 20px) * 0.75);
+    object-fit: cover;
+    object-position: 50% 25%;
+  }
+}

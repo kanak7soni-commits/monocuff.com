@@ -1,0 +1,451 @@
+import { expect, request as requests, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import postgres from 'postgres'
+
+/*
+ * Women and Men on or off (spec/SIDES.md §17, §18, §19, §20, §23.3), on a production build: the
+ * owner turns a side off and on in Catalogue, Women and Men, and the shop's very first request for
+ * every route family afterwards (fetched without JavaScript, the office kept from prefetching the
+ * shop) answers in the new state, both ways; the addresses of the side that is off answer 404 with
+ * the closed-side page in the server HTML, `/` redirects to the side open and the side cookie is
+ * deleted; a bag holding the other side's piece counts and charges only what is on sale, and a
+ * checkout drawn before the change is refused on Pay with the new total; search finds the open
+ * side's clothes by its name; a manager and an assistant read the page but cannot change it; every
+ * office screen says which side is off. Every test leaves both sides on, through the office, so the
+ * shop's cache follows and the other specs see the shop as it was.
+ */
+
+const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
+const PASSWORD = 'atelier-office-2026'
+const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+type Side = 'women' | 'men'
+const NAME: Record<Side, string> = { women: 'Women', men: 'Men' }
+
+test.beforeEach(async () => {
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
+})
+
+test.afterEach(async ({ browser }) => {
+  await bothOn(browser)
+})
+
+test.afterAll(async () => {
+  await db.end()
+})
+
+async function sides(): Promise<{ women: boolean; men: boolean }> {
+  const [row] = await db<{ published: { women: boolean; men: boolean } }[]>`select published from site_documents where key = 'settings.sides'`
+  return row?.published ?? { women: true, men: true }
+}
+
+async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
+  await page.goto(path)
+  await expect(page).toHaveURL(/\/admin\/sign-in/)
+  await page.getByLabel('Email address').fill(EMAIL[who])
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+}
+
+/**
+ * Keeps the office page from loading shop pages (its links to the shop are prefetched), so the
+ * shop's first request after the change is the test's own.
+ */
+async function keepOfficeOffShop(page: Page) {
+  await page.route((url) => url.pathname === '/' || /^\/(women|men|journal|products|fabrics|search|help|legal|about|unavailable)(\/|$)/.test(url.pathname), (route) => route.abort())
+}
+
+/** Turns a side on or off as the owner, through the dialog, with a note for the history. */
+async function turnSide(page: Page, side: Side, open: boolean, note = '') {
+  await page.goto('/admin/sides')
+  const Side = NAME[side]
+  const verb = open ? 'on' : 'off'
+  await page.getByRole('button', { name: `Turn ${verb} ${Side}`, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: `Turn ${verb} ${Side}?` })
+  await expect(dialog).toBeVisible()
+  if (note) await dialog.getByLabel(/Note for the history/).fill(note)
+  await dialog.getByRole('button', { name: `Turn ${verb} ${Side}`, exact: true }).click()
+  const notice = open ? `${Side} is on again. The shop shows Women and Men.` : `${Side} is off. The shop now shows ${NAME[side === 'men' ? 'women' : 'men']} only.`
+  await expect(page.getByRole('status').filter({ hasText: notice })).toBeVisible()
+  return dialog
+}
+
+/** Both sides on, through the office (so the shop's cache follows), whatever a test left. */
+async function bothOn(browser: Browser) {
+  const now = await sides()
+  const closed = (['women', 'men'] as const).find((side) => !now[side])
+  if (!closed) return
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await keepOfficeOffShop(page)
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
+  await signIn(page, 'owner', '/admin/sides')
+  await turnSide(page, closed, true)
+  await context.close()
+}
+
+/* ───────────────────────── The shop, fetched without JavaScript ───────────────────────── */
+
+interface Answer {
+  status: number
+  html: string
+  location: string | null
+}
+
+async function fetchPage(request: APIRequestContext, path: string, headers: Record<string, string> = {}): Promise<Answer> {
+  const response = await request.get(path, { maxRedirects: 0, headers })
+  return { status: response.status(), html: await response.text(), location: response.headers()['location'] ?? null }
+}
+
+const CLOSED_PAGE = 'This page is not available'
+const NOT_FOUND = 'We can’t find that page'
+
+/**
+ * Every route family, as the shop should answer it in a state (§17.1). Each address is fetched
+ * exactly once here: called right after a change, it is the shop's first request since.
+ */
+async function expectShop(request: APIRequestContext, state: 'both' | Side) {
+  const closed: Side | null = state === 'both' ? null : state === 'women' ? 'men' : 'women'
+  const open = (path: string) => fetchPage(request, path)
+  const results: Record<string, Answer> = {}
+  const paths = [
+    '/women',
+    '/men',
+    '/women/coats-jackets',
+    '/men/coats-jackets',
+    '/men/accessories',
+    '/products/the-reading-coat',
+    '/products/the-ink-coat',
+    '/products/the-driving-gloves',
+    '/journal',
+    '/journal/making-the-reading-coat',
+    '/journal/packing-for-a-winter-city-break',
+    '/journal/wool-that-lasts',
+    '/fabrics',
+    '/fabrics/loden',
+    '/fabrics/double-faced-wool',
+    '/fabrics/irish-linen',
+    '/search?q=crew',
+    '/search?q=women%E2%80%99s%20coats',
+    '/help/size-guide',
+    '/sitemap.xml',
+  ]
+  for (const path of paths) results[path] = await open(path)
+  const at = (path: string) => results[path]!
+
+  const expectClosedPage = (path: string, side: Side) => {
+    expect(at(path).status, path).toBe(404)
+    expect(at(path).html, path).toContain(CLOSED_PAGE)
+    expect(at(path).html, path).toContain(`We are not selling ${side === 'men' ? 'men’s' : 'women’s'} clothing at present.`)
+    expect(at(path).html, path).toMatch(/<meta name="robots" content="noindex/)
+  }
+  const expectOpen = (path: string) => {
+    expect(at(path).status, path).toBe(200)
+    expect(at(path).html, path).not.toContain(CLOSED_PAGE)
+  }
+
+  // The homes, collections, products, stories and fabrics of each side.
+  for (const [path, side] of [
+    ['/women', 'women'],
+    ['/women/coats-jackets', 'women'],
+    ['/products/the-ink-coat', 'women'],
+    ['/journal/packing-for-a-winter-city-break', 'women'],
+    ['/fabrics/double-faced-wool', 'women'],
+    ['/men', 'men'],
+    ['/men/coats-jackets', 'men'],
+    ['/men/accessories', 'men'],
+    ['/products/the-reading-coat', 'men'],
+    ['/journal/making-the-reading-coat', 'men'],
+    ['/fabrics/loden', 'men'],
+  ] as const) {
+    if (side === closed) expectClosedPage(path, side)
+    else expectOpen(path)
+  }
+  // For both sides, in every state.
+  for (const path of ['/products/the-driving-gloves', '/journal', '/journal/wool-that-lasts', '/fabrics', '/fabrics/irish-linen', '/search?q=crew', '/help/size-guide', '/sitemap.xml']) expectOpen(path)
+
+  const sitemap = at('/sitemap.xml').html
+  const search = at('/search?q=crew').html
+  const coats = at('/search?q=women%E2%80%99s%20coats').html
+  const journal = at('/journal').html
+  const fabrics = at('/fabrics').html
+  const sizeGuide = at('/help/size-guide').html
+  if (state === 'both') {
+    expect(sitemap).toContain('/men/coats-jackets')
+    expect(sitemap).toContain('/products/the-reading-coat')
+    expect(search).toContain('The Moss Crew')
+    expect(journal).toContain('/journal/making-the-reading-coat')
+    expect(fabrics).toContain('href="/fabrics/loden"')
+    expect(sizeGuide).toContain('Men’s coats and tailoring')
+    // The breadcrumb names the side while both are open.
+    expect(at('/products/the-ink-coat').html).toMatch(/aria-label="Breadcrumb"[\s\S]*?>Women</)
+    return
+  }
+  const own = state
+  // Search, the journal, the fabrics, the size guide and the sitemap follow the side open.
+  if (closed === 'men') {
+    expect(search).not.toContain('The Moss Crew')
+    expect(coats).toContain('The Field Trench')
+    expect(journal).not.toContain('/journal/making-the-reading-coat')
+    expect(fabrics).not.toContain('href="/fabrics/loden"')
+    expect(fabrics).toContain('href="/fabrics/double-faced-wool"')
+    expect(sizeGuide).not.toContain('Men’s coats and tailoring')
+    expect(sizeGuide).toContain('Clothing sizes')
+  } else {
+    expect(search).toContain('The Moss Crew')
+    expect(journal).not.toContain('/journal/packing-for-a-winter-city-break')
+    expect(fabrics).not.toContain('href="/fabrics/double-faced-wool"')
+    expect(sizeGuide).not.toContain('Women’s clothing')
+    expect(sizeGuide).toContain('Coats and tailoring')
+  }
+  expect(sitemap).not.toMatch(new RegExp(`/${closed}(/|<)`))
+  expect(sitemap).toContain(`/${own}<`)
+  // "Home" is the first crumb of a shop of one side.
+  const product = own === 'women' ? '/products/the-ink-coat' : '/products/the-reading-coat'
+  if (results[product]) expect(results[product]!.html).toMatch(/aria-label="Breadcrumb"[\s\S]*?>Home</)
+  expect(at('/products/the-driving-gloves').html).toContain(`href="/${own}/accessories"`)
+}
+
+/* ───────────────────────── The tests ───────────────────────── */
+
+test.describe('the first request after the change, on every route family', () => {
+  test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'Fetched without JavaScript: once is enough'))
+
+  test('Men off and on again, then Women off and on again', async ({ page, request }) => {
+    test.setTimeout(240_000)
+    await keepOfficeOffShop(page)
+    // Every page drawn and cached with both sides on.
+    await expectShop(request, 'both')
+    await expectShop(request, 'both')
+
+    await signIn(page, 'owner', '/admin/sides')
+    await turnSide(page, 'men', false, 'Between seasons')
+    await expectShop(request, 'women')
+    await turnSide(page, 'men', true)
+    await expectShop(request, 'both')
+
+    await turnSide(page, 'women', false)
+    await expectShop(request, 'men')
+    await turnSide(page, 'women', true)
+    await expectShop(request, 'both')
+  })
+})
+
+test.describe('old links and search engines (§17)', () => {
+  test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'Fetched without JavaScript: once is enough'))
+
+  test('a closed side answers 404 with its own page, / redirects to the side open, and the side cookie goes', async ({ page, request }) => {
+    // Both on: / follows the side last browsed, and the cookie is left alone.
+    let home = await fetchPage(request, '/?utm_source=letter', { cookie: 'tenter_side=men' })
+    expect(home.status).toBe(307)
+    expect(home.location).toMatch(/\/men\?utm_source=letter$/)
+
+    await keepOfficeOffShop(page)
+    await signIn(page, 'owner', '/admin/sides')
+    await turnSide(page, 'men', false)
+
+    home = await fetchPage(request, '/?utm_source=letter', { cookie: 'tenter_side=men' })
+    expect(home.status).toBe(307)
+    expect(home.location).toMatch(/\/women\?utm_source=letter$/)
+    const withCookie = await request.get('/women/new-in', { maxRedirects: 0, headers: { cookie: 'tenter_side=men' } })
+    expect(withCookie.status()).toBe(200)
+    expect(withCookie.headers()['set-cookie'] ?? '').toMatch(/tenter_side=;.*Max-Age=0/i)
+    // A visitor without the cookie is sent nothing about it.
+    const fresh = await requests.newContext({ baseURL: test.info().project.use.baseURL })
+    const without = await fresh.get('/women/new-in', { maxRedirects: 0 })
+    expect(without.headers()['set-cookie'] ?? '').not.toMatch(/tenter_side/)
+    await fresh.dispose()
+
+    // The whole prefix belongs to the side that is off, even a collection that never existed.
+    const kids = await fetchPage(request, '/men/kids')
+    expect(kids.status).toBe(404)
+    expect(kids.html).toContain(CLOSED_PAGE)
+    expect(kids.html).toContain('Shop women’s clothing')
+    expect(kids.html).toContain('href="/track"')
+    expect(kids.html).toContain('<title>This page is not available | Tenter</title>')
+    // An unknown address keeps the ordinary 404, and so does the closed-side page's own address.
+    for (const path of ['/products/the-unknown-coat', '/unavailable/men', '/women/kids']) {
+      const answer = await fetchPage(request, path)
+      expect(answer.status, path).toBe(404)
+      expect(answer.html, path).toContain(NOT_FOUND)
+      expect(answer.html, path).not.toContain(CLOSED_PAGE)
+    }
+    // robots.txt never disallows a side.
+    const robots = await (await request.get('/robots.txt')).text()
+    expect(robots).not.toMatch(/Disallow: \/(men|women)/)
+
+    // The page in a browser: the words, no flash, the four routes.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    const response = await page.goto('/products/the-reading-coat')
+    expect(response?.status()).toBe(404)
+    await expect(page.getByRole('heading', { level: 1, name: CLOSED_PAGE })).toBeVisible()
+    await expect(page.getByText('We are not selling men’s clothing at present. Orders already placed are delivered, returned and repaired as usual.')).toBeVisible()
+    for (const link of ['Shop women’s clothing', 'Gift cards', 'Track an order', 'Contact client services']) await expect(page.getByRole('main').getByRole('link', { name: link })).toBeVisible()
+  })
+})
+
+test.describe('a bag holding the other side’s piece (§13)', () => {
+  test('counts and charges only what is on sale, refuses a checkout drawn before the change, and keeps the line', async ({ page, browser }) => {
+    test.setTimeout(180_000)
+    const office = await browser.newContext()
+    const owner = await office.newPage()
+    await keepOfficeOffShop(owner)
+    await signIn(owner, 'owner', '/admin/sides')
+
+    // The Reading Coat and the Ink Coat in the bag, with both sides on.
+    for (const [slug, size] of [
+      ['the-reading-coat', '40'],
+      ['the-ink-coat', 'M'],
+    ] as const) {
+      await page.goto(`/products/${slug}`)
+      const sizes = page.getByRole('group', { name: /^Size(: \S+)?$/ })
+      await expect(async () => {
+        await sizes.getByRole('button', { name: new RegExp(`^${size}( |$)`) }).click()
+        await expect(page.getByRole('group', { name: `Size: ${size}` })).toBeVisible({ timeout: 1000 })
+      }).toPass({ timeout: 30_000 })
+      await page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).first().click()
+      await expect(page.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
+    await page.goto('/checkout')
+    await expect(page.getByRole('heading', { level: 1, name: 'Checkout' })).toBeVisible()
+    const m = page.getByRole('main')
+    await m.getByLabel('Mobile number').fill('99000 12345')
+    await m.getByLabel('Email address').fill('meera.iyer@example.in')
+    await m.getByLabel('Full name').fill('Meera Iyer')
+    await m.getByLabel('PIN code').fill('400050')
+    await expect(m.getByLabel('City')).toHaveValue('Mumbai')
+    await m.getByLabel('Flat, house no., building').fill('Flat 12B, Sea Breeze Apartments')
+    await m.getByLabel('Street, area, locality').fill('Carter Road, Bandra West')
+    await page.getByRole('radio', { name: 'Credit or debit card' }).check()
+    const pay = page.getByRole('button', { name: /^Pay ₹/ })
+    const before = (await pay.textContent())!
+    const ordersBefore = Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)
+
+    // Men goes off while the shopper is paying.
+    await turnSide(owner, 'men', false)
+    await pay.click()
+    const alert = page.getByRole('alert').filter({ hasText: 'The Reading Coat is no longer available, so it is not part of this order.' })
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText(/Your total is now ₹[\d,]+\. No money has been taken\./)
+    // The button carries the new total, and nothing was ordered or reserved.
+    const total = /Your total is now (₹[\d,]+)\./.exec((await alert.textContent())!)![1]!
+    await expect(pay).toHaveText(`Pay ${total}`)
+    expect(`Pay ${total}`).not.toBe(before.trim())
+    expect(Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)).toBe(ordersBefore)
+
+    // A second press places the order for the Ink Coat; the Reading Coat stays in the bag.
+    await page.getByRole('radio', { name: 'Credit or debit card' }).check()
+    await expect(page.getByRole('button', { name: /^Pay ₹/ })).toHaveText(`Pay ${total}`)
+    await pay.click()
+    await expect(page).toHaveURL(/\/pay\//, { timeout: 30_000 })
+    const lines = await db<{ slug: string }[]>`
+      select p.slug from cart_lines l join variants v on v.id = l.variant_id join products p on p.id = v.product_id`
+    expect(lines.map((l) => l.slug)).toContain('the-reading-coat')
+
+    // Men on again: the line is an ordinary line.
+    await turnSide(owner, 'men', true)
+    await page.goto('/bag')
+    await expect(page.getByRole('main').getByText('The Reading Coat').first()).toBeVisible()
+    await office.close()
+  })
+})
+
+test.describe('search names the side open (§8.1)', () => {
+  test.beforeEach(() => test.skip(test.info().project.name !== 'desktop', 'Fetched without JavaScript: once is enough'))
+
+  test('“women’s coats” finds the women’s coats, “men’s coats” finds nothing and does not name the side that is off', async ({ page, request }) => {
+    await keepOfficeOffShop(page)
+    await signIn(page, 'owner', '/admin/sides')
+    await turnSide(page, 'men', false)
+    const women = await fetchPage(request, '/search?q=women%E2%80%99s%20coats')
+    for (const name of ['The Ink Coat', 'The Field Trench', 'The Check Overcoat', 'The Ecru Trench', 'The Swing Trench']) expect(women.html).toContain(name)
+    const men = await fetchPage(request, '/search?q=men%E2%80%99s%20coats')
+    expect(men.status).toBe(200)
+    expect(men.html).not.toContain('The Reading Coat')
+    expect(men.html).not.toContain('not selling')
+  })
+})
+
+test.describe('the office (§20)', () => {
+  test('the owner turns Men off with the numbers read, everyone sees the state, and only the owner can change it', async ({ page, browser }) => {
+    test.setTimeout(180_000)
+    await keepOfficeOffShop(page)
+    await signIn(page, 'owner', '/admin/sides')
+    await expect(page.getByRole('heading', { level: 1, name: 'Women and Men' })).toBeVisible()
+    // The last change, or none since the shop opened.
+    await expect(page.getByText(/^(Both sides have been on since the shop opened\.|\w+ was turned (on again|off) by Priya Nair on .+\.)/)).toBeVisible()
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Women and Men' }).first()).toBeAttached()
+
+    await page.getByRole('button', { name: 'Turn off Men', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Turn off Men?' })
+    await expect(dialog).toBeVisible()
+    // The numbers are the database's (the specs' catalogue adds men's pieces to the seed's).
+    const count = async (side: string) => Number((await db<{ n: number }[]>`select count(*)::int as n from products where side = ${side} and status = 'active'`)[0]!.n)
+    const [men, women, unisex] = [await count('men'), await count('women'), await count('unisex')]
+    const withItems = Number(
+      (
+        await db<{ n: number }[]>`
+          select count(*)::int as n from categories c where c.side = 'women' and not c.hidden and exists (
+            select 1 from products p join categories c2 on c2.id = p.category_id where c2.slug = c.slug and p.status = 'active' and p.side in ('women', 'unisex'))`
+      )[0]!.n,
+    )
+    const onShop = dialog.getByRole('region', { name: 'On the shop' })
+    await expect(onShop).toContainText(men > 4 ? `${men} products are no longer sold. The Driving Gloves, for women and men, stay on sale.` : `${men} products are no longer sold: the Reading Coat`)
+    if (men > 4) await expect(onShop.getByRole('link', { name: 'See them in Products' })).toHaveAttribute('href', '/admin/products?side=men')
+    expect(unisex).toBe(1)
+    await expect(onShop).toContainText(`The shop will then sell ${women + unisex} products: ${women} women’s and the Driving Gloves, in ${withItems} categories with items.`)
+    await expect(onShop).toContainText('2 fabrics, Loden and Lambswool, leave the fabric pages: only men’s products use them.')
+    await expect(dialog.getByRole('region', { name: 'Worth reading again' })).toContainText('Shirts & blouses and Trousers & skirts have no items')
+    await expect(dialog.getByRole('link', { name: /Preview the shop with Men off/ })).toHaveAttribute('href', '/admin/preview/sides/women?off=men')
+    // Esc closes it, and nothing changes.
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    expect((await sides()).men).toBe(true)
+
+    await turnSide(page, 'men', false, 'Between seasons, until March')
+    await expect(page.getByText('Men was turned off by Priya Nair on')).toBeVisible()
+    const history = page.getByRole('region', { name: 'History' })
+    await expect(history).toContainText('Men turned off by Priya Nair')
+    await expect(history).toContainText('“Between seasons, until March”')
+    // The only side on keeps no button.
+    await expect(page.getByRole('button', { name: 'Turn off Women' })).toHaveCount(0)
+    await expect(page.getByText('One side stays on. Turn Men on before turning Women off.')).toBeVisible()
+
+    // Every office screen says so.
+    const viewport = page.viewportSize()!
+    for (const path of ['/admin', '/admin/products', '/admin/orders', '/admin/categories', '/admin/site/home']) {
+      await page.goto(path)
+      if (viewport.width < 768) await expect(page.getByText('Men is off. The shop shows Women only.')).toBeVisible()
+      else await expect(page.getByRole('banner').getByRole('link', { name: 'Men is off', exact: true })).toBeVisible()
+    }
+    await page.goto('/admin/products')
+    await expect(page.getByText('Not on sale while Men is off').first()).toBeVisible()
+
+    // A manager and an assistant read the page but cannot change it.
+    for (const who of ['manager', 'assistant'] as const) {
+      const context = await browser.newContext({ viewport })
+      const other = await context.newPage()
+      await keepOfficeOffShop(other)
+      await signIn(other, who, '/admin/sides')
+      await expect(other.getByRole('heading', { level: 1, name: 'Women and Men' })).toBeVisible()
+      await expect(other.getByText('Only the owner can turn a side on or off.')).toBeVisible()
+      await expect(other.getByRole('button', { name: /^Turn (on|off) / })).toHaveCount(0)
+      await context.close()
+    }
+
+    // The staff preview of Men on again.
+    await page.goto('/admin/sides')
+    await page.getByRole('button', { name: 'Turn on Men', exact: true }).click()
+    const on = page.getByRole('dialog', { name: 'Turn on Men?' })
+    await expect(on).toContainText(`${men} products go back on sale, with the prices and stock they have now.`)
+    const preview = on.getByRole('link', { name: /Preview the shop with Men on again/ })
+    await expect(preview).toHaveAttribute('href', '/admin/preview/sides/men?on=men')
+    await on.getByRole('button', { name: 'Go back' }).click()
+    await expect(on).toBeHidden()
+
+    await turnSide(page, 'men', true)
+    await page.goto('/admin')
+    await expect(page.getByRole('link', { name: 'Men is off', exact: true })).toHaveCount(0)
+    await expect(page.getByText('Men is off. The shop shows Women only.')).toHaveCount(0)
+  })
+})

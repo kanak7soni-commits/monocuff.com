@@ -4,7 +4,9 @@ import { cache, Suspense } from 'react'
 import { getBagCount } from '@/server/cart'
 import { getCategories, getFabrics, listProducts, type ProductCardData } from '@/server/catalog'
 import { getSignedInUser } from '@/server/session'
+import { searchesThatFind } from '@/server/listing'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { getWishlist } from '@/server/wishlist'
 import { brandOf, derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import type { ShopScope } from '@/lib/sides'
@@ -22,8 +24,6 @@ import { CurrentPageLink } from './CurrentPageLink'
 import { AnnouncementBar } from './Announcement'
 import { MenuSignInLink } from './MenuSignInLink'
 import styles from './SiteHeader.module.css'
-
-const SIDES: Side[] = ['women', 'men']
 
 /** "Track an order" goes where the footer's Client services column sends it (Site, Menus and footer). */
 function trackOrderHref(menus: SiteSettings['menus']): string {
@@ -48,13 +48,17 @@ function toFeature(card: ProductCardData | undefined): MegaMenuFeature | null {
  * search dialog's suggestions. All cached reads, so the header is part of each page's static shell,
  * and a menu changed in the office shows at once (its tag expires the shell).
  */
-async function headerData(menus: SiteSettings['menus'], scope?: ShopScope) {
+async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
   // The catalogue in the shop's scope: the live one, or the proposed one in the office's preview of
-  // a side turned off or on (spec/SIDES.md §20.8). A side that is off has no categories.
-  const [fabrics, newIn, ...sideData] = await Promise.all([
+  // a side turned off or on (spec/SIDES.md §20.8). Only the sides open are read and sent: a side that
+  // is off has no menu, categories or search rows (§4.3, §4.6).
+  const [fabrics, newIn, popular, ...sideData] = await Promise.all([
     getFabrics(scope),
     listProducts({ isNew: true, limit: 3 }, scope),
-    ...SIDES.map(async (side) => {
+    // Popular searches that find nothing in the shop as it is are not offered (§4.6). While both sides
+    // are open the list is as the editor set it, as it always was.
+    scope.only ? searchesThatFind(menus.popularSearches, scope) : Promise.resolve(menus.popularSearches),
+    ...scope.open.map(async (side) => {
       const categories = await getCategories(side, scope)
       const [fallback, ...features] = await Promise.all([
         listProducts({ side, isNew: true, limit: 1 }, scope),
@@ -64,8 +68,8 @@ async function headerData(menus: SiteSettings['menus'], scope?: ShopScope) {
     }),
   ])
 
-  const sides = {} as Record<Side, { items: MegaMenuItem[]; categories: MegaMenuLink[] }>
-  const sections = {} as Record<Side, MobileMenuEntry[]>
+  const sides = {} as Partial<Record<Side, { items: MegaMenuItem[]; categories: MegaMenuLink[] }>>
+  const sections = {} as Partial<Record<Side, MobileMenuEntry[]>>
   const searchCategories: SearchCategory[] = []
 
   for (const { side, categories, fallback, features } of sideData) {
@@ -91,9 +95,13 @@ async function headerData(menus: SiteSettings['menus'], scope?: ShopScope) {
         count: counts.get(item.href),
       }))
 
+    // "Women’s coats & jackets" while both sides are open; "Coats & jackets" with one, where the side's
+    // name only told the sides apart (§3).
     const owner = side === 'men' ? 'Men’s' : 'Women’s'
     for (const c of categories) {
-      if (c.count > 0) searchCategories.push({ label: `${owner} ${c.name.toLowerCase()}`, href: `/${side}/${c.slug}`, count: c.count })
+      if (c.count > 0) {
+        searchCategories.push({ label: scope.only ? c.name : `${owner} ${c.name.toLowerCase()}`, href: `/${side}/${c.slug}`, count: c.count })
+      }
     }
   }
 
@@ -104,6 +112,7 @@ async function headerData(menus: SiteSettings['menus'], scope?: ShopScope) {
       ...fabrics.map((f) => ({ label: f.name, href: `/fabrics/${f.slug}` })),
       { label: 'All fabrics', href: '/fabrics' },
     ],
+    popularSearches: popular,
     search: {
       categories: searchCategories,
       fabrics: fabrics.map((f) => ({ name: f.name, href: `/fabrics/${f.slug}`, swatch: f.swatchImage })),
@@ -119,9 +128,15 @@ async function headerData(menus: SiteSettings['menus'], scope?: ShopScope) {
  * Men switch under it on the two side home pages. The bag count, wishlist count and signed-in
  * state are request-time and stream in behind placeholders of exactly the same size.
  */
-export async function SiteHeader({ scope }: { scope?: ShopScope } = {}) {
-  const settings = await getSettings()
+export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
+  const [settings, live] = await Promise.all([getSettings(), getShopScope()])
+  const scope = given ?? live
   const data = await headerData(settings.menus, scope)
+  // While the shop sells one side (spec/SIDES.md §4.2): no Women / Men switch, Search takes its place
+  // at the start of the row (200 px), and the wordmark is a plain link to that side's home in the
+  // static shell. With both open the header is exactly as built.
+  const only = scope.only
+  const shown: Side = only ?? 'women'
   const brand = brandOf(settings)
   const { whatsappHref } = derivedSettings(settings)
   const trackHref = trackOrderHref(settings.menus)
@@ -136,9 +151,13 @@ export async function SiteHeader({ scope }: { scope?: ShopScope } = {}) {
       <div className={styles.bar}>
         <div className={styles.start}>
           <div className={styles.desktopOnly}>
-            <Suspense fallback={<SideSwitchPlaceholder />}>
-              <SideSwitch />
-            </Suspense>
+            {only ? (
+              <SearchButton className={styles.startSearch} />
+            ) : (
+              <Suspense fallback={<SideSwitchPlaceholder />}>
+                <SideSwitch />
+              </Suspense>
+            )}
           </div>
           <div className={styles.phoneOnly}>
             <Suspense fallback={<MenuButtonPlaceholder />}>
@@ -162,18 +181,31 @@ export async function SiteHeader({ scope }: { scope?: ShopScope } = {}) {
           </div>
         </div>
 
-        <Suspense
-          fallback={
-            <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
-              {brand.wordmark}
-            </Link>
-          }
-        >
-          <SideHomeLink brand={brand} className={styles.wordmark} />
-        </Suspense>
+        {only ? (
+          <Link href={`/${only}`} aria-label={`${brand.name}, home`} className={styles.wordmark}>
+            {brand.wordmark}
+          </Link>
+        ) : (
+          <Suspense
+            fallback={
+              <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
+                {brand.wordmark}
+              </Link>
+            }
+          >
+            <SideHomeLink brand={brand} className={styles.wordmark} />
+          </Suspense>
+        )}
 
         <div className={styles.end}>
-          <SearchButton />
+          {/* With one side, the field from 1080 px is at the start of the row; here, the icon below 1080 px only. */}
+          {only ? (
+            <div className={styles.phoneOnly}>
+              <SearchButton />
+            </div>
+          ) : (
+            <SearchButton />
+          )}
           <div className={`${styles.desktopOnly} ${styles.textLinks}`}>
             <Suspense fallback={<Link href="/account">Account</Link>}>
               <Account />
@@ -189,21 +221,24 @@ export async function SiteHeader({ scope }: { scope?: ShopScope } = {}) {
       </div>
 
       <div className={styles.desktopOnly}>
-        <Suspense fallback={<NavPlaceholder items={data.sides.women.items} />}>
+        <Suspense fallback={<NavPlaceholder items={data.sides[shown]?.items ?? []} />}>
           <MegaMenu sides={data.sides} fabrics={data.fabrics} services={services} />
         </Suspense>
       </div>
 
-      <Suspense fallback={null}>
-        <HomeSideSwitch className={styles.homeSwitch} />
-      </Suspense>
+      {/* The phone switch under the header on the two homes, while both sides are open (§4.4). */}
+      {only ? null : (
+        <Suspense fallback={null}>
+          <HomeSideSwitch className={styles.homeSwitch} />
+        </Suspense>
+      )}
 
       <Suspense fallback={null}>
         <SearchDialog
           categories={data.search.categories}
           fabrics={data.search.fabrics}
           newIn={data.search.newIn}
-          words={{ brand, popularSearches: settings.menus.popularSearches, hours: settings.contact.clientServices.hours, whatsappHref }}
+          words={{ brand, popularSearches: data.popularSearches, hours: settings.contact.clientServices.hours, whatsappHref }}
         />
       </Suspense>
     </header>

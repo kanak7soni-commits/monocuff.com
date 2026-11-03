@@ -32,8 +32,13 @@ export interface StoryCardProps {
   className?: string
 }
 
-/** "Men’s journal", "Women’s journal", or the category for a story written for both. */
-export function journalLabel(story: Pick<JournalStory, 'category' | 'side'>): string {
+/**
+ * "Men’s journal", "Women’s journal", or the category for a story written for both. While the shop
+ * sells one side (`only`), the category always: the side's name only told the sides apart
+ * (spec/SIDES.md §3, §11.1).
+ */
+export function journalLabel(story: Pick<JournalStory, 'category' | 'side'>, only: Side | null = null): string {
+  if (only) return story.category
   if (story.side === 'men') return 'Men’s journal'
   if (story.side === 'women') return 'Women’s journal'
   return story.category
@@ -43,7 +48,8 @@ export function journalLabel(story: Pick<JournalStory, 'category' | 'side'>): st
  * The line above a story's title: its category ("Travel", "Care"), or "Men's journal" and
  * "Women's journal" for a story written for the other side, as on the Home board.
  */
-export function storyKicker(story: Pick<JournalStory, 'category' | 'side'>, side?: Side): string {
+export function storyKicker(story: Pick<JournalStory, 'category' | 'side'>, side?: Side, only: Side | null = null): string {
+  if (only) return story.category
   if (side && story.side !== 'both' && story.side !== side) return story.side === 'men' ? 'Men’s journal' : 'Women’s journal'
   return story.category
 }

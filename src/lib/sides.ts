@@ -243,6 +243,13 @@ export function notFoundLinks(scope: ShopScope, firstCategory?: { name: string; 
   ]
 }
 
+/**
+ * The request header src/proxy.ts adds when it answers an address of the side that is off with the
+ * 404 page (`/_not-found`): its value is the side, and the page then says that side is not sold at
+ * present (§10.4). Honoured only while that side is in fact off.
+ */
+export const UNAVAILABLE_HEADER = 'x-shop-closed-side'
+
 /** The closed-side page's words (§10.4), for an address of the side that is off. */
 export function closedSidePage(closed: Side): { title: string; description: string; lede: string; links: HelpfulLink[] } {
   const open = otherSide(closed)

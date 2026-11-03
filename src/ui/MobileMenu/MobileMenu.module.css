@@ -116,6 +116,11 @@
   padding-top: 8px;
 }
 
+/* One side open: no switch, so the sections follow the search field with the switch's own top margin (spec/SIDES.md §4.5). */
+.sections.sectionsAlone {
+  padding-top: 12px;
+}
+
 .sections ul {
   list-style: none;
   margin: 0;

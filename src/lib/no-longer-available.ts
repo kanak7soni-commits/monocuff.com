@@ -1,8 +1,9 @@
 /**
- * The words for pieces that cannot be ordered at all (spec/SIDES.md §13, §14; DESIGN.md §13
- * glossary: "No longer available"): a side turned off, or a product archived or made a draft. One
- * state, one copy, wherever it shows: the bag and the wishlist, checkout's note and its refusal on
- * Pay. Pure; amounts are passed back separately so the page sets them in a `.price` span.
+ * The words for pieces that cannot be ordered because their side is turned off (spec/SIDES.md §13,
+ * §14; DESIGN.md §13 glossary: "No longer available"), wherever they show: the bag and the
+ * wishlist, checkout's note and its refusal on Pay. (A product archived or made a draft keeps the
+ * handling it always had, so the shop with both sides open is exactly as it was.) Pure; amounts are
+ * passed back separately so the page sets them in a `.price` span.
  */
 
 import { formatINR, type Paise } from './money'

@@ -291,3 +291,13 @@
     font-size: var(--fs-body);
   }
 }
+
+/*
+ * One side open (spec/SIDES.md §4.2): Search takes the switch's place at the start of the row,
+ * 200 px wide at every desktop width, so the two ends of the row stay balanced around the wordmark.
+ */
+@media (min-width: 1080px) {
+  .startSearch button {
+    width: 200px;
+  }
+}

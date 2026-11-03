@@ -1,3 +1,4 @@
+import path from 'node:path'
 import type { NextConfig } from 'next'
 import { hostSiteUrl } from './src/lib/hosting'
 
@@ -65,6 +66,9 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   cacheComponents: true,
   partialPrefetching: true,
+  // The page cache: Next.js's own, guarded so a page drawn before a side was turned on or off is
+  // never served after it (src/server/page-cache.cjs; spec/SIDES.md §18).
+  cacheHandler: path.resolve('src/server/page-cache.cjs'),
   poweredByHeader: false,
   reactStrictMode: true,
   images: {

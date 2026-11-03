@@ -8,7 +8,7 @@ import type { Side } from '@/theme/store'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
-import { isCurrentPath, useShopPathname, useSide } from '@/ui/SideSwitch/side'
+import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
 import styles from './MegaMenu.module.css'
 
 export { isCurrentPath } from '@/ui/SideSwitch/side'
@@ -39,7 +39,8 @@ export interface MegaMenuItem {
 }
 
 export interface MegaMenuProps {
-  sides: Record<Side, { items: MegaMenuItem[]; categories: MegaMenuLink[] }>
+  /** The menu of each side open (one side only while the shop sells one, spec/SIDES.md §4.3). */
+  sides: Partial<Record<Side, { items: MegaMenuItem[]; categories: MegaMenuLink[] }>>
   fabrics: MegaMenuLink[]
   services: MegaMenuLink[]
 }
@@ -58,13 +59,14 @@ const CLOSE_DELAY = 260
  */
 export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
   const side = useSide()
+  const only = useOnlySide()
   const pathname = useShopPathname()
   const [openId, setOpenId] = useState<string | null>(null)
   const openRef = useRef<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const navRef = useRef<HTMLElement>(null)
   const lastPath = useRef(pathname)
-  const { items, categories } = sides[side]
+  const { items, categories } = sides[side] ?? { items: [], categories: [] }
 
   function setOpen(id: string | null) {
     openRef.current = id
@@ -114,7 +116,8 @@ export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
   }, [openId])
 
   return (
-    <nav ref={navRef} aria-label={side === 'men' ? 'Men’s shop' : 'Women’s shop'} className={styles.nav}>
+    // "Shop" while the shop sells one side: the side's name only told the sides apart (§3).
+    <nav ref={navRef} aria-label={only ? 'Shop' : side === 'men' ? 'Men’s shop' : 'Women’s shop'} className={styles.nav}>
       <ul className={styles.list}>
         {items.map((item) => {
           const current = isCurrentPath(item.href, pathname)

@@ -15,7 +15,7 @@ import {
 } from '@/lib/listing'
 import { BOTH_OPEN, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
-import { getCategories, getCategory, listProducts, sellableWhere, type ProductCardData } from './catalog'
+import { getCategories, getCategory, listProducts, searchVector, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
 import { getShopScope } from './site/sides'
@@ -205,7 +205,7 @@ async function countSearchResultsIn(query: string, state: ShopState): Promise<nu
       and(
         sellableWhere(scope),
         or(
-          sql`${products.search} @@ ${tsQuery}`,
+          sql`${searchVector(scope)} @@ ${tsQuery}`,
           ilike(products.name, like),
           ilike(products.fabricLine, like),
           ilike(fabrics.name, like),

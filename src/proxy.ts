@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
-import { homeSide, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
+import { homeSide, scopeOf, UNAVAILABLE_HEADER, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
 import { signInHref } from '@/lib/sign-in'
 import { store } from '@/theme/store'
 
@@ -172,9 +172,15 @@ async function shopScope(): Promise<ShopScope | null> {
   return loadingSides
 }
 
-/** The closed-side page for an address of the side that is off (§10.4): a 404 with its own words, named by the side. */
+/**
+ * The closed-side page for an address of the side that is off (§10.4): the shop's 404 page, told by
+ * a request header which side the address belongs to, so it answers 404 from the first byte and
+ * says that side is not sold at present (src/app/not-found.tsx).
+ */
 function closedSidePage(request: NextRequest, closed: Side): NextResponse {
-  return NextResponse.rewrite(new URL(`/unavailable/${closed}`, request.url))
+  const headers = new Headers(request.headers)
+  headers.set(UNAVAILABLE_HEADER, closed)
+  return NextResponse.rewrite(new URL('/_not-found', request.url), { request: { headers } })
 }
 
 /**

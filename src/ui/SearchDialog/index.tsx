@@ -10,7 +10,8 @@ import type { Brand } from '@/lib/site/settings'
 import { Icon } from '@/ui/Icon'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
-import { useSide } from '@/ui/SideSwitch/side'
+import { searchTerms, scopeForState } from '@/lib/sides'
+import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
 import { WishlistButton } from '@/ui/WishlistButton'
 import { closeSearch, openSearch, takeOpener, useSearchOpen } from './store'
@@ -90,6 +91,7 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
   const pressOnScrim = useRef(false)
   const shown = useRef(false)
   const side = useSide()
+  const only = useOnlySide()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Results | null>(null)
   const [loading, setLoading] = useState(false)
@@ -298,13 +300,13 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
               Search is not available just now. Please try again.
             </p>
           ) : q.length < MIN_QUERY ? (
-            <Idle categories={categories} onPick={pick} />
+            <Idle categories={categories} onPick={pick} oneList={only !== null} />
           ) : !showing ? (
             <ResultsSkeleton />
           ) : showing.products.length === 0 ? (
             <NoResults query={showing.query} newIn={newIn} onPick={pick} />
           ) : (
-            <Found results={showing} categories={categories} fabrics={fabrics} onPick={pick} dimmed={loading} />
+            <Found results={showing} categories={categories} fabrics={fabrics} onPick={pick} dimmed={loading} matchQuery={matchQuery(showing.query, only)} />
           )}
         </div>
       </div>
@@ -334,7 +336,29 @@ export function SearchButton({ className }: { className?: string }) {
 
 /* ───────────────────────── States ───────────────────────── */
 
-function Idle({ categories, onPick }: { categories: SearchCategory[]; onPick: (q: string) => void }) {
+/**
+ * Before anything is typed: popular searches and the client advisor, and Shop by category. With both
+ * sides open, the two sides' lists side by side from 768 px. With one (`oneList`, spec/SIDES.md
+ * §4.6), one list without the side's name: from 768 px it flows into two columns when it has four
+ * rows or more; with three or fewer it stays one column, each row ruled, so it never reads 2 + 1.
+ */
+function Idle({ categories, onPick, oneList = false }: { categories: SearchCategory[]; onPick: (q: string) => void; oneList?: boolean }) {
+  if (oneList) {
+    return (
+      <div className={styles.split}>
+        <div className={styles.aside}>
+          <PopularSearches onPick={onPick} />
+          <Advisor />
+        </div>
+        <section aria-labelledby="search-categories" className={styles.section}>
+          <h2 id="search-categories" className={styles.sectionTitle}>
+            Shop by category
+          </h2>
+          <CategoryList items={categories} className={categories.length >= 4 ? styles.flowColumns : styles.ruledRows} />
+        </section>
+      </div>
+    )
+  }
   const women = categories.filter((c) => c.href.startsWith('/women/'))
   const men = categories.filter((c) => c.href.startsWith('/men/'))
   return (
@@ -362,16 +386,20 @@ function Found({
   fabrics,
   onPick,
   dimmed,
+  matchQuery = results.query,
 }: {
   results: Results
   categories: SearchCategory[]
   fabrics: SearchFabric[]
   onPick: (q: string) => void
   dimmed: boolean
+  /** The words categories and fabrics are matched against (the open side's own words dropped, SIDES.md §8.1). */
+  matchQuery?: string
 }) {
   const words = tokens(results.query)
-  const matchingCategories = categories.filter((c) => matchesWords(c.label, words)).slice(0, 4)
-  const matchingFabrics = fabrics.filter((f) => matchesWords(f.name, words)).slice(0, 3)
+  const matchWords = tokens(matchQuery)
+  const matchingCategories = categories.filter((c) => matchesWords(c.label, matchWords)).slice(0, 4)
+  const matchingFabrics = fabrics.filter((f) => matchesWords(f.name, matchWords)).slice(0, 3)
   const seeAll = `/search?q=${encodeURIComponent(results.query)}`
 
   return (
@@ -437,6 +465,8 @@ function Found({
 }
 
 function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCardData[]; onPick: (q: string) => void }) {
+  // Fewer than three new pieces: the compact rows at every width, not a card grid with empty columns (SIDES.md §4.6).
+  const fewNew = newIn.length < 3
   return (
     <div className={`${styles.split} ${styles.noResults}`}>
       <div className={styles.aside}>
@@ -450,14 +480,16 @@ function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCard
           <h2 id="search-new-in" className={styles.sectionTitle}>
             New this week
           </h2>
-          <ul className={styles.cards}>
-            {newIn.slice(0, 3).map((product) => (
-              <li key={product.id}>
-                <ResultCard product={product} words={[]} />
-              </li>
-            ))}
-          </ul>
-          <ul className={styles.compactList}>
+          {fewNew ? null : (
+            <ul className={styles.cards}>
+              {newIn.slice(0, 3).map((product) => (
+                <li key={product.id}>
+                  <ResultCard product={product} words={[]} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className={fewNew ? `${styles.compactList} ${styles.compactAlways}` : styles.compactList}>
             {newIn.slice(0, 3).map((product) => (
               <li key={product.id}>
                 <ResultRow product={product} words={[]} />
@@ -530,10 +562,10 @@ function Advisor({ ruled = false }: { ruled?: boolean }) {
   )
 }
 
-function CategoryList({ items }: { items: SearchCategory[] }) {
+function CategoryList({ items, className }: { items: SearchCategory[]; className?: string }) {
   if (!items.length) return null
   return (
-    <ul className={styles.rows}>
+    <ul className={className ? `${styles.rows} ${className}` : styles.rows}>
       {items.map((category) => (
         <li key={category.href}>
           <Link href={category.href} className={styles.row}>
@@ -622,6 +654,13 @@ function Colours({ colours, words }: { colours: ProductCardData['colours']; word
 }
 
 /* ───────────────────────── Text helpers ───────────────────────── */
+
+/** The query categories and fabrics are matched against: as typed, or without the open side's own words (SIDES.md §8.1). */
+function matchQuery(query: string, only: 'women' | 'men' | null): string {
+  if (!only) return query
+  const terms = searchTerms(query, scopeForState(only))
+  return terms.everything ? '' : terms.text
+}
 
 /** "1 result", "12 results" */
 function resultCount(n: number): string {

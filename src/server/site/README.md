@@ -117,11 +117,9 @@ row in `ADMIN_SECTIONS` and `SECTION_SOURCES` (src/server/admin/site/overview.ts
 deployment loads its starting value into the live database (`loadStartingContent` adds any missing
 key). Amounts are paise; forms take rupees.
 
-**Women and Men** (for the catalogue assignment): `settings.sides` is `{ women: boolean, men: boolean }`,
-at least one true (the schema refuses both off), owners only. `getSettings().sides` reads it;
-saving it expires `site:settings` and tells the proxy to reread its `collections`, `products` and
-`editorial` path lists. Everything that follows a side being off (spec/SIDES.md) is that
-assignment's to build on this flag.
+**Women and Men**: `settings.sides` is `{ women: boolean, men: boolean }`, at least one true (the
+schema refuses both off), changed only through Catalogue, Women and Men (`/admin/sides`, owners
+only). Everything that follows from it is in "Women and Men" below.
 
 ## The office's engine (src/server/admin/site)
 
@@ -676,6 +674,83 @@ version 1, "Starting content", in the history.
 **Fixed in code**: `storageKeys`, `locale`, `currency`, `timeZone`, `orderPrefix`, `returnPrefix`;
 the reasons are under "Store settings, live everywhere" above. Every other value is live.
 
+## Women and Men (spec/SIDES.md)
+
+The shop sells women's clothing, men's clothing or both: `settings.sides`, turned in Catalogue,
+Women and Men. With both sides on every read below returns exactly what it did before a side could
+be turned off; with one off, a first-time visitor cannot tell the shop ever had two.
+
+| What | Where |
+|---|---|
+| The model, pure and unit tested: `scopeOf` (both, Women only, Men only, with `open`, `only`, `closed`), `isSideOpen` (unisex in every state), `sellableSides`, `listedSide` (a unisex piece under the side open), `homeSide`, `sideOfPath`, `linkIsOpen` (the link guard), `searchTerms` (§8.1), `shownIn`, `oneSide`, the 404 and closed-side words, `breadcrumbRoot` ("Home" with one side) | `src/lib/sides.ts` |
+| The scope the shop reads: `getShopScope()` (`'use cache'`, tags `site:sides` and `catalog`; no cookie, so it is in every static shell). Server Components pass `scope` down; Client Components get it from their server parent | `src/server/site/sides.ts` |
+| When the sides last changed (`getSidesChanges`: the sitemap's `lastModified` for a side back on, "Last updated" on the privacy and cookie pages) | `src/server/site/sides.ts` |
+| The proxy's read, straight from the database, kept a minute and read again at once after a change on this server | `src/server/sides-paths.ts`, `src/proxy.ts` |
+| The toggle, the dialogs' numbers, "Worth reading again" | `src/server/admin/site/sides.ts`, `src/app/actions/admin/site/sides.ts`, `src/lib/admin-sides.ts`, `src/lib/sides-scan.ts` |
+| The page cache's guard for the toggle | `src/server/page-cache.cjs` (src/server/admin/README.md, "The sides and the cache") |
+
+**The sellable rule, at the lowest layer (§2.4, §2.5).** A product is on sale while it is active and
+its side is open; the unisex Driving Gloves while either side is. It is applied in one place per
+kind of read, never in page code: `sellableWhere(scope)` in src/server/catalog.ts (`listProducts`,
+`searchProducts`, `getProduct`, `getProductSlugs`, `getCategories(side)`: none for a closed side,
+counts with the unisex pieces; `getFabrics`: a fabric whose active pieces are all the closed side's
+is hidden, one with none stays), src/server/listing.ts (`getCollection` null for a closed side, the
+listing items, `countSearchResults`, `searchesThatFind`), src/server/related.ts (Complete the look
+needs two pieces, a lone one leads You may also like; with one side open You may also like is
+topped up with that side's newest and its "All …" link needs another piece; `railRules(scope)` is
+the one switch, off with both open so the rails are as built), `isProductShown` and `isStoryShown`
+(src/lib/site/shown.ts) for every editor's pick, the cart (`loadCart` splits `lines` from
+`unavailable`; totals and the payment limits from `lines` only; an archived or draft product
+keeps the handling it always had, among `lines` until checkout refuses it, so with both sides open
+the bag and the wishlist are exactly as they were), the wishlist (`getWishlistEntries` with
+`sellable`), Notify me, `notifyBackInStock` (a closed side's requests wait), `placeOrder` (the
+expected lines of §13.3 and the in-transaction guard, which reads the sides in the transaction) and
+`messagesReadyToSend` (a back-in-stock message for a piece off sale stays queued). Each cached read
+takes the scope's **state as part of its key** (`listProductsIn(filter, state)`…), so an entry worked
+out in one state never answers for another. Reads that are deliberately not filtered:
+`getProductForOrder` (after-sales: return exchanges, order lines' alterations, invoices),
+`getAllProductSlugs`, `getCollectionParams({ everySide: true })`, `listStories({ everySide: true })`
+and `listFabrics(BOTH_OPEN)` (every `generateStaticParams`, so a shell exists for every address
+whatever the state and turning a side on needs no rebuild, §18.3).
+
+**Search with one side open (§8.1).** The open side's words ("women", "women’s", "ladies"…) are
+dropped from the query; a query of nothing else lists every piece on sale. The closed side's words
+are kept, so "men’s coats" in a women's shop finds nothing (and does not name the side off). With
+one side open a piece is also found by its category's name (`searchVector`), so "women’s coats"
+finds the coats & jackets, as the category row "Women’s coats & jackets" did. With both open search
+is as built.
+
+**Addresses (§17, §18.2).** The proxy answers `/` with a 307 to the side open (the cookie ignored,
+the query kept); an address of the closed side (its home and everything under it, an active
+product of that side, a story for it, a fabric only it uses) is answered with the shop's 404 page
+(`/_not-found`) and the request header `UNAVAILABLE_HEADER` naming the side: a 404 from the first
+byte, and while a side is off src/app/not-found.tsx draws its words for each request, in the same
+response behind a placeholder of the same height ("This page is not available. We are not selling
+men’s clothing at present.", or the ordinary words for an unknown address); with both sides open the
+404 page is static, exactly as it was. (A page that calls notFound() while it is prerendered gets a
+shell only the browser fills in, so a route of its own for the closed-side page was not used.) A
+request still carrying the side cookie has it deleted. The proxy's product and editorial lists carry each address's side
+(`readProductPaths`, `readEditorialPathsWithSides`), so one read tells a closed address from an
+unknown one. Pages check too (§18.3): `/[side]` and the collection, product and story reads give
+nothing for a closed side, so another server within its minute shows at worst the ordinary 404.
+The sitemap lists the side open only, a side back on dated when it came back; robots.txt never
+changes; the default share image is the men's hero with Men only (`defaultShareImage(sides)`).
+
+**Written words.** Pages and stories carry "Show this when the shop sells" and "Wording for one
+side" (above); `publishedPages()` and `listStories()` also take out what a closed side hides
+(`pageWithoutClosedSide`, `storyWithoutClosedSide`: its products' sections and own photographs, the
+links to its addresses with their words kept). The store's description and default title,
+`{{sidesPhrase}}` and `{{clothingPhrase}}`, a fabric's "Used for" and the home pages' paragraph and
+links take their one-side wording; the starting content reads correctly in all three states
+(tests/unit/sides-content.test.ts).
+
+**Caches (§18.1).** The toggle expires `SIDE_TAGS` (src/server/admin/shop-cache.ts: `site:sides`,
+`catalog`, `stock`, `site:settings`, `site:categories`, `site:pages`, `site:stories` and every
+document's tag) and the proxy's lists at once, then `refresh()`. Every page reads `getShopScope()`
+or settings through the root layout, so every shell carries a tag the toggle expires;
+tests/e2e/sides-core.spec.ts proves on a production build that the first request for every route
+family after the toggle shows the new state, both ways.
+
 ## What later assignments take over
 
 - **Store settings everywhere**: done (the section above). The home page's gifting line is now
@@ -699,7 +774,10 @@ the reasons are under "Store settings, live everywhere" above. Every other value
 - **Catalogue lists, appearance, newsletter**: done (the section above, with what it leaves to the
   sides assignment). Another table that holds library photographs must be added to
   `photographUsage()` as the fabrics' swatches are.
-- **Women and Men**: `settings.sides` and everything spec/SIDES.md describes outside the files above.
+- **Women and Men**: the model, the rules, the office and the customers' side are built (the section
+  above); the shop's visible surfaces of a one-side shop (header, menus, search dialog, home bands,
+  rails by count, journal grid, fabric grids, bag and wishlist groups, checkout note, 404 layouts)
+  are the next assignment's.
 
 ## Tests
 

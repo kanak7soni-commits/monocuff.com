@@ -715,3 +715,34 @@
     opacity: 0;
   }
 }
+
+/*
+ * One side open (spec/SIDES.md §4.6): one category list without the side's name. Four rows or more
+ * flow into two columns from 768 px (the first column takes an odd extra row), filling the area the
+ * two sides' lists shared; three or fewer stay one column across the section, each row ruled with a
+ * hairline above and below, as the home page's category index.
+ */
+@media (min-width: 768px) {
+  .flowColumns {
+    columns: 2;
+    column-gap: 32px;
+  }
+
+  .flowColumns > li {
+    break-inside: avoid;
+  }
+}
+
+.ruledRows {
+  border-top: 1px solid var(--hairline);
+}
+
+.ruledRows > li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* "New this week" with fewer than three pieces: the compact rows at every width, at most 520 px wide. */
+.compactList.compactAlways {
+  display: block;
+  max-width: 520px;
+}

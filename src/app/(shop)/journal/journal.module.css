@@ -313,3 +313,192 @@
   font-size: var(--fs-h2);
   line-height: 1.1;
 }
+
+/*
+ * The tiles by count (spec/SIDES.md §11.1, src/lib/journal-grid.ts): no row with an empty column,
+ * and from 1080 px no tile taller than the lead. Four tiles keep the grid above.
+ */
+
+/* One tile: across the row; its photograph 3 : 2 above the words on phones, beside them from 768 px. */
+.indexGrid.gridOne > li {
+  grid-column: 1 / -1;
+}
+
+.indexGrid.gridOne > li img {
+  aspect-ratio: 3 / 2;
+}
+
+/* Three tiles on phones, and an odd last tile of five or more: the last across both columns, 3 : 2. */
+@media (max-width: 767.98px) {
+  .indexGrid.gridThree > li:last-child,
+  .indexGrid.gridOddLast > li:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .indexGrid.gridThree > li:last-child img,
+  .indexGrid.gridOddLast > li:last-child img {
+    aspect-ratio: 3 / 2;
+  }
+}
+
+@media (min-width: 768px) {
+  .indexGrid.gridOne > li > article {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 32px;
+    align-items: end;
+  }
+
+  .indexGrid.gridThree {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  /* An odd last tile of five or more: across both columns, its photograph beside the words. */
+  .indexGrid.gridOddLast > li:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .indexGrid.gridOddLast > li:last-child > article {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: end;
+  }
+
+  .indexGrid.gridOddLast > li:last-child img {
+    aspect-ratio: 3 / 2;
+  }
+}
+
+@media (min-width: 1080px) {
+  /* The lead's composition: the photograph (3 : 2) in seven twelfths of the row, the words in five. */
+  .indexGrid.gridOne > li > article {
+    gap: 48px;
+  }
+
+  .indexGrid.gridTwo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .indexGrid.gridTwo > li img {
+    aspect-ratio: 3 / 2;
+  }
+
+  .indexGrid.gridThree > li img {
+    aspect-ratio: 1;
+  }
+}
+
+/*
+ * Shop the story with one or two pieces (spec/SIDES.md §11.3): the heading, note and button sit
+ * beside the cards, so no column is left empty; Read next keeps its column from 1080 px and goes
+ * below on smaller screens.
+ *   Two:  phones stacked (heading, words, cards, Read next); tablets the words in the first of three
+ *         columns; desktops the words, the two cards, Read next.
+ *   One:  phones the heading, then the card beside the words; tablets the words across two columns,
+ *         the card in the third; desktops the same, then Read next.
+ */
+.shopShort {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'title' 'words' 'cards' 'next';
+  align-items: start;
+  column-gap: 12px;
+}
+
+.shopShort .shopTitle {
+  grid-area: title;
+}
+
+.shopWords {
+  grid-area: words;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.shopCardsShort {
+  grid-area: cards;
+  min-width: 0;
+}
+
+.shopNext {
+  grid-area: next;
+  min-width: 0;
+  margin-top: 40px;
+}
+
+.shopOnly {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'title title' 'cards words' 'next next';
+}
+
+.shopOnly .shopWords {
+  margin-bottom: 0;
+}
+
+@media (min-width: 768px) {
+  .shopShort {
+    column-gap: 24px;
+    grid-template-rows: auto 1fr;
+  }
+
+  .shopTwo {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'title cards cards' 'words cards cards' 'next next next';
+  }
+
+  .shopOnly {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'title title cards' 'words words cards' 'next next next';
+  }
+
+  .shopShort .shopTitle {
+    margin-bottom: 20px;
+  }
+
+  .shopShort .shopWords {
+    margin-bottom: 0;
+    padding-right: 24px;
+  }
+
+  .shopNext {
+    margin-top: 56px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .shopTwo {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas: 'title cards cards next' 'words cards cards next';
+  }
+
+  .shopOnly {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas: 'title title cards next' 'words words cards next';
+  }
+
+  .shopNext {
+    display: flex;
+    margin-top: 0;
+    align-self: stretch;
+  }
+
+  .shopNext > .readNext {
+    flex: 1;
+  }
+}
+
+/* Nothing of the story on sale: Read next as the journal's lead, beside its words from 1080 px. */
+@media (min-width: 1080px) {
+  .readNextLead {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 48px;
+    align-items: end;
+  }
+}

@@ -303,15 +303,19 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     // never held, or paid for, twice.
     await releaseUnpaidOrdersOf(viewer, tx)
 
-    // A piece taken out of the shop since the bag was read (archived, back to draft, or its side
-    // turned off in this very moment) is not ordered: nothing is reserved, and the shopper is shown
-    // the new summary (spec/SIDES.md §13.3). The sides are read in the transaction, never cached.
+    // A piece taken out of the shop in the office (archived, or back to draft) after it went in the
+    // bag is no longer for sale: the confirmation says it "leaves the shop at once". A piece whose
+    // side was turned off in this very moment is not ordered either: nothing is reserved, and the
+    // shopper is shown the new summary (spec/SIDES.md §13.3). The sides are read in the transaction,
+    // never cached.
     const sides = sellableSides(await sidesIn(tx))
     const offSale = await tx
-      .select({ variantId: variants.id })
+      .select({ variantId: variants.id, status: products.status })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
       .where(and(inArray(variants.id, reserveOrder.map((l) => l.variantId)), or(ne(products.status, 'active'), sql`${products.side}::text not in (${sql.join(sides.map((side) => sql`${side}`), sql`, `)})`)))
+    const withdrawn = reserveOrder.find((l) => offSale.some((o) => o.variantId === l.variantId && o.status !== 'active'))
+    if (withdrawn) throw new StockShortage(`${withdrawn.name} is no longer available. Please remove it from your bag.`)
     if (offSale.length) throw new BecameUnavailable(offSale.map((o) => o.variantId))
 
     // What each size's stock became, for the stock ledger once the order exists.

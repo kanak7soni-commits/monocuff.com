@@ -2,12 +2,18 @@
 
 import { usePathname } from 'next/navigation'
 import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react'
+import type { ShopScope } from '@/lib/sides'
 import { store, type Side } from '@/theme/store'
 
 /*
- * Which side of the shop (Women or Men) the shopper is in. The path decides on side pages
- * (/women…, /men…); on neutral pages (bag, search, product pages, help) the side last browsed,
- * remembered in the side cookie (store.storageKeys.side), decides; Women by default.
+ * Which side of the shop (Women or Men) the shopper is in. While the shop sells one side only
+ * (spec/SIDES.md §2.3), that side, always: the path and the cookie are not read. With both open, the
+ * path decides on side pages (/women…, /men…); on neutral pages (bag, search, product pages, help)
+ * the side last browsed, remembered in the side cookie (store.storageKeys.side), decides; Women by
+ * default.
+ *
+ * The scope comes from the server: the shop frame reads getShopScope() (part of the static shell)
+ * and hands it down through <ShopScopeProvider>; a Client Component never works it out itself.
  *
  * Calls usePathname, so a component using it must sit inside a <Suspense> boundary when it can
  * render under a route whose dynamic params are only known at request time.
@@ -85,8 +91,24 @@ export function useShopPathname(): string | null {
   return defer && !hydrated ? null : pathname
 }
 
+/* ───────────── The shop's scope, handed down by the shop frame (src/ui/ShopFrame) ───────────── */
+
+const ScopeContext = createContext<ShopScope | null>(null)
+
+/** Gives the Client Components under it the shop's scope (the live one, or the office preview's). */
+export function ShopScopeProvider({ scope, children }: { scope: ShopScope; children: ReactNode }) {
+  return createElement(ScopeContext.Provider, { value: scope }, children)
+}
+
+/** The one side open while the shop sells one side only, else null (both open, or outside the shop frame). */
+export function useOnlySide(): Side | null {
+  return useContext(ScopeContext)?.only ?? null
+}
+
 export function useSide(): Side {
+  const only = useOnlySide()
   const pathname = useShopPathname()
   const remembered = useRememberedSide()
+  if (only) return only
   return sideFromPath(pathname) ?? remembered ?? 'women'
 }

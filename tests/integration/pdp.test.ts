@@ -175,7 +175,7 @@ describe('getSavedPin', () => {
 
 describe('getWishlistView', () => {
   it('is empty for a visitor with nothing saved', async () => {
-    expect(await getWishlistView()).toEqual({ signedIn: false, pieces: [] })
+    expect(await getWishlistView()).toEqual({ signedIn: false, pieces: [], unavailable: [] })
   })
 
   it('shows each saved piece with live stock by size, the size chosen and the newest first', async () => {

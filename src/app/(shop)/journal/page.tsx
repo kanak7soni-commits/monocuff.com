@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
 import { getDocument, getSettings, listStories } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { JournalIndexView } from './JournalIndexView'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,6 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
  * length, then the others, newest first. Every story published is here at once.
  */
 export default async function JournalIndexPage() {
-  const [index, stories] = await Promise.all([getDocument('journal.index'), listStories()])
-  return <JournalIndexView index={index} stories={stories} />
+  const [index, stories, scope] = await Promise.all([getDocument('journal.index'), listStories(), getShopScope()])
+  return <JournalIndexView index={index} stories={stories} only={scope.only} />
 }

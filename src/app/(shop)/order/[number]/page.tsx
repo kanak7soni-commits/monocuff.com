@@ -24,7 +24,7 @@ import { orderReturnDays } from '@/lib/invoice'
 import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import { homeSide } from '@/lib/sides'
-import { getProduct, getProductForOrder, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
+import { getAllProductSlugs, getProduct, getProductForOrder, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
 import { getSettings } from '@/server/site'
@@ -112,10 +112,12 @@ async function Confirmation({ order }: { order: OrderView }) {
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
-  const [rows, onSale] = [orderSummaryRows(order.lines), new Set(await getProductSlugs())]
-  // Order lines are what was sold and always show; a piece no longer on sale (its side turned off,
-  // or archived) keeps its photograph, name and price, without a link to a page that is gone (§13.4).
-  const lines = rows.map((row, index) => (onSale.has(order.lines[index]!.productSlug) ? row : { ...row, href: undefined }))
+  const [rows, active, onSale] = await Promise.all([orderSummaryRows(order.lines), getAllProductSlugs(), getProductSlugs()])
+  // Order lines are what was sold and always show; a piece whose side is turned off keeps its
+  // photograph, name and price, without a link to a page that is not on the shop (§13.4). (Other
+  // lines link as they always did.)
+  const hidden = new Set(active.filter((slug) => !onSale.includes(slug)))
+  const lines = rows.map((row, index) => (hidden.has(order.lines[index]!.productSlug) ? { ...row, href: undefined } : row))
   const itemCount = order.lines.reduce((n, l) => n + l.quantity, 0)
   const names = order.lines.length <= 3 ? itemNames(order.lines.map((l) => l.name)) : `Your ${itemCount} items`
   const plural = itemCount > 1 || order.lines.length > 1

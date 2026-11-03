@@ -128,14 +128,25 @@ describe('the chalk-marked word', () => {
 })
 
 describe('what is shown (src/lib/site/shown.ts)', () => {
-  it('shows an active product and a published story, today in every state', () => {
+  it('shows an active product and a published story while their side is open (the sellable rule, SIDES.md §2.4)', () => {
     for (const scope of [both, womenOnly, menOnly]) {
-      expect(isProductShown({ status: 'active', side: 'men' }, scope)).toBe(true)
+      expect(isProductShown({ status: 'active', side: 'unisex' }, scope)).toBe(true)
       expect(isProductShown({ status: 'archived', side: 'women' }, scope)).toBe(false)
       expect(isProductShown({ status: 'draft', side: 'unisex' }, scope)).toBe(false)
-      expect(isStoryShown({ published: true, side: 'men' }, scope)).toBe(true)
+      expect(isStoryShown({ published: true, side: 'both' }, scope)).toBe(true)
       expect(isStoryShown({ published: false, side: 'both' }, scope)).toBe(false)
     }
+    // Both open: every active product and published story, as before a side could be turned off.
+    expect(isProductShown({ status: 'active', side: 'men' }, both)).toBe(true)
+    expect(isProductShown({ status: 'active', side: 'women' }, both)).toBe(true)
+    expect(isStoryShown({ published: true, side: 'men' }, both)).toBe(true)
+    // One side open: the other side's products and stories are not shown.
+    expect(isProductShown({ status: 'active', side: 'men' }, womenOnly)).toBe(false)
+    expect(isProductShown({ status: 'active', side: 'women' }, womenOnly)).toBe(true)
+    expect(isProductShown({ status: 'active', side: 'women' }, menOnly)).toBe(false)
+    expect(isStoryShown({ published: true, side: 'men' }, womenOnly)).toBe(false)
+    expect(isStoryShown({ published: true, side: 'women' }, womenOnly)).toBe(true)
+    expect(isStoryShown({ published: true, side: 'women' }, menOnly)).toBe(false)
   })
 })
 

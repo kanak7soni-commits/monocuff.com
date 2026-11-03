@@ -8,7 +8,7 @@ import type { Side } from '@/theme/store'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SideSwitch } from '@/ui/SideSwitch'
-import { isCurrentPath, useShopPathname, useSide } from '@/ui/SideSwitch/side'
+import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
 import styles from './MobileMenu.module.css'
 
 export interface MobileMenuEntry {
@@ -21,8 +21,8 @@ export interface MobileMenuEntry {
 }
 
 export interface MobileMenuProps {
-  /** Each side's sections, in navigation order. */
-  sections: Record<Side, MobileMenuEntry[]>
+  /** Each open side's sections, in navigation order (one side only while the shop sells one). */
+  sections: Partial<Record<Side, MobileMenuEntry[]>>
   /** Smaller links under the sections (Journal, Gift cards, Book a fitting, WhatsApp, help). */
   links: MobileMenuEntry[]
   /** The Bag (n) control for the menu bar. Request-time: render it on the server inside <Suspense>. */
@@ -47,10 +47,11 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
   const router = useRouter()
   const pathname = useShopPathname()
   const current = useSide()
+  const only = useOnlySide()
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState<Side | null>(null)
   const lastPath = useRef(pathname)
-  const side = chosen ?? current
+  const side = only ?? chosen ?? current
 
   // Following any link in the menu closes it.
   useEffect(() => {
@@ -124,11 +125,16 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
           <input id="menu-search" className={styles.searchInput} type="search" name="q" placeholder="Search" autoComplete="off" enterKeyHint="search" />
         </form>
 
-        <SideSwitch variant="full" value={side} onChange={setChosen} className={styles.switch} />
+        {/* The switch only while both sides are open; with one, the sections start where it began (§4.5). */}
+        {only ? null : <SideSwitch variant="full" value={side} onChange={setChosen} className={styles.switch} />}
 
-        <nav aria-label={side === 'men' ? 'Men’s shop' : 'Women’s shop'} className={styles.sections} onClick={closeOnLink}>
+        <nav
+          aria-label={only ? 'Shop' : side === 'men' ? 'Men’s shop' : 'Women’s shop'}
+          className={only ? `${styles.sections} ${styles.sectionsAlone}` : styles.sections}
+          onClick={closeOnLink}
+        >
           <ul>
-            {sections[side].map((entry) => (
+            {(sections[side] ?? []).map((entry) => (
               <li key={entry.href}>
                 <Link
                   href={entry.href}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { notFound, unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
@@ -26,6 +27,7 @@ import { getSavedPin } from '@/server/shopper'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { getWishlistProductIds } from '@/server/wishlist'
+import { railPlan, type RailPlan } from '@/lib/rails'
 import { Accordion, type AccordionItem } from '@/ui/Accordion'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { BuyBox, ProductChoiceProvider, SizeGuideLink, type BuyBoxProduct } from '@/ui/BuyBox'
@@ -36,6 +38,7 @@ import { PinCheck, type PinCheckExpress } from '@/ui/PinCheck'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
+import { railParts, railSection } from '@/ui/RailForms'
 import type { SizeHelp } from '@/ui/SizeGuideDrawer'
 import { WovenLabel } from '@/ui/WovenLabel'
 import { OpenOnDesktop, ProductPhotos, type ProductPhoto } from './ProductPhotos'
@@ -99,6 +102,15 @@ export default async function ProductPage({ params }: { params: Params }) {
     getYouMayAlsoLike(product.slug),
     getImageColours(product.id),
   ])
+  // The short-row rule (SIDES.md §7.1) while the shop sells one side: a rail never leaves an empty
+  // column. A lone piece in You may also like stands beside its second photograph from 1080 px.
+  const designed = scope.only !== null
+  const lone = designed && alsoLike.items.length === 1 ? await getProduct(alsoLike.items[0]!.slug, scope) : null
+  const loneSecond = lone?.images.find((i) => i.role === 'gallery') ?? null
+  const lookPlan = railPlan('look', look.length, { designed })
+  const alsoPlan = railPlan('alsoLike', alsoLike.items.length, { designed, secondPhoto: Boolean(loneSecond) })
+  const lookForm = railSection(lookPlan)
+  const alsoForm = railSection(alsoPlan)
   const railStock = await getCardStock([...look, ...alsoLike.items].map((card) => card.id))
 
   const crumbs = productCrumbs(product, scope)
@@ -209,24 +221,32 @@ export default async function ProductPage({ params }: { params: Params }) {
         </div>
 
         {look.length ? (
-          <section aria-labelledby="complete-the-look" className={`${styles.rail} ${styles.look}`}>
-            <div className={styles.lookHead}>
+          <section
+            aria-labelledby="complete-the-look"
+            className={[styles.rail, styles.look, lookForm.className].filter(Boolean).join(' ')}
+            style={lookForm.style}
+          >
+            <div className={lookForm.className ? `${styles.lookHead} ${railParts.head}` : styles.lookHead}>
               <h2 id="complete-the-look" className={styles.h2}>
                 Complete the look
               </h2>
               <p className={styles.railNote}>Chosen to wear with {product.name.replace(/^The /, 'the ')}.</p>
             </div>
-            <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 3 }} label="Complete the look" className={styles.railGrid}>
-              {look.map((card) => (
-                <RailCard key={card.id} card={card} stock={railStock} sizes={LOOK_SIZES} />
+            <ProductGrid
+              columns={{ phone: 2, tablet: 3, desktop: 3 }}
+              label="Complete the look"
+              className={lookForm.className ? `${styles.railGrid} ${railParts.cards}` : styles.railGrid}
+            >
+              {look.map((card, index) => (
+                <RailCard key={card.id} card={card} stock={railStock} sizes={railSizes(lookPlan, index, LOOK_SIZES)} />
               ))}
             </ProductGrid>
           </section>
         ) : null}
 
         {alsoLike.items.length ? (
-          <section aria-labelledby="you-may-also-like" className={styles.rail}>
-            <div className={styles.railHead}>
+          <section aria-labelledby="you-may-also-like" className={[styles.rail, alsoForm.className].filter(Boolean).join(' ')} style={alsoForm.style}>
+            <div className={alsoForm.className ? `${styles.railHead} ${railParts.head}` : styles.railHead}>
               <h2 id="you-may-also-like" className={styles.h2}>
                 You may also like
               </h2>
@@ -236,9 +256,25 @@ export default async function ProductPage({ params }: { params: Params }) {
                 </Link>
               ) : null}
             </div>
-            <ProductGrid columns={{ phone: 2, tablet: 2, desktop: 4 }} label="You may also like" className={styles.railGrid}>
-              {alsoLike.items.map((card) => (
-                <RailCard key={card.id} card={card} stock={railStock} sizes={ALSO_LIKE_SIZES} />
+            {alsoPlan.desktop === 'single' && lone && loneSecond ? (
+              <Link href={`/products/${lone.slug}`} className={railParts.feature} tabIndex={-1} aria-hidden="true">
+                <Image
+                  src={loneSecond.src}
+                  width={loneSecond.width}
+                  height={loneSecond.height}
+                  alt=""
+                  sizes={alsoPlan.featureSizes ?? undefined}
+                  className={railParts.featureImage}
+                />
+              </Link>
+            ) : null}
+            <ProductGrid
+              columns={{ phone: 2, tablet: 2, desktop: 4 }}
+              label="You may also like"
+              className={alsoForm.className ? `${styles.railGrid} ${railParts.cards}` : styles.railGrid}
+            >
+              {alsoLike.items.map((card, index) => (
+                <RailCard key={card.id} card={card} stock={railStock} sizes={railSizes(alsoPlan, index, ALSO_LIKE_SIZES)} />
               ))}
             </ProductGrid>
           </section>
@@ -254,6 +290,12 @@ export default async function ProductPage({ params }: { params: Params }) {
  */
 const LOOK_SIZES = cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })
 const ALSO_LIKE_SIZES = cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })
+
+/** A rail card's photograph `sizes`: as built, or for the columns its short form gives it (SIDES.md §7.1). */
+function railSizes(plan: RailPlan, index: number, built: string): string {
+  if (plan.phone === 'built' && plan.tablet === 'built' && plan.desktop === 'built') return built
+  return index === 0 ? plan.firstSizes : plan.sizes
+}
 
 function RailCard({ card, stock, sizes }: { card: ProductCardData; stock: Awaited<ReturnType<typeof getCardStock>>; sizes: string }) {
   return <ProductCard product={card} stockLine={stockLine(stock[card.id] ?? [])} sizes={sizes} />

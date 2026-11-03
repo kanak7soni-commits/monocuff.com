@@ -66,17 +66,20 @@ export const SIDE_LISTS: readonly PathList[] = ['collections', 'editorial', 'pro
 
 /**
  * How long after the change the tags are expired once more. A page that began rendering before the
- * change was committed, and was stored after it, would otherwise be kept as fresh: Next.js dates a
- * page's cache entry when it is stored, not when its render began (the 'use cache' entries are
- * dated from the start of their work and are safe; src/server/admin/README.md, "The sides and the
- * cache"). A render that has not finished in this time is not waited for.
+ * change was committed and was stored after it would otherwise be kept as fresh: Next.js dates a
+ * page's cache entry when it is stored, not when its render began ('use cache' entries are dated
+ * from the start of their work and are safe). On a server of ours the page cache itself guards
+ * against this (src/server/page-cache.cjs: such a page is drawn again before it is served); the
+ * second expiry covers a host whose page cache is its own. A render not finished by then is not
+ * waited for. src/server/admin/README.md, "The sides and the cache".
  */
 export const SIDES_SETTLE_MS = 10_000
 
 /**
  * After a side is turned on or off: every tag and path list it touches is expired at once (the next
- * request for any page waits for the new state), and once more when the renders already under way
- * have had time to finish (`after`, once the response has gone).
+ * request for any page waits for the new state; expiring `site:sides` also sets the page cache's
+ * fence), and once more when the renders already under way have had time to finish (`after`, once
+ * the response has gone).
  */
 export function expireForSides(): void {
   expireSiteContent(SIDE_TAGS, SIDE_LISTS)

@@ -8,6 +8,9 @@ import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
 import { listProducts } from '@/server/catalog'
 import { getCardStock, getLookPieces } from '@/server/editorial'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
+import { railPlan } from '@/lib/rails'
+import { railParts, railSection } from '@/ui/RailForms'
 import { ContentBlocks, contentDate, FigureView } from '@/ui/ContentPage'
 import { JsonLd } from '@/ui/JsonLd'
 import { ProductCard } from '@/ui/ProductCard'
@@ -52,16 +55,56 @@ export interface StoryArticleProps {
 
 export async function StoryArticle({ story, next }: StoryArticleProps) {
   const blockSlugs = story.blocks.flatMap((b) => (b.type === 'product' ? [b.slug] : []))
-  const [cards, pieces, settings] = await Promise.all([
+  const [cards, pieces, settings, scope] = await Promise.all([
     listProducts({ slugs: [...new Set([...story.productSlugs, ...blockSlugs])] }),
     getLookPieces(story.productSlugs),
     getSettings(),
+    getShopScope(),
   ])
   const bySlug = Object.fromEntries(cards.map((c) => [c.slug, c]))
   const shopCards = story.productSlugs.flatMap((slug) => (bySlug[slug] ? [bySlug[slug]] : []))
   const stock = await getCardStock(shopCards.map((c) => c.id))
   const total = sum(pieces.map((p) => p.price))
   const columns = { phone: 2, tablet: 3, desktop: shopCards.length >= 4 ? 4 : 3 } as const
+  // Shop the story by count (SIDES.md §11.3) while the shop sells one side: one or two pieces sit
+  // beside their heading, none leaves Read next as the band; three or more as built, an odd count on
+  // phones putting the first card across both columns. With both sides open: as built.
+  const only = scope.only
+  const plan = railPlan('story', shopCards.length, { designed: only !== null })
+  const form = railSection(plan)
+  const short = only !== null && shopCards.length > 0 && shopCards.length < 3
+  const builtSizes = cardImageSizes({ ...columns, desktop: columns.desktop === 4 ? 5 : 4 })
+  const cardSizes = (index: number) => (form.className ? (index === 0 ? plan.firstSizes : plan.sizes) : builtSizes)
+  const shopWords = pieces.length ? (
+    <>
+      <p className={styles.shopNote}>Complimentary delivery and returns across India. Prices include GST.</p>
+      {pieces.length > 1 ? (
+        <ShopTheLook
+          pieces={pieces}
+          title="Shop the story"
+          label={`${shopAllLabel(pieces.length)}, ${formatINR(total)}`}
+          appearance="primary"
+          fallbackHref={pieces[0]!.href}
+        />
+      ) : (
+        <Link href={pieces[0]!.href} className={styles.shopOne}>
+          Shop {inSentence(pieces[0]!.name)}
+        </Link>
+      )}
+    </>
+  ) : null
+  const readNext = next ? (
+    <aside aria-label="Read next" className={styles.readNext}>
+      <StoryCard
+        story={next}
+        variant="tile"
+        kicker="Read next"
+        headingLevel={3}
+        sizes="(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-width: 768px) 200px, 104px"
+        className={styles.readNextCard}
+      />
+    </aside>
+  ) : null
 
   return (
     <div className={styles.themed} style={themeStyle(story.theme)}>
@@ -75,7 +118,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
         <header className={`page-width ${styles.storyHeader}`}>
           <div className={styles.storyTitleBlock}>
             <Link href="/journal" className={styles.kicker}>
-              {journalLabel(story)}
+              {journalLabel(story, only)}
             </Link>
             <h1 className={styles.storyTitle}>{story.title}</h1>
             <div className={styles.standfirstRow}>
@@ -97,55 +140,60 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
         </div>
       </article>
 
-      {shopCards.length || next ? (
+      {only !== null && shopCards.length === 0 && next ? (
+        // Nothing of the story on sale: no "Shop the story", and Read next leads the band as the
+        // journal's lead does (SIDES.md §11.3).
+        <section aria-labelledby="read-next" className={`page-width ${styles.shopStory}`}>
+          <h2 id="read-next" className={styles.h2}>
+            Read next
+          </h2>
+          <StoryCard
+            story={next}
+            variant="lead"
+            kicker={journalLabel(next, only)}
+            standfirst
+            sizes="(min-width: 1440px) 750px, (min-width: 1080px) 54vw, 92vw"
+            className={styles.readNextLead}
+          />
+        </section>
+      ) : short ? (
         <section aria-labelledby="shop-the-story" className={`page-width ${styles.shopStory}`}>
+          <div className={shopCards.length === 2 ? `${styles.shopShort} ${styles.shopTwo}` : `${styles.shopShort} ${styles.shopOnly}`}>
+            <h2 id="shop-the-story" className={`${styles.h2} ${styles.shopTitle}`}>
+              Shop the story
+            </h2>
+            {shopWords ? <div className={styles.shopWords}>{shopWords}</div> : null}
+            <div className={styles.shopCardsShort}>
+              <ProductGrid columns={{ phone: shopCards.length === 2 ? 2 : 1, tablet: shopCards.length, desktop: shopCards.length }} label="Shop the story">
+                {shopCards.map((card) => (
+                  <ProductCard key={card.id} product={card} stockLine={stock[card.id] ? stockLine(stock[card.id]!) : null} sizes={plan.sizes} />
+                ))}
+              </ProductGrid>
+            </div>
+            {readNext ? <div className={styles.shopNext}>{readNext}</div> : null}
+          </div>
+        </section>
+      ) : shopCards.length || next ? (
+        <section aria-labelledby="shop-the-story" className={[`page-width ${styles.shopStory}`, form.className].filter(Boolean).join(' ')} style={form.style}>
           <h2 id="shop-the-story" className={styles.h2}>
             Shop the story
           </h2>
           <div className={styles.shopGrid} style={{ '--cards': columns.desktop } as CSSProperties}>
             <div className={styles.shopCards}>
-              <ProductGrid columns={columns} label="Shop the story">
-                {shopCards.map((card) => (
+              <ProductGrid columns={columns} label="Shop the story" className={form.className ? railParts.cards : undefined}>
+                {shopCards.map((card, index) => (
                   <ProductCard
                     key={card.id}
                     product={card}
                     stockLine={stock[card.id] ? stockLine(stock[card.id]!) : null}
                     // From 1080 px Read next takes a column as wide as a card beside them.
-                    sizes={cardImageSizes({ ...columns, desktop: columns.desktop === 4 ? 5 : 4 })}
+                    sizes={cardSizes(index)}
                   />
                 ))}
               </ProductGrid>
-              {pieces.length ? (
-                <div className={styles.shopFooter}>
-                  <p className={styles.shopNote}>Complimentary delivery and returns across India. Prices include GST.</p>
-                  {pieces.length > 1 ? (
-                    <ShopTheLook
-                      pieces={pieces}
-                      title="Shop the story"
-                      label={`${shopAllLabel(pieces.length)}, ${formatINR(total)}`}
-                      appearance="primary"
-                      fallbackHref={pieces[0]!.href}
-                    />
-                  ) : (
-                    <Link href={pieces[0]!.href} className={styles.shopOne}>
-                      Shop {inSentence(pieces[0]!.name)}
-                    </Link>
-                  )}
-                </div>
-              ) : null}
+              {shopWords ? <div className={styles.shopFooter}>{shopWords}</div> : null}
             </div>
-            {next ? (
-              <aside aria-label="Read next" className={styles.readNext}>
-                <StoryCard
-                  story={next}
-                  variant="tile"
-                  kicker="Read next"
-                  headingLevel={3}
-                  sizes="(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-width: 768px) 200px, 104px"
-                  className={styles.readNextCard}
-                />
-              </aside>
-            ) : null}
+            {readNext}
           </div>
         </section>
       ) : null}

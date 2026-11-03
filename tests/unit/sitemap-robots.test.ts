@@ -22,6 +22,13 @@ vi.mock('@/server/catalog', () => catalog)
 const site = vi.hoisted(() => ({ listPages: vi.fn(), listStories: vi.fn(), getSettings: vi.fn() }))
 vi.mock('@/server/site', () => site)
 
+// Both sides open, never changed (src/server/site/sides.ts reads the database).
+const sides = vi.hoisted(() => ({
+  getShopScope: vi.fn(async () => ({ state: 'both', open: ['women', 'men'], only: null, closed: null })),
+  getSidesChanges: vi.fn(async () => ({ changedAt: null, turnedOnAt: { women: null, men: null } })),
+}))
+vi.mock('@/server/site/sides', () => sides)
+
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
 import { contentPages, journalStories } from '@/content'

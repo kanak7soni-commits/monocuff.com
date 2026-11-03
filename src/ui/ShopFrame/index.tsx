@@ -1,10 +1,11 @@
 import { Suspense, type ReactNode } from 'react'
 import type { ShopScope } from '@/lib/sides'
 import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
 import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
 import { SiteFooter } from '@/ui/SiteFooter'
 import { SiteHeader } from '@/ui/SiteHeader'
-import { DeferPath } from '@/ui/SideSwitch/side'
+import { DeferPath, ShopScopeProvider } from '@/ui/SideSwitch/side'
 import { ToastRegion } from '@/ui/Toast'
 import styles from './ShopFrame.module.css'
 
@@ -29,9 +30,13 @@ export function ShopFrame({ children, deferPath = false, scope }: ShopFrameProps
   return deferPath ? <DeferPath>{frame}</DeferPath> : frame
 }
 
-async function Frame({ children, scope }: { children: ReactNode; scope?: ShopScope }) {
-  const { policies } = await getSettings()
+async function Frame({ children, scope: given }: { children: ReactNode; scope?: ShopScope }) {
+  // The shop's scope is in the static shell (it reads no request); the Client Components under the
+  // frame (the menus, search, the bag drawer) take it from <ShopScopeProvider>, never from the cookie.
+  const [{ policies }, live] = await Promise.all([getSettings(), getShopScope()])
+  const scope = given ?? live
   return (
+    <ShopScopeProvider scope={scope}>
     <BagProvider promises={{ returnDays: policies.returnDays, upiMaxPerTransaction: policies.upiMaxPerTransaction }}>
       <div className={styles.frame}>
         <a href="#main" className="skip-link">
@@ -48,5 +53,6 @@ async function Frame({ children, scope }: { children: ReactNode; scope?: ShopSco
       </Suspense>
       <ToastRegion />
     </BagProvider>
+    </ShopScopeProvider>
   )
 }

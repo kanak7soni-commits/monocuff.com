@@ -17,6 +17,11 @@ export interface NotFoundBodyProps {
   closed?: Side | null
   /** The shop's scope; the live one when left out (the office's preview passes another). */
   scope?: ShopScope
+  /**
+   * Holds the place of the words while they are worked out for the request (src/app/not-found.tsx):
+   * the same layout and height, the words not shown, so nothing moves and no wrong words flash.
+   */
+  placeholder?: boolean
 }
 
 /** The ordinary 404's four links (§10.3): with one side open, its New in and first category with items. */
@@ -33,7 +38,7 @@ async function helpfulLinks(scope: ShopScope) {
  * can sit between any header and footer; the page supplies `<main>`. The same layout serves the
  * closed-side page (`closed`), with its own heading, sentence and links: four rows always.
  */
-export async function NotFoundBody({ className, closed = null, scope: given }: NotFoundBodyProps) {
+export async function NotFoundBody({ className, closed = null, scope: given, placeholder = false }: NotFoundBodyProps) {
   const scope = given ?? (await getShopScope())
   const words = closed ? closedSidePage(closed) : null
   const links = words ? words.links : await helpfulLinks(scope)
@@ -45,7 +50,7 @@ export async function NotFoundBody({ className, closed = null, scope: given }: N
         </PatternPaper>
       </div>
 
-      <div className={styles.text}>
+      <div className={styles.text} {...(placeholder ? { 'aria-hidden': true, inert: true, style: { visibility: 'hidden' as const } } : {})}>
         <div className={styles.heading}>
           <h1 className={styles.title}>{words ? words.title : 'We can’t find that page'}</h1>
           <p className={styles.lede}>{words ? words.lede : 'The link may be out of date, or the page may have moved.'}</p>
