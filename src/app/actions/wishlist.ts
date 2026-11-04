@@ -2,13 +2,17 @@
 
 import { refresh } from 'next/cache'
 import { isRowId } from '@/lib/ids'
-import { addToWishlist, setWishlistSize, toggleWishlist } from '@/server/wishlist'
+import { addToWishlist, setWishlistSize, toggleWishlistChange } from '@/server/wishlist'
 
-/** Returns true when the product is now in the wishlist. */
+/**
+ * Returns true when the product is now in the wishlist. Nothing changed (a piece no longer on sale,
+ * on a page drawn before its side was turned off) leaves the page as it is, so the heart can say why
+ * (SIDES.md §18.4) instead of the page being drawn again as a missing one.
+ */
 export async function toggleWishlistAction(productId: number): Promise<boolean> {
   if (!isRowId(productId)) return false
-  const saved = await toggleWishlist(productId)
-  refresh()
+  const { saved, changed } = await toggleWishlistChange(productId)
+  if (changed) refresh()
   return saved
 }
 

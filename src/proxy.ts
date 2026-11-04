@@ -192,13 +192,26 @@ function forgetSideCookie(request: NextRequest, response: NextResponse, scope: S
   return response
 }
 
+/**
+ * The closed-side header is the proxy's own word to the 404 page: one sent by a browser is dropped
+ * before the page reads it, so no visitor can make an unknown address claim a side is off.
+ */
+function withoutClosedSideHeader(request: NextRequest): { request: { headers: Headers } } | undefined {
+  if (!request.headers.has(UNAVAILABLE_HEADER)) return undefined
+  const headers = new Headers(request.headers)
+  headers.delete(UNAVAILABLE_HEADER)
+  return { request: { headers } }
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const segments = pathname.split('/').filter(Boolean)
   const first = segments[0] ?? ''
-  if (first === 'admin') return adminResponse(request)
+  const passOn = withoutClosedSideHeader(request)
+  if (first === 'admin') return adminResponse(request, passOn)
   const scope = await shopScope()
   const answer = (response: NextResponse) => forgetSideCookie(request, response, scope)
+  const notFoundPage = () => NextResponse.rewrite(new URL('/_not-found', request.url), passOn)
 
   // The bare address opens the side open, else the side the shopper last browsed, Women by default
   // (always 307, never permanent, keeping the query string: §17.2).
@@ -209,7 +222,7 @@ export async function proxy(request: NextRequest) {
     target.search = request.nextUrl.search
     return answer(NextResponse.redirect(target, 307))
   }
-  if (!KNOWN_FIRST_SEGMENTS.has(first)) return answer(NextResponse.rewrite(new URL('/_not-found', request.url)))
+  if (!KNOWN_FIRST_SEGMENTS.has(first)) return answer(notFoundPage())
 
   // A page of the side that is off answers the closed-side page with a 404 (§10.4, §18.2): its home
   // and every address under it, a product of that side, a story written for it, a fabric only its
@@ -224,7 +237,7 @@ export async function proxy(request: NextRequest) {
     let known = await collectionSlugs()
     if (known && !known[first].has(slug)) known = await collectionSlugs(RECHECK_MS)
     if (known && !known[first].has(slug)) {
-      return answer(NextResponse.rewrite(new URL('/_not-found', request.url)))
+      return answer(notFoundPage())
     }
   }
 
@@ -233,7 +246,7 @@ export async function proxy(request: NextRequest) {
     let known = await productSlugs()
     if (known && !known.has(slug)) known = await productSlugs(RECHECK_MS)
     if (known && !known.has(slug)) {
-      return answer(NextResponse.rewrite(new URL('/_not-found', request.url)))
+      return answer(notFoundPage())
     }
     if (closed && pageLoad && known?.get(slug) === closed) return answer(closedSidePage(request, closed))
   }
@@ -243,7 +256,7 @@ export async function proxy(request: NextRequest) {
     let known = await editorialPaths()
     if (known && !known.has(path)) known = await editorialPaths(RECHECK_MS)
     if (known && !known.has(path)) {
-      return answer(NextResponse.rewrite(new URL('/_not-found', request.url)))
+      return answer(notFoundPage())
     }
     if (closed && pageLoad && (first === 'journal' || first === 'fabrics') && known?.get(path) === closed) return answer(closedSidePage(request, closed))
   }
@@ -261,10 +274,10 @@ export async function proxy(request: NextRequest) {
     if (verdict === 'sign-in') return answer(NextResponse.redirect(new URL(signInHref(pathname), request.url), 307))
     if (verdict === 'not-found') {
       // An invoice keeps the plain print frame ("We can't find that invoice"); the account, the shop's 404.
-      return answer(NextResponse.rewrite(new URL(first === 'invoice' ? '/invoice/unavailable' : '/_not-found', request.url)))
+      return answer(NextResponse.rewrite(new URL(first === 'invoice' ? '/invoice/unavailable' : '/_not-found', request.url), passOn))
     }
   }
-  return answer(NextResponse.next())
+  return answer(NextResponse.next(passOn))
 }
 
 /*
@@ -280,7 +293,7 @@ export async function proxy(request: NextRequest) {
  * office response, redirects included, is kept out of search engines. The pages and Server
  * Actions still check the session and the role for themselves (src/server/admin/session.ts).
  */
-async function adminResponse(request: NextRequest): Promise<NextResponse> {
+async function adminResponse(request: NextRequest, passOn?: { request: { headers: Headers } }): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl
   const token = request.cookies.get(store.storageKeys.staff)?.value
   const session = token
@@ -313,7 +326,7 @@ async function adminResponse(request: NextRequest): Promise<NextResponse> {
       }
     }
   }
-  const response = goTo && isAdminPath(goTo.split('?')[0]!) ? NextResponse.redirect(new URL(goTo, request.url), 307) : NextResponse.next()
+  const response = goTo && isAdminPath(goTo.split('?')[0]!) ? NextResponse.redirect(new URL(goTo, request.url), 307) : NextResponse.next(passOn)
   if (token && session?.found?.touched && session.options) response.cookies.set(store.storageKeys.staff, token, session.options)
   // A cookie whose session has ended (expired, signed out elsewhere, deactivated) is forgotten.
   if (token && session && !session.found) response.cookies.delete(store.storageKeys.staff)

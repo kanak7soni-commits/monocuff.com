@@ -269,6 +269,15 @@ test.describe('old links and search engines (§17)', () => {
       expect(answer.html, path).toContain(NOT_FOUND)
       expect(answer.html, path).not.toContain(CLOSED_PAGE)
     }
+    // The closed-side page is the proxy's word alone: a visitor who sends its header themselves
+    // gets the ordinary 404 for an unknown address, and the page asked for otherwise.
+    const forged = await fetchPage(request, '/nothing-here', { 'x-shop-closed-side': 'men' })
+    expect(forged.status).toBe(404)
+    expect(forged.html).toContain(NOT_FOUND)
+    expect(forged.html).not.toContain(CLOSED_PAGE)
+    const forgedOpen = await fetchPage(request, '/women/new-in', { 'x-shop-closed-side': 'men' })
+    expect(forgedOpen.status).toBe(200)
+    expect(forgedOpen.html).not.toContain(CLOSED_PAGE)
     // robots.txt never disallows a side.
     const robots = await (await request.get('/robots.txt')).text()
     expect(robots).not.toMatch(/Disallow: \/(men|women)/)
@@ -283,9 +292,42 @@ test.describe('old links and search engines (§17)', () => {
   })
 })
 
+/** The Ink Coat in M, every colour: the order below holds one while it waits for payment. */
+async function inkCoatM(): Promise<number> {
+  const [row] = await db<{ n: number }[]>`
+    select coalesce(sum(v.stock), 0)::int as n from variants v join products p on p.id = v.product_id where p.slug = 'the-ink-coat' and v.size = 'M'`
+  return row!.n
+}
+
+/**
+ * The shopper never pays. Their payment page is open and checking, the order's time to pay runs
+ * out, and on its next check the shop cancels the order and puts the piece back on the shelf (its
+ * own expiry, src/server/orders.ts), so the specs after this one find the stock they started with.
+ */
+async function releaseUnpaid(page: Page, paymentId: string) {
+  await page.goto(`/checkout/pay/${paymentId}`)
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+  await db`
+    update orders set payment_due_by = now() - interval '1 minute'
+    where status = 'pending_payment' and id = (select order_id from payments where id = ${paymentId})`
+  await expect(page.getByRole('heading', { name: 'The time to pay for this order has run out' })).toBeVisible({ timeout: 20_000 })
+  const [order] = await db<{ status: string }[]>`select o.status::text from orders o join payments p on p.order_id = o.id where p.id = ${paymentId}`
+  expect(order!.status).toBe('cancelled')
+}
+
 test.describe('a bag holding the other side’s piece (§13)', () => {
+  /** The order placed below and not paid for, until its piece is back on the shelf. */
+  let unpaid: string | null = null
+
+  test.afterEach(async ({ page }) => {
+    // A test stopped before releasing its order releases it here, so later specs keep their stock.
+    if (unpaid) await releaseUnpaid(page, unpaid)
+    unpaid = null
+  })
+
   test('counts and charges only what is on sale, refuses a checkout drawn before the change, and keeps the line', async ({ page, browser }) => {
     test.setTimeout(180_000)
+    const inkBefore = await inkCoatM()
     const office = await browser.newContext()
     const owner = await office.newPage()
     await keepOfficeOffShop(owner)
@@ -338,6 +380,8 @@ test.describe('a bag holding the other side’s piece (§13)', () => {
     await expect(page.getByRole('button', { name: /^Pay ₹/ })).toHaveText(`Pay ${total}`)
     await pay.click()
     await expect(page).toHaveURL(/\/pay\//, { timeout: 30_000 })
+    unpaid = new URL(page.url()).pathname.split('/').pop()!
+    expect(await inkCoatM()).toBe(inkBefore - 1)
     const lines = await db<{ slug: string }[]>`
       select p.slug from cart_lines l join variants v on v.id = l.variant_id join products p on p.id = v.product_id`
     expect(lines.map((l) => l.slug)).toContain('the-reading-coat')
@@ -347,6 +391,69 @@ test.describe('a bag holding the other side’s piece (§13)', () => {
     await page.goto('/bag')
     await expect(page.getByRole('main').getByText('The Reading Coat').first()).toBeVisible()
     await office.close()
+
+    // The order is never paid for: its time runs out and the Ink Coat goes back on the shelf.
+    await releaseUnpaid(page, unpaid)
+    unpaid = null
+    expect(await inkCoatM()).toBe(inkBefore)
+  })
+})
+
+test.describe('a page drawn before the change (§18.4)', () => {
+  test('refuses Add to bag, the wishlist and Notify me in place, and the next visit gets the closed-side page', async ({ page, browser }) => {
+    test.setTimeout(180_000)
+    const started = new Date()
+    const contact = `drawn.before.${test.info().project.name}@example.in`
+    // Size 44 of the Reading Coat is sold out for this test, so Notify me is offered.
+    const [size44] = await db<{ id: number; stock: number }[]>`
+      select v.id, v.stock from variants v join products p on p.id = v.product_id where p.slug = 'the-reading-coat' and v.size = '44' order by v.colour_id limit 1`
+    await db`update variants set stock = 0 where id = ${size44!.id}`
+    try {
+      await page.goto('/products/the-reading-coat')
+      const sizes = page.getByRole('group', { name: /^Size(: \S+)?$/ })
+      await expect(async () => {
+        await sizes.getByRole('button', { name: /^40( |$)/ }).click()
+        await expect(page.getByRole('group', { name: 'Size: 40' })).toBeVisible({ timeout: 1000 })
+      }).toPass({ timeout: 30_000 })
+
+      // Men goes off in the office while the page is open.
+      const office = await browser.newContext()
+      const owner = await office.newPage()
+      await keepOfficeOffShop(owner)
+      await signIn(owner, 'owner', '/admin/sides')
+      await turnSide(owner, 'men', false)
+      await office.close()
+
+      const main = page.getByRole('main')
+      await main.getByRole('button', { name: 'Add to bag', exact: true }).first().click()
+      await expect(main.getByRole('alert').filter({ hasText: 'This item is no longer available.' })).toBeVisible()
+      // The heart says so too, and the page stays as it is: it is not drawn again as a missing page.
+      await main.getByRole('button', { name: 'Add to wishlist' }).first().click()
+      await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('This item is no longer available.')
+      await expect(page.getByRole('heading', { level: 1, name: /The Reading Coat/ })).toBeVisible()
+      // Notify me for the sold-out size.
+      await sizes.getByRole('button', { name: /^44( |$)/ }).click()
+      const field = main.getByRole('textbox', { name: 'Email address or mobile number' })
+      await field.fill(contact)
+      await field.press('Enter')
+      await expect(main.getByText('This item is no longer available.').last()).toBeVisible()
+
+      // Nothing was kept of any of it.
+      const kept = await db<{ n: number }[]>`
+        select ((select count(*) from cart_lines l join variants v on v.id = l.variant_id join products p on p.id = v.product_id
+                  where p.slug = 'the-reading-coat' and l.added_at >= ${started})
+              + (select count(*) from wishlist_items w join products p on p.id = w.product_id
+                  where p.slug = 'the-reading-coat' and w.created_at >= ${started})
+              + (select count(*) from notify_requests where contact = ${contact}))::int as n`
+      expect(kept[0]!.n).toBe(0)
+
+      // The next visit reaches the server and gets the closed-side page.
+      const response = await page.goto('/products/the-reading-coat')
+      expect(response?.status()).toBe(404)
+      await expect(page.getByRole('heading', { level: 1, name: CLOSED_PAGE })).toBeVisible()
+    } finally {
+      await db`update variants set stock = ${size44!.stock} where id = ${size44!.id}`
+    }
   })
 })
 

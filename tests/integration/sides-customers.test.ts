@@ -12,7 +12,7 @@ import { messagesReadyToSend } from '@/server/messages'
 import { applyPaymentOutcome, placeOrder } from '@/server/orders'
 import { pickupDates, requestReturn, getReturnable } from '@/server/returns'
 import { getWishlistView } from '@/server/shopper'
-import { addToWishlist, getWishlist } from '@/server/wishlist'
+import { addToWishlist, getWishlist, toggleWishlistChange } from '@/server/wishlist'
 
 /*
  * Customers holding the other side's pieces (spec/SIDES.md §13 to §16, §23.2), against a real
@@ -122,6 +122,20 @@ describe('the wishlist (§14)', () => {
     expect(await db.select().from(wishlistItems).where(eq(wishlistItems.productId, reading.productId))).toHaveLength(1)
     await bothOpen()
     expect((await getWishlist()).map((w) => w.productId).sort()).toEqual([ink.productId, reading.productId].sort())
+  })
+
+  it('changes nothing for a closed side’s piece from a page drawn before, and starts no session for it (§18.4)', async () => {
+    const reading = await variant('the-reading-coat', '40')
+    await womenOnly()
+    // A first visit: no session yet, and none is started for a save that is refused.
+    expect(await toggleWishlistChange(reading.productId)).toEqual({ saved: false, changed: false })
+    expect(jar.has('tenter_session')).toBe(false)
+    // An open side's piece is saved as ever, starting the session.
+    const ink = await variant('the-ink-coat', 'M')
+    expect(await toggleWishlistChange(ink.productId)).toEqual({ saved: true, changed: true })
+    expect(jar.has('tenter_session')).toBe(true)
+    expect(await toggleWishlistChange(reading.productId)).toEqual({ saved: false, changed: false })
+    expect(await toggleWishlistChange(ink.productId)).toEqual({ saved: false, changed: true })
   })
 })
 

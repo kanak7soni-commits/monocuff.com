@@ -91,7 +91,9 @@ export async function getVariantStock(productIds: number[]): Promise<Record<numb
     .select({ id: variants.id, stock: variants.stock })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(and(inArray(variants.productId, ids), eq(products.status, 'active')))
+    // Pieces on sale only (SIDES.md §2.4): a look or a story drawn before a side was turned off asks
+    // for nothing of that side's.
+    .where(and(inArray(variants.productId, ids), sellableWhere(await getShopScope())))
   return Object.fromEntries(rows.map((r) => [r.id, Math.max(0, r.stock)]))
 }
 

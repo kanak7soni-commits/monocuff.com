@@ -421,7 +421,7 @@ The Components board on the canvas is the reference; build from it.
 - **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 21 px with a drop cap, a pull quote with a chalk bracket, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
   - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
 - **Phone:**
-  - Menu with categories first, the switch (the switch while both sides are open), Wishlist, Track an order and WhatsApp.
+  - Menu with categories first, the switch (while both sides are open), Wishlist, Track an order and WhatsApp.
   - Two-column grid with a sticky filter button and the filter sheet.
   - Product page with thumbnails (not dots) and a sticky bar with Wishlist and Add to bag.
   - Full-screen bag with "Pay with UPI".

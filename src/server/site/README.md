@@ -703,7 +703,9 @@ the one switch, off with both open so the rails are as built), `isProductShown` 
 `unavailable`; totals and the payment limits from `lines` only; an archived or draft product
 keeps the handling it always had, among `lines` until checkout refuses it, so with both sides open
 the bag and the wishlist are exactly as they were), the wishlist (`getWishlistEntries` with
-`sellable`), Notify me, `notifyBackInStock` (a closed side's requests wait), `placeOrder` (the
+`sellable`; a heart pressed on a page drawn before the change changes nothing, starts no session and
+so leaves the page as it is, saying "This item is no longer available.", `toggleWishlistChange`),
+the live stock of a look or a story (`getVariantStock`), Notify me, `notifyBackInStock` (a closed side's requests wait), `placeOrder` (the
 expected lines of §13.3 and the in-transaction guard, which reads the sides in the transaction) and
 `messagesReadyToSend` (a back-in-stock message for a piece off sale stays queued). Each cached read
 takes the scope's **state as part of its key** (`listProductsIn(filter, state)`…), so an entry worked
@@ -731,7 +733,8 @@ men’s clothing at present.", or the ordinary words for an unknown address); wi
 shell only the browser fills in, so a route of its own for the closed-side page was not used.) A
 request still carrying the side cookie has it deleted. The proxy's product and editorial lists carry each address's side
 (`readProductPaths`, `readEditorialPathsWithSides`), so one read tells a closed address from an
-unknown one. Pages check too (§18.3): `/[side]` and the collection, product and story reads give
+unknown one. The header is the proxy's own: one a browser sends is dropped before any page reads it,
+so no visitor can make an unknown address claim a side is off. Pages check too (§18.3): `/[side]` and the collection, product and story reads give
 nothing for a closed side, so another server within its minute shows at worst the ordinary 404.
 The sitemap lists the side open only, a side back on dated when it came back; robots.txt never
 changes; the default share image is the men's hero with Men only (`defaultShareImage(sides)`).
@@ -828,7 +831,8 @@ is open (`designed: scope.only !== null`), and popular searches are filtered onl
 | `tests/unit/sides-model.test.ts`, `sides-content.test.ts`, `sides-office.test.ts`, `sides-sitemap.test.ts`, `sides-notfound.test.ts`, `sides-page-cache.test.ts` | The model and its rules, the starting content in three states, the office's words and numbers, the sitemap, the 404 words, the page cache's guard (src/server/admin/README.md) |
 | `tests/unit/sides-surfaces.test.ts` | The short-row rule for every rail kind and count (forms, the heading's span, the cards' `sizes`; nothing changed with both sides open), the journal tiles by count, the fabric grids by count, search's lists by count, the search page's words, the size guide's captions and the journal's kickers |
 | `tests/integration/sides-catalogue.test.ts`, `sides-customers.test.ts`, `sides-office.test.ts` | The sellable rule at every choke point, bags, wishlists, Notify me and orders with a side off, the toggle and its refusals |
-| `tests/e2e/sides-core.spec.ts` | On a production build: addresses and status codes, the first request after the toggle on every route family both ways, the bag refused on Pay, search by the side's name, the office per role |
+| `tests/e2e/sides-core.spec.ts` | On a production build: addresses and status codes, the first request after the toggle on every route family both ways, the closed-side header refused from a browser, the bag refused on Pay, a product page drawn before the change refusing Add to bag, the wishlist and Notify me in place, search by the side's name, the office per role |
+| `tests/e2e/sides-build.spec.ts` | The second job of SIDES.md §23.3, skipped in the ordinary run: a build made with Men stored off (`E2E_SIDES_STORED=women`, tests/e2e/fixtures.ts), Men turned on in the office, and the men's home, a collection, a product and the sitemap answering at once with no rebuild. Run it with `E2E_SIDES_STORED=women E2E_PORT=3210 E2E_DIST_DIR=.next-e2e-sides-build npx playwright test tests/e2e/sides-build.spec.ts --project=desktop` |
 | `tests/e2e/sides-surfaces.spec.ts` | On a production build, in each one-side state at 390 and 1440 px: the header, phone menu, search, home, a collection, product pages, the journal, fabrics, the wishlist and the bag walked, every visible word and link checked never to name or lead to the side that is off, the header balanced, the menu's rhythm, no row left with an empty column, no sideways scroll; the bag, checkout and wishlist groups with the other side's pieces |
 
 A spec that changes site content puts it back afterwards, through the office (so the shop's cache

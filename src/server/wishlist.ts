@@ -86,17 +86,32 @@ export async function removeFromWishlist(productId: number) {
 
 /** Adds the product if it is not saved, removes it if it is. Returns the new state. */
 export async function toggleWishlist(productId: number): Promise<boolean> {
-  const viewer = await requireViewer()
-  const [existing] = await db
-    .select({ id: wishlistItems.id })
-    .from(wishlistItems)
-    .where(and(ownerFilter(viewer), eq(wishlistItems.productId, productId)))
-    .limit(1)
+  return (await toggleWishlistChange(productId)).saved
+}
+
+/**
+ * `toggleWishlist`, saying also whether anything changed: a piece that cannot be saved (its side is
+ * off, on a page drawn before the change; SIDES.md §18.4) changes nothing, so the page that asked is
+ * left as it is, with its refusal, instead of being drawn again.
+ */
+export async function toggleWishlistChange(productId: number): Promise<{ saved: boolean; changed: boolean }> {
+  // Read without starting a session: a browser with none has saved nothing, and a refused save
+  // must not set a cookie either (a cookie set by an action draws the page again).
+  const viewer = await getViewer()
+  const [existing] = viewer
+    ? await db
+        .select({ id: wishlistItems.id })
+        .from(wishlistItems)
+        .where(and(ownerFilter(viewer), eq(wishlistItems.productId, productId)))
+        .limit(1)
+    : []
   if (existing) {
     await db.delete(wishlistItems).where(eq(wishlistItems.id, existing.id))
-    return false
+    return { saved: false, changed: true }
   }
-  return addToWishlist(productId)
+  // addToWishlist checks the piece first and starts a session only to save it.
+  const saved = await addToWishlist(productId)
+  return { saved, changed: saved }
 }
 
 export async function setWishlistSize(productId: number, size: string | null) {
