@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Form from 'next/form'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { itemCount, matchesSearch } from '@/lib/listing'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes } from '@/lib/product-display'
@@ -254,7 +254,18 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
                   {lists[index]!
                     .filter((c) => c.count > 0)
                     .map((c) => (
-                      <CategoryRow key={c.slug} side={side} slug={c.slug} label={categoryLabel(side, c.name, scope)} count={c.count} />
+                      <CategoryRow
+                        key={c.slug}
+                        side={side}
+                        slug={c.slug}
+                        // The side's word and the name as separate text, exactly as the page has always set them.
+                        label={
+                          <>
+                            {side === 'men' ? 'Men’s' : 'Women’s'} {c.name.toLowerCase()}
+                          </>
+                        }
+                        count={c.count}
+                      />
                     ))}
                 </ul>
               ))}
@@ -298,7 +309,7 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
   )
 }
 
-function CategoryRow({ side, slug, label, count }: { side: Side; slug: string; label: string; count: number }) {
+function CategoryRow({ side, slug, label, count }: { side: Side; slug: string; label: ReactNode; count: number }) {
   return (
     <li>
       <Link href={`/${side}/${slug}`} className={styles.row}>

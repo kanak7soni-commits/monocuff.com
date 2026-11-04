@@ -184,6 +184,19 @@ function closedSidePage(request: NextRequest, closed: Side): NextResponse {
 }
 
 /**
+ * A Server Action posted from a page of the side that is off, drawn before the change (§18.4). It
+ * runs and answers for itself ("This item is no longer available."), but it carries the header, so
+ * a page drawn again after an action that changed something (a line removed in the bag drawer, a
+ * heart pressed for another piece) is the closed-side page, as a fresh visit would be, rather than
+ * the ordinary 404.
+ */
+function closedSideAction(request: NextRequest, closed: Side): NextResponse {
+  const headers = new Headers(request.headers)
+  headers.set(UNAVAILABLE_HEADER, closed)
+  return NextResponse.next({ request: { headers } })
+}
+
+/**
  * While one side is off the side cookie means nothing (§17.3): it is neither read nor written, and
  * a request that still carries it has it deleted, so the cookie policy's "one cookie" is true.
  */
@@ -226,11 +239,13 @@ export async function proxy(request: NextRequest) {
 
   // A page of the side that is off answers the closed-side page with a 404 (§10.4, §18.2): its home
   // and every address under it, a product of that side, a story written for it, a fabric only its
-  // pieces use. Page loads only: a Server Action posted from a page drawn before the change answers
-  // for itself ("This item is no longer available.", §18.4).
+  // pieces use. A Server Action posted from a page drawn before the change is not rewritten: it
+  // answers for itself ("This item is no longer available.", §18.4), and any page drawn after it is
+  // the closed-side page (closedSideAction).
   const closed = scope?.closed ?? null
   const pageLoad = request.method === 'GET' || request.method === 'HEAD'
-  if (closed && pageLoad && first === closed) return answer(closedSidePage(request, closed))
+  const closedAnswer = (side: Side) => answer(pageLoad ? closedSidePage(request, side) : closedSideAction(request, side))
+  if (closed && first === closed) return closedAnswer(closed)
 
   if ((first === 'women' || first === 'men') && segments.length === 2) {
     const slug = decodeSegment(segments[1]!)
@@ -248,7 +263,7 @@ export async function proxy(request: NextRequest) {
     if (known && !known.has(slug)) {
       return answer(notFoundPage())
     }
-    if (closed && pageLoad && known?.get(slug) === closed) return answer(closedSidePage(request, closed))
+    if (closed && known?.get(slug) === closed) return closedAnswer(closed)
   }
 
   if (EDITORIAL_SECTIONS.has(first)) {
@@ -258,7 +273,7 @@ export async function proxy(request: NextRequest) {
     if (known && !known.has(path)) {
       return answer(notFoundPage())
     }
-    if (closed && pageLoad && (first === 'journal' || first === 'fabrics') && known?.get(path) === closed) return answer(closedSidePage(request, closed))
+    if (closed && (first === 'journal' || first === 'fabrics') && known?.get(path) === closed) return closedAnswer(closed)
   }
 
   /*

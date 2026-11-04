@@ -20,7 +20,7 @@ const STAFF = {
 /** The office's navigation in its groups (CONTENT.md, Office navigation), every section an owner has. */
 const GROUPS = {
   Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Newsletter', 'Messages'],
-  Catalogue: ['Products', 'Stock', 'Categories', 'Fabrics', 'Size guide'],
+  Catalogue: ['Products', 'Stock', 'Categories', 'Women and Men', 'Fabrics', 'Size guide'],
   Site: ['Home pages', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Photographs'],
   Settings: ['Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Staff'],
 } as const

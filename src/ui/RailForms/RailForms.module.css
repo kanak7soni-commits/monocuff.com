@@ -24,6 +24,11 @@
     aspect-ratio: 3 / 2;
   }
 
+  /* A portrait photograph in a landscape frame keeps the head and shoulders (the mockup's 50% 18%). */
+  .formed.phoneFirstWide .cards > li:first-child article > :first-child img {
+    object-position: 50% 18%;
+  }
+
   /* Shop the story with one piece: the card in the left column, the note and the link in the right. */
   .formed.phoneBeside .aside {
     display: grid;
@@ -42,6 +47,11 @@
 
   .formed.tabletFirstWide .cards > li:first-child article > :first-child {
     aspect-ratio: 3 / 2;
+  }
+
+  .formed.tabletFirstWide .cards > li:first-child article > :first-child img,
+  .formed.tabletHalves .cards article > :first-child img {
+    object-position: 50% 18%;
   }
 
   .formed.tabletSpread,
@@ -116,6 +126,10 @@
 
   .formed.desktopHalves .cards article > :first-child {
     aspect-ratio: 4 / 3;
+  }
+
+  .formed.desktopHalves .cards article > :first-child img {
+    object-position: 50% 18%;
   }
 
   /* New in's single form: the second photograph across columns 2 and 3, as tall as the card's beside it. */

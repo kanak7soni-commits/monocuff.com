@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, request as requests, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
 
@@ -7,10 +8,13 @@ import postgres from 'postgres'
  * every route family afterwards (fetched without JavaScript, the office kept from prefetching the
  * shop) answers in the new state, both ways; the addresses of the side that is off answer 404 with
  * the closed-side page in the server HTML, `/` redirects to the side open and the side cookie is
- * deleted; a bag holding the other side's piece counts and charges only what is on sale, and a
- * checkout drawn before the change is refused on Pay with the new total; search finds the open
+ * deleted; a bag holding the other side's piece counts and charges only what is on sale, a
+ * checkout drawn before the change is refused on Pay with the new total, and once the rest is paid
+ * the piece stays in the bag, apart; a product page drawn before the change refuses Add to bag, the
+ * wishlist and Notify me in place, and is drawn again as the closed-side page; search finds the open
  * side's clothes by its name; a manager and an assistant read the page but cannot change it; every
- * office screen says which side is off. Every test leaves both sides on, through the office, so the
+ * office screen says which side is off; the office page and its dialog pass axe and keep the
+ * keyboard inside; turning the side on answers a waiting Notify me request once. Every test leaves both sides on, through the office, so the
  * shop's cache follows and the other specs see the shop as it was.
  */
 
@@ -52,6 +56,15 @@ async function signIn(page: Page, who: keyof typeof EMAIL, path: string) {
  */
 async function keepOfficeOffShop(page: Page) {
   await page.route((url) => url.pathname === '/' || /^\/(women|men|journal|products|fabrics|search|help|legal|about|unavailable)(\/|$)/.test(url.pathname), (route) => route.abort())
+}
+
+/** axe on the page, or on the part named by `include`, with the paper grain set aside (axe cannot see behind it). */
+async function axe(page: Page, include?: string) {
+  const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
+  const builder = new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] })
+  const results = await (include ? builder.include(include) : builder).analyze()
+  await plain.evaluate((element) => (element as Element).remove())
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
 /** Turns a side on or off as the owner, through the dialog, with a note for the history. */
@@ -315,14 +328,31 @@ async function releaseUnpaid(page: Page, paymentId: string) {
   expect(order!.status).toBe('cancelled')
 }
 
+/**
+ * The order paid below, taken out again with its pieces put back on the shelf, so the specs after
+ * this one find the shop, its stock and the office's queues as they started.
+ */
+async function forgetOrder(number: string) {
+  await db.begin(async (tx) => {
+    const [order] = await tx<{ id: string }[]>`select id from orders where number = ${number}`
+    if (!order) return
+    await tx`update variants v set stock = v.stock + l.quantity from order_lines l where l.order_id = ${order.id} and l.variant_id = v.id`
+    await tx`delete from stock_movements where order_id = ${order.id}`
+    await tx`delete from orders where id = ${order.id}`
+  })
+}
+
 test.describe('a bag holding the other side’s piece (§13)', () => {
-  /** The order placed below and not paid for, until its piece is back on the shelf. */
+  /** The order placed below while it waits for payment (its payment's id), then once paid (its number). */
   let unpaid: string | null = null
+  let paid: string | null = null
 
   test.afterEach(async ({ page }) => {
-    // A test stopped before releasing its order releases it here, so later specs keep their stock.
+    // A test stopped halfway releases or forgets its order here, so later specs keep their stock.
     if (unpaid) await releaseUnpaid(page, unpaid)
     unpaid = null
+    if (paid) await forgetOrder(paid)
+    paid = null
   })
 
   test('counts and charges only what is on sale, refuses a checkout drawn before the change, and keeps the line', async ({ page, browser }) => {
@@ -382,25 +412,45 @@ test.describe('a bag holding the other side’s piece (§13)', () => {
     await expect(page).toHaveURL(/\/pay\//, { timeout: 30_000 })
     unpaid = new URL(page.url()).pathname.split('/').pop()!
     expect(await inkCoatM()).toBe(inkBefore - 1)
-    const lines = await db<{ slug: string }[]>`
-      select p.slug from cart_lines l join variants v on v.id = l.variant_id join products p on p.id = v.product_id`
-    expect(lines.map((l) => l.slug)).toContain('the-reading-coat')
+
+    // Paid on the gateway's page: the Ink Coat is ordered, and the Reading Coat stays in the bag,
+    // apart, until the customer removes it (§13.4).
+    await expect(page.getByRole('heading', { level: 1, name: 'Test payment gateway' })).toBeVisible()
+    const gateway = page.getByRole('main')
+    await gateway.getByLabel('Card number').fill('4111 1111 1111 1111')
+    await gateway.getByLabel('Expiry date (MM/YY)').fill('0829')
+    await gateway.getByLabel('CVV').fill('123')
+    await page.getByRole('button', { name: `Pay ${total}` }).click()
+    await gateway.getByLabel('One-time password').fill('123456')
+    await page.getByRole('button', { name: 'Submit' }).click()
+    await expect(page).toHaveURL(/\/order\/TN-\d+$/, { timeout: 30_000 })
+    paid = page.url().split('/').pop()!
+    unpaid = null
+    await expect(page.getByRole('heading', { level: 1, name: 'Thank you, Meera' })).toBeVisible()
+    await page.goto('/bag')
+    const bag = page.getByRole('main')
+    await expect(bag.getByText('Your bag is empty.')).toBeVisible()
+    const group = bag.getByRole('region', { name: 'No longer available' })
+    await expect(group).toContainText('The Reading Coat')
+    await expect(page.getByRole('banner').getByRole('link', { name: /^Bag/ }).first()).toHaveAccessibleName('Bag, empty')
 
     // Men on again: the line is an ordinary line.
     await turnSide(owner, 'men', true)
     await page.goto('/bag')
-    await expect(page.getByRole('main').getByText('The Reading Coat').first()).toBeVisible()
+    await expect(bag.getByRole('heading', { level: 1 })).toHaveText('Your bag (1)')
+    await expect(bag.getByText('The Reading Coat').first()).toBeVisible()
+    await expect(group).toHaveCount(0)
     await office.close()
 
-    // The order is never paid for: its time runs out and the Ink Coat goes back on the shelf.
-    await releaseUnpaid(page, unpaid)
-    unpaid = null
+    // The paid order is taken out again and the Ink Coat put back, for the specs after this one.
+    await forgetOrder(paid)
+    paid = null
     expect(await inkCoatM()).toBe(inkBefore)
   })
 })
 
 test.describe('a page drawn before the change (§18.4)', () => {
-  test('refuses Add to bag, the wishlist and Notify me in place, and the next visit gets the closed-side page', async ({ page, browser }) => {
+  test('refuses Add to bag, the wishlist and Notify me in place, and the page drawn again or the next visit is the closed-side page', async ({ page, browser }) => {
     test.setTimeout(180_000)
     const started = new Date()
     const contact = `drawn.before.${test.info().project.name}@example.in`
@@ -409,8 +459,18 @@ test.describe('a page drawn before the change (§18.4)', () => {
       select v.id, v.stock from variants v join products p on p.id = v.product_id where p.slug = 'the-reading-coat' and v.size = '44' order by v.colour_id limit 1`
     await db`update variants set stock = 0 where id = ${size44!.id}`
     try {
-      await page.goto('/products/the-reading-coat')
+      // The gloves in the bag, for a change made from the page later on.
+      await page.goto('/products/the-driving-gloves')
       const sizes = page.getByRole('group', { name: /^Size(: \S+)?$/ })
+      await expect(async () => {
+        await sizes.getByRole('button', { name: /^8( |$)/ }).click()
+        await expect(page.getByRole('group', { name: 'Size: 8' })).toBeVisible({ timeout: 1000 })
+      }).toPass({ timeout: 30_000 })
+      await page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).first().click()
+      await expect(page.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
+      await page.keyboard.press('Escape')
+
+      await page.goto('/products/the-reading-coat')
       await expect(async () => {
         await sizes.getByRole('button', { name: /^40( |$)/ }).click()
         await expect(page.getByRole('group', { name: 'Size: 40' })).toBeVisible({ timeout: 1000 })
@@ -437,6 +497,15 @@ test.describe('a page drawn before the change (§18.4)', () => {
       await field.fill(contact)
       await field.press('Enter')
       await expect(main.getByText('This item is no longer available.').last()).toBeVisible()
+
+      // An action that does change something draws the page again: as the closed-side page a fresh
+      // visit gets, not the ordinary 404. Here, the gloves taken out of the bag in the drawer.
+      await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).first().click()
+      const drawer = page.getByRole('dialog', { name: 'Your bag' })
+      await drawer.getByRole('button', { name: 'Remove the Driving Gloves' }).click()
+      await expect(page.getByRole('heading', { level: 1, name: CLOSED_PAGE })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: /find that page/ })).toHaveCount(0)
+      await page.keyboard.press('Escape')
 
       // Nothing was kept of any of it.
       const kept = await db<{ n: number }[]>`
@@ -517,6 +586,7 @@ test.describe('the office (§20)', () => {
     // The only side on keeps no button.
     await expect(page.getByRole('button', { name: 'Turn off Women' })).toHaveCount(0)
     await expect(page.getByText('One side stays on. Turn Men on before turning Women off.')).toBeVisible()
+    await axe(page)
 
     // Every office screen says so.
     const viewport = page.viewportSize()!
@@ -540,17 +610,44 @@ test.describe('the office (§20)', () => {
       await context.close()
     }
 
+    // A customer asked to hear about a men's size, and it came back in stock while Men was off: the
+    // request waits, and turning Men on answers it once, in the same change (§16, §19).
+    const contact = `waiting.${test.info().project.name}@example.in`
+    const [waiting] = await db<{ id: number }[]>`
+      select v.id from variants v join products p on p.id = v.product_id where p.slug = 'the-reading-coat' and v.stock > 0 order by v.id limit 1`
+    await db`delete from outbox where recipient = ${contact}`
+    await db`delete from notify_requests where contact = ${contact}`
+    await db`insert into notify_requests (variant_id, contact) values (${waiting!.id}, ${contact})`
+
     // The staff preview of Men on again.
     await page.goto('/admin/sides')
-    await page.getByRole('button', { name: 'Turn on Men', exact: true }).click()
+    const turnOn = page.getByRole('button', { name: 'Turn on Men', exact: true })
+    await turnOn.click()
     const on = page.getByRole('dialog', { name: 'Turn on Men?' })
     await expect(on).toContainText(`${men} products go back on sale, with the prices and stock they have now.`)
+    await expect(on).toContainText(/\d+ customers? asked to hear when a size is back, and it is in stock now\. (They are|Each is) sent one message, as promised\./)
+    // The dialog in a one-side state: nothing for axe, and the keyboard stays inside it both ways.
+    await axe(page, 'dialog[open]')
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press(key)
+        expect(await on.evaluate((element) => element.contains(document.activeElement)), `${key} ${i + 1}`).toBe(true)
+      }
+    }
     const preview = on.getByRole('link', { name: /Preview the shop with Men on again/ })
     await expect(preview).toHaveAttribute('href', '/admin/preview/sides/men?on=men')
     await on.getByRole('button', { name: 'Go back' }).click()
     await expect(on).toBeHidden()
 
     await turnSide(page, 'men', true)
+    // The waiting request was answered with one message, and is not answered again.
+    const sent = await db<{ body: string }[]>`select body from outbox where template = 'back-in-stock' and recipient = ${contact}`
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.body).toContain('/products/the-reading-coat')
+    const [answered] = await db<{ notified: boolean }[]>`select notified_at is not null as notified from notify_requests where contact = ${contact}`
+    expect(answered!.notified).toBe(true)
+    await db`delete from outbox where recipient = ${contact}`
+    await db`delete from notify_requests where contact = ${contact}`
     await page.goto('/admin')
     await expect(page.getByRole('link', { name: 'Men is off', exact: true })).toHaveCount(0)
     await expect(page.getByText('Men is off. The shop shows Women only.')).toHaveCount(0)
