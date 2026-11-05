@@ -9,7 +9,7 @@ import { addToBag, getBagCount, getCart, removeLine, setLineQuantity } from '@/s
 import { db } from '@/server/db/client'
 import { cartLines, notifyRequests, orders, outbox, products, rateLimitHits, siteDocuments, variants, wishlistItems } from '@/server/db/schema'
 import { messagesReadyToSend } from '@/server/messages'
-import { applyPaymentOutcome, placeOrder } from '@/server/orders'
+import { applyPaymentOutcome, placeOrder, retryPayment } from '@/server/orders'
 import { pickupDates, requestReturn, getReturnable } from '@/server/returns'
 import { getWishlistView } from '@/server/shopper'
 import { addToWishlist, getWishlist, toggleWishlistChange } from '@/server/wishlist'
@@ -192,6 +192,43 @@ describe('checkout while a side goes off (§13.3)', () => {
     await applyPaymentOutcome(placed.paymentId!, { kind: 'captured' })
     const [order] = await db.select({ status: orders.status }).from(orders).where(eq(orders.number, placed.orderNumber))
     expect(order!.status).toBe('confirmed')
+  })
+
+  it('honours a men’s order on its payment page after Men goes off: Try again, then paid, the bag keeping what was not ordered (§13.4)', async () => {
+    const reading = await variant('the-reading-coat', '42')
+    const gloves = await variant('the-driving-gloves', '8')
+    await addToBag(reading.id)
+    await addToBag(gloves.id)
+    const placed = await placeOrder(checkout({ method: 'card' }, { expected: await shown() }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    // While the order waits for payment, another men's piece goes in the bag; then Men goes off.
+    const crew = await variant('the-moss-crew', 'M')
+    await addToBag(crew.id)
+    await womenOnly()
+    // The bag still holds what was ordered until it is paid for: the gloves on sale, both coats apart.
+    const waiting = await getCart()
+    expect(waiting.lines.map((l) => l.name)).toEqual(['The Driving Gloves'])
+    expect(waiting.unavailable.map((l) => l.name).sort()).toEqual(['The Moss Crew', 'The Reading Coat'])
+
+    // The first attempt is declined; "Try again" starts another for the same order and amount.
+    await applyPaymentOutcome(placed.paymentId!, { kind: 'failed', reason: 'Declined by your bank' })
+    const retry = await retryPayment(placed.orderNumber, { method: 'upi', flow: 'qr' })
+    expect(retry.ok).toBe(true)
+    if (!retry.ok) return
+    await applyPaymentOutcome(retry.paymentId!, { kind: 'captured' })
+    const [order] = await db.select({ id: orders.id, status: orders.status }).from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order!.status).toBe('confirmed')
+    // The Reading Coat stays sold to this order: its stock is not put back.
+    expect((await variant('the-reading-coat', '42')).stock).toBe(reading.stock - 1)
+    // Only the lines ordered leave the bag; the Moss Crew, added later, stays apart until removed.
+    const after = await getCart()
+    expect(after.lines).toEqual([])
+    expect(after.unavailable.map((l) => l.name)).toEqual(['The Moss Crew'])
+    // The confirmation reached the outbox like any other.
+    const sent = await db.select({ body: outbox.body }).from(outbox).where(eq(outbox.template, 'order-confirmed'))
+    expect(sent.some((m) => m.body.includes(placed.orderNumber))).toBe(true)
+    await db.delete(cartLines)
   })
 })
 

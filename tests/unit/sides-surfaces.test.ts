@@ -36,7 +36,7 @@ describe('the short-row rule (railPlan, §7.1)', () => {
 
   it('leaves full rows as built in a one-side shop', () => {
     expect(isBuilt(railPlan('alsoLike', 4))).toBe(true)
-    expect(isBuilt(railPlan('story', 4))).toBe(true)
+    expect(isBuilt(railPlan('story', 6))).toBe(true)
     // Complete the look of three is built from 768 px; on phones its odd third card goes across both columns.
     const look = railPlan('look', 3)
     expect([look.phone, look.tablet, look.desktop]).toEqual(['firstWide', 'built', 'built'])
@@ -108,6 +108,24 @@ describe('the short-row rule (railPlan, §7.1)', () => {
     expect(four.phone).toBe('built')
     // Four cards and Read next share five columns from 1080 px.
     expect(four.sizes.startsWith('(min-width: 1440px) 244px')).toBe(true)
+  })
+
+  it('never leaves Shop the story short on tablets: three columns while they fill their rows, otherwise two', () => {
+    // Three and six fill rows of three, as built.
+    for (const count of [3, 6]) expect(railPlan('story', count).tablet, `${count}`).toBe('built')
+    // Four (the packing story with Women only): two rows of two, each card fetched for half the row.
+    const four = railPlan('story', 4)
+    expect([four.phone, four.tablet, four.desktop]).toEqual(['built', 'pairs', 'built'])
+    expect(four.cards.tablet).toBe(2)
+    expect(four.sizes).toContain('(min-width: 768px) 46vw')
+    expect(railFormKeys(four)).toEqual(['tabletPairs'])
+    // Five: the first across both columns in a 3 : 2 frame, then pairs, as on phones.
+    const five = railPlan('story', 5)
+    expect([five.phone, five.tablet, five.desktop]).toEqual(['firstWide', 'firstWide', 'built'])
+    expect(five.firstSizes).toContain('(min-width: 768px) 92vw')
+    expect(five.sizes).toContain('(min-width: 768px) 46vw')
+    // With both sides open every count stays as built.
+    expect(isBuilt(railPlan('story', 4, { designed: false }))).toBe(true)
   })
 
   it('never leaves an empty column: from 1080 px the heading and the cards always fill the four columns', () => {

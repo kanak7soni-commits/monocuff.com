@@ -726,8 +726,9 @@ is as built.
 the query kept); an address of the closed side (its home and everything under it, an active
 product of that side, a story for it, a fabric only it uses) is answered with the shop's 404 page
 (`/_not-found`) and the request header `UNAVAILABLE_HEADER` naming the side: a 404 from the first
-byte, and while a side is off src/app/not-found.tsx draws its words for each request, in the same
-response behind a placeholder of the same height ("This page is not available. We are not selling
+byte, and while a side is off the 404 draws its words for each request (`NotFoundForRequest` in
+src/ui/NotFoundBody/request.tsx, used by src/app/not-found.tsx and by src/app/(shop)/not-found.tsx
+for notFound() in a shop page), in the same response behind a placeholder of the same height ("This page is not available. We are not selling
 men’s clothing at present.", or the ordinary words for an unknown address); with both sides open the
 404 page is static, exactly as it was. (A page that calls notFound() while it is prerendered gets a
 shell only the browser fills in, so a route of its own for the closed-side page was not used.) A
@@ -737,7 +738,8 @@ unknown one. The header is the proxy's own: one a browser sends is dropped befor
 so no visitor can make an unknown address claim a side is off. A Server Action posted from a page
 of the closed side drawn before the change is not rewritten (it answers for itself, "This item is no
 longer available."), but carries the header, so a page drawn again after an action that changed
-something is the closed-side page too (`closedSideAction`). Pages check too (§18.3): `/[side]` and the collection, product and story reads give
+something (its product page's notFound(), drawn by src/app/(shop)/not-found.tsx) is the closed-side
+page too (`closedSideAction`); the tab keeps the shop's own title until the next page load. Pages check too (§18.3): `/[side]` and the collection, product and story reads give
 nothing for a closed side, so another server within its minute shows at worst the ordinary 404.
 The sitemap lists the side open only, a side back on dated when it came back; robots.txt never
 changes; the default share image is the men's hero with Men only (`defaultShareImage(sides)`).
@@ -771,7 +773,7 @@ words apply only while `scope.only` is set.
 | Search dialog and /search | one category list without the side's name: two columns from four rows, one ruled column for three or fewer (`searchCategoryForm`); "New this week" below three pieces as compact rows (`newThisWeekForm`); popular searches that find nothing are left out (`searchesThatFind`); the page's lede and description name no pair of sides (`searchLede`, `searchDescription`) | src/ui/SearchDialog, src/app/(shop)/search, src/lib/rails.ts, src/lib/sides.ts |
 | Home | no gift kickers; gifts, fabrics and journal bands by count; category kickers; stand-ins for hidden picks | src/app/(shop)/[side]/HomeView.tsx, src/lib/site/home.ts |
 | Collections | "Home" as the first crumb; the empty sentence without the side ("We have no tailoring in the shop yet.") | src/app/(shop)/[side]/[category], `breadcrumbRoot`, `emptyCollection` |
-| Product rails, wishlist and confirmation rails, Shop the story | the short-row rule (§7.1): `railPlan(kind, count)` gives each width's form (as built, first card across both phone columns, heading across the free columns, New in's single form, two halves), the heading's span and the cards' `sizes`; `railSection(plan)` (src/ui/RailForms) gives the section its classes | src/lib/rails.ts, src/ui/RailForms, src/app/(shop)/products/[slug], src/app/(shop)/wishlist, src/app/(shop)/order/[number], src/app/(shop)/journal/StoryArticle.tsx |
+| Product rails, wishlist and confirmation rails, Shop the story | the short-row rule (§7.1): `railPlan(kind, count)` gives each width's form (as built, first card across both phone columns, Shop the story in two tablet columns where three would leave its last row short, heading across the free columns, New in's single form, two halves), the heading's span and the cards' `sizes`; `railSection(plan)` (src/ui/RailForms) gives the section its classes | src/lib/rails.ts, src/ui/RailForms, src/app/(shop)/products/[slug], src/app/(shop)/wishlist, src/app/(shop)/order/[number], src/app/(shop)/journal/StoryArticle.tsx |
 | Journal | the category as every kicker (`journalLabel`, `storyKicker`); the index's tiles by count (`journalGrid`); Shop the story by count, with Read next as the band when nothing of the story is on sale | src/ui/StoryCard, src/lib/journal-grid.ts, src/app/(shop)/journal |
 | Fabrics | /fabrics in three or four equal columns for three or four fabrics (`fabricIndexForm`); "Other fabrics" in the home band's short form for one to three, and in four columns for four (`otherFabricsForm(n, { designed })`) | src/lib/site/catalogue.ts, src/app/(shop)/fabrics |
 | Size guide | the open side's sections and headings (the starting content's conditions) and captions without the side's name (`sizeChartTable(…, state)`) | src/content/help.ts, src/lib/site/size-charts.ts |

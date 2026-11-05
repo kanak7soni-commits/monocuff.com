@@ -194,6 +194,30 @@ async function expectNoEmptyColumn(band: Locator, where: string) {
   expect(Math.abs(result.right - result.rowRight), `${where}: the last row of ${result.cards} ends ${Math.round(result.right - result.rowRight)} px short`).toBeLessThanOrEqual(2)
 }
 
+/**
+ * Every photograph in the band is drawn no wider than the photograph it fetched (§23.3, sharpness):
+ * the width the chosen `srcset` candidate was made for (`w` in the image address) covers its drawn
+ * width at the device's pixel ratio, so a card the short-row rule widened does not show a blurred
+ * photograph fetched for a narrower `sizes`. Each photograph is brought into view so a lazy one loads.
+ */
+async function expectSharpPhotographs(band: Locator, where: string) {
+  if (!(await band.count())) return
+  const images = band.first().locator('img[srcset]')
+  const count = await images.count()
+  for (let i = 0; i < count; i++) {
+    const image = images.nth(i)
+    if (!(await image.isVisible())) continue
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: `${where}: photograph ${i + 1} loads` }).toBe(true)
+    const drawn = await image.evaluate((img: HTMLImageElement) => {
+      const fetched = Number(new URL(img.currentSrc, location.href).searchParams.get('w'))
+      return { fetched, needed: img.getBoundingClientRect().width * devicePixelRatio, alt: img.alt.slice(0, 40) }
+    })
+    if (!drawn.fetched) continue
+    expect(drawn.fetched, `${where}: "${drawn.alt}" drawn ${Math.round(drawn.needed)} px wide from a ${drawn.fetched} px photograph`).toBeGreaterThanOrEqual(Math.floor(drawn.needed))
+  }
+}
+
 /** Opens a page and waits until it has hydrated (the header's request-time parts have streamed in). */
 async function open(page: Page, path: string) {
   const response = await page.goto(path)
@@ -282,8 +306,12 @@ for (const openSide of ['women', 'men'] as const) {
         await expectNoOverflow(page, path)
         for (const id of ['complete-the-look', 'you-may-also-like', 'home-gifts-title', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
           await expectNoEmptyColumn(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id}`)
+          await expectSharpPhotographs(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id}`)
         }
-        if (path === '/journal') await expectNoEmptyColumn(page.getByRole('list', { name: 'More stories' }), '/journal tiles')
+        if (path === '/journal') {
+          await expectNoEmptyColumn(page.getByRole('list', { name: 'More stories' }), '/journal tiles')
+          await expectSharpPhotographs(page.getByRole('list', { name: 'More stories' }), '/journal tiles')
+        }
         // On phones /fabrics keeps two columns whatever the count, as five fabrics have always been laid out (§9).
         if (path === '/fabrics' && (page.viewportSize()?.width ?? 1440) >= 768) await expectNoEmptyColumn(page.getByRole('main').locator('ul[role="list"]').first(), '/fabrics')
       }
@@ -424,6 +452,30 @@ for (const openSide of ['women', 'men'] as const) {
       await expect(links.nth(0)).toHaveAttribute('href', `/${openSide}/new-in`)
       await expect(links.nth(2)).toHaveText('Gift cards')
       await expectNothingOfClosedSide(page, closed, '404')
+    })
+
+    test('no row is left with an empty column at 834 and 1080 px, and every photograph in the rows is sharp', async ({ page }) => {
+      test.skip(test.info().project.name !== 'desktop', 'Both widths from one project; 390 and 1440 px are walked above')
+      test.setTimeout(420_000)
+      const products = (await db<{ slug: string }[]>`
+        select slug from products where status = 'active' and side in (${openSide}, 'unisex') and slug not like 'the-oxford-shirt-%' order by sort, id`).map((p) => p.slug)
+      const stories = (await db<{ slug: string }[]>`select slug from journal_stories where published is not null and published->>'side' <> ${closedSide}`).map((s) => s.slug)
+      const paths = [`/${openSide}`, ...products.map((slug) => `/products/${slug}`), '/journal', ...stories.map((slug) => `/journal/${slug}`), '/fabrics', `/fabrics/${OPEN_FABRIC[openSide]}`, '/fabrics/irish-linen']
+      for (const width of [834, 1080]) {
+        await page.setViewportSize({ width, height: 900 })
+        for (const path of paths) {
+          await open(page, path)
+          for (const id of ['complete-the-look', 'you-may-also-like', 'home-gifts-title', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
+            await expectNoEmptyColumn(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id} at ${width}`)
+            await expectSharpPhotographs(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id} at ${width}`)
+          }
+          if (path === '/journal') {
+            await expectNoEmptyColumn(page.getByRole('list', { name: 'More stories' }), `/journal tiles at ${width}`)
+            await expectSharpPhotographs(page.getByRole('list', { name: 'More stories' }), `/journal tiles at ${width}`)
+          }
+          if (path === '/fabrics') await expectNoEmptyColumn(page.getByRole('main').locator('ul[role="list"]').first(), `/fabrics at ${width}`)
+        }
+      }
     })
 
     test('nothing scrolls sideways at 320, 390, 834, 1080 and 1440 px', async ({ page }) => {

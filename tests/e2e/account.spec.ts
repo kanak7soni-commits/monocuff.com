@@ -34,6 +34,11 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const main = (page: Page) => page.getByRole('main')
 
 async function axe(page: Page) {
+  // Next.js streams a page's title: on the page a Server Action draws again (Decline payment,
+  // Request pickup), the old <title> is taken away and the new one arrives a moment later (about
+  // 300 ms, measured). axe waits for it, so it judges the page and not that moment; a page with no
+  // title at all still fails here.
+  await expect(page).toHaveTitle(/\S/)
   // @axe-core/playwright types its Page against an older Playwright; the object is the same.
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])

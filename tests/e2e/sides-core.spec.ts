@@ -458,17 +458,22 @@ test.describe('a page drawn before the change (§18.4)', () => {
     const [size44] = await db<{ id: number; stock: number }[]>`
       select v.id, v.stock from variants v join products p on p.id = v.product_id where p.slug = 'the-reading-coat' and v.size = '44' order by v.colour_id limit 1`
     await db`update variants set stock = 0 where id = ${size44!.id}`
+    // From 768 px the header's Bag opens the drawer over the page; on phones it opens the bag page,
+    // so the change made from the page itself (below) is made at 1440 px only.
+    const drawerOverPage = test.info().project.name === 'desktop'
+    const sizes = page.getByRole('group', { name: /^Size(: \S+)?$/ })
     try {
-      // The gloves in the bag, for a change made from the page later on.
-      await page.goto('/products/the-driving-gloves')
-      const sizes = page.getByRole('group', { name: /^Size(: \S+)?$/ })
-      await expect(async () => {
-        await sizes.getByRole('button', { name: /^8( |$)/ }).click()
-        await expect(page.getByRole('group', { name: 'Size: 8' })).toBeVisible({ timeout: 1000 })
-      }).toPass({ timeout: 30_000 })
-      await page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).first().click()
-      await expect(page.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
-      await page.keyboard.press('Escape')
+      if (drawerOverPage) {
+        // The gloves in the bag, for a change made from the page later on.
+        await page.goto('/products/the-driving-gloves')
+        await expect(async () => {
+          await sizes.getByRole('button', { name: /^8( |$)/ }).click()
+          await expect(page.getByRole('group', { name: 'Size: 8' })).toBeVisible({ timeout: 1000 })
+        }).toPass({ timeout: 30_000 })
+        await page.getByRole('main').getByRole('button', { name: 'Add to bag', exact: true }).first().click()
+        await expect(page.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
+        await page.keyboard.press('Escape')
+      }
 
       await page.goto('/products/the-reading-coat')
       await expect(async () => {
@@ -498,14 +503,16 @@ test.describe('a page drawn before the change (§18.4)', () => {
       await field.press('Enter')
       await expect(main.getByText('This item is no longer available.').last()).toBeVisible()
 
-      // An action that does change something draws the page again: as the closed-side page a fresh
-      // visit gets, not the ordinary 404. Here, the gloves taken out of the bag in the drawer.
-      await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).first().click()
-      const drawer = page.getByRole('dialog', { name: 'Your bag' })
-      await drawer.getByRole('button', { name: 'Remove the Driving Gloves' }).click()
-      await expect(page.getByRole('heading', { level: 1, name: CLOSED_PAGE })).toBeVisible()
-      await expect(page.getByRole('heading', { level: 1, name: /find that page/ })).toHaveCount(0)
-      await page.keyboard.press('Escape')
+      if (drawerOverPage) {
+        // An action that does change something draws the page again: as the closed-side page a fresh
+        // visit gets, not the ordinary 404. Here, the gloves taken out of the bag in the drawer.
+        await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).first().click()
+        const drawer = page.getByRole('dialog', { name: 'Your bag' })
+        await drawer.getByRole('button', { name: 'Remove the Driving Gloves' }).click()
+        await expect(page.getByRole('heading', { level: 1, name: CLOSED_PAGE })).toBeVisible()
+        await expect(page.getByRole('heading', { level: 1, name: /find that page/ })).toHaveCount(0)
+        await page.keyboard.press('Escape')
+      }
 
       // Nothing was kept of any of it.
       const kept = await db<{ n: number }[]>`

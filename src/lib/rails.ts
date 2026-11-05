@@ -10,6 +10,9 @@
  * - `built`: as the rail was built (cards in its own columns, the heading as it always sat).
  * - `firstWide`: two columns, the first card across both in a 3 : 2 frame, then pairs (the gifts
  *   band's phone form): an odd count in two columns.
+ * - `pairs` (Shop the story on tablets): two columns, as on phones, where the rail's three would
+ *   leave its last row short (four pieces: two rows of two). An odd count of that kind takes
+ *   `firstWide` instead.
  * - `spread`: the heading block takes the columns the cards leave (as New in does on the home page).
  * - `single`: New in's single form, from 1080 px: the heading in column 1, the piece's second
  *   photograph across columns 2 and 3, the card in column 4.
@@ -24,7 +27,7 @@
  */
 
 export type RailKind = 'look' | 'alsoLike' | 'story'
-export type RailForm = 'built' | 'firstWide' | 'spread' | 'single' | 'halves' | 'beside' | 'stacked'
+export type RailForm = 'built' | 'firstWide' | 'pairs' | 'spread' | 'single' | 'halves' | 'beside' | 'stacked'
 export type Breakpoint = 'phone' | 'tablet' | 'desktop'
 
 export interface RailPlan {
@@ -74,7 +77,10 @@ function tabletWidth(columns: number): string {
 function formsFor(kind: RailKind, count: number, secondPhoto: boolean): Pick<RailPlan, 'phone' | 'tablet' | 'desktop'> {
   const odd = count % 2 === 1
   if (kind === 'story') {
-    if (count >= 3) return { phone: odd ? 'firstWide' : 'built', tablet: 'built', desktop: 'built' }
+    // Three columns on tablets as built while they fill their rows (three, six); otherwise two, as on
+    // phones, so four pieces are two rows of two rather than three and a lone card (SIDES.md §7.1).
+    const tablet: RailForm = count % 3 === 0 ? 'built' : odd ? 'firstWide' : 'pairs'
+    if (count >= 3) return { phone: odd ? 'firstWide' : 'built', tablet, desktop: 'built' }
     if (count === 2) return { phone: 'stacked', tablet: 'spread', desktop: 'spread' }
     return { phone: 'beside', tablet: 'spread', desktop: 'spread' }
   }
@@ -111,14 +117,15 @@ export function railPlan(kind: RailKind, count: number, { secondPhoto = false, d
   if (forms.desktop === 'single') head.desktop = 1
   if (forms.desktop === 'built' && kind === 'look') head.desktop = 1
   head = { tablet: Math.max(0, head.tablet), desktop: Math.max(0, head.desktop) }
+  const twoOnTablet = forms.tablet === 'pairs' || forms.tablet === 'firstWide'
   const cards = {
-    tablet: forms.tablet === 'halves' ? 1 : forms.tablet === 'spread' ? n : kind === 'alsoLike' ? 2 : 3,
+    tablet: forms.tablet === 'halves' ? 1 : forms.tablet === 'spread' ? n : kind === 'alsoLike' || twoOnTablet ? 2 : 3,
     desktop: forms.desktop === 'halves' ? 2 : forms.desktop === 'single' ? 1 : forms.desktop === 'spread' ? n : kind === 'look' ? 3 : 4,
   }
 
   // Each card's photograph: the width of the frame it fills at each width.
   const desktopCard = forms.desktop === 'halves' ? HALF : kind === 'story' && forms.desktop === 'built' && count >= 4 ? FIFTH : QUARTER
-  const tabletCard = forms.tablet === 'halves' ? tabletWidth(2) : forms.tablet === 'spread' ? tabletWidth(tabletGrid) : tabletWidth(built.tablet)
+  const tabletCard = forms.tablet === 'halves' || twoOnTablet ? tabletWidth(2) : forms.tablet === 'spread' ? tabletWidth(tabletGrid) : tabletWidth(built.tablet)
   const phoneCard = forms.phone === 'beside' ? tabletWidth(2) : `${Math.ceil(92 / built.phone)}vw`
   const sizes = sizesOf(desktopCard[0], desktopCard[1], tabletCard, phoneCard)
   const firstPhone = forms.phone === 'firstWide' ? '92vw' : phoneCard

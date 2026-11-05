@@ -41,6 +41,16 @@
 /* ───────── Tablets (768–1079 px) ───────── */
 
 @media (min-width: 768px) and (max-width: 1079.98px) {
+  /*
+   * Two columns where the rail's three would leave its last row short (Shop the story with four
+   * pieces: two rows of two; with five, the first across both and then pairs). You may also like
+   * has two columns on tablets already.
+   */
+  .formed.tabletPairs .cards,
+  .formed.tabletFirstWide .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .formed.tabletFirstWide .cards > li:first-child {
     grid-column: 1 / -1;
   }

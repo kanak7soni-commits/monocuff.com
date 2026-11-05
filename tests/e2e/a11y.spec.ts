@@ -23,6 +23,11 @@ const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 1440) >= 1080
 const main = (page: Page) => page.getByRole('main')
 
 async function axe(page: Page) {
+  // Next.js streams a page's title: on the page a Server Action draws again (Decline payment,
+  // Request pickup), the old <title> is taken away and the new one arrives a moment later (about
+  // 300 ms, measured). axe waits for it, so it judges the page and not that moment; a page with no
+  // title at all still fails here.
+  await expect(page).toHaveTitle(/\S/)
   // The paper grain on every ground and the twill of the woven labels are background images, and
   // axe cannot work out a colour behind one: it would leave the contrast of nearly every word
   // unchecked. They are set aside while it runs (the grain is 3 %, so the ground colour stands).

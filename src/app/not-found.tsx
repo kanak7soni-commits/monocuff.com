@@ -1,30 +1,8 @@
-import type { Metadata } from 'next'
-import { headers } from 'next/headers'
-import { Suspense } from 'react'
-import { closedSidePage, UNAVAILABLE_HEADER, type Side } from '@/lib/sides'
-import { getShopScope } from '@/server/site/sides'
-import { NotFoundBody } from '@/ui/NotFoundBody'
+import { NotFoundForRequest, notFoundMetadata } from '@/ui/NotFoundBody/request'
 import { ShopFrame } from '@/ui/ShopFrame'
 
-const NOT_FOUND: Metadata = {
-  title: 'Page not found',
-  description: 'The link may be out of date, or the page may have moved.',
-}
-
-/** The side an address belongs to when src/proxy.ts answered it with this page because that side is off, or null. */
-async function closedSideAsked(closed: Side): Promise<Side | null> {
-  return (await headers()).get(UNAVAILABLE_HEADER) === closed ? closed : null
-}
-
 // Next.js adds <meta name="robots" content="noindex"> to 404 responses.
-export async function generateMetadata(): Promise<Metadata> {
-  const { closed } = await getShopScope()
-  if (!closed) return NOT_FOUND
-  const asked = await closedSideAsked(closed)
-  if (!asked) return NOT_FOUND
-  const words = closedSidePage(asked)
-  return { title: words.title, description: words.description }
-}
+export const generateMetadata = notFoundMetadata
 
 /**
  * The 404 page, for unknown addresses and for notFound() in any route. It renders inside the root
@@ -35,23 +13,13 @@ export async function generateMetadata(): Promise<Metadata> {
  * that side's addresses with this page and a request header naming the side, and the page says the
  * side is not sold at present. Which one it is depends on the request, so while a side is off the
  * words are drawn for each request, in the same response, behind a placeholder of the same height;
- * with both sides open the page is exactly as it always was, words and all in the static page.
+ * with both sides open the page is exactly as it always was, words and all in the static page
+ * (src/ui/NotFoundBody/request.tsx).
  */
-export default async function NotFound() {
-  const { closed } = await getShopScope()
+export default function NotFound() {
   return (
     <ShopFrame deferPath>
-      {closed ? (
-        <Suspense fallback={<NotFoundBody placeholder />}>
-          <RequestNotFound closed={closed} />
-        </Suspense>
-      ) : (
-        <NotFoundBody />
-      )}
+      <NotFoundForRequest />
     </ShopFrame>
   )
-}
-
-async function RequestNotFound({ closed }: { closed: Side }) {
-  return <NotFoundBody closed={await closedSideAsked(closed)} />
 }
