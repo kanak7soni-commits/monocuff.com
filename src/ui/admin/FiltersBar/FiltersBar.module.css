@@ -24,6 +24,13 @@
   grid-column: 1 / -1;
 }
 
+/* Phones: a choice runs the width, so its longest words ("People who receive it") read in full. */
+@media (max-width: 767px) {
+  .choice {
+    grid-column: 1 / -1;
+  }
+}
+
 .label {
   font-size: var(--fs-small);
   font-weight: 500;

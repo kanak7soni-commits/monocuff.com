@@ -93,7 +93,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
 
           <div className={styles.pair}>
             <Field id={`${formId}-name`} label="Name" hint="As customers read it: Double-faced wool, Irish linen. Up to 40 characters." error={errors.name}>
-              {(p) => <TextInput {...p} value={value.name} maxLength={40} autoComplete="off" onChange={(e) => set('name', e.target.value)} />}
+              {(p) => <TextInput {...p} name="name" value={value.name} maxLength={40} autoComplete="off" onChange={(e) => set('name', e.target.value)} />}
             </Field>
             {adding ? (
               <Field
@@ -131,17 +131,17 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
           <div className={styles.group}>
             <div className={styles.pair}>
               <Field id={`${formId}-origin`} label="Woven in" hint="Where the mill is: Biella, Italy. Up to 60 characters." error={errors.origin}>
-                {(p) => <TextInput {...p} value={value.origin} maxLength={60} onChange={(e) => set('origin', e.target.value)} />}
+                {(p) => <TextInput {...p} name="origin" value={value.origin} maxLength={60} onChange={(e) => set('origin', e.target.value)} />}
               </Field>
               <Field id={`${formId}-weight`} label="Weight" optional hint="For example 620 g per metre. Up to 40 characters." error={errors.weight}>
-                {(p) => <TextInput {...p} value={value.weight ?? ''} maxLength={40} onChange={(e) => set('weight', e.target.value || null)} />}
+                {(p) => <TextInput {...p} name="weight" value={value.weight ?? ''} maxLength={40} onChange={(e) => set('weight', e.target.value || null)} />}
               </Field>
             </div>
             <Field id={`${formId}-description`} label="Description" hint="What it is like and how it is made, in a sentence or two, set in the house typeface on its page. Facts over adjectives. Up to 400 characters." error={errors.description}>
-              {(p) => <Textarea {...p} value={value.description} maxLength={400} rows={4} onChange={(e) => set('description', e.target.value)} />}
+              {(p) => <Textarea {...p} name="description" value={value.description} maxLength={400} rows={4} onChange={(e) => set('description', e.target.value)} />}
             </Field>
             <Field id={`${formId}-usedfor`} label="What we make from it" hint="Under its swatch and on its page, once a piece made in it is on sale: Coats, Shirts and dresses. Up to 60 characters." error={errors.usedFor}>
-              {(p) => <TextInput {...p} value={value.usedFor} maxLength={60} onChange={(e) => set('usedFor', e.target.value)} />}
+              {(p) => <TextInput {...p} name="usedFor" value={value.usedFor} maxLength={60} onChange={(e) => set('usedFor', e.target.value)} />}
             </Field>
           </div>
 
@@ -152,6 +152,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
               onChange={(photo) => set('swatch', photo ? { src: photo.src, width: photo.width ?? null, height: photo.height ?? null, alt: photo.alt } : { src: '', width: null, height: null, alt: '' })}
               errors={{ src: errors['swatch.src'] ?? errors.swatch, alt: errors['swatch.alt'] }}
               canUpload={canUpload && !readOnly}
+              name="swatch"
             />
             <p className={styles.groupText}>Shown square, close up, on /fabrics, the fabric’s page, Shop by fabric and search, and behind each colour on its products’ pages.</p>
           </div>
@@ -162,17 +163,17 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
               <p className={styles.groupText}>Words used instead while the shop sells only women’s or only men’s clothing. Leave a box empty to keep the words above.</p>
               <div className={styles.pair}>
                 <Field id={`${formId}-uf-women`} label="What we make from it, women only" optional error={errors['oneSide.usedFor.women']}>
-                  {(p) => <TextInput {...p} value={value.oneSide.usedFor?.women ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'women', e.target.value)} />}
+                  {(p) => <TextInput {...p} name="oneSide.usedFor.women" value={value.oneSide.usedFor?.women ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'women', e.target.value)} />}
                 </Field>
                 <Field id={`${formId}-uf-men`} label="What we make from it, men only" optional error={errors['oneSide.usedFor.men']}>
-                  {(p) => <TextInput {...p} value={value.oneSide.usedFor?.men ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'men', e.target.value)} />}
+                  {(p) => <TextInput {...p} name="oneSide.usedFor.men" value={value.oneSide.usedFor?.men ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'men', e.target.value)} />}
                 </Field>
               </div>
               <Field id={`${formId}-d-women`} label="Description, women only" optional error={errors['oneSide.description.women']}>
-                {(p) => <Textarea {...p} value={value.oneSide.description?.women ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'women', e.target.value)} />}
+                {(p) => <Textarea {...p} name="oneSide.description.women" value={value.oneSide.description?.women ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'women', e.target.value)} />}
               </Field>
               <Field id={`${formId}-d-men`} label="Description, men only" optional error={errors['oneSide.description.men']}>
-                {(p) => <Textarea {...p} value={value.oneSide.description?.men ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'men', e.target.value)} />}
+                {(p) => <Textarea {...p} name="oneSide.description.men" value={value.oneSide.description?.men ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'men', e.target.value)} />}
               </Field>
             </div>
           </details>

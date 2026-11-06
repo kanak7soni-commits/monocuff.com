@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
+import { sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
 import { deliveryOptions, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { inclusiveBreakdown } from '@/lib/gst'
@@ -134,9 +135,11 @@ export const checkoutSchema = z.object({
   giftNote: z.string().trim().max(1000, 'Keep the gift note shorter.').optional().nullable(),
   payment: paymentSchema,
   /**
-   * What the page showed (spec/SIDES.md §13.3): each line (variant and quantity) and the total in
-   * paise. When a piece shown has become unavailable since, nothing is reserved or charged and the
-   * new summary is returned instead.
+   * What the page showed: each line (variant and quantity) and the total in paise. When a piece
+   * shown has become unavailable since (spec/SIDES.md §13.3), the bag's lines have changed, or the
+   * total worked out now differs (a fee, limit or price changed in the office meanwhile), nothing is
+   * reserved or charged and the new total is returned instead, so the shopper is charged only what
+   * they saw.
    */
   expected: z
     .object({
@@ -159,6 +162,11 @@ export type PlaceOrderResult =
        * when nothing is left to order). Nothing was reserved or charged.
        */
       unavailable?: { names: string[]; total: number | null }
+      /**
+       * The bag's lines (`lines: true`) or the total changed since checkout was shown: `total` is the
+       * total now. Nothing was reserved or charged.
+       */
+      changed?: { total: number; lines?: true }
     }
 
 /** The refusal when pieces shown at checkout are no longer available. */
@@ -254,6 +262,12 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     const sellable = new Set(cart.lines.map((l) => l.variantId))
     const gone = cart.unavailable.filter((l) => input.expected!.lines.some((e) => e.variantId === l.variantId) && !sellable.has(l.variantId))
     if (gone.length) return unavailableResult(gone.map((l) => l.name), t.total)
+    // The bag changed in another tab (a size swapped at the same price, a quantity), or a piece is
+    // back on sale: the page is drawn again with the bag as it is.
+    if (!sameLineSet(input.expected.lines, cart.lines)) return { ok: false, message: BAG_CHANGED, changed: { total: t.total, lines: true } }
+    // What the shopper agreed to is what is charged: a fee or price changed in the office while
+    // checkout was open is shown before anything is reserved or charged.
+    if (input.expected.total !== t.total) return { ok: false, message: totalChangedRefusal(t.total).text, changed: { total: t.total } }
   }
 
   const choice = input.payment

@@ -229,6 +229,24 @@
   gap: var(--s-2);
 }
 
+.stockLink {
+  position: relative;
+}
+
+/* On touch screens the count (one or two figures) keeps its look but gains a 44 px target, from its right edge. */
+@media (pointer: coarse) {
+  .stockCell .stockLink::after {
+    content: '';
+    position: absolute;
+    inset: auto;
+    top: 50%;
+    right: -6px;
+    width: max(100% + 12px, 44px);
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
 .skuText {
   display: inline-flex;
   flex-wrap: wrap;
@@ -341,6 +359,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2) var(--s-3);
+}
+
+/* On touch screens Edit and Remove are as wide as the arrows beside them (44 px); the text button's own target adds the height. */
+@media (pointer: coarse) {
+  .photoActions > button {
+    min-width: 44px;
+  }
 }
 
 .upload {

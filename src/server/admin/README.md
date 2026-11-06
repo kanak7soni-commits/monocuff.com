@@ -11,7 +11,7 @@ src/ui/README.md first.
 |---|---|
 | Server code (reads, changes, transactions) | `src/server/admin/<area>.ts` with `import 'server-only'` |
 | Server Actions | `src/app/actions/admin/<area>.ts` (`'use server'`) |
-| Pages | `src/app/(admin)/admin/(office)/<section>/…/page.tsx` (the `(office)` route group gives the header and navigation; the address is still `/admin/<section>/…`). Each section has a provisional `page.tsx` (SectionPlaceholder): replace it. `(office)/page.tsx` is the overview. Pages that stand alone (sign-in, password) are in `(bare)/`. |
+| Pages | `src/app/(admin)/admin/(office)/<section>/…/page.tsx` (the `(office)` route group gives the header and navigation; the address is still `/admin/<section>/…`). `(office)/page.tsx` is the overview. Pages that stand alone (sign-in, password) are in `(bare)/`. |
 | Office-only components | `src/ui/admin/<Name>/index.tsx` + `<Name>.module.css` |
 | Pure helpers | `src/lib/admin-*.ts` (no request, no database; unit-tested) |
 | Tests | `tests/integration/admin-<key>.test.ts`, `tests/e2e/admin-<key>.spec.ts`, unit tests in `tests/unit/` |
@@ -65,8 +65,8 @@ office page stays in memory for the next person at a shared computer.
 
 `can(role, permission)`, `PERMISSIONS`, `permissionsFor(role)`, `sectionsFor(role)`,
 `ROLE_LABELS`, `ROLE_DESCRIPTIONS`, `ADMIN_SECTIONS`, `permissionForPath(path)`; the navigation's
-groups `ADMIN_GROUPS` (Shop, Catalogue, Site, Settings), `groupsFor(role)`, `sectionsInGroup(group)`,
-`groupForPath(path)`. Each section has a `group`, and Site and Settings sections a `description` (what
+groups `ADMIN_GROUPS` (Shop, Catalogue, Site, Settings), `groupsFor(role)`, `sectionsInGroup(group)`.
+Each section has a `group`, and Site and Settings sections a `description` (what
 the screen changes on the shop, in one line) and `shopHref`. `/admin/site` and `/admin/settings` list
 their group's screens with when each last changed; `/admin/preview/…` (staff-only previews of drafts)
 needs content.view.

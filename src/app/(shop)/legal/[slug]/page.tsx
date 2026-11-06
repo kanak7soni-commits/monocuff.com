@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { pageMetadata } from '@/lib/metadata'
+import { slugParams } from '@/lib/static-params'
 import { getPage, getSettings, listPages } from '@/server/site'
 import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
@@ -12,8 +13,7 @@ import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 export const instant = false
 
 export async function generateStaticParams() {
-  const slugs = (await listPages('legal')).map((page) => ({ slug: page.slug }))
-  return slugs.length ? slugs : [{ slug: 'none' }]
+  return slugParams((await listPages('legal')).map((page) => page.slug))
 }
 
 type Params = Promise<{ slug: string }>

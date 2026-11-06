@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
@@ -21,7 +21,7 @@ export interface AdminForm<Result extends AdminResult<object>> {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   pending: boolean
   result: Result | null
-  /** The problem with each field, by its name. */
+  /** The problem with each field, by its name; a field changed since the refusal no longer has one. */
   errors: Record<string, string>
   /** The refusal's message when no field shows it (announce it with FormAlert). */
   problem: string | null
@@ -31,7 +31,8 @@ export interface AdminForm<Result extends AdminResult<object>> {
  * An office form that sends its fields to a Server Action without leaving the page: what was
  * typed stays after a refusal (a form action would clear it), each field's problem is returned
  * by name to show beside it, focus moves to the first field with a problem (or to the message),
- * the form cannot be sent twice while it is working, and a success is confirmed in a toast.
+ * a field's problem clears as soon as that field is changed, the form cannot be sent twice while
+ * it is working, and a success is confirmed in a toast.
  *
  *   const form = useAdminForm(updatePriceAction)
  *   <form onSubmit={form.onSubmit} noValidate>
@@ -47,7 +48,35 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   // Whether a field of this form shows one of the refusal's problems (then the message is not repeated).
   const [shownByField, setShownByField] = useState(false)
   const [pending, startTransition] = useTransition()
-  const errors = result && !result.ok ? (result.fieldErrors ?? {}) : {}
+  // The fields changed since the last refusal (by name): their problem is no longer shown.
+  const [edited, setEdited] = useState<{ from: Result | null; names: ReadonlySet<string> }>({ from: null, names: new Set() })
+  const errors = useMemo(() => {
+    const all = result && !result.ok ? (result.fieldErrors ?? {}) : {}
+    if (edited.from !== result || edited.names.size === 0) return all
+    return Object.fromEntries(Object.entries(all).filter(([name]) => !edited.names.has(name)))
+  }, [result, edited])
+
+  // After a refusal, a field with a problem that is changed (typed in, chosen) drops its problem at once.
+  useEffect(() => {
+    if (!result || result.ok || !result.fieldErrors) return
+    const form = formRef.current
+    if (!form) return
+    const named = new Set(Object.keys(result.fieldErrors))
+    const changed = (event: Event) => {
+      const name = (event.target as HTMLInputElement | null)?.name
+      if (!name || !named.has(name)) return
+      setEdited((current) => {
+        const names = current.from === result ? current.names : new Set<string>()
+        return names.has(name) ? current : { from: result, names: new Set([...names, name]) }
+      })
+    }
+    form.addEventListener('input', changed)
+    form.addEventListener('change', changed)
+    return () => {
+      form.removeEventListener('input', changed)
+      form.removeEventListener('change', changed)
+    }
+  }, [result])
 
   // After a refusal, focus moves to the first field with a problem, in the form's order, else to the message.
   useEffect(() => {

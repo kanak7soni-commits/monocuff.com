@@ -1,7 +1,9 @@
 'use client'
 
 import { useId, useState } from 'react'
+import type { FactOption, FactValues } from '@/lib/site/facts'
 import { addressProblem } from '@/lib/site/links'
+import { addressReading, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import styles from './LinkField.module.css'
@@ -38,9 +40,16 @@ export interface LinkFieldProps {
    * list of links whose section says it once (Site, Menus and footer).
    */
   addressHint?: string | null
+  /**
+   * The facts with their values now (editorContext().facts): words or an address holding a fact
+   * ("About {{name}}", "{{whatsappHref}}") then say under them what the shop shows ("On the shop:
+   * About Tenter", "WhatsApp address: https://wa.me/…").
+   */
+  facts?: readonly FactOption[]
 }
 
-const ADDRESS_HINT = 'A page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:.'
+const ADDRESS_HINT =
+  'A page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:. An address written as a fact, such as the WhatsApp address, follows Settings, Contact and legal.'
 
 /**
  * A link's words and address. The address suggests the pages of the site as it is typed (a
@@ -48,7 +57,7 @@ const ADDRESS_HINT = 'A page of this site, such as /help/returns, or a full addr
  * has no page or an address is not one the shop can open (site addresses, https://, tel:, mailto:).
  * Problems are announced beside the field; the server's own check, on saving, wins.
  */
-export function LinkField({ legend, name, value, onChange, defaultValue, paths, errors, labelMax = 60, labelHint, addressOnly = false, addressHint = ADDRESS_HINT }: LinkFieldProps) {
+export function LinkField({ legend, name, value, onChange, defaultValue, paths, errors, labelMax = 60, labelHint, addressOnly = false, addressHint = ADDRESS_HINT, facts }: LinkFieldProps) {
   const id = useId()
   const [local, setLocal] = useState<LinkValue>(value ?? defaultValue ?? { label: '', href: '' })
   const current = value ?? local
@@ -58,17 +67,20 @@ export function LinkField({ legend, name, value, onChange, defaultValue, paths, 
     onChange?.(next)
   }
   const hrefProblem = errors?.href ?? checked
+  const values = facts ? (Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues) : null
+  const labelReading = values ? onTheShop(current.label, values) : null
+  const hrefReading = facts ? addressReading(current.href, facts) : null
 
   return (
     <fieldset className={styles.link}>
       <legend className={styles.legend}>{legend}</legend>
       <div className={addressOnly ? undefined : styles.pair}>
         {addressOnly ? null : (
-          <Field id={`${id}-label`} label="Words" hint={labelHint} error={errors?.label}>
+          <Field id={`${id}-label`} label="Words" hint={hintWithReading(labelHint, labelReading)} error={errors?.label}>
             {(p) => <TextInput {...p} name={name ? `${name}.label` : undefined} value={current.label} maxLength={labelMax} onChange={(e) => set({ ...current, label: e.target.value })} />}
           </Field>
         )}
-        <Field id={`${id}-href`} label="Address" hint={addressHint ?? undefined} error={hrefProblem ?? undefined}>
+        <Field id={`${id}-href`} label="Address" hint={hintWithReading(addressHint, hrefReading)} error={hrefProblem ?? undefined}>
           {(p) => (
             <TextInput
               {...p}

@@ -107,11 +107,6 @@ export async function photographUsage(): Promise<Map<string, Place[]>> {
   return usage
 }
 
-/** Where one photograph is used. */
-export async function whereUsed(src: string): Promise<Place[]> {
-  return (await photographUsage()).get(src) ?? []
-}
-
 /**
  * Where each fact is stated: the documents, pages and stories (published or in a draft) whose words
  * write it ({{returnDays}}), by fact name. The settings screens list these under each value ("Pages

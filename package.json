@@ -16,12 +16,12 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
-    "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "db:reset": "tsx --env-file=.env.local scripts/reset.ts",
-    "admin:create": "tsx --env-file=.env.local scripts/admin-create.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
+    "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
+    "admin:create": "tsx --env-file-if-exists=.env.local scripts/admin-create.ts",
     "test:integration": "vitest run --config vitest.integration.config.mts",
-    "db:setup": "tsx --env-file=.env.local scripts/setup-db.ts"
+    "test:e2e:sides-build": "E2E_SIDES_STORED=women E2E_PORT=3210 E2E_DIST_DIR=.next-e2e-sides-build playwright test tests/e2e/sides-build.spec.ts --project=desktop",
+    "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts"
   },
   "dependencies": {
     "@vercel/blob": "2.8.2",

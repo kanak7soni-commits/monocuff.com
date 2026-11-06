@@ -53,15 +53,6 @@ export async function saveStoryAction(_previous: unknown, form: FormData): Promi
 const ids = z.object({ id: idField, version: versionField })
 const idsOf = (form: FormData) => ids.safeParse({ id: form.get('id'), version: form.get('version') })
 
-/** Publishes the story's waiting draft as it was saved. */
-export async function publishStoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
-  const access = await authorizeStaff('content.edit')
-  if (!access.ok) return refused(access.message)
-  const parsed = idsOf(form)
-  if (!parsed.success) return refused(RELOAD)
-  return done(await publishStory(access.staff, parsed.data.id, parsed.data.version))
-}
-
 /** Sets the story's draft aside: the journal is unchanged and the draft stays in the history. */
 export async function discardStoryDraftAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const access = await authorizeStaff('content.edit')

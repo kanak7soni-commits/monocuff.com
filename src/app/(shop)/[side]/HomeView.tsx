@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
-import { firstSentence, photoCredit } from '@/content/campaign'
+import { firstSentence } from '@/content/campaign'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { formatINR, type Paise } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
@@ -12,7 +12,7 @@ import { scopeOf, type ShopScope } from '@/lib/sides'
 import { siteJsonLd } from '@/lib/structured-data'
 import { getCategories, getFabrics, getProduct, listProducts, type ProductCardData } from '@/server/catalog'
 import { countNewArrivals, getCardStock, getLookPieces } from '@/server/editorial'
-import { homePicks } from '@/server/site/home'
+import { homePicks, photographCredit } from '@/server/site/home'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
@@ -64,7 +64,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
 
   // Every catalogue read takes the page's scope: the live one on the shop, the proposed one in the
   // office's preview of a side turned off or on (spec/SIDES.md §20.8).
-  const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, gifts] = await Promise.all([
+  const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, gifts, heroCredit, atelierCredit] = await Promise.all([
     getCategories(side, scope),
     listProducts({ side, isNew: true, limit: 4 }, scope),
     countNewArrivals(side, scope),
@@ -73,6 +73,9 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
     picks.look[0] ? getProduct(picks.look[0], scope) : null,
     picks.feature ? getProduct(picks.feature.slug, scope) : null,
     giftsOn && picks.gifts.length ? listProducts({ slugs: picks.gifts, limit: picks.gifts.length }, scope) : ([] as ProductCardData[]),
+    // "Photograph by …": the library's credit for an uploaded photograph, the photographer's for a built-in one.
+    photographCredit(home.hero.src, settings.store.name),
+    photographCredit(bands.atelier.image.src, settings.store.name),
   ])
   // A single new arrival is shown beside a second photograph of it, so the row reads as a feature.
   const [stock, newFeature] = await Promise.all([
@@ -90,7 +93,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   const giftFrom = Math.min(policies.giftCardFrom, ...gifts.map((g) => g.price)) as Paise
   const giftLine = bands.gifting.line ?? firstSentence(settings.announcement.text)
 
-  const heroCaption = [heroModelLine(lead?.details.model), photoCredit(home.hero.src)].filter(Boolean).join(' ')
+  const heroCaption = [heroModelLine(lead?.details.model), heroCredit].filter(Boolean).join(' ')
   const { lead: leadStory, rows: moreStories } = picks.journal
   // One-side shops name no side above a story: its category, as on the journal (spec/SIDES.md §5).
   const storyKicker = (story: { category: string }) => (scope.only ? story.category : undefined)
@@ -295,7 +298,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           <figure className={styles.atelierFigure}>
             <AtelierImage image={bands.atelier.image} />
             <figcaption className={styles.atelierCaption}>
-              {bands.atelier.caption} {photoCredit(bands.atelier.image.src)}
+              {bands.atelier.caption} {atelierCredit}
             </figcaption>
           </figure>
           <div className={styles.atelierText}>

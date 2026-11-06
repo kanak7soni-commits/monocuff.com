@@ -133,6 +133,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
               value={value.link}
               onChange={(link) => set({ link })}
               paths={paths}
+              facts={facts}
               labelMax={32}
               labelHint="Say where it goes, for example Book a fitting. Up to 32 characters."
               errors={{ label: form.errors['link.label'], href: form.errors['link.href'] }}

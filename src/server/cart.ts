@@ -240,7 +240,10 @@ export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
   if (!owned) return { ok: false, message: 'That item is no longer in your bag.' }
   if (!owned.sellable) return { ok: false, message: NO_LONGER_AVAILABLE }
   const [variant] = await db.select().from(variants).where(eq(variants.id, owned.line.variantId)).limit(1)
-  if (variant) await addToWishlist(variant.productId, { colourId: variant.colourId, size: variant.size })
+  // A piece that cannot be saved (no longer on sale) stays in the bag rather than being lost.
+  if (variant && !(await addToWishlist(variant.productId, { colourId: variant.colourId, size: variant.size }))) {
+    return { ok: false, message: NO_LONGER_AVAILABLE }
+  }
   await db.delete(cartLines).where(eq(cartLines.id, lineId))
   return { ok: true, cart: await loadCart(owned.cart) }
 }

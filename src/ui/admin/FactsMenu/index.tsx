@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { plainText } from '@/content/text'
 import { factToken, type FactGroup, type FactOption } from '@/lib/site/facts'
 import { Button } from '@/ui/Button'
@@ -8,6 +8,23 @@ import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
 import styles from './FactsMenu.module.css'
+
+export { addressReading, onTheShop, readsDifferently, shopReading } from './reading'
+
+/**
+ * A field's hint with, under it, how the shop reads what is typed ("On the shop: Free alterations
+ * within 14 days.", "WhatsApp address: https://wa.me/…"), from onTheShop or addressReading. Part of
+ * the hint, so it is read out with the field.
+ */
+export function hintWithReading(hint: ReactNode, reading: string | null): ReactNode {
+  if (!reading) return hint
+  return (
+    <>
+      {hint ? <span>{hint}</span> : null}
+      <span className={styles.reading}>{reading}</span>
+    </>
+  )
+}
 
 export interface FactsMenuProps {
   /** Every fact with its value now (editorContext().facts). */

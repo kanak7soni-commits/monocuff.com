@@ -5,6 +5,7 @@ import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
 import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
+import { formatINR } from '@/lib/money'
 import { contactToForm, deliveryToForm, policiesToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
@@ -12,9 +13,10 @@ import type { StaffRole } from '@/server/admin/permissions'
 import { documentHistory, readDocument } from '@/server/admin/site/documents'
 import { whereSettingsStated } from '@/server/admin/site/settings'
 import { factUsage } from '@/server/admin/site/usage'
-import { addToBag, getCart, setGiftOptions } from '@/server/cart'
+import { addToBag, getCart, setGiftOptions, setLineQuantity } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { orders, outbox, products, rateLimitHits, staffActions, variants } from '@/server/db/schema'
+import { checkPinAction } from '@/app/actions/checkout'
 import { placeOrder } from '@/server/orders'
 import { getSettings, getShopRules } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
@@ -258,6 +260,81 @@ describe('Pages that state this', () => {
   })
 })
 
+describe('what checkout showed is what is charged', () => {
+  /** What the checkout page showed for this bag and delivery: its lines and total, as the form posts them. */
+  async function shown(deliveryMethod: 'standard' | 'express' = 'standard') {
+    const [cart, rules] = await Promise.all([getCart(), getShopRules()])
+    const fee = deliveryMethod === 'express' ? rules.expressFee : 0
+    return { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), total: cart.totals.total + fee }
+  }
+  async function stockOf(variantId: number) {
+    const [row] = await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variantId))
+    return row!.stock
+  }
+  const orderCount = async () => (await db.select({ id: orders.id }).from(orders)).length
+
+  it('refuses an express fee changed while checkout was open, reserving nothing, and places it at the total shown again', async () => {
+    await bagWith('the-merino-crew', 'L')
+    const id = await variantOf('the-merino-crew', 'L')
+    const before = await shown('express')
+    expect((await saveSettings('owner', 'policies', { expressFee: '1,500' })).ok).toBe(true)
+    const [stock, count] = [await stockOf(id), await orderCount()]
+    const refused = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: before }))
+    const now = before.total - 750_00 + 1_500_00
+    expect(refused).toEqual({ ok: false, message: `Your total is now ${formatINR(now)}. No money has been taken. Please check your order and place it again.`, changed: { total: now } })
+    expect(await stockOf(id)).toBe(stock)
+    expect(await orderCount()).toBe(count)
+
+    // Pressed again with what the page now shows: placed at that total.
+    const placed = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: await shown('express') }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order!.total).toBe(now)
+    expect(order!.deliveryFee).toBe(1_500_00)
+  })
+
+  it('refuses a price changed in the office while checkout was open', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const id = await variantOf('the-driving-gloves', '8')
+    const before = await shown()
+    const [product] = await db.select({ id: products.id, price: products.price }).from(products).where(eq(products.slug, 'the-driving-gloves'))
+    await db.update(products).set({ price: product!.price + 1_000_00 }).where(eq(products.id, product!.id))
+    try {
+      const stock = await stockOf(id)
+      const refused = await placeOrder(checkout({ method: 'card' }, { expected: before }))
+      expect(refused).toMatchObject({ ok: false, changed: { total: before.total + 1_000_00 } })
+      expect(await stockOf(id)).toBe(stock)
+    } finally {
+      await db.update(products).set({ price: product!.price }).where(eq(products.id, product!.id))
+    }
+  })
+
+  it('refuses a bag changed in another tab, even at the same total', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const before = await shown()
+    const line = (await getCart()).lines[0]!
+    expect((await setLineQuantity(line.id, 2)).ok).toBe(true)
+    const refused = await placeOrder(checkout({ method: 'card' }, { expected: before }))
+    expect(refused).toMatchObject({ ok: false, message: 'Your bag has changed. Please check it and place your order again.', changed: { lines: true } })
+    // The same total with another size: still the bag the page did not show.
+    await bagWith('the-driving-gloves', '8')
+    const eight = await shown()
+    jar.clear()
+    await addToBag(await variantOf('the-driving-gloves', '7'))
+    expect(await placeOrder(checkout({ method: 'card' }, { expected: eight }))).toMatchObject({ ok: false, changed: { lines: true } })
+  })
+
+  it('refuses cash on delivery once the limit is lowered while checkout was open', async () => {
+    await bagWith('the-merino-crew', 'L')
+    const before = await shown()
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '5,000' })).ok).toBe(true)
+    const count = await orderCount()
+    expect(await placeOrder(checkout({ method: 'cod' }, { expected: before }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹5,000.' } })
+    expect(await orderCount()).toBe(count)
+  })
+})
+
 describe('the shop follows the settings at once', () => {
   it('offers cash on delivery up to the limit set, and order placement checks the same limit', async () => {
     await bagWith('the-ink-coat', 'S')
@@ -356,6 +433,40 @@ describe('the shop follows the settings at once', () => {
     expect((await saveSettings('owner', 'policies', { 'promises.giftNoteCharacters': '20' })).ok).toBe(true)
     expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { giftNote: 'Keep the gift note to 20 characters.' } })
     expect((await placeOrder(checkout({ method: 'cod' }, { giftNote: 'Happy Diwali' }))).ok).toBe(true)
+  })
+
+  it('offers express delivery where the prefixes set say, and dates standard delivery by the days set', async () => {
+    const before = await checkPinAction('380015')
+    expect(before).toMatchObject({ ok: true, city: 'Ahmedabad' })
+    expect(before.ok && before.express).toBeUndefined()
+    await bagWith('the-driving-gloves', '8')
+    const ahmedabad = { fullName: 'Meera Iyer', pin: '380015', line1: '4 Law Garden', line2: 'Ellisbridge', landmark: '', city: 'Ahmedabad', stateCode: '24' }
+    expect(await placeOrder(checkout({ method: 'cod' }, { address: ahmedabad, deliveryMethod: 'express' }))).toMatchObject({
+      ok: false,
+      fieldErrors: { deliveryMethod: 'Express delivery is available in Mumbai, Delhi NCR and Bengaluru.' },
+    })
+
+    const { fields } = await fieldsOf('delivery')
+    expect(
+      (
+        await saveSettings('owner', 'delivery', {
+          expressPrefixes: `${fields.expressPrefixes}, 380`,
+          expressCities: 'Mumbai, Delhi NCR, Bengaluru and Ahmedabad',
+          'standardDays.rest': '9',
+        })
+      ).ok,
+    ).toBe(true)
+    // The product page's PIN check and checkout's delivery choices follow at once.
+    const after = await checkPinAction('380015')
+    expect(after.ok && after.express).toMatchObject({ fee: 750_00 })
+    const placed = await placeOrder(checkout({ method: 'cod' }, { address: ahmedabad, deliveryMethod: 'express' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order!.deliveryMethod).toBe('express')
+    // Standard delivery to the rest of India takes the days set: dated later than before.
+    expect((await getShopRules()).standardDays.rest).toBe(9)
+    expect(before.ok && after.ok && after.standardArrives !== before.standardArrives).toBe(true)
   })
 
   it('writes messages with the store’s name and courier as they are now', async () => {

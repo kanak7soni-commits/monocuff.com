@@ -12,7 +12,7 @@ import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
-import { FactsMenu, insertAtCursor } from '@/ui/admin/FactsMenu'
+import { FactsMenu, hintWithReading, insertAtCursor, onTheShop } from '@/ui/admin/FactsMenu'
 import { LinkField, addressProblem, type LinkValue } from '@/ui/admin/LinkField'
 import styles from './BlockEditor.module.css'
 
@@ -70,13 +70,14 @@ export interface WordsFieldProps {
 
 /**
  * A field of words with, under it, Add link (where links can go) and Insert a fact. Both put their
- * text at the cursor the way typing would, so the form's value follows.
+ * text at the cursor the way typing would, so the form's value follows. Words holding a fact or a
+ * link say under them how the shop reads them ("On the shop: Free alterations within 14 days.").
  */
 export function WordsField({ id, name, label, hint, value, onChange, error, multiline = false, rows = 4, max, serif = false, links = false, optional = false }: WordsFieldProps) {
   const tools = useTools()
   return (
     <div className={styles.words}>
-      <Field id={id} label={label} hint={hint} error={error} optional={optional}>
+      <Field id={id} label={label} hint={hintWithReading(hint, onTheShop(value, tools.values))} error={error} optional={optional}>
         {(p) =>
           multiline ? (
             <Textarea {...p} name={name} value={value} rows={rows} maxLength={max} onFocus={(e) => visited.add(e.currentTarget)} onChange={(e) => onChange(e.target.value)} />
@@ -104,7 +105,7 @@ export function WordsField({ id, name, label, hint, value, onChange, error, mult
  * the form; Esc closes it and returns to the field.
  */
 export function AddLink({ target }: { target: string }) {
-  const { paths } = useTools()
+  const { paths, facts } = useTools()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [link, setLink] = useState<LinkValue>({ label: '', href: '' })
@@ -174,7 +175,7 @@ export function AddLink({ target }: { target: string }) {
       </Button>
       {open ? (
         <div id={`${id}-panel`} ref={panelRef} className={styles.panel} role="group" aria-label="Add a link" onKeyDown={onKeyDown}>
-          <LinkField legend="The link" value={link} onChange={setLink} paths={paths} errors={errors} labelMax={80} labelHint="The words that open the link, for example Cookie settings." />
+          <LinkField legend="The link" value={link} onChange={setLink} paths={paths} facts={facts} errors={errors} labelMax={80} labelHint="The words that open the link, for example Cookie settings." />
           <div className={styles.panelActions}>
             <Button type="button" variant="secondary" onClick={add}>
               Add the link

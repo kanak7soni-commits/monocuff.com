@@ -31,6 +31,8 @@ test.afterAll(async ({ browser }) => {
     const [row] = await db<{ version: number }[]>`select version from site_documents where key = ${key}`
     if (row && row.version > 1) await restoreStarting(browser, path)
   }
+  const [category] = await db<{ id: number }[]>`select id from categories where slug like 'knit-dresses-%'`
+  if (category) await removeCategory(browser, category.id)
   const left = await db<{ id: number; status: string }[]>`select id, status from journal_stories where slug like ${`${STORY_PREFIX}%`}`
   for (const story of left) await removeStory(browser, story.id, story.status === 'published')
   await db.end()
@@ -83,6 +85,18 @@ async function removeStory(browser: Browser, id: number, published: boolean) {
   await takeOff.getByRole('button', { name: 'Remove the story' }).click()
   await page.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Remove the story' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/journal$/)
+  await context.close()
+}
+
+/** Removes a category through the office (it holds no products). */
+async function removeCategory(browser: Browser, id: number) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await db`delete from rate_limit_hits where bucket like 'staff-%'`
+  await signIn(page, 'manager', `/admin/categories/${id}`)
+  await page.getByRole('button', { name: 'Remove category' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Remove / }).click()
+  await expect(page).toHaveURL(/\/admin\/categories$/)
   await context.close()
 }
 
@@ -319,3 +333,39 @@ test('an assistant reads the home pages and collection words but cannot change t
   await expect(page.getByRole('textbox', { name: /^Words beside the heading/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0)
 })
+
+test('the words of an empty collection: changed with the collections’ shared words, and shown by a new category with nothing in it', async ({ page, browser }, testInfo) => {
+  await keepOfficeOffShop(page)
+  const slug = `knit-dresses-${testInfo.project.name}`
+  const heading = 'Arriving this season'
+  try {
+    // A category with nothing in it yet, off the menu.
+    await signIn(page, 'manager', '/admin/categories/new')
+    await page.getByRole('textbox', { name: 'Name' }).fill('Knit dresses')
+    await page.getByRole('textbox', { name: 'Address' }).fill(slug)
+    await page.getByRole('checkbox', { name: /Add to the Women menu/ }).uncheck()
+    await page.getByRole('button', { name: 'Add category' }).click()
+    await expect(page).toHaveURL(/\/admin\/categories\/\d+$/)
+
+    const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+    await shop.goto(`/women/${slug}`)
+    await expect(shop.getByText('Nothing here at the moment')).toBeVisible()
+    await expect(shop.getByText('We have no knit dresses for women in the shop yet.')).toBeVisible()
+
+    await page.goto('/admin/site/collections/shared')
+    await page.getByRole('textbox', { name: 'Heading', exact: true }).fill(heading)
+    await page.getByRole('group', { name: 'An empty women’s category' }).getByRole('textbox', { name: 'Words after the name' }).fill('for women yet. They arrive later this month.')
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(toast(page, /saved and on the shop now\./)).toBeVisible()
+
+    await shop.goto(`/women/${slug}`)
+    await expect(shop.getByText(heading)).toBeVisible()
+    await expect(shop.getByText('We have no knit dresses for women yet. They arrive later this month.')).toBeVisible()
+    await shop.close()
+  } finally {
+    await restoreStarting(browser, '/admin/site/collections/shared')
+    const [category] = await db<{ id: number }[]>`select id from categories where slug = ${slug}`
+    if (category) await removeCategory(browser, category.id)
+  }
+})
+

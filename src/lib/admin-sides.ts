@@ -8,6 +8,7 @@
  */
 
 import { formatTime, formatWeekdayDate } from './dates'
+import { SPECIAL_COLLECTIONS } from './listing'
 import { otherSide, sideName, sidePossessive, type Side } from './sides'
 import { whenPhrase } from './site/versions'
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
@@ -80,7 +81,9 @@ export function onFacts(facts: SideFacts, unisex: Unisex): { line: string; muted
   const both = unisex.names.length ? ` and ${unisex.names.length} for women and men` : ''
   const stories = facts.stories ? ` and ${count(facts.stories, 'journal story', 'journal stories')}` : ''
   const line = `${products}${both}, in ${count(facts.categories, 'category', 'categories')}, with the ${own} home page${stories}.`
-  const muted = `${count(facts.ordersPlaced, 'order')} placed, ${facts.ordersOpen.toLocaleString('en-IN')} still open.`
+  const muted = facts.ordersPlaced
+    ? `${count(facts.ordersPlaced, 'order')} placed, ${facts.ordersOpen ? facts.ordersOpen.toLocaleString('en-IN') : 'none'} still open.`
+    : 'No orders yet.'
   return { line, muted }
 }
 
@@ -170,6 +173,16 @@ export const KEEP_ONE_SIDE = 'Keep Women or Men open: the shop needs at least on
 
 /* ───────────────────────── The dialogs (§20.3, §20.4) ───────────────────────── */
 
+/**
+ * "8 collection pages (6 categories, New in and Sale)": the side's collections, said so that they
+ * add up with the categories the screen counts.
+ */
+function collectionPages(collections: number): Part[] {
+  const categories = Math.max(0, collections - SPECIAL_COLLECTIONS.length)
+  const which = categories ? `${count(categories, 'category', 'categories')}, New in and Sale` : 'New in and Sale'
+  return [bold(count(collections, 'collection page')), plain(` (${which})`)]
+}
+
 export interface SideImpact {
   side: Side
   /** The side's collections on the shop: its categories shown, New in and Sale. */
@@ -225,12 +238,12 @@ export function turnOffWords(impact: SideImpact, worth: readonly WorthReading[],
 
   const onShop: Line[] = []
   const comeOff = joinParts([
-    [bold(count(impact.collections, 'collection'))],
+    collectionPages(impact.collections),
     ...(impact.stories ? [[bold(count(impact.stories, 'journal story', 'journal stories'))]] : []),
   ])
   onShop.push({
     parts: [
-      plain(`The ${own} home page, its `),
+      plain(impact.stories ? `The ${own} home page, its ` : `The ${own} home page and its `),
       ...comeOff,
       plain(` come off the shop. Their addresses show a page saying ${own} clothing is not sold at present, and search engines are told to drop them.`),
     ],
@@ -311,10 +324,10 @@ export function turnOnWords(impact: SideImpact, previewHref: string): DialogWord
   const since = impact.offSince ? ` on ${formatWeekdayDate(impact.offSince)} at ${formatTime(impact.offSince)}` : ''
   const lines: Line[] = []
   const back = joinParts([
-    [bold(count(impact.collections, 'collection'))],
+    collectionPages(impact.collections),
     ...(impact.stories ? [[bold(count(impact.stories, 'journal story', 'journal stories'))]] : []),
   ])
-  lines.push({ parts: [plain(`The ${own} home page, its `), ...back, plain(' return to the shop, its menus and the sitemap.')] })
+  lines.push({ parts: [plain(impact.stories ? `The ${own} home page, its ` : `The ${own} home page and its `), ...back, plain(' return to the shop, its menus and the sitemap.')] })
   if (impact.products.length) lines.push({ parts: [bold(count(impact.products.length, 'product')), plain(' go back on sale, with the prices and stock they have now.')] })
   const held = joinParts([...(impact.bags ? [[bold(count(impact.bags, 'bag'))]] : []), ...(impact.wishlists ? [[bold(count(impact.wishlists, 'wishlist'))]] : [])])
   if (held.length) lines.push({ parts: [...held, plain(' show these products as available again.')] })

@@ -8,7 +8,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { saveAnnouncementAction } from '@/app/actions/admin/site/announcement'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { pickerPhotographsAction, removePhotographAction } from '@/app/actions/admin/site/photographs'
+import { pickerPhotographsAction, removePhotographAction, updatePhotographAction } from '@/app/actions/admin/site/photographs'
+import { discardStoryDraftAction } from '@/app/actions/admin/site/stories'
 import { pathsChangedAt } from '@/lib/catalogue-changes'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { signInStaff } from '@/server/admin/auth'
@@ -26,6 +27,7 @@ import { loadStartingContent } from '@/server/site/load'
 import { readPublishedPages, readPublishedStories, readStoredDocument, readStoredSettings } from '@/server/site/stored'
 import { startingDocument, startingPages, startingStories } from '@/server/site/starting-content'
 import { getSettings } from '@/server/site'
+import { photographCredit } from '@/server/site/home'
 import { store } from '@/theme/store'
 
 /*
@@ -414,6 +416,24 @@ describe('journal stories', () => {
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['story.created', 'story.published', 'story.unpublished', 'story.removed']))
   })
 
+  it('discard a draft and leave the published story as it was', async () => {
+    const [story] = await db.select().from(journalStories).where(eq(journalStories.status, 'published')).limit(1)
+    const published = story!.published as Record<string, unknown>
+    const drafted = await saveStory(await actor('manager'), story!.id, { ...published, title: 'A draft title nobody reads' }, story!.version, { publish: false })
+    expect(drafted.ok).toBe(true)
+    if (!drafted.ok) return
+    expect((await readPublishedStories()).find((s) => s.slug === story!.slug)!.document.title).toBe(published.title)
+
+    const fields = { id: String(story!.id), version: String(drafted.version) }
+    expect((await as('assistant', () => discardStoryDraftAction(null, form(fields)))).ok).toBe(false)
+    expect((await as('manager', () => discardStoryDraftAction(null, form(fields)))).ok).toBe(true)
+    const [after] = await db.select().from(journalStories).where(eq(journalStories.id, story!.id))
+    expect(after!.draft).toBeNull()
+    expect(after!.published).toEqual(published)
+    expect(after!.status).toBe('published')
+    expect((await readPublishedStories()).find((s) => s.slug === story!.slug)!.document.title).toBe(published.title)
+  })
+
   it('refuse a product that is not in the shop and a Read next story that does not exist', async () => {
     const base = startingStories()[0]!.document
     const result = await createStory(await actor('owner'), { slug: 'nothing-here', document: { ...base, productSlugs: ['the-paper-coat'], readNext: 'no-such-story' } })
@@ -461,6 +481,34 @@ describe('the photographs library', () => {
     expect(await db.select().from(media).where(eq(media.id, uploaded.photo.id!))).toEqual([])
     const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'media'), eq(staffActions.entityId, String(uploaded.photo.id))))
     expect(audit.map((a) => a.action).sort()).toEqual(['media.removed', 'media.uploaded'])
+  })
+
+  it('changes a photograph’s name, description and credit (audited, never by an assistant), and the home pages credit it', async () => {
+    const uploaded = await uploadPhotograph(await actor('manager'), await jpeg(), { name: 'Reading coat on a wet street', alt: 'A woman in a long ink coat crosses a wet street at dusk.', credit: null })
+    expect(uploaded.ok).toBe(true)
+    if (!uploaded.ok) return
+    const id = String(uploaded.photo.id)
+    const details = { id, name: 'Reading coat, wet street', alt: 'A woman in a long ink coat crosses a wet street at dusk, the lamps lit.', credit: 'Studio Kala' }
+    // Without a credit, nothing is said under it.
+    expect(await photographCredit(uploaded.photo.src, store.name)).toBeNull()
+
+    expect((await as('assistant', () => updatePhotographAction(null, form(details)))).ok).toBe(false)
+    expect((await db.select().from(media).where(eq(media.id, uploaded.photo.id!)))[0]).toMatchObject({ name: 'Reading coat on a wet street', credit: null })
+
+    cache.tags = []
+    expect((await as('manager', () => updatePhotographAction(null, form(details)))).ok).toBe(true)
+    expect((await db.select().from(media).where(eq(media.id, uploaded.photo.id!)))[0]).toMatchObject({ name: details.name, alt: details.alt, credit: 'Studio Kala' })
+    expect(tagsExpired()).toContain('site:media')
+    const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.entity, 'media'), eq(staffActions.entityId, id), eq(staffActions.action, 'media.changed')))
+    expect(entry).toBeTruthy()
+
+    // "Photograph by …" under the photograph on the home pages: the library's credit for an
+    // uploaded one, the photographer's for a built-in one, nothing for the store's own.
+    expect(await photographCredit(uploaded.photo.src, store.name)).toBe('Photograph by Studio Kala.')
+    expect(await photographCredit('/images/editorial/atelier-cutting.jpg', store.name)).toBe('Photograph by cottonbro studio.')
+    await as('manager', () => updatePhotographAction(null, form({ ...details, credit: store.name })))
+    expect(await photographCredit(uploaded.photo.src, store.name)).toBeNull()
+    expect((await as('manager', () => removePhotographAction(null, form({ id })))).ok).toBe(true)
   })
 
   it('refuses a file that is not a photograph', async () => {

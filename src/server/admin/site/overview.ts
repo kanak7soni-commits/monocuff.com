@@ -9,9 +9,8 @@ import { staff, staffActions, type AuditEntity } from '../../db/schema'
  * When each Site and Settings screen (and Categories, Fabrics, Size guide, Newsletter) last changed
  * the shop, and who changed it: "Last changed today at 3:40 pm by Priya Nair." on the screen's
  * header and on the Site and Settings overviews. Read from the audit log (staff_actions), so every
- * change made through the engine (documents, pages, stories, photographs) counts at once, and a
- * later assignment's own entries (a category renamed, a subscriber removed) count as soon as they
- * use the entity named here.
+ * change made through the engine (documents, pages, stories, photographs) counts at once, as do the
+ * catalogue lists' own entries (a category renamed, a subscriber removed) under the entity named here.
  */
 
 /** What a screen's changes are recorded as in the audit log: an entity, and the ids within it (all when left out). */

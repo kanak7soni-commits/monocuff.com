@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { editorialImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
+import { slugParams } from '@/lib/static-params'
 import { getSettings, getStory, listStories } from '@/server/site'
 import { readNextFor } from '../read-next'
 import { StoryArticle } from '../StoryArticle'
@@ -18,9 +19,8 @@ export const instant = false
 
 export async function generateStaticParams() {
   // Every published story's address, whatever the sides open (SIDES.md §2.5, §18.3).
-  const slugs = (await listStories({ everySide: true })).map((story) => ({ slug: story.slug }))
   // Cache Components needs at least one; an address with no story answers 404.
-  return slugs.length ? slugs : [{ slug: 'none' }]
+  return slugParams((await listStories({ everySide: true })).map((story) => story.slug))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

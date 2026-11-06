@@ -108,7 +108,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
       <Field id={`${id}-alt`} label="Description" hint="What the photograph shows, for customers who cannot see it. Offered each time it is chosen." error={errors.alt}>
         {(p) => <Textarea {...p} data-upload="alt" value={alt} maxLength={300} rows={3} onChange={(e) => setAlt(e.target.value)} />}
       </Field>
-      <Field id={`${id}-credit`} label="Photograph by" optional hint="For the credits page." error={errors.credit}>
+      <Field id={`${id}-credit`} label="Photograph by" optional hint="Shown under the photograph on the home pages. The Credits page is edited in Site, Pages." error={errors.credit}>
         {(p) => (
           <TextInput
             {...p}

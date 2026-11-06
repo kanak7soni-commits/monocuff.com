@@ -6,7 +6,7 @@
  * so the starting appearance changes nothing on the page. Pure (the stylesheet's text is passed in).
  */
 
-import { HOUSE_FACES, STARTING_HOUSE_FACE, type HouseFaceKey } from '@/theme/faces'
+import { STARTING_HOUSE_FACE, type HouseFaceKey } from '@/theme/faces'
 import { CONTRAST_PAIRS, contrastFailures, contrastMessage, contrastRatio, type ContrastFailure } from './contrast'
 import { NAMED_COLOURS, type AppearanceSettings, type NamedColour } from './settings'
 
@@ -58,7 +58,7 @@ export function colourName(key: NamedColour): string {
 export const ROLE_WORDS: Record<string, string> = {
   '--ground': 'Page background',
   '--surface': 'Panels, drawers and fields',
-  '--surface-sunk': 'Photograph placeholders and sunk panels',
+  '--surface-sunk': 'Behind photographs while they load, and recessed panels',
   '--tag': 'Woven labels and tags',
   '--ink': 'Text, icons and filled buttons',
   '--ink-muted': 'Muted text and captions',
@@ -139,11 +139,6 @@ export function contrastReport(appearance: Pick<AppearanceSettings, 'colours'>, 
 /** The CSS variable that names a house face's family (src/theme/fonts.ts loads each under its own). */
 export function houseFaceVariable(key: HouseFaceKey): string {
   return key === STARTING_HOUSE_FACE ? '--font-house' : `--font-house-${key}`
-}
-
-/** A house face's name as staff read it ("Brygada 1918"). */
-export function houseFaceLabel(key: HouseFaceKey): string {
-  return HOUSE_FACES.find((face) => face.key === key)?.label ?? key
 }
 
 /**

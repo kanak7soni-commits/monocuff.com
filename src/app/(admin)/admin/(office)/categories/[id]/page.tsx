@@ -152,7 +152,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         <Timeline
           heading="Changes"
           entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name }))}
-          empty="No changes made in the office yet."
+          empty="Not changed in the office yet."
         />
       </div>
     </>

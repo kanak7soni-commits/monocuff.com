@@ -175,12 +175,6 @@ export async function officeCollections(): Promise<OfficeCollection[]> {
   ])
 }
 
-/** One collection, or null when there is none at that address. */
-export async function officeCollection(side: string, slug: string): Promise<OfficeCollection | null> {
-  if (side !== 'women' && side !== 'men') return null
-  return (await officeCollections()).find((c) => c.side === side && c.slug === slug) ?? null
-}
-
 /** Which parts of the collection words differ between two values: each collection's key, and "shared" for the tile and the empty words. */
 export function collectionsChanged(a: CollectionsDocument, b: CollectionsDocument): Set<string> {
   const changed = new Set<string>()

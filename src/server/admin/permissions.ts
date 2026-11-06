@@ -102,7 +102,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
-  owner: 'Everything, including staff accounts and the store’s settings: details, policies, delivery and appearance.',
+  owner: 'Everything, including staff accounts and the store’s settings: details, contact and legal, policies, delivery, appearance, and Women and Men.',
   manager: 'Everything except staff accounts and the store’s settings: cancels orders, issues refunds, sets prices, publishes products and edits the site’s pages.',
   assistant: 'Packs and sends orders, receives returns and adjusts stock. Can see the site’s pages and settings but not change them. Cannot cancel orders, refund, or change products and prices.',
 }
@@ -171,14 +171,6 @@ export function groupsFor(role: StaffRole): { key: AdminGroupKey; label: string;
 /** The sections of one group ("site", "settings"), for the group's own page. */
 export function sectionsInGroup(group: AdminGroupKey): AdminSection[] {
   return ADMIN_SECTIONS.filter((section) => section.group === group)
-}
-
-/** The group an office path belongs to (its section's, or the Site and Settings overviews'), or null. */
-export function groupForPath(pathname: string): AdminGroupKey | null {
-  const path = pathname.replace(/\/+$/, '') || '/'
-  const section = ADMIN_SECTIONS.find((s) => isInSection(s.href, path))
-  if (section) return section.group
-  return ADMIN_GROUPS.find((g) => g.href !== '/admin' && isInSection(g.href, path))?.key ?? null
 }
 
 /**

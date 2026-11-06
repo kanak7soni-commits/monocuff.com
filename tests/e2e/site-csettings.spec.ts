@@ -226,8 +226,24 @@ test('the express fee: changed in Policies, followed by the product page’s del
   // ₹14,500 and the new fee.
   await expect(shopper.getByRole('button', { name: /^(Pay ₹|Place order)/ })).toHaveText('Pay ₹15,400')
 
+  // The fee goes back to ₹750 while the shopper is paying: Pay is refused with the new total, and
+  // nothing is ordered until they have seen it.
+  const m = shopper.getByRole('main')
+  await m.getByLabel('Mobile number').fill('99000 12345')
+  await m.getByLabel('Email address').fill('meera.iyer@example.in')
+  await m.getByLabel('Full name').fill('Meera Iyer')
+  await expect(m.getByLabel('City')).toHaveValue('Mumbai')
+  await m.getByLabel('Flat, house no., building').fill('Flat 12B, Sea Breeze Apartments')
+  await m.getByLabel('Street, area, locality').fill('Carter Road, Bandra West')
+  await shopper.getByRole('radio', { name: 'Credit or debit card' }).check()
+  const ordersBefore = Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)
   await restoreStarting(page)
   await expect(fee).toHaveValue('750')
+  const pay = shopper.getByRole('button', { name: /^Pay ₹/ })
+  await pay.click()
+  await expect(shopper.getByRole('alert').filter({ hasText: 'Your total is now ₹15,250. No money has been taken. Please check your order and place it again.' })).toBeVisible()
+  await expect(pay).toHaveText('Pay ₹15,250')
+  expect(Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)).toBe(ordersBefore)
   await shopper.goto('/products/the-moss-crew')
   await expect(shopper.getByText(/for ₹750 when you order by 1 pm\./)).toBeAttached()
   await shopper.close()

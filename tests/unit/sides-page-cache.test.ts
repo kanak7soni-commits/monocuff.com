@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SIDES_TAG } from '@/lib/site/documents'
 
 /*
  * The page cache's guard for turning a side on or off (src/server/page-cache.cjs; spec/SIDES.md §18;
@@ -21,6 +22,7 @@ const handler = require('../../src/server/page-cache.cjs') as {
   noteSidesChanged(now?: number): void
   resetForTests(): void
   SETTLE_MS: number
+  SIDES_TAG: string
 }
 const FileSystemCache = require('next/dist/server/lib/incremental-cache/file-system-cache').default as new (ctx: object) => PageCache
 
@@ -32,6 +34,12 @@ let n = 0
 const freshKey = () => `/test/sides-page-cache/${++n}`
 
 afterEach(() => handler.resetForTests())
+
+describe('the guard’s tag', () => {
+  it('is the tag the toggle expires (src/lib/site/documents.ts), written again in the CommonJS file', () => {
+    expect(handler.SIDES_TAG).toBe(SIDES_TAG)
+  })
+})
 
 describe('a page drawn while a side was turned off (the race)', () => {
   it('is served as fresh by the built-in cache: it is dated when it is stored, after the tags expired', async () => {

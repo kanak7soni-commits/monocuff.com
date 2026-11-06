@@ -153,7 +153,7 @@ export function SharedEditor(props: SharedEditorProps) {
                 <WordsField id={`${uid}tile-title`} name="fittingsTile.title" label="Title" hint="Over the photograph, in the house typeface: no amounts." value={tile.title} onChange={(title) => setTile({ title })} error={errors['fittingsTile.title']} max={100} serif />
               </div>
               <WordsField id={`${uid}tile-text`} name="fittingsTile.text" label="Line" hint="Under the photograph." value={tile.text} onChange={(text) => setTile({ text })} error={errors['fittingsTile.text']} max={160} />
-              <LinkField legend="Link" value={tile.link} onChange={(link) => setTile({ link })} paths={paths} errors={{ label: errors['fittingsTile.link.label'], href: errors['fittingsTile.link.href'] }} labelMax={60} />
+              <LinkField legend="Link" value={tile.link} onChange={(link) => setTile({ link })} paths={paths} facts={facts} errors={{ label: errors['fittingsTile.link.label'], href: errors['fittingsTile.link.href'] }} labelMax={60} />
               <PhotoPicker
                 legend="Photograph"
                 value={tile.image.src ? tile.image : null}

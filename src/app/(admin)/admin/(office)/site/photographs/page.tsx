@@ -55,7 +55,7 @@ async function Library({ searchParams }: { searchParams: Promise<SearchParamsRec
           <UploadSection />
         </AdminSection>
       ) : null}
-      <AdminSection title="The library">
+      <AdminSection title="The library" description={canEdit ? undefined : 'You can see the photographs but not change them. Managers and owners can.'}>
         <FiltersBar action={PATH} label="Find photographs" active={[q, kind].filter(Boolean).length}>
           <FilterSearch name="q" label="Search" hint="Name, description or photographer" defaultValue={q || undefined} />
           <FilterSelect

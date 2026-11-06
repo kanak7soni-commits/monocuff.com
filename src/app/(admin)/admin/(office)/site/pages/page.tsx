@@ -66,6 +66,7 @@ async function PagesList() {
         <p className={styles.note}>
           The footer lists these pages in the order set in <Link href="/admin/site/menus">Menus and footer</Link>. A page added here can be linked from there, from a button or from another
           page’s words.
+          {canEdit ? null : ' You can see the pages but not change them. Managers and owners can.'}
         </p>
         {canEdit ? (
           <Button href={`${PATH}/new`} icon={<Icon name="plus" size={16} />}>

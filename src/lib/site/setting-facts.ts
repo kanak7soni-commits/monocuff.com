@@ -43,8 +43,3 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
   const after = factValues(changed)
   return FACT_NAMES.filter((name) => before[name] !== after[name])
 }
-
-/** Several settings' facts at once, by path: `{ returnDays: ['returnDays'], … }`. */
-export function factsFollowingEach(group: SettingsGroup, paths: readonly string[], settings: SiteSettings = startingSettings): Record<string, FactName[]> {
-  return Object.fromEntries(paths.map((path) => [path, factsFollowing(group, path, settings)]))
-}

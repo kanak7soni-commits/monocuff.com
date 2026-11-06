@@ -304,7 +304,7 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
           align: 'end',
           cell: (v) => (
             <span className={styles.stockCell}>
-              <Link href={`/admin/stock/${v.id}`} prefetch={false}>
+              <Link href={`/admin/stock/${v.id}`} prefetch={false} className={styles.stockLink}>
                 <span className="num">{v.stock.toLocaleString('en-IN')}</span>
                 <span className="visually-hidden"> in stock, history of {title(v)}</span>
               </Link>

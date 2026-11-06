@@ -103,13 +103,6 @@ export async function getUploadedPhotograph(id: number): Promise<LibraryEntry | 
   }
 }
 
-/** One built-in photograph with where it is used, or null. */
-export async function getBuiltInPhotograph(src: string): Promise<LibraryEntry | null> {
-  const [usage, alts] = await Promise.all([photographUsage(), describedAlts()])
-  const photo = builtInPhotos(alts).find((p) => p.src === src)
-  return photo ? { ...photo, usedIn: usage.get(src) ?? [], createdAt: null, uploadedBy: null } : null
-}
-
 export type UploadResult = AdminResult<{ photo: LibraryPhoto }>
 
 /** Uploads a photograph to the library: checked, made 2,000 px wide, stored, recorded. Needs content.edit. */

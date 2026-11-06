@@ -25,7 +25,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, loaded by Next.js itself
 const FileSystemCache = require('next/dist/server/lib/incremental-cache/file-system-cache').default
 
-/** The tag of `getShopScope()` (src/lib/site/documents.ts `SIDES_TAG`). */
+/** The tag of `getShopScope()` (src/lib/site/documents.ts `SIDES_TAG`; tests/unit/sides-page-cache.test.ts checks they match). */
 const SIDES_TAG = 'site:sides'
 /** For a page written without a read of its own: how long after the fence it is not trusted. */
 const SETTLE_MS = 10_000

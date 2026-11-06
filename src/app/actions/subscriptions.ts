@@ -69,6 +69,7 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
     .select({
       name: products.name,
       side: products.side,
+      status: products.status,
       size: variants.size,
       colour: productColours.name,
       colours: sql<number>`(select count(*) from product_colours c where c.product_id = ${products.id})::int`,
@@ -77,9 +78,13 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
     .innerJoin(products, eq(products.id, variants.productId))
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(eq(variants.id, variantId))
-  // A piece of a side that is off is not on sale: no request is taken (SIDES.md §16). (A draft's or
-  // archived piece's request waits until it is published, as it always did.)
-  if (!row || !isSideOpen(row.side, await getShopScope())) return { ok: false, message: 'This item is no longer available.' }
+  // A piece of a side that is off is not on sale: no request is taken (SIDES.md §16). Nor for a
+  // draft: it has never been on the shop, and the confirmation would name an unreleased piece to
+  // anyone who tries its id, so it answers as an id that does not exist. (An archived piece's
+  // request waits until it is on sale again, as it always did.)
+  if (!row || row.status === 'draft' || !isSideOpen(row.side, await getShopScope())) {
+    return { ok: false, message: 'This item is no longer available.' }
+  }
   const [asked] = await db
     .select({ id: notifyRequests.id })
     .from(notifyRequests)

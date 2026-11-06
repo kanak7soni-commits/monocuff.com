@@ -31,7 +31,7 @@ import styles from './editor.module.css'
 const LABELS: Record<string, string> = {
   title: 'Title',
   description: 'Description for search engines',
-  'hero.src': 'Photograph from 768 px wide',
+  'hero.src': 'Photograph on tablets and computers',
   'hero.alt': 'Description of the photograph',
   'phoneHero.src': 'Photograph on phones',
   'phoneHero.alt': 'Description of the phone photograph',
@@ -152,9 +152,9 @@ export function HomeEditor(props: HomeEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">The {sideName}’s home page</legend>
 
-            <Part id={`${uid}hero`} title="The photograph at the top" hint="Across the page from 768 px wide, with a taller frame on phones. The line under it, the model’s height and size and the photographer’s name follow.">
+            <Part id={`${uid}hero`} title="The photograph at the top" hint="Across the page on tablets and computers, with a taller frame on phones. The line under it, the model’s height and size and the photographer’s name follow.">
               <PhotoPicker
-                legend="Photograph from 768 px wide"
+                legend="Photograph on tablets and computers"
                 value={value.hero.src ? value.hero : null}
                 onChange={(photo) => set({ hero: { src: photo?.src ?? '', width: photo?.width, height: photo?.height, alt: photo?.alt ?? '', position: photo?.src === value.hero.src ? value.hero.position : undefined } })}
                 errors={{ src: errors['hero.src'], alt: errors['hero.alt'] }}
@@ -242,14 +242,15 @@ export function HomeEditor(props: HomeEditorProps) {
                   optional
                 />
               </OneSideDisclosure>
-              <LinkField legend="The button" value={value.primary} onChange={(primary) => set({ primary })} paths={paths} errors={linkErrors('primary')} labelHint={`The page’s one filled button, for example Shop ${sideName}’s coats. Should its page leave the shop, it reads Shop new in.`} />
-              <LinkField legend="The second link" value={value.secondary} onChange={(secondary) => set({ secondary })} paths={paths} errors={linkErrors('secondary')} labelHint="Beside the button: the story behind the season. Should its page leave the shop, the button stands alone." />
+              <LinkField legend="The button" value={value.primary} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint={`The page’s one filled button, for example Shop ${sideName}’s coats. Should its page leave the shop, it reads Shop new in.`} />
+              <LinkField legend="The second link" value={value.secondary} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors('secondary')} labelHint="Beside the button: the story behind the season. Should its page leave the shop, the button stands alone." />
               <OneSideDisclosure side={side} what="second link" written={Boolean(value.secondaryOneSide?.[side])} problem={Boolean(errors[`secondaryOneSide.${side}.label`] || errors[`secondaryOneSide.${side}.href`])}>
                 <LinkField
                   legend={`The second link while the shop sells ${sideName} only`}
                   value={value.secondaryOneSide?.[side] ?? { label: '', href: '' }}
                   onChange={(link) => set({ secondaryOneSide: { ...value.secondaryOneSide, [side]: link } })}
                   paths={paths}
+                  facts={facts}
                   errors={linkErrors(`secondaryOneSide.${side}`)}
                   labelHint="Leave both empty to keep the second link above."
                 />
@@ -261,7 +262,7 @@ export function HomeEditor(props: HomeEditorProps) {
               title="Shop by category"
               hint={
                 <>
-                  The categories and their counts come from <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>. Beside them from 768 px, a product’s photograph with Shop the product.
+                  The categories and their counts come from <EditorLink href="/admin/categories">Catalogue, Categories</EditorLink>. Beside them on tablets and computers, a product’s photograph with Shop the product.
                 </>
               }
             >

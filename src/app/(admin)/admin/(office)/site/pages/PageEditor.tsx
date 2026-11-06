@@ -314,6 +314,7 @@ export function PageEditor(props: PageEditorProps) {
                     value={action}
                     onChange={(next) => update(next)}
                     paths={paths}
+                    facts={facts}
                     labelMax={60}
                     labelHint="Say where it goes, for example Book a fitting."
                     errors={{ label: errors[`actions.${i}.label`], href: errors[`actions.${i}.href`] }}

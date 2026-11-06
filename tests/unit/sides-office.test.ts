@@ -70,7 +70,9 @@ describe('the rows (§20.2)', () => {
     expect(women.muted).toBe('32 orders placed, 3 still open.')
     const one = onFacts({ side: 'men', open: true, products: 1, categories: 1, stories: 0, ordersPlaced: 1, ordersOpen: 0, waiting: { bags: 0, wishlists: 0, notify: 0 }, offSince: null }, { names: [] })
     expect(one.line).toBe('1 men’s product, in 1 category, with the men’s home page.')
-    expect(one.muted).toBe('1 order placed, 0 still open.')
+    expect(one.muted).toBe('1 order placed, none still open.')
+    const none = onFacts({ side: 'men', open: true, products: 1, categories: 1, stories: 0, ordersPlaced: 0, ordersOpen: 0, waiting: { bags: 0, wishlists: 0, notify: 0 }, offSince: null }, { names: [] })
+    expect(none.muted).toBe('No orders yet.')
   })
 
   it('says what a closed side keeps and what waits for it', () => {
@@ -117,13 +119,13 @@ describe('“Turn off Men?” (§20.3)', () => {
   it('gives the numbers on the shop', () => {
     const lines = section('On the shop').lines.map(read)
     expect(lines).toEqual([
-      'The men’s home page, its 8 collections and 1 journal story come off the shop. Their addresses show a page saying men’s clothing is not sold at present, and search engines are told to drop them.',
+      'The men’s home page, its 8 collection pages (6 categories, New in and Sale) and 1 journal story come off the shop. Their addresses show a page saying men’s clothing is not sold at present, and search engines are told to drop them.',
       '3 products are no longer sold: the Reading Coat, the Moss Crew and the Merino Crew. The Driving Gloves, for women and men, stay on sale.',
       '2 fabrics, Loden and Lambswool, leave the fabric pages: only men’s products use them.',
       'Links to men’s pages in your emails, advertisements and social posts will reach that page too.',
       'The shop will then sell 8 products: 7 women’s and the Driving Gloves, in 4 categories with items.',
     ])
-    expect(strong(section('On the shop').lines[0]!)).toEqual(['8 collections', '1 journal story'])
+    expect(strong(section('On the shop').lines[0]!)).toEqual(['8 collection pages', '1 journal story'])
     expect(strong(section('On the shop').lines[4]!)).toEqual(['8 products', '4 categories'])
   })
 
@@ -141,7 +143,7 @@ describe('“Turn off Men?” (§20.3)', () => {
   it('leaves out a line whose number is nought, and handles one and many', () => {
     const quiet = turnOffWords({ ...menImpact, stories: 0, fabrics: ['Loden'], bags: 1, wishlists: 0, unpaid: { count: 0, until: null }, openOrders: 1, returns: 0, notifyWaiting: 1 }, [], previewHref('men', false))
     const onShop = quiet.sections[0]!.lines.map(read)
-    expect(onShop[0]).toBe('The men’s home page, its 8 collections come off the shop. Their addresses show a page saying men’s clothing is not sold at present, and search engines are told to drop them.')
+    expect(onShop[0]).toBe('The men’s home page and its 8 collection pages (6 categories, New in and Sale) come off the shop. Their addresses show a page saying men’s clothing is not sold at present, and search engines are told to drop them.')
     expect(onShop[2]).toBe('1 fabric, Loden, leaves the fabric pages: only men’s products use it.')
     expect(quiet.sections[1]!.lines.map(read)).toEqual([
       '1 bag holds these products. Customers see them as no longer available, and checkout leaves them out. Nothing is removed.',
@@ -181,7 +183,7 @@ describe('“Turn on Men?” (§20.4)', () => {
     expect(read(words.intro)).toBe('The shop will show Women and Men again, with the switch in the header, as it was before Men was turned off on Saturday 31 October at 4:40 pm.')
     expect(words.intro.link).toEqual({ label: 'Preview the shop with Men on again', href: '/admin/preview/sides/men?on=men' })
     expect(words.sections[0]!.lines.map(read)).toEqual([
-      'The men’s home page, its 8 collections and 1 journal story return to the shop, its menus and the sitemap.',
+      'The men’s home page, its 8 collection pages (6 categories, New in and Sale) and 1 journal story return to the shop, its menus and the sitemap.',
       '3 products go back on sale, with the prices and stock they have now.',
       '4 bags and 2 wishlists show these products as available again.',
       '3 customers asked to hear when a size is back, and it is in stock now. Each is sent one message, as promised.',

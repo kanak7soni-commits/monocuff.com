@@ -1,9 +1,14 @@
 /**
  * Prepares the database before a build on a host (`npm run vercel-build`): applies the migrations
- * and, when the catalogue is empty, loads the stand-in catalogue and sample customers so the first
- * deployment shows a working shop. The build prerenders catalogue pages, so this has to run first.
- * Set SEED_SAMPLE_DATA=false to keep an empty catalogue instead. Then the site's starting content
- * (src/server/site/load.ts) goes into any content table still empty, independently of the catalogue.
+ * and, only into a brand-new database (no product, staff account, customer, order, newsletter
+ * subscriber or site content at all), loads the stand-in catalogue and sample customers so the
+ * first deployment shows a working shop. The build prerenders catalogue pages, so this has to run
+ * first. Set SEED_SAMPLE_DATA=false on the first deployment to start with an empty catalogue
+ * instead; once a database holds anything, sample data is never loaded again and the variable has
+ * no effect, so no deployment ever deletes anything. Then the site's starting content
+ * (src/server/site/load.ts) goes into any content table still empty, and orders placed before
+ * orders kept their seller and return window are given the starting content's (src/theme/store.ts),
+ * which they were sold under, so no later change can move an issued invoice or an open return window.
  *
  * The first owner of the office (/admin): while there are no staff accounts, ADMIN_EMAIL and
  * ADMIN_PASSWORD (and ADMIN_NAME) create one. The password works once: the owner chooses their own
@@ -18,7 +23,7 @@ import { databaseVariableNames, directDatabaseUrl, MISSING_DATABASE_URL } from '
 import { hashPassword } from '../src/lib/password'
 import { staffEmailSchema, staffNameSchema, staffPasswordSchema } from '../src/lib/staff-account'
 import * as s from '../src/server/db/schema'
-import { loadStartingContent } from '../src/server/site/load'
+import { backfillOrderSellers, loadStartingContent } from '../src/server/site/load'
 
 const url = directDatabaseUrl()
 if (!url) {
@@ -34,18 +39,45 @@ console.log(`Database settings found: ${databaseVariableNames()}.`)
 
 const client = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
 await migrate(drizzle(client), { migrationsFolder: './drizzle' })
-const [row] = await client<{ count: number }[]>`select count(*)::int as count from products`
+// What the database holds. Sample data goes only into one that holds nothing at all: a first
+// deployment that started empty (SEED_SAMPLE_DATA=false) still leaves its site content and its
+// owner, so a later deployment never takes the empty catalogue for a new database.
+const [held] = await client<{ products: number; anything: boolean }[]>`
+  select (select count(*) from products)::int as products,
+    exists (select 1 from products) or exists (select 1 from staff) or exists (select 1 from users)
+      or exists (select 1 from orders) or exists (select 1 from newsletter_subscribers)
+      or exists (select 1 from site_documents) or exists (select 1 from content_pages)
+      or exists (select 1 from media) as anything`
 await client.end()
 console.log('Database is up to date.')
 
-if ((row?.count ?? 0) > 0) {
-  console.log(`The catalogue has ${row!.count} products; nothing to load.`)
+if (held!.anything) {
+  console.log(
+    held!.products > 0
+      ? `The catalogue has ${held!.products} products; nothing to load.`
+      : 'The catalogue is empty, but the database already holds the shop’s data, so no sample data is loaded.',
+  )
 } else if (process.env.SEED_SAMPLE_DATA === 'false') {
-  console.log('The catalogue is empty; SEED_SAMPLE_DATA=false, so no sample data is loaded.')
+  console.log('This database is new; SEED_SAMPLE_DATA=false, so it starts with an empty catalogue.')
 } else {
-  console.log('The catalogue is empty: loading the sample catalogue and customers.')
+  console.log('This database is new: loading the sample catalogue and customers.')
   // Sample customers and the catalogue, but never the sample staff: their password is public.
-  execFileSync('npx', ['tsx', 'scripts/seed.ts'], { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url, SEED_SAMPLE_STAFF: 'false' } })
+  // --force: the seed refuses to run on a host otherwise, since it empties the database first.
+  execFileSync('npx', ['tsx', 'scripts/seed.ts', '--force'], { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url, SEED_SAMPLE_STAFF: 'false' } })
+}
+
+// Orders placed before each order kept its seller and return window (drizzle/0006_order_seller.sql),
+// or by the previous build while this deployment was under way, were sold under the starting
+// content: store them with the order, once, so invoices and return windows never follow a later
+// change to src/theme/store.ts. Only empty values are filled; nothing else is touched.
+{
+  const orderClient = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
+  try {
+    const filled = await backfillOrderSellers(drizzle(orderClient, { schema: s, casing: 'snake_case' }))
+    if (filled) console.log(`Kept the seller and return window with ${filled} earlier orders.`)
+  } finally {
+    await orderClient.end()
+  }
 }
 
 // The site's starting content (settings, menus, written pages, journal, home pages, size charts),

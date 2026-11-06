@@ -23,9 +23,9 @@ import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documen
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces } from '@/lib/site/facts'
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, setIn } from '@/lib/site/edit'
 import { hrefShapeAllowed, isPhotoAddress, linkKind } from '@/lib/site/fields'
-import { builtInPhotos } from '@/lib/site/media'
+import { builtInPhotos, photographCreditLine } from '@/lib/site/media'
 import { addressProblem, isKnownSitePath, pagePath } from '@/lib/site/links'
-import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, type SiteSettings } from '@/lib/site/settings'
+import { announcementSettingsSchema, SETTINGS_GROUPS, SETTINGS_SCHEMAS, whatsappHref, type SiteSettings } from '@/lib/site/settings'
 import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { changedLine, conflictMessage, draftLine, historyRows, whenPhrase } from '@/lib/site/versions'
@@ -236,8 +236,10 @@ describe('facts', () => {
     expect(startingFacts.returnDays).toBe('30')
     expect(startingFacts.expressFee).toBe('₹750')
     expect(startingFacts.season).toBe(store.season)
-    expect(startingFacts.phoneLink).toBe(`[${store.clientServices.phone}](${store.clientServices.phoneHref})`)
-    expect(startingFacts.whatsappHref).toBe(store.clientServices.whatsappHref)
+    // The telephone is written once in store.ts; its call and WhatsApp links follow it.
+    expect(startingFacts.phoneLink).toBe(`[${store.clientServices.phone}](tel:+912269000418)`)
+    expect(startingFacts.whatsappHref).toBe('https://wa.me/912269000418')
+    expect(store.menuLinks.find((l) => l.label === 'Chat on WhatsApp')!.href).toBe(whatsappHref(store.clientServices.phone))
     expect(startingFacts.homeState).toBe('Maharashtra')
     expect(startingFacts.standardTimes).toBe('3 working days to Mumbai, Delhi NCR, Bengaluru and the rest of Maharashtra, 5 to the rest of India')
   })
@@ -445,7 +447,18 @@ describe('the editors’ helpers', () => {
       3,
       now,
     )
-    expect(rows[0]).toEqual({ id: 9, version: 3, label: 'Published', when: 'Today, 3:30 pm', by: 'Priya Nair', current: true })
-    expect(rows[1]).toMatchObject({ label: 'Published: Starting content', by: 'Loaded with the shop', current: false })
+    expect(rows[0]).toEqual({ id: 9, version: 3, label: 'Published', when: 'Today, 3:30 pm', by: 'Priya Nair', sentence: 'Version 3, published today at 3:30 pm by Priya Nair', current: true })
+    expect(rows[1]).toMatchObject({ label: 'Published: Starting content', by: 'Loaded with the shop', sentence: 'Version 1, published on 21 October at 6 pm when the shop was loaded', current: false })
+  })
+})
+
+describe('the credit under a photograph', () => {
+  it('names a credited photographer, and nothing for generic stock or the store’s own photographs', () => {
+    expect(photographCreditLine('Studio Kala', ['Tenter'])).toBe('Photograph by Studio Kala.')
+    expect(photographCreditLine('  A. Rao.  ', ['Tenter'])).toBe('Photograph by A. Rao.')
+    expect(photographCreditLine(null, ['Tenter'])).toBeNull()
+    expect(photographCreditLine(' ', ['Tenter'])).toBeNull()
+    expect(photographCreditLine('Pexels', ['Tenter'])).toBeNull()
+    expect(photographCreditLine('tenter', ['Loom', 'Tenter'])).toBeNull()
   })
 })

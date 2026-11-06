@@ -1,13 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { Icon } from '@/ui/Icon'
+import { LeaveGuard, useUnsavedChanges } from './LeaveGuard'
 import styles from './DraftBar.module.css'
 
 export { ConflictNotice } from './ConflictNotice'
+export { LeaveGuard, useUnsavedChanges } from './LeaveGuard'
 export { useDocumentState, type DocumentState } from './useDocumentState'
 
 export type DraftIntent = 'draft' | 'publish'
@@ -45,42 +46,16 @@ export interface DraftBarProps {
  * the words are in ("Draft saved at 3:40 pm by Arjun Shah, not yet on the shop." or "Changes not
  * saved yet."), and the one primary action. With drafts: Save draft, Preview (the real shop page
  * with the draft, for staff only), Publish, and Discard draft (asked first: the shop is unchanged
- * and the draft stays in the history). Without: Save, which puts it on the shop at once. Warns
- * before leaving the page with changes not saved.
+ * and the draft stays in the history). Without: Save, which puts it on the shop at once. Asks
+ * before leaving the screen with changes not saved, by a link in the office or by the browser
+ * (LeaveGuard).
  *
- * Its buttons submit the editor's form by id (`form`), and send `intent` = draft | publish.
+ * Its buttons submit the editor's form by id (`form`), and send `intent` = draft | publish. While
+ * the work is under way the pressed button shows it and keeps focus (a disabled button would drop
+ * focus to the top of the page); neither button sends the form again until it is done.
  */
 export function DraftBar({ form, version, state, drafts, hasDraft = false, previewHref, pending, intent, discard, readOnly, publishLabel }: DraftBarProps) {
-  const [dirty, setDirty] = useState(false)
-  const [seenVersion, setSeenVersion] = useState(version)
-  if (seenVersion !== version) {
-    // Saved (or someone else's version opened): what is on screen is what is stored.
-    setSeenVersion(version)
-    setDirty(false)
-  }
-
-  useEffect(() => {
-    const element = document.getElementById(form)
-    if (!element) return
-    const changed = () => setDirty(true)
-    element.addEventListener('input', changed)
-    element.addEventListener('change', changed)
-    element.addEventListener('site-edit', changed)
-    return () => {
-      element.removeEventListener('input', changed)
-      element.removeEventListener('change', changed)
-      element.removeEventListener('site-edit', changed)
-    }
-  }, [form])
-
-  useEffect(() => {
-    if (!dirty || readOnly) return
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty, readOnly])
+  const dirty = useUnsavedChanges(form, version)
 
   const line = dirty && !readOnly ? (drafts ? 'Changes not saved yet. Save a draft to keep them, or publish to put them on the shop.' : 'Changes not saved yet. Saving puts them on the shop at once.') : state
 
@@ -114,23 +89,31 @@ export function DraftBar({ form, version, state, drafts, hasDraft = false, previ
             </a>
           ) : null}
           {drafts ? (
-            <Button type="submit" form={form} name="intent" value="draft" variant="secondary" loading={pending && intent === 'draft'} loadingLabel="Saving the draft" disabled={pending}>
+            <Button
+              type={pending ? 'button' : 'submit'}
+              form={form}
+              name="intent"
+              value="draft"
+              variant="secondary"
+              loading={pending && intent === 'draft'}
+              loadingLabel="Saving the draft"
+            >
               Save draft
             </Button>
           ) : null}
           <Button
-            type="submit"
+            type={pending ? 'button' : 'submit'}
             form={form}
             name="intent"
             value="publish"
             loading={pending && (intent === 'publish' || !drafts)}
             loadingLabel={drafts ? 'Publishing' : 'Saving'}
-            disabled={pending}
           >
             {publishLabel ?? (drafts ? 'Publish' : 'Save')}
           </Button>
         </div>
       )}
+      <LeaveGuard active={dirty && !readOnly} />
     </div>
   )
 }

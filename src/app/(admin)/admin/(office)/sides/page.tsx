@@ -62,7 +62,7 @@ async function SidesContent() {
           View the shop<span className="visually-hidden"> (opens in a new tab)</span>
         </a>
       </p>
-      {canChange ? null : <p className={styles.ownerOnly}>Only the owner can turn a side on or off.</p>}
+      {canChange ? null : <p className={styles.ownerOnly}>Only owners can turn a side on or off.</p>}
       <SidesPanel rows={sideRows} version={version} />
       <p className={styles.foot}>{unisexNote(unisex)}</p>
       <section className={styles.history} aria-labelledby="sides-history">

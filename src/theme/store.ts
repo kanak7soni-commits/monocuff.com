@@ -17,8 +17,8 @@ export interface NavItem {
 /** The store's name, as customers read it; the labels below that carry it follow it. */
 const NAME = 'Tenter'
 
-/** Client services' telephone, as dialled (tel: and WhatsApp links follow it). */
-const PHONE_DIGITS = '912269000418'
+/** Client services' telephone; its call and WhatsApp links are worked out from it (`telHref`, `whatsappHref`). */
+const PHONE = '+91 22 6900 0418'
 
 export const store = {
   name: NAME,
@@ -65,18 +65,15 @@ export const store = {
   upiPayee: 'tenteratelier@icici',
   legalName: 'Tenter Atelier Private Limited',
   registeredOffice: '14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001',
+  /** The seller's GST state (CGST + SGST or IGST) is its first two digits: 27, Maharashtra. */
   gstin: '27ABCDE1234F1Z5',
-  /** GST state code of the seller, used to choose CGST + SGST or IGST. Maharashtra is 27. */
-  sellerStateCode: '27',
   grievanceOfficer: {
     name: 'Rohan Desai',
     email: 'grievance@tenter.in',
     phone: '+91 22 6900 0419',
   },
   clientServices: {
-    phone: '+91 22 6900 0418',
-    phoneHref: `tel:+${PHONE_DIGITS}`,
-    whatsappHref: `https://wa.me/${PHONE_DIGITS}`,
+    phone: PHONE,
     email: 'care@tenter.in',
     hours: 'Monday to Saturday, 10 am to 7 pm IST',
   },
@@ -158,7 +155,7 @@ export const store = {
     { label: 'Journal', href: '/journal' },
     { label: 'Gift cards', href: '/gift-cards' },
     { label: 'Book a fitting', href: '/services/fittings#book' },
-    { label: 'Chat on WhatsApp', href: `https://wa.me/${PHONE_DIGITS}` },
+    { label: 'Chat on WhatsApp', href: `https://wa.me/${PHONE.replace(/\D/g, '')}` },
     { label: 'Contact us', href: '/help/contact' },
     { label: 'Returns & exchanges', href: '/help/returns' },
   ] satisfies NavItem[],

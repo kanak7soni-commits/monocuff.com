@@ -3,6 +3,10 @@
  * order history (the stories on the design canvas), the site's starting content (settings, menus,
  * written pages, journal, home pages: src/server/site/load.ts), and, outside production, three
  * staff accounts for the office at /admin. Run with `npm run db:seed`.
+ *
+ * It empties every table first (orders, customers, staff, the site's content and its history), so
+ * it refuses to run on a host (NODE_ENV=production or VERCEL set) unless `--force` is passed:
+ * scripts/setup-db.ts passes it only for a brand-new, empty database.
  */
 
 import { readFileSync } from 'node:fs'
@@ -10,7 +14,9 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { inclusiveBreakdown, splitTax, type GstRule } from '../src/lib/gst'
+import { sellerSnapshot } from '../src/lib/invoice'
 import { hashPassword } from '../src/lib/password'
+import { startingSettings } from '../src/lib/site/starting-settings'
 import { rupees } from '../src/lib/money'
 import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
 import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
@@ -18,6 +24,13 @@ import { stateByCode } from '../src/lib/states'
 import * as s from '../src/server/db/schema'
 import { CATEGORIES, FABRICS, PRODUCTS } from '../src/server/data/catalogue'
 import { loadStartingContent } from '../src/server/site/load'
+
+if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.argv.includes('--force')) {
+  console.error(
+    'The seed deletes every order, customer, staff account and the site’s content before loading the sample data, so it does not run in production (NODE_ENV=production or VERCEL is set). Pass --force to run it anyway.',
+  )
+  process.exit(1)
+}
 
 const url = directDatabaseUrl()
 if (!url) throw new Error(MISSING_DATABASE_URL)
@@ -258,7 +271,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     })
     const subtotal = lines.reduce((t, x) => t + x.price, 0)
     const tax = lines.reduce((t, x) => t + x.b.tax, 0)
-    const split = splitTax(tax, '27', snapshot.stateCode)
+    const split = splitTax(tax, sellerSnapshot(startingSettings.contact).stateCode, snapshot.stateCode)
     const placedAt = ist(input.placed)
     const [o] = await db
       .insert(s.orders)
@@ -277,6 +290,9 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         ...split,
         total: subtotal,
         placeOfSupply: snapshot.stateCode,
+        // Sold under the starting content, as every order keeps its seller and return window.
+        seller: sellerSnapshot(startingSettings.contact),
+        returnDays: startingSettings.policies.returnDays,
         shippingAddress: snapshot,
         giftWrap: false,
         whatsappUpdates: true,

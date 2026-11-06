@@ -68,9 +68,9 @@ interface FilterBaseProps {
   wide?: boolean
 }
 
-function FilterField({ id, label, hint, wide, children }: { id: string; label: string; hint?: string; wide?: boolean; children: ReactNode }) {
+function FilterField({ id, label, hint, wide, choice, children }: { id: string; label: string; hint?: string; wide?: boolean; choice?: boolean; children: ReactNode }) {
   return (
-    <div className={wide ? `${styles.field} ${styles.wide}` : styles.field}>
+    <div className={[styles.field, wide ? styles.wide : null, choice ? styles.choice : null].filter(Boolean).join(' ')}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>
@@ -120,7 +120,7 @@ export interface FilterSelectProps extends FilterBaseProps {
 export function FilterSelect({ name, label, defaultValue, hint, wide, options, allLabel = 'All' }: FilterSelectProps) {
   const id = fieldId(name)
   return (
-    <FilterField id={id} label={label} hint={hint} wide={wide}>
+    <FilterField id={id} label={label} hint={hint} wide={wide} choice>
       <span className={styles.selectWrap}>
         <select id={id} name={name} defaultValue={defaultValue ?? ''} className={`${styles.control} ${styles.select}`} aria-describedby={hint ? `${id}-hint` : undefined}>
           <option value="">{allLabel}</option>

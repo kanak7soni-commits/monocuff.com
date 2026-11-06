@@ -111,12 +111,6 @@ export const linkSchema = z.object({
 })
 export type SiteLink = z.output<typeof linkSchema>
 
-/** A page address of this site only ("/help/returns", "/services/fittings#book"). */
-export const sitePathSchema = z
-  .string({ error: 'Enter an address on this site, such as /help/returns.' })
-  .trim()
-  .refine((value) => linkKind(value) === 'site', 'Enter an address on this site, such as /help/returns.')
-
 /** A web address part: lower-case letters, digits and hyphens ("winter-city-break"). */
 export const ADDRESS_PART = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export function addressPart(what = 'the address') {

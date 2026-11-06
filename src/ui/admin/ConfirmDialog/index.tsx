@@ -51,7 +51,14 @@ export interface ConfirmDialogProps {
    * The button that opens the dialog. Leave it out to open the dialog yourself with `open` and
    * `onClose` (from a Client Component).
    */
-  trigger?: { label: string; variant?: 'primary' | 'secondary' | 'text'; fullWidth?: boolean; disabled?: boolean }
+  trigger?: {
+    label: string
+    variant?: 'primary' | 'secondary' | 'text'
+    fullWidth?: boolean
+    disabled?: boolean
+    /** Words read after the label by screen readers only, when several buttons share a label: " version 3" after "Restore". */
+    hiddenText?: string
+  }
   open?: boolean
   onClose?: () => void
   /** After the action succeeds and the dialog has closed. By default its `message` is shown as a toast. */
@@ -124,6 +131,7 @@ export function ConfirmDialog({
           onClick={() => setOwnOpen(true)}
         >
           {trigger.label}
+          {trigger.hiddenText ? <span className="visually-hidden">{trigger.hiddenText}</span> : null}
         </Button>
       ) : null}
       <Drawer open={open} onClose={close} title={title} side="bottom" width={460}>

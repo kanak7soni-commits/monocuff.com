@@ -5,7 +5,7 @@ announcement, the home pages, the collection words, the written pages, the journ
 the appearance, which sides are open) lives in the database and is edited in the office (CONTENT.md).
 `src/theme/store.ts`, `src/content/*` and `tokens.css` are the **starting content**: what an empty
 database is loaded with, and the fallback for any value that is missing or fails its checks. This
-page is the contract the later assignments build on. Read CLAUDE.md, src/server/admin/README.md and
+page is the contract for changing any of it. Read CLAUDE.md, src/server/admin/README.md and
 src/ui/README.md ("Site editors") first.
 
 ## Where the code is
@@ -40,7 +40,7 @@ src/ui/README.md ("Site editors") first.
   staff_id, created_at, note): every version saved, newest last. Index `(kind, ref, created_at)`.
 - `media` (key, url, width, height, bytes, name, alt, credit, uploaded_by, timestamps): uploaded
   photographs. Built-in photographs are `src/data/images.json` (read only).
-- `categories.hidden` (boolean, default false) for the catalogue assignment.
+- `categories.hidden` (boolean, default false): a category hidden from the shop (Catalogue, Categories).
 
 Every value read is checked by its zod schema; one that fails falls back to the starting content for
 that document and is logged once per process (`checked()` in stored.ts), so the shop never breaks on
@@ -137,8 +137,8 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Documents (`documents.ts`) | `readDocument(key)` (draft if any, else published, with `info`: version, hasDraft, who saved and published, when), `saveDocument(actor, key, value, version, { publish })`, `publishDocument`, `discardDocumentDraft`, `restoreDocument(actor, key, revisionId, version)`, `documentHistory(key)` |
 | Written pages (`pages.ts`) | `listOfficePages`, `readPage(id)`, `pageHistory`, `createPage(actor, { section, slug, document })` (a draft), `savePage(…, { publish })`, `publishPage`, `discardPageDraft`, `unpublishPage`, `removePage` (refused for fixed pages and while anything links to it, saying where), `movePage`, `restorePage`, `pageHref` |
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while Read next or a home band offers it), `restoreStory` |
-| Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used), `getUploadedPhotograph(id)`, `getBuiltInPhotograph(src)`, `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage), `updatePhotograph`, `removePhotograph` (refused while used) |
-| Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `whereStoryChosen(slug)`, `photographUsage()`, `whereUsed(src)`, `placesSentence(places)` |
+| Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used), `getUploadedPhotograph(id)`, `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage), `updatePhotograph`, `removePhotograph` (refused while used) |
+| Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `whereStoryChosen(slug)`, `photographUsage()`, `placesSentence(places)` |
 | Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Tenter", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext()` (facts with values now, site addresses), `loadDocumentEditor(key)` (document, history, context) |
 | Pickers (`products.ts`) | `searchShopProducts(q)`, `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
@@ -192,7 +192,7 @@ Every Site and Settings screen starts with `SiteScreenHeader` (`_shell/SiteScree
 the title, what it changes in one line (`ADMIN_SECTIONS[].description`), "View on the shop" (new tab)
 and "Last changed today at 3:40 pm by Priya Nair." from the audit log (shown only to staff who
 may open the screen). Request-time parts render
-inside Suspense. Each provisional screen is `SitePlaceholder`: replace its page.tsx.
+inside Suspense.
 
 Editors are Client Components fed by a Server Component: the document, its version, the state line
 (`draftLine(info)` for documents with drafts), `historyRows(history, version)`, `context.facts`,
@@ -293,9 +293,9 @@ links to it, the shop's state) and `blankPage()`, `blankStory(today, readNext)`.
 **Actions** (src/app/actions/admin/site/pages.ts, stories.ts; every one `authorizeStaff('content.edit')`,
 then the engine checks again): `savePageAction` (`value` = the page as JSON, `intent`; without `id`
 it adds the page at `section` and `slug`, publishing it at once with intent publish; the result
-carries `id` and `href`), `publishPageAction`, `discardPageDraftAction`, `unpublishPageAction`,
+carries `id` and `href`), `discardPageDraftAction`, `unpublishPageAction`,
 `removePageAction`, `restorePageAction` (+ `revision`; the result carries the restored `value` for
-the editor); `saveStoryAction` (without `id`: adds at `slug`), `publishStoryAction`,
+the editor); `saveStoryAction` (without `id`: adds at `slug`),
 `discardStoryDraftAction`, `unpublishStoryAction`, `removeStoryAction`, `restoreStoryAction`. The
 journal's page uses `saveDocumentAction` with `journal.index`.
 
@@ -342,18 +342,28 @@ import src/server. Components deep in the page that state the store's name or cl
 `BrandProvider` the root layout renders with the live values. `STARTING_RULES` and
 `startingSettings` are for tests and the styleguide only.
 
-**What an order keeps.** Order placement (`placeOrder`) reads the same live settings checkout
-showed: the express PIN codes and fee, the payment limits (UPI, cash on delivery, EMI and its
-months), the gift note's length, the UPI payee. Each new order records the seller (`orders.seller`:
+**What an order keeps.** Order placement (`placeOrder`) reads the same cached live settings checkout
+read: the express PIN codes and fee, the payment limits (UPI, cash on delivery, EMI and its months),
+the gift note's length, the UPI payee. It charges only what the shopper saw: the form posts the lines
+and the total its page showed (`expected`), and when the bag's lines differ ("Your bag has changed.
+Please check it and place your order again.") or the total worked out now differs (a fee or a price
+changed in the office while checkout was open: "Your total is now ₹20,000. No money has been taken.
+Please check your order and place it again.", `totalChangedRefusal` in src/lib/checkout-changes.ts),
+nothing is reserved or charged; the result carries `changed: { total, lines? }`, `placeOrderAction`
+refreshes the page, and checkout shows the new total on Pay. Each new order records the seller (`orders.seller`:
 legal name, address, GSTIN and its state, from Contact and legal; migration
 drizzle/0006_order_seller.sql) and its return window in days (`orders.return_days`), so a new GSTIN
 or a shorter return window applies to orders placed after the change: the invoice, CGST + SGST or
 IGST, the return request and the account's "Return by" keep what the order was sold under. Read
 them with `orderSeller(order)` and `orderReturnDays(order)` (src/lib/invoice.ts), never from the
-settings now: an order placed before they were recorded was sold under the starting content
-(src/theme/store.ts), so those helpers give its values. A stored gift note longer than the limit now
-is refused at placement, as a typed one is. Messages (src/server/messages.ts) name the store, client
-services and the courier as they are now.
+settings now. An order placed before they were recorded was sold under the starting content
+(src/theme/store.ts): every deployment stores those values with any order that has none
+(`backfillOrderSellers` in load.ts, run by scripts/setup-db.ts; the seed's sample orders carry
+them too), so no later edit of store.ts can move an issued invoice or an open return window, and the
+helpers give the same values for an order placed by the previous build while a deployment was under
+way, until the next one fills it in. A stored gift note longer than the limit now is refused at
+placement, as a typed one is. Messages (src/server/messages.ts) name the store, client services and
+the courier as they are now; their wording is fixed in code (below).
 
 **The screens** (every one `SiteScreenHeader`: what it changes, View on the shop, last change):
 
@@ -401,11 +411,38 @@ menu, the phone menu and the search dialog all show a saved change on the next p
 signs everyone out and empties their bags; the proxy and the session code read them before any
 database), `locale`, `currency`, `timeZone` (prices, dates and invoices assume en-IN, INR and IST
 throughout), `orderPrefix`, `returnPrefix` (existing order and return numbers, invoices and the
-lookups that parse them depend on them). The proxy reads only these and the stored path lists. Two
+lookups that parse them depend on them). The proxy reads only these and the stored path lists.
+
+Besides store.ts, these are fixed in code on purpose:
+
+- **The wording of customer messages and invoices** (src/server/messages.ts: order confirmed,
+  dispatched, a new delivery date, out for delivery, delivered, cancelled, refund issued, the return
+  steps, back in stock, the sign-in code; the tax invoice's headings and legal lines in
+  src/app/(print)/invoice). They are transactional and legal wording built around each order's data
+  (numbers, amounts, dates, the carrier), written to DESIGN.md §13; the store's name, client
+  services, the courier and the seller in them follow the settings.
+- **The size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): which chart a product's size
+  guide, size finder and conversion line ("S is UK 8 and EU 36.") use. The charts' measurements are
+  edited in Catalogue, Size guide, and a product may be sold in any size typed, but a new kind of
+  sizing needs its own chart, finder rules and conversion in code.
+- **The woven labels** (`PRODUCT_LABELS`: New season, Hand-finished): a DESIGN.md component with its
+  own capitals and Manila colouring, each word checked to fit the label.
+- **The kinds of journal story** (`JOURNAL_CATEGORIES`: Making, Care, Fittings, Travel, in
+  src/lib/site/content.ts): the journal's kickers and, with one side open, every story's label.
+- **The four house typefaces** (`HOUSE_FACES`, src/theme/faces.ts) and the interface face: next/font
+  must name each face in code, and each was checked for the rupee sign and the house serif's sizes;
+  Settings, Appearance chooses among them. To offer another, edit src/theme/fonts.ts, faces.ts and
+  house-faces.ts together.
+- **The four fixed pages** (`FIXED_PAGES`: /about, /services/fittings, /gift-cards, /credits): the
+  header, footer and other pages link to them by address, so they can be edited but never removed or
+  moved.
+
+Two
 places keep the starting content as a fallback rather than a live read: the global error page
 (`src/app/global-error.tsx` replaces the root layout when it fails, perhaps reading the settings, so
 it states the values the tab last showed, `lastKnownBrand()`, or the starting ones) and
-`themeColor` in the root layout's viewport (Settings, Appearance; the appearance assignment's).
+`themeColor` in the root layout's viewport (a live read of Settings, Appearance's page ground in
+`generateViewport`, with the starting value as its fallback).
 
 ## Home pages and collections (Site, Home pages and Site, Collections)
 
@@ -453,10 +490,9 @@ headline's words. Problems come back by path (`gifts.1`, `journal.0`, `headline.
 published). Every pick goes through them: on the shop `shownProductSlugs()` (cached, tags `catalog`
 and `site:settings`), `shownStories()` and `shownAddresses()` (src/server/site/shown.ts), and in the
 office the editors' loaders (`loadHomeEditor`, `loadCollectionEditor`, `journalBandChoices`), which
-mark a pick that is not shown. **The sides assignment widens these two functions to the sellable
-rule of spec/SIDES.md §2.4** (a product whose side is closed, a story for a closed side only) and
-every pick below follows; `addressShown` (src/lib/site/home.ts) is where it adds the closed side's
-addresses for links (§12.5).
+mark a pick that is not shown. Both follow the sellable rule of spec/SIDES.md §2.4 (a product whose
+side is closed, a story for a closed side only, are not shown) and every pick below follows;
+`addressShown` (src/lib/site/home.ts) leaves out the closed side's addresses for links (§12.5).
 
 **Stand-ins and layouts by count** (src/lib/site/home.ts, pure and unit tested; spec/SIDES.md §5,
 §5.1, §5.2, §5.4, §6), worked out by `homePicks()` for the shop and the preview alike:
@@ -545,7 +581,7 @@ gives Irish linen its Men-only "Used for" ("Shirts", SIDES.md §9), as the seed 
 | `readCollectionSlugs()`, `readHiddenCollectionPaths()` (src/server/listing-paths.ts, uncached) | The proxy's collections list leaves hidden categories out, so their addresses answer a real 404 at once; a category added answers 200 at once (the collection page renders on its first visit: `generateStaticParams` lists the categories at build time, dynamic params do the rest). |
 | `getSettings()` (tags `site:settings`, `site:categories`) | The menus without any link to a hidden category's collection (`menusWithout`, src/lib/site/catalogue.ts); the stored menus keep the links, so showing it again brings them back. |
 | `getFabrics()` (tags `catalog`, `site:settings`) | Order, words, swatch (built-in or from the library, with its size and description) and "Used for" and the description in the wording for the sides open now (`fabricWording`; as stored with both open). /fabrics, /fabrics/[slug] (a fabric added renders on its first visit), Shop by fabric, the mega menu and search read it. |
-| `readEditorialPathsWithSides()` | Each fabric page with the side of all its active products (Loden: men; Irish linen, with nothing on sale, and a fabric with pieces on both sides: null), for the sides assignment's proxy. |
+| `readEditorialPathsWithSides()` | Each fabric page with the side of all its active products (Loden: men; Irish linen, with nothing on sale, and a fabric with pieces on both sides: null), so the proxy answers a fabric only a closed side uses with the closed-side page. |
 | `getSizeCharts()` | The size guide page (`sizeChart` sections) and, through the product page (`SizeHelp.charts`), the size guide drawer, its size finder and the lines under the size buttons (`conversionLine`, `sizeRangeLine`, `usualSizeOptions`, `sizeGuideTable` take the charts; `STARTING_BODY_CHARTS` for the styleguide and tests). The product page reads them together with its address (`Promise.all([params, getSizeCharts()])`), so the shared shell `/products/[slug]` carries `site:doc:size-charts` and the drawer shows a saved chart on the first visit after it (read after the address, the first visit drew the old chart; see "Publishing shows at once: the route's shared shell" above). |
 | Root layout (src/app/layout.tsx) | `appearanceStyle(settings.appearance, getDyeBook())` on `<html style>`: only the named colours, house face and wordmark spacing that differ from tokens.css, so the starting appearance sets nothing (no `style` attribute) and every page is exactly as before. `generateViewport` gives `themeColor` the page background (`themeColourOf`). |
 
@@ -564,8 +600,8 @@ root layout imports house-faces.ts **after** globals.css on purpose: Turbopack m
 import order, and with the three faces imported beside Baskervville the shop's globals.css moved
 behind a chunk of component styles, so a rule of the same weight in globals.css (the focus ring)
 began to win over a component's (the search field drew a second ring). Imported last, they leave
-every stylesheet the shop had in its place: production builds before and after this assignment render
-every shop page pixel-identical with the starting appearance; check it again after adding a face.
+every stylesheet the shop had in its place: production builds before and after the faces were added
+render every shop page pixel-identical with the starting appearance; check it again after adding a face.
 
 The engine refuses a palette that fails a pair of DESIGN.md §4.3 (`appearanceProblems`, the check of
 tests/unit/theme.test.ts) on saving and on restoring (`documentRefusal` in
@@ -629,15 +665,7 @@ four that many equal columns, and puts one or two in the first columns of a thre
 closing line beside them; "Other fabrics" on a fabric's page takes the short form (heading, note and
 "All fabrics (n)" in the columns the swatches leave) for one to three. Four other fabrics keep the
 auto-fill row as built: decision 30's four equal columns would change the starting content's pages at
-1440 px, so the sides assignment turns it on in `otherFabricsForm` (`count === 4`).
-
-**For the sides assignment.** Ready: `categories.hidden` and `sort` (and the office's hide and
-order), each fabric's side in the proxy's editorial list, `fabricWording` and the starting one-side
-wording, the /fabrics description per state, the fabric grids by count. Left to it: which fabrics
-show with a side off (SIDES.md §9's rule in `getFabrics` and the count lines), the closed-side page
-for a hidden fabric, "Hidden: all its products are men's, and Men is off." in the office, the
-Women and Men switch and /admin/sides (`settings.sides` keeps its `officeHref` until then), the
-static params from unfiltered reads (SIDES.md §2.5).
+1440 px, so `otherFabricsForm` gives four equal columns only while one side is open (`designed`).
 
 ## Starting content and loading
 
@@ -647,18 +675,27 @@ value from src/theme and src/content with **token facts** (`tokenFacts`), so wha
 facts. The appearance's starting colours are read from tokens.css by the loader.
 
 `loadStartingContent(db, { reset })`: `npm run db:seed` resets every document, page, story and
-version to the starting content; `scripts/setup-db.ts` (every deployment, Vercel included) adds
-only what is missing (a document key with no row; the pages and stories once, when there are no
-pages), independently of the catalogue, so a live database that already has products gets its
-content on the next deployment and nothing staff changed is overwritten. Each value loaded is
-version 1, "Starting content", in the history.
+version to the starting content (the seed empties the whole database first, so it refuses to run
+where NODE_ENV=production or VERCEL is set unless given `--force`); `scripts/setup-db.ts` (every
+deployment, Vercel included) adds only what is missing (a document key with no row; the pages and
+stories once, when there are no pages), independently of the catalogue, so a live database that
+already has products gets its content on the next deployment and nothing staff changed is
+overwritten. Each value loaded is version 1, "Starting content", in the history.
+
+**Deployments never delete anything.** `scripts/setup-db.ts` loads the sample catalogue and
+customers (the seed, with `--force`) only into a brand-new database: no product, staff account,
+customer, order, newsletter subscriber, document, page or library photograph at all. A first
+deployment with `SEED_SAMPLE_DATA=false` starts with an empty catalogue, and every later one leaves
+it so, whatever the variable says (its owner and site content mean the database is not new). Each
+run also stores the starting seller and return window with any order that has none
+(`backfillOrderSellers`, "What an order keeps" above). tests/integration/setup-db.test.ts proves it.
 
 ## Where each value lives (the inventory)
 
 | store.ts / src/content | Edited in | Notes |
 |---|---|---|
-| `name`, `wordmark`, `description`, `season`, `office.name` | Settings, Store details | |
-| `legalName`, `registeredOffice`, `gstin`, `upiPayee`, `clientServices` (phone, email, hours), `grievanceOfficer`, `atelier` | Settings, Contact and legal | `phoneHref`, `whatsappHref` follow the phone (`telHref`, `whatsappHref`); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
+| `name`, `wordmark`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
+| `legalName`, `registeredOffice`, `gstin`, `upiPayee`, `clientServices` (phone, email, hours), `grievanceOfficer`, `atelier` | Settings, Contact and legal | the call and WhatsApp links follow the telephone, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
 | `policies.*` and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise |
 | `delivery.*`, the express cities phrase | Settings, Delivery | |
 | `announcement` | Site, Announcement | live on the shop |
@@ -671,8 +708,10 @@ version 1, "Starting content", in the history.
 | src/content/size-charts.ts | Catalogue, Size guide | the size guide page (`sizeChart` sections) and the size guide drawer on product pages; measurements of the shop's own are added in the office |
 | the catalogue's categories and fabrics (seeded from src/server/data/catalogue.ts) | Catalogue, Categories and Fabrics | tables of their own, not documents |
 
-**Fixed in code**: `storageKeys`, `locale`, `currency`, `timeZone`, `orderPrefix`, `returnPrefix`;
-the reasons are under "Store settings, live everywhere" above. Every other value is live.
+**Fixed in code**: `storageKeys`, `locale`, `currency`, `timeZone`, `orderPrefix`, `returnPrefix`,
+the wording of customer messages and invoices, the size systems, the woven labels, the kinds of
+journal story, the four house typefaces and the interface face, and the four fixed pages; the reasons
+are under "Store settings, live everywhere" above. Every other value in the table is live.
 
 ## Women and Men (spec/SIDES.md)
 
@@ -704,8 +743,12 @@ the one switch, off with both open so the rails are as built), `isProductShown` 
 keeps the handling it always had, among `lines` until checkout refuses it, so with both sides open
 the bag and the wishlist are exactly as they were), the wishlist (`getWishlistEntries` with
 `sellable`; a heart pressed on a page drawn before the change changes nothing, starts no session and
-so leaves the page as it is, saying "This item is no longer available.", `toggleWishlistChange`),
-the live stock of a look or a story (`getVariantStock`), Notify me, `notifyBackInStock` (a closed side's requests wait), `placeOrder` (the
+so leaves the page as it is, saying "This item is no longer available.", `toggleWishlistChange`;
+`addToWishlist` saves only a piece on sale, `sellableWhere`, so neither a draft nor an archived piece
+can be saved by its id, and Move to wishlist keeps such a piece in the bag),
+the live stock of a look or a story (`getVariantStock`), Notify me (refused for a closed side's
+piece and for a draft, which answers as an id that does not exist and sends nothing, so an unreleased
+piece is never named to anyone; an archived piece's request waits as it always did), `notifyBackInStock` (a closed side's requests wait), `placeOrder` (the
 expected lines of §13.3 and the in-transaction guard, which reads the sides in the transaction) and
 `messagesReadyToSend` (a back-in-stock message for a piece off sale stays queued). Each cached read
 takes the scope's **state as part of its key** (`listProductsIn(filter, state)`…), so an entry worked
@@ -787,48 +830,23 @@ Two choices keep the shop with both sides open exactly as it was, where SIDES.md
 in every state: the rails' short forms and "Other fabrics" in four columns apply only while one side
 is open (`designed: scope.only !== null`), and popular searches are filtered only then.
 
-## What later assignments take over
-
-- **Store settings everywhere**: done (the section above). The home page's gifting line is now
-  `home.bands.gifting.line` (Home pages and collections). The sides assignment uses `storeWording`,
-  `{{sidesPhrase}}` and `{{clothingPhrase}}` as they are.
-- **Written pages and journal**: done (the section above). For the single-side shop (spec/SIDES.md),
-  the pages and stories already follow `settings.sides` (conditions, one-side wording, reading
-  times), and `readEditorialPathsWithSides()` gives each story's side; the sides assignment adds the
-  rest: a closed side's stories left off the journal and the home band and their addresses answered
-  with the closed-side page (§11, §18), the category as every kicker (§11.1), the journal grid
-  and Shop the story by count (§11), "Last updated" on the privacy and cookie pages as the later of
-  the page's date and the date the sides last changed, and Credits listing only the photographs
-  shown (§12.4).
-- **Home pages and collections**: done (the section above). For the single-side shop the stored
-  model, the editors and the layouts by count are built (SIDES.md §5, §5.1, §5.2, §5.4, §6); the
-  sides assignment widens `isProductShown` and `isStoryShown` (src/lib/site/shown.ts) to the
-  sellable rule, adds the closed side's addresses to `addressShown`, and builds what is not content:
-  the phone switch row left out, the closed side's home and collections answered with the
-  closed-side page, the counts of sellable items, the men's hero as the default share image with
-  Men only (§5.3), the breadcrumb's "Home" (§6) and "Worth reading again" (§20.3).
-- **Catalogue lists, appearance, newsletter**: done (the section above, with what it leaves to the
-  sides assignment). Another table that holds library photographs must be added to
-  `photographUsage()` as the fabrics' swatches are.
-- **Women and Men**: done (the section above): the model, the rules, the office, the customers'
-  side and every surface of a one-side shop.
-
 ## Tests
 
 | File | What it proves |
 |---|---|
 | `tests/unit/site-cfound.test.ts` | Every schema accepts the starting content; the starting content stored with token facts, resolved with the starting settings, deep-equals today's pages, stories, journal page, home pages, bands, collection words and settings; facts cover every value of src/content/facts.ts (`facts` and `standIn`) and follow the settings; withFacts and the unknown-fact checks; the copy checks (problems and notes) and that the starting pages and stories pass them; the contrast check; versions in words; the photograph resolver; the editors' helpers |
-| `tests/integration/site-cfound.test.ts` | The engine per role against a real database: the announcement's action as each role, conflicts (documents and pages), drafts, publish, discard, restore, audit entries, cache tags expired, the proxy's lists (pages and stories opened and closed at once), removal refused while linked or offered, the checks before saving, a stored value that fails falling back, the photographs library (upload, search, in use not removable), `loadStartingContent` (empty tables, only what is missing, never over a change, reset) and `scripts/setup-db.ts` against a database that already has products |
+| `tests/integration/site-cfound.test.ts` | The engine per role against a real database: the announcement's action as each role, conflicts (documents and pages), drafts, publish, discard (a story's draft discarded leaves it as published), restore, audit entries, cache tags expired, the proxy's lists (pages and stories opened and closed at once), removal refused while linked or offered, the checks before saving, a stored value that fails falling back, the photographs library (upload, search, name, description and credit changed by a manager and refused to an assistant, "Photograph by" under it on the home pages, in use not removable), `loadStartingContent` (empty tables, only what is missing, never over a change, reset) and `scripts/setup-db.ts` against a database that already has products |
+| `tests/integration/setup-db.test.ts` | Every deployment's `scripts/setup-db.ts`: a shop that started with an empty catalogue (`SEED_SAMPLE_DATA=false`, its first owner from `ADMIN_EMAIL`) keeps its owner, its audit log and the owner's changes on the next deployment, never loaded with sample data; sample data only into a brand-new database, never the sample staff; the starting seller and return window stored with orders that have none, once, and never over an order's own; the seed refusing to run with NODE_ENV=production or VERCEL set |
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; a photograph uploaded, picked and removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
 | `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express where the prefixes say at the fee set, the cut-off hour, zones and days; EMI from the smallest order over the months and rate set; the UPI, cash-on-delivery and EMI limits; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, rates, months, lists) for every screen, problems under list fields; which facts follow a setting |
-| `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers and assistants refused) and the menus (managers and owners); problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that state this; checkout and order placement following a changed cash-on-delivery, UPI and EMI limit and the EMI months, the express fee and the gift note's length; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); a gift note kept with the bag held to the length set now; messages with the store's name and courier now |
-| `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit raised and checkout offering it (then back, with the reason); client services' telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the Women menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; the express fee changed and followed by the product page's delivery check and words and checkout's order summary; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager reads the settings but cannot change them; everything restored afterwards |
+| `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers and assistants refused) and the menus (managers and owners); problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that state this; checkout and order placement following a changed cash-on-delivery, UPI and EMI limit and the EMI months, the express fee and the gift note's length; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); a gift note kept with the bag held to the length set now; messages with the store's name and courier now |
+| `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit raised and checkout offering it (then back, with the reason); client services' telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the Women menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; the express fee changed and followed by the product page's delivery check and words and checkout's order summary, then put back while the shopper is paying, and Pay refused with the new total; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager reads the settings but cannot change them; everything restored afterwards |
 | `tests/unit/site-cpages.test.ts` | The shop's state (`scopeOf`, `shownIn`, `oneSide`, `shownWhenLine`, `normaliseShownWhen`); the starting content read as stored with both sides open, and the size guide's parts per side; a gallery left with one photograph; the side notes (headings left empty, photographs paired badly, words that pair the sides); the section editor's helpers (every kind fresh and refused until filled in, heading addresses, names and excerpts, plain storage of points and rows, table columns, products); Read next |
 | `tests/integration/site-cpages.test.ts` | Pages and stories through the actions per role: a page added and published at once (facts filled in, the proxy's list, the office list), a second at the same address refused, a draft kept off the shop, the conflict refusal, restore as the draft, discard, removal and taking off refused while linked (saying where), then allowed; fixed pages never removed or unpublished; problems by section (a condition with nothing ticked, an amount in a heading, a missing page, an unknown fact); the shop's reads in each state (Women only, Men only: one-side words, parts left out, reading times); every starting page with its facts filled in; a story added as a draft, published, its side in the proxy's list, taken off and removed; the journal page's draft; the starting content's side settings |
-| `tests/e2e/site-cpages.spec.ts` | On a production build, at 1440 and 390 px: a help page added and published (200 at once), linked from the footer through Menus and footer, refused while linked, unlinked, taken off (404 at once) and removed; a journal story with an uploaded photograph and a product, previewed as a draft, published onto the journal and its page, taken off and removed; the returns page given a fact from the facts menu and the live value seen on the shop, then restored; a legal page and a story changed and seen on the shop's very first visit after Publish (the office page kept from prefetching the shop), then restored; an assistant reads the pages and stories but cannot change them |
+| `tests/e2e/site-cpages.spec.ts` | On a production build, at 1440 and 390 px: a help page added and published (200 at once), linked from the footer through Menus and footer, refused while linked, unlinked, taken off (404 at once) and removed; a journal story with an uploaded photograph and a product, previewed as a draft, published onto the journal and its page, taken off and removed; the returns page given a fact from the facts menu and the live value seen on the shop, then restored; a legal page and a story changed and seen on the shop's very first visit after Publish (the office page kept from prefetching the shop), then restored; the journal's introduction changed on its own screen and seen on /journal, then restored; an assistant reads the pages and stories but cannot change them |
 | `tests/unit/site-chome.test.ts` | The home and collection schemas accept the starting content (stored with facts and as shown) and values stored before the newer fields; the SIDES.md §5 starting values (the Women gifts list, the one-side paragraph and second link, the atelier alt, the gifting line); a piece, gift or story twice refused, one look row per collection; the chalk word (one of the headline's words, refused otherwise, marked where it stands whole); `isProductShown` and `isStoryShown`; the picks shown, `addressShown`, the primary stand-in and the second link by state; the journal band (default, chosen, skipped, topped up); the model lines; the gifts and fabric band forms by count; the empty-collection words by state; look rows for New in and Sale |
 | `tests/integration/site-chome.test.ts` | The home pages, bands and collection words through the actions per role (an assistant refused; a manager's draft kept off the shop, published with its facts filled in, audited and its tag expired; the conflict refusal naming who saved; discard; restore as the draft); a product or story that does not exist and a chalk word not in the headline refused by field; a story the band offers kept from removal; the gifting line and switch for an older stored value; `homePicks` with the starting picks and with picks no longer shown (the look, the gifts topped up, "Shop new in", the second link left out, the photograph's stand-in or none, the journal band skipped and topped up); collection words drafted, listed as waiting, published, refused (a piece not in the shop, a second row, no pieces), the empty words with their one-side sentence, restored |
-| `tests/e2e/site-chome.spec.ts` | On a production build, at 1440 and 390 px, every change seen on the shop's first visit after Publish (the office page kept from prefetching the shop): the women's headline and chalk word changed in a draft, previewed while the shop is unchanged, published onto /women; a journal story published in the office leading the home band at once; a collection's introduction and look row drafted, previewed and published onto /women/coats-jackets (the introduction is in the page but not shown on phones); the gifts list left with one gift and the band in two halves (stacked on phones); an assistant reads but cannot change; everything restored afterwards through the office |
+| `tests/e2e/site-chome.spec.ts` | On a production build, at 1440 and 390 px, every change seen on the shop's first visit after Publish (the office page kept from prefetching the shop): the women's headline and chalk word changed in a draft, previewed while the shop is unchanged, published onto /women; a journal story published in the office leading the home band at once; a collection's introduction and look row drafted, previewed and published onto /women/coats-jackets (the introduction is in the page but not shown on phones); the gifts list left with one gift and the band in two halves (stacked on phones); the empty-collection words changed in the collections' shared words and shown by a new category with nothing in it; an assistant reads but cannot change; everything restored afterwards through the office |
 | `tests/unit/site-ccatalog.test.ts` | The size charts' checks in plain words on the cell that shows them ("Bust for size M must be larger than for size S.", ranges, each size once, numbers and whole numbers), the editor's cells both ways, measurements of the shop's own (named once, not after the chart's own columns, a number for every size, on the size guide page and in the drawer in the unit shown, removed and put back); the size lines, table and size finder following an edited chart; a category's address rules (its form, New in and Sale, the side's own) and its menu link's place; the menus without a hidden category's links, and a product page's breadcrumb without it; a fabric's form, its wording for one side, its address and swatch description; the fabric grids by count; the dye book read from tokens.css, every colour named with where it shows; the contrast refusal's wording by colour and pair; nothing set on `<html>` for the starting appearance, each change as a custom property, `themeColor` from the ground; the four house faces, only the starting one preloaded; the CSV file safe in a spreadsheet, the source in words, the masked address |
 | `tests/integration/site-ccatalog.test.ts` | Each screen's permission per role and every action refused to an assistant (the appearance to a manager too); categories added (address refused as reserved, taken, malformed; an amount in the name refused), in the menu, the proxy's list, Shop by category and the product form at once, renamed (the menu link following, a stale form refused), hidden (404, menus, lists; products still on sale, their breadcrumb without it) and shown, reordered, removal refused while products use it and allowed with its menu links; fabrics added (address and fields checked), edited with one-side wording, reordered, their side in the proxy's list, a library swatch in use not removable from the library, removal refused while products use it, the page off the proxy's list at once; size charts refused out of order beside the cell, measurements of the shop's own checked, saved for the drawer, restored; the appearance refusing a faint palette beside its colour, refusing to restore a faint version, limited to the four faces and a sensible spacing, saved and audited; the newsletter searched by address and dates, counted, exported as a safe CSV by managers and owners (403 for assistants, 401 signed out, the download audited), a subscriber removed and audited masked; the audit entries and cache tags of each |
 | `tests/e2e/site-ccatalog.spec.ts` | On a production build, at 1440 and 390 px: a category added with its menu link (New in's address refused as typed), given a product in the product editor, open on the shop (200) with its header link, hidden (404, the link gone, the product still on sale with its breadcrumb leaving the category out), its product moved back and the category removed (404); a fabric added with a swatch from the library, on /fabrics and its page (200), removed (404); a size chart's measurement out of order explained, a change and a measurement of the shop's own saved and seen in the size guide on a product page and the size guide page, restored; a colour and the page background changed and seen on the shop and in the browser bar's colour while the office keeps its own, a faint pair explained and refused, the house typeface changed and seen in the headline, the starting appearance restored (nothing set on the page); a manager reads the appearance but cannot change it; the newsletter list downloaded as a CSV file with a formula kept as text |
@@ -837,7 +855,7 @@ is open (`designed: scope.only !== null`), and popular searches are filtered onl
 | `tests/unit/sides-surfaces.test.ts` | The short-row rule for every rail kind and count (forms, the heading's span, the cards' `sizes`; nothing changed with both sides open), the journal tiles by count, the fabric grids by count, search's lists by count, the search page's words, the size guide's captions and the journal's kickers |
 | `tests/integration/sides-catalogue.test.ts`, `sides-customers.test.ts`, `sides-office.test.ts` | The sellable rule at every choke point, bags, wishlists, Notify me and orders with a side off, the toggle and its refusals |
 | `tests/e2e/sides-core.spec.ts` | On a production build: addresses and status codes, the first request after the toggle on every route family both ways, the closed-side header refused from a browser, the bag refused on Pay and, once the rest is paid, the piece kept in the bag apart, a product page drawn before the change refusing Add to bag, the wishlist and Notify me in place and drawn again as the closed-side page after an action that changes something, search by the side's name, the office per role, axe and the keyboard on the office page and its dialog with a side off, a waiting Notify me request answered once when the side is turned on |
-| `tests/e2e/sides-build.spec.ts` | The second job of SIDES.md §23.3, skipped in the ordinary run: a build made with Men stored off (`E2E_SIDES_STORED=women`, tests/e2e/fixtures.ts), Men turned on in the office, and the men's home, a collection, a product and the sitemap answering at once with no rebuild. Run it with `E2E_SIDES_STORED=women E2E_PORT=3210 E2E_DIST_DIR=.next-e2e-sides-build npx playwright test tests/e2e/sides-build.spec.ts --project=desktop` |
+| `tests/e2e/sides-build.spec.ts` | The second job of SIDES.md §23.3, skipped in the ordinary run: a build made with Men stored off (`E2E_SIDES_STORED=women`, tests/e2e/fixtures.ts), Men turned on in the office, and the men's home, a collection, a product and the sitemap answering at once with no rebuild. Run it with `npm run test:e2e:sides-build` (`E2E_SIDES_STORED=women E2E_PORT=3210 E2E_DIST_DIR=.next-e2e-sides-build playwright test tests/e2e/sides-build.spec.ts --project=desktop`); the final check before merging runs both jobs |
 | `tests/e2e/sides-surfaces.spec.ts` | On a production build, in each one-side state at 390 and 1440 px: the header, phone menu, search, home, a collection, product pages, the journal, fabrics, the wishlist and the bag walked, every visible word and link checked never to name or lead to the side that is off, the header balanced, the menu's rhythm, no row left with an empty column, no sideways scroll; the bag, checkout and wishlist groups with the other side's pieces |
 
 A spec that changes site content puts it back afterwards, through the office (so the shop's cache

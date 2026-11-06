@@ -2,10 +2,9 @@ import { Suspense, type ReactNode } from 'react'
 import { changedLine } from '@/lib/site/versions'
 import { ADMIN_GROUPS, can, type AdminSectionKey } from '@/server/admin/permissions'
 import { lastChange, sectionByKey } from '@/server/admin/site/overview'
-import { getStaff, requireStaff } from '@/server/admin/session'
+import { getStaff } from '@/server/admin/session'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Icon } from '@/ui/Icon'
-import { Notice } from '@/ui/Notice'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from './SiteScreen.module.css'
 
@@ -91,29 +90,4 @@ export async function LastChanged({ section }: { section: AdminSectionKey }) {
   if (!viewer || !can(viewer.role, sectionByKey(section).permission)) return null
   const change = await lastChange(section).catch(() => null)
   return <p className={styles.changed}>{changedLine(change?.at ?? null, change?.by ?? null)}</p>
-}
-
-/**
- * A Site or Settings screen still being built: its header (what it changes on the shop, View on the
- * shop, last changed) and a note once access is checked. Each later assignment replaces its page.tsx.
- */
-export function SitePlaceholder({ section, path }: { section: AdminSectionKey; path: string }) {
-  const { permission } = sectionByKey(section)
-  return (
-    <>
-      <SiteScreenHeader section={section} />
-      <Suspense fallback={<Skeleton lines={2} width="40%" />}>
-        <Checked section={section} path={path} permission={permission} />
-      </Suspense>
-    </>
-  )
-}
-
-async function Checked({ path, permission }: { section: AdminSectionKey; path: string; permission: Parameters<typeof requireStaff>[0] }) {
-  await requireStaff(permission, path)
-  return (
-    <Notice tone="info" title="This screen is being set up.">
-      Until it is ready, the shop keeps showing what it shows today.
-    </Notice>
-  )
 }

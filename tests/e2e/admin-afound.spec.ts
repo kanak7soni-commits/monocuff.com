@@ -300,6 +300,16 @@ test.describe('the office for each role', () => {
     const redirect = await request.get('/admin/orders', { maxRedirects: 0 })
     expect(redirect.status()).toBe(307)
     expect(redirect.headers()['x-robots-tag']).toBe('noindex, nofollow')
+    // Only the upload route handlers themselves skip the proxy, not addresses that start like them.
+    for (const path of ['/admin/site/photographs/uploads', '/admin/site/photographs/upload1']) {
+      const near = await request.get(path, { maxRedirects: 0 })
+      expect(near.status(), path).toBe(307)
+      expect(near.headers()['x-robots-tag'], path).toBe('noindex, nofollow')
+    }
+    // The upload route still answers for itself (no redirect to sign in): signed out, it refuses.
+    const upload = await request.post('/admin/site/photographs/upload', { maxRedirects: 0, headers: { origin: new URL(page.url()).origin } })
+    expect(upload.status()).toBe(403)
+    expect(await upload.json()).toMatchObject({ ok: false })
     expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /admin')
   })
 })

@@ -14,6 +14,7 @@ import type { CheckoutDefaults } from '@/server/checkout-defaults'
 import { hourLabel } from '@/content/facts'
 import { longestNoCostMonths, type ShopRules } from '@/lib/shop-rules'
 import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
+import { totalChangedRefusal } from '@/lib/checkout-changes'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
@@ -165,6 +166,8 @@ export function CheckoutForm({
     toBag: boolean
     /** Pieces shown that became unavailable while paying (spec/SIDES.md §13.3), with the new total (null: nothing left to order). */
     unavailable?: { names: string[]; total: number | null }
+    /** The total changed since the page was drawn (a fee or price changed in the office): the total now. */
+    totalNow?: number
   } | null>(null)
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
@@ -329,6 +332,11 @@ export function CheckoutForm({
           // Nothing was reserved or charged; the page shows the new summary and total (the action refreshed it).
           setErrors({})
           setFormError({ message: result.message, fields: [], toBag: false, unavailable: result.unavailable })
+          setFocusTarget({ id: 'co-form-error' })
+        } else if (result.changed && !result.changed.lines) {
+          // Nothing was reserved or charged; the page shows the new total on Pay (the action refreshed it).
+          setErrors({})
+          setFormError({ message: result.message, fields: [], toBag: false, totalNow: result.changed.total })
           setFocusTarget({ id: 'co-form-error' })
         } else {
           setErrors({})
@@ -684,6 +692,8 @@ export function CheckoutForm({
                       </ul>
                     ) : formError.unavailable ? (
                       <UnavailableRefusal names={formError.unavailable.names} total={formError.unavailable.total} />
+                    ) : formError.totalNow !== undefined ? (
+                      <TotalChangedRefusal total={formError.totalNow} />
                     ) : (
                       <>
                         {formError.message}
@@ -748,6 +758,18 @@ function UnavailableRefusal({ names, total }: { names: string[]; total: number |
     <>
       {words.lead}
       {words.total !== null ? <Price amount={words.total} /> : null}
+      {words.tail}
+    </>
+  )
+}
+
+/** "Your total is now ₹20,000. No money has been taken. Please check your order and place it again." */
+function TotalChangedRefusal({ total }: { total: number }) {
+  const words = totalChangedRefusal(total)
+  return (
+    <>
+      {words.lead}
+      <Price amount={words.total} />
       {words.tail}
     </>
   )

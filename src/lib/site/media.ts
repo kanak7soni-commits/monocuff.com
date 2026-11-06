@@ -14,7 +14,7 @@ export const mediaDetailsSchema = z.object({
   name: line('a name for the photograph', 80),
   /** The description offered when it is chosen; each use keeps its own. */
   alt: altSchema,
-  /** Who took it, for the credits page. */
+  /** Who took it: "Photograph by …" under it on the home pages (`photographCreditLine`). */
   credit: z
     .string()
     .trim()
@@ -78,3 +78,15 @@ export function matchesSearch(photo: Pick<LibraryPhoto, 'name' | 'alt' | 'credit
   const haystack = `${photo.name} ${photo.alt} ${photo.credit ?? ''} ${photo.src}`.toLowerCase()
   return words.every((w) => haystack.includes(w))
 }
+
+/**
+ * The words under a photograph on the home pages: "Photograph by cottonbro studio." for a credited
+ * photographer; nothing without a credit, for generic stock (Pexels) or for the store's own
+ * photographs (`ownNames`: the store's names).
+ */
+export function photographCreditLine(credit: string | null | undefined, ownNames: readonly string[]): string | null {
+  const name = credit?.trim()
+  if (!name || /pexels/i.test(name) || ownNames.some((own) => own.trim().toLowerCase() === name.toLowerCase())) return null
+  return `Photograph by ${name}${/[.!?]$/.test(name) ? '' : '.'}`
+}
+

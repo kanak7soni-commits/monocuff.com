@@ -15,7 +15,10 @@ export class LocalDiskStorage implements FileStorage {
   readonly root: string
 
   constructor(root = process.env.UPLOAD_DIR || join(process.cwd(), 'public', 'uploads')) {
-    this.root = resolve(root)
+    // Known only at run time, so the build must not try to trace it: without the comment Turbopack
+    // warns and copies the whole project, public/ included, into every server route that reaches
+    // this file. Uploads are read from this folder at run time, never bundled.
+    this.root = resolve(/*turbopackIgnore: true*/ root)
   }
 
   /** The file's path on disk, refusing anything that is not a plain key inside the root. */

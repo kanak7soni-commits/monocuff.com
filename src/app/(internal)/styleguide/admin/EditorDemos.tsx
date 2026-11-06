@@ -26,10 +26,10 @@ const FACTS = factOptions(startingFacts)
 const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/services/fittings', '/women/coats-jackets']
 
 const HISTORY: HistoryRow[] = [
-  { id: 4, version: 4, label: 'Published', when: 'Today, 3:40 pm', by: 'Priya Nair', current: true },
-  { id: 3, version: 3, label: 'Draft', when: 'Today, 11:05 am', by: 'Arjun Shah', current: false },
-  { id: 2, version: 2, label: 'Published', when: 'Tuesday 27 October, 9:12 am', by: 'Arjun Shah', current: false },
-  { id: 1, version: 1, label: 'Published: Starting content', when: '21 October, 6:00 pm', by: 'Loaded with the shop', current: false },
+  { id: 4, version: 4, label: 'Published', when: 'Today, 3:40 pm', by: 'Priya Nair', sentence: 'Version 4, published today at 3:40 pm by Priya Nair', current: true },
+  { id: 3, version: 3, label: 'Draft', when: 'Today, 11:05 am', by: 'Arjun Shah', sentence: 'Version 3, a draft saved today at 11:05 am by Arjun Shah', current: false },
+  { id: 2, version: 2, label: 'Published', when: 'Tuesday 27 October, 9:12 am', by: 'Arjun Shah', sentence: 'Version 2, published on Tuesday 27 October at 9:12 am by Arjun Shah', current: false },
+  { id: 1, version: 1, label: 'Published: Starting content', when: '21 October, 6:00 pm', by: 'Loaded with the shop', sentence: 'Version 1, published on 21 October at 6 pm when the shop was loaded', current: false },
 ]
 
 const PRODUCTS: PickedProduct[] = [

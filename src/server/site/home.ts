@@ -1,11 +1,14 @@
 import 'server-only'
 
+import { photoCredit } from '@/content/campaign'
 import type { JournalStory } from '@/content/types'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { GIFTS_SHOWN, introFor, journalBand, primaryLink, secondaryLink, shownPicks, type HomeLink } from '@/lib/site/home'
+import { photographCreditLine } from '@/lib/site/media'
 import type { ShopScope, Side } from '@/lib/sides'
+import { store } from '@/theme/store'
 import { getCategories, listProducts } from '../catalog'
-import { getDocument } from './index'
+import { getDocument, getMedia } from './index'
 import { shownAddresses, shownProductSlugs, shownStories } from './shown'
 
 /**
@@ -17,8 +20,20 @@ import { shownAddresses, shownProductSlugs, shownStories } from './shown'
  * already shows it (src/server/site/README.md, "Publishing shows at once").
  */
 export async function homeContent(): Promise<{ women: HomeDocument; men: HomeDocument; bands: HomeBandsDocument }> {
-  const [women, men, bands] = await Promise.all([getDocument('home.women'), getDocument('home.men'), getDocument('home.bands'), shownStories()])
+  // The library too: the credits under the photographs (`photographCredit`) follow it.
+  const [women, men, bands] = await Promise.all([getDocument('home.women'), getDocument('home.men'), getDocument('home.bands'), shownStories(), getMedia()])
   return { women, men, bands }
+}
+
+/**
+ * The credit under a photograph on the home pages (the hero, the atelier band): for one from the
+ * library, the "Photograph by" written in Site, Photographs; for a built-in one, its photographer
+ * from src/data/images.json. None for generic stock or the store's own photographs. Cached reads
+ * only, so the home pages stay in the static shell.
+ */
+export async function photographCredit(src: string, storeName: string): Promise<string | null> {
+  const uploaded = (await getMedia()).find((photo) => photo.src === src)
+  return uploaded ? photographCreditLine(uploaded.credit, [storeName, store.name]) : photoCredit(src)
 }
 
 /*

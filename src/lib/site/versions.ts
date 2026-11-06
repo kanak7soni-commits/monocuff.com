@@ -104,8 +104,20 @@ export interface HistoryRow {
   when: string
   /** Who saved it; "Loaded with the shop" for the starting content. */
   by: string
+  /**
+   * The version in a sentence, for the question before restoring it: "Version 2, published today at
+   * 10:46 am by Priya Nair", "Version 1, published yesterday at 10:34 pm when the shop was loaded".
+   */
+  sentence: string
   /** It is what the editor holds now: it has no Restore. */
   current: boolean
+}
+
+/** A kept version in a sentence (HistoryRow.sentence). */
+export function versionSentence(revision: { version: number; state: RevisionState; note: string | null; createdAt: Date; staffName: string | null }, now: Date = new Date()): string {
+  const what = revision.state === 'published' ? 'published' : 'a draft saved'
+  const who = revision.staffName ? `by ${revision.staffName}` : 'when the shop was loaded'
+  return `Version ${revision.version}, ${what} ${whenStandalone(revision.createdAt, now)} ${who}`
 }
 
 /** The history's rows, newest first, from the versions kept (revisionsOf in src/server/admin/site/engine.ts). */
@@ -120,6 +132,7 @@ export function historyRows(
     label: revisionLabel(r),
     when: formatStamp(r.createdAt, now),
     by: r.staffName ?? 'Loaded with the shop',
+    sentence: versionSentence(r, now),
     current: r.version === currentVersion,
   }))
 }

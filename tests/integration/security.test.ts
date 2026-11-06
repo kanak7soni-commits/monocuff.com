@@ -3,7 +3,7 @@ import { and, count, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, cookieOptions, jar, newBrowser } from './setup'
 import { db } from '@/server/db/client'
-import { cartLines, orders, otpChallenges, outbox, payments, products, rateLimitHits, sessions, users, variants } from '@/server/db/schema'
+import { cartLines, notifyRequests, orders, otpChallenges, outbox, payments, products, rateLimitHits, sessions, users, variants, wishlistItems } from '@/server/db/schema'
 import { hashPassword, sendCode, signInWithPassword } from '@/server/auth'
 import { addToBag, getCart, moveLineToWishlist, removeLine, setLineQuantity } from '@/server/cart'
 import { placeOrder } from '@/server/orders'
@@ -123,6 +123,67 @@ describe('the bag belongs to its browser', () => {
 
     const [kept] = await db.select().from(cartLines).where(eq(cartLines.id, line.id))
     expect(kept).toMatchObject({ quantity: 1 })
+  })
+})
+
+describe('a piece not yet on the shop (a draft)', () => {
+  async function asDraft<T>(slug: string, fn: (ids: { productId: number; variantId: number }) => Promise<T>) {
+    const [row] = await db
+      .select({ productId: products.id, variantId: variants.id, status: products.status })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(eq(products.slug, slug))
+      .limit(1)
+    if (!row) throw new Error(`no product ${slug}`)
+    await db.update(products).set({ status: 'draft' }).where(eq(products.id, row.productId))
+    try {
+      return await fn(row)
+    } finally {
+      await db.update(products).set({ status: row.status }).where(eq(products.id, row.productId))
+    }
+  }
+
+  it('takes no Notify me request and sends no message naming it, answering as an id that does not exist', async () => {
+    const { notifyMeAction } = await import('@/app/actions/subscriptions')
+    await asDraft('the-bias-slip', async ({ variantId }) => {
+      const refused = { ok: false, message: 'This item is no longer available.' }
+      await asBrowser(newBrowser(), async () => {
+        expect(await notifyMeAction(variantId, 'curious@example.in')).toEqual(refused)
+        expect(await notifyMeAction(2_000_000, 'curious@example.in')).toEqual(refused)
+      })
+      expect(await db.select().from(notifyRequests).where(eq(notifyRequests.contact, 'curious@example.in'))).toHaveLength(0)
+      expect(await db.select().from(outbox).where(eq(outbox.recipient, 'curious@example.in'))).toHaveLength(0)
+    })
+    // Once it is on sale, the same request is taken and confirmed.
+    await asBrowser(newBrowser(), async () => {
+      const [row] = await db.select({ id: variants.id }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(eq(products.slug, 'the-bias-slip')).limit(1)
+      expect((await notifyMeAction(row!.id, 'curious@example.in')).ok).toBe(true)
+    })
+    expect(await db.select().from(outbox).where(eq(outbox.recipient, 'curious@example.in'))).toHaveLength(1)
+  })
+
+  it('cannot be saved to a wishlist, so a heart never confirms it exists', async () => {
+    const { toggleWishlistAction } = await import('@/app/actions/wishlist')
+    const { getWishlist } = await import('@/server/wishlist')
+    await asDraft('the-bias-slip', async ({ productId }) => {
+      await asBrowser(newBrowser(), async () => {
+        expect(await toggleWishlistAction(productId)).toBe(false)
+        expect(await getWishlist()).toEqual([])
+      })
+      expect(await db.select().from(wishlistItems).where(eq(wishlistItems.productId, productId))).toHaveLength(0)
+    })
+  })
+
+  it('stays in the bag when Move to wishlist cannot save it', async () => {
+    await asBrowser(newBrowser(), async () => {
+      const added = await addToBag(await variantId('the-bias-slip', 'S'))
+      if (!added.ok) throw new Error(added.message)
+      const line = added.cart.lines[0]!
+      await asDraft('the-bias-slip', async () => {
+        expect(await moveLineToWishlist(line.id)).toEqual({ ok: false, message: 'This item is no longer available.' })
+      })
+      expect((await getCart()).lines.map((l) => l.id)).toEqual([line.id])
+    })
   })
 })
 

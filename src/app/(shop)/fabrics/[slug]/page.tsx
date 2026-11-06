@@ -6,6 +6,7 @@ import { coverSizes, editorialImage } from '@/lib/images'
 import { otherFabricsForm, swatchAlt } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { BOTH_OPEN } from '@/lib/sides'
 import { getFabrics, listFabrics, listProducts } from '@/server/catalog'
@@ -28,8 +29,8 @@ export const instant = false
 export async function generateStaticParams() {
   // Every fabric's page, whatever the sides open (a fabric hidden with a side has its shell too, so
   // turning the side on again needs no rebuild; SIDES.md §2.5, §18.3).
-  const fabrics = await listFabrics(BOTH_OPEN)
-  return fabrics.map((fabric) => ({ slug: fabric.slug }))
+  // With no fabric at all, one address that answers 404 (src/lib/static-params.ts).
+  return slugParams((await listFabrics(BOTH_OPEN)).map((fabric) => fabric.slug))
 }
 
 async function fabricFor(slug: string) {

@@ -3,7 +3,7 @@ import 'server-only'
 import { asc, desc, eq } from 'drizzle-orm'
 import type { ContentSection } from '@/content/types'
 import { productSlugsIn } from '@/lib/site/block-editing'
-import { FIXED_PAGES, type PageDocument, type StoryDocument } from '@/lib/site/content'
+import type { PageDocument, StoryDocument } from '@/lib/site/content'
 import { scopeOf, type ShopState } from '@/lib/sides'
 import { db } from '../../db/client'
 import { journalStories } from '../../db/schema'
@@ -140,11 +140,6 @@ export function blankStory(today: string, readNext: string): StoryDocument {
 export async function loadNewStoryEditor(): Promise<WrittenEditorBase & { stories: StoryOption[] }> {
   const [context, stories, state] = await Promise.all([editorContext(), journalStoryOptions(), shopState()])
   return { context, products: {}, stories, state }
-}
-
-/** Whether an address is one of the four fixed pages. */
-export function isFixedPage(href: string): boolean {
-  return (FIXED_PAGES as readonly string[]).includes(href)
 }
 
 export type { ContentSection }

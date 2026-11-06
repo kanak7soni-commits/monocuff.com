@@ -70,7 +70,7 @@ export function VersionHistory({ versions, restore, outcome, title = 'Versions',
                   confirmLabel={`Restore version ${row.version}`}
                   pendingLabel="Restoring"
                   cancelLabel="Keep what is there"
-                  trigger={{ label: 'Restore', variant: 'text' }}
+                  trigger={{ label: 'Restore', variant: 'text', hiddenText: ` version ${row.version}` }}
                   hidden={{ ...restore.hidden, revision: String(row.id) }}
                   action={restore.action}
                   onDone={(result) => {
@@ -79,7 +79,7 @@ export function VersionHistory({ versions, restore, outcome, title = 'Versions',
                   }}
                 >
                   <p>
-                    Version {row.version} ({row.label.toLowerCase()}, {row.when}, {row.by}) comes back as a new version. {outcome} What is there now stays in the list.
+                    {row.sentence}, comes back as a new version. {outcome} What is there now stays in the list.
                   </p>
                 </ConfirmDialog>
               </div>

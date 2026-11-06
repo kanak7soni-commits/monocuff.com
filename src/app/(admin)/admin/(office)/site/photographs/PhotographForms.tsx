@@ -40,7 +40,7 @@ export function PhotographDetailsForm({ id, name, alt, credit }: { id: number; n
       <Field id="photo-alt" label="Description" hint="Offered when it is chosen; each page, story or home page keeps its own." error={form.errors.alt}>
         {(p) => <Textarea {...p} name="alt" defaultValue={alt} rows={3} maxLength={300} />}
       </Field>
-      <Field id="photo-credit" label="Photograph by" optional hint="For the credits page." error={form.errors.credit}>
+      <Field id="photo-credit" label="Photograph by" optional hint="Shown under the photograph on the home pages. The Credits page is edited in Site, Pages." error={form.errors.credit}>
         {(p) => <TextInput {...p} name="credit" defaultValue={credit ?? ''} maxLength={80} />}
       </Field>
       <FormAlert form={form} />

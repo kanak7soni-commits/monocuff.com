@@ -18,10 +18,12 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { count, inArray, sql } from 'drizzle-orm'
+import { count, inArray, isNull, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import type * as schema from '../db/schema'
-import { contentPages, contentRevisions, journalStories, siteDocuments } from '../db/schema'
+import { contentPages, contentRevisions, journalStories, orders, siteDocuments } from '../db/schema'
+import { sellerSnapshot } from '@/lib/invoice'
+import { startingSettings } from '@/lib/site/starting-settings'
 import { STARTING_CONTENT_NOTE } from '@/lib/site/versions'
 import { appearanceFromTokens, startingDocuments, startingPages, startingStories } from './starting-content'
 
@@ -109,3 +111,22 @@ export async function loadStartingContent(db: Database, { reset }: { reset: bool
     return { documents: missing.length, pages: pagesLoaded, stories: storiesLoaded }
   })
 }
+
+/**
+ * Stores the seller and the return window with every order that has none (scripts/setup-db.ts, every
+ * deployment): orders placed before drizzle/0006_order_seller.sql, or by the previous build while a
+ * deployment was under way, were sold under the starting content (src/theme/store.ts as it is), so
+ * that is what they keep. Afterwards no change to store.ts or the settings can move their invoice
+ * or return window. Fills only empty values, under the starting content's lock; returns how many
+ * orders it changed. (`orderSeller` and `orderReturnDays` in src/lib/invoice.ts give the same values
+ * for an order not filled in yet.)
+ */
+export async function backfillOrderSellers(db: Database): Promise<number> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('site.starting-content'))`)
+    const sellers = await tx.update(orders).set({ seller: sellerSnapshot(startingSettings.contact) }).where(isNull(orders.seller)).returning({ id: orders.id })
+    const windows = await tx.update(orders).set({ returnDays: startingSettings.policies.returnDays }).where(isNull(orders.returnDays)).returning({ id: orders.id })
+    return new Set([...sellers, ...windows].map((o) => o.id)).size
+  })
+}
+

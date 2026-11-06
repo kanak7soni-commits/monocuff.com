@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { pageMetadata } from '@/lib/metadata'
+import { slugParams } from '@/lib/static-params'
 import { getPage, getSettings, listPages } from '@/server/site'
 import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
@@ -14,8 +15,7 @@ export const instant = false
 const PREFIX = '/about/'
 
 export async function generateStaticParams() {
-  const slugs = (await listPages('house')).filter((page) => page.href.startsWith(PREFIX)).map((page) => ({ slug: page.href.slice(PREFIX.length) }))
-  return slugs.length ? slugs : [{ slug: 'none' }]
+  return slugParams((await listPages('house')).filter((page) => page.href.startsWith(PREFIX)).map((page) => page.href.slice(PREFIX.length)))
 }
 
 type Params = Promise<{ slug: string }>

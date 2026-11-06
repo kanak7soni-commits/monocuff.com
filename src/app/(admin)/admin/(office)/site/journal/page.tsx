@@ -55,7 +55,10 @@ async function Stories() {
   return (
     <>
       <div className={styles.lead}>
-        <p className={styles.note}>The journal shows its stories newest first, by their date. The home pages show the newest four for their side unless chosen in Home pages.</p>
+        <p className={styles.note}>
+          The journal shows its stories newest first, by their date. The home pages show the newest four for their side unless chosen in Home pages.
+          {canEdit ? null : ' You can see the journal but not change it. Managers and owners can.'}
+        </p>
         {canEdit ? (
           <Button href={`${PATH}/new`} icon={<Icon name="plus" size={16} />}>
             Add a story

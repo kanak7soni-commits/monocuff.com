@@ -12,7 +12,7 @@ import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
-import { FactsMenu } from '@/ui/admin/FactsMenu'
+import { FactsMenu, hintWithReading, onTheShop } from '@/ui/admin/FactsMenu'
 import { LinkField } from '@/ui/admin/LinkField'
 import { RepeatList } from '@/ui/admin/RepeatList'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
@@ -24,7 +24,8 @@ import styles from './menus.module.css'
 
 const FORM = 'menus-form'
 /** Said once per section rather than under every link's address. */
-const ADDRESSES = 'Each address is a page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:.'
+const ADDRESSES =
+  'Each address is a page of this site, such as /help/returns, or a full address starting https://, tel: or mailto:. An address written as a fact, such as the WhatsApp address, follows Settings, Contact and legal, and says under it what it is now.'
 const KEY = 'settings.menus'
 
 type Link = { label: string; href: string }
@@ -92,7 +93,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
   const navList = (side: 'women' | 'men') => (
     <RepeatList<SiteNavItem>
       legend={side === 'women' ? 'Women menu' : 'Men menu'}
-      hint={`${side === closedSide ? 'Off: customers do not see this. ' : ''}The row under the header from 1080 px, and the ${side === 'women' ? 'Women' : 'Men'} list of the phone menu (Journal is left out there). Up to 12 links, each up to 32 characters.`}
+      hint={`${side === closedSide ? 'Off: customers do not see this. ' : ''}The row under the header on computers, and the ${side === 'women' ? 'Women' : 'Men'} list of the phone menu (Journal is left out there). Up to 12 links, each up to 32 characters.`}
       items={value.nav[side]}
       onChange={(items, order) => {
         update((v) => ({ ...v, nav: { ...v.nav, [side]: items } }))
@@ -112,6 +113,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             value={item}
             onChange={(link) => change({ ...item, ...link })}
             paths={paths}
+            facts={facts}
             labelMax={32}
             addressHint={null}
             errors={{ label: errors[`nav.${side}.${i}.label`], href: errors[`nav.${side}.${i}.href`] }}
@@ -149,6 +151,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
           value={item}
           onChange={change}
           paths={paths}
+          facts={facts}
           labelMax={labelMax}
           addressHint={null}
           errors={{ label: errors[`${path}.${i}.label`], href: errors[`${path}.${i}.href`] }}
@@ -248,7 +251,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                 </Field>
               </div>
               <div className={styles.group}>
-                <Field id="footer-newsletter-text" label="Line about the newsletter" hint="Up to 120 characters." error={errors['footer.newsletter.text']}>
+                <Field id="footer-newsletter-text" label="Line about the newsletter" hint={hintWithReading('Up to 120 characters.', onTheShop(value.footer.newsletter.text, values))} error={errors['footer.newsletter.text']}>
                   {(p) => (
                     <TextInput
                       {...p}
@@ -265,7 +268,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
 
             <RepeatList<Column>
               legend="Footer columns"
-              hint={`Columns of links side by side from 768 px; on phones each opens from its heading. Up to 4 columns of 10 links. ${ADDRESSES}`}
+              hint={`Columns of links side by side on tablets and computers; on phones each opens from its heading. Up to 4 columns of 10 links. ${ADDRESSES}`}
               items={value.footer.columns}
               onChange={(items, order) => {
                 update((v) => ({ ...v, footer: { ...v.footer, columns: items } }))
@@ -304,6 +307,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
                           value={link}
                           onChange={changeLink}
                           paths={paths}
+                          facts={facts}
                           labelMax={48}
                           addressHint={null}
                           errors={{ label: under[`links.${i}.label`], href: under[`links.${i}.href`] }}
@@ -354,7 +358,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
               </Field>
             </div>
             <div className={styles.group}>
-              <Field id="footer-region" label="Region line" hint="In the footer and the phone menu. Up to 100 characters." error={errors['footer.regionLine']}>
+              <Field id="footer-region" label="Region line" hint={hintWithReading('In the footer and the phone menu. Up to 100 characters.', onTheShop(value.footer.regionLine, values))} error={errors['footer.regionLine']}>
                 {(p) => (
                   <TextInput
                     {...p}

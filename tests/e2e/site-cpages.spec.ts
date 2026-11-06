@@ -35,6 +35,8 @@ test.afterAll(async ({ browser }) => {
     const [row] = await db<{ id: number; version: number }[]>`select id, version from content_pages where href = ${href}`
     if (row && row.version > 1) await restoreStarting(browser, `/admin/site/pages/${row.id}`, { publish: true })
   }
+  const [journal] = await db<{ version: number }[]>`select version from site_documents where key = 'journal.index'`
+  if (journal && journal.version > 1) await restoreStarting(browser, '/admin/site/journal/intro', { publish: true })
   const [fitting] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'what-happens-at-a-fitting'`
   if (fitting && fitting.version > 1) await restoreStarting(browser, `/admin/site/journal/${fitting.id}`, { publish: true })
   await db`delete from content_pages where href like '/help/alterations-%'`
@@ -379,6 +381,31 @@ test('a page and a story changed in the office show their new words on the shopâ
   await expect(check.getByText(intro)).toHaveCount(0)
   await check.goto('/journal/what-happens-at-a-fitting')
   await expect(check.getByRole('heading', { level: 1 })).toHaveText('What happens at a fitting')
+  await check.close()
+})
+
+test('the journalâ€™s introduction: changed on its own screen, published, and shown on the journal', async ({ page, browser }) => {
+  // The office page must not load the journal itself, so the shop's visit after Publish is the first.
+  await page.route((url) => /^\/journal(\/|$)/.test(url.pathname), (route) => route.abort())
+  const intro = 'Notes from the atelier and the cutting table, written as the season turns.'
+  try {
+    await signIn(page, 'manager', '/admin/site/journal/intro')
+    const field = page.getByRole('textbox', { name: /^Introduction/ })
+    await expect(field).not.toHaveValue(intro)
+    await field.fill(intro)
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(toast(page, /on the (shop|journal) now/)).toBeVisible()
+    const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+    await shop.goto('/journal')
+    await expect(shop.getByText(intro)).toBeVisible()
+    await shop.close()
+  } finally {
+    await restoreStarting(browser, '/admin/site/journal/intro', { publish: true })
+  }
+  const check = await browser.newPage()
+  await check.goto('/journal')
+  await expect(check.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(check.getByText(intro)).toHaveCount(0)
   await check.close()
 })
 

@@ -19,6 +19,7 @@ import {
 } from '@/lib/product-page'
 import { modelNote } from '@/lib/size-chart'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
+import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/structured-data'
 import { getAllProductSlugs, getProduct, getStock, type ProductCardData, type ProductData } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
@@ -60,8 +61,8 @@ export const instant = false
 export async function generateStaticParams() {
   // Every active product's address, whatever the sides open: a shell exists for a side that is off
   // too, so turning it on again needs no rebuild (SIDES.md §2.5, §18.3).
-  const slugs = await getAllProductSlugs()
-  return slugs.map((slug) => ({ slug }))
+  // With none active (every product archived), one address that answers 404 (src/lib/static-params.ts).
+  return slugParams(await getAllProductSlugs())
 }
 
 type Params = Promise<{ slug: string }>

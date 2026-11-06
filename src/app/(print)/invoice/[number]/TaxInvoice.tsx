@@ -71,7 +71,8 @@ export type InvoiceOrder = Pick<
  *
  * The seller (legal name, registered office, GSTIN and its state) is the one kept with the order
  * when it was placed, so a GSTIN changed later in the office never rewrites an invoice; an order
- * placed before sellers were kept names the store's details now. The store's name and the ways to
+ * placed before sellers were kept names the starting content's (src/theme/store.ts), which every
+ * deployment stores with it (scripts/setup-db.ts). The store's name and the ways to
  * reach client services are the live settings.
  */
 export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string }) {

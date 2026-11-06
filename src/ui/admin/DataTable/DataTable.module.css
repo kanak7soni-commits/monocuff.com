@@ -92,6 +92,19 @@ th[aria-sort='descending'] .sortLink {
   font-weight: 500;
 }
 
+/* On touch screens a link in a row (a category's name, an order number) keeps its look but gains a 44 px tall target. */
+@media (pointer: coarse) {
+  .cell a {
+    position: relative;
+  }
+
+  .cell a::after {
+    content: '';
+    position: absolute;
+    inset: -12px -6px;
+  }
+}
+
 .end,
 .head th.end {
   text-align: right;

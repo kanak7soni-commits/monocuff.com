@@ -5,6 +5,7 @@
  */
 
 import { formatINR } from '@/lib/money'
+import { whatsappHref } from '@/lib/site/settings'
 import { store } from '@/theme/store'
 
 /** 13 → "1 pm", 10 → "10 am" (house style for times). */
@@ -43,9 +44,9 @@ export const facts = {
   gstin: store.gstin,
 
   phone: cs.phone,
-  phoneHref: cs.phoneHref,
-  phoneLink: `[${cs.phone}](${cs.phoneHref})`,
-  whatsappHref: cs.whatsappHref,
+  phoneHref: telHref(cs.phone),
+  phoneLink: `[${cs.phone}](${telHref(cs.phone)})`,
+  whatsappHref: whatsappHref(cs.phone),
   email: cs.email,
   emailLink: `[${cs.email}](mailto:${cs.email})`,
   /** "Monday to Saturday, 10 am to 7 pm IST" */
