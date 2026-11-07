@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
-import { errorsAfterReorder } from '@/lib/site/edit'
+import { errorsAfterReorder, rowsMoved } from '@/lib/site/edit'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { Notice } from '@/ui/Notice'
 import { toast } from '@/ui/Toast'
@@ -21,15 +21,18 @@ export const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZ
 /**
  * The problems the server returned (useAdminForm's `errors`), kept beside the rows they were about
  * while sections, points or buttons move: call `reorder(prefix, order)` with a list's new order.
+ * Until a row moves they are the form's own, so a field changed since the refusal drops its
+ * problem at once (useAdminForm); a change inside a row, or a row added at the end, moves nothing.
  */
 export function useShiftingErrors(errors: Record<string, string>, result: unknown) {
-  const [seen, setSeen] = useState(result)
-  const [shifted, setShifted] = useState(errors)
-  if (seen !== result) {
-    setSeen(result)
-    setShifted(errors)
+  const [moved, setMoved] = useState<{ from: unknown; errors: Record<string, string> } | null>(null)
+  const shown = moved && moved.from === result ? moved.errors : errors
+  return {
+    errors: shown,
+    reorder: (prefix: string, order: number[]) => {
+      if (rowsMoved(order)) setMoved((current) => ({ from: result, errors: errorsAfterReorder(current && current.from === result ? current.errors : errors, prefix, order) }))
+    },
   }
-  return { errors: shifted, reorder: (prefix: string, order: number[]) => setShifted((current) => errorsAfterReorder(current, prefix, order)) }
 }
 
 type Action = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>

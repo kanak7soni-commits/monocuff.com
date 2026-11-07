@@ -42,12 +42,25 @@ function toast(page: Page, text: string | RegExp) {
 
 const office = (page: Page) => page.getByRole('navigation', { name: 'Atelier office' })
 
+/**
+ * The history's row for the starting content. The history lists the latest ten versions first: in a
+ * whole run, after every spec's changes to the same screen, the starting version may be among the
+ * older ones, shown with "Show all".
+ */
+async function startingVersion(page: Page) {
+  const starting = page.getByRole('listitem').filter({ hasText: 'Starting content' })
+  const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
+  await expect(starting.or(showAll).first()).toBeVisible()
+  if (!(await starting.count())) await showAll.click()
+  return starting
+}
+
 /** Puts the announcement back to its first version through its history. */
 async function restoreAnnouncement(page: Page) {
   await page.goto('/admin/site/announcement')
   const [row] = await db<{ text: string }[]>`select published->>'text' as text from site_documents where key = 'settings.announcement'`
   if (row?.text === STARTING_ANNOUNCEMENT) return
-  await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: /^Restore version 1$/ }).click()
+  await (await startingVersion(page)).getByRole('button', { name: /^Restore version 1$/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
 }
@@ -103,7 +116,7 @@ test('a save keeps focus on the button pressed, and each Restore names its versi
     expect(await restores.first().evaluate((button) => button.querySelector('.visually-hidden')?.textContent)).toMatch(/^ version \d+$/)
 
     // The question reads as a sentence: no brackets, nothing capitalised in the middle.
-    await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: /^Restore version 1$/ }).click()
+    await (await startingVersion(page)).getByRole('button', { name: /^Restore version 1$/ }).click()
     const dialog = page.getByRole('dialog')
     const question = dialog.getByText(/comes back as a new version\./)
     await expect(question).toHaveText(/^Version 1, published (today|yesterday|on \d{1,2} [A-Z][a-z]+) at \d{1,2}(:\d{2})? (am|pm) when the shop was loaded, comes back as a new version\./)
@@ -187,6 +200,25 @@ test('a field’s problem clears once the field is changed, and a refused fabric
   const [after] = await db<{ version: number }[]>`select version from site_documents where key = 'size-charts'`
   expect(after!.version).toBe(before!.version)
 
+  // The same on a screen whose rows can move (Menus and footer): a menu link's address holding a
+  // fact is refused on Save, and corrected, its problem goes before any save.
+  await page.goto('/admin/site/menus')
+  await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
+  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Address', { exact: true })
+  const [menus] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
+  const was = await address.inputValue()
+  await address.fill('/{{season}}')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const refusal = /“Season” cannot be part of an address/
+  await expect(page.getByRole('alert').filter({ hasText: refusal }).first()).toBeVisible()
+  await expect(address).toHaveAttribute('aria-invalid', 'true')
+  await address.fill(was)
+  await expect(address).toHaveValue(was)
+  await expect(address).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText(refusal)).toHaveCount(0)
+  const [menusAfter] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
+  expect(menusAfter!.version).toBe(menus!.version)
+
   // A fabric refused for its empty name: focus goes to Name, as on every other screen, and the
   // refusal is still announced.
   await page.goto('/admin/fabrics')
@@ -257,6 +289,11 @@ test('on a phone, filters and a product’s choices read in full, and the small 
   await expect(counts.first()).toBeVisible()
   for (const count of await counts.all()) {
     for (const [dx, dy] of [[0, -18], [0, 18], [-15, 0]] as const) expect(await missedBy(count, dx, dy), `${await count.textContent()} ${dx},${dy}`).toBe('')
+  }
+  // The sections' text links (Open in Stock, Edit details) keep their look but are 44 px tall to a finger.
+  for (const link of [page.getByRole('link', { name: 'Open in Stock' }), page.getByRole('link', { name: 'Edit details of The Ink Coat' })]) {
+    await expect(link).toBeVisible()
+    for (const [dx, dy] of [[0, -18], [0, 18]] as const) expect(await missedBy(link, dx, dy), `${await link.textContent()} ${dx},${dy}`).toBe('')
   }
   // Edit beside each photograph is as wide as the arrows (44 px) and as tall with its target.
   const edits = page.getByRole('button', { name: /^Edit photograph \d+$/ })

@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { menusFields } from '@/lib/site/copy-fields'
-import { errorsAfterReorder, errorsUnder } from '@/lib/site/edit'
+import { errorsAfterReorder, errorsUnder, rowsMoved } from '@/lib/site/edit'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import type { MenusSettings, SiteNavItem } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
@@ -80,10 +80,13 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
     },
   })
   const failed = form.result && !form.result.ok ? form.result : null
-  // The server's problems, kept beside their rows while rows move.
+  // The server's problems, kept beside their rows while rows move; until one moves, the form's own
+  // (a field changed since the refusal drops its problem at once).
   const [shifted, setShifted] = useState<{ from: unknown; errors: Record<string, string> }>({ from: null, errors: {} })
   const errors = shifted.from === form.result ? shifted.errors : form.errors
-  const reordered = (prefix: string, order: number[]) => setShifted({ from: form.result, errors: errorsAfterReorder(errors, prefix, order) })
+  const reordered = (prefix: string, order: number[]) => {
+    if (rowsMoved(order)) setShifted({ from: form.result, errors: errorsAfterReorder(errors, prefix, order) })
+  }
 
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
   const notes = useMemo(() => checkCopy(menusFields(value), { facts: values }).notes, [value, values])

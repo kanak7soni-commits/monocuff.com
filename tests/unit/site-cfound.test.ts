@@ -21,7 +21,7 @@ import { checkCopy, problemsByField, type CopyField } from '@/lib/site/copy-chec
 import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
 import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces } from '@/lib/site/facts'
-import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, setIn } from '@/lib/site/edit'
+import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, rowsMoved, setIn } from '@/lib/site/edit'
 import { hrefShapeAllowed, isPhotoAddress, linkKind } from '@/lib/site/fields'
 import { builtInPhotos, photographCreditLine } from '@/lib/site/media'
 import { addressProblem, isKnownSitePath, pagePath } from '@/lib/site/links'
@@ -477,6 +477,14 @@ describe('the editors’ helpers', () => {
     expect(errorsAfterReorder({ 'rows.2.title': 'Two', 'rows.0.title': 'Zero', text: 'Other' }, 'rows', [2, 0, 1])).toEqual({ 'rows.0.title': 'Two', 'rows.1.title': 'Zero', text: 'Other' })
     // A removed row's problem goes with it.
     expect(errorsAfterReorder({ 'rows.1.title': 'One' }, 'rows', [0, 2])).toEqual({})
+    // A change inside a row, or a row added at the end, moves nothing: the editors keep showing the
+    // form's own problems, so a corrected field drops its problem at once (own-15).
+    expect(rowsMoved([0, 1, 2])).toBe(false)
+    expect(rowsMoved([0, 1, -1])).toBe(false)
+    expect(rowsMoved([])).toBe(false)
+    expect(rowsMoved([1, 0])).toBe(true)
+    expect(rowsMoved([0, 2])).toBe(true)
+    expect(rowsMoved([0, -1, 1])).toBe(true)
   })
 
   it('check an address as it is typed', () => {

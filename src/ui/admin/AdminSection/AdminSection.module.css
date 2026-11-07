@@ -36,6 +36,23 @@
   gap: var(--s-3);
 }
 
+/*
+ * On touch screens a plain text link among the actions ("Open in Stock", "Edit details") keeps its
+ * look but gains a 44 px target, as Button's text variant does. Buttons and links styled as
+ * buttons carry a class and are tall enough already.
+ */
+@media (pointer: coarse) {
+  .actions > a:not([class]) {
+    position: relative;
+  }
+
+  .actions > a:not([class])::after {
+    content: '';
+    position: absolute;
+    inset: -10px -6px;
+  }
+}
+
 .description {
   margin-top: var(--s-1);
   font-size: var(--fs-ui);

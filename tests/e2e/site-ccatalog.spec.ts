@@ -22,6 +22,19 @@ const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant:
 /** The documents this spec changes and restores, by their screens. */
 const SCREENS = { 'size-charts': '/admin/size-guide', 'settings.appearance': '/admin/settings/appearance' } as const
 
+/**
+ * The history's row for the starting content. The history lists the latest ten versions first: in a
+ * whole run, after every spec's changes to the same screen, the starting version may be among the
+ * older ones, shown with "Show all".
+ */
+async function startingVersion(page: Page) {
+  const starting = page.getByRole('listitem').filter({ hasText: 'Starting content' })
+  const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
+  await expect(starting.or(showAll).first()).toBeVisible()
+  if (!(await starting.count())) await showAll.click()
+  return starting
+}
+
 test.beforeEach(async () => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
 })
@@ -97,7 +110,7 @@ async function save(page: Page, confirmation: string | RegExp) {
 
 /** Restores the starting version of the screen open in `page`. */
 async function restoreStarting(page: Page) {
-  await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
+  await (await startingVersion(page)).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
 }

@@ -23,6 +23,19 @@ const STARTING = {
 }
 const uploadedFiles: string[] = []
 
+/**
+ * The history's row for the starting content. The history lists the latest ten versions first: in a
+ * whole run, after every spec's changes to the same screen, the starting version may be among the
+ * older ones, shown with "Show all".
+ */
+async function startingVersion(page: Page) {
+  const starting = page.getByRole('listitem').filter({ hasText: 'Starting content' })
+  const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
+  await expect(starting.or(showAll).first()).toBeVisible()
+  if (!(await starting.count())) await showAll.click()
+  return starting
+}
+
 test.beforeEach(async () => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
 })
@@ -63,7 +76,7 @@ async function restoreAnnouncement(browser: Browser) {
   const page = await context.newPage()
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await signIn(page, 'owner', '/admin/site/announcement')
-  await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
+  await (await startingVersion(page)).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
   await context.close()
@@ -114,7 +127,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await expect(page.getByLabel('Long line')).toBeFocused()
 
   // Back to the starting words from the history.
-  await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
+  await (await startingVersion(page)).getByRole('button', { name: 'Restore' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored\. It is on the shop now\./)).toBeVisible()
   await expect(page.getByLabel('Long line')).toHaveValue(STARTING.text)
@@ -144,7 +157,7 @@ test('two editors: the second save over a newer version is refused, saying who s
   await arjun.getByRole('button', { name: 'Open the latest version' }).click()
   await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Gift wrapping is complimentary')
 
-  await priya.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
+  await (await startingVersion(priya)).getByRole('button', { name: 'Restore' }).click()
   await priya.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(priya, /version 1 restored/)).toBeVisible()
   await priya.close()

@@ -849,7 +849,16 @@ is open (`designed: scope.only !== null`), and popular searches are filtered onl
 (/account/orders/[number]) name their pieces as the return card above them and the Account board do:
 "Return RT-0119: ₹12,800 refunded for the Atelier Shirt on 24 October.", "exchanged the Pinafore and
 the Atelier Shirt" (main wrote "The Atelier Shirt" and joined several names with commas). Both use
-`piecesInSentence` (src/lib/order-summary.ts).
+`piecesInSentence` (src/lib/order-summary.ts). The wishlist heart on product cards (collections, New
+in, Sale, search, the rails on home, product, fabric and journal pages, the wishlist) sits on the
+photograph's top-right corner as the boards show it: on main it could fall under the card, 56 px
+lower, depending on which stylesheet a build loaded last (`.heart.heart` in ProductCard, as
+SearchDialog's `.cardHeart`), so every page with cards is that much shorter per row of cards. The
+atelier band's photograph is described as "A tailor threads a needle at a work table, a tape measure
+around the neck" in every state (SIDES.md §3 and §5: no pronoun for people not wearing the clothes;
+main said "around her neck"). The bag page carries an empty, visually hidden live region for the
+"no longer available" group (`NoLongerAvailable`), so a piece taken off the shop is announced; it
+shows nothing.
 
 ## Tests
 

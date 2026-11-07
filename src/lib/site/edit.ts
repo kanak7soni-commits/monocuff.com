@@ -71,6 +71,15 @@ export function errorsUnder(errors: Readonly<Record<string, string>>, prefix: st
 }
 
 /**
+ * Whether a list's new `order` (for each row now, the row it was before; -1 for a new one) moved
+ * or removed a row. A row changed in place ([0, 1, 2]) or added at the end ([0, 1, -1]) moves
+ * nothing, so every problem is still about the row it names.
+ */
+export function rowsMoved(order: readonly number[]): boolean {
+  return !order.every((was, now) => was === now || was === -1)
+}
+
+/**
  * A list's problems after a row moved or was removed: the rows' numbers in the paths follow the
  * rows, so a problem stays beside the row it was about. `order` lists, for each row now, the row
  * it was before (-1 for a new one).

@@ -74,7 +74,7 @@ if (held!.anything) {
   const orderClient = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
   try {
     const filled = await backfillOrderSellers(drizzle(orderClient, { schema: s, casing: 'snake_case' }))
-    if (filled) console.log(`Kept the seller and return window with ${filled} earlier orders.`)
+    if (filled) console.log(`Kept the seller and return window with ${filled} earlier ${filled === 1 ? 'order' : 'orders'}.`)
   } finally {
     await orderClient.end()
   }

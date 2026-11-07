@@ -39,7 +39,8 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
   const [pending, setPending] = useState(false)
   const [consentStatus, setConsentStatus] = useState('')
   const [consentError, setConsentError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'whatsappUpdates' | 'newsletter' | null>(null)
+  // Each choice saves on its own, so the second can be switched while the first is still saving.
+  const [busy, setBusy] = useState<{ whatsappUpdates: boolean; newsletter: boolean }>({ whatsappUpdates: false, newsletter: false })
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
 
@@ -79,15 +80,16 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
   }
 
   async function setConsent(key: 'whatsappUpdates' | 'newsletter', on: boolean) {
-    if (busy) return
-    setBusy(key)
+    if (busy[key]) return
+    setBusy((current) => ({ ...current, [key]: true }))
     setConsentError(null)
-    const before = saved
-    setSaved({ ...saved, [key]: on })
+    const before = saved[key]
+    setSaved((current) => ({ ...current, [key]: on }))
     try {
       const result = await updateDetailsAction({ [key]: on })
       if (result.ok) {
-        setSaved((current) => ({ ...current, whatsappUpdates: result.details.whatsappUpdates, newsletter: result.details.newsletter }))
+        // Only this choice: the other may be saving too, and its own answer settles it.
+        setSaved((current) => ({ ...current, [key]: result.details[key] }))
         setConsentStatus(
           key === 'whatsappUpdates'
             ? on
@@ -98,14 +100,14 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               : `You are unsubscribed from ${words.newsletter.title}.`,
         )
       } else {
-        setSaved(before)
+        setSaved((current) => ({ ...current, [key]: before }))
         setConsentError(result.fieldErrors?.email ?? result.message)
       }
     } catch {
-      setSaved(before)
+      setSaved((current) => ({ ...current, [key]: before }))
       setConsentError('We could not save that change just now. Please try again.')
     } finally {
-      setBusy(null)
+      setBusy((current) => ({ ...current, [key]: false }))
     }
   }
 
