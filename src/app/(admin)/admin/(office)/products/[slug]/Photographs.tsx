@@ -122,7 +122,7 @@ function PhotographCard({
               <MoveButtons action={moveImageAction} fields={{ product: slug, imageId: String(image.id) }} label={name} first={position === 1} last={position === count} horizontal />
               {lockedMain ? null : (
                 <ConfirmDialog
-                  trigger={{ label: 'Remove', variant: 'text' }}
+                  trigger={{ label: 'Remove', variant: 'text', hiddenText: ` ${name}` }}
                   title={`Remove ${name}?`}
                   confirmLabel={`Remove ${name}`}
                   pendingLabel="Removing the photograph"

@@ -335,7 +335,9 @@ export function HomeEditor(props: HomeEditorProps) {
               />
             </Part>
 
-            <Between name="Our services">states the delivery, returns and alteration promises from <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.</Between>
+            <Between name="Our services">
+              is shared by both home pages: change its words in <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>. The days it states follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
+            </Between>
 
             <Part id={`${uid}search`} title="In search results and link previews" hint="Not on the page itself: the browser tab’s title, and what search engines and shared links show.">
               <WordsField id={`${uid}title`} name="title" label="Title" hint={`In the browser tab and search results, before | ${props.storeName}.`} value={value.title ?? ''} onChange={(title) => set({ title })} error={errors.title} max={60} />

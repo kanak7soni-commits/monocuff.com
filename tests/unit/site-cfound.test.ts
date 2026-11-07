@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contentPages, journalIndex, journalStories } from '@/content'
-import { atelier, campaigns, gifting } from '@/content/campaign'
+import { atelier, campaigns, gifting, services } from '@/content/campaign'
 import { collectionIntroduction, collectionWordsWith, FITTINGS_TILE, LOOK_ROWS, showsFittingsTile } from '@/content/collections'
 import type { CollectionKind } from '@/lib/listing'
 import { sizeCharts } from '@/content/size-charts'
@@ -153,7 +153,7 @@ describe('the starting content, stored with facts', () => {
       expect(journal).toEqual([])
       expect(home).toStrictEqual(campaigns[side])
     }
-    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ gifting, atelier })
+    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ gifting, atelier, services })
     expect(resolveFacts(startingDocument('collections'), startingFacts)).toStrictEqual(collectionWordsWith(startingFacts))
   })
 
@@ -313,6 +313,58 @@ describe('the copy checks', () => {
     expect(Object.keys(errors).sort()).toEqual(['a', 'b', 'd', 'e', 'g', 'h'])
     expect(errors.a).toMatch(/there is no page at \/help\/retruns/i)
     expect(errors.e).toMatch(/160 characters/)
+  })
+
+  it('refuse a fact inside an address unless it is an address of its own, or an email address after mailto:', () => {
+    // The review's case: "/{{season}}" read /about (a page) when it was saved, and another site once
+    // the season was changed to "/x.example". A fact inside an address is judged as written.
+    expect(withFacts('/{{season}}', { ...startingFacts, season: '/x.example' })).toBe('//x.example')
+    expect(linkKind('//x.example')).toBeNull()
+    const facts = { ...startingFacts, season: 'about' }
+    const refused = checkCopy(
+      [
+        { path: 'a', text: '/{{season}}', kind: 'href' },
+        { path: 'b', text: '{{name}}', kind: 'href' },
+        { path: 'c', text: '/{{email}}', kind: 'href' },
+        { path: 'd', text: 'https://wa.me/{{phone}}', kind: 'href' },
+        field('Read [about us](/{{season}}).', { path: 'e' }),
+        field('Call [us]({{phoneLink}}).', { path: 'g' }),
+      ],
+      { facts, sitePaths: { paths: ['/about', '/help/returns'] } },
+    )
+    const errors = problemsByField(refused)
+    expect(Object.keys(errors).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'g'])
+    expect(errors.a).toBe('“Season” cannot be part of an address: a change to it would move the link without a check. Write the address in full, or use the telephone or WhatsApp address.')
+    expect(errors.c).toBe('“Email address” can be part of an address only straight after mailto:, as in mailto:{{email}}.')
+    expect(errors.e).toMatch(/^The link “about us”: “season” cannot be part of an address/i)
+
+    const accepted = checkCopy(
+      [
+        { path: 'a', text: '{{whatsappHref}}', kind: 'href' },
+        { path: 'b', text: '{{phoneHref}}', kind: 'href' },
+        { path: 'c', text: 'mailto:{{careersEmail}}', kind: 'href' },
+        { path: 'd', text: '{{whatsappHref}}?text=Hello', kind: 'href' },
+        field('Write to [careers](mailto:{{careersEmail}}), [WhatsApp]({{whatsappHref}}) or {{phoneLink}}, about {{season}}.', { path: 'e' }),
+      ],
+      { facts, sitePaths: { paths: ['/about'] } },
+    )
+    expect(accepted.problems).toEqual([])
+    // Only the facts marked for addresses may be part of one.
+    expect(FACTS.filter((f) => 'address' in f).map((f) => f.name).sort()).toEqual(['careersEmail', 'email', 'phoneHref', 'whatsappHref'])
+    // The editor's own check says the same as the address is typed.
+    expect(addressProblem('/{{season}}', ['/about'])).toMatch(/“Season” cannot be part of an address/)
+    expect(addressProblem('mailto:{{email}}', ['/about'])).toBeNull()
+    // Every address of the starting menus is a link the footer and menus can show.
+    const menus = resolveFacts(startingSiteSettings().menus, startingFacts)
+    const hrefs: string[] = []
+    const walk = (value: unknown, key?: string): void => {
+      if (typeof value === 'string' && key === 'href') hrefs.push(value)
+      else if (Array.isArray(value)) value.forEach((item) => walk(item))
+      else if (value && typeof value === 'object') Object.entries(value).forEach(([k, v]) => walk(v, k))
+    }
+    walk(menus)
+    expect(hrefs.length).toBeGreaterThan(20)
+    for (const href of hrefs) expect(linkKind(href), href).not.toBeNull()
   })
 
   it('note house style without blocking', () => {

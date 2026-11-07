@@ -209,6 +209,8 @@ test.describe('Orders & returns', () => {
     await page.goto('/account/orders/TN-0371')
     await expect(page.getByRole('heading', { level: 1, name: 'Order TN-0371' })).toBeVisible()
     await expect(main(page)).toContainText('Delivered by Blue Dart, AWB 77312039114')
+    // A finished return names its pieces as the return card and the Account board do.
+    await expect(main(page)).toContainText('Return RT-0119: ₹12,800 refunded for the Atelier Shirt on 24 October.')
     if (Date.now() < TN0371_RETURNS_CLOSE) {
       await expect(main(page)).toContainText('Free returns and exchanges until Thursday 5 November, with doorstep pickup.')
       await main(page).getByRole('link', { name: 'Return or exchange' }).click()

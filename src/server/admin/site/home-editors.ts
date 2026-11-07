@@ -1,10 +1,10 @@
 import 'server-only'
 
 import { asc, desc, eq, inArray } from 'drizzle-orm'
-import { firstSentence } from '@/content/campaign'
+import { firstSentence, servicesWith } from '@/content/campaign'
 import { collectionKey, withEmptyWords } from '@/content/collections'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument } from '@/lib/site/content'
-import { factValues, withFacts } from '@/lib/site/facts'
+import { factValues, tokenFacts, withFacts } from '@/lib/site/facts'
 import { defaultHomeTitle, homeKey } from '@/lib/site/home'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import { SPECIAL_COLLECTIONS, type CollectionKind } from '@/lib/listing'
@@ -55,7 +55,8 @@ export interface HomeEditorData {
 /*
  * A value stored before a field was editable has none: the editors start from what the shop shows
  * in its place (the side's title, the gifting band on and opening with the announcement's first
- * sentence, the starting empty-collection words), so saving keeps the page as it is.
+ * sentence, the starting words of Our services, the starting empty-collection words), so saving
+ * keeps the page as it is.
  */
 
 export function homeWithDefaults(side: Side, value: HomeDocument): HomeDocument {
@@ -63,7 +64,12 @@ export function homeWithDefaults(side: Side, value: HomeDocument): HomeDocument 
 }
 
 export function bandsWithDefaults(value: HomeBandsDocument, announcementText: string): HomeBandsDocument {
-  return { ...value, gifting: { ...value.gifting, on: value.gifting.on ?? true, line: value.gifting.line ?? firstSentence(announcementText) } }
+  return {
+    ...value,
+    gifting: { ...value.gifting, on: value.gifting.on ?? true, line: value.gifting.line ?? firstSentence(announcementText) },
+    // Our services as the shop shows it, its facts kept as facts.
+    services: value.services ?? servicesWith(tokenFacts),
+  }
 }
 
 export function collectionsWithDefaults(value: CollectionsDocument): CollectionsDocument {

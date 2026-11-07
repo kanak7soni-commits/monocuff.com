@@ -2,9 +2,10 @@
  * The checks the office runs on words before they are saved (CONTENT.md, Safe editing):
  *
  * - **problems** block saving, each shown beside its field: an amount in a field set in the house
- *   serif (it has no rupee sign), a link that is not a site address, https, tel or mailto, a site
- *   address with no page, a photograph without a description, a description for search engines
- *   over 160 characters, a fact that does not exist, a product that does not exist;
+ *   serif (it has no rupee sign), a link that is not a site address, https, tel or mailto, a fact
+ *   inside an address that could later move it (`addressFactsProblem`), a site address with no
+ *   page, a photograph without a description, a description for search engines over 160
+ *   characters, a fact that does not exist, a product that does not exist;
  * - **notes** are house style (DESIGN.md §13) the editor may keep: exclamation marks, [BRACKETS],
  *   words joined with a dot, words that describe the screen, the glossary, American spelling.
  *
@@ -16,7 +17,7 @@
 import { linksIn } from '@/content/text'
 import { isBuiltInImage } from '@/lib/images'
 import { altProblem, HREF_PROBLEM, linkKind } from './fields'
-import { factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
+import { addressFactsProblem, factDefinition, strayBraces, unknownFacts, withFacts, type FactValues } from './facts'
 import { isKnownSitePath, type SitePathIndex } from './links'
 
 export type CopyFace = 'serif' | 'shop'
@@ -168,7 +169,8 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
     switch (field.kind) {
       case 'href': {
         if (!text.trim()) break
-        const message = hrefProblem(text, ctx)
+        // Facts inside the address are judged as written: a fact's value may change after this check.
+        const message = addressFactsProblem(raw) ?? hrefProblem(text, ctx)
         if (message) problem(field.path, message)
         break
       }
@@ -200,13 +202,10 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
           if (amountFact || AMOUNT.test(text)) problem(field.path, 'This is set in the house typeface, which has no rupee sign. Leave the amount out here, or give it in the text below.')
         }
         if (field.links) {
-          for (const link of linksIn(text)) {
-            const message = hrefProblem(link.href, ctx)
-            if (message) {
-              problem(field.path, `The link “${link.text}”: ${message.charAt(0).toLowerCase()}${message.slice(1)}`)
-              break
-            }
-          }
+          const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))
+          const checked = linksIn(text).map((link) => ({ link, message: hrefProblem(link.href, ctx) }))
+          const found = [...written, ...checked].find((entry) => entry.message)
+          if (found?.message) problem(field.path, `The link “${found.link.text}”: ${found.message.charAt(0).toLowerCase()}${found.message.slice(1)}`)
         } else if (/\[[^\]]+\]\([^)]*\)/.test(text)) {
           notes.push({ path: field.path, message: 'Links cannot be used here, so the square brackets will show as written.' })
         }

@@ -63,7 +63,7 @@ async function restoreStarting(browser: Browser, path: string) {
   const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
   if (await showAll.count()) await showAll.click()
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
-  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored as the draft/)).toBeVisible()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(toast(page, /saved and on the shop now\./)).toBeVisible()
@@ -343,7 +343,9 @@ test('the words of an empty collection: changed with the collections’ shared w
     await signIn(page, 'manager', '/admin/categories/new')
     await page.getByRole('textbox', { name: 'Name' }).fill('Knit dresses')
     await page.getByRole('textbox', { name: 'Address' }).fill(slug)
-    await page.getByRole('checkbox', { name: /Add to the Women menu/ }).uncheck()
+    // The box is drawn over the field by its label, so the label is what a person presses.
+    await page.getByText('Add to the Women menu', { exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: /Add to the Women menu/ })).not.toBeChecked()
     await page.getByRole('button', { name: 'Add category' }).click()
     await expect(page).toHaveURL(/\/admin\/categories\/\d+$/)
 

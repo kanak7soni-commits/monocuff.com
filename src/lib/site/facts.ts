@@ -29,6 +29,13 @@ export interface FactDefinition {
   amount?: boolean
   /** Written as a link ([label](address)): use it where a link may go. */
   link?: boolean
+  /**
+   * May be written inside a link's address (`addressFactsProblem`): `href`, an address of its own
+   * worked out from a checked setting ({{phoneHref}}, {{whatsappHref}}); `mailto`, a checked email
+   * address, straight after "mailto:" only. No other fact may: a later change to it would move a
+   * link that was checked when it was saved.
+   */
+  address?: 'href' | 'mailto'
   /** The value, from the settings. */
   compute: (settings: SiteSettings) => string
 }
@@ -81,10 +88,10 @@ export const FACTS = [
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
   { name: 'homeState', label: 'Home state', description: 'The state the store is registered in, from the GSTIN.', group: 'Contact', compute: homeState },
   { name: 'phone', label: 'Telephone number', description: 'Client services’ number, as written.', group: 'Contact', compute: (s) => s.contact.clientServices.phone },
-  { name: 'phoneHref', label: 'Telephone address', description: 'The address a call link opens, for [Call us](…).', group: 'Contact', compute: (s) => telHref(s.contact.clientServices.phone) },
+  { name: 'phoneHref', label: 'Telephone address', description: 'The address a call link opens, for [Call us](…).', group: 'Contact', address: 'href', compute: (s) => telHref(s.contact.clientServices.phone) },
   { name: 'phoneLink', label: 'Telephone link', description: 'The number as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.clientServices.phone}](${telHref(s.contact.clientServices.phone)})` },
-  { name: 'whatsappHref', label: 'WhatsApp address', description: 'The address a WhatsApp link opens, for [WhatsApp](…).', group: 'Contact', compute: (s) => whatsappHref(s.contact.clientServices.phone) },
-  { name: 'email', label: 'Email address', description: 'Client services’ email address, as written.', group: 'Contact', compute: (s) => s.contact.clientServices.email },
+  { name: 'whatsappHref', label: 'WhatsApp address', description: 'The address a WhatsApp link opens, for [WhatsApp](…).', group: 'Contact', address: 'href', compute: (s) => whatsappHref(s.contact.clientServices.phone) },
+  { name: 'email', label: 'Email address', description: 'Client services’ email address, as written.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
   { name: 'emailLink', label: 'Email link', description: 'The email address as a link that opens an email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
   { name: 'hours', label: 'Opening hours', description: 'When client services answer, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => s.contact.clientServices.hours },
   { name: 'atelierName', label: 'Atelier’s name', description: 'The atelier as it is called on the site.', group: 'Contact', compute: (s) => s.contact.atelier.name },
@@ -127,7 +134,7 @@ export const FACTS = [
   { name: 'alterationTurnaround', label: 'Alteration time', description: 'How long an alteration takes, for example seven working days.', group: 'Service promises', compute: (s) => s.policies.promises.alterationTurnaround },
   { name: 'fittingLength', label: 'Length of a fitting', description: 'How long a fitting takes, for example about half an hour.', group: 'Service promises', compute: (s) => s.policies.promises.fittingLength },
   { name: 'deliveryAttempts', label: 'Delivery attempts', description: 'How many times the courier tries to deliver.', group: 'Service promises', compute: (s) => String(s.policies.promises.deliveryAttempts) },
-  { name: 'careersEmail', label: 'Careers email address', description: 'Where job applications go.', group: 'Service promises', compute: (s) => s.policies.promises.careersEmail },
+  { name: 'careersEmail', label: 'Careers email address', description: 'Where job applications go.', group: 'Service promises', address: 'mailto', compute: (s) => s.policies.promises.careersEmail },
   { name: 'accessibilityReplyDays', label: 'Days to reply about accessibility', description: 'Working days to answer an accessibility report.', group: 'Service promises', compute: (s) => String(s.policies.promises.accessibilityReplyDays) },
   { name: 'inactiveAccountYears', label: 'Years before an unused account is deleted', description: 'Years without a sign-in or order before an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
 
@@ -206,6 +213,27 @@ export function unknownFacts(text: string): string[] {
 /** Braces that do not make a fact ("{{return days}}", "{returnDays}", a lone "}}"). */
 export function strayBraces(text: string): boolean {
   return /\{\{|\}\}/.test(text.replace(TOKEN, ''))
+}
+
+/**
+ * The problem with the facts written inside a link's address, read before they are filled in, or
+ * null. Only a fact that is an address of its own ({{whatsappHref}}, {{phoneHref}}) may be part of
+ * one, and an email address straight after "mailto:" (mailto:{{careersEmail}}): their settings are
+ * checked, so the link keeps its kind whatever they say. Any other fact could later move a link
+ * checked when it was saved: "/{{season}}" reads /about with the season "about", and another site
+ * once the season is "/other.example". A name that is not a fact is left to `unknownFacts`.
+ */
+export function addressFactsProblem(href: string): string | null {
+  for (const match of href.matchAll(TOKEN)) {
+    const definition = factDefinition(match[1]!)
+    if (!definition || definition.address === 'href') continue
+    if (definition.address === 'mailto') {
+      if (href.slice(0, match.index).trimStart().toLowerCase() === 'mailto:') continue
+      return `“${definition.label}” can be part of an address only straight after mailto:, as in mailto:{{${definition.name}}}.`
+    }
+    return `“${definition.label}” cannot be part of an address: a change to it would move the link without a check. Write the address in full, or use the telephone or WhatsApp address.`
+  }
+  return null
 }
 
 /** "{{returnDays}}" for a fact name, as the facts menu inserts it. */

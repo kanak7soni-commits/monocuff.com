@@ -209,6 +209,23 @@ describe('the checks before saving', () => {
     expect(fact.ok).toBe(false)
     if (!fact.ok) expect(fact.fieldErrors!['footer.regionLine']).toMatch(/standardDay/)
   })
+
+  it('refuses a fact inside a link’s address that a later change could turn into another site', async () => {
+    // The review's case: with the season "about", "/{{season}}" read /about, a page, and was saved;
+    // the season changed to "/evil.example" then made the footer link "//evil.example".
+    expect((await saveSettings('owner', 'store', { season: 'about' })).ok).toBe(true)
+    const footerLink = (href: string) => (m: typeof startingSettings.menus) => {
+      const [first, ...rest] = m.footer.columns
+      return { ...m, footer: { ...m.footer, columns: [{ ...first!, links: [{ ...first!.links[0]!, href }, ...first!.links.slice(1)] }, ...rest] } }
+    }
+    const moved = await saveMenus('manager', footerLink('/{{season}}'))
+    expect(moved.ok).toBe(false)
+    if (!moved.ok) expect(moved.fieldErrors!['footer.columns.0.links.0.href']).toMatch(/“Season” cannot be part of an address/)
+    // The facts that are addresses of their own, and an email address after mailto:, still may.
+    expect((await saveMenus('manager', footerLink('mailto:{{email}}'))).ok).toBe(true)
+    expect((await saveMenus('manager', footerLink('{{whatsappHref}}'))).ok).toBe(true)
+    expect((await saveSettings('owner', 'store', { season: startingSettings.store.season })).ok).toBe(true)
+  })
 })
 
 describe('two people, versions and the history', () => {

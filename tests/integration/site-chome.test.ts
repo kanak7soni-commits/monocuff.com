@@ -6,6 +6,7 @@ import { discardDocumentDraftAction, publishDocumentAction, restoreDocumentActio
 import { removeStoryAction } from '@/app/actions/admin/site/stories'
 import { emptyCollection, lookRowFor } from '@/content/collections'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument } from '@/lib/site/content'
+import { resolveFacts, startingFacts } from '@/lib/site/facts'
 import { scopeOf } from '@/lib/sides'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
@@ -196,6 +197,44 @@ describe('Site, Home pages: the bands both pages share', () => {
     expect(document.value.gifting).toMatchObject({ on: true, line: 'Order by Tuesday 3 November for delivery before Diwali.' })
     // The shop reads the stored value as it is: no line, the band on.
     expect((await getDocument('home.bands')).gifting.line).toBeUndefined()
+    await db.update(siteDocuments).set({ published: bands }).where(eq(siteDocuments.key, 'home.bands'))
+  })
+
+  it('saves every word of Our services, its days following the policies, and refuses an amount in its sentence', async () => {
+    const v = await versionOf('home.bands')
+    const bands = startingDocument('home.bands')
+    const services = {
+      ...bands.services!,
+      sentence: 'Delivery and returns cost you nothing across India, and sleeve and hem alterations are complimentary within {{alterationDays}} days.',
+      whatsappLink: 'Write to a client advisor on WhatsApp',
+      repairs: { name: 'Repairs for life', text: 'We mend what we make, for as long as it lasts.' },
+    }
+    const amount = await save('manager', 'home.bands', { ...bands, services: { ...services, sentence: 'Alterations from ₹500, delivered free.' } }, v, 'publish')
+    expect(amount).toMatchObject({ ok: false })
+    if (!amount.ok) expect(amount.fieldErrors?.['services.sentence']).toMatch(/house typeface/)
+
+    expect(await save('manager', 'home.bands', { ...bands, services }, v, 'publish')).toMatchObject({ ok: true })
+    expect(tagsExpired()).toContain('site:doc:home.bands')
+    expect((await getDocument('home.bands')).services).toMatchObject({
+      sentence: 'Delivery and returns cost you nothing across India, and sleeve and hem alterations are complimentary within 30 days.',
+      whatsappLink: 'Write to a client advisor on WhatsApp',
+      repairs: { name: 'Repairs for life', text: 'We mend what we make, for as long as it lasts.' },
+      delivery: { text: 'Complimentary across India. Free returns within 30 days, with doorstep pickup.' },
+    })
+    expect(await save('manager', 'home.bands', bands, v + 1, 'publish')).toMatchObject({ ok: true })
+    expect((await getDocument('home.bands')).services).toStrictEqual(resolveFacts(bands.services, startingFacts))
+  })
+
+  it('gives the editor Our services’ starting words for a value stored before they were editable, and the shop reads it as stored', async () => {
+    const bands = startingDocument('home.bands')
+    const { services, ...older } = bands
+    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'home.bands'))
+    const { document } = await loadBandsEditor()
+    // The facts stay facts, so saving it keeps the days following the policies.
+    expect(document.value.services).toStrictEqual(services)
+    expect(document.value.services?.delivery.text).toContain('{{returnDays}}')
+    // The shop has no stored words: HomeView shows the starting words in their place.
+    expect((await getDocument('home.bands')).services).toBeUndefined()
     await db.update(siteDocuments).set({ published: bands }).where(eq(siteDocuments.key, 'home.bands'))
   })
 })

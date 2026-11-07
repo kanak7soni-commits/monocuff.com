@@ -177,6 +177,21 @@ export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
       { path: `atelier.details.${i}.text`, text: detail.text, kind: 'text', face: 'shop' },
     ]),
     { path: 'atelier.services', text: bands.atelier.services, kind: 'text', face: 'shop', links: true },
+    ...(bands.services ? servicesBandFields(bands.services) : []),
+  ]
+}
+
+/** Our services: the title and the sentence (from 768 px) are in the house serif. */
+function servicesBandFields(band: NonNullable<HomeBandsDocument['services']>): CopyField[] {
+  return [
+    { path: 'services.title', text: band.title, kind: 'text', face: 'serif' },
+    { path: 'services.sentence', text: band.sentence, kind: 'text', face: 'serif' },
+    { path: 'services.fittingLink', text: band.fittingLink, kind: 'text', face: 'shop' },
+    { path: 'services.whatsappLink', text: band.whatsappLink, kind: 'text', face: 'shop' },
+    ...(['delivery', 'alterations', 'repairs'] as const).flatMap((row): CopyField[] => [
+      { path: `services.${row}.name`, text: band[row].name, kind: 'text', face: 'shop' },
+      { path: `services.${row}.text`, text: band[row].text, kind: 'text', face: 'shop' },
+    ]),
   ]
 }
 

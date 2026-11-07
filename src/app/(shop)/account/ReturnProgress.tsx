@@ -1,5 +1,5 @@
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
-import { itemNames } from '@/lib/order-summary'
+import { piecesInSentence } from '@/lib/order-summary'
 import type { AccountReturn } from '@/server/account'
 import { getSettings } from '@/server/site'
 import { Amount, refundDestination } from './shared'
@@ -26,7 +26,7 @@ function pickupDay(date: string | null): Date | null {
 
 /** "the Atelier Shirt", "the Pinafore and the Atelier Shirt", for the middle of a sentence. */
 function items(ret: AccountReturn): string {
-  return itemNames(ret.lines.map((l) => l.name)).replace(/^The /, 'the ')
+  return piecesInSentence(ret.lines.map((l) => l.name))
 }
 
 function steps(ret: AccountReturn, p: Promised): Step[] {

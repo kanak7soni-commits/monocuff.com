@@ -71,7 +71,7 @@ async function restoreStarting(page: Page) {
   await expect(starting.or(showAll).first()).toBeVisible()
   if (!(await starting.count())) await showAll.click()
   await starting.getByRole('button', { name: 'Restore' }).click()
-  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
 }
 

@@ -53,14 +53,14 @@ async function Pages() {
   const rows: Row[] = [
     { key: 'women', label: 'Women’s home page', what: 'Photograph, headline, paragraph and links, the look, the photograph beside Shop by category, the gifts and the journal band.', href: `${PATH}/women`, shopHref: '/women', info: women.info },
     { key: 'men', label: 'Men’s home page', what: 'The same parts for the Men home page.', href: `${PATH}/men`, shopHref: '/men', info: men.info },
-    { key: 'bands', label: 'Gifting and atelier bands', what: 'On both home pages: the gifting band’s words and whether it shows, and the atelier band.', href: `${PATH}/bands`, shopHref: '/women#home-gifts', info: bands.info },
+    { key: 'bands', label: 'Gifting and atelier bands', what: 'On both home pages: the gifting band’s words and whether it shows, the atelier band and Our services.', href: `${PATH}/bands`, shopHref: '/women#home-gifts', info: bands.info },
   ]
   return (
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          Each home page is changed as a draft: save it, preview the real page with it, then publish. New in, the categories and their counts, Shop by fabric and Our services follow the catalogue and
-          the store’s settings by themselves.
+          Each home page is changed as a draft: save it, preview the real page with it, then publish. New in, the categories and their counts and Shop by fabric follow the catalogue by
+          themselves.
         </p>
       </div>
       <AdminSection title="The home pages">

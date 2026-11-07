@@ -140,11 +140,17 @@ export const SIDE_LABELS: Record<ProductSide, string> = { women: 'Women', men: '
 
 /* ───────────────────────── Sizes, colours, care ───────────────────────── */
 
+/**
+ * The size systems: which chart a product's size guide, size finder and conversion line use. Fixed
+ * in code (src/server/site/README.md, "Fixed in code"); `sizes` are only what a new product starts
+ * with. The labels name the system without a range, since the charts' sizes are edited in Catalogue,
+ * Size guide and a product's own sizes on its page.
+ */
 export const SIZE_SYSTEMS: readonly { value: SizeSystem; label: string; sizes: readonly string[] }[] = [
-  { value: 'women-letter', label: 'Women’s letter sizes (XS to XL, UK 6 to 14)', sizes: ['XS', 'S', 'M', 'L', 'XL'] },
-  { value: 'men-letter', label: 'Men’s letter sizes (S to XL)', sizes: ['S', 'M', 'L', 'XL'] },
-  { value: 'men-chest', label: 'Men’s chest sizes in inches (36 to 46)', sizes: ['36', '38', '40', '42', '44', '46'] },
-  { value: 'glove', label: 'Glove sizes (7 to 9)', sizes: ['7', '7.5', '8', '8.5', '9'] },
+  { value: 'women-letter', label: 'Women’s letter sizes', sizes: ['XS', 'S', 'M', 'L', 'XL'] },
+  { value: 'men-letter', label: 'Men’s letter sizes', sizes: ['S', 'M', 'L', 'XL'] },
+  { value: 'men-chest', label: 'Men’s chest sizes in inches', sizes: ['36', '38', '40', '42', '44', '46'] },
+  { value: 'glove', label: 'Glove sizes', sizes: ['7', '7.5', '8', '8.5', '9'] },
   { value: 'one-size', label: 'One size', sizes: ['One size'] },
 ]
 

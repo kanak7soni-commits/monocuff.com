@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import type { HomeBandsDocument } from '@/lib/site/content'
+import type { HomeBandsDocument, HomeServicesBand } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { homeBandsFields } from '@/lib/site/copy-fields'
 import { type FactOption, type FactValues } from '@/lib/site/facts'
@@ -35,9 +35,26 @@ const LABELS: Record<string, string> = {
   'atelier.title': 'The atelier band’s title',
   'atelier.intro': 'The paragraph',
   'atelier.services': 'The line about services',
+  'services.title': 'Our services: its title',
+  'services.sentence': 'Our services: the sentence',
+  'services.fittingLink': 'Our services: the fitting link',
+  'services.whatsappLink': 'Our services: the WhatsApp link',
 }
 
-const labelFor = (path: string) => LABELS[path] ?? (path.startsWith('atelier.details') ? 'The three details' : path)
+/** Our services' three rows, each opening a fixed page (src/app/(shop)/[side]/HomeView.tsx). */
+const SERVICE_ROWS = [
+  { key: 'delivery', legend: 'The first row', opens: 'Opens Delivery (/help/delivery).' },
+  { key: 'alterations', legend: 'The second row', opens: 'Opens Fittings and repairs at its alterations (/services/fittings#alterations).' },
+  { key: 'repairs', legend: 'The third row', opens: 'Opens Fittings and repairs at its repairs (/services/fittings#repairs).' },
+] as const
+
+const labelFor = (path: string) =>
+  LABELS[path] ??
+  (path.startsWith('atelier.details')
+    ? 'The three details'
+    : path.startsWith('services.')
+      ? `Our services: ${(SERVICE_ROWS.find((row) => path.startsWith(`services.${row.key}.`))?.legend ?? 'a row').toLowerCase()}`
+      : path)
 
 const ORDINALS = ['First', 'Second', 'Third']
 
@@ -55,9 +72,10 @@ export interface BandsEditorProps {
 
 /**
  * The bands both home pages share (Site, Home pages, Gifting and atelier bands): the gifting band
- * (whether it shows, its title, first line, note and its row under Shop by category) and the
- * atelier band (photograph and crop, caption, title, paragraph, the three details, the services
- * line). Kept as a draft until published; Preview shows the Women home page with the draft.
+ * (whether it shows, its title, first line, note and its row under Shop by category), the atelier
+ * band (photograph and crop, caption, title, paragraph, the three details, the services line) and
+ * Our services (title, sentence, the two links' words, the three rows). Kept as a draft until
+ * published; Preview shows the Women home page with the draft.
  */
 export function BandsEditor({ value: stored, version, state, hasDraft, facts, paths, history, readOnly, canUpload }: BandsEditorProps) {
   const uid = useId()
@@ -81,6 +99,12 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
   }
   const atelier = (next: Partial<HomeBandsDocument['atelier']>) => {
     setValue((current) => ({ ...current, atelier: { ...current.atelier, ...next } }))
+    markEdited(FORM)
+  }
+  // Opened through bandsWithDefaults, so Our services is always there; the starting words otherwise.
+  const band = value.services
+  const services = (next: Partial<HomeServicesBand>) => {
+    setValue((current) => (current.services ? { ...current, services: { ...current.services, ...next } } : current))
     markEdited(FORM)
   }
   const giftingOn = value.gifting.on !== false
@@ -190,6 +214,42 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
                 links
               />
             </Part>
+
+            {band ? (
+              <Part
+                id={`${uid}services-band`}
+                title="Our services"
+                hint="At the foot of both home pages. From 768 px the sentence and its two links; on phones the title and the three rows. Write the days as facts, so they follow Settings, Policies."
+              >
+                <WordsField id={`${uid}services-title`} name="services.title" label="Title" hint="On phones, above the rows. In the house typeface: no amounts." value={band.title} onChange={(title) => services({ title })} error={errors['services.title']} max={40} serif />
+                <WordsField
+                  id={`${uid}services-sentence`}
+                  name="services.sentence"
+                  label="The sentence"
+                  hint="From 768 px, in large house type. No amounts."
+                  value={band.sentence}
+                  onChange={(sentence) => services({ sentence })}
+                  error={errors['services.sentence']}
+                  multiline
+                  rows={3}
+                  max={240}
+                  serif
+                />
+                <div className={styles.pair}>
+                  <WordsField id={`${uid}services-fitting`} name="services.fittingLink" label="The fitting link’s words" hint="Under the sentence. Opens Fittings and repairs (/services/fittings)." value={band.fittingLink} onChange={(fittingLink) => services({ fittingLink })} error={errors['services.fittingLink']} max={48} />
+                  <WordsField id={`${uid}services-whatsapp`} name="services.whatsappLink" label="The WhatsApp link’s words" hint="Beside it. Opens a chat on the number in Settings, Contact and legal." value={band.whatsappLink} onChange={(whatsappLink) => services({ whatsappLink })} error={errors['services.whatsappLink']} max={48} />
+                </div>
+                {SERVICE_ROWS.map((row) => (
+                  <fieldset key={row.key} className={styles.sentence}>
+                    <legend className={styles.chalkLegend}>{row.legend}</legend>
+                    <div className={styles.pair}>
+                      <WordsField id={`${uid}services-${row.key}-name`} name={`services.${row.key}.name`} label="Name" hint={row.opens} value={band[row.key].name} onChange={(name) => services({ [row.key]: { ...band[row.key], name } })} error={errors[`services.${row.key}.name`]} max={40} />
+                      <WordsField id={`${uid}services-${row.key}-text`} name={`services.${row.key}.text`} label="Line" hint="In muted type under the name." value={band[row.key].text} onChange={(text) => services({ [row.key]: { ...band[row.key], text } })} error={errors[`services.${row.key}.text`]} multiline rows={2} max={160} />
+                    </div>
+                  </fieldset>
+                ))}
+              </Part>
+            ) : null}
           </fieldset>
         </ToolsContext.Provider>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}

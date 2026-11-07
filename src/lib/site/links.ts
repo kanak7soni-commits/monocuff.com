@@ -5,6 +5,7 @@
  * the shop, plus the routes every shop has; this checks an address against it. Pure.
  */
 
+import { addressFactsProblem } from './facts'
 import { HREF_PROBLEM, linkKind } from './fields'
 
 export interface SitePathIndex {
@@ -45,12 +46,14 @@ export function isKnownSitePath(href: string, index: SitePathIndex): boolean {
 
 /**
  * The problem with an address as it is typed (LinkField; the server checks again on saving): not
- * an address the shop can open, or a site address with no page. Null when it is fine, empty, or
- * holds a fact ({{phoneHref}}).
+ * an address the shop can open, or a site address with no page. Null when it is fine or empty. One
+ * that holds facts is checked for facts that may be part of an address ({{phoneHref}}) only: their
+ * values are the server's to fill in.
  */
 export function addressProblem(href: string, paths: readonly string[]): string | null {
   const value = href.trim()
-  if (!value || value.includes('{{')) return null
+  if (!value) return null
+  if (value.includes('{{')) return addressFactsProblem(value)
   const kind = linkKind(value)
   if (!kind) return HREF_PROBLEM
   if (kind === 'site' && !isKnownSitePath(value, { paths })) return `There is no page at ${pagePath(value)}. Check the address, or choose a page from the list.`

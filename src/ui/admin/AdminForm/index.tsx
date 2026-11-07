@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
+import { startTransition as notUrgent, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
@@ -65,10 +65,14 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
     const changed = (event: Event) => {
       const name = (event.target as HTMLInputElement | null)?.name
       if (!name || !named.has(name)) return
-      setEdited((current) => {
-        const names = current.from === result ? current.names : new Set<string>()
-        return names.has(name) ? current : { from: result, names: new Set([...names, name]) }
-      })
+      // Not urgent: an urgent update from this listener renders before React's own change handler has
+      // read the keystroke, and the field (controlled by the same component) would lose it.
+      notUrgent(() =>
+        setEdited((current) => {
+          const names = current.from === result ? current.names : new Set<string>()
+          return names.has(name) ? current : { from: result, names: new Set([...names, name]) }
+        }),
+      )
     }
     form.addEventListener('input', changed)
     form.addEventListener('change', changed)

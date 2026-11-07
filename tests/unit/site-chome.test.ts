@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { atelier, campaigns, firstSentence, gifting } from '@/content/campaign'
+import { atelier, campaigns, firstSentence, gifting, services } from '@/content/campaign'
 import { collectionFieldLabel } from '@/app/(admin)/admin/(office)/site/collections/labels'
 import { collectionWordsWith, emptyCollection, emptySentence, lookRowFor, showsFittingsTile, withEmptyWords } from '@/content/collections'
 import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema } from '@/lib/site/content'
-import { checkCopy } from '@/lib/site/copy-checks'
-import { homeFields } from '@/lib/site/copy-fields'
-import { startingFacts, tokenFacts } from '@/lib/site/facts'
+import { checkCopy, problemsByField } from '@/lib/site/copy-checks'
+import { homeBandsFields, homeFields } from '@/lib/site/copy-fields'
+import { resolveFacts, startingFacts, tokenFacts } from '@/lib/site/facts'
 import {
   addressShown,
   chalkProblem,
@@ -58,11 +58,49 @@ describe('the stored home pages and collection words', () => {
     const { on, line, ...gift } = bands.gifting
     expect([on, line].every((v) => v !== undefined)).toBe(true)
     expect(homeBandsSchema.safeParse({ ...bands, gifting: gift }).success).toBe(true)
+    // Our services became editable later: a value stored before it reads as the starting words.
+    const { services: band, ...withoutServices } = bands
+    expect(band).toBeTruthy()
+    expect(homeBandsSchema.safeParse(withoutServices).success).toBe(true)
     const { empty, ...collections } = startingDocument('collections')
     expect(empty).toBeTruthy()
     const parsed = collectionsDocumentSchema.parse(collections)
     // The starting words stand in, on the shop and in the editor.
     expect(withEmptyWords(parsed).empty).toStrictEqual(collectionWordsWith(startingFacts).empty)
+  })
+
+  it('keep Our services in the bands, its words exactly as the home pages have always shown them', () => {
+    // The approved shop (main) wrote these in HomeView; the days follow Settings, Policies as facts.
+    expect(services).toStrictEqual({
+      title: 'Our services',
+      sentence: 'Delivery and returns are complimentary across India, as are sleeve and hem alterations within 30\u00a0days. We repair what we make for as long as you wear\u00a0it.',
+      fittingLink: 'Book a fitting',
+      whatsappLink: 'Chat with a client advisor on WhatsApp',
+      delivery: { name: 'Delivery and returns', text: 'Complimentary across India. Free returns within 30\u00a0days, with doorstep pickup.' },
+      alterations: { name: 'Alterations', text: 'Complimentary sleeve and hem alterations within 30\u00a0days.' },
+      repairs: { name: 'Repairs', text: 'For everything we make, for as long as you own it.' },
+    })
+    const stored = startingDocument('home.bands').services!
+    expect(stored.sentence).toContain('within {{alterationDays}}\u00a0days')
+    expect(stored.delivery.text).toContain('within {{returnDays}}\u00a0days')
+    expect(resolveFacts(stored, { ...startingFacts, returnDays: '15', alterationDays: '7' }).delivery.text).toBe('Complimentary across India. Free returns within 15\u00a0days, with doorstep pickup.')
+    // Every word of it is checked before saving: the title and sentence are in the house serif.
+    const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('services.'))
+    expect(fields.map((f) => f.path)).toEqual([
+      'services.title',
+      'services.sentence',
+      'services.fittingLink',
+      'services.whatsappLink',
+      'services.delivery.name',
+      'services.delivery.text',
+      'services.alterations.name',
+      'services.alterations.text',
+      'services.repairs.name',
+      'services.repairs.text',
+    ])
+    expect(fields.filter((f) => f.face === 'serif').map((f) => f.path)).toEqual(['services.title', 'services.sentence'])
+    const amount = { ...stored, sentence: 'Alterations from {{expressFee}}.' }
+    expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.sentence']).toMatch(/house typeface/)
   })
 
   it('carry the spec/SIDES.md §5 starting values: the Women gifts list, the one-side paragraph and second link, the atelier alt, the gifting line', () => {

@@ -64,7 +64,7 @@ async function restoreAnnouncement(browser: Browser) {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await signIn(page, 'owner', '/admin/site/announcement')
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
-  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
   await context.close()
 }
@@ -115,7 +115,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
 
   // Back to the starting words from the history.
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
-  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored\. It is on the shop now\./)).toBeVisible()
   await expect(page.getByLabel('Long line')).toHaveValue(STARTING.text)
   await shop.goto('/women')
@@ -145,7 +145,7 @@ test('two editors: the second save over a newer version is refused, saying who s
   await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Gift wrapping is complimentary')
 
   await priya.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
-  await priya.getByRole('button', { name: 'Restore version 1' }).click()
+  await priya.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(priya, /version 1 restored/)).toBeVisible()
   await priya.close()
   await arjun.close()

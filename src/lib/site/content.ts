@@ -322,10 +322,17 @@ export const homeDocumentSchema = z
   })
 export type HomeDocument = z.output<typeof homeDocumentSchema>
 
+/** A row of the services band: the service's name and a line about it. */
+const serviceRowSchema = z.object({
+  name: line('the service’s name', 40),
+  text: prose('the line about it', 160),
+})
+
 /**
- * The bands both home pages share (home.bands): gifting and the atelier. `gifting.on` and
- * `gifting.line` may be missing from a value stored before they were editable: the band then shows,
- * opening with the announcement's first sentence, as it did.
+ * The bands both home pages share (home.bands): gifting, the atelier and the services band.
+ * `gifting.on` and `gifting.line` may be missing from a value stored before they were editable: the
+ * band then shows, opening with the announcement's first sentence, as it did; `services` likewise,
+ * and the band then reads as the starting content (`servicesWith` in src/content/campaign.ts).
  */
 export const homeBandsSchema = z.object({
   gifting: z.object({
@@ -348,8 +355,25 @@ export const homeBandsSchema = z.object({
       .length(3, 'The atelier band shows three details.'),
     services: prose('the line about services', 300),
   }),
+  /**
+   * Our services, at the foot of both pages: its words only. Its links open fixed addresses (Book a
+   * fitting /services/fittings, the chat the store's WhatsApp address, the rows /help/delivery,
+   * /services/fittings#alterations and #repairs); the sentence is set in the house serif from 768 px.
+   */
+  services: z
+    .object({
+      title: line('the band’s title', 40),
+      sentence: prose('the sentence', 240),
+      fittingLink: line('the fitting link’s words', 48),
+      whatsappLink: line('the WhatsApp link’s words', 48),
+      delivery: serviceRowSchema,
+      alterations: serviceRowSchema,
+      repairs: serviceRowSchema,
+    })
+    .optional(),
 })
 export type HomeBandsDocument = z.output<typeof homeBandsSchema>
+export type HomeServicesBand = NonNullable<HomeBandsDocument['services']>
 
 /* ───────────────────────── Collections ───────────────────────── */
 

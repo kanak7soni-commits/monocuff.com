@@ -108,7 +108,7 @@ describe('the sample data seed', () => {
   it('refuses to run on a host, where it would empty a live database, unless forced', async () => {
     const before = await countOf(users)
     expect(before).toBeGreaterThan(0)
-    for (const host of [{ NODE_ENV: 'production' }, { VERCEL: '1' }]) {
+    for (const host of [{ NODE_ENV: 'production' }, { VERCEL: '1' }] as NodeJS.ProcessEnv[]) {
       const run = spawnSync('npx', ['tsx', 'scripts/seed.ts'], { env: { ...process.env, ...host }, encoding: 'utf8' })
       expect(run.status).toBe(1)
       expect(run.stderr).toContain('so it does not run in production (NODE_ENV=production or VERCEL is set). Pass --force to run it anyway.')

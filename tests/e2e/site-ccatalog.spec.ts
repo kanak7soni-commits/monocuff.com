@@ -98,7 +98,7 @@ async function save(page: Page, confirmation: string | RegExp) {
 /** Restores the starting version of the screen open in `page`. */
 async function restoreStarting(page: Page) {
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
-  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored/)).toBeVisible()
 }
 
@@ -319,7 +319,8 @@ test('a size chart: a measurement out of order explained, a change and a measure
 
   // The first visit after saving already draws the new chart in the drawer.
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shop.goto('/products/the-ink-coat')
+  // Until the page is interactive, pressing Size guide does nothing (as in pdp.spec.ts).
+  await shop.goto('/products/the-ink-coat', { waitUntil: 'networkidle' })
   await shop.getByRole('button', { name: /size guide/i }).first().click()
   const guide = shop.getByRole('dialog', { name: 'Size guide' })
   await expect(guide).toBeVisible()

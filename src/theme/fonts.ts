@@ -1,13 +1,14 @@
 /*
- * The two typefaces (DESIGN.md §5), loaded and self-hosted by next/font. Another store swaps the
- * house face here (next/font needs the face named in code, so it cannot live in tokens.css); check
- * that the new face has the rupee sign, or keep amounts in the shop face as now. The shop face
- * carries every price and stays.
+ * The two typefaces (DESIGN.md §5), loaded and self-hosted by next/font. The shop face carries
+ * every price and stays.
  *
- * The office can choose another house face from the four of the Reskin board (Settings, Appearance;
- * src/theme/faces.ts). The other three are loaded in src/theme/house-faces.ts, which the root layout
- * imports after globals.css: their stylesheets then come after the shop's own, so adding them leaves
- * the order of every other stylesheet (and so the shop's look) exactly as it was.
+ * The house face is chosen in the office from the four of the Reskin board (Settings, Appearance;
+ * src/theme/faces.ts, starting with Baskervville). The other three are loaded in
+ * src/theme/house-faces.ts, which the root layout imports after globals.css: their stylesheets then
+ * come after the shop's own, so adding them leaves the order of every other stylesheet (and so the
+ * shop's look) exactly as it was. next/font needs each face named in code, so offering a different
+ * face means editing this file, faces.ts and house-faces.ts together; check that it has the rupee
+ * sign, or keep amounts in the shop face as now.
  */
 
 import { Baskervville, Schibsted_Grotesk } from 'next/font/google'

@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
-import { firstSentence } from '@/content/campaign'
+import { firstSentence, servicesWith } from '@/content/campaign'
 import { coverSizes, editorialImage } from '@/lib/images'
 import { formatINR, type Paise } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
+import { factValues } from '@/lib/site/facts'
 import { FABRICS_NOTE, fabricsForm, giftKicker, giftsForm, heroModelLine, splitHeadline } from '@/lib/site/home'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { scopeOf, type ShopScope } from '@/lib/sides'
@@ -44,6 +45,13 @@ import styles from './home.module.css'
  */
 
 const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
+
+/** Our services' rows and the fixed page each opens; the words are the bands document's. */
+const SERVICE_ROWS = [
+  { key: 'delivery', href: '/help/delivery' },
+  { key: 'alterations', href: '/services/fittings#alterations' },
+  { key: 'repairs', href: '/services/fittings#repairs' },
+] as const
 
 export interface HomeViewProps {
   side: Side
@@ -92,6 +100,8 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   const giftForm = giftsForm(gifts.length)
   const giftFrom = Math.min(policies.giftCardFrom, ...gifts.map((g) => g.price)) as Paise
   const giftLine = bands.gifting.line ?? firstSentence(settings.announcement.text)
+  // A bands value stored before Our services was editable reads as the starting words.
+  const services = bands.services ?? servicesWith(factValues(settings))
 
   const heroCaption = [heroModelLine(lead?.details.model), heroCredit].filter(Boolean).join(' ')
   const { lead: leadStory, rows: moreStories } = picks.journal
@@ -403,50 +413,27 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
       {/* ───────── Services ───────── */}
       <section aria-labelledby="home-services" className={`page-width ${styles.services}`}>
         <h2 id="home-services" className={styles.servicesTitle}>
-          Our services
+          {services.title}
         </h2>
         <div className={styles.servicesWide}>
-          <p className={styles.servicesSentence}>
-            Delivery and returns are complimentary across India, as are sleeve and hem alterations within{' '}
-            {policies.alterationDays}&nbsp;days. We repair what we make for as long as you wear&nbsp;it.
-          </p>
+          <p className={styles.servicesSentence}>{services.sentence}</p>
           <p className={styles.servicesLinks}>
-            <Link href="/services/fittings">Book a fitting</Link>
-            <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a>
+            <Link href="/services/fittings">{services.fittingLink}</Link>
+            <a href={whatsappHref}>{services.whatsappLink}</a>
           </p>
         </div>
         <ul className={styles.servicesList}>
-          <li>
-            <Link href="/help/delivery" className={styles.serviceRow}>
-              <span className={styles.serviceText}>
-                <span className={styles.serviceName}>Delivery and returns</span>
-                <span className={styles.serviceDetail}>
-                  Complimentary across India. Free returns within {policies.returnDays}&nbsp;days, with doorstep pickup.
+          {SERVICE_ROWS.map(({ key, href }) => (
+            <li key={key}>
+              <Link href={href} className={styles.serviceRow}>
+                <span className={styles.serviceText}>
+                  <span className={styles.serviceName}>{services[key].name}</span>
+                  <span className={styles.serviceDetail}>{services[key].text}</span>
                 </span>
-              </span>
-              <Icon name="chevron-right" size={16} />
-            </Link>
-          </li>
-          <li>
-            <Link href="/services/fittings#alterations" className={styles.serviceRow}>
-              <span className={styles.serviceText}>
-                <span className={styles.serviceName}>Alterations</span>
-                <span className={styles.serviceDetail}>
-                  Complimentary sleeve and hem alterations within {policies.alterationDays}&nbsp;days.
-                </span>
-              </span>
-              <Icon name="chevron-right" size={16} />
-            </Link>
-          </li>
-          <li>
-            <Link href="/services/fittings#repairs" className={styles.serviceRow}>
-              <span className={styles.serviceText}>
-                <span className={styles.serviceName}>Repairs</span>
-                <span className={styles.serviceDetail}>For everything we make, for as long as you own it.</span>
-              </span>
-              <Icon name="chevron-right" size={16} />
-            </Link>
-          </li>
+                <Icon name="chevron-right" size={16} />
+              </Link>
+            </li>
+          ))}
         </ul>
       </section>
     </div>

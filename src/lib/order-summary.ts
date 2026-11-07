@@ -103,6 +103,14 @@ export function itemNames(names: readonly string[]): string {
   return `${lowered.slice(0, -1).join(', ')} and ${lowered.at(-1)}`
 }
 
+/**
+ * The same phrase for the middle of a sentence, as the return card and the Account board say it:
+ * "the Atelier Shirt", "the Pinafore and the Atelier Shirt" ("refunded for the Atelier Shirt").
+ */
+export function piecesInSentence(names: readonly string[]): string {
+  return itemNames(names).replace(/^The /, 'the ')
+}
+
 /** The reason stored on a payment attempt closed because the shopper checked out the same bag again. */
 export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'
 

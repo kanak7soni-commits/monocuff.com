@@ -81,7 +81,7 @@ async function restoreStarting(browser: Browser, path: string, options: { publis
   await expect(starting.or(showAll).first()).toBeVisible()
   if (!(await starting.count())) await showAll.click()
   await starting.getByRole('button', { name: 'Restore' }).click()
-  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /Version 1 restored|version 1 restored/)).toBeVisible()
   if (options.publish) {
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -336,7 +336,7 @@ test('the returns page’s words take a fact from the facts menu, and the shop s
 
   // Put back: the starting words restored as the draft, then published.
   await page.getByRole('listitem').filter({ hasText: 'Starting content' }).getByRole('button', { name: 'Restore' }).click()
-  await page.getByRole('button', { name: 'Restore version 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, 'Version 1 restored as the draft. Publish it to put it on the shop.')).toBeVisible()
   await expect(page.getByText(/Couriers collect returns/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Publish', exact: true }).click()

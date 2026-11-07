@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { cacheLife } from 'next/cache'
 import type { ReactNode } from 'react'
+import { isSitePath } from '@/content/text'
+import { linkKind } from '@/lib/site/fields'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
@@ -14,8 +16,14 @@ async function copyrightYear(): Promise<number> {
   return new Date().getFullYear()
 }
 
+/**
+ * A footer link: a site address as <Link>, https, tel and mailto as <a>. An address of any other
+ * kind (which the office refuses on saving; "//other.example" is another site, not a page of this
+ * one) shows its words without a link, as the announcement does.
+ */
 function FooterLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
-  return href.startsWith('/') ? (
+  if (!linkKind(href)) return <span className={className}>{children}</span>
+  return isSitePath(href) ? (
     <Link href={href} className={className}>
       {children}
     </Link>

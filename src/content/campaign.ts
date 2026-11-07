@@ -3,8 +3,8 @@
  * as the documents home.women, home.men and home.bands): for each side the photograph, the season's
  * headline and paragraph, the look shown in the photograph, the photograph beside "Shop by
  * category", the gifts and the words search engines show; and the bands both pages share (the
- * gifting band and the atelier band). Words follow the Home (women) and MHome (men) boards; prices,
- * counts and sizes come from the catalogue when the page is built. "Wording for one side" and the
+ * gifting band, the atelier band and Our services). Words follow the Home (women) and MHome (men)
+ * boards; prices, counts and sizes come from the catalogue when the page is built. "Wording for one side" and the
  * Women gifts list follow spec/SIDES.md §5 and §5.1 (with both sides open the page reads as the
  * boards).
  */
@@ -170,3 +170,22 @@ export function atelierWith(f: FactValues) {
 }
 
 export const atelier = atelierWith(startingFacts)
+
+/**
+ * The services band at the foot of both home pages (Our services), with each fact's value from
+ * `f`. The days stay with their number, and "it" with "wear", on a no-break space, as the band has
+ * always set them.
+ */
+export function servicesWith(f: FactValues) {
+  return {
+    title: 'Our services',
+    sentence: `Delivery and returns are complimentary across India, as are sleeve and hem alterations within ${f.alterationDays}\u00a0days. We repair what we make for as long as you wear\u00a0it.`,
+    fittingLink: 'Book a fitting',
+    whatsappLink: 'Chat with a client advisor on WhatsApp',
+    delivery: { name: 'Delivery and returns', text: `Complimentary across India. Free returns within ${f.returnDays}\u00a0days, with doorstep pickup.` },
+    alterations: { name: 'Alterations', text: `Complimentary sleeve and hem alterations within ${f.alterationDays}\u00a0days.` },
+    repairs: { name: 'Repairs', text: 'For everything we make, for as long as you own it.' },
+  }
+}
+
+export const services = servicesWith(startingFacts)

@@ -139,7 +139,7 @@ export const DOCUMENTS = {
   },
   'home.bands': {
     label: 'Gifting and atelier bands',
-    changes: 'The gifting band and the atelier band on both home pages.',
+    changes: 'The gifting band, the atelier band and Our services on both home pages.',
     shopHref: '/women',
     drafts: true,
     facts: true,

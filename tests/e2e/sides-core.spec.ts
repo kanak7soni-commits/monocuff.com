@@ -612,7 +612,7 @@ test.describe('the office (§20)', () => {
       await keepOfficeOffShop(other)
       await signIn(other, who, '/admin/sides')
       await expect(other.getByRole('heading', { level: 1, name: 'Women and Men' })).toBeVisible()
-      await expect(other.getByText('Only the owner can turn a side on or off.')).toBeVisible()
+      await expect(other.getByText('Only owners can turn a side on or off.')).toBeVisible()
       await expect(other.getByRole('button', { name: /^Turn (on|off) / })).toHaveCount(0)
       await context.close()
     }

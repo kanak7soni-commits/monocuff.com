@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 
 /**
@@ -22,7 +22,9 @@ export function useUnsavedChanges(form: string, savedKey: unknown): boolean {
   useEffect(() => {
     const element = document.getElementById(form)
     if (!element) return
-    const changed = () => setDirty(true)
+    // As a transition: an urgent update here, on the form, would render before React's own handler
+    // has read the keystroke, and a controlled field in the same component would lose it.
+    const changed = () => startTransition(() => setDirty(true))
     element.addEventListener('input', changed)
     element.addEventListener('change', changed)
     element.addEventListener('site-edit', changed)

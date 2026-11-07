@@ -74,7 +74,15 @@ a label and description for editors, its group, whether it is an amount (never i
 or a link, and `compute(settings)`. Derived phrases are facts of their own (the standard delivery
 times sentence, the express cities, "3 or 6" for EMI months), so words never need arithmetic on a
 fact. `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
-finds braces that make no fact. The settings that facts are worked out from (store, contact,
+finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
+`FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the
+checked telephone), and an email fact straight after `mailto:` (`mailto:{{careersEmail}}`);
+`addressFactsProblem(href)` refuses any other when saving and in LinkField, judging the address as
+written, since a fact's value may change after the check ("/{{season}}" read /about when saved and
+"//other.example", another site, once the season was changed). The read-time schema keeps the
+looser `hrefShapeAllowed`, so a value stored before this rule never falls back as a whole; the
+footer, like the announcement and inline links, shows the words of an address that is not one the
+shop opens without a link. The settings that facts are worked out from (store, contact,
 policies, delivery, appearance, sides) hold no facts; the announcement and menus may.
 
 **Facts that follow the open sides** (spec/SIDES.md §12.3): `{{sidesPhrase}}` ("women and men",
@@ -153,7 +161,9 @@ draft otherwise), after checking it again (a page it links to may have gone).
 **Checks before saving** (`src/lib/site/checks.ts`, `copy-checks.ts`): problems block saving, each by
 its field path (`blocks.3.text`, `link.href`): an amount in a field set in the house serif (written
 or as a fact), a link that is not a site address, https, tel or mailto (`linkKind`; a backslash never
-makes a site address, since browsers read "/\\other.example" as another site), a site address with no page,
+makes a site address, since browsers read "/\\other.example" as another site), a fact inside an address
+other than the telephone and WhatsApp addresses or an email after mailto: (`addressFactsProblem`, see
+Facts), a site address with no page,
 a photograph that is not one of the shop's own files or in the library's storage (`isPhotoAddress`:
 /images/…, /uploads/…, Vercel Blob; another storage adds its host there, as in next.config.ts),
 missing or poor alt text, a description for search engines over 160 characters with its facts filled
@@ -430,15 +440,14 @@ Besides store.ts, these are fixed in code on purpose:
 - **The kinds of journal story** (`JOURNAL_CATEGORIES`: Making, Care, Fittings, Travel, in
   src/lib/site/content.ts): the journal's kickers and, with one side open, every story's label.
 - **The four house typefaces** (`HOUSE_FACES`, src/theme/faces.ts) and the interface face: next/font
-  must name each face in code, and each was checked for the rupee sign and the house serif's sizes;
-  Settings, Appearance chooses among them. To offer another, edit src/theme/fonts.ts, faces.ts and
-  house-faces.ts together.
+  must name each face in code, and each was checked at the house serif's sizes (amounts are never
+  set in it, so none needs the rupee sign); Settings, Appearance chooses among them. To offer
+  another, edit src/theme/fonts.ts, faces.ts and house-faces.ts together.
 - **The four fixed pages** (`FIXED_PAGES`: /about, /services/fittings, /gift-cards, /credits): the
   header, footer and other pages link to them by address, so they can be edited but never removed or
   moved.
 
-Two
-places keep the starting content as a fallback rather than a live read: the global error page
+Two places keep the starting content as a fallback rather than a live read: the global error page
 (`src/app/global-error.tsx` replaces the root layout when it fails, perhaps reading the settings, so
 it states the values the tab last showed, `lastKnownBrand()`, or the starting ones) and
 `themeColor` in the root layout's viewport (a live read of Settings, Appearance's page ground in
@@ -466,7 +475,13 @@ src/content/campaign.ts and collections.ts):
   `primary`, `secondary` and `secondaryOneSide` (links); `categoryFeature` (`slug`, `position`);
   `gifts` (an ordered list, up to six: the band shows the first two shown); `journal` (story
   addresses, up to four, in order; empty: the newest four).
-- `home.bands`: `gifting` (`on`, `title`, `line`, `categoryLabel`, `note`) and `atelier` (`image`,
+- `home.bands`: `gifting` (`on`, `title`, `line`, `categoryLabel`, `note`), `services` (Our services
+  at the foot of both pages: `title`, `sentence`, `fittingLink` and `whatsappLink` (the links'
+  words), and `delivery`, `alterations`, `repairs`, each a `name` and `text`; its links open fixed
+  addresses: /services/fittings, the store's WhatsApp address, /help/delivery and
+  /services/fittings#alterations and #repairs; the days are `{{returnDays}}` and
+  `{{alterationDays}}`; a value stored before it existed reads as the starting words, `servicesWith`
+  in src/content/campaign.ts) and `atelier` (`image`,
   `caption`, `title`, `intro`, `details` (three), `services`). `gifting.line` is the band's first
   line, which used to be the announcement's first sentence: its starting value is that sentence
   (`firstSentence(store.announcement.text)`); a value stored before it existed falls back to the live
@@ -520,7 +535,7 @@ no new actions were needed):
 |---|---|
 | `/admin/site/home` | The two home pages and the bands they share, each with where it stands (on the shop, draft waiting), its last change and View |
 | `/admin/site/home/women`, `/men` (`HomeEditor`) | The page's parts in the order the shop shows them: the photograph at the top and the phone's (PhotoPicker, `CropPicker` with the frames it is shown in, "Use the photograph above on phones too"), the line under it, the look (ProductPicker); the headline, its chalk-marked word chosen from the headline's words (`ChalkChoice`, refused when the word has gone) with the headline drawn as the shop marks it, the paragraph and its one-side version, the button and second link (LinkField) and its one-side version (`OneSideDisclosure`, "While the shop sells women only"); the photograph beside Shop by category with its crop; the gifts with "The band shows the first two on sale." and what the band shows now; the journal band ("The newest four" or chosen stories, up to four, from the published stories, with what the band shows now, `JournalPicks`); the title and description with a search-result likeness and the description's count. The bands edited elsewhere are named in their place, linked. FactsMenu and CopyNotes; DraftBar with Preview; VersionHistory |
-| `/admin/site/home/bands` (`BandsEditor`) | The gifting band (shown or not, title, first line, the row's words, note) and the atelier band (photograph with crop, caption, title, paragraph, the three details, the services line); Preview opens the Women page with the draft |
+| `/admin/site/home/bands` (`BandsEditor`) | The gifting band (shown or not, title, first line, the row's words, note), the atelier band (photograph with crop, caption, title, paragraph, the three details, the services line) and Our services (title, sentence, the two links' words, the three rows' names and lines, each saying the page it opens); Preview opens the Women page with the draft |
 | `/admin/site/collections` | Every collection of each side (its categories from the database, hidden ones marked, then New in and Sale) with its introduction's first words, whether it has a look row and the fittings tile; what a waiting draft changes; the shared words |
 | `/admin/site/collections/[side]/[slug]` (`CollectionEditor`) | One collection: its introduction (links allowed), its shop-the-look row (add, remove; eyebrow, title, caption, pieces, photograph, what shows now), the fittings tile here or not, and its empty words as the shop would say them. The collection words are one document, so the draft is shared: the editor names the other collections whose changes wait in it, and problems that belong to another collection (a piece taken off the shop) are listed with where to change them (`problemsElsewhere`) |
 | `/admin/site/collections/shared` (`SharedEditor`) | The fittings tile's words, link and photograph, and the empty-collection words (with each side's one-side sentence) |
@@ -703,7 +718,7 @@ run also stores the starting seller and return window with any order that has no
 | tokens.css named colours, `--tracking-wordmark`, the house face; `themeColor` follows the ground | Settings, Appearance | |
 | src/content help, legal, house pages | Site, Pages | |
 | src/content/journal.ts, `journalIndex` | Site, Journal | |
-| src/content/campaign.ts (campaigns, gifting, atelier) | Site, Home pages | |
+| src/content/campaign.ts (campaigns, gifting, atelier, services) | Site, Home pages | Our services was written in the home page's code on main; its words are now `home.bands.services` |
 | src/content/collections.ts | Site, Collections | |
 | src/content/size-charts.ts | Catalogue, Size guide | the size guide page (`sizeChart` sections) and the size guide drawer on product pages; measurements of the shop's own are added in the office |
 | the catalogue's categories and fabrics (seeded from src/server/data/catalogue.ts) | Catalogue, Categories and Fabrics | tables of their own, not documents |
@@ -829,6 +844,12 @@ words apply only while `scope.only` is set.
 Two choices keep the shop with both sides open exactly as it was, where SIDES.md asks for a change
 in every state: the rails' short forms and "Other fabrics" in four columns apply only while one side
 is open (`designed: scope.only !== null`), and popular searches are filtered only then.
+
+**Differences from main with both sides on, on purpose.** Finished returns on the order page
+(/account/orders/[number]) name their pieces as the return card above them and the Account board do:
+"Return RT-0119: ₹12,800 refunded for the Atelier Shirt on 24 October.", "exchanged the Pinafore and
+the Atelier Shirt" (main wrote "The Atelier Shirt" and joined several names with commas). Both use
+`piecesInSentence` (src/lib/order-summary.ts).
 
 ## Tests
 

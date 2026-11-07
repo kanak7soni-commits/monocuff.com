@@ -128,7 +128,7 @@ async function SubscribersList({ searchParams }: { searchParams: Promise<SearchP
                 title={`Remove ${row.email}?`}
                 confirmLabel={`Remove ${row.email}`}
                 pendingLabel="Removing the address"
-                trigger={{ label: 'Remove', variant: 'text' }}
+                trigger={{ label: 'Remove', variant: 'text', hiddenText: ` ${row.email}` }}
                 hidden={{ email: row.email }}
                 action={removeSubscriberAction}
               >
