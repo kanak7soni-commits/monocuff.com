@@ -319,7 +319,7 @@ function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: n
             {preview.name}, {megabytes(preview.size)}
             {preview.width ? (
               <>
-                , <span className="num">{preview.width.toLocaleString('en-IN')}</span> by <span className="num">{preview.height?.toLocaleString('en-IN')}</span> pixels
+                , {preview.width.toLocaleString('en-IN')} by {preview.height?.toLocaleString('en-IN')} pixels
               </>
             ) : null}
           </p>

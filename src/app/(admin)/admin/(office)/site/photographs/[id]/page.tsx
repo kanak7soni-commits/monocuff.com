@@ -50,7 +50,8 @@ async function Photograph({ params }: { params: Promise<{ id: string }> }) {
         <div>
           <KeyValue
             items={[
-              { label: 'Size', value: <span className="num">{`${photo.width.toLocaleString('en-IN')} × ${photo.height.toLocaleString('en-IN')} pixels`}</span> },
+              // Proportional figures: tabular ones widen the thousands comma ("1 , 600"); .num is for digit-only spans.
+              { label: 'Size', value: `${photo.width.toLocaleString('en-IN')} × ${photo.height.toLocaleString('en-IN')} pixels` },
               { label: 'Uploaded', value: `${photo.createdAt ? formatStamp(photo.createdAt) : ''}${photo.uploadedBy ? ` by ${photo.uploadedBy}` : ''}` },
               { label: 'Photograph by', value: photo.credit },
               {
