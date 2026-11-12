@@ -286,6 +286,15 @@
   }
 }
 
+/* Tablets: the guide keeps its 24 px line beside the conversion line and a 44 px target on touch. */
+@media (min-width: 768px) and (pointer: coarse) {
+  .guide::after {
+    content: '';
+    position: absolute;
+    inset: -10px -6px;
+  }
+}
+
 @media (forced-colors: active) {
   .size.pressed {
     outline: 2px solid Highlight;

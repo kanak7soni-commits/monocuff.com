@@ -485,7 +485,9 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
         ),
       ),
     )
-    .orderBy(sql`ts_rank(${searchVector(scope)}, ${tsQuery}) desc`, asc(products.sort))
+    // Pieces named for the words come first ("coat" lists the coats before a roll-neck "to wear
+    // under a coat"), then the closest matches in their names, fabric lines and summaries.
+    .orderBy(sql`${products.name} ilike ${like} desc`, sql`ts_rank(${searchVector(scope)}, ${tsQuery}) desc`, asc(products.sort))
     .limit(limit)
   return withCardExtras(rows)
 }

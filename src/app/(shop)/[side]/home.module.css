@@ -154,9 +154,14 @@
 }
 
 @media (min-width: 768px) {
+  /*
+   * 520 px tall on tablets, then the board's proportion (820 px at 1440, the office's "Computers"
+   * crop at 1.75) at every wider screen: a 1920 px screen shows the same picture as the board,
+   * not a thinner slice of it with the model's head cut off.
+   */
   .heroImage {
     aspect-ratio: auto;
-    height: clamp(520px, 57vw, 820px);
+    height: max(520px, 57vw);
     object-position: var(--hero-position, 50% 50%);
   }
 
@@ -274,6 +279,8 @@
   font-family: var(--font-house-stack);
   font-size: var(--fs-h3);
   line-height: 1.2;
+  /* A long name on a phone breaks into even lines ("Diwali gifts / & gift cards"), never leaving one word alone. */
+  text-wrap: balance;
 }
 
 .categoryRow:hover .categoryName {

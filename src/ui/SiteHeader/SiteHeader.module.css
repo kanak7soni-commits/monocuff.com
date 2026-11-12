@@ -54,11 +54,21 @@
   }
 
   .announceLong a {
+    position: relative;
     color: var(--ink);
   }
 
   .announceShort {
     display: none;
+  }
+}
+
+/* Tablets and other touch screens with the long line: a 44 px target for its link without changing the line. */
+@media (min-width: 768px) and (pointer: coarse) {
+  .announceLong a::after {
+    content: '';
+    position: absolute;
+    inset: -13px -6px;
   }
 }
 

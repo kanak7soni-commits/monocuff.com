@@ -36,4 +36,13 @@ describe('catalogue counts', () => {
     const results = await searchProducts('chestnut')
     expect(results.map((r) => r.slug)).toEqual(['the-driving-gloves'])
   })
+
+  it('lists the pieces named for the words first', async () => {
+    // "Coat" is in the Roll-neck's summary ("to wear under a coat"), so it is found, after every coat.
+    const results = (await searchProducts('coat')).map((r) => r.slug)
+    expect(results).toContain('the-roll-neck')
+    const named = PRODUCTS.filter((p) => /coat/i.test(p.name)).map((p) => p.slug)
+    expect(named.length).toBeGreaterThan(1)
+    expect(results.slice(0, named.length).sort()).toEqual(named.sort())
+  })
 })

@@ -138,6 +138,19 @@
   font-size: var(--fs-small);
 }
 
+.panelGuide a {
+  position: relative;
+}
+
+/* Tablets: a 44 px target for the link without changing the panel. */
+@media (pointer: coarse) {
+  .panelGuide a::after {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
+}
+
 .options {
   max-height: min(52vh, 400px);
   overflow-y: auto;

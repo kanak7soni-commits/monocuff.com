@@ -294,8 +294,24 @@
   color: var(--inverse-muted);
 }
 
+/* In the narrower tablet columns the lines break evenly, never leaving "IST" or "Mumbai" alone. */
+.contactNote {
+  text-wrap: pretty;
+}
+
 .contactLink {
+  position: relative;
   align-self: flex-start;
+  text-wrap: balance;
+}
+
+/* Touch: a 44 px target for each contact link without changing the strip. */
+@media (pointer: coarse) {
+  .contactLink::after {
+    content: '';
+    position: absolute;
+    inset: -11px -4px;
+  }
 }
 
 .phoneInfo {
@@ -467,5 +483,12 @@
   .newsletter {
     grid-column: 1 / -1;
     max-width: 560px;
+  }
+
+  /* The three ways to reach us sit under the three link columns, never two and one alone. */
+  .contact {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 32px;
   }
 }

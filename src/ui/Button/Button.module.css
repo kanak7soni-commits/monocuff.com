@@ -119,6 +119,14 @@
   text-underline-offset: 4px;
 }
 
+/*
+ * An amount in the words ("Pay ₹88,300") runs in the line, so the hover underline carries on under
+ * it: as its own inline-flex box it would stop at "Pay ".
+ */
+.content :global(.price) {
+  display: inline;
+}
+
 /* Text: an underlined action for small tasks in a list ("Move to wishlist"). */
 .text {
   display: inline-grid;

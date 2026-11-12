@@ -106,7 +106,29 @@
   align-items: start;
 }
 
+/*
+ * The label and field take the first column; the error and hint run under the whole row, so
+ * "Enter a 6-digit PIN code, for example 400050." reads in one line, not three in half a phone.
+ */
+.pinRow .pinField {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  grid-template-columns: subgrid;
+  column-gap: normal;
+}
+
+.pinRow .pinField > * {
+  grid-column: 1;
+}
+
+.pinRow .pinField > p {
+  grid-column: 1 / -1;
+}
+
 .pinPlace {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
   display: flex;
   align-items: center;
   gap: 8px;

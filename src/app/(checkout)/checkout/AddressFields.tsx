@@ -117,7 +117,7 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
       </Field>
 
       <div className={styles.pinRow}>
-        <Field id={`${idPrefix}-pin`} label="PIN code" error={pinError}>
+        <Field id={`${idPrefix}-pin`} label="PIN code" error={pinError} className={styles.pinField}>
           {(control) => (
             <TextInput
               {...control}
