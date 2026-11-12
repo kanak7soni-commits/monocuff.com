@@ -257,27 +257,52 @@ test.describe('product page', () => {
     }
   })
 
-  test('the rails are laid out as on the boards: two columns on a phone, four 20 px apart on a desktop', async ({ page }) => {
+  test('the rails are laid out as on the boards, never leaving an empty column: two columns on a phone, four 20 px apart on a desktop', async ({ page }) => {
     await openInk(page)
     const look = page.getByRole('list', { name: 'Complete the look' })
     const cards = look.getByRole('listitem')
     await expect(cards).toHaveCount(3)
     const [a, b, c] = await Promise.all([0, 1, 2].map(async (i) => (await cards.nth(i).boundingBox())!))
-    expect(Math.round(b!.y)).toBe(Math.round(a!.y))
     if (isPhone(page)) {
       // MProduct: the photograph starts right under the header, and the rail is a grid, not a sideways scroller.
       const header = (await page.getByRole('banner').boundingBox())!
       const photo = (await page.getByRole('button', { name: /^Enlarge photograph 1 of 5/ }).boundingBox())!
       expect(Math.abs(photo.y - (header.y + header.height))).toBeLessThan(1)
-      expect(c!.y).toBeGreaterThan(a!.y + a!.height)
-      expect(Math.round(c!.x)).toBe(Math.round(a!.x))
       expect(await look.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true)
+      // Three in two columns (DESIGN.md §9): the first across both in a 3 : 2 frame, then a pair, so no column is left empty.
+      const list = (await look.boundingBox())!
+      expect(Math.abs(a!.width - list.width)).toBeLessThan(1)
+      const frame = (await cards.nth(0).locator('img').first().boundingBox())!
+      expect(frame.width / frame.height).toBeCloseTo(1.5, 1)
+      expect(b!.y).toBeGreaterThan(a!.y + a!.height)
+      expect(Math.round(c!.y)).toBe(Math.round(b!.y))
+      expect(Math.round(b!.x)).toBe(Math.round(a!.x))
+      expect(Math.abs(c!.x + c!.width - (list.x + list.width))).toBeLessThan(1)
     } else {
+      expect(Math.round(b!.y)).toBe(Math.round(a!.y))
       expect(Math.round(b!.x - (a!.x + a!.width))).toBe(20)
       expect(Math.round(c!.y)).toBe(Math.round(a!.y))
       const also = page.getByRole('list', { name: 'You may also like' }).getByRole('listitem')
       const [d, e] = await Promise.all([0, 1].map(async (i) => (await also.nth(i).boundingBox())!))
       expect(Math.round(e!.x - (d!.x + d!.width))).toBe(20)
+    }
+  })
+
+  test('Complete the look of two leaves no column empty: its heading takes the columns the cards leave', async ({ page }) => {
+    test.skip(isPhone(page), 'Two pieces fill a phone’s two columns as built; the tablet and desktop forms are checked from the desktop project')
+    for (const width of [834, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/products/the-merino-crew')
+      const section = page.locator('section[aria-labelledby="complete-the-look"]')
+      const cards = page.getByRole('list', { name: 'Complete the look' }).getByRole('listitem')
+      await expect(cards).toHaveCount(2)
+      const heading = (await section.getByRole('heading', { name: 'Complete the look' }).boundingBox())!
+      const [a, b] = await Promise.all([0, 1].map(async (i) => (await cards.nth(i).boundingBox())!))
+      const edge = await section.evaluate((s) => s.getBoundingClientRect().right - parseFloat(getComputedStyle(s).paddingRight))
+      // The two cards side by side to the right of the heading, the second reaching the row's right edge.
+      expect(Math.round(b!.y), `at ${width}`).toBe(Math.round(a!.y))
+      expect(a!.x, `at ${width}`).toBeGreaterThan(heading.x + heading.width)
+      expect(Math.abs(b!.x + b!.width - edge), `at ${width}`).toBeLessThan(2)
     }
   })
 

@@ -821,7 +821,9 @@ family after the toggle shows the new state, both ways.
 surface as `scope` (Server Components read `getShopScope()`; the shop frame hands it to Client
 Components through `ShopScopeProvider`, src/ui/SideSwitch/side.ts, read with `useOnlySide()`). With
 both sides open every surface below is exactly as built; the short layouts and the dropped side
-words apply only while `scope.only` is set.
+words apply only while `scope.only` is set. One later exception: the product page's Complete the
+look follows the short-row rule in every shop, so three pieces on a phone never leave a lone card
+beside an empty column (`railPlan('look', count)` without `designed`).
 
 | Surface | With one side open | Where |
 |---|---|---|

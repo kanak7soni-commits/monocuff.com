@@ -103,12 +103,15 @@ export default async function ProductPage({ params }: { params: Params }) {
     getYouMayAlsoLike(product.slug),
     getImageColours(product.id),
   ])
-  // The short-row rule (SIDES.md §7.1) while the shop sells one side: a rail never leaves an empty
-  // column. A lone piece in You may also like stands beside its second photograph from 1080 px.
+  // The short-row rule (SIDES.md §7.1): a rail never leaves an empty column. Complete the look
+  // follows it in every shop, both sides open or one (three pieces on a phone: the first across both
+  // columns, then a pair; two on a tablet or desktop: the heading takes the free columns). You may
+  // also like follows it while the shop sells one side, where a lone piece stands beside its second
+  // photograph from 1080 px.
   const designed = scope.only !== null
   const lone = designed && alsoLike.items.length === 1 ? await getProduct(alsoLike.items[0]!.slug, scope) : null
   const loneSecond = lone?.images.find((i) => i.role === 'gallery') ?? null
-  const lookPlan = railPlan('look', look.length, { designed })
+  const lookPlan = railPlan('look', look.length)
   const alsoPlan = railPlan('alsoLike', alsoLike.items.length, { designed, secondPhoto: Boolean(loneSecond) })
   const lookForm = railSection(lookPlan)
   const alsoForm = railSection(alsoPlan)
