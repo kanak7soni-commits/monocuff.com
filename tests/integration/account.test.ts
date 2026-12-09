@@ -1,0 +1,453 @@
+import { execSync } from 'node:child_process'
+import { and, desc, eq, sql } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { jar } from './setup'
+import { db } from '@/server/db/client'
+import { addresses, newsletterSubscribers, orders, outbox, returns, users } from '@/server/db/schema'
+import {
+  deleteAddress,
+  getAccountDetails,
+  listAccountReturns,
+  listAddresses,
+  MAX_ADDRESSES,
+  paymentsForOrders,
+  saveAddress,
+  setDefaultAddress,
+  updateDetails,
+} from '@/server/account'
+import { listOrdersForUser } from '@/server/orders'
+import { privatePathVerdict } from '@/server/private-paths'
+import { getReturnable, requestReturn, returnsCloseOn } from '@/server/returns'
+import { requireViewer, signInAs } from '@/server/session'
+import { NOT_FOUND_MESSAGE, normaliseOrderNumber, TRACK_LIMIT, trackOrder } from '@/server/track'
+
+const env = { ...process.env }
+
+beforeAll(() => {
+  execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env, stdio: 'pipe' })
+})
+
+beforeEach(() => jar.clear())
+
+async function userId(mobile: string) {
+  const [user] = await db.select().from(users).where(eq(users.mobile, mobile))
+  if (!user) throw new Error(`no user ${mobile}`)
+  return user.id
+}
+
+const ANANYA = '+919820041873'
+const KABIR = '+919811027364'
+
+async function signIn(mobile: string) {
+  jar.clear()
+  await signInAs(await userId(mobile))
+}
+
+const officeAddress = {
+  fullName: 'Ananya Rao',
+  mobile: '98200 41873',
+  pin: '400001',
+  line1: '3rd floor, Kala Ghoda House',
+  line2: 'Rampart Row, Fort',
+  landmark: '',
+  city: 'Mumbai',
+  stateCode: '27',
+}
+
+describe('account details', () => {
+  it('needs a signed-in customer', async () => {
+    expect(await getAccountDetails()).toBeNull()
+    const result = await updateDetails({ name: 'Someone Else' })
+    expect(result.ok).toBe(false)
+    expect(await listAddresses()).toEqual([])
+  })
+
+  it('reads and changes the name, email address and communication choices', async () => {
+    await signIn(ANANYA)
+    const before = await getAccountDetails()
+    expect(before).toMatchObject({ name: 'Ananya Rao', email: 'ananya.rao@gmail.com', mobile: ANANYA, whatsappUpdates: false, newsletter: false })
+
+    const named = await updateDetails({ name: '  Ananya S. Rao ' })
+    expect(named.ok && named.details.name).toBe('Ananya S. Rao')
+
+    // Consent is opt-in, recorded with its time, and withdrawn as easily.
+    const on = await updateDetails({ whatsappUpdates: true, newsletter: true })
+    expect(on.ok).toBe(true)
+    if (on.ok) expect(on.details).toMatchObject({ whatsappUpdates: true, newsletter: true })
+    const [user] = await db.select().from(users).where(eq(users.mobile, ANANYA))
+    expect(user!.marketingWhatsappConsentAt).toBeInstanceOf(Date)
+    expect(user!.marketingEmailConsentAt).toBeInstanceOf(Date)
+    const [sub] = await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'ananya.rao@gmail.com'))
+    expect(sub).toMatchObject({ source: 'account', unsubscribedAt: null })
+
+    // A new address moves the newsletter with it.
+    const moved = await updateDetails({ email: 'Ananya.Rao@Outlook.in' })
+    expect(moved.ok && moved.details.email).toBe('ananya.rao@outlook.in')
+    const subs = await db.select().from(newsletterSubscribers)
+    expect(subs.find((s) => s.email === 'ananya.rao@gmail.com')?.unsubscribedAt).toBeInstanceOf(Date)
+    expect(subs.find((s) => s.email === 'ananya.rao@outlook.in')?.unsubscribedAt).toBeNull()
+
+    const off = await updateDetails({ whatsappUpdates: false, newsletter: false })
+    expect(off.ok && off.details).toMatchObject({ whatsappUpdates: false, newsletter: false })
+    const [after] = await db.select().from(users).where(eq(users.mobile, ANANYA))
+    expect(after!.marketingWhatsappConsentAt).toBeNull()
+    expect(after!.marketingEmailConsentAt).toBeNull()
+
+    // Put the seeded details back for the tests that follow.
+    expect((await updateDetails({ name: 'Ananya Rao', email: 'ananya.rao@gmail.com' })).ok).toBe(true)
+  })
+
+  it('explains what is wrong instead of saving', async () => {
+    await signIn(ANANYA)
+    const short = await updateDetails({ name: 'A' })
+    expect(short.ok).toBe(false)
+    if (!short.ok) expect(short.fieldErrors?.name).toBe('Enter your full name.')
+
+    const bad = await updateDetails({ email: 'ananya at gmail' })
+    expect(bad.ok).toBe(false)
+    if (!bad.ok) expect(bad.fieldErrors?.email).toMatch(/^Enter an email address/)
+
+    // Another customer's address cannot be taken over.
+    const taken = await updateDetails({ email: 'kabir.mehta@gmail.com' })
+    expect(taken.ok).toBe(false)
+    if (!taken.ok) expect(taken.fieldErrors?.email).toMatch(/belongs to another account/)
+
+    // The newsletter needs somewhere to go.
+    const noEmail = await updateDetails({ email: '', newsletter: true })
+    expect(noEmail.ok).toBe(false)
+    expect((await getAccountDetails())!.email).toBe('ananya.rao@gmail.com')
+  })
+})
+
+describe('saved addresses', () => {
+  it('adds, edits, makes default and deletes, keeping one default', async () => {
+    await signIn(ANANYA)
+    const seeded = await listAddresses()
+    expect(seeded).toHaveLength(1)
+    expect(seeded[0]).toMatchObject({ fullName: 'Ananya Rao', pin: '400050', isDefault: true, stateName: 'Maharashtra' })
+
+    const added = await saveAddress(officeAddress)
+    expect(added.ok).toBe(true)
+    if (!added.ok) return
+    expect(added.addresses).toHaveLength(2)
+    const office = added.addresses.find((a) => a.id === added.savedId)!
+    expect(office).toMatchObject({ isDefault: false, mobile: ANANYA, landmark: null, line1: '3rd floor, Kala Ghoda House' })
+
+    const edited = await saveAddress({ ...officeAddress, id: office.id, landmark: 'Opposite the Jehangir Art Gallery' })
+    expect(edited.ok && edited.addresses.find((a) => a.id === office.id)?.landmark).toBe('Opposite the Jehangir Art Gallery')
+
+    const made = await setDefaultAddress(office.id)
+    expect(made.ok).toBe(true)
+    if (made.ok) {
+      expect(made.addresses[0]!.id).toBe(office.id)
+      expect(made.addresses.filter((a) => a.isDefault)).toHaveLength(1)
+    }
+
+    // Deleting the default passes it to the address that remains.
+    const removed = await deleteAddress(office.id)
+    expect(removed.ok).toBe(true)
+    if (removed.ok) {
+      expect(removed.addresses).toHaveLength(1)
+      expect(removed.addresses[0]).toMatchObject({ pin: '400050', isDefault: true })
+    }
+  })
+
+  it('checks the PIN code against the state, and every field', async () => {
+    await signIn(ANANYA)
+    const wrongState = await saveAddress({ ...officeAddress, stateCode: '07' })
+    expect(wrongState.ok).toBe(false)
+    if (!wrongState.ok) expect(wrongState.fieldErrors?.stateCode).toBe('PIN code 400001 is in Maharashtra.')
+
+    const unknownPin = await saveAddress({ ...officeAddress, pin: '999999' })
+    expect(!unknownPin.ok && unknownPin.fieldErrors?.pin).toBe('We could not find that PIN code. Please check it.')
+
+    const empty = await saveAddress({ ...officeAddress, fullName: '', mobile: '12345', line1: '' })
+    expect(empty.ok).toBe(false)
+    if (!empty.ok) {
+      expect(empty.fieldErrors?.fullName).toBe('Enter the full name for delivery.')
+      expect(empty.fieldErrors?.mobile).toMatch(/10-digit mobile number/)
+      expect(empty.fieldErrors?.line1).toBe('Enter the flat, house number and building.')
+    }
+    expect(await listAddresses()).toHaveLength(1)
+  })
+
+  it('keeps to the limit on saved addresses', async () => {
+    await signIn(KABIR)
+    const start = (await listAddresses()).length
+    for (let i = start; i < MAX_ADDRESSES; i++) {
+      expect((await saveAddress({ ...officeAddress, fullName: 'Kabir Mehta', line1: `Flat ${i + 1}, Kala Ghoda House` })).ok).toBe(true)
+    }
+    const over = await saveAddress({ ...officeAddress, fullName: 'Kabir Mehta' })
+    expect(over.ok).toBe(false)
+    if (!over.ok) expect(over.message).toMatch(/up to 10 addresses/)
+    const all = await listAddresses()
+    for (const a of all.slice(1)) expect((await deleteAddress(a.id)).ok).toBe(true)
+  })
+
+  it('never lets one customer read, change or delete another customer’s address', async () => {
+    await signIn(ANANYA)
+    const [ananyaAddress] = await listAddresses()
+    await signIn(KABIR)
+    expect((await listAddresses()).map((a) => a.id)).not.toContain(ananyaAddress!.id)
+
+    const edit = await saveAddress({ ...officeAddress, id: ananyaAddress!.id })
+    expect(edit.ok).toBe(false)
+    expect((await setDefaultAddress(ananyaAddress!.id)).ok).toBe(false)
+    expect((await deleteAddress(ananyaAddress!.id)).ok).toBe(false)
+    expect((await deleteAddress('not-an-id')).ok).toBe(false)
+
+    const [still] = await db.select().from(addresses).where(eq(addresses.id, ananyaAddress!.id))
+    expect(still).toMatchObject({ pin: '400050', isDefault: true, line1: 'Flat 12B, Sea Breeze Apartments' })
+  })
+})
+
+describe('returns and payments for the account pages', () => {
+  it('lists the customer’s returns with their items and where the refund goes', async () => {
+    await signIn(ANANYA)
+    const list = await listAccountReturns()
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({
+      number: 'RT-0119',
+      orderNumber: 'TN-0371',
+      status: 'refunded',
+      refundAmount: 12_800_00,
+      refundExpectedBy: '2026-11-02',
+      pickupDate: '2026-10-20',
+      lines: [{ name: 'The Atelier Shirt', quantity: 1, reason: 'Too big', exchangeSize: null }],
+      paidWith: { method: 'card', cardLast4: '4417' },
+    })
+
+    await signIn(KABIR)
+    expect(await listAccountReturns()).toEqual([])
+  })
+
+  it('reads payments only for the customer’s own orders', async () => {
+    const ananyaOrders = await listOrdersForUser(await userId(ANANYA))
+    const ids = ananyaOrders.map((o) => o.id)
+    await signIn(ANANYA)
+    const mine = await paymentsForOrders(ids)
+    expect(mine.size).toBe(4)
+    const tn0396 = ananyaOrders.find((o) => o.number === 'TN-0396')!
+    expect(mine.get(tn0396.id)).toMatchObject({ method: 'upi', upiId: 'ananyarao@okicici' })
+
+    await signIn(KABIR)
+    expect((await paymentsForOrders(ids)).size).toBe(0)
+  })
+
+  it('works out the return window from an order in the account list', async () => {
+    const list = await listOrdersForUser(await userId(ANANYA))
+    const tn0371 = list.find((o) => o.number === 'TN-0371')!
+    expect(returnsCloseOn(tn0371)?.toISOString()).toBe(new Date('2026-11-05T13:22:00+05:30').toISOString())
+    expect(returnsCloseOn(list.find((o) => o.number === 'TN-0396')!)).toBeNull()
+  })
+})
+
+describe('guest order tracking', () => {
+  it('reads order numbers as customers type them', () => {
+    expect(normaliseOrderNumber('TN-0396')).toBe('TN-0396')
+    expect(normaliseOrderNumber(' tn 0396 ')).toBe('TN-0396')
+    expect(normaliseOrderNumber('tn396')).toBe('TN-0396')
+    expect(normaliseOrderNumber('396')).toBe('TN-0396')
+    expect(normaliseOrderNumber('RT-0119')).toBeNull()
+    expect(normaliseOrderNumber('')).toBeNull()
+    expect(normaliseOrderNumber('TN-0000')).toBeNull()
+  })
+
+  it('shows progress and tracking for the right order number and mobile number', async () => {
+    const now = new Date('2026-10-26T12:00:00+05:30')
+    const result = await trackOrder('tn-0396', '+91 98200 41873', now)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const order = result.order
+    expect(order).toMatchObject({
+      number: 'TN-0396',
+      placedOn: 'Wednesday 21 October',
+      status: 'shipped',
+      statusName: 'On its way',
+      headline: 'Arrives Tuesday 27 October',
+      carrier: 'Blue Dart',
+      awb: '77312045881',
+      deliverTo: 'Mumbai, Maharashtra',
+      mobileEnding: '873',
+    })
+    expect(order.lines).toEqual([expect.objectContaining({ name: 'The Field Trench', colourName: 'Loden', sizeLabel: 'Size S (UK 8)', quantity: 1 })])
+    expect(order.events.map((e) => e.label)).toEqual([
+      'Order placed',
+      'Packed at the atelier',
+      'Shipped with Blue Dart',
+      'Left the sorting centre',
+      'Arrived at the Mumbai hub',
+    ])
+    // Never the delivery code, the address or the amounts.
+    const text = JSON.stringify(result)
+    expect(text).not.toContain('4821')
+    expect(text).not.toContain('Sea Breeze')
+    expect(text).not.toContain('4250000')
+
+    const delivered = await trackOrder('TN-0371', '9820041873', now)
+    expect(delivered.ok && delivered.order.headline).toBe('Delivered on Tuesday 6 October')
+  })
+
+  it('gives the same answer for a wrong order number or a wrong mobile number', async () => {
+    const wrongMobile = await trackOrder('TN-0396', '98110 27364')
+    const wrongNumber = await trackOrder('TN-0399', '98200 41873')
+    const noSuchOrder = await trackOrder('TN-9999', '91234 56789')
+    for (const r of [wrongMobile, wrongNumber, noSuchOrder]) {
+      expect(r).toEqual({ ok: false, message: NOT_FOUND_MESSAGE })
+    }
+  })
+
+  it('asks for both details in the right form, without counting it as an attempt', async () => {
+    const result = await trackOrder('the coat', '12345')
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.fieldErrors?.number).toMatch(/order number from your confirmation email/)
+    expect(result.fieldErrors?.mobile).toMatch(/10-digit mobile number/)
+  })
+
+  it('allows ten look-ups an hour for each browser session', async () => {
+    const now = new Date('2026-10-26T12:00:00+05:30')
+    for (let i = 0; i < TRACK_LIMIT; i++) {
+      const r = await trackOrder(`TN-${String(500 + i).padStart(4, '0')}`, '98200 41873', now)
+      expect(r.ok).toBe(false)
+    }
+    // Even the right details are refused until the hour has passed.
+    const limited = await trackOrder('TN-0396', '98200 41873', new Date(now.getTime() + 20 * 60_000))
+    expect(limited.ok).toBe(false)
+    if (!limited.ok) {
+      expect(limited.limited).toBe(true)
+      expect(limited.message).toMatch(/try again in 40 minutes/)
+    }
+    // A different session starts afresh, and the first one does too after an hour.
+    const later = await trackOrder('TN-0396', '98200 41873', new Date(now.getTime() + 61 * 60_000))
+    expect(later.ok).toBe(true)
+    jar.clear()
+    expect((await trackOrder('TN-0396', '98200 41873', now)).ok).toBe(true)
+  })
+})
+
+describe('private pages, before they render (src/proxy.ts)', () => {
+  /** The request's cookies, as the proxy passes them. */
+  const cookies = { get: (name: string) => (jar.has(name) ? { value: jar.get(name)! } : undefined) }
+  const verdict = (path: string) => privatePathVerdict(path.split('/').filter(Boolean), cookies)
+
+  it('sends a signed-out visitor to sign in, and answers another customer’s order with not found', async () => {
+    jar.clear()
+    expect(await verdict('/account')).toBe('sign-in')
+    expect(await verdict('/account/addresses')).toBe('sign-in')
+    expect(await verdict('/account/orders/TN-0396')).toBe('sign-in')
+    expect(await verdict('/invoice/TN-0396')).toBe('sign-in')
+    expect(await verdict('/invoice/not-an-order')).toBe('not-found')
+    expect(await verdict('/women/coats-jackets')).toBe('allow')
+    // A browser session without an account is still signed out.
+    await requireViewer()
+    expect(await verdict('/account')).toBe('sign-in')
+    expect(await verdict('/invoice/TN-0396')).toBe('sign-in')
+
+    await signIn(ANANYA)
+    for (const path of ['/account', '/account/details', '/account/orders/TN-0396', '/account/orders/TN-0371/return', '/invoice/TN-0396']) {
+      expect(await verdict(path)).toBe('allow')
+    }
+    expect(await verdict('/account/orders/TN-9999')).toBe('not-found')
+    expect(await verdict('/account/orders/tn-0396')).toBe('not-found')
+    expect(await verdict('/invoice/TN-9999')).toBe('not-found')
+
+    await signIn(KABIR)
+    expect(await verdict('/account')).toBe('allow')
+    expect(await verdict('/account/orders/TN-0396')).toBe('not-found')
+    expect(await verdict('/account/orders/TN-0371/return')).toBe('not-found')
+    expect(await verdict('/invoice/TN-0396')).toBe('not-found')
+
+    // An expired session counts as signed out.
+    await db.execute(sql`update sessions set expires_at = now() - interval '1 minute'`)
+    expect(await verdict('/account')).toBe('sign-in')
+  })
+
+  it('opens the invoice for an order placed as a guest in this browser session', async () => {
+    jar.clear()
+    const guest = await requireViewer()
+    const [order] = await db.select({ id: orders.id, sessionId: orders.sessionId }).from(orders).where(eq(orders.number, 'TN-0287'))
+    await db.update(orders).set({ sessionId: guest.sessionId }).where(eq(orders.id, order!.id))
+    try {
+      expect(await verdict('/invoice/TN-0287')).toBe('allow')
+      expect(await verdict('/invoice/TN-0396')).toBe('sign-in')
+    } finally {
+      await db.update(orders).set({ sessionId: order!.sessionId }).where(eq(orders.id, order!.id))
+    }
+  })
+})
+
+describe('return requests', () => {
+  const tn0371Open = new Date('2026-10-26T06:00:00Z')
+
+  it('refuses another customer’s order and the same item twice in one request', async () => {
+    await signIn(ANANYA)
+    const info = await getReturnable('TN-0371', tn0371Open)
+    const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
+    const line = { orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }
+    const request = { orderNumber: 'TN-0371', lines: [line], pickupDate: info!.pickupDates[0], refundTo: 'original' }
+
+    const twice = await requestReturn({ ...request, lines: [line, line] }, tn0371Open)
+    expect(twice).toEqual({ ok: false, message: 'One of the items can no longer be returned.' })
+
+    await signIn(KABIR)
+    expect(await requestReturn(request, tn0371Open)).toEqual({ ok: false, message: 'We could not find that order.' })
+    expect(await getReturnable('TN-0371', tn0371Open)).toBeNull()
+  })
+
+  it('gives a cancelled return’s items back, to be returned again', async () => {
+    await signIn(ANANYA)
+    const info = await getReturnable('TN-0371', tn0371Open)
+    const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
+    const done = await requestReturn(
+      { orderNumber: 'TN-0371', lines: [{ orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Changed my mind', resolution: 'refund' }], pickupDate: info!.pickupDates[1], refundTo: 'original' },
+      tn0371Open,
+    )
+    expect(done.ok).toBe(true)
+    if (!done.ok) return
+    expect((await getReturnable('TN-0371', tn0371Open))!.lines.find((l) => l.name === 'The Pinafore')).toMatchObject({ quantity: 0, inReturn: { number: done.returnNumber } })
+
+    await db.update(returns).set({ status: 'cancelled' }).where(eq(returns.number, done.returnNumber))
+    expect((await getReturnable('TN-0371', tn0371Open))!.lines.find((l) => l.name === 'The Pinafore')).toMatchObject({ quantity: 1, inReturn: null })
+    await db.delete(returns).where(eq(returns.number, done.returnNumber))
+  })
+
+  it('exchanges only for another size of the same piece and colour that is in stock', async () => {
+    // TN-0322 (the Check Overcoat in brown check, size S) was delivered on 18 August.
+    const inWindow = new Date('2026-09-01T06:00:00Z')
+    await signIn(ANANYA)
+    const info = await getReturnable('TN-0322', inWindow)
+    expect(info!.open).toBe(true)
+    const coat = info!.lines[0]!
+    const ask = (exchangeSize: string) =>
+      requestReturn(
+        {
+          orderNumber: 'TN-0322',
+          lines: [{ orderLineId: coat.orderLineId, quantity: 1, reason: 'Too small', resolution: 'exchange', exchangeSize }],
+          pickupDate: info!.pickupDates[0],
+          refundTo: 'original',
+        },
+        inWindow,
+      )
+    // L is sold out in brown check; S is the size bought; XXL is not made.
+    for (const size of ['L', 'S', 'XXL']) {
+      expect(await ask(size)).toEqual({ ok: false, message: `Size ${size} is no longer in stock. Please choose another size or a refund.` })
+    }
+    const exchanged = await ask('M')
+    expect(exchanged.ok).toBe(true)
+    if (exchanged.ok) {
+      const [row] = await db.select().from(returns).where(eq(returns.number, exchanged.returnNumber))
+      expect(row).toMatchObject({ resolution: 'exchange', refundAmount: 0 })
+      // The customer is told it is an exchange, and which size comes at the same visit.
+      const [sms] = await db
+        .select({ body: outbox.body })
+        .from(outbox)
+        .where(and(eq(outbox.template, 'return-scheduled'), eq(outbox.channel, 'sms')))
+        .orderBy(desc(outbox.createdAt))
+        .limit(1)
+      expect(sms!.body).toContain(`Your Tenter exchange ${exchanged.returnNumber} is booked.`)
+      expect(sms!.body).toContain('and hand over size M at the same visit.')
+      await db.delete(returns).where(eq(returns.number, exchanged.returnNumber))
+    }
+  })
+})

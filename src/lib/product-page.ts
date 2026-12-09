@@ -1,0 +1,155 @@
+/**
+ * Pure rules for the product page and the wishlist: the woven "Made in" label, what a garment is
+ * called, the breadcrumb trail, the care label's lines, which photographs to show for a colour,
+ * the model's note on the first photograph, and the delivery and returns paragraphs. Kept apart
+ * from the components so the wording is tested once.
+ */
+
+import { hourLabel } from '@/content/facts'
+import type { CareInstruction } from '@/server/db/schema'
+import { formatINR } from './money'
+import type { SiteSettings } from './site/settings'
+import type { SizeSystem } from './sizes'
+import { BOTH_OPEN, breadcrumbRoot, listedSide, type ShopScope } from './sides'
+
+/** The woven label on the buy box: "Made in Portugal", "Made in the UK". */
+export function madeInLabel(country: string): string {
+  const name = country.trim()
+  if (/^(united kingdom|uk|great britain)$/i.test(name)) return 'Made in the UK'
+  if (/^united states/i.test(name)) return 'Made in the USA'
+  return `Made in ${name}`
+}
+
+/** What the garment is called in the size guide ("Coat, laid flat") and in policy sentences. */
+export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): string {
+  if (sizeSystem === 'glove') return 'Gloves'
+  if (/coat|jacket/.test(categorySlug)) return 'Coat'
+  if (/knit/.test(categorySlug)) return 'Jumper'
+  if (/dress/.test(categorySlug)) return 'Dress'
+  if (/shirt|blouse/.test(categorySlug)) return 'Shirt'
+  if (/trouser/.test(categorySlug)) return 'Trousers'
+  return 'Garment'
+}
+
+/**
+ * Whether a piece comes with complimentary sleeve and hem alterations: coats and trousers, the
+ * garments with a sleeve or a hem the atelier shortens. Every page that offers the service (the
+ * product page, the order confirmation, the account) asks this, so none promises it for a slip or
+ * a jumper.
+ */
+export function offersSleeveAndHemAlterations(categorySlug: string, sizeSystem: SizeSystem): boolean {
+  const garment = garmentWord(categorySlug, sizeSystem)
+  return garment === 'Coat' || garment === 'Trousers'
+}
+
+export interface Crumb {
+  label: string
+  href?: string
+}
+
+/**
+ * "Women / Coats & jackets / The Ink Coat". Unisex pieces sit under Women, where they are
+ * listed first. The collection paths are /women/coats-jackets and so on. A category hidden in
+ * Catalogue, Categories (`shown: false`) has no collection on the shop, so its crumb is left out
+ * ("Women / The Bias Slip") rather than leading to "not found"; the piece stays on sale.
+ */
+export function productCrumbs(
+  product: {
+    name: string
+    side: 'women' | 'men' | 'unisex'
+    category: { slug: string; name: string; shown?: boolean }
+  },
+  scope: ShopScope = BOTH_OPEN,
+): Crumb[] {
+  // A unisex piece is listed under the side open (Women while both are); with one side open the
+  // first crumb is "Home" (spec/SIDES.md §3, §7): a shop of one side has no "Women" level.
+  const side = listedSide(product.side, scope)
+  return [
+    breadcrumbRoot(side, scope),
+    ...(product.category.shown === false ? [] : [{ label: product.category.name, href: `/${side}/${product.category.slug}` }]),
+    { label: product.name, href: undefined },
+  ]
+}
+
+/** The care line in "Fabric & care": "Dry clean only", else the first instruction. */
+export function careSummary(care: readonly CareInstruction[]): string | null {
+  const dry = care.find((c) => c.symbol === 'dry-clean')
+  return (dry ?? care.find((c) => c.symbol === 'hand-wash') ?? care[0])?.label ?? null
+}
+
+/** The fibre lines on the satin care label: "100% virgin wool", "Lining 100% cupro". */
+export function careLabelLines(details: { outer?: string; composition: string; lining?: string }): string[] {
+  const outer = (details.outer ?? details.composition.replace(/^Outer:\s*/i, '')).split(/[,.]/)[0]?.trim()
+  const lines = outer ? [outer] : []
+  if (details.lining && /^\d/.test(details.lining)) lines.push(`Lining ${details.lining}`)
+  return lines
+}
+
+/** A photograph and the colour it shows (null when it is not tied to one). */
+export interface ColouredImage {
+  src: string
+  role?: string | null
+  colourId?: number | null
+}
+
+export interface ColourGallery<T> {
+  images: T[]
+  /** The colour the photographs show, when it is not the colour chosen. */
+  shownColourId: number | null
+}
+
+/**
+ * The photographs for a colour: its own (with any not tied to a colour, such as the drawing), or,
+ * when it has none, those of the first colour that has. `shownColourId` then names the colour
+ * photographed, so the page can say "Photographed in Ink."
+ */
+export function galleryForColour<T extends ColouredImage>(
+  images: readonly T[],
+  colourId: number,
+  colourOrder: readonly number[],
+): ColourGallery<T> {
+  const tied = (id: number) => images.filter((image) => image.colourId === id)
+  const shared = (image: T) => image.colourId == null
+  if (tied(colourId).length) return { images: images.filter((i) => i.colourId === colourId || shared(i)), shownColourId: null }
+  const fallback = colourOrder.find((id) => tied(id).length > 0)
+  if (fallback === undefined) return { images: [...images], shownColourId: null }
+  return { images: images.filter((i) => i.colourId === fallback || shared(i)), shownColourId: fallback }
+}
+
+/**
+ * Adds the model's height and size to the first photograph's caption, as the Product board does
+ * ("From the front. The model is 5 ft 10 in (177 cm) and wears size S.").
+ */
+export function withModelNote<T extends { role?: string | null; caption?: string | null }>(
+  images: readonly T[],
+  note: string | null,
+): T[] {
+  if (!note) return [...images]
+  const first = images.findIndex((image) => image.role !== 'flat' && image.role !== 'detail')
+  return images.map((image, index) =>
+    index === first ? { ...image, caption: [image.caption?.trim(), note].filter(Boolean).join(' ') } : image,
+  )
+}
+
+/** "1 unit" or "1 pair": the net quantity for "Product details". */
+export function netQuantity(sizeSystem: SizeSystem): string {
+  return sizeSystem === 'glove' ? '1 pair' : '1 unit'
+}
+
+/**
+ * "Delivery & returns", as on the Product board: delivery times and express, free returns with
+ * the refund window, and whether cash on delivery is offered at this price. Every figure is the
+ * store's live settings (Settings, Policies and Delivery).
+ */
+export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery'>): string[] {
+  const { policies, delivery } = settings
+  const days = delivery.standardDays
+  const piece = garment === 'Garment' ? 'it' : `the ${garment.toLowerCase()}`
+  const codMax = formatINR(policies.codMaxOrder)
+  return [
+    `Free delivery across India, in ${days.metro} to ${days.rest} working days to most PIN codes. Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`,
+    `Free returns within ${policies.returnDays} days, with doorstep pickup. We refund to your original payment method within ${policies.promises.refundWindow} of receiving ${piece}.`,
+    price > policies.codMaxOrder ? `Cash on delivery is not available on orders above ${codMax}.` : `Cash on delivery is available on orders up to ${codMax}.`,
+  ]
+}
+

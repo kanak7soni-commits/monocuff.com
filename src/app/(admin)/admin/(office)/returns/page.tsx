@@ -1,0 +1,134 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { Suspense } from 'react'
+import { formatDay, formatStamp } from '@/lib/admin-format'
+import { formatINR } from '@/lib/money'
+import { dateParam, hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
+import { RETURN_PAGE_SIZE, RETURN_SORTS, RETURN_STATUSES, listReturns, returnQueueCounts, type ReturnListRow } from '@/server/admin/returns'
+import { requireStaff } from '@/server/admin/session'
+import { DataTable } from '@/ui/admin/DataTable'
+import { FilterDate, FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
+import { PageHeader } from '@/ui/admin/PageHeader'
+import { Pagination } from '@/ui/admin/Pagination'
+import { QueueLinks } from '@/ui/admin/QueueLinks'
+import { StatusChip, statusOptions } from '@/ui/admin/StatusChip'
+import { Skeleton } from '@/ui/Skeleton'
+import styles from '../orders/orders.module.css'
+
+export const metadata: Metadata = { title: 'Returns' }
+
+const PATH = '/admin/returns'
+
+/** /admin/returns: every return, newest first, with the queues (to pick up, picked up, received) and filters. */
+export default function ReturnsPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
+  return (
+    <>
+      <PageHeader title="Returns" description="Returns and exchanges booked by customers, newest first." />
+      <Suspense fallback={<Skeleton lines={10} />}>
+        <ReturnsList searchParams={searchParams} />
+      </Suspense>
+    </>
+  )
+}
+
+async function ReturnsList({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
+  await requireStaff('returns.view', PATH)
+  const params = await searchParams
+  const q = param(params, 'q')
+  const status = oneOf(params, 'status', RETURN_STATUSES)
+  const from = dateParam(params, 'from')
+  const to = dateParam(params, 'to')
+  const sort = sortParam(params, RETURN_SORTS, { key: 'requested', dir: 'desc' })
+  const page = pageParam(params)
+  const [{ rows, total }, queues] = await Promise.all([listReturns({ q, status, from, to, sort, page }), returnQueueCounts()])
+  const now = new Date()
+  const active = [q, status, from, to].filter(Boolean).length
+  const only = (s: string) => hrefWith(PATH, {}, { status: s })
+
+  return (
+    <>
+      <QueueLinks
+        label="Returns waiting"
+        links={[
+          { label: 'Pickup booked', href: only('pickup_scheduled'), count: queues.toPickUp, current: status === 'pickup_scheduled' && active === 1 },
+          { label: 'Picked up', href: only('picked_up'), count: queues.pickedUp, current: status === 'picked_up' && active === 1 },
+          { label: 'Received', href: only('received'), count: queues.received, current: status === 'received' && active === 1 },
+        ]}
+      />
+      <FiltersBar action={PATH} label="Filter returns" keep={{ sort: params.sort ? sort.key : undefined, dir: params.sort ? sort.dir : undefined }} active={active}>
+        <FilterSearch name="q" label="Search" hint="Return or order number, name, mobile or email" defaultValue={q} />
+        <FilterSelect name="status" label="Status" options={statusOptions('return')} defaultValue={status} />
+        <FilterDate name="from" label="Requested from" defaultValue={from} />
+        <FilterDate name="to" label="Requested to" defaultValue={to} />
+      </FiltersBar>
+      <DataTable<ReturnListRow>
+        caption={active ? 'Returns matching the filters' : 'Returns'}
+        rows={rows}
+        rowKey={(r) => r.id}
+        sort={{ state: sort, path: PATH, params }}
+        isMuted={(r) => r.status === 'cancelled'}
+        columns={[
+          {
+            key: 'number',
+            header: 'Return',
+            phone: 'title',
+            width: '8rem',
+            cell: (r) => (
+              <Link href={`${PATH}/${r.number}`} className={styles.number}>
+                <span className="num">{r.number}</span>
+              </Link>
+            ),
+          },
+          { key: 'status', header: 'Status', phone: 'title', cell: (r) => <StatusChip kind="return" status={r.status} /> },
+          {
+            key: 'order',
+            header: 'Order',
+            cell: (r) => (
+              <Link href={`/admin/orders/${r.orderNumber}`}>
+                <span className="num">{r.orderNumber}</span>
+              </Link>
+            ),
+          },
+          {
+            key: 'customer',
+            header: 'Customer',
+            cell: (r) => (
+              <span className={styles.customer}>
+                <span>{r.customer}</span>
+                <span className={styles.muted}>{r.city}</span>
+              </span>
+            ),
+          },
+          { key: 'for', header: 'For', cell: (r) => (r.resolution === 'exchange' ? 'Exchange' : 'Refund') },
+          { key: 'items', header: 'Items', align: 'end', width: '5rem', cell: (r) => <span className="num">{r.items}</span> },
+          {
+            key: 'pickup',
+            header: 'Pickup',
+            sort: 'pickup',
+            firstDir: 'asc',
+            cell: (r) => (r.pickupDate ? formatDay(new Date(`${r.pickupDate}T12:00:00+05:30`), now) : 'Not booked'),
+          },
+          { key: 'requested', header: 'Requested', sort: 'requested', firstDir: 'desc', cell: (r) => formatStamp(r.createdAt, now) },
+          {
+            key: 'amount',
+            header: 'To refund',
+            sort: 'amount',
+            firstDir: 'desc',
+            align: 'end',
+            cell: (r) => (r.refundAmount ? <span className="price">{formatINR(r.refundAmount)}</span> : 'None'),
+          },
+        ]}
+        empty={
+          active ? (
+            <>
+              No returns match these filters. <Link href={PATH}>Show all returns</Link>
+            </>
+          ) : (
+            'No returns yet.'
+          )
+        }
+      />
+      <Pagination page={page} pageSize={RETURN_PAGE_SIZE} total={total} path={PATH} params={params} noun={['return', 'returns']} />
+    </>
+  )
+}

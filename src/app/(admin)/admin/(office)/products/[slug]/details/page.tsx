@@ -1,0 +1,52 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
+import { getOfficeProduct, productFormOptions } from '@/server/admin/products'
+import { requireStaff } from '@/server/admin/session'
+import { PageHeader } from '@/ui/admin/PageHeader'
+import { StatusChip } from '@/ui/admin/StatusChip'
+import { Skeleton } from '@/ui/Skeleton'
+import { valuesFor } from '../../form-values'
+import { ProductDetailsForm } from '../../ProductDetailsForm'
+
+type Params = Promise<{ slug: string }>
+
+export const metadata: Metadata = { title: 'Product details' }
+
+/**
+ * /admin/products/<slug>/details (owners and managers): the product's words and settings, the
+ * same form as a new product's without the price, first colour and sizes (on the product's page).
+ */
+export default function ProductDetailsPage({ params }: { params: Params }) {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <Skeleton width="35%" height={36} />
+          <Skeleton lines={14} />
+        </>
+      }
+    >
+      <Details params={params} />
+    </Suspense>
+  )
+}
+
+async function Details({ params }: { params: Params }) {
+  const { slug: raw } = await params
+  const slug = decodeURIComponent(raw)
+  await requireStaff('products.edit', `/admin/products/${raw}/details`)
+  const [product, options] = await Promise.all([getOfficeProduct(slug), productFormOptions()])
+  if (!product) notFound()
+  return (
+    <>
+      <PageHeader
+        breadcrumbs={[{ label: 'Products', href: '/admin/products' }, { label: product.name, href: `/admin/products/${product.slug}` }, { label: 'Details' }]}
+        title={product.name}
+        status={<StatusChip kind="product" status={product.status} />}
+        description={product.status === 'active' ? 'In the shop: saved changes show on the product page at once.' : 'Not in the shop: changes show once it is published.'}
+      />
+      <ProductDetailsForm mode="edit" slug={product.slug} sizes={product.sizes} slugEditable={!product.everPublished} initial={valuesFor(product)} options={options} />
+    </>
+  )
+}

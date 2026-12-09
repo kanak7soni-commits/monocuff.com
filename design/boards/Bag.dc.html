@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your bag | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.tbtn{border:0;background:none;padding:0;min-height:24px;font-size:13px;color:#1A2238;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.tbtn:hover{color:#A3302A}
+.step-btn{width:38px;height:38px;border:0;background:transparent;display:grid;place-items:center}
+.step-btn:disabled{cursor:default}
+.size{height:44px;display:grid;place-items:center;border:1px solid #77809A;font-size:14px}
+</style>
+</helmet>
+<div class="grain" style="display: flex; flex-direction: column; min-height: 1010px; position: relative; overflow: hidden; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+
+  <div aria-hidden="{{pageHidden}}" style="flex: 1; display: flex; flex-direction: column">
+    <div class="selvedge"></div>
+    <div style="min-height: 34px; padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: center; font-size: 13px; color: #4A5470; border-bottom: 1px solid #C8CCD4; text-align: center"><span>Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.</span><span style="color: #1A2238; text-decoration: underline; text-underline-offset: 3px">Book a fitting</span></div>
+    <div style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 14px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center">
+      <span style="justify-self: start; display: inline-flex; border: 1px solid #77809A; height: 38px; font-size: 14px"><span style="display: flex; align-items: center; background: #1A2238; color: #F7F6F2; padding: 0 16px; font-weight: 500">Women</span><span style="display: flex; align-items: center; padding: 0 16px">Men</span></span>
+      <span style="font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</span>
+      <span style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 22px; font-size: 14px">
+        <span style="display: flex; align-items: center; gap: 10px; width: 200px; height: 38px; padding: 0 12px; border: 1px solid #77809A; background: #F7F6F2; color: #4A5470"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg>Search</span>
+        <span>Account</span>
+        <span>Wishlist</span>
+        <button type="button" onClick="{{reopen}}" aria-label="Bag, {{countLabel}}" style="display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 0; background: #1A2238; color: #F7F6F2; font-size: 14px">Bag ({{count}})</button>
+      </span>
+    </div>
+    <div style="border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4">
+      <div style="max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 4.5vw, 64px); min-height: 50px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 34px; row-gap: 4px; align-items: center; font-size: 15px">
+        <span>New in</span>
+        <span style="text-decoration: underline; text-decoration-color: #A3302A; text-underline-offset: 8px; text-decoration-thickness: 2px">Coats &amp; jackets</span>
+        <span>Knitwear</span>
+        <span>Shirts &amp; blouses</span>
+        <span>Dresses</span>
+        <span>Trousers &amp; skirts</span>
+        <span>Accessories</span>
+        <span>Fabrics</span>
+        <span>Journal</span>
+        <span style="color: #A3302A">Sale</span>
+      </div>
+    </div>
+    <div style="flex: 1; max-width: 1440px; width: 100%; margin: 0 auto; padding: 22px clamp(16px, 4.5vw, 64px) 64px">
+      <span style="font-size: 13px; color: #4A5470">Women / Coats &amp; jackets</span>
+      <div style="margin-top: 22px; display: flex; gap: 48px; align-items: flex-start">
+        <img src="/_blob/24ac1d809b19889106b858d98b912e68" alt="" style="width: 460px; aspect-ratio: 2 / 3; object-fit: cover; display: block; flex: none">
+        <div style="width: 352px; flex: none; display: flex; flex-direction: column; gap: 22px; padding-top: 8px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-family: 'Baskervville', Georgia, serif; font-size: 52px; line-height: 1.05">The Ink Coat</span>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 21px; color: #4A5470">in double-faced wool</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><span class="price" style="font-size: 21px; font-weight: 500">₹68,500</span><span style="font-size: 13px; color: #4A5470">Inclusive of all taxes</span></div>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+            <span>Colour: Ink</span>
+            <span style="display: flex; gap: 8px"><span style="width: 36px; height: 36px; padding: 3px; border: 1.5px solid #1A2238"><span style="display: block; width: 100%; height: 100%; background: #22273A"></span></span><span style="width: 36px; height: 36px; padding: 3px; border: 1px solid #C8CCD4"><span style="display: block; width: 100%; height: 100%; background: #5B5E45"></span></span><span style="width: 36px; height: 36px; padding: 3px; border: 1px solid #C8CCD4"><span style="display: block; width: 100%; height: 100%; background: #7A5A3C"></span></span></span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+            <span>Size</span>
+            <span style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px"><span class="size">XS</span><span class="size" style="border-color: #1A2238; background: #1A2238; color: #F7F6F2; font-weight: 600">S</span><span class="size">M</span><span class="size" style="border-style: dashed; color: #4A5470; text-decoration: line-through">L</span><span class="size">XL</span></span>
+            <span style="font-size: 13px; color: #4A5470">S is UK 8 and EU 36.</span>
+          </div>
+          <span style="height: 56px; display: grid; place-items: center; background: #1A2238; color: #F7F6F2; font-size: 15px; font-weight: 500">Add to bag</span>
+          <span style="height: 50px; display: grid; place-items: center; border: 1px solid #77809A; font-size: 15px">Add to wishlist</span>
+          <span class="woven" style="align-self: flex-start">Made in Portugal</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{true}}">
+    <div style="position: absolute; inset: 0; background: rgba(18,24,41,.5)"></div>
+    <aside role="dialog" aria-modal="true" aria-labelledby="bag-title" style="position: absolute; top: 0; right: 0; bottom: 0; width: min(500px, 100%); background: #F7F6F2; box-shadow: -24px 0 48px -24px rgba(18,24,41,.6); display: flex; flex-direction: column">
+      <div class="selvedge"></div>
+      <div style="padding: 18px 18px 16px 28px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid #C8CCD4">
+        <sc-if value="{{justAdded}}" hint-placeholder-val="{{true}}"><h2 id="bag-title" style="margin: 0; display: flex; align-items: center; gap: 12px; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.1"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#3B5A45" stroke-width="1.4"></circle><path d="M6.3 10.2 8.8 12.6 13.8 7.6" stroke="#3B5A45" stroke-width="1.6" fill="none"></path></svg>Added to your bag</h2></sc-if>
+        <sc-if value="{{plainTitle}}" hint-placeholder-val="{{false}}"><h2 id="bag-title" style="margin: 0; display: flex; align-items: center; gap: 12px; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.1">Your bag</h2></sc-if>
+        <button type="button" aria-label="Close" onClick="{{close}}" style="width: 44px; height: 44px; flex: none; border: 0; background: transparent; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="#1A2238" stroke-width="1.6"></path></svg></button>
+      </div>
+
+      <div style="flex: 1; overflow: auto; background: #F0F1F3; padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px">
+        <sc-if value="{{hasNotice}}" hint-placeholder-val="{{false}}">
+          <p role="status" style="margin: 0; padding: 12px 14px; background: #F7F6F2; border-left: 2px solid #3B5A45; display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 14px; line-height: 1.4"><span>{{notice}}</span><button type="button" class="tbtn" onClick="{{undo}}" style="font-size: 14px">Undo</button></p>
+        </sc-if>
+
+        <sc-if value="{{hasItems}}" hint-placeholder-val="{{true}}">
+          <section aria-labelledby="sum-h" style="background: #F7F6F2">
+            <div style="padding: 16px 18px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><h3 id="sum-h" style="margin: 0; font-size: 15px; font-weight: 600">Order summary</h3><span style="font-size: 13px; color: #4A5470">{{countLabel}}</span></div>
+            <sc-for list="{{items}}" as="it" hint-placeholder-count="2">
+              <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+                <img src="{{it.img}}" alt="{{it.alt}}" style="width: 64px; height: 96px; object-fit: cover; display: block">
+                <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+                  <span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">{{it.name}}</span>
+                  <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">{{it.fabric}}</span>
+                  <span style="font-size: 13px; color: #4A5470">{{it.variant}}</span>
+                  <div role="group" aria-label="{{it.qtyLabel}}" style="margin-top: 8px; display: inline-flex; align-items: center; align-self: flex-start; border: 1px solid #77809A">
+                    <button type="button" class="step-btn" aria-label="Decrease quantity" disabled="{{it.atMin}}" onClick="{{it.less}}"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6h10" stroke="{{it.lessInk}}" stroke-width="1.4"></path></svg></button>
+                    <span class="num" aria-live="polite" style="min-width: 26px; text-align: center; font-size: 14px; font-weight: 500">{{it.qty}}</span>
+                    <button type="button" class="step-btn" aria-label="Increase quantity" disabled="{{it.atMax}}" onClick="{{it.more}}"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6h10M6 1v10" stroke="{{it.moreInk}}" stroke-width="1.4"></path></svg></button>
+                  </div>
+                  <div style="margin-top: 8px; display: flex; gap: 20px">
+                    <button type="button" class="tbtn" onClick="{{it.toWishlist}}">Move to wishlist</button>
+                    <button type="button" class="tbtn" onClick="{{it.remove}}">Remove</button>
+                  </div>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px">
+                  <span class="price" style="font-size: 15px; font-weight: 500">{{it.line}}</span>
+                  <sc-if value="{{it.multi}}" hint-placeholder-val="{{false}}"><span class="price" style="font-size: 13px; color: #4A5470">{{it.each}} each</span></sc-if>
+                </div>
+              </div>
+            </sc-for>
+            <div class="perf" style="margin-top: 4px"></div>
+            <dl style="margin: 0; padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+              <div style="display: flex; justify-content: space-between; gap: 16px"><dt>Subtotal</dt><dd class="price" style="margin: 0">{{subtotal}}</dd></div>
+              <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Delivery, arrives Thursday 29 October</dt><dd style="margin: 0">Free</dd></div>
+              <sc-if value="{{gift}}" hint-placeholder-val="{{true}}"><div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Gift wrap and card</dt><dd style="margin: 0">Free</dd></div></sc-if>
+              <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 12px; margin-top: 4px; border-top: 1px solid #1A2238; font-size: 17px; font-weight: 600"><dt>Total</dt><dd class="price" style="margin: 0">{{total}}</dd></div>
+              <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #4A5470"><span>Includes GST of {{gst}}</span><span>No-cost EMI from {{emi}} a month on select credit cards</span></div>
+            </dl>
+          </section>
+
+          <label style="display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: start; padding: 0 18px; font-size: 14px; line-height: 1.45; cursor: pointer">
+            <input type="checkbox" checked="{{gift}}" onChange="{{toggleGift}}" style="width: 20px; height: 20px; margin: 0; accent-color: #1A2238">
+            <span style="text-wrap: balance">Wrap as a gift, with a handwritten card and no prices inside</span>
+            <span>Free</span>
+          </label>
+          <div style="padding: 0 18px; display: flex; flex-direction: column; gap: 12px">
+            <button type="button" class="tbtn" aria-expanded="{{gcExpanded}}" onClick="{{toggleGc}}" style="align-self: flex-start; font-size: 14px">Redeem a gift card</button>
+            <sc-if value="{{gcOpen}}" hint-placeholder-val="{{false}}">
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <label for="bag-gc" style="font-size: 14px; font-weight: 500">Gift card number</label>
+                <div style="display: flex; gap: 10px">
+                  <input id="bag-gc" inputmode="numeric" autocomplete="off" maxlength="19" aria-describedby="bag-gc-msg" value="{{gcNum}}" onChange="{{gcEdit}}" style="flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid {{gcBorder}}; border-radius: 0; background: #F7F6F2; font-size: 15px">
+                  <button type="button" onClick="{{gcApply}}" style="flex: none; height: 44px; padding: 0 18px; border: 1px solid #1A2238; background: transparent; font-size: 14px; font-weight: 500">Apply</button>
+                </div>
+                <span id="bag-gc-msg" aria-live="polite" style="font-size: 13px; line-height: 1.45; color: {{gcInk}}">{{gcMsg}}</span>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
+          <div style="padding: 24px 4px; display: flex; flex-direction: column; gap: 10px">
+            <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.5">Your bag is empty.</p>
+            <a href="Collection.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; background: #1A2238; color: #F7F6F2; text-decoration: none; font-size: 15px; font-weight: 500">Continue shopping</a>
+            <a href="Wishlist.dc.html" style="height: 50px; display: flex; align-items: center; justify-content: center; border: 1px solid #1A2238; color: #1A2238; text-decoration: none; font-size: 15px; font-weight: 500">View your wishlist</a>
+          </div>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{hasItems}}" hint-placeholder-val="{{true}}">
+        <div style="padding: 18px 24px 20px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 10px; background: #F7F6F2">
+          <a href="Checkout.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #1A2238; color: #F7F6F2; text-decoration: none; font-size: 15px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" fill="none" stroke="#F7F6F2" stroke-width="1.4"></rect><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="#F7F6F2" stroke-width="1.4"></path></svg>Go to checkout</a>
+          <sc-if value="{{upiOk}}" hint-placeholder-val="{{true}}">
+            <a href="Checkout.dc.html" style="height: 50px; display: flex; align-items: center; justify-content: center; border: 1px solid #1A2238; color: #1A2238; text-decoration: none; font-size: 15px; font-weight: 500">Pay with UPI</a>
+          </sc-if>
+          <sc-if value="{{upiOver}}" hint-placeholder-val="{{false}}">
+            <p style="margin: 0; padding: 4px 0; font-size: 13px; line-height: 1.5; color: #4A5470; text-align: center">UPI is available on orders up to ₹1,00,000. Pay by card, net banking or EMI.</p>
+          </sc-if>
+          <p style="margin: 4px 0 0; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; color: #4A5470"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8h9a4 4 0 0 1 0 8H8" fill="none" stroke="#4A5470" stroke-width="1.4"></path><path d="M7 4.5 3.5 8 7 11.5" fill="none" stroke="#4A5470" stroke-width="1.4"></path></svg>Free returns within 30 days, with doorstep pickup</p>
+        </div>
+      </sc-if>
+    </aside>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1010}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: true, fresh: true, q: [1, 1], gone: [null, null], last: null, gift: true, gc: false, gcNum: '', gcState: '' };
+  }
+  renderVals() {
+    const st = this.state;
+    const defs = [
+      { name: 'The Ink Coat', short: 'The Ink Coat', fabric: 'in double-faced wool', variant: 'Ink, size S (UK 8)', price: 68500, img: '/_blob/24ac1d809b19889106b858d98b912e68', alt: 'Woman in the Ink Coat, a long black double-faced wool coat, seen full length' },
+      { name: 'The Bias Slip', short: 'The Bias Slip', fabric: 'in washed silk', variant: 'Sage, size S (UK 8)', price: 19800, img: '/_blob/0e4793d936d5b2f9afcd783ea9bfe054', alt: 'Woman in a sage silk slip dress with buttons down the front, a stone trench worn off the shoulders' }
+    ];
+    const MAX = 5;
+    const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const setQ = (i, v) => { const q = st.q.slice(); q[i] = Math.max(1, Math.min(MAX, v)); this.setState({ q: q, fresh: false }); };
+    const drop = (i, kind) => { const g = st.gone.slice(); g[i] = kind; this.setState({ gone: g, last: { i: i, kind: kind }, fresh: false }); };
+    const gcDigits = (st.gcNum || '').replace(/\D/g, '');
+    const gcMsg = st.gcState === 'error' ? 'Enter the 16-digit number from the back of your gift card.' : st.gcState === 'ok' ? 'Gift card ending ' + gcDigits.slice(-4) + ' will be applied at checkout.' : 'The 16-digit number is on the back of your gift card.';
+    const items = [];
+    defs.forEach((d, i) => {
+      if (st.gone[i]) return;
+      const qty = st.q[i];
+      items.push({
+        name: d.name, fabric: d.fabric, variant: d.variant, img: d.img, alt: d.alt,
+        qty: qty,
+        qtyLabel: 'Quantity, ' + d.name,
+        line: inr(d.price * qty),
+        each: inr(d.price),
+        multi: qty > 1,
+        atMin: qty <= 1,
+        atMax: qty >= MAX,
+        lessInk: qty <= 1 ? '#A4AAB8' : '#1A2238',
+        moreInk: qty >= MAX ? '#A4AAB8' : '#1A2238',
+        less: () => setQ(i, qty - 1),
+        more: () => setQ(i, qty + 1),
+        toWishlist: () => drop(i, 'wishlist'),
+        remove: () => drop(i, 'removed')
+      });
+    });
+    let count = 0;
+    let total = 0;
+    defs.forEach((d, i) => { if (!st.gone[i]) { count += st.q[i]; total += d.price * st.q[i]; } });
+    const last = st.last && st.gone[st.last.i] ? st.last : null;
+    const notice = last ? (last.kind === 'wishlist' ? defs[last.i].short + ' is now in your wishlist.' : defs[last.i].short + ' has been removed from your bag.') : '';
+    const hasItems = count > 0;
+    return {
+      open: st.open,
+      pageHidden: st.open ? 'true' : 'false',
+      items: items,
+      count: count,
+      countLabel: count === 1 ? '1 item' : count + ' items',
+      hasItems: hasItems,
+      empty: !hasItems,
+      hasNotice: !!last,
+      notice: notice,
+      undo: () => { if (!last) return; const g = st.gone.slice(); g[last.i] = null; this.setState({ gone: g, last: null }); },
+      subtotal: inr(total),
+      total: inr(total),
+      gst: inr(Math.round(total * 18 / 118)),
+      emi: inr(Math.ceil(total / 6)),
+      upiOk: hasItems && total <= 100000,
+      upiOver: total > 100000,
+      justAdded: hasItems && !!st.fresh,
+      plainTitle: !(hasItems && st.fresh),
+      gift: st.gift,
+      toggleGift: () => this.setState({ gift: !st.gift }),
+      gcOpen: !!st.gc,
+      gcExpanded: st.gc ? 'true' : 'false',
+      toggleGc: () => this.setState({ gc: !st.gc, gcState: '' }),
+      gcNum: st.gcNum || '',
+      gcEdit: (e) => { const v = e && e.target ? e.target.value : ''; this.setState({ gcNum: v, gcState: '' }); },
+      gcApply: () => this.setState({ gcState: gcDigits.length === 16 ? 'ok' : 'error' }),
+      gcMsg: gcMsg,
+      gcInk: st.gcState === 'error' ? '#A3302A' : st.gcState === 'ok' ? '#3B5A45' : '#4A5470',
+      gcBorder: st.gcState === 'error' ? '#A3302A' : '#77809A',
+      close: () => this.setState({ open: false, fresh: false }),
+      reopen: () => this.setState({ open: true, fresh: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

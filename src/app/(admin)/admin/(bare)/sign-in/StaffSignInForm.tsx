@@ -1,0 +1,111 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useActionState, useEffect, useId, useRef, useState } from 'react'
+import { staffSessionAction, staffSignInAction, type StaffSignInState } from '@/app/actions/admin/auth'
+import { safeAdminPath } from '@/lib/admin-paths'
+import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { TextInput } from '@/ui/TextInput'
+import styles from './sign-in.module.css'
+
+/** The form's id: the page puts `next` in a hidden field outside it (`form=`), once it has read the address. */
+export const STAFF_SIGN_IN_FORM = 'staff-sign-in'
+
+/**
+ * Email address and password. A form action, so it works as soon as the page arrives, before it
+ * is interactive. Problems are announced beside the field they concern and focus moves there; the
+ * one message for a wrong address or password never says which it was.
+ */
+export function StaffSignInForm() {
+  const id = useId()
+  const router = useRouter()
+  const [state, formAction, pending] = useActionState<StaffSignInState | null, FormData>(staffSignInAction, null)
+  const [showPassword, setShowPassword] = useState(false)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+
+  /*
+   * The office's cookie is same-site strict, so a link to an office page followed from an email
+   * or a chat arrives without it and lands here. Asking the server from this page (a same-site
+   * request, which carries the cookie) tells whether this browser is in fact signed in.
+   */
+  useEffect(() => {
+    let cancelled = false
+    staffSessionAction()
+      .then(({ signedIn }) => {
+        if (!signedIn || cancelled) return
+        router.replace(safeAdminPath(new URLSearchParams(window.location.search).get('next')))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [router])
+
+  const failed = state && !state.ok ? state : null
+  const emailError = failed?.fieldErrors?.email
+  const passwordError = failed?.fieldErrors?.password
+  const generalError = failed && !emailError && !passwordError ? failed.message : null
+
+  // After a refusal, focus moves to the field concerned (the password, to type it again).
+  useEffect(() => {
+    if (!failed) return
+    ;(emailError ? emailRef : passwordRef).current?.focus()
+  }, [failed, emailError])
+
+  return (
+    <form id={STAFF_SIGN_IN_FORM} action={formAction} className={styles.form} noValidate>
+      <Field id={`${id}-email`} label="Email address" error={emailError}>
+        {(field) => (
+          <TextInput
+            {...field}
+            ref={emailRef}
+            name="email"
+            type="email"
+            autoComplete="username"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            defaultValue={failed?.email ?? ''}
+          />
+        )}
+      </Field>
+
+      <Field id={`${id}-password`} label="Password" error={passwordError}>
+        {(field) => (
+          <span className={styles.passwordRow}>
+            <TextInput
+              {...field}
+              ref={passwordRef}
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="go"
+              required
+              className={styles.passwordInput}
+            />
+            <button type="button" className={styles.show} aria-pressed={showPassword} onClick={() => setShowPassword((shown) => !shown)}>
+              Show<span className="visually-hidden"> password</span>
+            </button>
+          </span>
+        )}
+      </Field>
+
+      {generalError ? (
+        <p role="alert" className={styles.alert}>
+          <Icon name="alert" size={16} />
+          <span>{generalError}</span>
+        </p>
+      ) : null}
+
+      <Button type="submit" size="lg" fullWidth loading={pending} loadingLabel="Signing in">
+        Sign in
+      </Button>
+    </form>
+  )
+}

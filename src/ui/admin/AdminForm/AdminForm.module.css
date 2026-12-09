@@ -1,0 +1,33 @@
+.alert,
+.summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.alert {
+  color: var(--negative);
+}
+
+.summary {
+  color: var(--ink-muted);
+}
+
+.alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.alert:focus,
+.summary:focus {
+  outline: none;
+}
+
+.alert:focus-visible,
+.summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

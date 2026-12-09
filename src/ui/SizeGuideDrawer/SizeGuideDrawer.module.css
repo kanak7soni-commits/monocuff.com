@@ -1,0 +1,437 @@
+/* The size guide (SizeGuide board): a 760 px drawer from 768 px, a bottom sheet on phones. */
+
+/* The title is the board's 44 px house serif from 768 px; phones keep the drawer's 23 px. */
+@media (min-width: 768px) {
+  .drawer h2 {
+    font-size: var(--fs-h2);
+    line-height: 1;
+  }
+
+  /* The board's title row: 28/40/22 around the title, the close square level with its top. */
+  .drawer .header {
+    align-items: flex-start;
+    padding: 28px 40px 22px;
+  }
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ruled {
+  padding-top: 28px;
+  border-top: 1px solid var(--hairline);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.h3 {
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+/* cm / in: a two-part switch with pressed states. */
+.units {
+  display: inline-flex;
+  border: 1px solid var(--line);
+}
+
+.unit {
+  min-width: 52px;
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.unit[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.unit:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  position: relative;
+}
+
+.scroller {
+  overflow-x: auto;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  overscroll-behavior-x: contain;
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-ui);
+  line-height: 1.3;
+}
+
+.caption {
+  caption-side: top;
+  padding-bottom: 12px;
+  font-size: var(--fs-small);
+  text-align: left;
+  color: var(--ink-muted);
+}
+
+.table th,
+.table td {
+  padding: 11px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 8px;
+  text-align: left;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 8px;
+}
+
+.heads th {
+  vertical-align: bottom;
+  font-weight: 500;
+  border-bottom: 1px solid var(--ink);
+}
+
+.groups th,
+.groups td {
+  padding-bottom: 6px;
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+.group > span {
+  display: block;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.groupStart {
+  padding-left: 20px !important;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+/* The size in the buy box: a manila wash and a heavier size. */
+.current,
+.current .sticky {
+  background: color-mix(in srgb, var(--tag) 62%, var(--surface));
+}
+
+.current th {
+  font-weight: 600;
+}
+
+.point {
+  color: var(--thread-text);
+  font-weight: 500;
+}
+
+/* The size column stays in view while the chart scrolls on a phone. */
+.sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.note,
+.notes {
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+/* How to measure: the drawing on pattern paper, the words on calico beside it. */
+.how {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+.paper {
+  padding: 22px 16px;
+  color: var(--ink);
+}
+
+.flat {
+  width: 176px;
+  max-width: 100%;
+  height: auto;
+}
+
+.flatLines {
+  stroke: var(--thread);
+}
+
+.flatMarkers {
+  stroke: var(--thread);
+  fill: var(--pattern-paper);
+}
+
+.flatLetters {
+  fill: var(--thread-text);
+  font-family: var(--font-shop-stack);
+}
+
+.howText {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.subhead {
+  font-weight: 600;
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pointRow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.term {
+  font-weight: 500;
+}
+
+.unsure {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+/* Find your size (SizeGuide board): height, the size usually worn and the fit, then the advice. */
+.height {
+  max-width: 420px;
+}
+
+.finderRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 32px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.choiceLabel {
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.segment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: var(--target-min);
+  height: 52px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+/* Up to six sizes in one row on a phone: each 52 to 60 px wide. */
+.usual {
+  flex: 1 1 52px;
+  min-width: 52px;
+  max-width: 60px;
+  padding: 0;
+}
+
+.segmentNote {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.segment:hover {
+  border-color: var(--ink);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.segment[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.segment[aria-pressed='true'] .segmentNote {
+  color: var(--inverse-body);
+}
+
+.advice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ink);
+}
+
+.adviceText {
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+
+.adviceTitle {
+  font-weight: 600;
+}
+
+.adviceNote {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.adviceButton {
+  flex: none;
+}
+
+@media (max-width: 767.98px) {
+  .adviceButton {
+    flex: 1 1 100%;
+  }
+}
+
+@media (forced-colors: active) {
+  .segment[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media (min-width: 768px) {
+  .content {
+    gap: 40px;
+    padding: 8px 16px 16px;
+  }
+
+  .ruled {
+    padding-top: 32px;
+  }
+
+  .scroller {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  .sticky {
+    position: static;
+  }
+
+  .how {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  /*
+   * The board's 60 px size buttons; six sizes (men's chest sizes) are a little narrower, so the
+   * fit still fits on the same row.
+   */
+  .usual {
+    min-width: 60px;
+  }
+
+  .segments[data-count='6'] .usual {
+    min-width: 54px;
+  }
+}

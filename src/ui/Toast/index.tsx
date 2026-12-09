@@ -1,0 +1,229 @@
+'use client'
+
+import Image from 'next/image'
+import Link from 'next/link'
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
+import { Icon } from '@/ui/Icon'
+import styles from './Toast.module.css'
+
+export interface ToastAction {
+  /** "View bag", "Undo". */
+  label: string
+  /** Navigates; otherwise `onClick` runs. Either way the toast closes. */
+  href?: string
+  onClick?: () => void
+}
+
+export interface ToastOptions {
+  /** The confirmation itself: "Added to your bag". */
+  message: string
+  /** A second line naming the item: "The Ink Coat, Ink, size S (UK 8)". */
+  detail?: string
+  /** A small photograph of the item (44 × 66). Decorative: the detail line names the item. */
+  image?: { src: string }
+  action?: ToastAction
+  /** `success` shows a check, `info` an information mark. Default `success`. */
+  tone?: 'success' | 'info'
+  /** How long it stays, in ms (default 6 s). It waits while the pointer or focus is on it. */
+  duration?: number
+}
+
+interface ToastRecord extends ToastOptions {
+  id: number
+}
+
+const DEFAULT_DURATION = 6000
+const MAX_VISIBLE = 3
+const EMPTY: ToastRecord[] = []
+
+/*
+ * A small module store, so `toast()` works from any Client Component without a provider and a
+ * single region renders the queue. On the server it is never written to.
+ */
+let records: ToastRecord[] = []
+let announcement: { id: number; text: string } | null = null
+let regionOwner: symbol | null = null
+let nextId = 1
+const listeners = new Set<() => void>()
+
+function emit() {
+  for (const listener of listeners) listener()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** Show a toast. Returns its id, for `dismissToast`. */
+export function toast(options: ToastOptions): number {
+  const id = nextId++
+  records = [...records, { ...options, id }].slice(-MAX_VISIBLE)
+  announcement = { id, text: options.detail ? `${options.message}. ${options.detail}` : options.message }
+  emit()
+  return id
+}
+
+export function dismissToast(id: number) {
+  const next = records.filter((record) => record.id !== id)
+  if (next.length === records.length) return
+  records = next
+  emit()
+}
+
+/** `const { toast } = useToast()`; then `toast({ message: 'Added to your bag', action: { label: 'View bag', href: '/bag' } })`. */
+export function useToast() {
+  return { toast, dismiss: dismissToast }
+}
+
+/**
+ * Renders the toasts, bottom centre, and announces each one politely. Put it once in the root
+ * layout. A second region on the same page stays empty, so a page may include one safely.
+ */
+export function ToastRegion() {
+  const [token] = useState(() => Symbol('toast-region'))
+  const vacant = useSyncExternalStore(subscribe, () => regionOwner === null, () => true)
+  const isOwner = useSyncExternalStore(subscribe, () => regionOwner === token, () => false)
+  const list = useSyncExternalStore(subscribe, () => records, () => EMPTY)
+  const said = useSyncExternalStore(subscribe, () => announcement, () => null)
+  const regionRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (regionOwner === null) {
+      regionOwner = token
+      emit()
+    }
+    return () => {
+      if (regionOwner === token) {
+        regionOwner = null
+        emit()
+      }
+    }
+  }, [token, vacant])
+
+  // Show the stack in the top layer (a manual popover) so it stays visible above an open drawer.
+  const showing = isOwner && list.length > 0
+  useEffect(() => {
+    const region = regionRef.current
+    if (!region || typeof region.showPopover !== 'function') return
+    try {
+      if (showing && !region.matches(':popover-open')) region.showPopover()
+      if (!showing && region.matches(':popover-open')) region.hidePopover()
+    } catch {
+      // Popover unsupported or already in that state: the fixed position still applies.
+    }
+  }, [showing])
+
+  if (!isOwner) return null
+
+  return (
+    <>
+      <div role="status" className="visually-hidden">
+        {said ? <p key={said.id}>{said.text}</p> : null}
+      </div>
+      {/* A named region landmark, so the toasts sit in a landmark and the name is allowed. */}
+      <section ref={regionRef} popover="manual" className={styles.region} aria-label="Notifications">
+        <ol className={styles.list}>
+          {list.map((record) => (
+            <ToastView key={record.id} record={record} />
+          ))}
+        </ol>
+      </section>
+    </>
+  )
+}
+
+/** Convenience wrapper: renders its children and the toast region. */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {children}
+      <ToastRegion />
+    </>
+  )
+}
+
+function ToastView({ record }: { record: ToastRecord }) {
+  const [paused, setPaused] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const duration = record.duration ?? DEFAULT_DURATION
+
+  useEffect(() => {
+    if (paused || leaving) return
+    const timer = window.setTimeout(() => setLeaving(true), duration)
+    return () => window.clearTimeout(timer)
+  }, [paused, leaving, duration])
+
+  useEffect(() => {
+    if (!leaving) return
+    const timer = window.setTimeout(() => dismissToast(record.id), 160)
+    return () => window.clearTimeout(timer)
+  }, [leaving, record.id])
+
+  function handleBlur(event: FocusEvent<HTMLLIElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false)
+  }
+
+  return (
+    <li
+      className={record.image ? `${styles.toast} ${styles.withImage}` : styles.toast}
+      data-leaving={leaving || undefined}
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={handleBlur}
+    >
+      <ToastContent {...record} onDone={() => dismissToast(record.id)} />
+    </li>
+  )
+}
+
+export interface ToastCardProps extends Omit<ToastOptions, 'duration'> {
+  className?: string
+}
+
+/**
+ * A toast drawn in place, without the timer or the live region: for the style guide and for
+ * documentation. In the shop, call `toast()` instead.
+ */
+export function ToastCard({ className, ...options }: ToastCardProps) {
+  const classes = [styles.toast, options.image ? styles.withImage : null, styles.still, className].filter(Boolean).join(' ')
+  return (
+    <div className={classes}>
+      <ToastContent {...options} />
+    </div>
+  )
+}
+
+function ToastContent({ message, detail, image, action, tone, onDone }: ToastOptions & { onDone?: () => void }) {
+  return (
+    <>
+      {image ? <Image src={image.src} alt="" width={44} height={66} sizes="44px" className={styles.thumb} /> : null}
+      <div className={styles.text}>
+        <p className={styles.message}>
+          <Icon name={tone === 'info' ? 'info' : 'check-circle'} size={16} strokeWidth={1.4} className={styles.mark} />
+          {message}
+        </p>
+        {detail ? <p className={styles.detail}>{detail}</p> : null}
+      </div>
+      {action?.href ? (
+        <Link href={action.href} className={styles.action} onClick={onDone}>
+          {action.label}
+        </Link>
+      ) : action ? (
+        <button
+          type="button"
+          className={styles.action}
+          onClick={() => {
+            action.onClick?.()
+            onDone?.()
+          }}
+        >
+          {action.label}
+        </button>
+      ) : null}
+    </>
+  )
+}

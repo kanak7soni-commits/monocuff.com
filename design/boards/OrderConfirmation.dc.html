@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Order confirmed | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.h2s{margin:0;font-family:'Baskervville',Georgia,serif;font-weight:400;font-size:28px;line-height:1.15}
+.flab{margin:0;font-size:13px;color:#4A5470}
+.fval{margin:0;font-size:16px;font-weight:500;line-height:1.4}
+.fline{margin:0;font-size:15px;line-height:1.6;color:#4A5470}
+.step{width:34px;height:34px;flex:none;border:1px solid #1A2238;border-radius:50%;display:grid;place-items:center;font:500 15px/1 'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.btn-p{height:52px;padding:0 28px;display:inline-flex;align-items:center;justify-content:center;background:#1A2238;color:#F7F6F2;text-decoration:none;font-size:15px;font-weight:500}
+.btn-p:hover{color:#F7F6F2;background:#121829}
+.btn-o{height:52px;padding:0 28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #77809A;text-decoration:none;font-size:15px}
+</style>
+</helmet>
+<div class="grain" style="display: flex; flex-direction: column; min-height: 2950px; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <div style="min-height: 34px; padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: center; font-size: 13px; color: #4A5470; border-bottom: 1px solid #C8CCD4; text-align: center"><span>Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.</span><a href="#">Book a fitting</a></div>
+  <header style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 14px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center">
+    <div role="group" aria-label="Shop for" style="justify-self: start; display: inline-flex; border: 1px solid #77809A; height: 38px">
+      <button type="button" aria-pressed="true" style="border: 0; background: #1A2238; color: #F7F6F2; padding: 0 16px; font-size: 14px; font-weight: 500">Women</button>
+      <button type="button" aria-pressed="false" style="border: 0; background: transparent; padding: 0 16px; font-size: 14px">Men</button>
+    </div>
+    <a href="Home.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</a>
+    <div style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 22px; font-size: 14px">
+      <button type="button" aria-haspopup="dialog" style="display: flex; align-items: center; gap: 10px; width: 200px; height: 38px; padding: 0 12px; border: 1px solid #77809A; background: #F7F6F2; color: #4A5470; text-align: left"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg>Search</button>
+      <a href="Account.dc.html" class="navlink">Account</a>
+      <a href="Wishlist.dc.html" class="navlink">Wishlist</a>
+      <a href="Bag.dc.html" class="navlink" aria-label="Bag, empty" style="display: inline-flex; align-items: center; height: 38px; padding: 0 14px; background: #1A2238; color: #F7F6F2">Bag</a>
+    </div>
+  </header>
+  <nav aria-label="Women's shop" style="border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 4.5vw, 64px); min-height: 50px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 34px; row-gap: 4px; align-items: center; font-size: 15px">
+      <a href="#" class="navlink">New in</a>
+      <a href="Collection.dc.html" class="navlink">Coats &amp; jackets</a>
+      <a href="#" class="navlink">Knitwear</a>
+      <a href="#" class="navlink">Shirts &amp; blouses</a>
+      <a href="#" class="navlink">Dresses</a>
+      <a href="#" class="navlink">Trousers &amp; skirts</a>
+      <a href="#" class="navlink">Accessories</a>
+      <a href="#" class="navlink">Fabrics</a>
+      <a href="Journal.dc.html" class="navlink">Journal</a>
+      <a href="#" class="navlink" style="color: #A3302A">Sale</a>
+    </div>
+  </nav>
+
+  <main style="flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 56px clamp(16px, 4.5vw, 64px) 112px">
+    <div role="status" style="display: flex; flex-direction: column; gap: 16px; max-width: 760px">
+      <p style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: #3B5A45"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#3B5A45"></circle><path d="M6.2 10.2 8.7 12.6 13.8 7.6" stroke="#F7F6F2" stroke-width="1.6" fill="none"></path></svg>Order confirmed</p>
+      <h1 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 64px; line-height: 1.05; letter-spacing: -0.01em">Thank you, Ananya</h1>
+      <p style="margin: 0; font-size: 16px; line-height: 1.6; text-wrap: pretty">Your order number is TN-0418. We have emailed your confirmation to ananya.rao@gmail.com and will send delivery updates on WhatsApp to +91 98200 41873.</p>
+    </div>
+
+    <div style="margin-top: 48px">
+      <div class="selvedge"></div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid #C8CCD4">
+        <section aria-labelledby="f-del" style="padding: 28px 32px 32px 0; display: flex; flex-direction: column; gap: 8px">
+          <h2 id="f-del" class="flab" style="font-weight: 400">Delivery</h2>
+          <p class="fval">Arrives Thursday 29 October</p>
+          <p class="fline">Standard delivery with Blue Dart<br>Gift-wrapped, with your note written by hand on the card:</p>
+          <p style="margin: 2px 0 0; font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; line-height: 1.5">Happy Diwali. With love, Ananya.</p>
+        </section>
+        <section aria-labelledby="f-addr" style="padding: 28px 32px 32px; border-left: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 8px">
+          <h2 id="f-addr" class="flab" style="font-weight: 400">Delivery address</h2>
+          <p class="fval">Ananya Rao</p>
+          <p class="fline">Flat 12B, Sea Breeze Apartments<br>Carter Road, Bandra West<br>Mumbai, Maharashtra 400050<br>Landmark: Opposite Otters Club</p>
+        </section>
+        <section aria-labelledby="f-pay" style="padding: 28px 0 32px 32px; border-left: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 8px">
+          <h2 id="f-pay" class="flab" style="font-weight: 400">Payment</h2>
+          <p class="fval">Paid <span class="price">₹88,300</span> by UPI</p>
+          <p class="fline">UPI ID ananyarao@okicici<br>UPI transaction ID <span class="num">529814736201</span></p>
+        </section>
+      </div>
+    </div>
+
+    <div style="margin-top: 56px; display: flex; flex-wrap: wrap; gap: 56px 80px; align-items: flex-start">
+      <div style="flex: 7 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 40px">
+        <section aria-labelledby="h-next" style="display: flex; flex-direction: column; gap: 24px">
+          <h2 id="h-next" class="h2s">What happens next</h2>
+          <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+            <li style="display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-top: 1px solid #C8CCD4"><span class="step" aria-hidden="true">1</span><span style="display: flex; flex-direction: column; gap: 4px; padding-top: 6px"><span style="font-size: 16px; font-weight: 500">We pack and gift-wrap your order</span><span style="font-size: 15px; line-height: 1.6; color: #4A5470">The Ink Coat and the Bias Slip are folded in tissue and packed in a Tenter box, with your card on top.</span></span></li>
+            <li style="display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-top: 1px solid #C8CCD4"><span class="step" aria-hidden="true">2</span><span style="display: flex; flex-direction: column; gap: 4px; padding-top: 6px"><span style="font-size: 16px; font-weight: 500">Your tracking number arrives on WhatsApp and by email</span><span style="font-size: 15px; line-height: 1.6; color: #4A5470">We send it as soon as Blue Dart collects your parcel.</span></span></li>
+            <li style="display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-top: 1px solid #C8CCD4"><span class="step" aria-hidden="true">3</span><span style="display: flex; flex-direction: column; gap: 4px; padding-top: 6px"><span style="font-size: 16px; font-weight: 500">Share the delivery code with the courier</span><span style="font-size: 15px; line-height: 1.6; color: #4A5470">On the day of delivery we send a one-time code to +91 98200 41873. The courier hands over the parcel once you share it.</span></span></li>
+            <li style="display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4"><span class="step" aria-hidden="true">4</span><span style="display: flex; flex-direction: column; gap: 4px; padding-top: 6px"><span style="font-size: 16px; font-weight: 500">Free returns within 30 days, with doorstep pickup</span><span style="font-size: 15px; line-height: 1.6; color: #4A5470">If something is not right, request a return from your account and choose a pickup date that suits you.</span></span></li>
+          </ol>
+        </section>
+
+        <div style="display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; flex-wrap: wrap; gap: 12px">
+            <a href="Account.dc.html" class="btn-p">Track your order</a>
+            <a href="Home.dc.html" class="btn-o">Continue shopping</a>
+          </div>
+          <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #4A5470">Your GST invoice will be ready to download from <a href="Account.dc.html">Orders &amp; returns</a> once your order is dispatched.</p>
+        </div>
+
+
+        <p style="margin: 0; max-width: 46em; font-size: 14px; line-height: 1.6; color: #4A5470; text-wrap: pretty">Questions about your order? <a href="#">Chat with a client advisor on WhatsApp</a>, or call <a href="#">+91 22 6900 0418</a>, Monday to Saturday, 10 am to 7 pm IST.</p>
+      </div>
+
+      <aside aria-label="Your order" style="flex: 4 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <section aria-labelledby="sum-h" style="background: #F7F6F2">
+          <div style="padding: 16px 18px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><h2 id="sum-h" style="margin: 0; font-size: 15px; font-weight: 600">Order summary</h2><span style="font-size: 13px; color: #4A5470">2 items</span></div>
+          <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+            <img src="/_blob/24ac1d809b19889106b858d98b912e68" alt="Woman in a long ink-black wool coat, seen full length among dried flower stems" style="width: 64px; height: 96px; object-fit: cover; display: block">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Ink Coat</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in double-faced wool</span><span style="font-size: 13px; color: #4A5470">Ink, size S (UK 8)</span><span style="font-size: 13px; color: #4A5470">Qty 1</span></div>
+            <span class="price" style="font-size: 15px; font-weight: 500">₹68,500</span>
+          </div>
+          <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+            <img src="/_blob/0e4793d936d5b2f9afcd783ea9bfe054" alt="Woman in a sage silk slip dress, a stone trench slipping from her shoulders" style="width: 64px; height: 96px; object-fit: cover; display: block">
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Bias Slip</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in washed silk</span><span style="font-size: 13px; color: #4A5470">Sage, size S (UK 8)</span><span style="font-size: 13px; color: #4A5470">Qty 1</span></div>
+            <span class="price" style="font-size: 15px; font-weight: 500">₹19,800</span>
+          </div>
+          <div class="perf" style="margin-top: 4px"></div>
+          <dl style="margin: 0; padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+            <div style="display: flex; justify-content: space-between; gap: 16px"><dt>Subtotal</dt><dd class="price" style="margin: 0">₹88,300</dd></div>
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Delivery, arrives Thursday 29 October</dt><dd style="margin: 0">Free</dd></div>
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Gift wrap and card</dt><dd style="margin: 0">Free</dd></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 12px; margin-top: 4px; border-top: 1px solid #1A2238; font-size: 17px; font-weight: 600"><dt>Total</dt><dd class="price" style="margin: 0">₹88,300</dd></div>
+            <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #4A5470"><span>Includes GST of ₹13,469</span><span>Paid in full by UPI</span></div>
+          </dl>
+        </section>
+        <section aria-labelledby="alt-h" style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr)">
+          <div class="dotcross" style="background-color: #F3F1EA; display: grid; place-items: center; padding: 20px 12px">
+            <svg viewBox="0 0 340 440" width="84" height="109" fill="none" stroke="#1A2238" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M146 34 C152 40 188 40 194 34 L232 52 C248 58 256 70 260 92 L284 262 L254 268 L238 140 L240 404 L100 404 L102 140 L86 268 L56 262 L80 92 C84 70 92 58 108 52 Z"></path><path d="M146 34 L136 46 L128 74 L142 78 L166 132 L170 404"></path><path d="M194 34 L204 46 L212 74 L198 78 L172 132"></path><path d="M112 262 L150 262 L152 312 L114 312 Z"></path><path d="M188 262 L226 262 L228 312 L190 312 Z"></path><g stroke="#A3302A" stroke-dasharray="8 7"><path d="M56 246 L90 253"></path><path d="M284 246 L250 253"></path><path d="M96 386 L244 386"></path></g></svg>
+          </div>
+          <div style="background: #F7F6F2; padding: 22px 24px; display: flex; flex-direction: column; gap: 6px">
+            <h2 id="alt-h" style="margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4">Complimentary sleeve and hem alterations within 30 days</h2>
+            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470; text-wrap: pretty">Book a fitting at our Mumbai atelier, or by video from anywhere in India.</p>
+            <a href="#" style="align-self: flex-start; margin-top: 4px; font-size: 15px">Book a fitting</a>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section aria-labelledby="h-also" style="margin-top: 96px; padding-top: 48px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 28px">
+      <h2 id="h-also" class="h2s">You may also like</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 24px">
+        <article style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div style="position: relative">
+            <a href="#" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/f31c6dd3d5fce99dde3d1af3fd7734ed" alt="Close crop of a black fine-merino roll-neck worn under a dark wool coat, an ice-cream cone in one hand" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <button type="button" aria-label="Add the Roll-neck to your wishlist" aria-pressed="false" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: rgba(247,246,242,.92); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <a href="#" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Roll-neck</a>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in fine merino</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="price" style="font-size: 15px; font-weight: 500">₹22,500</span><span style="display: flex; gap: 5px; align-items: center"><span title="Ink" style="width: 12px; height: 12px; background: #1A2238; outline: 1px solid #1A2238; outline-offset: 1px"></span><span style="font-size: 13px; color: #4A5470; margin-left: 4px">1 colour</span></span></div>
+        </article>
+        <article style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div style="position: relative">
+            <a href="#" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/f4152714f00fba4271b23d9f7741d067" alt="A pair of chestnut calf-leather gloves with ribbed cuffs and press-stud tabs, laid on a pale grey ground" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: 58% 50%; display: block"></a>
+            <button type="button" aria-label="Add the Driving Gloves to your wishlist" aria-pressed="false" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: rgba(247,246,242,.92); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <a href="#" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Driving Gloves</a>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in chestnut calf leather</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="price" style="font-size: 15px; font-weight: 500">₹8,900</span><span style="display: flex; gap: 5px; align-items: center"><span title="Chestnut" style="width: 12px; height: 12px; background: #A5543A; outline: 1px solid #1A2238; outline-offset: 1px"></span><span style="font-size: 13px; color: #4A5470; margin-left: 4px">1 colour</span></span></div>
+        </article>
+        <article style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div style="position: relative">
+            <a href="#" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/42e0d1a6d714ab2afc90fc849262703f" alt="Woman in a brown and cream check overcoat worn open over a sage slip dress, seen full length among daffodils and budding branches" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <button type="button" aria-label="Add the Check Overcoat to your wishlist" aria-pressed="false" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: rgba(247,246,242,.92); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <a href="#" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Check Overcoat</a>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in Shetland check</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="price" style="font-size: 15px; font-weight: 500">₹54,000</span><span style="display: flex; gap: 5px; align-items: center"><span title="Brown check" style="width: 12px; height: 12px; background: #7D6A55; outline: 1px solid #1A2238; outline-offset: 1px"></span><span style="font-size: 13px; color: #4A5470; margin-left: 4px">1 colour</span></span></div>
+        </article>
+        <article style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div style="position: relative">
+            <a href="#" tabindex="-1" aria-hidden="true" style="display: block"><img src="/_blob/1fdc597e25d90f579b733c545878f36e" alt="Woman in a stone cotton trench coat, seen from the back in a white studio" style="width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block"></a>
+            <button type="button" aria-label="Add the Swing Trench to your wishlist" aria-pressed="false" style="position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: rgba(247,246,242,.92); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.8C4.6 12.9 2.6 10.3 2.6 7.6 2.6 5.5 4.2 4 6.1 4c1.6 0 3 .9 3.9 2.3C10.9 4.9 12.3 4 13.9 4c1.9 0 3.5 1.5 3.5 3.6 0 2.7-2 5.3-7.4 9.2Z" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <a href="#" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Swing Trench</a>
+            <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in cotton twill</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span class="price" style="font-size: 15px; font-weight: 500">₹47,500</span><span style="display: flex; gap: 5px; align-items: center"><span title="Stone" style="width: 12px; height: 12px; background: #C9BFA9; outline: 1px solid #1A2238; outline-offset: 1px"></span><span style="font-size: 13px; color: #4A5470; margin-left: 4px">1 colour</span></span></div>
+          <span style="font-size: 13px; color: #A3302A">Only 1 left in S</span>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="grain" style="background-color: #121829; color: #F7F6F2">
+    <div class="selvedge-inv"></div>
+    <div style="max-width: 1440px; margin: 0 auto; padding: 72px clamp(16px, 4.5vw, 64px) 36px; display: flex; flex-direction: column; gap: 48px">
+      <div style="display: flex; flex-wrap: wrap; gap: 48px 64px">
+        <form style="flex: 5 1 340px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 32px; line-height: 1.1">Letters from the atelier</h2>
+          <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #A9B0C2; max-width: 30em">A monthly letter about fabric, making and new arrivals.</p>
+          <label for="ft-email" style="font-size: 14px; font-weight: 500; margin-top: 6px">Email address</label>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <input id="ft-email" type="email" autocomplete="email" style="flex: 1 1 220px; height: 48px; padding: 0 14px; background: transparent; border: 1px solid #6B7590; color: #F7F6F2; font-size: 15px">
+            <button type="submit" style="height: 48px; padding: 0 22px; border: 0; background: #F7F6F2; color: #1A2238; font-size: 15px; font-weight: 500">Subscribe</button>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #A9B0C2">You can unsubscribe at any time. Read our <a href="#" style="color: #F7F6F2">privacy policy</a>.</p>
+        </form>
+        <nav aria-label="Client services" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">Client services</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">Contact us</a><a href="#" style="color: #F7F6F2; text-decoration: none">Delivery</a><a href="#" style="color: #F7F6F2; text-decoration: none">Returns &amp; exchanges</a><a href="Account.dc.html" style="color: #F7F6F2; text-decoration: none">Track an order</a><a href="#" style="color: #F7F6F2; text-decoration: none">Size guide</a><a href="#" style="color: #F7F6F2; text-decoration: none">Gift cards</a><a href="#" style="color: #F7F6F2; text-decoration: none">FAQs</a>
+        </nav>
+        <nav aria-label="The house" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">The house</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">About Tenter</a><a href="#" style="color: #F7F6F2; text-decoration: none">The atelier</a><a href="Journal.dc.html" style="color: #F7F6F2; text-decoration: none">Journal</a><a href="#" style="color: #F7F6F2; text-decoration: none">Fabrics</a><a href="#" style="color: #F7F6F2; text-decoration: none">Fittings &amp; repairs</a><a href="#" style="color: #F7F6F2; text-decoration: none">Careers</a>
+        </nav>
+        <nav aria-label="Legal" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">Legal</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">Terms of sale</a><a href="#" style="color: #F7F6F2; text-decoration: none">Privacy policy</a><a href="#" style="color: #F7F6F2; text-decoration: none">Cookie settings</a><a href="#" style="color: #F7F6F2; text-decoration: none">Accessibility</a><a href="#" style="color: #F7F6F2; text-decoration: none">Grievance redressal</a>
+        </nav>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 20px 64px; padding: 24px 0; border-top: 1px solid #3A4257; border-bottom: 1px solid #3A4257; font-size: 15px; line-height: 1.5">
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">Speak to a client advisor</span><a href="#" style="color: #F7F6F2">+91 22 6900 0418</a><span style="font-size: 13px; color: #A9B0C2">Monday to Saturday, 10 am to 7 pm IST</span></div>
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">On WhatsApp</span><a href="#" style="color: #F7F6F2">Chat with a client advisor</a><span style="font-size: 13px; color: #A9B0C2">We reply within the hour during opening times</span></div>
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">Visit the atelier</span><a href="#" style="color: #F7F6F2">14 Rampart Row, Kala Ghoda, Mumbai</a><span style="font-size: 13px; color: #A9B0C2">Fittings in person, or by video from anywhere in India</span></div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 32px; font-size: 13px; color: #A9B0C2">
+        <span style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; letter-spacing: .32em; color: #F7F6F2">TENTER</span><span>© 2026 Tenter Atelier Private Limited</span></span>
+        <span>Delivering across India. Prices in ₹, including GST.</span>
+        <span style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center" aria-label="We accept UPI, RuPay, Visa, Mastercard, American Express, net banking and EMI"><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">UPI</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">RuPay</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Visa</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Mastercard</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Amex</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Net banking</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">EMI</span></span>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #8D95AA; max-width: 90em">Tenter Atelier Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001. GSTIN 27ABCDE1234F1Z5. Grievance Officer: Rohan Desai, <a href="#" style="color: #C9CEDA">grievance@tenter.in</a>, +91 22 6900 0419.</p>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2950}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

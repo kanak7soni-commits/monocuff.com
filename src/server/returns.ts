@@ -1,0 +1,218 @@
+import 'server-only'
+
+import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
+import { returnNumberFor } from '@/lib/ids'
+import { orderReturnDays } from '@/lib/invoice'
+import { db } from './db/client'
+import { orders, returnLines, returns, variants } from './db/schema'
+import { sendReturnScheduled } from './messages'
+import { getOrderForViewer, type OrderView } from './orders'
+
+export const RETURN_REASONS = [
+  'Too big',
+  'Too small',
+  'Not as described',
+  'Changed my mind',
+  'Arrived damaged',
+  'Wrong item sent',
+] as const
+
+/** The parts of an order the return window depends on (an OrderView or an order from listOrdersForUser). */
+type DeliveryFacts = Pick<OrderView, 'status' | 'estimatedDelivery'> & { shipment: Pick<NonNullable<OrderView['shipment']>, 'events'> | null }
+
+/** The day the order was delivered (from tracking), or null if it has not been. */
+export function deliveredOn(order: DeliveryFacts): Date | null {
+  if (order.status !== 'delivered') return null
+  const delivered = order.shipment?.events.find((e) => e.label === 'Delivered')
+  return delivered ? new Date(delivered.at) : new Date(`${order.estimatedDelivery}T12:00:00+05:30`)
+}
+
+/** The days an order can be returned in: the window promised when it was placed (orderReturnDays, src/lib/invoice.ts). */
+export const returnWindowOf = orderReturnDays
+
+/** The last day an order can be returned (its own window from delivery), or null before it is delivered. */
+export function returnsCloseOn(order: DeliveryFacts & { returnDays?: number | null }): Date | null {
+  const d = deliveredOn(order)
+  return d ? addDays(d, orderReturnDays(order)) : null
+}
+
+export interface ReturnableLine {
+  orderLineId: number
+  name: string
+  fabricLine: string
+  colourName: string
+  size: string
+  sizeLabel: string
+  imageSrc: string
+  imageAlt: string
+  unitPrice: number
+  /** How many of this line can still be returned. */
+  quantity: number
+  /** Set when the line is already part of a return. */
+  inReturn: { number: string; status: string } | null
+}
+
+export async function getReturnable(orderNumber: string, now = new Date()) {
+  const order = await getOrderForViewer(orderNumber)
+  if (!order) return null
+  const days = returnWindowOf(order)
+  const closes = returnsCloseOn(order)
+  const open = !!closes && closes > now
+  // A cancelled return gives its items back: they can be returned again.
+  const live = order.returns.filter((r) => r.status !== 'cancelled')
+  const existing = live.length ? await db.select().from(returnLines).where(inArray(returnLines.returnId, live.map((r) => r.id))) : []
+  const lines: ReturnableLine[] = order.lines.map((l) => {
+    const returned = existing.filter((r) => r.orderLineId === l.id)
+    const ret = returned[0] ? live.find((r) => r.id === returned[0]!.returnId) : undefined
+    return {
+      orderLineId: l.id,
+      name: l.name,
+      fabricLine: l.fabricLine,
+      colourName: l.colourName,
+      size: l.size,
+      sizeLabel: l.sizeLabel,
+      imageSrc: l.imageSrc,
+      imageAlt: l.imageAlt,
+      unitPrice: l.unitPrice,
+      quantity: l.quantity - returned.reduce((n, r) => n + r.quantity, 0),
+      inReturn: ret ? { number: ret.number, status: ret.status } : null,
+    }
+  })
+  return { order, open, closesOn: closes, returnDays: days, lines, pickupDates: pickupDates(now) }
+}
+
+/** The next three working days, as YYYY-MM-DD in IST. */
+export function pickupDates(now = new Date()): string[] {
+  const p = istParts(now)
+  let d = istNoon(p.year, p.month, p.day)
+  const out: string[] = []
+  while (out.length < 3) {
+    d = addDays(d, 1)
+    if (istParts(d).weekday !== 0) out.push(d.toISOString().slice(0, 10))
+  }
+  return out
+}
+
+const requestSchema = z.object({
+  orderNumber: z.string(),
+  lines: z
+    .array(
+      z.object({
+        orderLineId: z.coerce.number().int(),
+        quantity: z.coerce.number().int().min(1),
+        reason: z.enum(RETURN_REASONS),
+        comment: z.string().trim().max(500).optional().nullable(),
+        resolution: z.enum(['refund', 'exchange']),
+        exchangeSize: z.string().optional().nullable(),
+      }),
+    )
+    .min(1, 'Choose at least one item to return.'),
+  pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  refundTo: z.enum(['original', 'credit']),
+})
+
+export type ReturnResult = { ok: true; returnNumber: string; pickup: string } | { ok: false; message: string }
+
+export async function requestReturn(raw: unknown, now = new Date()): Promise<ReturnResult> {
+  const parsed = requestSchema.safeParse(raw)
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'Please check the details.' }
+  const input = parsed.data
+  const info = await getReturnable(input.orderNumber, now)
+  if (!info) return { ok: false, message: 'We could not find that order.' }
+  if (!info.open) return { ok: false, message: `The ${info.returnDays}-day return window for this order has closed. We can still alter or repair what you bought.` }
+  if (!info.pickupDates.includes(input.pickupDate)) return { ok: false, message: 'Choose one of the pickup dates shown.' }
+  // One entry per item: the same item twice could otherwise return more than was bought.
+  if (new Set(input.lines.map((l) => l.orderLineId)).size !== input.lines.length) {
+    return { ok: false, message: 'One of the items can no longer be returned.' }
+  }
+  for (const line of input.lines) {
+    const available = info.lines.find((l) => l.orderLineId === line.orderLineId)
+    if (!available || line.quantity > available.quantity) return { ok: false, message: 'One of the items can no longer be returned.' }
+    if (line.resolution === 'exchange') {
+      if (!line.exchangeSize) return { ok: false, message: 'Choose the size you would like instead.' }
+      if (!(await exchangeInStock(info.order, line.orderLineId, line.exchangeSize))) {
+        return { ok: false, message: `Size ${line.exchangeSize} is no longer in stock. Please choose another size or a refund.` }
+      }
+    }
+  }
+  const refundAmount = input.lines
+    .filter((l) => l.resolution === 'refund')
+    .reduce((t, l) => t + info.lines.find((x) => x.orderLineId === l.orderLineId)!.unitPrice * l.quantity, 0)
+
+  const number = await db.transaction(async (tx) => {
+    // One return request for an order at a time. A second sent at the same moment (a double click,
+    // another tab) waits here, then finds the items already in this one and is refused, so the
+    // same piece is never booked for collection twice.
+    await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, info.order.id)).for('update')
+    const live = await tx
+      .select({ id: returns.id })
+      .from(returns)
+      .where(and(eq(returns.orderId, info.order.id), ne(returns.status, 'cancelled')))
+    const taken = live.length
+      ? await tx
+          .select({ orderLineId: returnLines.orderLineId, quantity: returnLines.quantity })
+          .from(returnLines)
+          .where(inArray(returnLines.returnId, live.map((r) => r.id)))
+      : []
+    for (const line of input.lines) {
+      const bought = info.order.lines.find((l) => l.id === line.orderLineId)
+      const already = taken.filter((t) => t.orderLineId === line.orderLineId).reduce((n, t) => n + t.quantity, 0)
+      if (!bought || line.quantity > bought.quantity - already) return null
+    }
+
+    const [{ n }] = (await tx.execute(sql`select nextval('return_number_seq')::int as n`)) as unknown as [{ n: number }]
+    const returnNumber = returnNumberFor(n)
+    const [ret] = await tx
+      .insert(returns)
+      .values({
+        number: returnNumber,
+        orderId: info.order.id,
+        status: 'pickup_scheduled',
+        resolution: input.lines.every((l) => l.resolution === 'exchange') ? 'exchange' : 'refund',
+        refundTo: input.refundTo,
+        refundAmount,
+        pickupDate: input.pickupDate,
+        pickupAddress: info.order.shippingAddress,
+      })
+      .returning()
+    await tx.insert(returnLines).values(
+      input.lines.map((l) => ({
+        returnId: ret!.id,
+        orderLineId: l.orderLineId,
+        quantity: l.quantity,
+        reason: l.reason,
+        comment: l.comment || null,
+        exchangeSize: l.resolution === 'exchange' ? l.exchangeSize : null,
+      })),
+    )
+    return returnNumber
+  })
+  if (!number) return { ok: false, message: 'One of the items can no longer be returned.' }
+  const pickup = formatWeekdayDate(new Date(`${input.pickupDate}T12:00:00+05:30`))
+  const exchanges = input.lines.filter((l) => l.resolution === 'exchange')
+  await sendReturnScheduled({
+    mobile: info.order.mobile,
+    email: info.order.email,
+    returnNumber: number,
+    pickup,
+    newSizes: exchanges.map((l) => l.exchangeSize!),
+    exchangeOnly: exchanges.length === input.lines.length,
+  })
+  return { ok: true, returnNumber: number, pickup }
+}
+
+/** Another size of the same piece in the same colour, in stock now: what an exchange can send. */
+async function exchangeInStock(order: OrderView, orderLineId: number, size: string): Promise<boolean> {
+  const line = order.lines.find((l) => l.id === orderLineId)
+  if (!line?.productId || !line.variantId || size === line.size) return false
+  const [bought] = await db.select({ colourId: variants.colourId }).from(variants).where(eq(variants.id, line.variantId)).limit(1)
+  if (!bought) return false
+  const [other] = await db
+    .select({ id: variants.id })
+    .from(variants)
+    .where(and(eq(variants.productId, line.productId), eq(variants.colourId, bought.colourId), eq(variants.size, size), gt(variants.stock, 0)))
+    .limit(1)
+  return Boolean(other)
+}

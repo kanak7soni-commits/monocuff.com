@@ -1,0 +1,66 @@
+/*
+ * Rows: label, control, error, hint. A control may add a counter (the Textarea's
+ * "32 of 200 characters") that sits at the right of the hint row. Spacing is set with
+ * margins rather than row-gap so an absent error leaves no gap behind.
+ */
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s-4);
+  min-width: 0;
+}
+
+.field > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/*
+ * 6 px between the rows, as on the board. `:not(.label)` lifts the specificity above the
+ * controls' own `margin: 0` (TextInput, Select, Textarea), which would otherwise win or lose
+ * depending on stylesheet order and leave the control flush against its label.
+ */
+.field > :not(.label) {
+  margin-top: 6px;
+}
+
+.field > .label {
+  grid-row: 1;
+  justify-self: start;
+  margin-top: 0;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.field > .error {
+  grid-row: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--negative);
+}
+
+.error svg {
+  margin-top: 1px;
+}
+
+.field > .hint {
+  grid-row: 4;
+  grid-column: 1;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.field > [data-field-slot='counter'] {
+  grid-row: 4;
+  grid-column: 2;
+}

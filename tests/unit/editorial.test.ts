@@ -1,0 +1,207 @@
+/**
+ * The editorial pages' pure helpers and the content renderer: the wording for looks and stories,
+ * journal labels, fabric facts, and the HTML that ContentPage and ContentBlocks produce for the
+ * block model.
+ */
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { getContentPage, getHelpPage, getLegalPage, journalStories } from '@/content'
+import type { Block } from '@/content/types'
+
+vi.mock('@/app/actions/bag', () => ({ addToBagAction: vi.fn(), getCartAction: vi.fn() }))
+vi.mock('@/app/actions/editorial', () => ({ lookStockAction: vi.fn() }))
+
+const { addAllLabel, inSentence, pieceList, shopAllLabel } = await import('@/ui/ShopTheLook/words')
+const { journalLabel, storyKicker } = await import('@/ui/StoryCard')
+const { fabricFacts, itemCount } = await import('@/ui/FabricCard')
+const { ContentBlocks, ContentPage, contentDate, sectionFor, shopLabel, slugify } = await import('@/ui/ContentPage')
+const { startingSettings } = await import('@/lib/site/starting-settings')
+const footer = startingSettings.menus.footer.columns
+
+const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node)
+
+describe('look and story wording', () => {
+  it('lists pieces as a sentence', () => {
+    expect(pieceList(['The Reading Coat'])).toBe('The Reading Coat')
+    expect(pieceList(['The Ink Coat', 'The Roll-neck'])).toBe('The Ink Coat and the Roll-neck')
+    expect(pieceList(['The Reading Coat', 'The Moss Crew', 'The Driving Gloves'])).toBe(
+      'The Reading Coat, the Moss Crew and the Driving Gloves',
+    )
+    expect(inSentence('The Moss Crew')).toBe('the Moss Crew')
+    expect(inSentence('Gift cards')).toBe('Gift cards')
+  })
+
+  it('names the add-all button by how many pieces are left to add', () => {
+    const piece = (name: string) => ({ name })
+    expect(addAllLabel([piece('The Ink Coat')], 1)).toBe('Add to bag')
+    expect(addAllLabel([piece('The Moss Crew')], 3)).toBe('Add the Moss Crew to bag')
+    expect(addAllLabel([piece('A'), piece('B')], 2)).toBe('Add both to bag')
+    expect(addAllLabel([piece('A'), piece('B'), piece('C')], 3)).toBe('Add all three to bag')
+    expect(addAllLabel([piece('A'), piece('B'), piece('C'), piece('D')], 4)).toBe('Add all four to bag')
+  })
+
+  it('names the story button as on the Journal board', () => {
+    expect(shopAllLabel(2)).toBe('Shop both')
+    expect(shopAllLabel(3)).toBe('Shop all three')
+    expect(shopAllLabel(4)).toBe('Shop all four')
+    expect(shopAllLabel(12)).toBe('Shop all 12')
+    expect(shopLabel('The Reading Coat')).toBe('Shop the Reading Coat')
+  })
+})
+
+describe('journal labels', () => {
+  const reading = journalStories.find((s) => s.slug === 'making-the-reading-coat')!
+  const travel = journalStories.find((s) => s.slug === 'packing-for-a-winter-city-break')!
+  const care = journalStories.find((s) => s.slug === 'wool-that-lasts')!
+
+  it('introduces a story from the other side as that side’s journal, as on the Home board', () => {
+    expect(storyKicker(reading, 'women')).toBe('Men’s journal')
+    expect(storyKicker(reading, 'men')).toBe('Making')
+    expect(storyKicker(travel, 'men')).toBe('Women’s journal')
+    expect(storyKicker(travel, 'women')).toBe('Travel')
+    expect(storyKicker(care, 'women')).toBe('Care')
+  })
+
+  it('heads a story with its side’s journal, or its category when it is for both', () => {
+    expect(journalLabel(reading)).toBe('Men’s journal')
+    expect(journalLabel(travel)).toBe('Women’s journal')
+    expect(journalLabel(care)).toBe('Care')
+  })
+})
+
+describe('fabric facts', () => {
+  it('reads as on the Home board', () => {
+    expect(fabricFacts({ origin: 'Biella, Italy', weight: '620 g per metre' })).toBe('Biella, Italy. 620 g per metre')
+    expect(fabricFacts({ origin: 'Northern Ireland', weight: null })).toBe('Northern Ireland')
+    expect(itemCount(1)).toBe('1 item')
+    expect(itemCount(6)).toBe('6 items')
+  })
+
+  it('says what is made in a fabric only while something made in it is for sale', async () => {
+    const { FabricCard } = await import('@/ui/FabricCard')
+    const linen = {
+      slug: 'irish-linen',
+      name: 'Irish linen',
+      origin: 'Northern Ireland',
+      weight: '190 g per metre',
+      swatchImage: '/images/fabrics/irish-linen.jpg',
+      usedFor: 'Shirts and dresses',
+    }
+    const inStock = render(h(FabricCard, { fabric: { ...linen, count: 3 } }))
+    expect(inStock).toContain('3 items')
+    expect(inStock).toContain('Shirts and dresses')
+    expect(inStock).toContain('href="/fabrics/irish-linen"')
+    const none = render(h(FabricCard, { fabric: { ...linen, count: 0 } }))
+    expect(none).not.toContain('Shirts and dresses')
+    expect(none).not.toContain('items')
+    expect(none).toContain('Northern Ireland. 190 g per metre')
+  })
+})
+
+describe('content pages', () => {
+  it('takes each page’s section from the footer', () => {
+    expect(sectionFor('/help/delivery', footer)?.title).toBe('Client services')
+    expect(sectionFor('/legal/terms', footer)?.title).toBe('Legal')
+    expect(sectionFor('/about/atelier', footer)?.title).toBe('The house')
+    expect(sectionFor('/credits', footer)).toBeNull()
+  })
+
+  it('writes dates in words, in India', () => {
+    expect(contentDate('2026-10-26')).toBe('26 October 2026')
+    expect(contentDate('2026-01-01')).toBe('1 January 2026')
+  })
+
+  it('makes stable anchors for questions', () => {
+    expect(slugify('Can I pay with UPI?')).toBe('can-i-pay-with-upi')
+    expect(slugify('Will I receive a GST invoice?')).toBe('will-i-receive-a-gst-invoice')
+  })
+
+  it('shows "Last updated" on legal pages, with the section list and the page marked', () => {
+    const html = render(h(ContentPage, { page: getLegalPage('terms')!, section: sectionFor('/legal/terms', footer) }))
+    expect(html).toContain('<h1')
+    expect(html).toContain('Terms of sale</h1>')
+    expect(html).toMatch(/Last updated <time dateTime="2026-\d\d-\d\d">\d{1,2} \w+ 2026<\/time>/)
+    expect(html).toContain('aria-current="page"')
+    expect(html).toContain('aria-label="Legal pages"')
+    expect(html).toContain('aria-label="On this page"')
+    expect(html).not.toContain(' · ')
+  })
+
+  it('lists every help page beside a help page', () => {
+    const html = render(h(ContentPage, { page: getHelpPage('delivery')!, section: sectionFor('/help/delivery', footer) }))
+    for (const href of ['/help/contact', '/help/returns', '/help/size-guide', '/help/faqs', '/track', '/gift-cards']) {
+      expect(html).toContain(`href="${href}"`)
+    }
+  })
+
+  it('renders the FAQs as closed disclosure rows', () => {
+    const html = render(h(ContentPage, { page: getHelpPage('faqs')! }))
+    expect(html.match(/<details/g)?.length).toBeGreaterThanOrEqual(8)
+    expect(html).not.toMatch(/<details[^>]* open/)
+    expect(html).toContain('<summary')
+  })
+
+  it('gives every house page one filled action at most', () => {
+    for (const href of ['/about', '/about/atelier', '/services/fittings', '/gift-cards', '/credits']) {
+      const page = getContentPage(href)!
+      expect(page, href).toBeTruthy()
+      const actions = page.actions ?? []
+      expect(actions.length, href).toBeLessThanOrEqual(2)
+    }
+  })
+})
+
+describe('content blocks', () => {
+  it('renders links: site paths as links, phone numbers and addresses as plain anchors', () => {
+    const blocks: Block[] = [{ type: 'p', text: 'See [returns](/help/returns), call [+91 22 6900 0418](tel:+912269000418) or [write](mailto:care@tenter.in).' }]
+    const html = render(h(ContentBlocks, { blocks }))
+    expect(html).toContain('href="/help/returns"')
+    expect(html).toContain('href="tel:+912269000418"')
+    expect(html).toContain('href="mailto:care@tenter.in"')
+    expect(html).not.toContain('](')
+  })
+
+  it('puts tables in a named region that scrolls on its own, with row headers', () => {
+    const blocks: Block[] = [
+      {
+        type: 'table',
+        caption: 'Delivery times',
+        head: ['Delivering to', 'Standard'],
+        rows: [
+          ['Mumbai', 'Free, 3 working days'],
+          ['Rest of India', 'Free, 5 working days'],
+        ],
+      },
+    ]
+    const html = render(h(ContentBlocks, { blocks }))
+    expect(html).toMatch(/role="region" aria-labelledby="table-delivery-times" tabindex="0"/)
+    expect(html).toContain('<caption id="table-delivery-times"')
+    expect(html).toContain('<th scope="row">Mumbai</th>')
+    expect(html).toContain('<th scope="col"')
+  })
+
+  it('sets a story’s first paragraph with the drop cap and its asides beside the text', () => {
+    const blocks: Block[] = [
+      { type: 'p', text: 'One.' },
+      { type: 'image', layout: 'aside', src: '/images/editorial/reading-coat-newspaper.jpg', alt: 'A man reading', caption: 'Reading.' },
+      { type: 'p', text: 'Two.' },
+      { type: 'quote', text: 'A quote.', cite: 'A tailor' },
+      { type: 'p', text: 'Three.' },
+    ]
+    const html = render(h(ContentBlocks, { blocks, variant: 'story' }))
+    expect(html.match(/lede/g)).toHaveLength(1)
+    expect(html).toContain('--row:1 / span 2')
+    expect(html).toContain('<blockquote')
+    expect(html).toContain('<figcaption')
+    expect(html.indexOf('One.')).toBeLessThan(html.indexOf('A man reading'))
+  })
+
+  it('sets each sentence of a pull quote on a line of its own, as on the Journal board', () => {
+    const quote = (text: string) => render(h(ContentBlocks, { blocks: [{ type: 'quote', text }], variant: 'story' }))
+    expect(quote('You can tell how well a coat is made by looking inside it. That is why we bind every seam.')).toContain(
+      '<p>You can tell how well a coat is made by looking inside it.<br/>That is why we bind every seam.</p>',
+    )
+    expect(quote('One sentence, with a comma.')).toContain('<p>One sentence, with a comma.</p>')
+  })
+})

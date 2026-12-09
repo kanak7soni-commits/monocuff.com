@@ -1,0 +1,159 @@
+'use client'
+
+import Link from 'next/link'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { latestOrderAction } from '@/app/actions/auth'
+import type { LatestOrderNote } from '@/lib/latest-order'
+import { safeReturnPath } from '@/lib/sign-in'
+import { useBrand } from '@/ui/Brand'
+import { Button } from '@/ui/Button'
+import { Drawer } from '@/ui/Drawer'
+import { Icon } from '@/ui/Icon'
+import { SignInForm, type SignInStep, type SignInSuccess } from '@/ui/SignInForm'
+import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/notes'
+import styles from './SignInDrawer.module.css'
+
+export interface SignInDrawerProps {
+  open: boolean
+  onClose: () => void
+  /**
+   * Where to go once signed in. Without it the drawer stays open and says "You are signed in".
+   * When it is a checkout path ("/checkout"), "Continue as a guest" goes there too.
+   */
+  next?: string
+  /** The customer's first name once known (the header passes it after signing in), for "Welcome back, Ananya". */
+  firstName?: string | null
+  /** Where focus goes on closing if the control that opened the drawer has gone (see Drawer). */
+  returnFocusRef?: RefObject<HTMLElement | null>
+}
+
+const TITLE = 'Sign in or create an account'
+
+/**
+ * The SignIn board: "Sign in or create an account" in a drawer from the right (a full-width
+ * sheet on phones). The mobile number step shows who an account is for and how to track a
+ * guest order; the footer offers "Continue as a guest" and the terms. Signing in without `next`
+ * ends on "You are signed in" with the way to the account; with `next` the drawer closes and the
+ * page moves there.
+ */
+export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }: SignInDrawerProps) {
+  const brand = useBrand()
+  const [step, setStep] = useState<SignInStep>('mobile')
+  const [done, setDone] = useState<SignInSuccess | null>(null)
+  const [latest, setLatest] = useState<LatestOrderNote | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
+  const doneRef = useRef<HTMLDivElement>(null)
+
+  // Opening again after a sign-in (the customer has since signed out) starts from the beginning.
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open && done) {
+      setDone(null)
+      setLatest(null)
+      setStep('mobile')
+    }
+  }
+
+  const returnPath = next ? safeReturnPath(next) : null
+  const guestPath = returnPath?.startsWith('/checkout') ? returnPath : null
+
+  useEffect(() => {
+    if (done) doneRef.current?.focus()
+  }, [done])
+
+  const onSuccess = useCallback(
+    (result: SignInSuccess) => {
+      if (returnPath) {
+        onClose()
+        return
+      }
+      setDone(result)
+      // A returning customer sees their newest order under the welcome, as on the SignIn board.
+      if (!result.isNewCustomer) {
+        latestOrderAction()
+          .then(setLatest)
+          .catch(() => setLatest(null))
+      }
+    },
+    [returnPath, onClose],
+  )
+
+  /** A link inside the drawer leads to another page: close the drawer as the page changes. */
+  function closeOnNavigate() {
+    onClose()
+  }
+
+  function continueAsGuest(event: MouseEvent<HTMLAnchorElement>) {
+    // Already on the checkout page (the drawer was opened from it): just close.
+    if (guestPath && window.location.pathname === guestPath.split(/[?#]/)[0]) event.preventDefault()
+    onClose()
+  }
+
+  const footer = done ? undefined : (
+    <>
+      {guestPath ? (
+        <Link href={guestPath} className={styles.guest} onClick={continueAsGuest}>
+          Continue as a guest
+        </Link>
+      ) : (
+        <button type="button" className={styles.guest} onClick={onClose}>
+          Continue as a guest
+        </button>
+      )}
+      <SignInTerms onNavigate={closeOnNavigate} />
+    </>
+  )
+
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={done ? 'You are signed in' : TITLE}
+      footer={footer}
+      bodyClassName={styles.body}
+      footerClassName={styles.footer}
+      returnFocusRef={returnFocusRef}
+    >
+      {done ? (
+        <div className={styles.done}>
+          <div ref={doneRef} tabIndex={-1} role="status" className={styles.welcome}>
+            <Icon name="check-circle" size={22} className={styles.welcomeIcon} />
+            <p>
+              {done.isNewCustomer
+                ? `Welcome to ${brand.name}. Your account is ready, and your bag and wishlist are saved to it.`
+                : `Welcome back${firstName ? `, ${firstName}` : ''}. Your bag and wishlist are saved to your account.`}
+            </p>
+          </div>
+          <Button href="/account" size="lg" fullWidth onClick={closeOnNavigate}>
+            Go to your account
+          </Button>
+          <button type="button" className={styles.textButton} onClick={onClose}>
+            Continue shopping
+          </button>
+          {latest ? (
+            <section aria-labelledby="sign-in-latest-order" className={styles.latest}>
+              <h3 id="sign-in-latest-order" className={styles.latestTitle}>
+                Your latest order
+              </h3>
+              <p className={styles.latestItem}>{latest.item}</p>
+              <p className={styles.latestMeta}>{latest.meta}</p>
+              <Link href={latest.href} className={styles.latestLink} onClick={closeOnNavigate}>
+                {latest.linkLabel}
+              </Link>
+            </section>
+          ) : null}
+        </div>
+      ) : (
+        <div className={styles.content}>
+          <SignInForm variant="drawer" next={returnPath ?? undefined} onSuccess={onSuccess} onStepChange={setStep} />
+          {step === 'mobile' ? (
+            <>
+              <NewCustomerNote storeName={brand.name} />
+              <GuestOrderNote onNavigate={closeOnNavigate} />
+            </>
+          ) : null}
+        </div>
+      )}
+    </Drawer>
+  )
+}

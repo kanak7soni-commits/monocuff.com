@@ -1,0 +1,157 @@
+/**
+ * Pure helpers that turn a stored order into what the payment page and the order confirmation
+ * show: summary rows, totals, the delivery row and plain-English lists. The order's own figures
+ * (worked out by `totals()` when it was placed) are used as they are, never recomputed.
+ */
+
+import { formatWeekdayDate } from './dates'
+import type { Paise } from './money'
+import type { Totals } from './pricing'
+import type { ShopRules } from './shop-rules'
+
+export interface StoredOrderLine {
+  id: number
+  name: string
+  fabricLine: string
+  colourName: string
+  sizeLabel: string
+  quantity: number
+  unitPrice: Paise
+  productSlug: string
+  imageSrc: string
+  imageAlt: string
+}
+
+/** A row for OrderSummary (the `SummaryLine` shape). */
+export interface OrderSummaryRow {
+  id: number
+  name: string
+  fabricLine: string
+  colourName: string
+  sizeLabel: string
+  quantity: number
+  unitPrice: Paise
+  href?: string
+  image: { src: string; alt: string }
+}
+
+/** Summary rows for an order's lines. `link: false` on the payment page, where leaving is not invited. */
+export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { link?: boolean } = {}): OrderSummaryRow[] {
+  const link = options.link ?? true
+  return lines.map((l) => ({
+    id: l.id,
+    name: l.name,
+    fabricLine: l.fabricLine,
+    colourName: l.colourName,
+    sizeLabel: l.sizeLabel,
+    quantity: l.quantity,
+    unitPrice: l.unitPrice,
+    ...(link ? { href: `/products/${l.productSlug}` } : {}),
+    image: { src: l.imageSrc, alt: l.imageAlt },
+  }))
+}
+
+/**
+ * The order's stored totals in the shape OrderSummary reads; no EMI line once the order is placed.
+ * Which ways to pay its total still allows (a payment tried again) follow the store's limits now.
+ */
+export function orderTotals(
+  order: {
+    subtotal: Paise
+    deliveryFee: Paise
+    taxTotal: Paise
+    total: Paise
+    lines: readonly { quantity: number }[]
+  },
+  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>,
+): Totals {
+  return {
+    itemCount: order.lines.reduce((n, l) => n + l.quantity, 0),
+    subtotal: order.subtotal,
+    deliveryFee: order.deliveryFee,
+    tax: order.taxTotal,
+    total: order.total,
+    split: null,
+    emiFrom: null,
+    upiAvailable: order.total <= rules.upiMaxPerTransaction,
+    codAvailable: order.total <= rules.codMaxOrder,
+  }
+}
+
+/** The stored delivery estimate ("2026-10-29") as a date at noon in India. */
+export function arrivalDate(estimatedDelivery: string): Date {
+  return new Date(`${estimatedDelivery}T12:00:00+05:30`)
+}
+
+/** "Thursday 29 October" */
+export function arrivalLabel(estimatedDelivery: string): string {
+  return formatWeekdayDate(arrivalDate(estimatedDelivery))
+}
+
+/** "Delivery, arrives Thursday 29 October" or "Express delivery, arrives Monday 26 October". */
+export function deliveryRowLabel(method: 'standard' | 'express', arrives: string): string {
+  return `${method === 'express' ? 'Express delivery' : 'Delivery'}, arrives ${arrives}`
+}
+
+/**
+ * Product names as a phrase: "The Ink Coat", "The Ink Coat and the Bias Slip", "The Ink Coat, the
+ * Bias Slip and the Roll-neck". A leading "The" is lowered after the first name.
+ */
+export function itemNames(names: readonly string[]): string {
+  const lowered = names.map((n, i) => (i > 0 ? n.replace(/^The /, 'the ') : n))
+  if (lowered.length <= 1) return lowered[0] ?? ''
+  return `${lowered.slice(0, -1).join(', ')} and ${lowered.at(-1)}`
+}
+
+/**
+ * The same phrase for the middle of a sentence, as the return card and the Account board say it:
+ * "the Atelier Shirt", "the Pinafore and the Atelier Shirt" ("refunded for the Atelier Shirt").
+ */
+export function piecesInSentence(names: readonly string[]): string {
+  return itemNames(names).replace(/^The /, 'the ')
+}
+
+/** The reason stored on a payment attempt closed because the shopper checked out the same bag again. */
+export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'
+
+export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'emi' | 'cod'
+
+/** "UPI", "card", "net banking", "EMI", "cash on delivery": for "Paid ₹88,300 by UPI". */
+export function paymentMethodName(method: PaymentMethod | null | undefined): string {
+  switch (method) {
+    case 'upi':
+      return 'UPI'
+    case 'card':
+      return 'card'
+    case 'netbanking':
+      return 'net banking'
+    case 'emi':
+      return 'EMI'
+    case 'cod':
+      return 'cash on delivery'
+    default:
+      return 'the payment method chosen'
+  }
+}
+
+/** The payment method in a table row: "UPI, ananyarao@okicici", "Card ending 1111", "EMI, HDFC Bank, 6 months". */
+export function paymentMethodDetail(payment: {
+  method: PaymentMethod
+  upiId?: string | null
+  cardLast4?: string | null
+  emiBank?: string | null
+  emiMonths?: number | null
+}): string {
+  switch (payment.method) {
+    case 'upi':
+      return payment.upiId ? `UPI, ${payment.upiId}` : 'UPI, by QR code'
+    case 'card':
+      return payment.cardLast4 ? `Card ending ${payment.cardLast4}` : 'Credit or debit card'
+    case 'netbanking':
+      return 'Net banking'
+    case 'emi':
+      return payment.emiBank && payment.emiMonths ? `EMI, ${payment.emiBank}, ${payment.emiMonths} months` : 'EMI'
+    case 'cod':
+      return 'Cash on delivery'
+  }
+}

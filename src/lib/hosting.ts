@@ -1,0 +1,67 @@
+/**
+ * Settings read from the host's environment, shared by the app and the scripts.
+ *
+ * The project names its database address DATABASE_URL. Hosts' Postgres integrations name it
+ * differently (Vercel's Neon integration sets DATABASE_URL; Supabase and Vercel Postgres set
+ * POSTGRES_URL), and Vercel's "Connect" dialog can add a prefix to every name it sets
+ * (STORAGE_DATABASE_URL), so all of these are read. Migrations prefer the direct address the
+ * integrations also provide, because a transaction pooler is not suitable for them.
+ */
+
+type Env = Record<string, string | undefined>
+
+const first = (...values: (string | undefined)[]) => values.map((v) => v?.trim()).find((v) => !!v)
+
+/** The value of NAME, or of a prefixed PREFIX_NAME set by a host integration (the first by name). */
+function named(env: Env, name: string): string | undefined {
+  const exact = env[name]?.trim()
+  if (exact) return exact
+  const key = Object.keys(env)
+    .filter((k) => k.endsWith(`_${name}`) && env[k]?.trim())
+    .sort()[0]
+  return key ? env[key]!.trim() : undefined
+}
+
+export const MISSING_DATABASE_URL =
+  'DATABASE_URL is not set. On your computer, copy .env.example to .env.local. On a host such as Vercel, connect a Postgres database to the project (it sets DATABASE_URL), then deploy again.'
+
+/** The address the app uses: DATABASE_URL, else POSTGRES_URL (either may carry a prefix). */
+export function databaseUrl(env: Env = process.env): string | undefined {
+  return first(named(env, 'DATABASE_URL'), named(env, 'POSTGRES_URL'))
+}
+
+/** The address for migrations and seeding: the direct (unpooled) one when the host provides it. */
+export function directDatabaseUrl(env: Env = process.env): string | undefined {
+  return first(named(env, 'DATABASE_URL_UNPOOLED'), named(env, 'POSTGRES_URL_NON_POOLING'), databaseUrl(env))
+}
+
+/**
+ * The names (never the values) of the variables that look like database settings, for build logs:
+ * "DATABASE_URL, PGHOST" or "none".
+ */
+export function databaseVariableNames(env: Env = process.env): string {
+  const names = Object.keys(env)
+    .filter((k) => /DATABASE|POSTGRES|^PG|_PG/.test(k) && env[k]?.trim())
+    .sort()
+  return names.length ? names.join(', ') : 'none'
+}
+
+/**
+ * True for an address that goes through a transaction pooler (PgBouncer), where prepared
+ * statements cannot be relied on: Neon's "-pooler" hosts, Supabase's port 6543, or an explicit
+ * pgbouncer=true.
+ */
+export function isPooledUrl(url: string): boolean {
+  return /-pooler\.|[?&]pgbouncer=true|:6543(?:\/|$)/.test(url)
+}
+
+/**
+ * The public address of the site: SITE_URL, else the production address Vercel provides
+ * (VERCEL_PROJECT_PRODUCTION_URL, without a scheme), else undefined.
+ */
+export function hostSiteUrl(env: Env = process.env): string | undefined {
+  const explicit = first(env.SITE_URL)
+  if (explicit) return explicit
+  const vercel = first(env.VERCEL_PROJECT_PRODUCTION_URL)
+  return vercel ? `https://${vercel.replace(/^https?:\/\//, '')}` : undefined
+}

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payment | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.dlg{background:#F7F6F2;display:flex;flex-direction:column;min-width:0;box-shadow:0 26px 50px -30px rgba(18,24,41,.5),0 1px 0 rgba(18,24,41,.04)}
+.dlg-h{padding:22px 16px 0 28px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.dlg-t{margin:0;padding-top:8px;font-size:21px;font-weight:600;line-height:1.3;text-wrap:balance}
+.dlg-b{flex:1;padding:14px 28px 28px;display:flex;flex-direction:column;gap:18px}
+.x{width:44px;height:44px;flex:none;border:0;background:transparent;display:grid;place-items:center}
+.p{margin:0;font-size:15px;line-height:1.55}
+.muted{color:#4A5470}
+.btn{height:50px;display:flex;align-items:center;justify-content:center;padding:0 18px;font-size:15px;font-weight:500;text-decoration:none}
+.btn-fill{border:0;background:#1A2238;color:#F7F6F2}
+.btn-line{border:1px solid #1A2238;background:transparent;color:#1A2238}
+.fld{height:50px;padding:0 40px 0 14px;border:1px solid #77809A;border-radius:0;background:#F7F6F2;font-size:15px;width:100%;appearance:none;-webkit-appearance:none}
+.sel{position:relative}.sel svg{position:absolute;right:16px;top:50%;margin-top:-4px;pointer-events:none}
+.kv{margin:0;display:flex;flex-direction:column;font-size:14px}
+.kv>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;border-top:1px solid #C8CCD4}
+.kv>div:last-child{border-bottom:1px solid #C8CCD4}
+.kv dt{color:#4A5470}
+.kv dd{margin:0;text-align:right}
+.emi-head{display:grid;grid-template-columns:minmax(0,1fr) 120px 100px;gap:12px;padding:0 16px 10px;font-size:13px;color:#4A5470;border-bottom:1px solid #1A2238}
+.emi-head span+span,.emi-row>span+span{text-align:right}
+.emi-row{width:100%;min-height:56px;border:0;border-bottom:1px solid #C8CCD4;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) 120px 100px;gap:12px;align-items:center;text-align:left;font-size:14px}
+.ring{width:18px;height:18px;flex:none;border:1.5px solid #1A2238;border-radius:50%;display:grid;place-items:center}
+.ring>span{width:8px;height:8px;border-radius:50%}
+</style>
+</helmet>
+<div class="grain" style="display: flex; flex-direction: column; min-height: 1430px; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <header style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 18px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; border-bottom: 1px solid #C8CCD4">
+    <a href="Bag.dc.html" style="justify-self: start; font-size: 14px">Back to bag</a>
+    <a href="Home.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</a>
+    <span style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; align-items: center; font-size: 14px; color: #4A5470"><span style="display: inline-flex; align-items: center; gap: 8px"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" fill="none" stroke="#4A5470" stroke-width="1.5"></rect><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="#4A5470" stroke-width="1.5"></path></svg>Secure checkout</span><span>Need help? <a href="#">+91 22 6900 0418</a></span></span>
+  </header>
+
+  <main style="flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 44px clamp(16px, 4.5vw, 64px) 88px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 40px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h1 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1.1">Payment</h1>
+        <p style="margin: 0; font-size: 16px; color: #4A5470">2 items, delivering to Mumbai 400050 on Thursday 29 October</p>
+      </div>
+      <p style="margin: 0; font-size: 14px; color: #4A5470">Order total <span class="price" style="margin-left: 6px; font-size: 17px; font-weight: 600; color: #1A2238">₹88,300</span></p>
+    </div>
+
+    <div style="margin-top: 40px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; align-items: stretch">
+
+      <section class="dlg" role="dialog" aria-modal="false" aria-labelledby="d1-t" aria-describedby="d1-d">
+        <div class="selvedge"></div>
+        <div class="dlg-h"><h2 id="d1-t" class="dlg-t">Approve the payment in your UPI app</h2></div>
+        <div class="dlg-b">
+          <p id="d1-d" class="p muted">We have sent a payment request to your UPI ID.</p>
+          <dl class="kv">
+            <div><dt>UPI ID</dt><dd>ananyarao@okicici</dd></div>
+            <div><dt>Amount</dt><dd class="price" style="font-weight: 600">₹88,300</dd></div>
+            <div><dt>Payee</dt><dd>Tenter Atelier Private Limited</dd></div>
+          </dl>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <p role="timer" aria-live="off" style="margin: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="11" r="7" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M10 7.5V11l2.5 2M8 2.5h4" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg><span><span class="num">4</span>:<span class="num">52</span> left to approve</span></p>
+            <div aria-hidden="true" style="height: 3px; background: #C8CCD4"><div style="width: 97%; height: 100%; background: #1A2238"></div></div>
+          </div>
+          <p class="p">Open your UPI app, check the request and enter your UPI PIN.</p>
+          <button type="button" class="btn btn-line" style="margin-top: auto">Cancel and choose another way to pay</button>
+        </div>
+      </section>
+
+      <section class="dlg" role="dialog" aria-modal="false" aria-labelledby="d2-t">
+        <div class="selvedge"></div>
+        <div class="dlg-h"><h2 id="d2-t" class="dlg-t">Scan to pay <span class="price">₹88,300</span></h2><button type="button" class="x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="#1A2238" stroke-width="1.6"></path></svg></button></div>
+        <div class="dlg-b" style="align-items: center; text-align: center">
+          <p class="p muted" style="align-self: stretch; text-align: left">Paying Tenter Atelier Private Limited</p>
+          <svg viewBox="0 0 33 33" width="198" height="198" role="img" aria-label="UPI payment QR code for ₹88,300" shape-rendering="crispEdges" style="display: block; margin-top: 4px; background: #FFFFFF"><path d="M4 4h7v1h-7zM13 4h3v1h-3zM17 4h1v1h-1zM19 4h2v1h-2zM22 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM19 5h2v1h-2zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM15 6h1v1h-1zM17 6h3v1h-3zM22 6h1v1h-1zM24 6h3v1h-3zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM15 7h2v1h-2zM18 7h1v1h-1zM22 7h1v1h-1zM24 7h3v1h-3zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h3v1h-3zM16 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h7v1h-7zM14 11h2v1h-2zM17 11h2v1h-2zM20 11h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM10 12h1v1h-1zM14 12h2v1h-2zM18 12h1v1h-1zM20 12h1v1h-1zM24 12h1v1h-1zM27 12h1v1h-1zM4 13h1v1h-1zM6 13h4v1h-4zM12 13h2v1h-2zM15 13h3v1h-3zM19 13h2v1h-2zM22 13h3v1h-3zM27 13h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM16 14h2v1h-2zM20 14h3v1h-3zM24 14h2v1h-2zM4 15h1v1h-1zM6 15h4v1h-4zM11 15h2v1h-2zM14 15h1v1h-1zM16 15h1v1h-1zM19 15h1v1h-1zM21 15h7v1h-7zM4 16h3v1h-3zM10 16h1v1h-1zM15 16h2v1h-2zM18 16h2v1h-2zM23 16h1v1h-1zM26 16h1v1h-1zM6 17h1v1h-1zM8 17h1v1h-1zM12 17h1v1h-1zM14 17h2v1h-2zM17 17h1v1h-1zM21 17h2v1h-2zM25 17h3v1h-3zM6 18h5v1h-5zM13 18h1v1h-1zM16 18h1v1h-1zM19 18h2v1h-2zM23 18h3v1h-3zM28 18h1v1h-1zM5 19h5v1h-5zM13 19h3v1h-3zM17 19h2v1h-2zM21 19h3v1h-3zM26 19h2v1h-2zM9 20h5v1h-5zM15 20h2v1h-2zM18 20h8v1h-8zM28 20h1v1h-1zM12 21h2v1h-2zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h3v1h-3zM4 22h7v1h-7zM14 22h3v1h-3zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM13 23h1v1h-1zM16 23h5v1h-5zM24 23h1v1h-1zM28 23h1v1h-1zM4 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h5v1h-5zM20 24h5v1h-5zM26 24h3v1h-3zM4 25h1v1h-1zM6 25h3v1h-3zM10 25h1v1h-1zM13 25h1v1h-1zM16 25h3v1h-3zM21 25h1v1h-1zM23 25h1v1h-1zM26 25h1v1h-1zM28 25h1v1h-1zM4 26h1v1h-1zM6 26h3v1h-3zM10 26h1v1h-1zM12 26h7v1h-7zM22 26h1v1h-1zM24 26h4v1h-4zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h4v1h-4zM21 27h1v1h-1zM25 27h2v1h-2zM4 28h7v1h-7zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h2v1h-2zM20 28h2v1h-2zM23 28h1v1h-1zM25 28h2v1h-2zM28 28h1v1h-1z" fill="#1A2238"></path></svg>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <p class="p" style="font-weight: 500">Scan with any UPI app</p>
+            <p class="p muted" style="font-size: 14px">This code expires in <span class="num">4</span>:<span class="num">52</span></p>
+          </div>
+          <button type="button" class="btn btn-line" style="margin-top: auto; align-self: stretch">Choose another way to pay</button>
+        </div>
+      </section>
+
+      <section class="dlg" role="dialog" aria-modal="false" aria-labelledby="d4-t" aria-describedby="d4-d">
+        <div class="selvedge"></div>
+        <div class="dlg-h"><h2 id="d4-t" class="dlg-t">Confirming your payment</h2></div>
+        <div class="dlg-b">
+          <p id="d4-d" role="status" class="p muted">We are waiting for confirmation from your bank.</p>
+          <div aria-hidden="true" style="position: relative; height: 5px; background: linear-gradient(#C8CCD4, #C8CCD4) 0 50% / 100% 1px no-repeat"><div class="selvedge" style="position: absolute; left: 0; top: 0; width: 58%"></div></div>
+          <dl class="kv">
+            <div><dt>Amount</dt><dd class="price" style="font-weight: 600">₹88,300</dd></div>
+            <div><dt>Payment method</dt><dd>UPI, ananyarao@okicici</dd></div>
+          </dl>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <p class="p">This usually takes less than 2 minutes. Please do not close or refresh this page.</p>
+            <p class="p muted" style="font-size: 14px">Your items are held for you until the payment is confirmed.</p>
+          </div>
+          <p class="p muted" style="margin-top: auto; font-size: 14px; text-align: center">Need help? <a href="#">Chat on WhatsApp</a></p>
+        </div>
+      </section>
+
+      <section class="dlg" role="dialog" aria-modal="false" aria-labelledby="d3-t" style="grid-column: span 2">
+        <div class="selvedge"></div>
+        <div class="dlg-h"><h2 id="d3-t" class="dlg-t">Choose an EMI plan</h2><button type="button" class="x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="#1A2238" stroke-width="1.6"></path></svg></button></div>
+        <div class="dlg-b" style="flex-direction: row; gap: 32px; align-items: stretch">
+          <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+            <div style="display: flex; flex-direction: column; gap: 6px; max-width: 280px">
+              <label for="emi-bank" style="font-size: 14px; font-weight: 500">Credit card issued by</label>
+              <div class="sel"><select id="emi-bank" class="fld" value="{{bank}}" onChange="{{pickBank}}"><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option><option>SBI Card</option></select><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 12px">
+              <h3 id="emi-plan-h" style="margin: 0; font-size: 14px; font-weight: 500">Plan</h3>
+              <div>
+                <div class="emi-head" aria-hidden="true"><span>Duration</span><span>Per month</span><span>Interest</span></div>
+                <div role="radiogroup" aria-labelledby="emi-plan-h">
+                  <sc-for list="{{plans}}" as="p" hint-placeholder-count="4">
+                    <button type="button" role="radio" aria-checked="{{p.on}}" aria-label="{{p.aria}}" onClick="{{p.pick}}" class="emi-row" style="background: {{p.bg}}">
+                      <span style="display: flex; align-items: center; gap: 12px; min-width: 0"><span class="ring" aria-hidden="true"><span style="background: {{p.dot}}"></span></span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="display: flex; align-items: center; gap: 10px"><span style="white-space: nowrap; font-weight: {{p.weight}}">{{p.label}}</span><sc-if value="{{p.free}}" hint-placeholder-val="{{true}}"><span class="woven">No-cost</span></sc-if></span><sc-if value="{{p.paid}}" hint-placeholder-val="{{false}}"><span style="font-size: 13px; color: #4A5470; white-space: nowrap">15% interest a year</span></sc-if></span></span>
+                      <span class="price" style="font-weight: {{p.weight}}">{{p.monthly}}</span>
+                      <span class="price">{{p.interest}}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="flex: 0 0 300px; padding-left: 32px; border-left: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 18px">
+            <div style="display: flex; flex-direction: column; gap: 4px"><h3 style="margin: 0; font-size: 15px; font-weight: 600">{{planTitle}}</h3><span style="font-size: 14px; color: #4A5470">Credit card issued by {{bank}}</span></div>
+            <dl class="kv">
+              <div><dt>Per month</dt><dd class="price" style="font-weight: 600">{{planMonthly}}</dd></div>
+              <div><dt>Interest</dt><dd class="price">{{planInterest}}</dd></div>
+              <div><dt>Total payable</dt><dd class="price">{{planTotal}}</dd></div>
+            </dl>
+            <p class="p muted" style="font-size: 13px; line-height: 1.5">{{planNote}}</p>
+            <button type="button" class="btn btn-fill" style="margin-top: auto">Continue with this plan</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="dlg" role="alertdialog" aria-modal="false" aria-labelledby="d5-t" aria-describedby="d5-d">
+        <div style="height: 3px; background: #A3302A"></div>
+        <div class="dlg-h" style="padding-top: 24px"><h2 id="d5-t" class="dlg-t" style="display: flex; align-items: flex-start; gap: 12px"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A3302A" stroke-width="1.5"></circle><path d="M10 5.6v5.6" stroke="#A3302A" stroke-width="1.7"></path><circle cx="10" cy="14" r="1" fill="#A3302A"></circle></svg>Your payment did not go through</h2><button type="button" class="x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="#1A2238" stroke-width="1.6"></path></svg></button></div>
+        <div class="dlg-b">
+          <p id="d5-d" class="p">No money has been taken from your account. If your bank shows a deduction, it will be reversed within 5 to 7 working days.</p>
+          <dl class="kv">
+            <div><dt>Amount</dt><dd class="price">₹88,300</dd></div>
+            <div><dt>Payment method</dt><dd>UPI, ananyarao@okicici</dd></div>
+          </dl>
+          <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+            <button type="button" class="btn btn-fill">Try again</button>
+            <button type="button" class="btn btn-line">Choose another way to pay</button>
+          </div>
+          <p class="p muted" style="font-size: 14px; text-align: center">Need help? <a href="#">Chat on WhatsApp</a></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer style="border-top: 1px solid #C8CCD4; background: #F7F6F2">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 24px clamp(16px, 4.5vw, 64px) 28px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 32px; font-size: 13px; color: #4A5470">
+      <span>© 2026 Tenter Atelier Private Limited. GSTIN 27ABCDE1234F1Z5.</span>
+      <nav aria-label="Checkout help" style="display: flex; flex-wrap: wrap; gap: 8px 24px"><a href="#">Terms of sale</a><a href="#">Privacy policy</a><a href="#">Returns &amp; exchanges</a><a href="#">Chat on WhatsApp</a><span>+91 22 6900 0418, Monday to Saturday, 10 am to 7 pm IST</span></nav>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1430}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { plan: 6, bank: 'HDFC Bank' };
+  }
+  renderVals() {
+    const st = this.state;
+    const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const TOTAL = 88300;
+    const defs = [
+      { m: 3, monthly: 29434, interest: 0 },
+      { m: 6, monthly: 14717, interest: 0 },
+      { m: 9, monthly: 10434, interest: 5606 },
+      { m: 12, monthly: 7970, interest: 7340 }
+    ];
+    const SEL = 'linear-gradient(#1A2238, #1A2238) left / 2px 100% no-repeat, #F0F1F3';
+    const plans = defs.map((d) => {
+      const on = st.plan === d.m;
+      const free = d.interest === 0;
+      return {
+        label: d.m + ' months', on: on, free: free, paid: !free,
+        monthly: inr(d.monthly), interest: inr(d.interest),
+        aria: d.m + ' months, ' + inr(d.monthly) + ' a month, ' + (free ? 'no-cost' : inr(d.interest) + ' interest'),
+        bg: on ? SEL : 'transparent',
+        dot: on ? '#1A2238' : 'transparent',
+        weight: on ? '600' : '500',
+        pick: () => this.setState({ plan: d.m })
+      };
+    });
+    const cur = defs.filter((d) => d.m === st.plan)[0] || defs[1];
+    const free = cur.interest === 0;
+    return {
+      plans: plans,
+      bank: st.bank,
+      pickBank: (e) => { const v = e && e.target ? e.target.value : st.bank; this.setState({ bank: v }); },
+      planTitle: (free ? 'No-cost EMI for ' : 'EMI for ') + cur.m + ' months',
+      planMonthly: inr(cur.monthly),
+      planInterest: inr(cur.interest),
+      planTotal: inr(TOTAL + cur.interest),
+      planNote: free ? 'The interest is taken off the price as an upfront discount. Your bank may charge GST on the interest and a processing fee.' : 'Interest at 15% a year. Your bank may charge GST on the interest and a processing fee.'
+    };
+  }
+}
+</script>
+</body>
+</html>

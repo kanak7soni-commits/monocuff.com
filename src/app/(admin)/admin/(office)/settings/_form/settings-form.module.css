@@ -1,0 +1,213 @@
+/* The owner's settings forms: parts apart by hairlines (DESIGN.md §6), never boxed; fields sized to what they hold. */
+.form {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 60rem;
+}
+
+.fieldset {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-5) 0 var(--s-6);
+  border-top: 1px solid var(--hairline);
+}
+
+.sectionHead {
+  display: grid;
+  gap: var(--s-1);
+  max-width: 42rem;
+}
+
+.sectionTitle {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.sectionText {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.sectionFields {
+  display: grid;
+  gap: var(--s-4) var(--s-5);
+  align-items: start;
+}
+
+.field {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.control {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.control > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.unit {
+  flex: none;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.note {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.noteWarning {
+  color: var(--thread-text);
+}
+
+.months {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.monthsLegend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+  /* As the other fields' labels (src/ui/Field). */
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.monthChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+}
+
+.monthChoice {
+  display: inline-flex;
+  gap: var(--s-1);
+  align-items: center;
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.monthChoice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+
+.error {
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+.hint {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+/* "Pages that state this": a quiet disclosure under the field, its links opening the editors. */
+.stated {
+  font-size: var(--fs-small);
+}
+
+.statedSummary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--ink-muted);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--thread);
+  text-underline-offset: 3px;
+}
+
+.statedSummary:hover {
+  color: var(--ink);
+}
+
+.statedText {
+  color: var(--ink-muted);
+}
+
+.statedList {
+  display: grid;
+  gap: 2px;
+  margin: var(--s-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statedList a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+.history {
+  margin-top: var(--s-7);
+}
+
+/* A preview of what the shop shows (the browser tab, a search result), quiet and ruled. */
+.preview {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  max-width: 42rem;
+}
+
+.previewLabel {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.previewTitle {
+  font-family: var(--font-shop-stack);
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.previewText {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  .sectionFields {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .short {
+    grid-column: span 2;
+  }
+
+  .medium {
+    grid-column: span 3;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}

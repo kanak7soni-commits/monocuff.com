@@ -1,0 +1,368 @@
+/* The payment page (PaymentStates board): the state panel, the test controls, the order summary alongside. */
+
+.page {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px var(--gutter) 64px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px 40px;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title {
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+}
+
+.lead {
+  font-size: var(--fs-body-long);
+  color: var(--ink-muted);
+}
+
+.total {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.totalAmount {
+  margin-left: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  margin-top: 32px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.aside,
+.placeholderAside {
+  min-width: 0;
+}
+
+/* ───────── State panel ───────── */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
+}
+
+.errorBar {
+  height: 3px;
+  background: var(--negative);
+}
+
+.panelHead {
+  padding: 22px 20px 0;
+}
+
+.panelTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-family: var(--font-shop-stack);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.panelTitle:focus {
+  outline: none;
+}
+
+.panelTitle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.alertIcon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--negative);
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 20px 24px;
+}
+
+.centred {
+  align-items: center;
+  text-align: center;
+}
+
+.left {
+  align-self: stretch;
+  text-align: left;
+}
+
+.p {
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.small {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.strongText {
+  font-weight: 500;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.amount {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.buttonPrice {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.kv {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-ui);
+}
+
+.kv > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.kv > div:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.kv dt {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.kv dd {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.countdown {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.bar {
+  height: 3px;
+  background: var(--hairline);
+}
+
+.barFill {
+  height: 100%;
+  background: var(--ink);
+  transition: width 1s linear;
+}
+
+.progress {
+  position: relative;
+  height: 5px;
+  background: linear-gradient(var(--hairline), var(--hairline)) 0 50% / 100% 1px no-repeat;
+}
+
+/* Part-way along, as on the PaymentStates board (the Selvedge sets its own full width). */
+.progressThread.progressThread {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 58%;
+}
+
+.qr {
+  display: block;
+  width: 198px;
+  height: 198px;
+  margin-top: 4px;
+}
+
+.qrGround {
+  fill: var(--surface);
+}
+
+.qrModules {
+  fill: var(--ink);
+}
+
+.qrText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  align-self: stretch;
+  margin-top: 4px;
+}
+
+.help {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.help a,
+.textLink {
+  color: var(--ink);
+}
+
+.inlineButton {
+  align-self: center;
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.inlineButton:hover {
+  color: var(--thread-text);
+}
+
+.small .inlineButton {
+  min-height: 0;
+  padding: 0;
+}
+
+/* ───────── Test controls: plainly not part of the shop ───────── */
+
+.test {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  border: 1px dashed var(--line);
+}
+
+.testTitle {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.testActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-top: 44px;
+  }
+
+  /* The title sits 30 px below the selvedge, as on the PaymentStates board. */
+  .panelHead {
+    padding: 30px 28px 0;
+  }
+
+  .panelBody {
+    padding: 14px 28px 28px;
+  }
+
+  .main {
+    max-width: 560px;
+  }
+}
+
+/* Tablets: the order summary below the panel keeps the panel's measure, so the column has one right edge. */
+@media (min-width: 768px) and (max-width: 1079px) {
+  .aside {
+    max-width: 560px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .page {
+    padding-bottom: 88px;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1.575fr) minmax(0, 1fr);
+    gap: 64px;
+    margin-top: 40px;
+  }
+
+  .aside {
+    position: sticky;
+    top: 24px;
+  }
+}
+
+@media (max-width: 1079px) {
+  .placeholderAside {
+    display: none;
+  }
+}

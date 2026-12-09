@@ -1,0 +1,331 @@
+/* Payment choices, as on the Checkout and PaymentStates boards. */
+
+/* The page heading ("3 Payment") names the group; its legend is for assistive technology only. */
+.group > legend {
+  margin: 0;
+}
+
+/* The chosen way to pay is named in 600 (Checkout and MCheckout boards). */
+.group label:has(input:checked) .method {
+  font-weight: 600;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.note,
+.secure {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.secure {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lock {
+  flex: none;
+  margin-top: 2px;
+}
+
+.inlinePrice {
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--hairline);
+}
+
+/* A QR code is for scanning from another device's screen: offered from 768 px. */
+.qrSwitch {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .qrSwitch {
+    display: block;
+  }
+
+  .bankField {
+    max-width: 320px;
+  }
+}
+
+/* ───────── EMI plans ───────── */
+
+.plans {
+  display: block;
+}
+
+.plansLegend {
+  margin-bottom: 10px;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: var(--fs-small);
+  color: var(--negative);
+}
+
+/*
+ * One grid per row: the ring, the duration, the monthly figure and the interest, with the rate
+ * ("15% interest a year") on a second line. The header's first cell covers the ring and the
+ * duration, so the columns line up with the same gap.
+ */
+.planHead,
+.plan {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 64px 50px;
+  column-gap: 10px;
+  align-items: center;
+}
+
+.planHead > :first-child {
+  grid-column: 1 / 3;
+}
+
+.planHead {
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--ink);
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.planHead > span + span,
+.amount {
+  text-align: right;
+}
+
+.plan {
+  row-gap: 2px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+  cursor: pointer;
+}
+
+.plan[data-chosen] {
+  background: var(--ground);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+/* The duration and the monthly figure in 500, and in 600 for the plan chosen (PaymentStates board). */
+.months,
+.monthly {
+  font-weight: 500;
+}
+
+.plan[data-chosen] .months,
+.plan[data-chosen] .monthly {
+  font-weight: 600;
+}
+
+.months {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.monthly {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.interest {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+/* Phones: under the duration and on across the amounts, so it reads on one line. */
+.rate {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.ring {
+  position: relative;
+  grid-row: 1;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* The ring sits level with both lines of a plan with a rate. */
+.plan:has(.rate) .ring {
+  grid-row: 1 / span 2;
+}
+
+.radio {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  /* An ink ring, as on the PaymentStates board. */
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.radio:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dot {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.radio:checked + .dot {
+  opacity: 1;
+}
+
+/*
+ * The narrowest screens (320 px): the plans take the width of the whole option, rings in line
+ * with the option's own, so the duration still has room beside the amounts.
+ */
+.emi {
+  container-type: inline-size;
+}
+
+@container (max-width: 252px) {
+  .plans {
+    margin-left: -32px;
+  }
+
+  .planHead,
+  .plan {
+    column-gap: 8px;
+  }
+}
+
+@media (min-width: 768px) {
+  /* As on the PaymentStates board: the amounts centred beside both lines of the plan. */
+  .planHead,
+  .plan {
+    grid-template-columns: 18px minmax(0, 1fr) 120px 100px;
+    column-gap: 12px;
+    padding-inline: 16px;
+  }
+
+  .rate {
+    grid-column: 2;
+  }
+
+  .plan:has(.rate) .amount {
+    grid-row: 1 / span 2;
+  }
+}
+
+.planSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.planHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.planTitle {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.planBank {
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.kv {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-ui);
+}
+
+.kv > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.kv > div:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.kv dt {
+  color: var(--ink-muted);
+}
+
+.kv dd {
+  text-align: right;
+}
+
+.kv > div:first-child dd {
+  font-weight: 600;
+}
+
+.small {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+@media (forced-colors: active) {
+  .dot {
+    background: CanvasText;
+  }
+}

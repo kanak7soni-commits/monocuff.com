@@ -1,0 +1,1316 @@
+/*
+ * The home pages: Home board at 1440 px, MHome board at 390 px. Sections sit 136 px apart on the
+ * desktop board and 56–64 px apart on the phone: 56 px at 390 rising to 136 px at 1440.
+ */
+.home {
+  --home-gap: clamp(56px, 26.3px + 7.62vw, 136px);
+
+  padding-bottom: 0;
+}
+
+.section {
+  padding-top: var(--home-gap);
+}
+
+.h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-heading);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 20px;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-body);
+  text-decoration: underline;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+@media (min-width: 768px) {
+  .sectionHead {
+    margin-bottom: 28px;
+  }
+
+  .textLink {
+    min-height: 0;
+  }
+}
+
+/* Touch screens (phones, and tablets from 768 px) keep 44 px targets for the links between blocks. */
+@media (pointer: coarse) {
+  .textLink,
+  .captionLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}
+
+/* ───────── Campaign ───────── */
+
+.hero {
+  margin: 0;
+}
+
+.heroPicture {
+  display: block;
+  background: var(--surface-sunk);
+}
+
+.heroImage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 390 / 420;
+  object-fit: cover;
+  object-position: var(--hero-position-phone, 50% 50%);
+}
+
+.heroCaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 24px;
+  padding-top: 8px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.heroTitle {
+  font-family: var(--font-house-stack);
+  font-size: 15px;
+  font-style: italic;
+  color: var(--ink);
+}
+
+.captionLink {
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 22px;
+}
+
+.headline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.display {
+  font-size: var(--fs-display);
+  line-height: 1;
+  letter-spacing: -0.028em;
+}
+
+/* Phones (MHome): the button comes straight after the headline, then the paragraph and the story. */
+.introText {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.introParagraph {
+  order: 2;
+  max-width: 31em;
+  font-size: var(--fs-body-long);
+  line-height: 1.6;
+}
+
+.introActions {
+  display: contents;
+}
+
+.introActions .primary {
+  order: 1;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.introActions .textLink {
+  order: 3;
+  align-self: flex-start;
+  margin-top: -6px;
+}
+
+@media (min-width: 768px) {
+  /*
+   * 520 px tall on tablets, then the board's proportion (820 px at 1440, the office's "Computers"
+   * crop at 1.75) at every wider screen: a 1920 px screen shows the same picture as the board,
+   * not a thinner slice of it with the model's head cut off.
+   */
+  .heroImage {
+    aspect-ratio: auto;
+    height: max(520px, 57vw);
+    object-position: var(--hero-position, 50% 50%);
+  }
+
+  .heroCaption {
+    gap: 8px 24px;
+    padding-top: 14px;
+  }
+
+  .heroTitle {
+    font-size: 16px;
+  }
+
+  .intro {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 40px 64px;
+    padding-top: 72px;
+  }
+
+  .headline {
+    flex: 7 1 520px;
+    min-width: 0;
+    gap: 20px;
+  }
+
+  .introText {
+    flex: 5 1 340px;
+    min-width: 0;
+    gap: 28px;
+    padding-bottom: 6px;
+  }
+
+  .introParagraph {
+    order: 0;
+    line-height: 1.65;
+  }
+
+  .introActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 28px;
+  }
+
+  .introActions .primary {
+    order: 0;
+    width: auto;
+    margin-top: 0;
+    padding-inline: 28px;
+  }
+
+  .introActions .textLink {
+    order: 0;
+    align-self: center;
+    margin-top: 0;
+  }
+}
+
+/* ───────── Shop by category ───────── */
+
+/*
+ * The index is rendered twice and one copy is shown: on phones after "New in" (MHome), from
+ * 768 px before it, beside the photograph (Home). The hidden copy is out of the reading and tab
+ * order, so the order a screen reader or the keyboard follows is the order on screen.
+ */
+@media (max-width: 767.98px) {
+  .categoriesWide {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .categoriesPhone {
+    display: none;
+  }
+}
+
+.categoriesTitle {
+  margin-bottom: 16px;
+}
+
+.categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px 64px;
+  align-items: flex-start;
+}
+
+.categoryList {
+  flex: 7 1 520px;
+  min-width: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink);
+}
+
+.categoryRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  text-decoration: none;
+  transition: background-color var(--dur-quick) var(--ease);
+}
+
+.categoryRow:hover {
+  color: inherit;
+  background-color: var(--surface);
+}
+
+.categoryName {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+  /* A long name on a phone breaks into even lines ("Diwali gifts / & gift cards"), never leaving one word alone. */
+  text-wrap: balance;
+}
+
+.categoryRow:hover .categoryName {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+.categoryMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.feature {
+  flex: 4 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.featureFrame {
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.featureImage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.featureCaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 16px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+/* Phones keep the index first and the photograph out of the way: the menu already lists it. */
+@media (max-width: 767.98px) {
+  .feature {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .categoriesTitle {
+    margin-bottom: 28px;
+  }
+
+  /* The rows share the height of the photograph beside them, as on the Home board. */
+  .categories {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    gap: 40px clamp(32px, 4.4vw, 64px);
+    align-items: stretch;
+  }
+
+  .categoryList {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .categoryList > li {
+    flex: 1 1 auto;
+    display: flex;
+  }
+
+  .categoryRow {
+    flex: 1;
+    min-height: 90px;
+    padding: 0 12px;
+  }
+
+  .categoryName {
+    font-size: var(--fs-h3);
+    line-height: 1.15;
+  }
+
+  .categoryMeta {
+    font-size: var(--fs-ui);
+  }
+
+  .chevron {
+    display: none;
+  }
+
+  /* No photograph to show beside the index (SIDES.md §5.4): the rows take the full width, as on phones. */
+  .categoriesAlone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* About 104 px a row, between 400 and 520 px, so the rows beside it stay close to the board's 90. */
+  .featureImage {
+    aspect-ratio: auto;
+    height: clamp(400px, calc(var(--category-rows, 5) * 104px), 520px);
+  }
+}
+
+/* ───────── New in ───────── */
+
+.newNote {
+  display: none;
+}
+
+/*
+ * The second photograph beside a lone new arrival spans two columns and is as tall as the card's
+ * 2 : 3 photograph: three quarters of one column, measured from its own width (two columns and
+ * the 24 px gap).
+ */
+.newFeature {
+  display: none;
+  container-type: inline-size;
+}
+
+.newFeatureImage {
+  display: block;
+  width: 100%;
+  height: calc((100cqi - 24px) * 0.75);
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+
+.newCards {
+  row-gap: 32px;
+}
+
+/* Phones: a single new arrival sits beside a second photograph of it, as tall as its own. */
+@media (max-width: 767.98px) {
+  .newOne {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    align-items: start;
+  }
+
+  .newOne .sectionHead {
+    grid-column: 1 / -1;
+  }
+
+  .newOne .newFeature {
+    display: block;
+    overflow: hidden;
+    background: var(--surface-sunk);
+  }
+
+  .newOne .newFeatureImage {
+    height: auto;
+    aspect-ratio: 2 / 3;
+  }
+
+  .newOne .newCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) {
+  .newCards {
+    row-gap: 48px;
+  }
+}
+
+/*
+ * Tablets (three columns): two new arrivals leave the first column to the heading and its note;
+ * a single one sits beside a second photograph of it, under the usual heading row.
+ */
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .newShort {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .newShort .sectionHead {
+    grid-column: 1 / -1;
+  }
+
+  .newShort .newCards {
+    grid-column: span var(--new-count);
+    grid-template-columns: repeat(var(--new-count), minmax(0, 1fr));
+  }
+
+  .newShort .newFeature {
+    display: block;
+    grid-column: span 2;
+    overflow: hidden;
+    background: var(--surface-sunk);
+  }
+
+  .newTwo .sectionHead {
+    grid-column: span 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin: 0;
+    padding-top: 2px;
+  }
+
+  .newTwo .newNote {
+    display: block;
+    font-family: var(--font-house-stack);
+    font-size: var(--fs-editorial);
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+}
+
+/*
+ * Fewer than four new arrivals: from 1080 px the heading takes the columns the cards leave, so
+ * the row reads as a designed spread rather than a half-empty grid.
+ */
+@media (min-width: 1080px) {
+  .newShort {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .newShort .sectionHead {
+    grid-column: span var(--new-head);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin: 0;
+    padding-top: 2px;
+  }
+
+  .newShort .newNote {
+    display: block;
+    max-width: 24em;
+    font-family: var(--font-house-stack);
+    font-size: var(--fs-editorial);
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+
+  .newShort .newCards {
+    grid-column: span var(--new-count);
+    grid-template-columns: repeat(var(--new-count), minmax(0, 1fr));
+  }
+
+  .newShort .newFeature {
+    display: block;
+    grid-column: span 2;
+    overflow: hidden;
+    background: var(--surface-sunk);
+  }
+
+}
+
+/* ───────── Diwali gifts ───────── */
+
+.giftsHead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.giftsText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.giftGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 12px;
+  list-style: none;
+}
+
+.giftGrid > li {
+  min-width: 0;
+}
+
+.giftWide {
+  grid-column: 1 / -1;
+  /* Measured by the photograph inside, so it can match the height of the cards beside it. */
+  container-type: inline-size;
+}
+
+/* The gloves run across two columns, as a still life rather than a 2 : 3 portrait. */
+.wideCard > div:first-child {
+  aspect-ratio: 3 / 2;
+}
+
+@media (min-width: 768px) {
+  .giftGrid {
+    gap: 48px 24px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .giftGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .giftWide {
+    grid-column: span 2;
+  }
+
+  /* As tall as a 2 : 3 card image beside it: three quarters of one column (two columns and a gap). */
+  .wideCard > div:first-child {
+    aspect-ratio: auto;
+    height: calc((100cqi - 24px) * 0.75);
+  }
+
+  .wideCard img {
+    object-position: 62% 50%;
+  }
+}
+
+/*
+ * One gift on sale (SIDES.md §5.1): the gift and the gift card share the row as two equal halves
+ * from 768 px, each in a landscape frame (4 : 3 on tablets; on desktops as tall as a card's 2 : 3
+ * photograph beside it would be); on phones each takes the full width in a 3 : 2 frame. The gift
+ * card is drawn larger, as a still life.
+ */
+.giftsOne > li,
+.giftCardWide {
+  container-type: inline-size;
+}
+
+.giftsOne > li {
+  grid-column: 1 / -1;
+}
+
+.giftsOne .wideCard > div:first-child,
+.giftsOne .giftCardMedia,
+.giftsAlone .giftCardMedia {
+  aspect-ratio: 3 / 2;
+}
+
+/*
+ * No gift on sale (SIDES.md §5.1): the gift card alone, full width under the heading on phones and
+ * beside it, in the right half, from 768 px (the composition of Shop by fabric's short form).
+ */
+.giftsAlone .giftGrid > li {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .giftsOne > li {
+    grid-column: span 1;
+  }
+
+  .giftsOne .wideCard > div:first-child,
+  .giftsOne .giftCardMedia,
+  .giftsAlone .giftCardMedia {
+    aspect-ratio: 4 / 3;
+    height: auto;
+  }
+
+  .giftsAlone {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .giftsAlone .sectionHead {
+    margin: 0;
+  }
+
+  .giftsAlone .giftGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1080px) {
+  .giftsOne > li {
+    grid-column: span 2;
+  }
+
+  .giftsOne .wideCard > div:first-child,
+  .giftsOne .giftCardMedia {
+    aspect-ratio: auto;
+    height: calc((100cqi - 24px) * 0.75);
+  }
+}
+
+.giftCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.giftCardMedia {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  background: var(--surface);
+}
+
+.giftCardFace {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 80%;
+  aspect-ratio: 1.586 / 1;
+  background: var(--ink);
+  color: var(--inverse-text);
+}
+
+.giftCardLabel {
+  align-self: flex-start;
+  margin: 8px 0 0 8px;
+}
+
+.giftCardMark {
+  margin-right: calc(-1 * var(--tracking-wordmark-sm));
+  font-family: var(--font-house-stack);
+  font-size: 15px;
+  letter-spacing: var(--tracking-wordmark-sm);
+  text-align: center;
+}
+
+.giftCardEdge {
+  margin-bottom: 10px;
+}
+
+.giftCardWords {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.giftCardKicker {
+  margin-bottom: 2px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.giftCardName {
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.giftCardLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.giftCardLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.giftCardLink:focus-visible {
+  outline: none;
+}
+
+.giftCardLink:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.giftCard:hover .giftCardLink {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.giftCardFabric {
+  font-family: var(--font-house-stack);
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--ink-muted);
+}
+
+.giftCardPrice {
+  margin-top: 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .giftCard {
+    gap: 12px;
+  }
+
+  .giftCardWords {
+    gap: 2px;
+  }
+
+  .giftCardName {
+    font-size: 21px;
+  }
+
+  .giftCardFabric {
+    font-size: 16px;
+  }
+
+  .giftCardPrice {
+    margin-top: 10px;
+    font-size: 15px;
+  }
+
+  .giftCardFace {
+    width: 76%;
+  }
+
+  .giftCardLabel {
+    margin: 10px 0 0 10px;
+  }
+
+  .giftCardMark {
+    margin-right: calc(-1 * var(--tracking-wordmark));
+    font-size: 17px;
+    letter-spacing: var(--tracking-wordmark);
+  }
+
+  .giftCardEdge {
+    margin-bottom: 12px;
+  }
+}
+
+/* The gift card in a landscape frame (one gift or none) is drawn larger, as a still life. */
+.giftsOne .giftCardFace,
+.giftsAlone .giftCardFace {
+  width: min(56%, 340px);
+}
+
+/* ───────── The atelier (inverse band) ───────── */
+
+.atelier {
+  margin-top: var(--home-gap);
+  background-color: var(--inverse);
+  background-image: var(--texture-grain);
+  background-size: 256px 256px;
+  color: var(--inverse-text);
+}
+
+.atelierInner {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-top: 0;
+  padding-bottom: 40px;
+}
+
+.atelierFigure {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-inline: calc(-1 * var(--gutter));
+}
+
+.atelierImage {
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+  /* Where the photograph is cropped, as chosen in Site, Home pages. */
+  object-position: var(--atelier-position, 50% 40%);
+}
+
+.atelierCaption {
+  padding-inline: var(--gutter);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--inverse-muted);
+}
+
+.atelierText {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.atelierKicker {
+  font-size: var(--fs-small);
+  color: var(--inverse-muted);
+}
+
+.atelierIntro {
+  max-width: 32em;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--inverse-body);
+}
+
+.atelierList {
+  border-top: 1px solid var(--inverse-hairline);
+}
+
+.atelierRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--inverse-hairline);
+}
+
+.atelierRow dt {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card);
+  line-height: 1.2;
+}
+
+.atelierRow dd {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--inverse-body);
+}
+
+.atelierServices {
+  max-width: 32em;
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  color: var(--inverse-muted);
+}
+
+.atelierActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.atelierActions .textLink {
+  align-self: flex-start;
+  color: var(--inverse-text);
+}
+
+.atelier .atelierButton {
+  border-color: var(--inverse-text);
+  color: var(--inverse-text);
+}
+
+.atelier .atelierButton:hover {
+  border-color: var(--inverse-text);
+  background: var(--inverse-text);
+  color: var(--ink);
+}
+
+.atelierActions .textLink:hover {
+  color: var(--inverse-thread);
+}
+
+@media (min-width: 768px) {
+  .atelierInner {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 56px 64px;
+    padding-top: 96px;
+    padding-bottom: 96px;
+  }
+
+  .atelierFigure {
+    flex: 6 1 440px;
+    min-width: 0;
+    margin-inline: 0;
+  }
+
+  .atelierImage {
+    height: auto;
+    aspect-ratio: 3 / 2;
+  }
+
+  .atelierCaption {
+    padding-inline: 0;
+  }
+
+  .atelierText {
+    flex: 5 1 380px;
+    min-width: 0;
+    gap: 24px;
+  }
+
+  .atelierKicker {
+    display: none;
+  }
+
+  .atelierIntro {
+    font-size: var(--fs-body-long);
+    line-height: 1.65;
+  }
+
+  .atelierRow {
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 0;
+  }
+
+  .atelierRow dd {
+    text-wrap: pretty;
+  }
+
+  .atelierServices {
+    font-size: var(--fs-body);
+    line-height: 1.6;
+    color: var(--inverse-body);
+  }
+
+  .atelierActions {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px 28px;
+    margin-top: 4px;
+  }
+
+  .atelierActions .textLink {
+    align-self: center;
+  }
+}
+
+/* ───────── Shop by fabric ───────── */
+
+.fabricGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 12px;
+  list-style: none;
+}
+
+.fabricGrid > li {
+  min-width: 0;
+  /* A subgrid of three rows for the card inside (the swatch, the words and the count). */
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .fabricGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 40px 24px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .fabricGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  }
+}
+
+/*
+ * One to three fabrics (SIDES.md §5.2): the swatches keep their size, one column each of a
+ * three-column grid from 768 px and a four-column grid from 1080 px, at the right; the heading and
+ * a note in the house serif take the columns they leave. On phones two columns as with more, and a
+ * single swatch has the note and the link beside it.
+ */
+.fabricsNote {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .fabricsOne {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    column-gap: 12px;
+  }
+
+  .fabricsOne .sectionHead {
+    display: contents;
+  }
+
+  .fabricsOne .sectionHead .h2 {
+    grid-column: 1 / -1;
+    margin-bottom: 20px;
+  }
+
+  .fabricsOne .fabricsNote {
+    display: block;
+    grid-column: 2;
+    grid-row: 2;
+    font-family: var(--font-house-stack);
+    font-size: var(--fs-editorial);
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+
+  .fabricsOne .sectionHead .textLink {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+    margin-top: 8px;
+  }
+
+  .fabricsOne .fabricGrid {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) {
+  .fabricsShort {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .fabricsShort .sectionHead {
+    grid-column: span calc(3 - var(--fabric-count));
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin: 0;
+    padding-top: 2px;
+  }
+
+  /* Three swatches fill a tablet's three columns: the heading stays above them. */
+  .fabricsThree .sectionHead {
+    grid-column: 1 / -1;
+    margin-bottom: 28px;
+  }
+
+  .fabricsShort .fabricGrid {
+    grid-column: span var(--fabric-count);
+    grid-template-columns: repeat(var(--fabric-count), minmax(0, 1fr));
+  }
+
+  .fabricsShort .fabricsNote {
+    display: block;
+    max-width: 22em;
+    font-family: var(--font-house-stack);
+    font-size: var(--fs-editorial);
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+}
+
+@media (min-width: 1080px) {
+  .fabricsShort {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fabricsShort .sectionHead,
+  .fabricsThree .sectionHead {
+    grid-column: span calc(4 - var(--fabric-count));
+    margin-bottom: 0;
+  }
+}
+
+/* ───────── From the journal ───────── */
+
+.journal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px 48px;
+  align-items: flex-start;
+}
+
+.leadStory {
+  flex: 7 1 520px;
+}
+
+/*
+ * One story and no rows beside it (SIDES.md §5): the lead takes the band's full width, its
+ * photograph seven twelfths beside the words from 1080 px (the form of the story page's Read next),
+ * stacked before.
+ */
+.journal .leadAlone {
+  flex-basis: 100%;
+}
+
+@media (min-width: 1080px) {
+  .journal .leadAlone {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 48px;
+    align-items: end;
+  }
+}
+
+.storyList {
+  flex: 4 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.storyList > li {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.storyList > li:first-child {
+  padding-top: 0;
+}
+
+.storyList > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* ───────── Services ───────── */
+
+.services {
+  padding-top: var(--home-gap);
+  padding-bottom: 64px;
+}
+
+.servicesTitle {
+  margin-bottom: 16px;
+  font-size: var(--fs-h2);
+  line-height: 1.1;
+}
+
+.servicesWide {
+  display: none;
+}
+
+.servicesList {
+  list-style: none;
+  border-top: 1px solid var(--ink);
+}
+
+.serviceRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.serviceRow:hover {
+  color: inherit;
+}
+
+.serviceRow:hover .serviceName {
+  text-decoration: underline;
+}
+
+.serviceText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.serviceName {
+  font-weight: 500;
+}
+
+.serviceDetail {
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+
+/* From 768 px: services as one plain sentence with inline links (Home board). */
+@media (min-width: 768px) {
+  .services {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 144px;
+    padding-bottom: 144px;
+    text-align: center;
+  }
+
+  .servicesTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .servicesWide {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 36px;
+  }
+
+  .servicesSentence {
+    max-width: 24em;
+    font-family: var(--font-house-stack);
+    font-size: clamp(28px, 3.06vw, 44px);
+    line-height: 1.24;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .servicesLinks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 40px;
+    font-size: var(--fs-body);
+  }
+
+  .servicesLinks a {
+    text-underline-offset: 0.2em;
+  }
+
+  @media (pointer: coarse) {
+    .servicesLinks a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--target-min);
+    }
+  }
+
+  .servicesList {
+    display: none;
+  }
+}

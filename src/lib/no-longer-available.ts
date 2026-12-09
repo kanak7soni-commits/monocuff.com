@@ -1,0 +1,58 @@
+/**
+ * The words for pieces that cannot be ordered because their side is turned off (spec/SIDES.md §13,
+ * §14; DESIGN.md §13 glossary: "No longer available"), wherever they show: the bag and the
+ * wishlist, checkout's note and its refusal on Pay. (A product archived or made a draft keeps the
+ * handling it always had, so the shop with both sides open is exactly as it was.) Pure; amounts are
+ * passed back separately so the page sets them in a `.price` span.
+ */
+
+import { formatINR, type Paise } from './money'
+import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
+
+/** The refusal of any step with such a piece (add to bag, wishlist, Notify me, a quantity). */
+export const NO_LONGER_AVAILABLE = 'This item is no longer available.'
+
+/** The heading of the bag's and the wishlist's group. */
+export const NO_LONGER_AVAILABLE_HEADING = 'No longer available'
+
+/** The bag's group sentence: "This item is no longer available, so it is not included in your total." */
+export function bagGroupSentence(count: number): string {
+  return count === 1 ? 'This item is no longer available, so it is not included in your total.' : 'These items are no longer available, so they are not included in your total.'
+}
+
+/** The wishlist's group sentence. */
+export function wishlistGroupSentence(count: number): string {
+  return count === 1 ? 'This item is no longer available. It stays in your wishlist until you remove it.' : 'These items are no longer available. They stay in your wishlist until you remove them.'
+}
+
+/** Checkout's note under the order summary: "Not included: the Reading Coat, which is no longer available. It stays in your bag until you remove it." */
+export function notIncludedNote(names: readonly string[]): string {
+  const list = pieceList(names.map(inSentence))
+  return names.length === 1
+    ? `Not included: ${list}, which is no longer available. It stays in your bag until you remove it.`
+    : `Not included: ${list}, which are no longer available. They stay in your bag until you remove them.`
+}
+
+/** The announcement when a line has just become unavailable in an open bag (§13.1). */
+export function justUnavailable(name: string): string {
+  return `${name} is no longer available, so it is not included in your total.`
+}
+
+/**
+ * Checkout's refusal on Pay when something became unavailable while the shopper was paying (§13.3):
+ * nothing was reserved or charged. `total` is the new total (null when nothing is left to order); the
+ * page sets it in a `.price` span between `lead` and `tail`; `text` is the whole sentence.
+ */
+export function unavailableRefusal(names: readonly string[], total: Paise | null): { lead: string; total: Paise | null; tail: string; text: string } {
+  if (total === null || names.length === 0) {
+    const text = 'The items in your bag are no longer available, so there is nothing to order. No money has been taken.'
+    return { lead: text, total: null, tail: '', text }
+  }
+  const list = pieceList(names)
+  const lead =
+    names.length === 1
+      ? `${list} is no longer available, so it is not part of this order. Your total is now `
+      : `${list} are no longer available, so they are not part of this order. Your total is now `
+  const tail = '. No money has been taken.'
+  return { lead, total, tail, text: `${lead}${formatINR(total)}${tail}` }
+}

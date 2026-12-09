@@ -1,0 +1,45 @@
+/**
+ * Which facts follow a setting: change the return window and {{returnDays}} changes; change the
+ * express cities or the days to them and {{expressCities}}, {{standardDaysMetro}} and
+ * {{standardTimes}} change. The office's settings screens list, under each value, the stored pages,
+ * stories and documents whose words use one of those facts ("Pages that state this"), so an owner
+ * sees what a change will reach before saving it.
+ *
+ * Worked out rather than listed: each setting is changed a little and the facts whose values move
+ * are the ones that follow it, so a fact added to src/lib/site/facts.ts is covered without touching
+ * this file. Pure.
+ */
+
+import { getIn, setIn } from './edit'
+import { FACT_NAMES, factValues, type FactName } from './facts'
+import type { SettingsGroup, SiteSettings } from './settings'
+import { startingSettings } from './starting-settings'
+
+/**
+ * A value a little different from `value`, of the same kind. Text changes at both ends and gains
+ * digits, so facts worked out from part of it (the GST state from the GSTIN's first two digits, the
+ * call link from the telephone's digits) change too.
+ */
+function nudged(value: unknown): unknown {
+  if (typeof value === 'number') return Number.isInteger(value) ? value + 1 : value + 0.01
+  if (typeof value === 'string') return `9${value} 9 and more`
+  if (typeof value === 'boolean') return !value
+  if (Array.isArray(value)) {
+    if (value.every((v) => typeof v === 'number')) return [...value, Math.max(0, ...(value as number[])) + 1]
+    return [...value, '999999']
+  }
+  return value
+}
+
+/**
+ * The facts whose value follows one setting, by its group and path ("policies", "returnDays";
+ * "contact", "clientServices.phone"), in the facts menu's order.
+ */
+export function factsFollowing(group: SettingsGroup, path: string, settings: SiteSettings = startingSettings): FactName[] {
+  const current = getIn(settings[group], path)
+  if (current === undefined) return []
+  const changed = { ...settings, [group]: setIn(settings[group], path, nudged(current)) } as SiteSettings
+  const before = factValues(settings)
+  const after = factValues(changed)
+  return FACT_NAMES.filter((name) => before[name] !== after[name])
+}

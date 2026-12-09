@@ -1,0 +1,241 @@
+.wrap {
+  width: 100%;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+
+.caption {
+  padding-bottom: var(--s-3);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-align: left;
+}
+
+.head th {
+  padding: 10px var(--s-3);
+  /* The page's ground and grain, so the heading row is not a flat band when it stays in view. */
+  background-color: var(--ground);
+  background-image: var(--texture-grain);
+  background-size: 256px 256px;
+  background-attachment: fixed;
+  /* A sticky cell loses its border when it moves, so the rule under the headings is a shadow. */
+  box-shadow: inset 0 -1px 0 var(--line);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.head th:first-child,
+.cell:first-child {
+  padding-left: 0;
+}
+
+.head th:last-child,
+.cell:last-child {
+  padding-right: 0;
+}
+
+.sortLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 4px;
+}
+
+.sortLink:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+th[aria-sort='ascending'] .sortLink,
+th[aria-sort='descending'] .sortLink {
+  color: var(--ink);
+}
+
+.sortMark {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+.sortMark[data-dir='none'] {
+  opacity: 0.45;
+}
+
+.sortMark[data-dir='asc'] .down,
+.sortMark[data-dir='desc'] .up {
+  opacity: 0;
+}
+
+.cell {
+  padding: 12px var(--s-3);
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rowHeader {
+  font-weight: 500;
+}
+
+/* On touch screens a link in a row (a category's name, an order number) keeps its look but gains a 44 px tall target. */
+@media (pointer: coarse) {
+  .cell a {
+    position: relative;
+  }
+
+  .cell a::after {
+    content: '';
+    position: absolute;
+    inset: -12px -6px;
+  }
+}
+
+.end,
+.head th.end {
+  text-align: right;
+}
+
+.head th.end .sortLink {
+  flex-direction: row-reverse;
+}
+
+.label {
+  display: none;
+}
+
+.value {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+tbody tr:hover > .cell {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.muted > .cell {
+  color: var(--ink-muted);
+}
+
+.empty {
+  padding: var(--s-6) 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+.emptyRow:hover > .empty {
+  background: transparent;
+}
+
+/* Phones: each row is a block; its name and status on the first line, then labelled lines. */
+@media (max-width: 767.98px) {
+  .table,
+  .table tbody,
+  .caption {
+    display: block;
+  }
+
+  .head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px var(--s-3);
+    padding: var(--s-3) 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .table tbody tr:hover > .cell {
+    background: transparent;
+  }
+
+  .cell {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .cell[data-phone='title'] {
+    grid-column: auto;
+    font-size: var(--fs-body);
+  }
+
+  .cell[data-phone='title']:not(.rowHeader) {
+    justify-self: end;
+  }
+
+  .cell[data-phone='line'] {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+
+  .cell[data-phone='hide'] {
+    display: none;
+  }
+
+  .label {
+    display: block;
+    font-size: var(--fs-small);
+    color: var(--ink-muted);
+  }
+
+  .end {
+    text-align: left;
+  }
+
+  .empty {
+    display: block;
+    grid-column: 1 / -1;
+    padding: var(--s-5) 0;
+    border: 0;
+  }
+}
+
+/* Tablets: a wide table scrolls sideways inside its own frame. */
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .wrap {
+    overflow-x: auto;
+  }
+}
+
+/* Desktop: the headings stay in view as long lists scroll. */
+@media (min-width: 1080px) {
+  .head th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .head th {
+    border-bottom: 1px solid CanvasText;
+  }
+}

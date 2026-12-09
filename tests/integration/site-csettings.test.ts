@@ -1,0 +1,504 @@
+import { execFileSync } from 'node:child_process'
+import { and, desc, eq, like } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asBrowser, jar, newBrowser, type Browser } from './setup'
+import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { saveSettingsAction } from '@/app/actions/admin/site/settings'
+import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
+import { formatINR } from '@/lib/money'
+import { contactToForm, deliveryToForm, policiesToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { signInStaff } from '@/server/admin/auth'
+import type { StaffRole } from '@/server/admin/permissions'
+import { documentHistory, readDocument } from '@/server/admin/site/documents'
+import { whereSettingsStated } from '@/server/admin/site/settings'
+import { factUsage } from '@/server/admin/site/usage'
+import { addToBag, getCart, setGiftOptions, setLineQuantity } from '@/server/cart'
+import { db } from '@/server/db/client'
+import { orders, outbox, products, rateLimitHits, staffActions, variants } from '@/server/db/schema'
+import { checkPinAction } from '@/app/actions/checkout'
+import { placeOrder } from '@/server/orders'
+import { getSettings, getShopRules } from '@/server/site'
+import { loadStartingContent } from '@/server/site/load'
+
+/*
+ * The store settings, live everywhere, and their office screens (Settings: Store details, Contact
+ * and legal, Policies, Delivery; Site: Menus and footer) against a real database: who may save each
+ * screen, the checks before saving (problems under the field that shows them), the conflict refusal,
+ * restoring a version, the audit entry and the cache tags, "Pages that state this", and that the shop
+ * follows a change at once: order placement checks the limits the customer was shown (cash on
+ * delivery, UPI, EMI, the gift note), the express fee, a new GSTIN for new orders only, the return
+ * window promised with an order, and the store's name in messages.
+ */
+
+/** What the engine asked of next/cache. */
+const cache = vi.hoisted(() => ({ tags: [] as unknown[][] }))
+vi.mock('next/cache', () => ({
+  cacheLife: () => {},
+  cacheTag: () => {},
+  updateTag: (tag: string) => void cache.tags.push([tag, 'update']),
+  revalidateTag: (...args: unknown[]) => void cache.tags.push(args),
+  revalidatePath: () => {},
+  refresh: () => {},
+}))
+
+const PASSWORD = 'atelier-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' }
+const office: Partial<Record<StaffRole, Browser>> = {}
+const TO_FORM = { store: storeToForm, contact: contactToForm, policies: policiesToForm, delivery: deliveryToForm } as const
+
+beforeAll(async () => {
+  execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
+  await db.delete(rateLimitHits)
+  for (const role of ['owner', 'manager', 'assistant'] as const) {
+    const browser = newBrowser()
+    const signed = await asBrowser(browser, () => signInStaff(EMAIL[role], PASSWORD))
+    if (!signed.ok) throw new Error(`could not sign in ${role}`)
+    office[role] = browser
+  }
+}, 180_000)
+
+beforeEach(async () => {
+  cache.tags = []
+  jar.clear()
+  // Every test starts from the starting content.
+  await loadStartingContent(db, { reset: true })
+})
+
+/** A FormData from named fields. */
+function formOf(fields: Record<string, string>): FormData {
+  const form = new FormData()
+  for (const [name, value] of Object.entries(fields)) form.set(name, value)
+  return form
+}
+
+/** The screen's fields as stored now, with `changes`, and its version. */
+async function fieldsOf(group: FormGroup, changes: FlatForm = {}): Promise<{ fields: FlatForm; version: number }> {
+  const document = await readDocument(`settings.${group}`)
+  return { fields: { ...(TO_FORM[group] as (value: unknown) => FlatForm)(document.value), ...changes }, version: document.info.version }
+}
+
+/** Saves a settings screen as a staff member, as the screen sends it. */
+async function saveSettings(role: StaffRole, group: FormGroup, changes: FlatForm = {}, at?: number) {
+  const { fields, version } = await fieldsOf(group, changes)
+  return asBrowser(office[role]!, () => saveSettingsAction(null, formOf({ ...fields, group, version: String(at ?? version) })))
+}
+
+async function saveMenus(role: StaffRole, change: (menus: typeof startingSettings.menus) => typeof startingSettings.menus) {
+  const document = await readDocument('settings.menus')
+  const value = change(structuredClone(document.value))
+  return asBrowser(office[role]!, () => saveDocumentAction(null, formOf({ key: 'settings.menus', version: String(document.info.version), value: JSON.stringify(value) })))
+}
+
+async function variantOf(slug: string, size: string) {
+  const [row] = await db
+    .select({ id: variants.id })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(and(eq(products.slug, slug), eq(variants.size, size)))
+  return row!.id
+}
+
+const bengaluru = { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: '', city: 'Bengaluru', stateCode: '29' }
+
+function checkout(payment: unknown, overrides: Record<string, unknown> = {}) {
+  return { mobile: '99000 12345', email: 'meera.iyer@example.in', whatsappUpdates: false, newsletter: false, address: bengaluru, billingSame: true, deliveryMethod: 'standard', payment, ...overrides }
+}
+
+/** A bag holding one piece, in a fresh browser. */
+async function bagWith(slug: string, size: string) {
+  jar.clear()
+  await addToBag(await variantOf(slug, size))
+}
+
+describe('who may change the settings', () => {
+  it('lets owners save every settings screen, and refuses managers and assistants', async () => {
+    const changes: Record<FormGroup, FlatForm> = {
+      store: { season: 'Spring 2027' },
+      contact: { 'clientServices.hours': 'Monday to Sunday, 10 am to 8 pm IST' },
+      policies: { returnDays: '45' },
+      delivery: { carrier: 'Delhivery' },
+    }
+    for (const group of Object.keys(changes) as FormGroup[]) {
+      for (const role of ['manager', 'assistant'] as const) {
+        const refused = await saveSettings(role, group, changes[group])
+        expect(refused, `${role} ${group}`).toMatchObject({ ok: false, message: 'Only owners can do this.' })
+      }
+      const before = await readDocument(`settings.${group}`)
+      const saved = await saveSettings('owner', group, changes[group])
+      expect(saved, group).toMatchObject({ ok: true, version: before.info.version + 1 })
+    }
+    const settings = await getSettings()
+    expect(settings.store.season).toBe('Spring 2027')
+    expect(settings.contact.clientServices.hours).toBe('Monday to Sunday, 10 am to 8 pm IST')
+    expect(settings.policies.returnDays).toBe(45)
+    expect(settings.delivery.carrier).toBe('Delhivery')
+  })
+
+  it('lets managers and owners change the menus and footer, never assistants', async () => {
+    const refused = await saveMenus('assistant', (m) => ({ ...m, footer: { ...m.footer, regionLine: 'Delivering everywhere.' } }))
+    expect(refused).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
+    const saved = await saveMenus('manager', (m) => ({ ...m, nav: { ...m.nav, women: [...m.nav.women.slice(0, -1), { label: 'Gift cards', href: '/gift-cards' }, m.nav.women.at(-1)!] } }))
+    expect(saved.ok).toBe(true)
+    const { menus } = await getSettings()
+    expect(menus.nav.women.map((l) => l.label)).toContain('Gift cards')
+    expect(menus.nav.women.at(-1)).toEqual({ label: 'Sale', href: '/women/sale', emphasis: 'sale' })
+    expect(menus.footer.regionLine).toBe(startingSettings.menus.footer.regionLine)
+  })
+})
+
+describe('the checks before saving', () => {
+  it('puts each problem under the field that shows it, and saves nothing', async () => {
+    const policies = await saveSettings('owner', 'policies', {
+      returnDays: 'thirty',
+      expressFee: '7.5.0',
+      'promises.refundWindow': 'soon',
+    })
+    expect(policies.ok).toBe(false)
+    if (policies.ok) return
+    expect(policies.fieldErrors).toMatchObject({
+      returnDays: 'Enter the days to return as a number.',
+      expressFee: 'Enter the express delivery fee in rupees.',
+      'promises.refundWindow': expect.stringMatching(/working days/),
+    })
+    const months = await saveSettings('owner', 'policies', { emiInterestMonths: '6,9' })
+    expect(months.ok).toBe(false)
+    if (!months.ok) expect(months.fieldErrors!.emiInterestMonths).toBe('6 months cannot be both no-cost and with interest.')
+
+    const contact = await saveSettings('owner', 'contact', { gstin: '99ABCDE1234F1Z5', 'clientServices.phone': '12345' })
+    expect(contact.ok).toBe(false)
+    if (!contact.ok) {
+      expect(contact.fieldErrors!.gstin).toMatch(/state’s GST code/)
+      expect(contact.fieldErrors!['clientServices.phone']).toMatch(/\+91/)
+    }
+
+    const delivery = await saveSettings('owner', 'delivery', { expressPrefixes: '400, 400', remotePrefixes: '560', 'standardDays.metro': '' })
+    expect(delivery.ok).toBe(false)
+    if (!delivery.ok) {
+      // A problem with one prefix comes back under the list's own field.
+      expect(delivery.fieldErrors!.expressPrefixes).toBe('List each prefix once.')
+      expect(delivery.fieldErrors!['standardDays.metro']).toMatch(/days to the express cities/)
+    }
+    const overlap = await saveSettings('owner', 'delivery', { remotePrefixes: '18, 560' })
+    expect(overlap.ok).toBe(false)
+    if (!overlap.ok) expect(overlap.fieldErrors!.remotePrefixes).toBe('560 cannot be both express and remote.')
+
+    const store = await saveSettings('owner', 'store', { description: 'Too short.' })
+    expect(store.ok).toBe(false)
+    if (!store.ok) expect(store.fieldErrors!.description).toMatch(/at least 50 characters/)
+
+    // Nothing was saved.
+    for (const group of ['store', 'contact', 'policies', 'delivery'] as const) expect((await readDocument(`settings.${group}`)).info.version).toBe(1)
+    expect(cache.tags).toEqual([])
+  })
+
+  it('reads rupees as typed, with commas and the rupee sign, and stores paise', async () => {
+    const saved = await saveSettings('owner', 'policies', { codMaxOrder: '₹ 75,000', expressFee: '900', emiAnnualInterestRate: '12.5' })
+    expect(saved.ok).toBe(true)
+    const { policies } = await getSettings()
+    expect(policies.codMaxOrder).toBe(75_000_00)
+    expect(policies.expressFee).toBe(900_00)
+    expect(policies.emiAnnualInterestRate).toBe(0.125)
+  })
+
+  it('checks every link in the menus and refuses an unknown fact', async () => {
+    const dead = await saveMenus('owner', (m) => ({ ...m, nav: { ...m.nav, women: [{ label: 'Kids', href: '/kids-and-babies' }, ...m.nav.women.slice(1)] } }))
+    expect(dead.ok).toBe(false)
+    if (!dead.ok) expect(Object.keys(dead.fieldErrors ?? {})).toContain('nav.women.0.href')
+    const fact = await saveMenus('owner', (m) => ({ ...m, footer: { ...m.footer, regionLine: 'Delivering across India in {{standardDay}} days.' } }))
+    expect(fact.ok).toBe(false)
+    if (!fact.ok) expect(fact.fieldErrors!['footer.regionLine']).toMatch(/standardDay/)
+  })
+
+  it('refuses a fact inside a link’s address that a later change could turn into another site', async () => {
+    // The review's case: with the season "about", "/{{season}}" read /about, a page, and was saved;
+    // the season changed to "/evil.example" then made the footer link "//evil.example".
+    expect((await saveSettings('owner', 'store', { season: 'about' })).ok).toBe(true)
+    const footerLink = (href: string) => (m: typeof startingSettings.menus) => {
+      const [first, ...rest] = m.footer.columns
+      return { ...m, footer: { ...m.footer, columns: [{ ...first!, links: [{ ...first!.links[0]!, href }, ...first!.links.slice(1)] }, ...rest] } }
+    }
+    const moved = await saveMenus('manager', footerLink('/{{season}}'))
+    expect(moved.ok).toBe(false)
+    if (!moved.ok) expect(moved.fieldErrors!['footer.columns.0.links.0.href']).toMatch(/“Season” cannot be part of an address/)
+    // The facts that are addresses of their own, and an email address after mailto:, still may.
+    expect((await saveMenus('manager', footerLink('mailto:{{email}}'))).ok).toBe(true)
+    expect((await saveMenus('manager', footerLink('{{whatsappHref}}'))).ok).toBe(true)
+    expect((await saveSettings('owner', 'store', { season: startingSettings.store.season })).ok).toBe(true)
+  })
+})
+
+describe('two people, versions and the history', () => {
+  it('refuses a save over a newer version, saying who saved it', async () => {
+    const { version } = await fieldsOf('policies')
+    expect((await saveSettings('owner', 'policies', { returnDays: '40' }, version)).ok).toBe(true)
+    const late = await saveSettings('owner', 'policies', { returnDays: '20' }, version)
+    expect(late).toMatchObject({ ok: false, conflict: true })
+    if (!late.ok) expect(late.message).toMatch(/Priya Nair saved this at .+\. Open the latest version to see their changes\./)
+    expect((await getSettings()).policies.returnDays).toBe(40)
+  })
+
+  it('restores an earlier version as a new one, on the shop at once', async () => {
+    expect((await saveSettings('owner', 'contact', { 'clientServices.phone': '+91 22 4000 1234' })).ok).toBe(true)
+    expect((await getSettings()).contact.clientServices.phone).toBe('+91 22 4000 1234')
+    const history = await documentHistory('settings.contact')
+    const first = history.find((r) => r.version === 1)!
+    const current = await readDocument('settings.contact')
+    // Managers may not restore the owner's settings.
+    const refused = await asBrowser(office.manager!, () => restoreDocumentAction(null, formOf({ key: 'settings.contact', version: String(current.info.version), revision: String(first.id) })))
+    expect(refused).toMatchObject({ ok: false })
+    const restored = await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.contact', version: String(current.info.version), revision: String(first.id) })))
+    expect(restored).toMatchObject({ ok: true, version: current.info.version + 1 })
+    expect((await getSettings()).contact.clientServices.phone).toBe(startingSettings.contact.clientServices.phone)
+  })
+
+  it('keeps an audit entry with what changed, and expires the settings for the shop', async () => {
+    expect((await saveSettings('owner', 'policies', { returnDays: '35', 'promises.pickupHours': 'between 9 am and 7 pm' })).ok).toBe(true)
+    const [entry] = await db.select().from(staffActions).where(eq(staffActions.entityId, 'settings.policies')).orderBy(desc(staffActions.id)).limit(1)
+    expect(entry).toMatchObject({ action: 'document.saved', entity: 'document' })
+    expect((entry!.detail as { changed: string[] }).changed).toEqual(expect.arrayContaining(['returnDays', 'promises.pickupHours']))
+    expect(cache.tags).toEqual(expect.arrayContaining([['site:doc:settings.policies', { expire: 0 }], ['site:settings', { expire: 0 }]]))
+  })
+})
+
+describe('Pages that state this', () => {
+  it('lists the stored pages whose words state a value, through its facts', async () => {
+    const stated = await whereSettingsStated('policies', ['returnDays', 'expressFee', 'emiNoCostMonths', 'promises.careersEmail'])
+    expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(['returnDays'])
+    expect(stated.returnDays!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
+    for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
+    expect(stated.emiNoCostMonths!.facts.map((f) => f.name)).toEqual(['emiNoCostMonths'])
+    expect(stated['promises.careersEmail']!.places.length).toBeGreaterThan(0)
+    // The delivery days follow into the phrase that states them all.
+    const delivery = await whereSettingsStated('delivery', ['standardDays.metro'])
+    expect(delivery['standardDays.metro']!.facts.map((f) => f.name)).toEqual(['standardDaysMetro', 'standardTimes'])
+    // Every fact the starting content uses is somewhere.
+    expect((await factUsage()).get('phoneLink')?.length).toBeGreaterThan(0)
+  })
+})
+
+describe('what checkout showed is what is charged', () => {
+  /** What the checkout page showed for this bag and delivery: its lines and total, as the form posts them. */
+  async function shown(deliveryMethod: 'standard' | 'express' = 'standard') {
+    const [cart, rules] = await Promise.all([getCart(), getShopRules()])
+    const fee = deliveryMethod === 'express' ? rules.expressFee : 0
+    return { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), total: cart.totals.total + fee }
+  }
+  async function stockOf(variantId: number) {
+    const [row] = await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variantId))
+    return row!.stock
+  }
+  const orderCount = async () => (await db.select({ id: orders.id }).from(orders)).length
+
+  it('refuses an express fee changed while checkout was open, reserving nothing, and places it at the total shown again', async () => {
+    await bagWith('the-merino-crew', 'L')
+    const id = await variantOf('the-merino-crew', 'L')
+    const before = await shown('express')
+    expect((await saveSettings('owner', 'policies', { expressFee: '1,500' })).ok).toBe(true)
+    const [stock, count] = [await stockOf(id), await orderCount()]
+    const refused = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: before }))
+    const now = before.total - 750_00 + 1_500_00
+    expect(refused).toEqual({ ok: false, message: `Your total is now ${formatINR(now)}. No money has been taken. Please check your order and place it again.`, changed: { total: now } })
+    expect(await stockOf(id)).toBe(stock)
+    expect(await orderCount()).toBe(count)
+
+    // Pressed again with what the page now shows: placed at that total.
+    const placed = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: await shown('express') }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order!.total).toBe(now)
+    expect(order!.deliveryFee).toBe(1_500_00)
+  })
+
+  it('refuses a price changed in the office while checkout was open', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const id = await variantOf('the-driving-gloves', '8')
+    const before = await shown()
+    const [product] = await db.select({ id: products.id, price: products.price }).from(products).where(eq(products.slug, 'the-driving-gloves'))
+    await db.update(products).set({ price: product!.price + 1_000_00 }).where(eq(products.id, product!.id))
+    try {
+      const stock = await stockOf(id)
+      const refused = await placeOrder(checkout({ method: 'card' }, { expected: before }))
+      expect(refused).toMatchObject({ ok: false, changed: { total: before.total + 1_000_00 } })
+      expect(await stockOf(id)).toBe(stock)
+    } finally {
+      await db.update(products).set({ price: product!.price }).where(eq(products.id, product!.id))
+    }
+  })
+
+  it('refuses a bag changed in another tab, even at the same total', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const before = await shown()
+    const line = (await getCart()).lines[0]!
+    expect((await setLineQuantity(line.id, 2)).ok).toBe(true)
+    const refused = await placeOrder(checkout({ method: 'card' }, { expected: before }))
+    expect(refused).toMatchObject({ ok: false, message: 'Your bag has changed. Please check it and place your order again.', changed: { lines: true } })
+    // The same total with another size: still the bag the page did not show.
+    await bagWith('the-driving-gloves', '8')
+    const eight = await shown()
+    jar.clear()
+    await addToBag(await variantOf('the-driving-gloves', '7'))
+    expect(await placeOrder(checkout({ method: 'card' }, { expected: eight }))).toMatchObject({ ok: false, changed: { lines: true } })
+  })
+
+  it('refuses cash on delivery once the limit is lowered while checkout was open', async () => {
+    await bagWith('the-merino-crew', 'L')
+    const before = await shown()
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '5,000' })).ok).toBe(true)
+    const count = await orderCount()
+    expect(await placeOrder(checkout({ method: 'cod' }, { expected: before }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹5,000.' } })
+    expect(await orderCount()).toBe(count)
+  })
+})
+
+describe('the shop follows the settings at once', () => {
+  it('offers cash on delivery up to the limit set, and order placement checks the same limit', async () => {
+    await bagWith('the-ink-coat', 'S')
+    expect((await getCart()).totals.codAvailable).toBe(false)
+    const refused = await placeOrder(checkout({ method: 'cod' }))
+    expect(refused).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹50,000.' })
+
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '70,000' })).ok).toBe(true)
+    expect((await getShopRules()).codMaxOrder).toBe(70_000_00)
+    expect((await getCart()).totals.codAvailable).toBe(true)
+    const placed = await placeOrder(checkout({ method: 'cod' }))
+    expect(placed.ok).toBe(true)
+
+    // Back to ₹50,000: refused again.
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '50,000' })).ok).toBe(true)
+    await bagWith('the-ink-coat', 'M')
+    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹50,000.' } })
+  })
+
+  it('follows the UPI and EMI limits and the EMI months', async () => {
+    expect((await saveSettings('owner', 'policies', { upiMaxPerTransaction: '60,000', emiMinOrder: '70,000' })).ok).toBe(true)
+    await bagWith('the-ink-coat', 'S')
+    const cart = await getCart()
+    expect(cart.totals.upiAvailable).toBe(false)
+    expect(cart.totals.emiFrom).toBeNull()
+    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'UPI is available on orders up to ₹60,000.' } })
+    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 6 }))).toMatchObject({ ok: false, message: 'EMI is available on orders from ₹70,000.' })
+
+    expect((await saveSettings('owner', 'policies', { emiMinOrder: '15,000', emiNoCostMonths: '3', emiInterestMonths: '6,9,12' })).ok).toBe(true)
+    expect((await getCart()).totals.emiFrom).toBe(22_834_00)
+    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 18 }))).toMatchObject({ ok: false, message: 'Choose an EMI plan.' })
+    expect((await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 3 }))).ok).toBe(true)
+  })
+
+  it('charges the express fee set, and keeps a gift note to the length set', async () => {
+    expect((await saveSettings('owner', 'policies', { expressFee: '900', 'promises.giftNoteCharacters': '20' })).ok).toBe(true)
+    await bagWith('the-driving-gloves', '8')
+    const note = 'Happy Diwali, with all our love'
+    await setGiftOptions(true, note)
+    expect((await getCart()).giftNote).toBe(note.slice(0, 20))
+    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { giftNote: note }))).toMatchObject({ ok: false, fieldErrors: { giftNote: 'Keep the gift note to 20 characters.' } })
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { deliveryMethod: 'express', giftNote: 'Happy Diwali' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order!.deliveryFee).toBe(900_00)
+    expect(order!.total).toBe(8_900_00 + 900_00)
+  })
+
+  it('applies a new GSTIN to new orders only, and keeps each order’s seller and return window', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const before = await placeOrder(checkout({ method: 'cod' }))
+    expect(before.ok).toBe(true)
+    if (!before.ok) return
+
+    // Registered in Karnataka now: an order delivered in Bengaluru is charged CGST and SGST.
+    expect((await saveSettings('owner', 'contact', { gstin: '29ABCDE1234F1Z5' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'policies', { returnDays: '15' })).ok).toBe(true)
+    await bagWith('the-driving-gloves', '7')
+    const after = await placeOrder(checkout({ method: 'cod' }))
+    expect(after.ok).toBe(true)
+    if (!after.ok) return
+
+    const [first] = await db.select().from(orders).where(eq(orders.number, before.orderNumber))
+    const [second] = await db.select().from(orders).where(eq(orders.number, after.orderNumber))
+    expect(first!.seller).toMatchObject({ gstin: '27ABCDE1234F1Z5', stateCode: '27' })
+    expect(first!.igst).toBeGreaterThan(0)
+    expect(first!.returnDays).toBe(30)
+    expect(second!.seller).toMatchObject({ gstin: '29ABCDE1234F1Z5', stateCode: '29' })
+    expect(second!.igst).toBe(0)
+    expect(second!.cgst + second!.sgst).toBe(second!.taxTotal)
+    expect(second!.returnDays).toBe(15)
+  })
+
+  it('keeps an order placed before sellers were kept to the starting seller and return window', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const placed = await placeOrder(checkout({ method: 'cod' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    // As an order placed before drizzle/0006_order_seller.sql: neither is recorded.
+    await db.update(orders).set({ seller: null, returnDays: null }).where(eq(orders.number, placed.orderNumber))
+    expect((await saveSettings('owner', 'contact', { gstin: '29ABCDE1234F1Z5', registeredOffice: '1 MG Road, Bengaluru, Karnataka 560001' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'policies', { returnDays: '15' })).ok).toBe(true)
+    const [old] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    // Its invoice names the seller it was sold under (with the IGST it was charged), not the settings now.
+    expect(orderSeller(old!)).toEqual(sellerSnapshot(startingSettings.contact))
+    expect(isInterState(old!, orderSeller(old!))).toBe(true)
+    expect(orderReturnDays(old!)).toBe(startingSettings.policies.returnDays)
+  })
+
+  it('holds a gift note kept with the bag to the length set now', async () => {
+    await bagWith('the-driving-gloves', '8')
+    const note = 'Happy Diwali, with all our love'
+    await setGiftOptions(true, note)
+    expect((await getCart()).giftNote).toBe(note)
+    expect((await saveSettings('owner', 'policies', { 'promises.giftNoteCharacters': '20' })).ok).toBe(true)
+    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { giftNote: 'Keep the gift note to 20 characters.' } })
+    expect((await placeOrder(checkout({ method: 'cod' }, { giftNote: 'Happy Diwali' }))).ok).toBe(true)
+  })
+
+  it('offers express delivery where the prefixes set say, and dates standard delivery by the days set', async () => {
+    const before = await checkPinAction('380015')
+    expect(before).toMatchObject({ ok: true, city: 'Ahmedabad' })
+    expect(before.ok && before.express).toBeUndefined()
+    await bagWith('the-driving-gloves', '8')
+    const ahmedabad = { fullName: 'Meera Iyer', pin: '380015', line1: '4 Law Garden', line2: 'Ellisbridge', landmark: '', city: 'Ahmedabad', stateCode: '24' }
+    expect(await placeOrder(checkout({ method: 'cod' }, { address: ahmedabad, deliveryMethod: 'express' }))).toMatchObject({
+      ok: false,
+      fieldErrors: { deliveryMethod: 'Express delivery is available in Mumbai, Delhi NCR and Bengaluru.' },
+    })
+
+    const { fields } = await fieldsOf('delivery')
+    expect(
+      (
+        await saveSettings('owner', 'delivery', {
+          expressPrefixes: `${fields.expressPrefixes}, 380`,
+          expressCities: 'Mumbai, Delhi NCR, Bengaluru and Ahmedabad',
+          'standardDays.rest': '9',
+        })
+      ).ok,
+    ).toBe(true)
+    // The product page's PIN check and checkout's delivery choices follow at once.
+    const after = await checkPinAction('380015')
+    expect(after.ok && after.express).toMatchObject({ fee: 750_00 })
+    const placed = await placeOrder(checkout({ method: 'cod' }, { address: ahmedabad, deliveryMethod: 'express' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order!.deliveryMethod).toBe('express')
+    // Standard delivery to the rest of India takes the days set: dated later than before.
+    expect((await getShopRules()).standardDays.rest).toBe(9)
+    expect(before.ok && after.ok && after.standardArrives !== before.standardArrives).toBe(true)
+  })
+
+  it('writes messages with the store’s name and courier as they are now', async () => {
+    expect((await saveSettings('owner', 'store', { name: 'Loom & Co' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'delivery', { carrier: 'Delhivery' })).ok).toBe(true)
+    await bagWith('the-driving-gloves', '8')
+    const placed = await placeOrder(checkout({ method: 'cod' }))
+    expect(placed.ok).toBe(true)
+    if (!placed.ok) return
+    const [message] = await db
+      .select()
+      .from(outbox)
+      .where(and(eq(outbox.template, 'order-confirmed'), like(outbox.body, `%${placed.orderNumber}%`)))
+      .limit(1)
+    expect(message!.body).toMatch(/^Thank you, Meera\. Your Loom & Co order TN-\d+ is confirmed\./)
+    expect(message!.body).toContain('as soon as Delhivery collects your parcel')
+  })
+})

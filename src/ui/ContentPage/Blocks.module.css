@@ -1,0 +1,566 @@
+/*
+ * The content model, rendered. Two voices:
+ *  - .page: help, legal and house pages in the shop face at 16 px for long reading (amounts can
+ *    appear here, and the house serif has no rupee sign). Headings in the house serif.
+ *  - .story: journal stories, editorial text in the house serif at 21 px (19 on phones), a drop
+ *    cap, asides in a right-hand column and photographs across the page (Journal board).
+ * A story page may set --story-meta, --story-caption and --story-hairline from its seasonal
+ * theme; without them the shop colours apply.
+ */
+
+/* ───────────── Shared ───────────── */
+
+.p a,
+.list a,
+.dl a,
+.answer a,
+.table a,
+.note a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.frame {
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.frame img {
+  width: 100%;
+  height: auto;
+}
+
+.figcaption {
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  color: var(--story-caption, var(--ink-muted));
+  text-wrap: pretty;
+}
+
+.figureTitle {
+  font-family: var(--font-house-stack);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+/* ───────────── Pages (help, legal, house) ───────────── */
+
+/*
+ * Block flow rather than a flex column, so a photograph set aside floats beside the text that
+ * follows it (from 1080 px) and the next heading clears it.
+ */
+.page {
+  display: flow-root;
+  min-width: 0;
+  font-size: var(--fs-body-long);
+  line-height: 1.65;
+}
+
+.page > * + * {
+  margin-top: 20px;
+}
+
+.page .h2 {
+  margin-top: 56px;
+  scroll-margin-top: 24px;
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.page .h3 {
+  margin-top: 36px;
+  scroll-margin-top: 24px;
+  font-size: var(--fs-card);
+  line-height: 1.25;
+}
+
+.page > .h2:first-child,
+.page > .h3:first-child {
+  margin-top: 0;
+}
+
+.page .h2 + *,
+.page .h3 + * {
+  margin-top: 14px;
+}
+
+.page .p {
+  /* About 70 characters a line, the longest the house rules allow (Type board: 55 to 70). */
+  max-width: 32em;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 32em;
+  padding-left: 1.25em;
+}
+
+.list li::marker {
+  color: var(--ink-muted);
+}
+
+.note {
+  max-width: 36em;
+}
+
+.dl {
+  border-top: 1px solid var(--hairline);
+}
+
+.dlRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+
+.dlRow dt {
+  font-weight: 500;
+}
+
+.dlRow dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * Touch screens: the one link of a row or a table cell (a phone number, "Chat with a client
+ * advisor", a photographer's name) gets a 44 px target. Vertical padding on an inline box widens
+ * what can be tapped without moving a line.
+ */
+@media (pointer: coarse) {
+  .dlRow dd > a:only-child,
+  .table td > a:only-child {
+    padding-block: 13px;
+  }
+}
+
+@media (min-width: 768px) {
+  .dlRow {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+.faq {
+  margin-top: 16px;
+}
+
+.page .h2 + .faq {
+  margin-top: 16px;
+}
+
+.answer {
+  max-width: 32em;
+  padding-bottom: 8px;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+/* Tables scroll inside their own box on phones; the page itself never scrolls sideways. */
+.tableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  /*
+   * A soft shade at an edge while more of the table lies beyond it, so a column out of view is
+   * not missed. The ground-coloured covers travel with the table and hide the shade at either end.
+   */
+  background:
+    linear-gradient(to right, var(--ground) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--ground) 40%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 14%, transparent), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--ink) 14%, transparent), transparent) right / 14px 100% no-repeat scroll;
+}
+
+.tableScroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.caption {
+  padding-bottom: 10px;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  text-align: left;
+  caption-side: top;
+}
+
+.table th,
+.table td {
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table thead th {
+  border-bottom-color: var(--ink);
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.table .numeric {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Measurements: as wide as the columns need, so a table that fits a phone does not scroll. */
+.table.measurements {
+  min-width: 0;
+}
+
+.page .image-wide,
+.page .image-full {
+  margin-top: 32px;
+  /* Padding rather than margin: it adds to the space before the next block instead of merging into it. */
+  padding-bottom: 12px;
+}
+
+.page .image-aside {
+  margin-top: 8px;
+}
+
+@media (min-width: 1080px) {
+  .page .image-aside {
+    float: right;
+    width: 42%;
+    margin: 6px 0 20px 40px;
+  }
+}
+
+.page .h2 {
+  clear: both;
+}
+
+.page .gallery {
+  margin-top: 32px;
+}
+
+/* ───────────── Stories (journal) ───────────── */
+
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: 72px;
+}
+
+.story .p {
+  margin: 0 0 1.2em;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-editorial);
+  line-height: 1.62;
+}
+
+.story .h2 {
+  margin: 0.8em 0 0.6em;
+  scroll-margin-top: 24px;
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+
+.story .h3 {
+  margin: 0.6em 0 0.4em;
+  font-size: var(--fs-card);
+  line-height: 1.25;
+}
+
+.story .list {
+  margin: 0 0 1.2em;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-editorial);
+  line-height: 1.55;
+}
+
+.story .note {
+  margin: 0 0 1.2em;
+}
+
+.run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 700px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.run > :last-child {
+  margin-bottom: 0;
+}
+
+.asideCell {
+  margin: 8px 0 40px;
+}
+
+/* The drop cap: three lines deep in the story's own colour, with a float where initial-letter is missing. */
+.lede::first-letter {
+  float: left;
+  margin: 8px 14px 0 -2px;
+  font-size: 120px;
+  line-height: 0.78;
+  color: var(--story-meta, var(--ink));
+}
+
+@supports (initial-letter: 3) or (-webkit-initial-letter: 3) {
+  .lede::first-letter {
+    float: none;
+    margin: 0 14px 0 0;
+    font-size: inherit;
+    line-height: inherit;
+    -webkit-initial-letter: 3;
+    initial-letter: 3;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .lede::first-letter {
+    font-size: 92px;
+  }
+}
+
+/* Wide blocks between runs */
+.story .image-wide,
+.story .image-full {
+  width: 100%;
+}
+
+.story .image-wide .frame img,
+.story .image-full .frame img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px 20px;
+}
+
+.galleryFigure .frame img {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .uneven {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+    align-items: end;
+  }
+}
+
+/* The pull quote with the chalk bracket */
+.quote {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 18px;
+  row-gap: 18px;
+  width: 100%;
+  max-width: 940px;
+  margin: 24px auto;
+}
+
+.bracket {
+  grid-row: 1;
+  grid-column: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: var(--chalk);
+  opacity: 0.85;
+}
+
+.bracketDry {
+  stroke: var(--story-ground, var(--ground));
+  opacity: 0.5;
+}
+
+.quoteText {
+  grid-row: 1;
+  grid-column: 2;
+  margin: 0;
+  padding: 4px 0 8px;
+}
+
+.quoteText p {
+  font-family: var(--font-house-stack);
+  font-size: clamp(30px, 22px + 2.1vw, 52px);
+  font-style: italic;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.cite {
+  grid-row: 2;
+  grid-column: 2;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--story-caption, var(--ink-muted));
+}
+
+@media (min-width: 768px) {
+  .quote {
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: 28px;
+    row-gap: 22px;
+    margin: 40px auto;
+  }
+}
+
+/* The product beside the text */
+.product {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  background: var(--surface);
+}
+
+.productImage {
+  display: block;
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.productImage img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.productBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.productTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.productName {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card);
+  line-height: 1.2;
+}
+
+.productFabric {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card-fabric);
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.productButton {
+  margin-top: 4px;
+  min-height: 48px;
+  white-space: normal;
+}
+
+.page .product {
+  max-width: 560px;
+}
+
+@media (min-width: 1080px) {
+  .run {
+    grid-template-columns: minmax(0, 700px) minmax(260px, 340px);
+    column-gap: 80px;
+    justify-content: end;
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  .run > * {
+    grid-column: 1;
+  }
+
+  /* Stretched over the rows it sits beside, so the product can stay in view while they scroll. */
+  .run > .asideCell {
+    grid-column: 2;
+    grid-row: var(--row, auto);
+    align-self: stretch;
+    margin: 6px 0 0;
+  }
+
+  .asideCell .product {
+    position: sticky;
+    top: 24px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .asideCell .productBody {
+    align-items: stretch;
+    padding: 18px 20px 22px;
+  }
+
+  .asideCell .productBody > * {
+    align-self: flex-start;
+  }
+
+  .asideCell .productBody > .productButton {
+    align-self: stretch;
+  }
+
+  .story .image-wide {
+    width: min(100%, 1120px);
+    margin-left: auto;
+  }
+
+  .story .image-aside .frame img {
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
+
+  .story .gallery {
+    gap: 32px 20px;
+  }
+}
+
+@media (forced-colors: active) {
+  .bracket {
+    stroke: CanvasText;
+  }
+}

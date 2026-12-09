@@ -1,0 +1,190 @@
+'use client'
+
+import Image from 'next/image'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
+import { pickerPhotographsAction } from '@/app/actions/admin/site/photographs'
+import type { LibraryPhoto } from '@/lib/site/media'
+import { Button } from '@/ui/Button'
+import { Drawer } from '@/ui/Drawer'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { TextInput } from '@/ui/TextInput'
+import { Textarea } from '@/ui/Textarea'
+import { toast } from '@/ui/Toast'
+import { UploadPhoto } from './UploadPhoto'
+import styles from './PhotoPicker.module.css'
+
+export { UploadPhoto, PHOTO_UPLOAD_PATH } from './UploadPhoto'
+
+/** A photograph as documents keep it: its address, its size (uploaded ones) and this use's description. */
+export interface PickedPhoto {
+  src: string
+  width?: number
+  height?: number
+  alt: string
+}
+
+export interface PhotoPickerProps {
+  /** What the photograph is for: "Photograph", "Phone photograph", "Atelier band photograph". */
+  legend: string
+  value: PickedPhoto | null
+  onChange: (next: PickedPhoto | null) => void
+  /** The server's problems: `src` (the photograph) and `alt` (its description). */
+  errors?: { src?: string; alt?: string }
+  /** Managers and owners can upload in place. */
+  canUpload: boolean
+  /** May be left without a photograph (Remove photograph is offered). */
+  optional?: boolean
+  /** For a form sent as fields: hidden inputs `${name}.src`, `.width`, `.height`; the description is `${name}.alt`. */
+  name?: string
+}
+
+/**
+ * Chooses a photograph for an editor from the library, or uploads one in place, and asks for its
+ * description here (each use describes what the reader sees there; the library's description is
+ * offered as a start). The panel searches the library as staff type; choosing moves focus to the
+ * description. Fits inside an editor's form: nothing in the panel is sent with it.
+ */
+export function PhotoPicker({ legend, value, onChange, errors, canUpload, optional = false, name }: PhotoPickerProps) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<'library' | 'upload'>('library')
+  const [q, setQ] = useState('')
+  const [photos, setPhotos] = useState<LibraryPhoto[] | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [searching, startSearch] = useTransition()
+  const altRef = useRef<HTMLTextAreaElement>(null)
+  const focusAlt = useRef(false)
+
+  useEffect(() => {
+    if (!open || mode !== 'library') return
+    const timer = window.setTimeout(() => {
+      startSearch(async () => {
+        const answer = await pickerPhotographsAction(q).catch(() => ({ ok: false as const, message: 'The library could not be read. Please try again.' }))
+        if (answer.ok) {
+          setPhotos(answer.photos)
+          setProblem(null)
+        } else setProblem(answer.message)
+      })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [open, mode, q])
+
+  function choose(photo: LibraryPhoto, message?: string) {
+    const keepAlt = value && value.src === photo.src ? value.alt : photo.alt
+    onChange({ src: photo.src, width: photo.width, height: photo.height, alt: keepAlt })
+    setOpen(false)
+    toast({ message: message ?? `${photo.name} chosen. Check its description below.` })
+    // Once the panel has closed and handed focus back to its button, on to the description.
+    focusAlt.current = true
+    window.setTimeout(toDescription, 700)
+  }
+
+  function toDescription() {
+    if (!focusAlt.current) return
+    focusAlt.current = false
+    altRef.current?.focus()
+    altRef.current?.closest('fieldset')?.dispatchEvent(new Event('site-edit', { bubbles: true }))
+  }
+
+  return (
+    <fieldset className={styles.picker}>
+      <legend className={styles.legend}>{legend}</legend>
+      <div className={styles.current}>
+        <div className={styles.thumb}>
+          {value?.src ? (
+            <Image src={value.src} alt="" width={value.width ?? 160} height={value.height ?? 200} sizes="160px" quality={60} className={styles.thumbImage} />
+          ) : (
+            <span className={styles.none}>No photograph</span>
+          )}
+        </div>
+        <div className={styles.side}>
+          {errors?.src ? (
+            <p id={`${id}-src-error`} className={styles.problem} role="alert">
+              <Icon name="alert" size={16} /> {errors.src}
+            </p>
+          ) : null}
+          <div className={styles.buttons}>
+            <Button type="button" variant="secondary" onClick={() => setOpen(true)} onFocus={() => {
+                // The panel hands focus back here as it closes (twice: the browser, then the panel); move on after both.
+                if (focusAlt.current) window.setTimeout(toDescription, 0)
+              }} aria-describedby={errors?.src ? `${id}-src-error` : undefined} aria-haspopup="dialog">
+              {value?.src ? 'Change photograph' : 'Choose a photograph'}
+            </Button>
+            {optional && value?.src ? (
+              <Button type="button" variant="text" onClick={() => onChange(null)}>
+                Remove photograph
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      {value?.src ? (
+        <Field id={`${id}-alt`} label="Description" hint="What this photograph shows, for customers who cannot see it: who or what, the colour and the view." error={errors?.alt}>
+          {(p) => <Textarea {...p} ref={altRef} name={name ? `${name}.alt` : undefined} value={value.alt} rows={2} maxLength={300} onChange={(e) => onChange({ ...value, alt: e.target.value })} />}
+        </Field>
+      ) : null}
+      {name && value?.src ? (
+        <>
+          <input type="hidden" name={`${name}.src`} value={value.src} />
+          {value.width ? <input type="hidden" name={`${name}.width`} value={value.width} /> : null}
+          {value.height ? <input type="hidden" name={`${name}.height`} value={value.height} /> : null}
+        </>
+      ) : null}
+
+      <Drawer open={open} onClose={() => setOpen(false)} title={value?.src ? 'Change photograph' : 'Choose a photograph'} subtitle={legend} side="bottom" width={720}>
+        {canUpload ? (
+          <div className={styles.modes} role="group" aria-label="Where the photograph comes from">
+            <button type="button" className={styles.mode} aria-pressed={mode === 'library'} onClick={() => setMode('library')}>
+              From the library
+            </button>
+            <button type="button" className={styles.mode} aria-pressed={mode === 'upload'} onClick={() => setMode('upload')}>
+              Upload a photograph
+            </button>
+          </div>
+        ) : null}
+        {mode === 'upload' && canUpload ? (
+          <UploadPhoto submitLabel="Upload and choose" onUploaded={(photo, message) => choose(photo, `${message} It is chosen here. Check its description below.`)} />
+        ) : (
+          <>
+            <Field id={`${id}-q`} label="Find a photograph" hint="By its name, description or who took it.">
+              {(p) => (
+                <TextInput
+                  {...p}
+                  type="search"
+                  value={q}
+                  autoComplete="off"
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.preventDefault()
+                  }}
+                />
+              )}
+            </Field>
+            <p className={styles.count} aria-live="polite">
+              {searching && !photos ? 'Looking in the library.' : photos ? (photos.length === 1 ? '1 photograph' : `${photos.length === 60 ? 'The first 60' : photos.length} photographs`) : ''}
+            </p>
+            {problem ? (
+              <p role="alert" className={styles.problem}>
+                {problem}
+              </p>
+            ) : null}
+            <ul className={styles.grid}>
+              {(photos ?? []).map((photo) => (
+                <li key={photo.src}>
+                  <button type="button" className={styles.tile} aria-pressed={value?.src === photo.src} onClick={() => choose(photo)}>
+                    <span className={styles.tileFrame}>
+                      <Image src={photo.src} alt="" width={photo.width} height={photo.height} sizes="(min-width: 768px) 160px, 44vw" quality={60} className={styles.tileImage} />
+                    </span>
+                    <span className={styles.tileName}>{photo.name}</span>
+                    <span className={styles.tileMeta}>{photo.kind === 'uploaded' ? 'Uploaded' : 'Comes with the shop'}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Drawer>
+    </fieldset>
+  )
+}

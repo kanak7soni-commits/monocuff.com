@@ -1,0 +1,445 @@
+# The office (/admin): foundation and how to build on it
+
+The staff office ("Atelier office", `store.office.name`) is specified in ADMIN.md. This page is
+the contract the section assignments (orders and returns, products and stock, overview,
+customers, messages and staff) build on. Read CLAUDE.md, design/DESIGN.md §13 and
+src/ui/README.md first.
+
+## Where things go
+
+| What | Where |
+|---|---|
+| Server code (reads, changes, transactions) | `src/server/admin/<area>.ts` with `import 'server-only'` |
+| Server Actions | `src/app/actions/admin/<area>.ts` (`'use server'`) |
+| Pages | `src/app/(admin)/admin/(office)/<section>/…/page.tsx` (the `(office)` route group gives the header and navigation; the address is still `/admin/<section>/…`). `(office)/page.tsx` is the overview. Pages that stand alone (sign-in, password) are in `(bare)/`. |
+| Office-only components | `src/ui/admin/<Name>/index.tsx` + `<Name>.module.css` |
+| Pure helpers | `src/lib/admin-*.ts` (no request, no database; unit-tested) |
+| Tests | `tests/integration/admin-<key>.test.ts`, `tests/e2e/admin-<key>.spec.ts`, unit tests in `tests/unit/` |
+
+`src/app/(admin)/admin/layout.tsx` gives every office page `ToastRegion`, `robots: noindex` and
+the title template "Orders | Atelier office" (set `export const metadata = { title: 'Orders' }`).
+`(office)/layout.tsx` adds the header (selvedge, wordmark, office name, who is signed in, Change
+password, Sign out), the navigation for the staff member's role and `<main id="main">`.
+`(office)/error.tsx` and `(office)/not-found.tsx` render inside that frame: call `notFound()` for an
+unknown order number. `(office)/[...missing]/page.tsx` sends any address no page answers
+(/admin/ordrs) there too, with a 404; a section's own pages are more specific, so they always win
+over it. On phones, Change password and View the shop sit under the page (the header has no room).
+A component gallery is at `/styleguide/admin` (development only).
+
+The router keeps up to three recently visited pages in the document, hidden (React Activity), and
+brings back their state. Keep that in mind: a dialog left open is closed when its page is hidden
+(ConfirmDialog does this), forms holding secrets are wrapped in `ResetWhenHidden`, and nothing may
+rely on CSS that looks at the whole document (`:has()` on the frame) to know which page is shown.
+For anything else that must happen when a page is hidden, use `useWhenHidden(callback)` (from
+`@/ui/admin/ResetWhenHidden`) rather than an effect's clean-up: React's development check runs
+every clean-up once as a component first appears, which would otherwise clear a form typed into
+before the page was interactive.
+Sign out is a plain form POST to `/admin/sign-out` (a route handler) and a full page load, so no
+office page stays in memory for the next person at a shared computer.
+
+## Data (src/server/db/schema.ts, migration drizzle/0003_admin_office.sql)
+
+- `staff` (email unique and lower case, name, role `owner | manager | assistant`, scrypt
+  `password_hash`, `active`, `must_change_password` for temporary passwords, `last_sign_in_at`).
+  Never delete a staff row: the audit log refers to it. Deactivate instead.
+- `staff_sessions` (id = SHA-256 of the cookie token, staff_id, created_at, last_seen_at,
+  expires_at, user_agent).
+- `staff_actions`, the audit log (staff_id, action, entity, entity_id, detail jsonb, created_at).
+- `stock_movements` (variant_id, delta ≠ 0, `stock_after`, reason `received | correction | damaged |
+  returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
+  note). Each size's history starts with its opening stock as `received` ("Opening stock"): the
+  migration writes it for sizes that had stock before the office existed, and the seed for its own.
+- `order_notes` (order_id, staff_id, body), never shown to customers.
+- `refunds` (order_id, return_id, payment_id, amount in paise > 0, method `original | upi | bank`,
+  payee jsonb for UPI or bank details, reason, status `pending | processed`, provider_ref,
+  staff_id, created_at, processed_at). `payment_id` is the payment refunded: a payment whose
+  events include `REFUND_DUE` (src/server/orders.ts) is settled once a refund names it.
+- Indexes for the lists: orders by created_at, (status, created_at), (payment_status,
+  created_at), email, mobile; returns by (status, created_at); payments' events (GIN, for
+  `events @> '[{"type":"refund_due"}]'`); outbox by created_at; users by created_at;
+  notify_requests by (variant_id, notified_at); refunds by (status, created_at); audit by
+  (entity, entity_id, created_at) and (staff_id, created_at); stock movements by
+  (variant_id, created_at).
+
+## Roles and permissions (permissions.ts, pure)
+
+`can(role, permission)`, `PERMISSIONS`, `permissionsFor(role)`, `sectionsFor(role)`,
+`ROLE_LABELS`, `ROLE_DESCRIPTIONS`, `ADMIN_SECTIONS`, `permissionForPath(path)`; the navigation's
+groups `ADMIN_GROUPS` (Shop, Catalogue, Site, Settings), `groupsFor(role)`, `sectionsInGroup(group)`.
+Each section has a `group`, and Site and Settings sections a `description` (what
+the screen changes on the shop, in one line) and `shopHref`. `/admin/site` and `/admin/settings` list
+their group's screens with when each last changed; `/admin/preview/…` (staff-only previews of drafts)
+needs content.view.
+
+| Permission | owner | manager | assistant | Covers |
+|---|---|---|---|---|
+| `overview.view`, `orders.view`, `returns.view`, `customers.view`, `stock.view`, `products.view`, `messages.view` | yes | yes | yes | Open and read the section |
+| `orders.fulfil` | yes | yes | yes | Mark packed, Ship, Add tracking event, Mark delivered |
+| `orders.note` | yes | yes | yes | Internal notes |
+| `returns.process` | yes | yes | yes | Mark picked up, Mark received (restock or not), Mark exchanged |
+| `stock.adjust` | yes | yes | yes | Stock adjustments with a reason |
+| `orders.cancel` | yes | yes | no | Cancel before shipping |
+| `refunds.issue` | yes | yes | no | Record a refund (order, return, or a payment marked refund due) |
+| `returns.cancel` | yes | yes | no | Cancel a return |
+| `products.edit` | yes | yes | no | Words, images, colours, sizes |
+| `products.price` | yes | yes | no | Price and sale price |
+| `products.publish` | yes | yes | no | Draft, active, archived |
+| `products.create` | yes | yes | no | New products |
+| `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
+| `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
+| `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
+| `settings.edit` | yes | no | no | Store details, contact and legal, policies and promises, delivery, appearance, Women and Men; restoring their versions |
+| `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
+
+Hiding a button is a courtesy; the check is always on the server.
+
+## Who is signed in (session.ts)
+
+- `getStaff(): Promise<StaffViewer | null>`: React `cache`d, request-time (reads the cookie), so
+  render inside `<Suspense>`. `StaffViewer = { id, email, name, role, mustChangePassword, sessionId }`.
+- `requireStaff(permission?, next?)`: for pages. Signed out: redirect to
+  `/admin/sign-in?next=…`; temporary password: to `/admin/password`; role without the
+  permission: to `/admin/no-access`. Returns the `StaffViewer`.
+- `authorizeStaff(permission?)`: for Server Actions. Returns `{ ok: true, staff }` or
+  `{ ok: false, message }` ("Only managers and owners can do this.") to hand back as it is. Never throws.
+- Cookie `store.storageKeys.staff` (`…_staff`): httpOnly, sameSite strict, secure in production,
+  path `/`. The token is random; only its SHA-256 is stored. Twelve hours from the last request
+  (sliding; moved on at most once a minute), seven days at most. Signing in always issues a new
+  token and ends the one this browser held. Deactivating a staff member ends their sessions at once
+  (the lookup requires `active`). `endStaffSessions(tx, staffId, exceptSessionId?)` ends every
+  session of a staff member (use it on deactivation, role change if you wish, password reset).
+- `src/proxy.ts` does the page-load redirects before anything renders (signed out, temporary
+  password, section not in the role, signed-in visit to sign-in), refreshes the cookie, and sends
+  `X-Robots-Tag: noindex, nofollow` on every /admin response. Pages and actions still check.
+
+## Signing in (auth.ts)
+
+`signInStaff(email, password, { userAgent })`: generic failure `STAFF_SIGN_IN_FAILED` ("The email
+or password is not right.") for an unknown address, a wrong password or a deactivated account,
+with a decoy hash so the timing does not tell them apart. Limits (src/server/rate-limit.ts): five
+attempts per email address and twenty per network address in fifteen minutes, counted before the
+password is checked; the fifth wrong password locks the address for fifteen minutes from the
+first, even for the right password ("Too many attempts to sign in. Please try again in 12
+minutes."). A successful sign-in clears that email address's count. `changeOwnPassword(current, new)`:
+at least 12 characters, ends the staff member's other sessions. Actions:
+`staffSignInAction`, `staffSessionAction`, `changePasswordAction` (src/app/actions/admin/auth.ts);
+signing out is `POST /admin/sign-out` (same-site only).
+
+## Writing a change: the pattern
+
+```ts
+// src/server/admin/orders.ts
+import 'server-only'
+export async function markPacked(staff: StaffViewer, number: string): Promise<AdminResult> {
+  return db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(eq(orders.number, number)).for('update')
+    if (!order) return refused('We could not find that order.')
+    if (order.status !== 'confirmed') return refused(`Order ${number} is ${statusChip('order', order.status).label.toLowerCase()}, so it cannot be packed.`)
+    await tx.update(orders).set({ status: 'packed' }).where(eq(orders.id, order.id))
+    await recordAction(tx, staff, 'order.packed', 'order', number)
+    return { ok: true, message: `Order ${number} marked packed.` }
+  })
+}
+
+// src/app/actions/admin/orders.ts
+'use server'
+const schema = z.object({ number: z.string().regex(ORDER_NUMBER) })
+export async function markPackedAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult> {
+  const access = await authorizeStaff('orders.fulfil')
+  if (!access.ok) return access
+  const parsed = schema.safeParse(Object.fromEntries(form))
+  if (!parsed.success) return invalid(parsed.error)
+  const result = await markPacked(access.staff, parsed.data.number)
+  if (result.ok) refresh()           // and revalidateTag('stock' | 'catalog', 'max') when the shop shows it
+  return result
+}
+```
+
+- Results: `AdminResult` from src/lib/admin-result.ts (`{ ok: true, message? } | { ok: false,
+  message, fieldErrors? }`), with `invalid(zodError)` and `refused(message)`. `fieldErrors` keys
+  are the form fields' `name`s; ConfirmDialog and forms show each beside its field.
+- Check state inside the transaction, under `for('update')`, so two people pressing at once
+  cannot ship twice. Several rows → one transaction.
+- **Audit**: `recordAction(tx, staff, action, entity, entityId, detail?)` in the same transaction.
+  Actions read `entity.past_tense` (`order.shipped`, `refund.issued`, `stock.adjusted`,
+  `staff.role_changed`; it throws otherwise); `entityId` is what staff recognise (order or return
+  number, product slug, variant id, staff id); `detail` holds what changed (`{ from, to }`, amount,
+  AWB), never a password, full card or bank account number. `listActions({ entity, entityId })`
+  or `listActions({ staffId })` reads the trail with `label` in words ("Marked packed") for
+  `Timeline`. Add a label for each new action in `LABELS` (audit.ts).
+- **Stock** (src/server/stock-movements.ts): never update `variants.stock` directly.
+  `moveStock(tx, { variantId, delta, reason, staffId, orderId?, returnId?, note? })` changes
+  it in one statement, refuses to go below zero (`{ ok: false, reason: 'below-zero', stock }`)
+  and returns `{ before, after, backInStock }` (send Notify me messages when `backInStock`).
+  `restockReturned(tx, returnId, [{ returnLineId, note }], staffId)` puts received pieces back
+  (reason `returned`). The order engine writes `order`, `order_cancelled` and `order_expired` itself.
+  A customer's return request moves no stock. After stock changes: `revalidateTag('stock', 'max')`.
+- **Messages to customers** go through src/server/messages.ts (outbox), in the house voice. Add a
+  narrowly scoped sender there per message and test it.
+- **Money**: paise, `formatINR`, `<Price>`; refunds against stored order amounts, never more than
+  paid minus refunded.
+
+## Products, photographs and stock (products.ts, images.ts, stock.ts)
+
+- **Products** (`src/server/admin/products.ts`, actions in `src/app/actions/admin/products.ts`):
+  `listOfficeProducts`, `getOfficeProduct(slug)`, `productFormOptions()`; `createProduct` (a draft
+  with its first colour and sizes at no stock; SKUs from the style code), `updateProductDetails`
+  (the web address changes only while the product has never been in the shop),
+  `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
+  full price waits in `compare_at_price` while on sale), `setProductStatus` (active needs a main
+  photograph and a size in stock; publishing answers the Notify me requests of sizes in stock),
+  `addColour`, `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
+  `productHistory(productId)` reads its audit trail by id (whole after a draft's address changes,
+  SKU changes included).
+  `/admin/products/new` is reserved: no product can take the address `new`.
+- **Photographs** (`images.ts`): uploaded through the route handler
+  `POST /admin/products/<slug>/photographs` (a photograph is up to 15 MB; Server Actions take 1 MB),
+  which src/proxy.ts leaves out so the body is not buffered twice. `processPhotograph` checks the
+  bytes (JPEG, PNG or WebP), turns it upright, makes it 2,000 px wide (at least 1,000 px), a JPEG at
+  quality 86 without camera metadata, and reads its size. Files go through `src/server/storage`
+  (`fileStorage()`: local disk under public/uploads, or `UPLOAD_DIR`; served by
+  `src/app/uploads/[...path]/route.ts` once a production server is running). Alt text is required
+  and checked (`altTextProblem`). The main photograph leads the gallery; a product in the shop keeps
+  one. Removing a photograph never deletes the file: orders show what they were sold with.
+- **Stock** (`stock.ts`, action in `src/app/actions/admin/stock.ts`): `listStock`, `stockCounts`,
+  `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, or a count,
+  refused when the stock moved since the form was opened; any adjustment that leaves the size in
+  stock answers its waiting Notify me requests). **`notifyBackInStock(tx, variantIds)`**
+  (src/server/back-in-stock.ts, re-exported by stock.ts) sends the back-in-stock message
+  (`sendBackInStock` in src/server/messages.ts) once per customer and size to the waiting Notify me
+  requests of those sizes that are in stock now and in the shop, and marks them notified, in the
+  caller's transaction: call it whenever a size can come back (adjustments, restocked returns,
+  cancelled orders, publishing; the order engine calls it when an unpaid order's time to pay runs
+  out and its pieces go back). Checkout refuses a piece whose product was archived or moved to
+  draft after it went in the bag ("… is no longer available. Please remove it from your bag.").
+- **The shop's cache** (`shop-cache.ts`): after a product change `expireCatalogue()` expires the
+  'catalog' tag at once (`{ expire: 0 }`), so the next request for a collection, product page,
+  search or the home page is fresh; after a stock adjustment `revalidateStock()` revalidates the
+  'stock' tag in the background, as the order engine does. `expireCatalogue()` also notes the
+  change (`noteCatalogueChanged`, src/lib/catalogue-changes.ts), and src/proxy.ts then reads its
+  list of product pages again on the next request: an archived product answers 404 at once and a
+  product just published opens at once. On another server behind the same load balancer the list
+  is at most a minute old, and an address missing from it is looked up again (at most once a second).
+
+## Orders, returns, refunds and messages (orders.ts, returns.ts, refunds.ts, messages.ts)
+
+Actions in `src/app/actions/admin/orders.ts` and `returns.ts`; each checks the session and permission
+(`authorizeStaff`), the server function checks the permission again, validates with zod, locks the
+order (then the return, then sizes in variant order) in one transaction (`transact`, tx.ts: retried
+after a deadlock, a thrown `Refusal` rolls back), writes the audit entry and stock movements, and
+writes the customer's message to the outbox **in the same transaction** (every office sender in
+src/server/messages.ts takes the transaction as its last argument), so a change is never saved
+without its message nor a message written for a change rolled back. On success the action calls
+`refresh()` (and `revalidateTag('stock', 'max')` when stock moved): the customer's account and
+Track an order read the order at request time and show the new state on their next load.
+
+| Step | Function | Permission | Status | Stock | Message |
+|---|---|---|---|---|---|
+| Mark packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
+| Mark shipped | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
+| Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
+| Mark delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
+| Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
+| Issue refund | `issueRefund` (amount in rupees, method, payee, reference) | `refunds.issue` | payment status follows | | `refund-issued` with amount, where, and the day by |
+| Pay a refund to pay | `payRefund` | `refunds.issue` | pending → processed | | `refund-issued` |
+| Add note | `addOrderNote` | `orders.note` | | | |
+| Mark picked up | `markPickedUp` | `returns.process` | → picked_up | `exchange` (sizes handed over) | `return-picked-up` |
+| Mark received | `markReceived` (per line: restock, condition) | `returns.process` | → received | `returned`, Notify me | `return-received` |
+| Refund the return | `refundReturn` | `refunds.issue` | → refunded | | `return-refunded` |
+| Mark exchanged | `markExchanged` | `returns.process` | received → exchanged | | |
+| Cancel return | `cancelReturn` | `returns.cancel` | before pickup → cancelled | | `return-cancelled` |
+
+- **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
+  than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
+  than the items sent back for a refund. `original` goes through the payment provider (the refund's
+  id is the idempotency key): the refund is first saved as pending in its own transaction, the
+  provider is asked **outside any transaction** (no row stays locked while it answers, and a
+  commit that fails afterwards cannot lose the id of money already sent), then a second
+  transaction marks it paid and writes the message. A provider that does not answer leaves the
+  refund pending ("Refund to pay" on the order, "Pay ₹… back" on its return) and the step answers
+  `{ ok: true, pending: true }`, so pressing again cannot record it twice; a return with a pending
+  refund refuses a second one. A reference typed when paying means staff made the refund in the
+  provider's dashboard: it is kept and the provider is not asked again. Cash on delivery goes to a
+  UPI ID or bank account once staff have made the transfer and typed its reference (UTR), in one
+  transaction; the audit keeps only the account's last four digits.
+  `listRefundsOwed()` lists pending refunds and payments marked `refund_due` not yet covered,
+  oldest first (for the overview); `refundOwedCondition()` is the same test in SQL (the orders
+  list's "Refund due" filter, which also shows a checkout never placed whose payment arrived late).
+- **Reads**: `listOrders`, `orderQueueCounts`, `getOrderDetail` (lines with HSN and GST, payments
+  and events, shipment, returns, refunds and what is left, notes, audit, account, SKUs);
+  `listReturns`, `returnQueueCounts`, `getReturnDetail`; `listMessages`, `sentTemplates`,
+  `messagesAbout(reference, recipients)` (bodies through `bodyForStaff`, sign-in codes never
+  searchable).
+- **The GST invoice**: `/admin/orders/<number>/invoice` (the `(print)` group) renders the shop's
+  `TaxInvoice` for staff once the order has shipped.
+
+## The site: settings, pages, journal, photographs (src/server/admin/site)
+
+The office's engine for everything customers read besides the catalogue (documents with drafts,
+versions, the conflict refusal, restore, the photographs library, previews) and how its screens are
+built is in **src/server/site/README.md**, with the Announcement (`/admin/site/announcement`) as the
+worked example. Its audit entities are `document` (the key), `page` (the address), `story` (the
+address) and `media` (the photograph's id); `category`, `fabric` and `subscriber` are reserved for the
+catalogue lists and the newsletter.
+
+## Women and Men (/admin/sides; site/sides.ts, src/lib/admin-sides.ts, src/lib/sides-scan.ts)
+
+Catalogue, Women and Men turns a side of the shop off or on (spec/SIDES.md §18.1, §20). Every role
+reads the screen (`content.view`); only the owner changes it (`settings.edit`, checked in the action
+and again in `setSideOpen`). The rest of the shop's model is in src/server/site/README.md, "Women and
+Men".
+
+| What | Where |
+|---|---|
+| Each side's row, the unisex note, the history (`loadSidesScreen`, `sideFacts`, `sidesHistory`) | `site/sides.ts`; words in `src/lib/admin-sides.ts` (`onFacts`, `offFacts`, `lastChangeLine`, `historyLine`) |
+| The dialog's numbers, read when it opens (`sideImpact(side)`: collections, stories, products and the unisex ones, fabrics that leave, what the shop will then sell, bags, wishlists, unpaid orders and until when, open orders, returns, Notify me waiting and to be sent) | `site/sides.ts`; `turnOffWords`, `turnOnWords` |
+| "Worth reading again" (`worthReadingFor(side)`: every page, story, the open side's home page, menus, footer, announcement, collection introductions, the store's words and the fabrics, resolved for the new state, then scanned) | `site/sides.ts`; the scan in `src/lib/sides-scan.ts` |
+| The change (`setSideOpen`): one transaction (the setting and its version, the revision, the audit entry `sides.turned_off` / `sides.turned_on` on entity `site` / `settings.sides` with the numbers agreed to and the note; on turning on, `notifyBackInStock` for that side's sizes with the scope being written), then `expireForSides()` | `site/sides.ts`, `shop-cache.ts` |
+| Server Actions: `sideDialogAction(side, open)`, `turnSideAction(form)` (side, on/off, version, note) | `src/app/actions/admin/site/sides.ts` |
+| The header's state line ("Men is off", on phones the line under the bar), the marks on Products, Product edit, Stock, Categories, Fabrics, Size guide, Home pages, Collections, Menus and footer, Journal and Pages | `src/ui/admin/AdminHeader`, `_shell/StaffHeader.tsx`, each screen; words in `src/lib/admin-sides.ts` |
+| The staff preview of the open side's home page and header in the proposed state | `/admin/preview/sides/[side]?off=men` / `?on=men` |
+
+Refusals: a form older than the setting ("Priya Nair changed this at 3:40 pm. Open the latest
+version to see their change."), the last side open ("Keep Women or Men open: the shop needs at
+least one."), a change to what is already so. Nothing is ever deleted either way.
+
+**The sides and the cache.** Turning a side expires every tag the sides touch at once
+(`SIDE_TAGS`: `site:sides`, `catalog`, `stock`, `site:settings`, `site:categories`, `site:pages`,
+`site:stories` and every document's tag) and the proxy's path lists, so the next request for any page
+waits for the new state (proved on a production build for every route family, both ways, by
+tests/e2e/sides-core.spec.ts). One race remains in Next.js itself, and is guarded:
+- `'use cache'` entries are dated from the moment their work began
+  (node_modules/next/dist/server/use-cache/use-cache-wrapper.js, `timestamp: startTime`), so one
+  that began before the change and was stored after it is still expired by the change. Safe. Each
+  catalogue read also takes the scope's state as part of its key, so an entry worked out in one
+  state never answers for another.
+- **A page** in the page cache is dated when it is stored (`FileSystemCache.set`: `lastModified:
+  Date.now()`), not when its render began. A page that began rendering before the change was
+  committed (with the old sides, menus and catalogue) and was stored just after the change expired
+  its tags would have been served as fresh until it next expired: the review's "a page computed
+  before the change stored after it". `src/server/page-cache.cjs` (the `cacheHandler` in
+  next.config.ts) is Next.js's own file-system cache with one guard: it notes when each key was
+  first read since it was last written, and when `site:sides` is expired it records the fence; a page
+  written afterwards whose first read came before the fence is served as missing once more (as an
+  expired tag is), so it is drawn again before anyone sees it. Precise whatever a render's length,
+  at most one extra render per page per change; tests/unit/sides-page-cache.test.ts shows the race
+  with the built-in cache and the guard.
+- `expireForSides()` expires everything once more `SIDES_SETTLE_MS` (10 s) after the change, for a
+  host whose page cache is its own (a platform's ISR cache does not use this `cacheHandler`).
+- Another server behind a load balancer keeps its own tags and proxy lists (a minute at most for the
+  proxy); its pages check for themselves (§18.3) and show at worst the ordinary 404.
+
+## Overview, customers and staff (overview.ts, customers.ts, staff.ts)
+
+- **Overview** (`overview.ts`, pure parts in src/lib/admin-overview.ts; page `(office)/page.tsx`,
+  `overview.view`): `overviewFigures(now?)` gives today and the last seven days (today included) by
+  the calendar day in India: orders, sales including GST, net of GST and the average order, from the
+  orders' **stored** totals (`total`, `tax_total`), never recomputed. An order counts on the day it
+  was placed (`placed_at`: paid, or confirmed for cash on delivery); one cancelled since is left out
+  and counted apart; a checkout never paid for has no `placed_at`. `overviewWork(limit?)` gives the
+  first few of each list of work waiting and how many there are: orders to pack (oldest first),
+  packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
+  (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to 3,
+  products in the shop) and sold-out sizes with Notify me requests waiting.
+- **Customers** (`customers.ts`, read-only, `customers.view`): `listCustomers({ q, sort, page })`
+  finds accounts by name, mobile number however typed, email address or one of their order numbers
+  (sorts `joined`, `name`, `orders`, `spent`, `last`); `getCustomer(id)` gives contact details,
+  consents with their dates (order updates on WhatsApp; the newsletter, with where it was signed up
+  for or when it was left), saved addresses, orders placed signed in, orders placed **as a guest
+  with the same email address or mobile number** (shown apart, "probably theirs"), returns of
+  both, and what they spent and were refunded.
+- **Staff** (`staff.ts`, actions in `src/app/actions/admin/staff.ts`, owners only, `staff.manage`):
+  `listStaff`, `getStaffMember` (what they changed in the office, sign-ins left out; changes made to
+  the account and by whom; devices signed in now), `addStaff` (name, email, role; a temporary
+  password made on the server, returned **once** in the result, kept only as a hash, never in the
+  audit), `changeStaffRole`, `deactivateStaff` (ends their sessions at once), `reactivateStaff` (a
+  new temporary password: the old one is not trusted again), `resetStaffPassword` (ends their
+  sessions). Both lift the sign-in lock on the email address (`clearStaffSignInLimit`, auth.ts), so
+  someone locked out by wrong passwords signs in with the temporary one at once. The page keeps
+  Reactivate's PasswordDialog rendered once the person is active again (`trigger.hidden`): the
+  refresh after the change would otherwise unmount it and the password would never be seen. The rules (`staffChangeProblem`, src/lib/admin-staff.ts): nobody changes their own
+  role, deactivates themselves or resets their own password here (Change password is for that), and
+  the last active owner is never demoted or deactivated. Each change locks the active owners' rows
+  and the staff member's in one statement in id order and checks again that the one acting is still
+  an active owner, so two owners demoting each other at once leave one owner. Audit actions
+  `staff.created`, `staff.role_changed` `{ from, to }`, `staff.deactivated` `{ sessionsEnded }`,
+  `staff.reactivated`, `staff.password_reset` `{ sessionsEnded }`; `staffAuditDetail` writes them in words.
+
+### The lists' addresses (URL conventions)
+
+Every office list keeps its view in the address, with the names its own filters and sortable
+headings write, so a link from elsewhere (the overview, a customer's page) opens exactly the view
+staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
+
+| List | Parameters |
+|---|---|
+| `/admin/orders` | `q` (number, name, mobile, email), `status` (an order status), `payment` (a payment status or `refund_due`), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `total`, `dir` `asc` \| `desc`, `page` |
+| `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `amount`, `dir`, `page` |
+| `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
+| `/admin/customers` | `q` (name, mobile, email, order number), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
+| `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `waiting` \| `sent`, `page` |
+
+The overview's links are `OVERVIEW_LINKS` and `ordersPlacedHref(from, to)` in
+src/lib/admin-overview.ts (for example orders to pack: `/admin/orders?status=confirmed&sort=placed&dir=asc`).
+
+## Pages: the pattern
+
+```tsx
+export const metadata: Metadata = { title: 'Orders' }
+export default function OrdersPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
+  return (
+    <>
+      <PageHeader title="Orders" description="…" />
+      <Suspense fallback={<Skeleton lines={8} />}>
+        <OrdersList searchParams={searchParams} />
+      </Suspense>
+    </>
+  )
+}
+async function OrdersList({ searchParams }) {
+  const staff = await requireStaff('orders.view', '/admin/orders')
+  const params = await searchParams
+  const status = oneOf(params, 'status', ORDER_STATUSES)
+  const sort = sortParam(params, ['placed', 'total'], { key: 'placed', dir: 'desc' })
+  const page = pageParam(params)
+  …
+  return <><FiltersBar …/><DataTable …/><Pagination …/></>
+}
+```
+
+Static parts (titles) in the shell; anything that reads the session, the database at request
+time or `searchParams` inside `<Suspense>` with a quiet skeleton. Pass `now` to `Timeline` and
+`formatStamp` when rendering outside a request.
+
+## Helpers (pure, src/lib)
+
+- `admin-query.ts`: `param`, `oneOf`, `dateParam`, `pageParam`, `sortParam`, `hrefWith(path,
+  params, changes)` (changing anything but the page returns to page 1), `pageWindow`, `lastPage`.
+- `admin-format.ts`: `formatStamp(date, now)` ("Today, 10:12 am", "Tuesday 27 October, 9:05 am"),
+  `formatDay`, `countLabel(3, 'order')`, `bodyForStaff(template, body)` (**the Messages screen
+  must show bodies through it**: it hides customers' one-time sign-in codes, which would otherwise
+  let anyone in the office sign in as the customer).
+- `admin-paths.ts`: `ADMIN_HOME`, `ADMIN_SIGN_IN`, `ADMIN_SIGN_OUT`, `ADMIN_PASSWORD`, `ADMIN_NO_ACCESS`,
+  `safeAdminPath(next)` (office paths only), `adminSignInHref(next)`, `isAdminPath`, `isInSection`.
+- `admin-result.ts`: `AdminResult`, `invalid`, `refused`.
+- `staff-account.ts`: `staffEmailSchema`, `staffNameSchema`, `staffPasswordSchema` (12–256
+  characters), `staffRoleSchema`, `generateStaffPassword()` ("kq7m-x3pt-9wnc-h2fd"; safe in the browser too).
+- `password.ts` (Node only): `hashPassword`, `verifyPassword`, `decoyPasswordCheck` (scrypt,
+  shared with customer accounts).
+
+## Components (src/ui/admin, see also src/ui/README.md)
+
+`PageHeader`, `AdminSection`, `DataTable`, `FiltersBar` (+ `FilterSearch`, `FilterSelect`,
+`FilterDate`), `Pagination`, `StatusChip` (+ `Chip`, `statusChip`, `statusOptions`,
+`stockStatus`), `KeyValue`, `Timeline` (+ `TrackingTimeline` re-exported for shipments),
+`ConfirmDialog`, `AdminBare`, `ResetWhenHidden`, `AdminHeader`/`StaffMenu`, `AdminNav`. One filled primary button
+per view; destructive steps go through `ConfirmDialog` with a confirm button that names the
+action ("Cancel order TN-0421").
+
+## Accounts
+
+`npm run admin:create -- --email … --name "…" --role owner` (asks for a password, or prints a
+temporary one once); `--reset-password` for an existing account. Outside production `npm run
+db:seed` adds Priya Nair (owner, priya@…), Arjun Shah (manager) and Neha Kulkarni (assistant),
+password `atelier-office-2026`. Expired staff sessions are deleted by the
+`/api/cron/expire-orders` job (`pruneStaffSessions`).

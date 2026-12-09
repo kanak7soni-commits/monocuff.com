@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Return items | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fld{height:50px;padding:0 14px;border:1px solid #77809A;border-radius:0;background:#F7F6F2;font-size:15px;width:100%}
+.fld:focus{outline:2px solid #1A2238;outline-offset:2px}
+select.fld{appearance:none;-webkit-appearance:none;padding-right:40px}
+.sel{position:relative}.sel svg{position:absolute;right:16px;top:50%;margin-top:-4px;pointer-events:none}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lab{font-size:14px;font-weight:500}
+.opt{font-weight:400;color:#4A5470}
+.help{font-size:13px;line-height:1.45;color:#4A5470}
+.step{width:34px;height:34px;flex:none;border:1px solid #1A2238;border-radius:50%;display:grid;place-items:center;font:500 15px/1 'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.h2s{margin:0;display:flex;align-items:center;gap:14px;font-family:'Baskervville',Georgia,serif;font-weight:400;font-size:28px;line-height:1.1}
+.tbtn{border:0;background:none;padding:0;min-height:24px;font-size:14px;color:#1A2238;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.tbtn:hover{color:#A3302A}
+.hid{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.hid:disabled{cursor:not-allowed}
+.box{width:22px;height:22px;border:1px solid #1A2238;display:grid;place-items:center}
+.hid:focus-visible+.box,.hid:focus-visible+.ring{outline:2px solid #1A2238;outline-offset:3px}
+.ring{width:20px;height:20px;border:1px solid #1A2238;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+.ring span{width:10px;height:10px;border-radius:50%}
+.opt-row{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr);gap:14px;align-items:start;padding:18px 20px;cursor:pointer}
+.opt-row+.opt-row{border-top:1px solid #C8CCD4}
+.chip{position:relative;display:flex;flex-direction:column;gap:4px;padding:14px 16px;cursor:pointer}
+.chip:has(.hid:focus-visible){outline:2px solid #1A2238;outline-offset:2px}
+</style>
+</helmet>
+<div class="grain" style="display: flex; flex-direction: column; min-height: 2820px; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <div style="min-height: 34px; padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: center; font-size: 13px; color: #4A5470; border-bottom: 1px solid #C8CCD4; text-align: center"><span>Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.</span><a href="#">Book a fitting</a></div>
+  <header style="max-width: 1440px; width: 100%; margin: 0 auto; padding: 14px clamp(16px, 4.5vw, 64px); display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center">
+    <div role="group" aria-label="Shop for" style="justify-self: start; display: inline-flex; border: 1px solid #77809A; height: 38px">
+      <button type="button" aria-pressed="true" style="border: 0; background: #1A2238; color: #F7F6F2; padding: 0 16px; font-size: 14px; font-weight: 500">Women</button>
+      <button type="button" aria-pressed="false" style="border: 0; background: transparent; padding: 0 16px; font-size: 14px">Men</button>
+    </div>
+    <a href="Home.dc.html" aria-label="Tenter, home" style="text-decoration: none; font-family: 'Baskervville', Georgia, serif; font-size: 28px; letter-spacing: .34em; margin-right: -.34em">TENTER</a>
+    <div style="justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 22px; font-size: 14px">
+      <button type="button" aria-haspopup="dialog" style="display: flex; align-items: center; gap: 10px; width: 200px; height: 38px; padding: 0 12px; border: 1px solid #77809A; background: #F7F6F2; color: #4A5470; text-align: left"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.8" fill="none" stroke="#1A2238" stroke-width="1.4"></circle><path d="M13.3 13.3 17.5 17.5" stroke="#1A2238" stroke-width="1.4"></path></svg>Search</button>
+      <a href="Account.dc.html" class="navlink" aria-current="true" style="text-decoration: underline; text-decoration-color: #A3302A; text-underline-offset: 8px; text-decoration-thickness: 2px">Account</a>
+      <a href="Wishlist.dc.html" class="navlink">Wishlist</a>
+      <a href="Bag.dc.html" class="navlink" aria-label="Bag, empty" style="display: inline-flex; align-items: center; height: 38px; padding: 0 14px; background: #1A2238; color: #F7F6F2">Bag</a>
+    </div>
+  </header>
+  <nav aria-label="Women's shop" style="border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 4.5vw, 64px); min-height: 50px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: 34px; row-gap: 4px; align-items: center; font-size: 15px">
+      <a href="#" class="navlink">New in</a>
+      <a href="Collection.dc.html" class="navlink">Coats &amp; jackets</a>
+      <a href="#" class="navlink">Knitwear</a>
+      <a href="#" class="navlink">Shirts &amp; blouses</a>
+      <a href="#" class="navlink">Dresses</a>
+      <a href="#" class="navlink">Trousers &amp; skirts</a>
+      <a href="#" class="navlink">Accessories</a>
+      <a href="#" class="navlink">Fabrics</a>
+      <a href="Journal.dc.html" class="navlink">Journal</a>
+      <a href="#" class="navlink" style="color: #A3302A">Sale</a>
+    </div>
+  </nav>
+
+  <main style="flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 32px clamp(16px, 4.5vw, 64px) 112px">
+    <nav aria-label="Breadcrumb" style="font-size: 14px; color: #4A5470">
+      <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px">
+        <li><a href="Account.dc.html" style="color: #4A5470">Account</a><span aria-hidden="true" style="margin-left: 8px">/</span></li>
+        <li><a href="Account.dc.html" style="color: #4A5470">Orders &amp; returns</a><span aria-hidden="true" style="margin-left: 8px">/</span></li>
+        <li aria-current="page" style="color: #1A2238">Return items</li>
+      </ol>
+    </nav>
+    <div style="margin: 36px 0 44px; display: flex; flex-direction: column; gap: 14px">
+      <h1 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 64px; line-height: 1.05; letter-spacing: -0.01em">Return items</h1>
+      <p style="margin: 0; font-size: 16px; line-height: 1.6">From order TN-0371, delivered 6 October. Returns are open until 5 November.</p>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 64px; align-items: flex-start">
+      <div style="flex: 7 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+        <section aria-labelledby="h-items" style="padding: 32px 0 40px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 8px">
+          <h2 id="h-items" class="h2s"><span class="step">1</span>Choose items</h2>
+          <div style="display: flex; flex-direction: column; margin-top: 12px">
+            <div style="padding: 22px 0; display: flex; flex-direction: column; gap: 24px">
+              <div style="display: grid; grid-template-columns: 32px 64px minmax(0, 1fr) auto; gap: 16px; align-items: start">
+                <label style="position: relative; width: 44px; height: 44px; margin: -11px 0 0 -11px; display: grid; place-items: center">
+                  <input type="checkbox" id="ri-pinafore" class="hid" checked="{{pinafore}}" onChange="{{togglePinafore}}" aria-labelledby="ri-pin-name">
+                  <span class="box" aria-hidden="true" style="background: {{boxBg}}"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2.5 7.2 5.6 10.2 11.5 4" fill="none" stroke="{{tick}}" stroke-width="1.8"></path></svg></span>
+                </label>
+                <span class="pinked sw-linen" aria-hidden="true" style="width: 64px; height: 96px; display: block"></span>
+                <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span id="ri-pin-name" style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Pinafore</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in Irish linen</span><span style="margin-top: 4px; font-size: 14px; color: #4A5470">Natural, size S (UK 8)</span><span style="font-size: 14px; color: #4A5470">Qty 1</span></div>
+                <span class="price" style="font-size: 15px; font-weight: 500">₹18,500</span>
+              </div>
+              <sc-if value="{{pinafore}}" hint-placeholder-val="{{true}}">
+                <div style="margin-left: 112px; display: flex; flex-direction: column; gap: 20px">
+                  <div class="f">
+                    <label for="ri-reason" class="lab">Reason for return</label>
+                    <div class="sel"><select id="ri-reason" class="fld" value="{{reason}}" onChange="{{pickReason}}"><option>Too big</option><option>Too small</option><option>Length not right</option><option>Fabric or colour not as expected</option><option>Faulty or damaged</option><option>Arrived too late</option><option>Changed my mind</option></select><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="#1A2238" stroke-width="1.4"></path></svg></div>
+                  </div>
+                  <div class="f">
+                    <label for="ri-note" class="lab">Comments <span class="opt">(optional)</span></label>
+                    <textarea id="ri-note" class="fld" rows="3" maxlength="300" aria-describedby="ri-note-help" style="height: auto; padding: 12px 14px; line-height: 1.5; resize: vertical"></textarea>
+                    <span id="ri-note-help" class="help">Your notes on fit help our atelier improve the size guide.</span>
+                  </div>
+                  <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+                    <legend class="lab" style="padding: 0; margin-bottom: 10px">Refund or exchange</legend>
+                    <div style="border: 1px solid #77809A; background: #F7F6F2">
+                      <sc-for list="{{outcomes}}" as="o" hint-placeholder-count="2">
+                        <label class="opt-row">
+                          <input type="radio" name="ri-outcome" id="{{o.id}}" class="hid" checked="{{o.checked}}" onChange="{{o.pick}}">
+                          <span class="ring" aria-hidden="true" style="border-color: {{o.ring}}"><span style="background: {{o.dot}}"></span></span>
+                          <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: {{o.weight}}">{{o.title}}</span><span style="font-size: 14px; line-height: 1.45; color: #4A5470">{{o.note}}</span></span>
+                        </label>
+                      </sc-for>
+                    </div>
+                  </fieldset>
+                </div>
+              </sc-if>
+            </div>
+
+            <div style="padding: 22px 0 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 32px 64px minmax(0, 1fr) auto; gap: 16px; align-items: start; color: #4A5470">
+              <span style="position: relative; width: 44px; height: 44px; margin: -11px 0 0 -11px; display: grid; place-items: center">
+                <input type="checkbox" class="hid" disabled="{{ true }}" aria-labelledby="ri-shirt-name" aria-describedby="ri-shirt-why">
+                <span class="box" aria-hidden="true" style="border-color: #C8CCD4; background: #E9EAED"></span>
+              </span>
+              <span class="pinked" aria-hidden="true" style="width: 64px; height: 96px; display: grid; place-items: center; background: #F7F6F2"><svg width="46" height="56" viewBox="0 0 46 56" fill="none" stroke="#77809A" stroke-width="1.2" stroke-linejoin="round"><path d="M16 3 L10 6 L2 16 L7 24 L11 20 L11 53 L35 53 L35 20 L39 24 L44 16 L36 6 L30 3 L23 8 Z"></path><path d="M16 3 L18 11 L23 8 L28 11 L30 3"></path><path d="M23 8 V53"></path><circle cx="25.5" cy="18" r="0.9"></circle><circle cx="25.5" cy="28" r="0.9"></circle><circle cx="25.5" cy="38" r="0.9"></circle><circle cx="25.5" cy="48" r="0.9"></circle></svg></span>
+              <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span id="ri-shirt-name" style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Atelier Shirt</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px">in cotton poplin</span><span style="margin-top: 4px; font-size: 14px">White, size S (UK 8)</span><span id="ri-shirt-why" style="margin-top: 8px; font-size: 14px; color: #1A2238">Returned. Refund issued on 24 October. <a href="Account.dc.html">Track your refund</a></span></div>
+              <span class="price" style="font-size: 15px; font-weight: 500">₹12,800</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="h-pick" style="padding: 36px 0 40px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 24px">
+          <h2 id="h-pick" class="h2s"><span class="step">2</span>Doorstep pickup</h2>
+          <div style="padding: 20px 22px; background: #F7F6F2; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: start">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <h3 style="margin: 0; font-size: 15px; font-weight: 600">Pickup address</h3>
+              <p style="margin: 0; font-size: 15px; line-height: 1.6">Ananya Rao<br>Flat 12B, Sea Breeze Apartments<br>Carter Road, Bandra West<br>Mumbai, Maharashtra 400050</p>
+              <p style="margin: 0; font-size: 14px; color: #4A5470">Landmark: Opposite Otters Club. Mobile +91 98200 41873.</p>
+              <p style="margin: 6px 0 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3B5A45"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#3B5A45" stroke-width="1.4"></circle><path d="M6.3 10.2 8.8 12.6 13.8 7.6" stroke="#3B5A45" stroke-width="1.6" fill="none"></path></svg>Doorstep pickup is available at PIN code 400050</p>
+            </div>
+            <button type="button" class="tbtn">Change address</button>
+          </div>
+
+          <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+            <legend class="lab" style="padding: 0; margin-bottom: 12px">Pickup date</legend>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+              <sc-for list="{{dates}}" as="d" hint-placeholder-count="3">
+                <label class="chip" style="border: 1px solid {{d.border}}; background-color: {{d.bg}}; color: {{d.fg}}">
+                  <input type="radio" name="ri-date" id="{{d.id}}" class="hid" checked="{{d.checked}}" onChange="{{d.pick}}">
+                  <span style="font-size: 15px; font-weight: 500">{{d.day}}</span>
+                  <span style="font-size: 14px; color: {{d.sub}}">10 am to 6 pm</span>
+                </label>
+              </sc-for>
+            </div>
+          </fieldset>
+
+          <p style="margin: 0; display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.6"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5Z M3 6.5 10 10l7-3.5 M10 10v7" fill="none" stroke="#1A2238" stroke-width="1.3" stroke-linejoin="round"></path></svg><span>Pack the Pinafore in its original bag with the tags attached. The courier brings the return label.</span></p>
+        </section>
+
+        <section aria-labelledby="h-refund" style="padding-top: 36px; border-top: 1px solid #C8CCD4; display: flex; flex-direction: column; gap: 24px">
+          <h2 id="h-refund" class="h2s"><span class="step">3</span>{{step3Title}}</h2>
+          <sc-if value="{{showRefundTo}}" hint-placeholder-val="{{true}}">
+            <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+              <legend class="vh">Refund to</legend>
+              <div style="border: 1px solid #77809A; background: #F7F6F2">
+                <sc-for list="{{refundOpts}}" as="r" hint-placeholder-count="2">
+                  <label class="opt-row">
+                    <input type="radio" name="ri-refund" id="{{r.id}}" class="hid" checked="{{r.checked}}" onChange="{{r.pick}}">
+                    <span class="ring" aria-hidden="true" style="border-color: {{r.ring}}"><span style="background: {{r.dot}}"></span></span>
+                    <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: {{r.weight}}">{{r.title}}</span><span style="font-size: 14px; line-height: 1.45; color: #4A5470">{{r.note}}</span></span>
+                  </label>
+                </sc-for>
+              </div>
+            </fieldset>
+          </sc-if>
+          <sc-if value="{{isExchange}}" hint-placeholder-val="{{false}}">
+            <p style="margin: 0; padding: 20px 22px; background: #F7F6F2; font-size: 15px; line-height: 1.6">The courier hands over size {{exSize}} when they collect the Pinafore, at no charge. If the new size is not right, you can return it within 30 days of delivery.</p>
+          </sc-if>
+        </section>
+      </div>
+
+      <aside aria-label="Your return" style="flex: 4 1 360px; min-width: 0; position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px">
+        <section aria-labelledby="rs-h" style="background: #F7F6F2">
+          <div style="padding: 16px 18px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><h2 id="rs-h" style="margin: 0; font-size: 15px; font-weight: 600">Return summary</h2><span style="font-size: 13px; color: #4A5470">{{itemCount}}</span></div>
+          <sc-if value="{{pinafore}}" hint-placeholder-val="{{true}}">
+            <div style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start">
+              <span class="pinked sw-linen" aria-hidden="true" style="width: 64px; height: 96px; display: block"></span>
+              <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; line-height: 1.2">The Pinafore</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 14px; color: #4A5470">in Irish linen</span><span style="font-size: 13px; color: #4A5470">Natural, size S (UK 8)</span><span style="font-size: 13px; color: #4A5470">Reason: {{reason}}</span></div>
+              <span class="price" style="font-size: 15px; font-weight: 500">₹18,500</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{noItem}}" hint-placeholder-val="{{false}}">
+            <p style="margin: 0 18px; padding: 14px 0; border-top: 1px solid #C8CCD4; font-size: 14px; color: #4A5470">Choose the item you want to return</p>
+          </sc-if>
+          <div class="perf" style="margin-top: 4px"></div>
+          <dl style="margin: 0; padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Pickup date</dt><dd style="margin: 0; text-align: right">{{pickupDay}}</dd></div>
+            <div style="display: flex; justify-content: space-between; gap: 16px; color: #4A5470"><dt>Doorstep pickup</dt><dd style="margin: 0">Free</dd></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 12px; margin-top: 4px; border-top: 1px solid #1A2238; font-size: 17px; font-weight: 600"><dt>{{totalLabel}}</dt><dd class="price" style="margin: 0">{{totalValue}}</dd></div>
+            <div style="font-size: 13px; line-height: 1.45; color: #4A5470">{{totalNote}}</div>
+          </dl>
+        </section>
+        <button type="button" onClick="{{request}}" style="height: 58px; border: 0; background: #1A2238; color: #F7F6F2; font-size: 16px; font-weight: 500">Request pickup</button>
+        <sc-if value="{{showError}}" hint-placeholder-val="{{false}}">
+          <p role="alert" style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: #A3302A"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.3" fill="none" stroke="#A3302A" stroke-width="1.4"></circle><path d="M10 5.6v5.6" stroke="#A3302A" stroke-width="1.6"></path><circle cx="10" cy="14.2" r="1" fill="#A3302A"></circle></svg>Please select the item you want to return.</p>
+        </sc-if>
+        <sc-if value="{{requested}}" hint-placeholder-val="{{false}}">
+          <div id="ri-done" tabindex="-1" role="status" style="padding: 16px 18px; background: #F7F6F2; border-left: 2px solid #3B5A45; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.5"><span style="font-weight: 600; color: #3B5A45">Pickup requested</span><span>{{pickupDay}}, between 10 am and 6 pm. We have sent the details on WhatsApp to +91 98200 41873.</span></div>
+        </sc-if>
+        <section aria-labelledby="rn-h" style="margin-top: 16px; display: flex; flex-direction: column">
+          <h2 id="rn-h" style="margin: 0 0 4px; font-size: 15px; font-weight: 600">What happens next</h2>
+          <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.55">
+            <li style="display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid #C8CCD4"><span class="num" aria-hidden="true" style="color: #4A5470">1</span><span>We confirm the pickup on WhatsApp and by email.</span></li>
+            <li style="display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid #C8CCD4"><span class="num" aria-hidden="true" style="color: #4A5470">2</span><span>A Blue Dart courier collects the parcel on {{pickupDay}}, between 10 am and 6 pm, and checks the tags at your door.</span></li>
+            <li style="display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid #C8CCD4"><span class="num" aria-hidden="true" style="color: #4A5470">3</span><span>{{lastStep}}</span></li>
+          </ol>
+        </section>
+        <p style="margin: 0; padding: 0 2px; font-size: 13px; line-height: 1.6; color: #4A5470">Free returns within 30 days, with doorstep pickup. <a href="#">Read our returns policy</a> or <a href="#">chat with a client advisor on WhatsApp</a>.</p>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="grain" style="background-color: #121829; color: #F7F6F2">
+    <div class="selvedge-inv"></div>
+    <div style="max-width: 1440px; margin: 0 auto; padding: 72px clamp(16px, 4.5vw, 64px) 36px; display: flex; flex-direction: column; gap: 48px">
+      <div style="display: flex; flex-wrap: wrap; gap: 48px 64px">
+        <form style="flex: 5 1 340px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 32px; line-height: 1.1">Letters from the atelier</h2>
+          <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #A9B0C2; max-width: 30em">A monthly letter about fabric, making and new arrivals.</p>
+          <label for="ft-email" style="font-size: 14px; font-weight: 500; margin-top: 6px">Email address</label>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <input id="ft-email" type="email" autocomplete="email" style="flex: 1 1 220px; height: 48px; padding: 0 14px; background: transparent; border: 1px solid #6B7590; color: #F7F6F2; font-size: 15px">
+            <button type="submit" style="height: 48px; padding: 0 22px; border: 0; background: #F7F6F2; color: #1A2238; font-size: 15px; font-weight: 500">Subscribe</button>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #A9B0C2">You can unsubscribe at any time. Read our <a href="#" style="color: #F7F6F2">privacy policy</a>.</p>
+        </form>
+        <nav aria-label="Client services" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">Client services</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">Contact us</a><a href="#" style="color: #F7F6F2; text-decoration: none">Delivery</a><a href="#" style="color: #F7F6F2; text-decoration: none">Returns &amp; exchanges</a><a href="Account.dc.html" style="color: #F7F6F2; text-decoration: none">Track an order</a><a href="#" style="color: #F7F6F2; text-decoration: none">Size guide</a><a href="#" style="color: #F7F6F2; text-decoration: none">Gift cards</a><a href="#" style="color: #F7F6F2; text-decoration: none">FAQs</a>
+        </nav>
+        <nav aria-label="The house" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">The house</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">About Tenter</a><a href="#" style="color: #F7F6F2; text-decoration: none">The atelier</a><a href="Journal.dc.html" style="color: #F7F6F2; text-decoration: none">Journal</a><a href="#" style="color: #F7F6F2; text-decoration: none">Fabrics</a><a href="#" style="color: #F7F6F2; text-decoration: none">Fittings &amp; repairs</a><a href="#" style="color: #F7F6F2; text-decoration: none">Careers</a>
+        </nav>
+        <nav aria-label="Legal" style="flex: 2 1 170px; display: flex; flex-direction: column; gap: 12px; font-size: 15px">
+          <h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 400; color: #A9B0C2">Legal</h2>
+          <a href="#" style="color: #F7F6F2; text-decoration: none">Terms of sale</a><a href="#" style="color: #F7F6F2; text-decoration: none">Privacy policy</a><a href="#" style="color: #F7F6F2; text-decoration: none">Cookie settings</a><a href="#" style="color: #F7F6F2; text-decoration: none">Accessibility</a><a href="#" style="color: #F7F6F2; text-decoration: none">Grievance redressal</a>
+        </nav>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 20px 64px; padding: 24px 0; border-top: 1px solid #3A4257; border-bottom: 1px solid #3A4257; font-size: 15px; line-height: 1.5">
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">Speak to a client advisor</span><a href="#" style="color: #F7F6F2">+91 22 6900 0418</a><span style="font-size: 13px; color: #A9B0C2">Monday to Saturday, 10 am to 7 pm IST</span></div>
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">On WhatsApp</span><a href="#" style="color: #F7F6F2">Chat with a client advisor</a><span style="font-size: 13px; color: #A9B0C2">We reply within the hour during opening times</span></div>
+        <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #A9B0C2">Visit the atelier</span><a href="#" style="color: #F7F6F2">14 Rampart Row, Kala Ghoda, Mumbai</a><span style="font-size: 13px; color: #A9B0C2">Fittings in person, or by video from anywhere in India</span></div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 32px; font-size: 13px; color: #A9B0C2">
+        <span style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 17px; letter-spacing: .32em; color: #F7F6F2">TENTER</span><span>© 2026 Tenter Atelier Private Limited</span></span>
+        <span>Delivering across India. Prices in ₹, including GST.</span>
+        <span style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center" aria-label="We accept UPI, RuPay, Visa, Mastercard, American Express, net banking and EMI"><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">UPI</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">RuPay</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Visa</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Mastercard</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Amex</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">Net banking</span><span style="border: 1px solid #3A4257; padding: 3px 8px; color: #D5D9E2">EMI</span></span>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #8D95AA; max-width: 90em">Tenter Atelier Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001. GSTIN 27ABCDE1234F1Z5. Grievance Officer: Rohan Desai, <a href="#" style="color: #C9CEDA">grievance@tenter.in</a>, +91 22 6900 0419.</p>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2820}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { pinafore: true, reason: 'Too big', outcome: 'refund', refundTo: 'card', date: 'tue', error: false, requested: false };
+  }
+  focusLater(id) {
+    setTimeout(() => {
+      try {
+        const el = document.getElementById(id);
+        if (el) { el.focus(); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      } catch (e) {}
+    }, 40);
+  }
+  renderVals() {
+    const st = this.state;
+    const dateDefs = [
+      { id: 'tue', day: 'Tuesday 27 October' },
+      { id: 'wed', day: 'Wednesday 28 October' },
+      { id: 'thu', day: 'Thursday 29 October' }
+    ];
+    const chosen = dateDefs.find((d) => d.id === st.date) || dateDefs[0];
+    const dates = dateDefs.map((d) => {
+      const on = st.date === d.id;
+      return {
+        id: 'ri-date-' + d.id,
+        day: d.day,
+        checked: on,
+        border: on ? '#1A2238' : '#77809A',
+        bg: on ? '#1A2238' : '#F7F6F2',
+        fg: on ? '#F7F6F2' : '#1A2238',
+        sub: on ? '#C9CEDA' : '#4A5470',
+        pick: () => this.setState({ date: d.id, requested: false })
+      };
+    });
+    const exSize = st.reason === 'Too small' ? 'M (UK 10)' : 'XS (UK 6)';
+    const toCredit = st.refundTo === 'credit';
+    const refundDefs = [
+      { id: 'card', title: 'Your original payment method', note: 'Visa card ending 4417. Arrives within 5 to 7 working days of the item reaching us.' },
+      { id: 'credit', title: 'Tenter credit', note: 'Added to your account as soon as the courier collects the parcel. Use it online or at the atelier.' }
+    ];
+    const refundOpts = refundDefs.map((r) => {
+      const on = st.refundTo === r.id;
+      return {
+        id: 'ri-to-' + r.id,
+        title: r.title,
+        note: r.note,
+        checked: on,
+        ring: on ? '#1A2238' : '#77809A',
+        dot: on ? '#1A2238' : 'transparent',
+        weight: on ? '600' : '500',
+        pick: () => this.setState({ refundTo: r.id, requested: false })
+      };
+    });
+    const outcomeDefs = [
+      { id: 'refund', title: 'Refund', note: toCredit ? '₹18,500 as Tenter credit' : '₹18,500 to your Visa card ending 4417' },
+      { id: 'exchange', title: 'Exchange for another size', note: 'Size ' + exSize + ' is in stock. We deliver it when we collect the Pinafore.' }
+    ];
+    const outcomes = outcomeDefs.map((o) => {
+      const on = st.outcome === o.id;
+      return {
+        id: 'ri-' + o.id,
+        title: o.title,
+        note: o.note,
+        checked: on,
+        ring: on ? '#1A2238' : '#77809A',
+        dot: on ? '#1A2238' : 'transparent',
+        weight: on ? '600' : '500',
+        pick: () => this.setState({ outcome: o.id, requested: false })
+      };
+    });
+    const isExchange = st.pinafore && st.outcome === 'exchange';
+    let totalLabel = 'Refund';
+    let totalValue = '₹18,500';
+    let totalNote = toCredit ? 'As Tenter credit, added as soon as the courier collects the parcel' : 'To your Visa card ending 4417, within 5 to 7 working days of the item reaching us';
+    if (!st.pinafore) {
+      totalValue = '₹0';
+      totalNote = '';
+    } else if (isExchange) {
+      totalLabel = 'Exchange';
+      totalValue = 'Free';
+      totalNote = 'Size ' + exSize + ', delivered when we collect the Pinafore';
+    }
+    return {
+      pinafore: st.pinafore,
+      noItem: !st.pinafore,
+      boxBg: st.pinafore ? '#1A2238' : '#F7F6F2',
+      tick: st.pinafore ? '#F7F6F2' : 'transparent',
+      togglePinafore: () => this.setState({ pinafore: !st.pinafore, error: false, requested: false }),
+      reason: st.reason,
+      pickReason: (e) => this.setState({ reason: (e && e.target && e.target.value) || 'Too big', requested: false }),
+      outcomes: outcomes,
+      dates: dates,
+      isExchange: isExchange,
+      exSize: exSize,
+      step3Title: isExchange ? 'Your exchange' : 'Refund to',
+      lastStep: isExchange ? 'The courier hands over size ' + exSize + ' at the same visit.' : (toCredit ? 'Your Tenter credit is added to your account as soon as the courier collects the parcel.' : 'Once the item reaches us, we check it within 2 working days and issue your refund.'),
+      refundOpts: refundOpts,
+      showRefundTo: !isExchange,
+      pickupDay: chosen.day,
+      itemCount: st.pinafore ? '1 item' : 'No items',
+      totalLabel: totalLabel,
+      totalValue: totalValue,
+      totalNote: totalNote,
+      showError: st.error,
+      requested: st.requested,
+      request: () => {
+        if (!this.state.pinafore) {
+          this.setState({ error: true, requested: false });
+          this.focusLater('ri-pinafore');
+          return;
+        }
+        this.setState({ error: false, requested: true });
+        this.focusLater('ri-done');
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

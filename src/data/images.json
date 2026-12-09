@@ -1,0 +1,266 @@
+{
+ "/images/editorial/atelier-cutting.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 5830661,
+  "width": 1600
+ },
+ "/images/editorial/atelier-threading.jpg": {
+  "credit": "cottonbro studio",
+  "height": 1068,
+  "pexelsId": 6461169,
+  "width": 1600
+ },
+ "/images/editorial/atelier-tools.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 7998224,
+  "width": 1600
+ },
+ "/images/editorial/field-trench-landscape.jpg": {
+  "credit": "cottonbro studio",
+  "height": 1067,
+  "pexelsId": 8343188,
+  "width": 1600
+ },
+ "/images/editorial/layered-for-evening.jpg": {
+  "credit": "cottonbro studio",
+  "height": 1067,
+  "pexelsId": 8343193,
+  "width": 1600
+ },
+ "/images/editorial/reading-coat-newspaper.jpg": {
+  "credit": "cottonbro studio",
+  "height": 1067,
+  "pexelsId": 8358777,
+  "width": 1600
+ },
+ "/images/editorial/reading-coat-wide.jpg": {
+  "credit": "cottonbro studio",
+  "height": 1067,
+  "pexelsId": 8358793,
+  "width": 1600
+ },
+ "/images/editorial/women-hero-fog.jpg": {
+  "credit": "cottonbro studio",
+  "height": 1067,
+  "pexelsId": 8360775,
+  "width": 1600
+ },
+ "/images/fabrics/double-faced-wool.jpg": {
+  "credit": "Pexels contributor",
+  "height": 900,
+  "pexelsId": 34850999,
+  "width": 1200
+ },
+ "/images/fabrics/irish-linen.jpg": {
+  "credit": "Pexels contributor",
+  "height": 400,
+  "pexelsId": 0,
+  "width": 400
+ },
+ "/images/fabrics/lambswool.jpg": {
+  "credit": "Pexels contributor",
+  "height": 1800,
+  "pexelsId": 7794331,
+  "width": 1200
+ },
+ "/images/fabrics/loden.jpg": {
+  "credit": "Pexels contributor",
+  "height": 800,
+  "pexelsId": 11733651,
+  "width": 1200
+ },
+ "/images/fabrics/melton.jpg": {
+  "credit": "Pexels contributor",
+  "height": 800,
+  "pexelsId": 4863008,
+  "width": 1200
+ },
+ "/images/fabrics/washed-silk.jpg": {
+  "credit": "Pexels contributor",
+  "height": 798,
+  "pexelsId": 8465951,
+  "width": 1200
+ },
+ "/images/fabrics/wool-flannel.jpg": {
+  "credit": "Pexels contributor",
+  "height": 800,
+  "pexelsId": 459473,
+  "width": 1200
+ },
+ "/images/products/bias-slip/1-main.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343190,
+  "width": 1600
+ },
+ "/images/products/bias-slip/2-portrait.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343195,
+  "width": 1600
+ },
+ "/images/products/bias-slip/3-back.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343189,
+  "width": 1600
+ },
+ "/images/products/check-overcoat/1-full-length.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343191,
+  "width": 1600
+ },
+ "/images/products/check-overcoat/2-front.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343180,
+  "width": 1600
+ },
+ "/images/products/driving-gloves/1-still-life.jpg": {
+  "credit": "Pexels contributor",
+  "height": 1067,
+  "pexelsId": 45057,
+  "width": 1600
+ },
+ "/images/products/ecru-trench/1-full-length.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343186,
+  "width": 1600
+ },
+ "/images/products/ecru-trench/2-front.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343205,
+  "width": 1600
+ },
+ "/images/products/field-trench/1-full-length.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343187,
+  "width": 1600
+ },
+ "/images/products/field-trench/2-front.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8343178,
+  "width": 1600
+ },
+ "/images/products/ink-coat/1-full-length.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8360786,
+  "width": 1600
+ },
+ "/images/products/ink-coat/2-front.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8360777,
+  "width": 1600
+ },
+ "/images/products/ink-coat/3-back.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8360774,
+  "width": 1600
+ },
+ "/images/products/ink-coat/4-fabric.jpg": {
+  "credit": "Pexels contributor",
+  "height": 1200,
+  "pexelsId": 34850999,
+  "width": 1600
+ },
+ "/images/products/ink-coat/5-fog.jpg": {
+  "credit": "cottonbro studio",
+  "height": 1067,
+  "pexelsId": 8360772,
+  "width": 1600
+ },
+ "/images/products/ink-coat/6-fog-full-length.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8360784,
+  "width": 1600
+ },
+ "/images/products/ink-coat/flat.svg": {
+  "credit": "Tenter",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/merino-crew/1-main.jpg": {
+  "credit": "Pexels contributor",
+  "height": 2240,
+  "pexelsId": 28888095,
+  "width": 1600
+ },
+ "/images/products/moss-crew/1-main.jpg": {
+  "credit": "Pexels contributor",
+  "height": 2000,
+  "pexelsId": 17938982,
+  "width": 1600
+ },
+ "/images/products/placeholders/shirt.svg": {
+  "credit": "Tenter",
+  "height": 300,
+  "pexelsId": 0,
+  "width": 200
+ },
+ "/images/products/reading-coat/1-full-length.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8358786,
+  "width": 1600
+ },
+ "/images/products/reading-coat/2-front.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8358784,
+  "width": 1600
+ },
+ "/images/products/reading-coat/3-turn.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8358791,
+  "width": 1600
+ },
+ "/images/products/reading-coat/4-holding.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8358790,
+  "width": 1600
+ },
+ "/images/products/reading-coat/5-seated.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8358788,
+  "width": 1600
+ },
+ "/images/products/reading-coat/6-collar.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8358797,
+  "width": 1600
+ },
+ "/images/products/reading-coat/7-arms-folded.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8358787,
+  "width": 1600
+ },
+ "/images/products/roll-neck/1-detail.jpg": {
+  "credit": "cottonbro studio",
+  "height": 2400,
+  "pexelsId": 8360787,
+  "width": 1600
+ },
+ "/images/products/swing-trench/1-back.jpg": {
+  "credit": "Pexels contributor",
+  "height": 2400,
+  "pexelsId": 7760027,
+  "width": 1600
+ }
+}

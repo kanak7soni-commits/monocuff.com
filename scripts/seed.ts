@@ -1,0 +1,456 @@
+/**
+ * Resets the database and loads the stand-in catalogue plus two sample customers with an
+ * order history (the stories on the design canvas), the site's starting content (settings, menus,
+ * written pages, journal, home pages: src/server/site/load.ts), and, outside production, three
+ * staff accounts for the office at /admin. Run with `npm run db:seed`.
+ *
+ * It empties every table first (orders, customers, staff, the site's content and its history), so
+ * it refuses to run on a host (NODE_ENV=production or VERCEL set) unless `--force` is passed:
+ * scripts/setup-db.ts passes it only for a brand-new, empty database.
+ */
+
+import { readFileSync } from 'node:fs'
+import { sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/postgres-js'
+import postgres from 'postgres'
+import { inclusiveBreakdown, splitTax, type GstRule } from '../src/lib/gst'
+import { sellerSnapshot } from '../src/lib/invoice'
+import { hashPassword } from '../src/lib/password'
+import { startingSettings } from '../src/lib/site/starting-settings'
+import { rupees } from '../src/lib/money'
+import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
+import { directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
+import { stateByCode } from '../src/lib/states'
+import * as s from '../src/server/db/schema'
+import { CATEGORIES, FABRICS, PRODUCTS } from '../src/server/data/catalogue'
+import { loadStartingContent } from '../src/server/site/load'
+
+if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.argv.includes('--force')) {
+  console.error(
+    'The seed deletes every order, customer, staff account and the site’s content before loading the sample data, so it does not run in production (NODE_ENV=production or VERCEL is set). Pass --force to run it anyway.',
+  )
+  process.exit(1)
+}
+
+const url = directDatabaseUrl()
+if (!url) throw new Error(MISSING_DATABASE_URL)
+const client = postgres(url, { max: 1 })
+const db = drizzle(client, { schema: s, casing: 'snake_case' })
+
+const dims = JSON.parse(readFileSync(new URL('../src/data/images.json', import.meta.url), 'utf8')) as Record<
+  string,
+  { width: number; height: number; credit: string }
+>
+
+function imageDims(src: string) {
+  const d = dims[src]
+  if (!d) throw new Error(`No dimensions for ${src}; run scripts/images/grade.py`)
+  return d
+}
+
+/** An IST wall-clock time as a Date. */
+function ist(isoLocal: string): Date {
+  return new Date(`${isoLocal}+05:30`)
+}
+
+async function reset() {
+  const tables = [
+    'staff_actions', 'staff_sessions', 'stock_movements', 'order_notes', 'refunds', 'staff',
+    'return_lines', 'returns', 'shipments', 'payments', 'order_lines', 'orders', 'outbox', 'newsletter_subscribers',
+    'notify_requests', 'wishlist_items', 'cart_lines', 'carts', 'addresses', 'otp_challenges', 'rate_limit_hits', 'sessions', 'users',
+    'variants', 'product_images', 'product_colours', 'products', 'fabrics', 'categories',
+  ]
+  await db.execute(sql.raw(`TRUNCATE ${tables.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`))
+  await db.execute(sql`ALTER SEQUENCE order_number_seq RESTART WITH 419`)
+  await db.execute(sql`ALTER SEQUENCE return_number_seq RESTART WITH 120`)
+}
+
+async function seedCatalogue() {
+  const fabricRows = await db
+    .insert(s.fabrics)
+    .values(FABRICS.map((f, i) => ({ ...f, sort: i })))
+    .returning()
+  const fabricId = new Map(fabricRows.map((f) => [f.slug, f.id]))
+
+  const categoryRows = await db
+    .insert(s.categories)
+    .values(CATEGORIES.map((c, i) => ({ ...c, sort: i })))
+    .returning()
+  const categoryId = new Map(categoryRows.map((c) => [`${c.side}/${c.slug}`, c.id]))
+
+  const variantIndex = new Map<string, { id: number; productId: number; colourName: string }>()
+
+  for (const [i, p] of PRODUCTS.entries()) {
+    const catId = categoryId.get(`${p.side}/${p.category}`)
+    if (!catId) throw new Error(`Unknown category ${p.side}/${p.category}`)
+    const [product] = await db
+      .insert(s.products)
+      .values({
+        slug: p.slug,
+        name: p.name,
+        fabricLine: p.fabricLine,
+        side: p.side,
+        categoryId: catId,
+        fabricId: p.fabric ? fabricId.get(p.fabric) : null,
+        price: rupees(p.priceRupees),
+        compareAtPrice: p.compareAtRupees ? rupees(p.compareAtRupees) : null,
+        gstRule: p.gstRule,
+        hsn: p.hsn,
+        sizeSystem: p.sizeSystem,
+        summary: p.summary,
+        details: p.details,
+        label: p.label ?? null,
+        isNew: p.isNew ?? false,
+        rating: p.rating ?? null,
+        reviewCount: p.reviewCount ?? 0,
+        sort: i,
+      })
+      .returning()
+    if (!product) throw new Error('insert failed')
+
+    const colourRows = await db
+      .insert(s.productColours)
+      .values(p.colours.map((c, ci) => ({ productId: product.id, name: c.name, hex: c.hex, sort: ci })))
+      .returning()
+
+    await db.insert(s.productImages).values(
+      p.images.map((img, ii) => {
+        const d = imageDims(img.src)
+        return {
+          productId: product.id,
+          colourId: colourRows[0]!.id,
+          role: img.role,
+          src: img.src,
+          width: d.width,
+          height: d.height,
+          alt: img.alt,
+          caption: img.caption ?? null,
+          credit: d.credit,
+          sort: ii,
+        }
+      }),
+    )
+
+    const variantValues = colourRows.flatMap((colour, ci) =>
+      p.sizes.map((size, si) => ({
+        productId: product.id,
+        colourId: colour.id,
+        size,
+        sku: `${p.details.styleCode}-${String(ci + 1).padStart(2, '0')}-${size.replace('.', '')}`,
+        stock: p.colours[ci]!.stock[si] ?? 0,
+        sort: si,
+      })),
+    )
+    const variantRows = await db.insert(s.variants).values(variantValues).returning()
+    for (const v of variantRows) {
+      const colour = colourRows.find((c) => c.id === v.colourId)!
+      variantIndex.set(`${p.slug}/${colour.name}/${v.size}`, { id: v.id, productId: product.id, colourName: colour.name })
+    }
+    // Each size's history in the office starts with its opening stock.
+    const opening = variantRows.filter((v) => v.stock > 0)
+    if (opening.length) {
+      await db.insert(s.stockMovements).values(
+        opening.map((v) => ({ variantId: v.id, delta: v.stock, stockAfter: v.stock, reason: 'received' as const, note: 'Opening stock' })),
+      )
+    }
+  }
+  return variantIndex
+}
+
+interface LineInput {
+  slug: string
+  name: string
+  fabricLine: string
+  colour: string
+  size: string
+  sizeSystem: SizeSystem
+  priceRupees: number
+  gstRule: GstRule
+  hsn: string
+  imageSrc: string
+  imageAlt: string
+}
+
+function lineFromCatalogue(slug: string, colour: string, size: string): LineInput {
+  const p = PRODUCTS.find((x) => x.slug === slug)
+  if (!p) throw new Error(`Unknown product ${slug}`)
+  const main = p.images.find((i) => i.role === 'main')!
+  return {
+    slug,
+    name: p.name,
+    fabricLine: p.fabricLine,
+    colour,
+    size,
+    sizeSystem: p.sizeSystem,
+    priceRupees: p.priceRupees,
+    gstRule: p.gstRule,
+    hsn: p.hsn,
+    imageSrc: main.src,
+    imageAlt: main.alt,
+  }
+}
+
+/** Items sold earlier that are no longer in the range: kept only as order history. */
+const ATELIER_SHIRT: LineInput = {
+  slug: 'the-atelier-shirt',
+  name: 'The Atelier Shirt',
+  fabricLine: 'in cotton poplin',
+  colour: 'White',
+  size: 'S',
+  sizeSystem: 'women-letter',
+  priceRupees: 12_800,
+  gstRule: { kind: 'apparel' },
+  hsn: '6206',
+  imageSrc: '/images/products/placeholders/shirt.svg',
+  imageAlt: 'Line drawing of a shirt',
+}
+const PINAFORE: LineInput = {
+  slug: 'the-pinafore',
+  name: 'The Pinafore',
+  fabricLine: 'in Irish linen',
+  colour: 'Natural',
+  size: 'S',
+  sizeSystem: 'women-letter',
+  priceRupees: 18_500,
+  gstRule: { kind: 'apparel' },
+  hsn: '6204',
+  imageSrc: '/images/fabrics/irish-linen.jpg',
+  imageAlt: 'A swatch of natural Irish linen',
+}
+
+async function seedCustomers(variantIndex: Map<string, { id: number; productId: number }>) {
+  const [ananya] = await db
+    .insert(s.users)
+    .values({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', name: 'Ananya Rao' })
+    .returning()
+  const [kabir] = await db
+    .insert(s.users)
+    .values({ mobile: '+919811027364', email: 'kabir.mehta@gmail.com', name: 'Kabir Mehta' })
+    .returning()
+  if (!ananya || !kabir) throw new Error('user insert failed')
+
+  const ananyaAddress = {
+    fullName: 'Ananya Rao',
+    mobile: '+919820041873',
+    pin: '400050',
+    line1: 'Flat 12B, Sea Breeze Apartments',
+    line2: 'Carter Road, Bandra West',
+    landmark: 'Opposite Otters Club',
+    city: 'Mumbai',
+    stateCode: '27',
+  }
+  const kabirAddress = {
+    fullName: 'Kabir Mehta',
+    mobile: '+919811027364',
+    pin: '110017',
+    line1: 'B-14, Second floor',
+    line2: 'Panchsheel Park',
+    landmark: null,
+    city: 'New Delhi',
+    stateCode: '07',
+  }
+  await db.insert(s.addresses).values([
+    { userId: ananya.id, ...ananyaAddress, isDefault: true },
+    { userId: kabir.id, ...kabirAddress, isDefault: true },
+  ])
+  const snapshot = { ...ananyaAddress, stateName: stateByCode('27')!.name }
+
+  async function order(input: {
+    number: string
+    placed: string
+    status: (typeof s.orderStatusEnum.enumValues)[number]
+    method: 'upi' | 'card'
+    lines: LineInput[]
+    delivered?: string
+    estimated: string
+  }) {
+    const lines = input.lines.map((l) => {
+      const price = rupees(l.priceRupees)
+      const b = inclusiveBreakdown(l.gstRule, price, 1)
+      return { l, price, b }
+    })
+    const subtotal = lines.reduce((t, x) => t + x.price, 0)
+    const tax = lines.reduce((t, x) => t + x.b.tax, 0)
+    const split = splitTax(tax, sellerSnapshot(startingSettings.contact).stateCode, snapshot.stateCode)
+    const placedAt = ist(input.placed)
+    const [o] = await db
+      .insert(s.orders)
+      .values({
+        number: input.number,
+        userId: ananya!.id,
+        email: ananya!.email!,
+        mobile: ananya!.mobile!,
+        status: input.status,
+        paymentStatus: 'paid',
+        paymentMethod: input.method,
+        deliveryMethod: 'standard',
+        deliveryFee: 0,
+        subtotal,
+        taxTotal: tax,
+        ...split,
+        total: subtotal,
+        placeOfSupply: snapshot.stateCode,
+        // Sold under the starting content, as every order keeps its seller and return window.
+        seller: sellerSnapshot(startingSettings.contact),
+        returnDays: startingSettings.policies.returnDays,
+        shippingAddress: snapshot,
+        giftWrap: false,
+        whatsappUpdates: true,
+        estimatedDelivery: input.estimated,
+        placedAt,
+        createdAt: placedAt,
+      })
+      .returning()
+    if (!o) throw new Error('order insert failed')
+    const lineRows = await db
+      .insert(s.orderLines)
+      .values(
+        lines.map(({ l, price, b }) => {
+          const v = variantIndex.get(`${l.slug}/${l.colour}/${l.size}`)
+          return {
+            orderId: o.id,
+            variantId: v?.id ?? null,
+            productId: v?.productId ?? null,
+            productSlug: l.slug,
+            name: l.name,
+            fabricLine: l.fabricLine,
+            colourName: l.colour,
+            size: l.size,
+            sizeLabel: sizeLabel(l.sizeSystem, l.size),
+            imageSrc: l.imageSrc,
+            imageAlt: l.imageAlt,
+            unitPrice: price,
+            quantity: 1,
+            gstRate: b.ratePercent,
+            taxable: b.taxable,
+            tax: b.tax,
+            hsn: l.hsn,
+          }
+        }),
+      )
+      .returning()
+    await db.insert(s.payments).values({
+      orderId: o.id,
+      provider: 'test',
+      providerRef: `pay_seed_${input.number}`,
+      method: input.method,
+      amount: subtotal,
+      status: 'captured',
+      upiId: input.method === 'upi' ? 'ananyarao@okicici' : null,
+      cardLast4: input.method === 'card' ? '4417' : null,
+      events: [{ at: placedAt.toISOString(), type: 'captured' }],
+      createdAt: placedAt,
+    })
+    return { order: o, lines: lineRows }
+  }
+
+  await order({
+    number: 'TN-0287',
+    placed: '2026-06-03T11:20:00',
+    status: 'delivered',
+    method: 'upi',
+    lines: [lineFromCatalogue('the-bias-slip', 'Sage', 'S')],
+    estimated: '2026-06-06',
+  })
+  await order({
+    number: 'TN-0322',
+    placed: '2026-08-14T16:05:00',
+    status: 'delivered',
+    method: 'card',
+    lines: [lineFromCatalogue('the-check-overcoat', 'Brown check', 'S')],
+    estimated: '2026-08-18',
+  })
+  const tn0371 = await order({
+    number: 'TN-0371',
+    placed: '2026-10-02T12:40:00',
+    status: 'delivered',
+    method: 'card',
+    lines: [ATELIER_SHIRT, PINAFORE],
+    estimated: '2026-10-06',
+  })
+  const tn0396 = await order({
+    number: 'TN-0396',
+    placed: '2026-10-21T18:40:00',
+    status: 'shipped',
+    method: 'upi',
+    lines: [lineFromCatalogue('the-field-trench', 'Loden', 'S')],
+    estimated: '2026-10-27',
+  })
+
+  await db.insert(s.shipments).values([
+    {
+      orderId: tn0371.order.id,
+      carrier: 'Blue Dart',
+      awb: '77312039114',
+      events: [
+        { at: ist('2026-10-03T17:10:00').toISOString(), label: 'Shipped with Blue Dart' },
+        { at: ist('2026-10-06T13:22:00').toISOString(), label: 'Delivered', location: 'Bandra West, Mumbai' },
+      ],
+    },
+    {
+      orderId: tn0396.order.id,
+      carrier: 'Blue Dart',
+      awb: '77312045881',
+      deliveryCode: '4821',
+      events: [
+        { at: ist('2026-10-21T18:40:00').toISOString(), label: 'Order placed' },
+        { at: ist('2026-10-22T15:30:00').toISOString(), label: 'Packed at the atelier', location: 'Mumbai' },
+        { at: ist('2026-10-23T17:05:00').toISOString(), label: 'Shipped with Blue Dart', location: 'Mumbai' },
+        { at: ist('2026-10-23T22:40:00').toISOString(), label: 'Left the sorting centre', location: 'Bhiwandi' },
+        { at: ist('2026-10-26T08:12:00').toISOString(), label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
+      ],
+    },
+  ])
+
+  // The Atelier Shirt was returned; its refund is on its way. The Pinafore can still be returned.
+  const shirtLine = tn0371.lines.find((l) => l.name === 'The Atelier Shirt')!
+  const [ret] = await db
+    .insert(s.returns)
+    .values({
+      number: 'RT-0119',
+      orderId: tn0371.order.id,
+      status: 'refunded',
+      resolution: 'refund',
+      refundTo: 'original',
+      refundAmount: shirtLine.unitPrice,
+      refundExpectedBy: '2026-11-02',
+      refundedAt: ist('2026-10-24T11:00:00'),
+      pickupDate: '2026-10-20',
+      pickupAddress: snapshot,
+      createdAt: ist('2026-10-19T09:30:00'),
+    })
+    .returning()
+  await db.insert(s.returnLines).values({ returnId: ret!.id, orderLineId: shirtLine.id, quantity: 1, reason: 'Too big' })
+}
+
+/**
+ * Staff for trying the office (/admin) on a developer's computer: an owner, a manager and an
+ * assistant, all with the password below (it is in the README, so it is public). Never on a host:
+ * not when NODE_ENV is production, not in a Vercel build, and not when db:setup runs the seed
+ * (SEED_SAMPLE_STAFF=false). Real accounts come from ADMIN_EMAIL or npm run admin:create.
+ */
+const SAMPLE_STAFF_PASSWORD = 'atelier-office-2026'
+const SAMPLE_STAFF = [
+  { email: 'priya@tenter.in', name: 'Priya Nair', role: 'owner' },
+  { email: 'arjun@tenter.in', name: 'Arjun Shah', role: 'manager' },
+  { email: 'neha@tenter.in', name: 'Neha Kulkarni', role: 'assistant' },
+] as const
+
+async function seedStaff(): Promise<number> {
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL || process.env.SEED_SAMPLE_STAFF === 'false') return 0
+  const rows = await Promise.all(SAMPLE_STAFF.map(async (member) => ({ ...member, passwordHash: await hashPassword(SAMPLE_STAFF_PASSWORD) })))
+  await db.insert(s.staff).values(rows)
+  return rows.length
+}
+
+await reset()
+// The site's words, menus, settings and size charts as src/theme and src/content set them.
+const content = await loadStartingContent(db, { reset: true })
+const index = await seedCatalogue()
+await seedCustomers(index)
+const staffCount = await seedStaff()
+const [{ count }] = (await db.execute(sql`select count(*)::int as count from variants`)) as unknown as [{ count: number }]
+console.log(
+  `Seeded ${PRODUCTS.length} products, ${count} variants and 2 customers${staffCount ? `, and ${staffCount} staff (password ${SAMPLE_STAFF_PASSWORD})` : ''}; the site’s starting content: ${content.documents} settings and documents, ${content.pages} pages and ${content.stories} journal stories.`,
+)
+await client.end()

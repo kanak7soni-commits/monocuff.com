@@ -1,0 +1,210 @@
+/**
+ * Refunds as the office records them and as customers are told about them. Pure: no request, no
+ * database, safe anywhere. Money in paise.
+ *
+ * What can be refunded is what was actually taken: each payment that was captured (including one
+ * captured after its order had closed, which the order engine marks refund due), less the refunds
+ * already recorded against the order, pending or paid. It is never recomputed from the order's
+ * lines, and the refunds of an order never add up to more than was paid.
+ */
+
+import { istNoon, istParts } from './dates'
+import type { Paise } from './money'
+import type { PaymentMethod } from './order-summary'
+import type { Promises } from './site/settings'
+
+/** The refund times the store promises (Settings, Policies): "5 to 7 working days", "3 working days". */
+export type RefundWindows = Pick<Promises, 'refundWindow' | 'fastRefundWindow'>
+
+export type RefundMethod = 'original' | 'upi' | 'bank'
+export type RefundStatus = 'pending' | 'processed'
+
+/** Where a refund is paid when it cannot go back the way the customer paid (the shape of `refunds.payee`). */
+export type RefundPayee = { kind: 'upi'; upiId: string } | { kind: 'bank'; accountName: string; accountNumber: string; ifsc: string }
+
+export interface PaymentForRefund {
+  id: string
+  amount: Paise
+  method: PaymentMethod
+  /** Money was taken (the payment was captured, perhaps after its order had closed). */
+  taken: boolean
+  /** Marked refund due by the order engine: money taken for an order that no longer wanted it. */
+  refundDue: boolean
+}
+
+export interface RefundForSummary {
+  paymentId: string | null
+  amount: Paise
+  status: RefundStatus
+}
+
+export interface PaymentRefundState {
+  id: string
+  /** What this payment took. */
+  taken: Paise
+  /** Refunds recorded against it, pending or paid. */
+  refunded: Paise
+  /** What can still be refunded against it. */
+  refundable: Paise
+  refundDue: boolean
+  /** For a payment marked refund due: what is still owed back (0 once refunds cover it). */
+  owed: Paise
+}
+
+export interface RefundSummary {
+  /** Everything taken, across every payment of the order. */
+  paid: Paise
+  /** Refunds recorded, pending and paid. */
+  refunded: Paise
+  /** Refunds paid back. */
+  processed: Paise
+  /** Refunds recorded but not yet paid back ("To pay"). */
+  pending: Paise
+  /** What can still be refunded: paid less refunded, never below zero. */
+  refundable: Paise
+  /** Owed back on payments marked refund due. */
+  due: Paise
+  payments: PaymentRefundState[]
+  /** The order's own payment status once refunds are paid: refund-due payments are left out, being money the order never kept. */
+  paymentStatus: 'paid' | 'partially_refunded' | 'refunded' | null
+}
+
+/** What an order's payments took, what has been refunded and what can still be. */
+export function refundSummary(payments: readonly PaymentForRefund[], refunds: readonly RefundForSummary[]): RefundSummary {
+  const states: PaymentRefundState[] = payments.map((p) => {
+    const taken = p.taken ? p.amount : 0
+    const refunded = refunds.filter((r) => r.paymentId === p.id).reduce((t, r) => t + r.amount, 0)
+    const refundable = Math.max(0, taken - refunded)
+    return { id: p.id, taken, refunded, refundable, refundDue: p.refundDue && taken > 0, owed: p.refundDue ? refundable : 0 }
+  })
+  const paid = states.reduce((t, p) => t + p.taken, 0)
+  const refunded = refunds.reduce((t, r) => t + r.amount, 0)
+  const processed = refunds.filter((r) => r.status === 'processed').reduce((t, r) => t + r.amount, 0)
+
+  const kept = new Set(states.filter((p) => !p.refundDue).map((p) => p.id))
+  const orderPaid = states.filter((p) => kept.has(p.id)).reduce((t, p) => t + p.taken, 0)
+  const orderReturned = refunds
+    .filter((r) => r.status === 'processed' && (r.paymentId === null || kept.has(r.paymentId)))
+    .reduce((t, r) => t + r.amount, 0)
+  const paymentStatus = orderPaid <= 0 ? null : orderReturned >= orderPaid ? 'refunded' : orderReturned > 0 ? 'partially_refunded' : 'paid'
+
+  return {
+    paid,
+    refunded,
+    processed,
+    pending: refunded - processed,
+    refundable: Math.max(0, paid - refunded),
+    due: states.reduce((t, p) => t + p.owed, 0),
+    payments: states,
+    paymentStatus,
+  }
+}
+
+/* ───────────────────────── When it arrives ───────────────────────── */
+
+export type RefundSpeed = 'fast' | 'slow'
+
+/** UPI (paid by UPI, or refunded to a UPI ID) is fast; cards, net banking, EMI and bank transfers are slow. */
+export function refundSpeed(method: RefundMethod, paidBy: PaymentMethod | null | undefined): RefundSpeed {
+  if (method === 'upi') return 'fast'
+  if (method === 'bank') return 'slow'
+  return paidBy === 'upi' ? 'fast' : 'slow'
+}
+
+/** "3 working days", "5 to 7 working days" (the Returns & exchanges page's table). */
+export function refundWindow(speed: RefundSpeed, windows: RefundWindows): string {
+  return speed === 'fast' ? windows.fastRefundWindow : windows.refundWindow
+}
+
+/** The longest a window can take, in working days: "5 to 7 working days" → 7. */
+export function windowDays(phrase: string): number {
+  const days = /(\d+) working days?$/.exec(phrase.trim())?.[1]
+  if (!days) throw new Error(`Not a window in working days: "${phrase}"`)
+  return Number(days)
+}
+
+/** Monday to Saturday count as working days (as for delivery and pickups); Sundays do not. */
+export function addWorkingDays(from: Date, days: number): Date {
+  const start = istParts(from)
+  let day = istNoon(start.year, start.month, start.day)
+  let left = Math.max(0, Math.floor(days))
+  while (left > 0) {
+    day = new Date(day.getTime() + 86_400_000)
+    if (istParts(day).weekday !== 0) left--
+  }
+  return day
+}
+
+/** The day a refund made at `from` reaches the customer at the latest (noon IST on that day). */
+export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows): Date {
+  return addWorkingDays(from, windowDays(refundWindow(speed, windows)))
+}
+
+/* ───────────────────────── Where it goes, in words ───────────────────────── */
+
+export interface RefundDestinationInput {
+  method: RefundMethod
+  /** How the order was paid. */
+  paidBy: PaymentMethod | null | undefined
+  cardLast4?: string | null
+  /** The UPI ID the customer paid from. */
+  upiId?: string | null
+  payee?: RefundPayee | null
+}
+
+/** "•••• 9012": the end of a bank account number, for screens and the audit log. */
+export function maskAccount(accountNumber: string): string {
+  const digits = accountNumber.replace(/\s+/g, '')
+  return `•••• ${digits.slice(-4)}`
+}
+
+/**
+ * Where the money goes, for the middle of a sentence to the customer: "your card ending 4417",
+ * "the UPI account you paid from (ananyarao@okicici)", "UPI ID ananya@okaxis", "your bank account ending 9012".
+ */
+export function refundDestination(input: RefundDestinationInput): string {
+  if (input.method === 'upi') return input.payee?.kind === 'upi' ? `UPI ID ${input.payee.upiId}` : 'the UPI ID you gave us'
+  if (input.method === 'bank') {
+    return input.payee?.kind === 'bank' ? `your bank account ending ${input.payee.accountNumber.replace(/\s+/g, '').slice(-4)}` : 'the bank account you gave us'
+  }
+  switch (input.paidBy) {
+    case 'card':
+      return input.cardLast4 ? `your card ending ${input.cardLast4}` : 'the card you paid with'
+    case 'emi':
+      return input.cardLast4 ? `your credit card ending ${input.cardLast4}` : 'the credit card you paid with'
+    case 'upi':
+      return input.upiId ? `the UPI account you paid from (${input.upiId})` : 'the UPI account you paid from'
+    case 'netbanking':
+      return 'the bank account you paid from'
+    default:
+      return 'your original payment method'
+  }
+}
+
+/** The refund's route for staff, in a table cell: "Original payment", "UPI ID ananya@okaxis", "Bank account •••• 9012". */
+export function refundRouteForStaff(method: RefundMethod, payee: RefundPayee | null | undefined): string {
+  if (method === 'upi') return payee?.kind === 'upi' ? `UPI ID ${payee.upiId}` : 'UPI ID'
+  if (method === 'bank') return payee?.kind === 'bank' ? `Bank account ${maskAccount(payee.accountNumber)}, ${payee.ifsc}` : 'Bank account'
+  return 'Original payment'
+}
+
+/* ───────────────────────── Amounts typed by staff ───────────────────────── */
+
+/**
+ * An amount typed in rupees ("68,500", "₹68,500", "1,48,000", "750.50") as paise; null for
+ * anything else (no amount, a negative one, more than two decimal places, letters).
+ */
+export function parseRupees(text: unknown): Paise | null {
+  if (typeof text !== 'string') return null
+  const clean = text.trim().replace(/^₹\s*/, '').replace(/,/g, '')
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(clean)) return null
+  const [whole, fraction = ''] = clean.split('.')
+  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+}
+
+/** Paise as staff type rupees: 68_500_00 → "68500", 750_50 → "750.50". */
+export function rupeesInput(amount: Paise): string {
+  const whole = Math.floor(amount / 100)
+  const paise = amount % 100
+  return paise ? `${whole}.${String(paise).padStart(2, '0')}` : String(whole)
+}

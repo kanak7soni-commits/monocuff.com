@@ -1,0 +1,482 @@
+/*
+ * Phones (MProduct board): the gallery runs to the left edge; one photograph at a time (3:4) is
+ * swiped sideways, with a 44 px column of thumbnails on the right and the position over the
+ * photograph. Tablets keep the swipe, beside the buy box. From 1080 px (Product board): a
+ * two-column grid of 2:3 photographs with captions.
+ */
+.gallery {
+  position: relative;
+  min-width: 0;
+}
+
+.stage {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 8px;
+  padding-right: 16px;
+}
+
+.track {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.figure {
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--surface-sunk);
+  color: var(--ink);
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.frame:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.paper {
+  width: 100%;
+  height: 100%;
+  padding: 32px 24px;
+}
+
+/* A landscape photograph: whole below 1080 px (the 3:4 frame would cut its sides), across both columns from 1080 px. */
+.wide .photo {
+  object-fit: contain;
+}
+
+.drawing {
+  width: 100%;
+  height: 100%;
+  max-width: 260px;
+  object-fit: contain;
+}
+
+.enlarge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: none;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--ink);
+}
+
+.frame:hover .enlarge {
+  background: var(--surface);
+}
+
+.caption {
+  padding: 0 0 0 16px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+
+.lead {
+  color: var(--ink);
+}
+
+/* The position, over the foot of the photograph. */
+.count {
+  position: absolute;
+  left: 8px;
+  top: calc((100cqw - 52px) * 4 / 3 - 36px);
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+/*
+ * Beside the photograph and no taller (MProduct board). 100cqw is the stage's content width, so
+ * the photograph is 100cqw less the 44 px column and the 8 px gap, at 3:4. Five or six
+ * thumbnails share its height evenly; more scroll.
+ */
+.thumbs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: calc((100cqw - 52px) * 4 / 3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.thumbs[data-fill] {
+  justify-content: space-between;
+  height: calc((100cqw - 52px) * 4 / 3);
+}
+
+.thumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.thumb {
+  flex: none;
+  width: 44px;
+  height: 66px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  cursor: pointer;
+}
+
+.thumb[aria-current='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.thumbImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumbFlat {
+  object-fit: contain;
+  background: var(--pattern-paper);
+}
+
+.aside {
+  display: none;
+}
+
+/*
+ * A single photograph: the whole width, with no empty thumbnail column beside it. A landscape
+ * one keeps its own shape rather than sitting small in a 3:4 frame.
+ */
+.single .stage {
+  grid-template-columns: minmax(0, 1fr);
+  padding-right: 0;
+}
+
+.single .wide .frame {
+  aspect-ratio: 3 / 2;
+}
+
+.single .wide .photo {
+  object-fit: cover;
+}
+
+@media (max-width: 767.98px) {
+  .single .caption {
+    padding-right: 16px;
+  }
+}
+
+/* Tablets: the gallery no longer runs to the page's edges, so it needs no inset of its own. */
+@media (min-width: 768px) {
+  .stage {
+    padding-right: 0;
+  }
+
+  .caption {
+    padding: 0;
+  }
+}
+
+@media (min-width: 1080px) {
+  .stage {
+    display: block;
+  }
+
+  .track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 16px;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .figure {
+    flex: none;
+  }
+
+  .frame {
+    aspect-ratio: 2 / 3;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  .wide .frame {
+    aspect-ratio: 3 / 2;
+  }
+
+  .wide .photo {
+    object-fit: cover;
+  }
+
+  /* A single photograph across both columns, at its own proportions, rather than beside a hole. */
+  .single .figure {
+    grid-column: 1 / -1;
+  }
+
+  .single .frame {
+    aspect-ratio: var(--frame-ratio, 2 / 3);
+  }
+
+  .caption {
+    padding: 0;
+  }
+
+  .enlarge {
+    display: grid;
+  }
+
+  .count,
+  .thumbs {
+    display: none;
+  }
+
+  /* The drawing beside the measurements, across both columns. */
+  .beside {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .beside .frame {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 360px;
+  }
+
+  .aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+    padding: 36px 36px 32px;
+    background: var(--surface);
+  }
+
+  .asideBelow {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ───────────── The enlarged view ───────────── */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--inverse);
+  color: var(--inverse-text);
+}
+
+.lightbox::backdrop {
+  background: var(--inverse);
+}
+
+.zoomPanel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.zoomBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px 12px 24px;
+  font-size: var(--fs-ui);
+  color: var(--inverse-body);
+}
+
+.zoomButton {
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--inverse-line);
+  background: transparent;
+  color: var(--inverse-text);
+  cursor: pointer;
+}
+
+.zoomButton:hover {
+  border-color: var(--inverse-text);
+}
+
+.zoomButton:focus-visible {
+  outline: 2px solid var(--focus-inverse);
+  outline-offset: 2px;
+}
+
+.zoomStep {
+  width: 48px;
+  height: 48px;
+}
+
+.zoomBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+.zoomStage {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  position: relative;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+}
+
+.zoomBody > :first-child {
+  grid-row: 2;
+  justify-self: start;
+}
+
+.zoomBody > :last-child {
+  grid-row: 2;
+  justify-self: end;
+}
+
+.zoomFlat {
+  background: var(--pattern-paper);
+  color: var(--ink);
+}
+
+.zoomImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.zoomCaption {
+  min-height: calc(1.5em + 36px);
+  padding: 14px 24px 22px;
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  text-align: center;
+  color: var(--inverse-body);
+}
+
+@media (min-width: 768px) {
+  .zoomBody {
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .zoomStage {
+    grid-column: 2;
+  }
+
+  .zoomBody > :first-child,
+  .zoomBody > :last-child {
+    grid-row: 1;
+    justify-self: center;
+  }
+}
+
+/* ───────────── Measurements beside the drawing ───────────── */
+
+.measure {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.measureTitle {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+.measureList {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-body);
+}
+
+.measureRow {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.measureRow:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.measurePoint {
+  font-weight: 500;
+  color: var(--thread-text);
+}
+
+.measureValue {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.measureAction {
+  font-size: var(--fs-ui);
+}

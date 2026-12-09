@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One system, three other stores | Selvedge design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&amp;family=Bona+Nova:ital,wght@0,400;0,700;1,400&amp;family=Castoro:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.edge-c{height:5px;background:linear-gradient(#2B211C 0 1px,#F6F4F0 1px 3px,#5F7F6E 3px 4px,#F6F4F0 4px 5px)}
+.edge-s{height:5px;background:linear-gradient(#17261F 0 1px,#F7F7F3 1px 3px,#A8641C 3px 4px,#F7F7F3 4px 5px)}
+.edge-k{height:5px;background:linear-gradient(#24160F 0 1px,#F6F7F6 1px 3px,#B23A2E 3px 4px,#F6F7F6 4px 5px)}
+.chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.chip{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.3;min-width:0}
+.chip i{display:block;height:30px;margin-bottom:6px;border:1px solid rgba(0,0,0,.12)}
+.chip span{color:#4A5470}
+.store-nav{display:flex;gap:16px;font-size:13px}
+.store-nav a{text-decoration:none;color:inherit}
+.opt-name{font-size:13px;text-align:center}
+td,th{text-align:left;vertical-align:top}
+.mt th,.mt td{padding:12px 16px 12px 0;border-bottom:1px solid #C8CCD4}
+</style>
+</helmet>
+<div class="grain" style="width: 1440px; min-height: 2890px; display: flex; flex-direction: column; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <main style="flex: 1; padding: 56px 64px 72px; display: flex; flex-direction: column; gap: 56px">
+    <header style="display: grid; grid-template-columns: 1fr 520px; gap: 64px; align-items: end">
+      <div>
+        <h1 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 88px; line-height: 0.95; letter-spacing: -0.025em; text-wrap: balance">One system, three other stores</h1>
+        <p style="margin: 14px 0 0; font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 28px">The same pages for ceramics, skincare and coffee</p>
+      </div>
+      <p style="margin: 0; font-size: 16px; line-height: 1.6; text-wrap: pretty">Three things change from store to store: the <b style="font-weight: 600">named colours</b>, the <b style="font-weight: 600">display typeface</b> and the <b style="font-weight: 600">motifs</b>, such as the edge, the fact label, the variant picker and the spec card. Layouts, components, the interface typeface, spacing and behaviour stay as they are in Tenter.</p>
+    </header>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: stretch">
+
+      <section aria-labelledby="st-c" style="display: flex; flex-direction: column; gap: 18px; min-width: 0">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h2 id="st-c" style="margin: 0; font-family: 'Brygada 1918', Georgia, serif; font-weight: 400; font-size: 34px; line-height: 1.1">Ceramics: Fettle</h2>
+          <p style="margin: 0; min-height: 44px; font-size: 15px; line-height: 1.45; color: #4A5470; text-wrap: pretty">A studio pottery. To fettle is to trim a pot's edges before it is fired.</p>
+        </div>
+        <div class="chips">
+          <span class="chip"><i style="background: #E9E6E0"></i>Slip<span>#E9E6E0</span></span>
+          <span class="chip"><i style="background: #F6F4F0"></i>Bisque<span>#F6F4F0</span></span>
+          <span class="chip"><i style="background: #2B211C"></i>Tenmoku<span>#2B211C</span></span>
+          <span class="chip"><i style="background: #5F7F6E"></i>Celadon<span>#5F7F6E</span></span>
+          <span class="chip"><i style="background: #D9C9AC"></i>Kraft<span>#D9C9AC</span></span>
+          <span class="chip"><i style="background: #8A3A1E"></i>Iron red<span>#8A3A1E</span></span>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; background: #E9E6E0; color: #2B211C; border: 1px solid #C9C2B8">
+          <div class="edge-c"></div>
+          <div style="height: 56px; padding: 0 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px">
+            <nav aria-label="Fettle" class="store-nav"><a href="#">Vessels</a><a href="#">Tableware</a></nav>
+            <a href="#" aria-label="Fettle, home" style="text-decoration: none; color: inherit; font-family: 'Brygada 1918', Georgia, serif; font-size: 25px; letter-spacing: .02em">fettle</a>
+            <a href="#" aria-label="Bag, 1 item" style="justify-self: end; height: 32px; padding: 0 10px; display: flex; align-items: center; background: #2B211C; color: #F6F4F0; text-decoration: none; font-size: 13px">Bag (1)</a>
+          </div>
+          <div style="position: relative"><img src="/_blob/f4296f4b927845f6dc07c719fc190e59" alt="A cream ring-shaped stoneware vase holding dried yellow flowers, beside a small square frame" style="width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block"><span style="position: absolute; left: 12px; top: 12px; padding: 7px 11px; border: 1.5px solid #2B211C; outline: 1px solid #2B211C; outline-offset: -5px; background: #E9E6E0; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase">Thrown in Pondicherry</span></div>
+          <div style="flex: 1; padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 18px">
+            <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Brygada 1918', Georgia, serif; font-size: 27px; line-height: 1.15">The Ring Vase</span><span style="font-family: 'Brygada 1918', Georgia, serif; font-style: italic; font-size: 17px; color: #5E5249">in bone-glazed stoneware</span></div>
+            <div style="display: flex; flex-direction: column; gap: 3px"><span class="price" style="font-size: 18px; font-weight: 500">₹6,800</span><span style="font-size: 13px; color: #5E5249">Inclusive of all taxes</span></div>
+            <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+              <legend style="padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 500">Glaze: <span style="font-weight: 400">Bone</span></legend>
+              <div style="display: flex; gap: 10px">
+                <button type="button" aria-pressed="true" aria-label="Bone" style="width: 64px; padding: 4px 4px 6px; border: 1.5px solid #2B211C; background: transparent; display: flex; flex-direction: column; gap: 6px"><span style="display: block; width: 100%; height: 40px; background: linear-gradient(#E8E1D3 0 70%, #D9CDB8 70%); border-radius: 0 0 40% 40% / 0 0 30% 30%"></span><span class="opt-name" style="width: 100%">Bone</span></button>
+                <button type="button" aria-pressed="false" aria-label="Celadon" style="width: 64px; padding: 4px 4px 6px; border: 1px solid #857A70; background: transparent; display: flex; flex-direction: column; gap: 6px"><span style="display: block; width: 100%; height: 40px; background: linear-gradient(#9DB3A5 0 70%, #7F9A8A 70%); border-radius: 0 0 40% 40% / 0 0 30% 30%"></span><span class="opt-name" style="width: 100%">Celadon</span></button>
+                <button type="button" aria-pressed="false" aria-label="Tenmoku" style="width: 64px; padding: 4px 4px 6px; border: 1px solid #857A70; background: transparent; display: flex; flex-direction: column; gap: 6px"><span style="display: block; width: 100%; height: 40px; background: linear-gradient(#3A2A22 0 70%, #5B3B27 70%); border-radius: 0 0 40% 40% / 0 0 30% 30%"></span><span class="opt-name" style="width: 100%">Tenmoku</span></button>
+              </div>
+            </fieldset>
+            <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+              <legend style="padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 500">Size: <span style="font-weight: 400">Small</span></legend>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 14px"><button type="button" aria-pressed="true" style="height: 48px; border: 0; background: #2B211C; color: #F6F4F0; font-weight: 500">Small, 18&nbsp;cm</button><button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #857A70; background: transparent">Large, 26&nbsp;cm</button></div>
+            </fieldset>
+            <button type="button" style="height: 52px; border: 0; background: #2B211C; color: #F6F4F0; font-size: 15px; font-weight: 500">Add to bag</button>
+            <p style="margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: #5E5249">Complimentary delivery across India. Packed by hand and dispatched within 3 working days.</p>
+            <div style="margin-top: auto; background: #D9C9AC; padding: 14px 16px; font-size: 13px; line-height: 1.55"><b style="display: block; font-weight: 600; margin-bottom: 2px">Clay and firing</b>Buff stoneware, thrown on the wheel and fired to 1,280&nbsp;°C. Glazed inside, so it holds water. Wash by hand.</div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="st-s" style="display: flex; flex-direction: column; gap: 18px; min-width: 0">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h2 id="st-s" style="margin: 0; font-family: 'Bona Nova', Georgia, serif; font-weight: 400; font-size: 34px; line-height: 1.1">Skincare: Stillroom</h2>
+          <p style="margin: 0; min-height: 44px; font-size: 15px; line-height: 1.45; color: #4A5470; text-wrap: pretty">A maker of face and body oils. A still-room was where a household distilled its remedies.</p>
+        </div>
+        <div class="chips">
+          <span class="chip"><i style="background: #EAEBE6"></i>Plaster<span>#EAEBE6</span></span>
+          <span class="chip"><i style="background: #F7F7F3"></i>Linen<span>#F7F7F3</span></span>
+          <span class="chip"><i style="background: #17261F"></i>Bottle<span>#17261F</span></span>
+          <span class="chip"><i style="background: #A8641C"></i>Amber<span>#A8641C</span></span>
+          <span class="chip"><i style="background: #E6DEC8"></i>Label<span>#E6DEC8</span></span>
+          <span class="chip"><i style="background: #8A4F12"></i>Henna<span>#8A4F12</span></span>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; background: #EAEBE6; color: #17261F; border: 1px solid #C8CCC4">
+          <div class="edge-s"></div>
+          <div style="height: 56px; padding: 0 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px">
+            <nav aria-label="Stillroom" class="store-nav"><a href="#">Face</a><a href="#">Body</a></nav>
+            <a href="#" aria-label="Stillroom, home" style="text-decoration: none; color: inherit; font-family: 'Bona Nova', Georgia, serif; font-style: italic; font-size: 24px">Stillroom</a>
+            <a href="#" aria-label="Bag, 1 item" style="justify-self: end; height: 32px; padding: 0 10px; display: flex; align-items: center; background: #17261F; color: #F7F7F3; text-decoration: none; font-size: 13px">Bag (1)</a>
+          </div>
+          <div style="position: relative"><img src="/_blob/9ac8fb4bd771b98a9084d999a8012cf9" alt="Two amber glass bottles with black stoppers, one small and one tall, on pale stone" style="width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block"><span style="position: absolute; left: 12px; top: 12px; padding: 5px 10px; background: #E6DEC8; border-top: 3px double #17261F; border-bottom: 3px double #17261F; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase">Batch <span class="num">0412</span></span></div>
+          <div style="flex: 1; padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 18px">
+            <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Bona Nova', Georgia, serif; font-size: 27px; line-height: 1.15">Face Oil No. 3</span><span style="font-family: 'Bona Nova', Georgia, serif; font-style: italic; font-size: 17px; color: #4D5A52">with rosehip and Ladakh sea buckthorn</span></div>
+            <div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 18px; font-weight: 500"><span style="font-weight: 400; font-size: 15px; color: #4D5A52">MRP</span> <span class="price">₹3,400</span></span><span style="font-size: 13px; color: #4D5A52">Inclusive of all taxes</span><span style="font-size: 13px; color: #4D5A52">Net quantity 30&nbsp;ml. Best before March 2028.</span></div>
+            <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+              <legend style="padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 500">Scent: <span style="font-weight: 400">Unscented</span></legend>
+              <div style="display: flex; gap: 10px">
+                <button type="button" aria-pressed="true" aria-label="Unscented" style="width: 80px; padding: 6px 4px 6px; border: 1.5px solid #17261F; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="display: block; width: 16px; height: 6px; background: #17261F"></span><span style="display: block; margin-top: -6px; width: 18px; height: 32px; background: #C9A27A; border-radius: 3px 3px 2px 2px"></span><span class="opt-name">Unscented</span></button>
+                <button type="button" aria-pressed="false" aria-label="Neroli" style="width: 80px; padding: 6px 4px 6px; border: 1px solid #7D877F; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="display: block; width: 16px; height: 6px; background: #17261F"></span><span style="display: block; margin-top: -6px; width: 18px; height: 32px; background: #D9A55B; border-radius: 3px 3px 2px 2px"></span><span class="opt-name">Neroli</span></button>
+                <button type="button" aria-pressed="false" aria-label="Vetiver" style="width: 80px; padding: 6px 4px 6px; border: 1px solid #7D877F; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="display: block; width: 16px; height: 6px; background: #17261F"></span><span style="display: block; margin-top: -6px; width: 18px; height: 32px; background: #8C5A2B; border-radius: 3px 3px 2px 2px"></span><span class="opt-name">Vetiver</span></button>
+              </div>
+            </fieldset>
+            <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+              <legend style="padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 500">Size: <span style="font-weight: 400">30 ml</span></legend>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 14px">
+                <button type="button" aria-pressed="true" style="height: 48px; border: 0; background: #17261F; color: #F7F7F3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px"><span style="font-weight: 500">30 ml</span><span class="price" style="font-size: 13px; color: #C9D1CB">₹3,400</span></button>
+                <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #7D877F; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px"><span>100 ml</span><span class="price" style="font-size: 13px; color: #4D5A52">₹9,200</span></button>
+              </div>
+            </fieldset>
+            <button type="button" style="height: 52px; border: 0; background: #17261F; color: #F7F7F3; font-size: 15px; font-weight: 500">Add to bag</button>
+            <p style="margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: #4D5A52">Complimentary delivery across India on orders over <span class="price">₹2,500</span>. Packed in glass and dispatched within 2 working days.</p>
+            <div style="margin-top: auto; background: #E6DEC8; padding: 14px 16px; font-size: 13px; line-height: 1.55"><b style="display: block; font-weight: 600; margin-bottom: 2px">Ingredients</b>Rosa canina fruit oil, Hippophae rhamnoides fruit oil, tocopherol. Keep away from direct sunlight.</div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="st-k" style="display: flex; flex-direction: column; gap: 18px; min-width: 0">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h2 id="st-k" style="margin: 0; font-family: 'Castoro', Georgia, serif; font-weight: 400; font-size: 34px; line-height: 1.1">Coffee: Chaff</h2>
+          <p style="margin: 0; min-height: 44px; font-size: 15px; line-height: 1.45; color: #4A5470; text-wrap: pretty">A coffee roaster. Chaff is the papery skin a coffee bean sheds in the roaster.</p>
+        </div>
+        <div class="chips">
+          <span class="chip"><i style="background: #E6E9E8"></i>Steam<span>#E6E9E8</span></span>
+          <span class="chip"><i style="background: #F6F7F6"></i>Cup<span>#F6F7F6</span></span>
+          <span class="chip"><i style="background: #24160F"></i>Roast<span>#24160F</span></span>
+          <span class="chip"><i style="background: #B23A2E"></i>Cherry<span>#B23A2E</span></span>
+          <span class="chip"><i style="background: #D9C4A0"></i>Kraft<span>#D9C4A0</span></span>
+          <span class="chip"><i style="background: #8E2F26"></i>Cascara<span>#8E2F26</span></span>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; background: #E6E9E8; color: #24160F; border: 1px solid #C6CBC9">
+          <div class="edge-k"></div>
+          <div style="height: 56px; padding: 0 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px">
+            <nav aria-label="Chaff" class="store-nav"><a href="#">Coffee</a><a href="#">Brewing</a></nav>
+            <a href="#" aria-label="Chaff, home" style="text-decoration: none; color: inherit; font-family: 'Castoro', Georgia, serif; font-size: 15px; letter-spacing: .24em; padding: 3px 5px 3px 9px; border: 1.5px solid #24160F">CHAFF</a>
+            <a href="#" aria-label="Bag, 1 item" style="justify-self: end; height: 32px; padding: 0 10px; display: flex; align-items: center; background: #24160F; color: #F6F7F6; text-decoration: none; font-size: 13px">Bag (1)</a>
+          </div>
+          <div style="position: relative"><img src="/_blob/4fdfdcc621cccbaf808c632b270196d5" alt="A hand holding an open foil bag of roasted coffee beans, seen from above" style="width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block"><span style="position: absolute; left: 12px; top: 12px; padding: 4px 9px; border: 1.5px solid #B23A2E; color: #B23A2E; background: #E6E9E8; transform: rotate(-2deg); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600">Lot <span class="num">17</span></span></div>
+          <div style="flex: 1; padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 18px">
+            <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Castoro', Georgia, serif; font-size: 27px; line-height: 1.15">Baba Budangiri, washed</span><span style="font-family: 'Castoro', Georgia, serif; font-style: italic; font-size: 17px; color: #5C4A3F">SLN 795 and Chandragiri, from Karnataka</span></div>
+            <div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 18px; font-weight: 500"><span style="font-weight: 400; font-size: 15px; color: #5C4A3F">MRP</span> <span class="price">₹950</span></span><span style="font-size: 13px; color: #5C4A3F">Inclusive of all taxes</span><span style="font-size: 13px; color: #5C4A3F">Net quantity 250&nbsp;g. Best before April 2027.</span></div>
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <span style="font-size: 14px; font-weight: 500">Roast: <span style="font-weight: 400">light to medium</span></span>
+              <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px">
+                <span style="height: 16px; background: #B88A5A"></span><span style="height: 16px; background: #8F6338; outline: 2px solid #24160F; outline-offset: 2px"></span><span style="height: 16px; background: #6B4527"></span><span style="height: 16px; background: #4A2E1A"></span><span style="height: 16px; background: #2E1C11"></span>
+              </div>
+              <div aria-hidden="true" style="display: flex; justify-content: space-between; font-size: 13px; color: #5C4A3F"><span>Light</span><span>Dark</span></div>
+            </div>
+            <fieldset style="border: 0; margin: 0; padding: 0; min-width: 0">
+              <legend style="padding: 0; margin-bottom: 10px; font-size: 14px; font-weight: 500">Grind: <span style="font-weight: 400">Whole bean</span></legend>
+              <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 14px"><button type="button" aria-pressed="true" style="height: 48px; border: 0; background: #24160F; color: #F6F7F6; font-weight: 500">Whole bean</button><button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #837A73; background: transparent">Filter grind</button><button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #837A73; background: transparent">Espresso grind</button></div>
+            </fieldset>
+            <button type="button" style="height: 52px; border: 0; background: #24160F; color: #F6F7F6; font-size: 15px; font-weight: 500">Add to bag</button>
+            <p style="margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: #5C4A3F">Roasted on Mondays and Thursdays and dispatched the same day. Complimentary delivery on orders over <span class="price">₹1,500</span>.</p>
+            <div style="margin-top: auto; background: #D9C4A0; padding: 14px 16px; font-size: 13px; line-height: 1.55"><b style="display: block; font-weight: 600; margin-bottom: 2px">Tasting notes</b>Red apple, jaggery, cocoa. Grown at 1,450&nbsp;m. Brew 15&nbsp;g with 250&nbsp;ml of water at 94&nbsp;°C.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-map" style="display: flex; flex-direction: column; gap: 22px; padding-top: 40px; border-top: 1px solid #C8CCD4">
+      <div>
+        <h2 id="h-map" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">How each motif translates</h2>
+        <p style="margin: 8px 0 0; max-width: 52em; font-size: 15px; line-height: 1.6; color: #4A5470">Each motif is borrowed from how the product is made and sold. Tenter's clothing motifs are in the first column for comparison.</p>
+      </div>
+      <table class="mt" style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 16%; border-bottom: 1px solid #1A2238"><span style="font-size: 13px; font-weight: 400; color: #4A5470">Motif</span></th>
+            <th scope="col" style="width: 21%; border-bottom: 1px solid #1A2238; font-weight: 400"><span style="display: block; font-family: 'Baskervville', Georgia, serif; font-size: 21px">Clothing</span><span style="font-size: 13px; color: #4A5470">Tenter</span></th>
+            <th scope="col" style="width: 21%; border-bottom: 1px solid #1A2238; font-weight: 400"><span style="display: block; font-family: 'Brygada 1918', Georgia, serif; font-size: 21px">Ceramics</span><span style="font-size: 13px; color: #4A5470">Fettle</span></th>
+            <th scope="col" style="width: 21%; border-bottom: 1px solid #1A2238; font-weight: 400"><span style="display: block; font-family: 'Bona Nova', Georgia, serif; font-size: 21px">Skincare</span><span style="font-size: 13px; color: #4A5470">Stillroom</span></th>
+            <th scope="col" style="width: 21%; border-bottom: 1px solid #1A2238; font-weight: 400"><span style="display: block; font-family: 'Castoro', Georgia, serif; font-size: 21px">Coffee</span><span style="font-size: 13px; color: #4A5470">Chaff</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row" style="font-weight: 500">Edge</th><td>Selvedge with a madder thread</td><td>Glaze line in celadon</td><td>Batch line in amber</td><td>Roast line in cherry</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Fact label</th><td>Woven label</td><td>Impressed maker's seal</td><td>Printed batch label</td><td>Ink-stamped lot number</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Variant picker</th><td>Fabric swatch with a pinked edge</td><td>Glaze test tile</td><td>Scent vial</td><td>Grind buttons, with a roast scale</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Spec card</th><td>Care label</td><td>Clay and firing card</td><td>Ingredients card</td><td>Cupping card, titled Tasting notes</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Hand mark</th><td>Tailor's chalk</td><td>Underglaze pencil</td><td>Botanical pencil</td><td>Grease pencil on kraft</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Working paper</th><td>Dot-and-cross pattern paper</td><td>Kiln-shelf grid</td><td>Laboratory notebook grid</td><td>Cupping form</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Measure</th><td>Tape measure</td><td>Ruler in centimetres</td><td>Measuring cylinder</td><td>Scale in grams</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Wordmark</th><td>Spaced capitals</td><td>Lower case</td><td>Italic</td><td>Capitals stamped in a box</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Display typeface</th><td>Baskervville</td><td>Brygada 1918</td><td>Bona Nova</td><td>Castoro</td></tr>
+          <tr><th scope="row" style="font-weight: 500">Alert colour</th><td>Madder #A3302A</td><td>Iron red #8A3A1E</td><td>Henna #8A4F12</td><td>Cascara #8E2F26</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; align-items: start; padding-top: 40px; border-top: 1px solid #C8CCD4">
+      <section aria-labelledby="h-same" style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+        <h2 id="h-same" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">What stays the same</h2>
+        <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.6">
+          <li>Layouts, components and behaviour.</li>
+          <li>The interface typeface, Schibsted Grotesk. It also sets every price, because it carries the rupee sign.</li>
+          <li>Spacing, the grid and the image ratios.</li>
+          <li>Price rules: rupees with Indian digit grouping, inclusive of all taxes. A zero cost in a price cell reads "Free"; in a sentence the service is "complimentary". The Add to bag button never carries the price.</li>
+        </ul>
+      </section>
+      <section aria-labelledby="h-contrast" style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+        <h2 id="h-contrast" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">Contrast</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 1.6">Every palette was checked against WCAG 2.2 AA, on both its ground and its surface colour: ink at 12.6:1 or better, muted text at 6:1 or better, alert text at 5.4:1 or better and control borders at 3.1:1 or better.</p>
+        <p style="margin: 0; font-size: 15px; line-height: 1.6">Celadon and amber are too light for text, so they are used only for the edge. Each store has a separate alert colour for errors and sale prices.</p>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2890}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

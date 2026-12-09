@@ -1,0 +1,55 @@
+/**
+ * GST for goods sold at GST-inclusive prices (the price on the tag is the MRP).
+ *
+ * Apparel and clothing accessories (HSN chapters 61 and 62), as revised from 22 September 2025:
+ *   5%  when the sale value of a piece is ₹2,500 or less
+ *   18% when it is above ₹2,500
+ * Other goods use a fixed rate set on the product. Confirm rates with the client's accountant.
+ *
+ * Supply within the seller's state is taxed as CGST + SGST (half each); supply to another
+ * state is taxed as IGST.
+ */
+
+import type { Paise } from './money'
+
+export type GstRule = { kind: 'apparel' } | { kind: 'fixed'; ratePercent: number }
+
+export const APPAREL_THRESHOLD: Paise = 2_500_00
+
+export function gstRatePercent(rule: GstRule, unitPriceInclusive: Paise): number {
+  if (rule.kind === 'fixed') return rule.ratePercent
+  // The threshold applies to the value before tax. Test the lower slab first.
+  const valueAtLowerSlab = (unitPriceInclusive * 100) / 105
+  return valueAtLowerSlab <= APPAREL_THRESHOLD ? 5 : 18
+}
+
+export interface GstBreakdown {
+  ratePercent: number
+  /** Value before tax for the whole line. */
+  taxable: Paise
+  /** Tax included in the line price. */
+  tax: Paise
+}
+
+/** Splits a GST-inclusive line into taxable value and tax, rounding to the paisa per unit. */
+export function inclusiveBreakdown(rule: GstRule, unitPriceInclusive: Paise, quantity: number): GstBreakdown {
+  if (!Number.isInteger(quantity) || quantity < 1) throw new Error('Quantity must be a positive whole number')
+  const ratePercent = gstRatePercent(rule, unitPriceInclusive)
+  const unitTaxable = Math.round((unitPriceInclusive * 100) / (100 + ratePercent))
+  const unitTax = unitPriceInclusive - unitTaxable
+  return { ratePercent, taxable: unitTaxable * quantity, tax: unitTax * quantity }
+}
+
+export interface TaxSplit {
+  cgst: Paise
+  sgst: Paise
+  igst: Paise
+}
+
+export function splitTax(tax: Paise, sellerStateCode: string, placeOfSupplyStateCode: string): TaxSplit {
+  if (sellerStateCode === placeOfSupplyStateCode) {
+    const cgst = Math.floor(tax / 2)
+    return { cgst, sgst: tax - cgst, igst: 0 }
+  }
+  return { cgst: 0, sgst: 0, igst: tax }
+}

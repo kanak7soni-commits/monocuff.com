@@ -1,0 +1,118 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { count, eq, isNull, sql } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { sellerSnapshot } from '@/lib/invoice'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { saveDocument } from '@/server/admin/site/documents'
+import { db } from '@/server/db/client'
+import { orders, products, staff, staffActions, users } from '@/server/db/schema'
+import { readStoredSettings } from '@/server/site/stored'
+
+/*
+ * scripts/setup-db.ts, as every deployment runs it, against a real database: sample data only ever
+ * goes into a brand-new, empty database, so no deployment deletes anything (a shop that started with
+ * an empty catalogue keeps its owner and its content); orders placed before each order kept its
+ * seller and return window are given the starting content's, once; and the destructive seed refuses
+ * to run on a host.
+ */
+
+const OWNER = { ADMIN_EMAIL: 'owner@example.in', ADMIN_PASSWORD: 'a-long-first-password-2026', ADMIN_NAME: 'Asha Rao' }
+
+/** Runs the deployment's database setup with these variables (and none of the ADMIN_ / SEED_ ones otherwise). */
+function setup(variables: Record<string, string> = {}): string {
+  const env: NodeJS.ProcessEnv = { ...process.env }
+  for (const name of ['ADMIN_EMAIL', 'ADMIN_PASSWORD', 'ADMIN_NAME', 'SEED_SAMPLE_DATA', 'VERCEL']) delete env[name]
+  return execFileSync('npx', ['tsx', 'scripts/setup-db.ts'], { env: { ...env, ...variables }, encoding: 'utf8' })
+}
+
+/** Every table of the shop emptied, as a database just created and migrated. */
+async function emptyDatabase() {
+  const rows = (await db.execute(sql`select tablename from pg_tables where schemaname = 'public'`)) as unknown as { tablename: string }[]
+  await db.execute(sql.raw(`TRUNCATE ${rows.map((r) => `"${r.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`))
+}
+
+const countOf = async (table: typeof products | typeof staff | typeof users | typeof staffActions) => (await db.select({ n: count() }).from(table))[0]!.n
+
+beforeAll(() => {
+  execFileSync('sh', ['-c', 'npx tsx scripts/migrate.ts'], { env: process.env, stdio: 'pipe' })
+}, 60_000)
+
+// Leave the sample data for the next file, as every file expects.
+afterAll(() => {
+  execFileSync('npx', ['tsx', 'scripts/seed.ts'], { env: process.env, stdio: 'pipe' })
+}, 60_000)
+
+describe('every deployment’s database setup', () => {
+  it('never loads sample data over a shop that started with an empty catalogue', async () => {
+    await emptyDatabase()
+    const first = setup({ SEED_SAMPLE_DATA: 'false', ...OWNER })
+    expect(first).toContain('This database is new; SEED_SAMPLE_DATA=false, so it starts with an empty catalogue.')
+    expect(first).toMatch(/Created the office owner owner@example\.in\./)
+    expect(await countOf(products)).toBe(0)
+    expect(await countOf(staff)).toBe(1)
+
+    // The owner changes the season in the office.
+    const [owner] = await db.select({ id: staff.id, role: staff.role }).from(staff)
+    const saved = await saveDocument(owner!, 'settings.store', { ...startingSettings.store, season: 'Spring 2027' }, 1, { publish: true })
+    expect(saved.ok).toBe(true)
+    const actions = await countOf(staffActions)
+
+    // The next deployment, with SEED_SAMPLE_DATA gone and ADMIN_PASSWORD removed as the README says.
+    const second = setup({ ADMIN_EMAIL: OWNER.ADMIN_EMAIL })
+    expect(second).toContain('The catalogue is empty, but the database already holds the shop’s data, so no sample data is loaded.')
+    expect(second).toContain('The office already has staff accounts; ADMIN_EMAIL is ignored.')
+    expect(await countOf(products)).toBe(0)
+    expect(await countOf(staff)).toBe(1)
+    expect(await countOf(staffActions)).toBe(actions)
+    expect((await readStoredSettings()).store.season).toBe('Spring 2027')
+  }, 120_000)
+
+  it('loads the sample catalogue and customers into a brand-new database only, without the sample staff', async () => {
+    await emptyDatabase()
+    const first = setup()
+    expect(first).toContain('This database is new: loading the sample catalogue and customers.')
+    expect(await countOf(products)).toBeGreaterThan(0)
+    expect(await countOf(users)).toBeGreaterThan(0)
+    expect(await countOf(staff)).toBe(0)
+
+    const before = await countOf(users)
+    const second = setup()
+    expect(second).toMatch(/The catalogue has \d+ products; nothing to load\./)
+    expect(await countOf(users)).toBe(before)
+  }, 120_000)
+
+  it('keeps the starting seller and return window with orders placed before orders kept them, once', async () => {
+    const all = await db.select({ id: orders.id }).from(orders)
+    expect(all.length).toBeGreaterThan(1)
+    const [kept, ...earlier] = all
+    const own = { ...sellerSnapshot(startingSettings.contact), legalName: 'Another Seller Private Limited' }
+    await db.update(orders).set({ seller: own, returnDays: 15 }).where(eq(orders.id, kept!.id))
+    for (const order of earlier) await db.update(orders).set({ seller: null, returnDays: null }).where(eq(orders.id, order.id))
+
+    expect(setup()).toContain(`Kept the seller and return window with ${earlier.length} earlier orders.`)
+    expect(await db.select({ id: orders.id }).from(orders).where(isNull(orders.seller))).toHaveLength(0)
+    expect(await db.select({ id: orders.id }).from(orders).where(isNull(orders.returnDays))).toHaveLength(0)
+    const [filled] = await db.select().from(orders).where(eq(orders.id, earlier[0]!.id))
+    expect(filled!.seller).toEqual(sellerSnapshot(startingSettings.contact))
+    expect(filled!.returnDays).toBe(startingSettings.policies.returnDays)
+    // An order that kept its own is never touched.
+    const [same] = await db.select().from(orders).where(eq(orders.id, kept!.id))
+    expect(same!.seller).toEqual(own)
+    expect(same!.returnDays).toBe(15)
+
+    expect(setup()).not.toContain('Kept the seller and return window')
+  }, 120_000)
+})
+
+describe('the sample data seed', () => {
+  it('refuses to run on a host, where it would empty a live database, unless forced', async () => {
+    const before = await countOf(users)
+    expect(before).toBeGreaterThan(0)
+    for (const host of [{ NODE_ENV: 'production' }, { VERCEL: '1' }] as NodeJS.ProcessEnv[]) {
+      const run = spawnSync('npx', ['tsx', 'scripts/seed.ts'], { env: { ...process.env, ...host }, encoding: 'utf8' })
+      expect(run.status).toBe(1)
+      expect(run.stderr).toContain('so it does not run in production (NODE_ENV=production or VERCEL is set). Pass --force to run it anyway.')
+    }
+    expect(await countOf(users)).toBe(before)
+  }, 60_000)
+})

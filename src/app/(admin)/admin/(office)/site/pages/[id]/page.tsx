@@ -1,0 +1,71 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
+import { withFacts, type FactValues } from '@/lib/site/facts'
+import { draftLine, historyRows } from '@/lib/site/versions'
+import { can } from '@/server/admin/permissions'
+import { requireStaff } from '@/server/admin/session'
+import { loadPageEditor } from '@/server/admin/site/written'
+import { Chip } from '@/ui/admin/StatusChip'
+import { Skeleton } from '@/ui/Skeleton'
+import { SiteScreenHeader } from '../../../_shell/SiteScreen'
+import { PageEditor } from '../PageEditor'
+
+export const metadata: Metadata = { title: 'Page' }
+
+/**
+ * /admin/site/pages/<id>: one written page's editor. Everyone in the office can read it; managers
+ * and owners change, publish, take off the shop and remove it. Read at request time inside
+ * Suspense (the page, its versions, the facts and addresses, what links to it).
+ */
+export default function PageScreen({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<Skeleton lines={16} />}>
+      <Screen params={params} />
+    </Suspense>
+  )
+}
+
+async function Screen({ params }: { params: Promise<{ id: string }> }) {
+  const { id: raw } = await params
+  const staff = await requireStaff('content.view', `/admin/site/pages/${encodeURIComponent(raw)}`)
+  const id = Number(raw)
+  if (!Number.isInteger(id) || id <= 0) notFound()
+  const data = await loadPageEditor(id)
+  if (!data) notFound()
+  const { page, history, context, products, linkedFrom } = data
+  const canEdit = can(staff.role, 'content.edit')
+  const title = withFacts(page.value.title, Object.fromEntries(context.facts.map((f) => [f.name, f.value])) as FactValues) || page.href
+  const onShop = page.info.isPublished
+  return (
+    <>
+      <SiteScreenHeader
+        section="site-pages"
+        title={title}
+        trail={[{ label: 'Pages', href: '/admin/site/pages' }, { label: title }]}
+        shopHref={onShop ? page.href : null}
+        status={<Chip tone={onShop ? (page.info.hasDraft ? 'attention' : 'positive') : 'neutral'}>{onShop ? (page.info.hasDraft ? 'On the shop, draft waiting' : 'On the shop') : 'Not on the shop'}</Chip>}
+        noLastChange
+      />
+      <PageEditor
+        key={page.id}
+        id={page.id}
+        href={page.href}
+        section={page.section}
+        fixed={page.fixed}
+        value={page.value}
+        version={page.info.version}
+        state={draftLine(page.info)}
+        hasDraft={page.info.hasDraft}
+        isPublished={page.info.isPublished}
+        facts={context.facts}
+        paths={context.paths}
+        products={products}
+        history={historyRows(history, page.info.version)}
+        linkedFrom={linkedFrom}
+        readOnly={canEdit ? null : 'You can read this page but not change it. Managers and owners can.'}
+        canUpload={canEdit}
+      />
+    </>
+  )
+}

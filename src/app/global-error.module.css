@@ -1,0 +1,59 @@
+/* The global error page: wordmark, a short message and one action, on the standard ground. */
+
+.body {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  justify-content: center;
+  padding: var(--s-5) var(--gutter);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.wordmark {
+  font-family: var(--font-house-stack);
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: var(--tracking-wordmark);
+  margin-right: calc(-1 * var(--tracking-wordmark));
+  text-decoration: none;
+}
+
+.main {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: var(--s-9) var(--gutter) var(--s-10);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+
+.title {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-heading);
+  letter-spacing: -0.02em;
+}
+
+.text {
+  font-size: var(--fs-body-long);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+}
+
+.text a {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.reference {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.actions {
+  margin-top: var(--s-4);
+}

@@ -1,0 +1,494 @@
+/* The shop footer on indigo deep, as on the Home, Collection and MBag boards. */
+.footer {
+  background-color: var(--inverse);
+  background-image: var(--texture-grain);
+  background-size: 256px 256px;
+  color: var(--inverse-text);
+}
+
+.footer a {
+  color: var(--inverse-text);
+}
+
+.footer a:hover {
+  color: var(--inverse-thread);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 36px var(--gutter) 32px;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px 64px;
+}
+
+.columns {
+  display: none;
+}
+
+/* ───────── Newsletter ───────── */
+
+.newsletter {
+  flex: 5 1 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.newsletterTitle {
+  font-size: 27px;
+  line-height: 1.1;
+}
+
+.newsletterText {
+  max-width: 30em;
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  color: var(--inverse-muted);
+}
+
+.label {
+  margin-top: 4px;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.fieldRow {
+  display: flex;
+  gap: 8px;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--inverse-line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--inverse-text);
+  font-size: 16px;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus-inverse);
+  outline-offset: 2px;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--inverse-thread);
+}
+
+.subscribe {
+  flex: none;
+  height: var(--control-h);
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.subscribe:hover {
+  background: var(--tag);
+}
+
+.subscribe[aria-disabled='true'] {
+  cursor: progress;
+}
+
+.messageSlot:empty {
+  margin-top: -10px;
+}
+
+.error,
+.success {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.error {
+  color: var(--inverse-thread);
+}
+
+.success {
+  color: var(--inverse-text);
+}
+
+.error svg,
+.success svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.consent {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--inverse-muted);
+}
+
+/* ───────── Columns (from 768 px) and accordions (phones) ───────── */
+
+.column {
+  flex: 2 1 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--fs-body);
+  line-height: 1.25;
+}
+
+.column ul,
+.accordionLinks {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.columnTitle {
+  margin: 0 0 2px;
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--inverse-muted);
+}
+
+.footer .columnLink {
+  text-decoration: none;
+}
+
+.footer .columnLink:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+/* Touch: each link a 44 px target, the rows closing up so the columns keep their length. */
+@media (pointer: coarse) {
+  .column ul,
+  .accordionLinks {
+    gap: 0;
+  }
+
+  .footer .columnLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.footer .quickLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-h);
+  border: 1px solid var(--inverse-line);
+  font-size: var(--fs-ui);
+  text-align: center;
+  text-decoration: none;
+}
+
+.footer .quickLink:hover {
+  border-color: var(--inverse-text);
+  color: var(--inverse-text);
+}
+
+.accordions {
+  border-top: 1px solid var(--inverse-hairline);
+}
+
+.accordion {
+  border-bottom: 1px solid var(--inverse-hairline);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  font-size: var(--fs-body);
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--focus-inverse);
+  outline-offset: 2px;
+}
+
+/* A drawn plus that becomes a minus when open. */
+.marker {
+  position: relative;
+  width: 12px;
+  height: 12px;
+}
+
+.marker::before,
+.marker::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 5.5px;
+  width: 12px;
+  height: 1px;
+  background: currentColor;
+}
+
+.marker::after {
+  transform: rotate(90deg);
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.accordion[open] .marker::after {
+  transform: rotate(0deg);
+}
+
+.accordionLinks {
+  padding: 2px 0 20px;
+  font-size: var(--fs-body);
+}
+
+/* ───────── Contact, region, payments, legal ───────── */
+
+.contact {
+  display: none;
+}
+
+.contactBlock {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.contactLabel,
+.contactNote {
+  font-size: var(--fs-small);
+  color: var(--inverse-muted);
+}
+
+/* In the narrower tablet columns the lines break evenly, never leaving "IST" or "Mumbai" alone. */
+.contactNote {
+  text-wrap: pretty;
+}
+
+.contactLink {
+  position: relative;
+  align-self: flex-start;
+  text-wrap: balance;
+}
+
+/* Touch: a 44 px target for each contact link without changing the strip. */
+@media (pointer: coarse) {
+  .contactLink::after {
+    content: '';
+    position: absolute;
+    inset: -11px -4px;
+  }
+}
+
+.phoneInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--inverse-muted);
+}
+
+.bottom {
+  display: none;
+}
+
+.mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.wordmark {
+  font-family: var(--font-house-stack);
+  font-size: 17px;
+  letter-spacing: var(--tracking-wordmark-md);
+  color: var(--inverse-text);
+}
+
+.payments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.payment {
+  padding: 3px 8px;
+  border: 1px solid var(--inverse-hairline);
+  color: var(--inverse-body);
+}
+
+.legal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--inverse-hairline);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  color: var(--inverse-small);
+}
+
+.legalWordmark {
+  font-family: var(--font-house-stack);
+  font-size: 16px;
+  letter-spacing: var(--tracking-wordmark-sm);
+  color: var(--inverse-text);
+}
+
+.footer .legal a {
+  color: var(--inverse-body);
+}
+
+.grievance {
+  display: block;
+  margin-top: 6px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .inner {
+    gap: 48px;
+    padding: 72px var(--gutter) 36px;
+  }
+
+  .columns {
+    display: contents;
+  }
+
+  .newsletter {
+    gap: 12px;
+  }
+
+  .newsletterTitle {
+    font-size: 32px;
+  }
+
+  .newsletterText {
+    font-size: var(--fs-body);
+    line-height: 1.6;
+  }
+
+  .label {
+    margin-top: 6px;
+  }
+
+  .fieldRow {
+    flex-wrap: wrap;
+  }
+
+  .input {
+    flex: 1 1 220px;
+    padding: 0 14px;
+    font-size: var(--fs-body);
+  }
+
+  .subscribe {
+    padding: 0 22px;
+  }
+
+  .messageSlot:empty {
+    margin-top: -12px;
+  }
+
+  .quick,
+  .accordions,
+  .phoneInfo,
+  .legalWordmark,
+  .phoneOnly {
+    display: none;
+  }
+
+  .contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 64px;
+    padding: 24px 0;
+    border-top: 1px solid var(--inverse-hairline);
+    border-bottom: 1px solid var(--inverse-hairline);
+    font-size: var(--fs-body);
+    line-height: 1.5;
+  }
+
+  .bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 32px;
+    font-size: var(--fs-small);
+    color: var(--inverse-muted);
+  }
+
+  .legal {
+    padding-top: 0;
+    border-top: 0;
+    max-width: 90em;
+    line-height: 1.6;
+  }
+
+  .grievance {
+    display: inline;
+    margin: 0;
+  }
+}
+
+/* Tablets and small laptops: the sign-up across the top, then the three link columns side by side. */
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  .top {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 48px 32px;
+  }
+
+  .newsletter {
+    grid-column: 1 / -1;
+    max-width: 560px;
+  }
+
+  /* The three ways to reach us sit under the three link columns, never two and one alone. */
+  .contact {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 32px;
+  }
+}

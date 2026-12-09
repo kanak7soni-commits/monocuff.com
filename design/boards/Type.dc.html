@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Typography | Selvedge design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.balance{text-wrap:balance}
+td,th{text-align:left;vertical-align:baseline}
+</style>
+</helmet>
+<div class="grain" style="width: 1440px; min-height: 2290px; display: flex; flex-direction: column; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <main style="flex: 1; padding: 56px 64px 64px; display: flex; flex-direction: column; gap: 56px">
+
+    <header style="display: grid; grid-template-columns: 1fr 520px; gap: 64px; align-items: end">
+      <div>
+        <h1 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 88px; line-height: 0.95; letter-spacing: -0.025em">Typography</h1>
+        <p style="margin: 18px 0 0; font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 28px">A serif for the house, a grotesque for the shop</p>
+      </div>
+      <p style="margin: 0; font-size: 16px; line-height: 1.6">A classical serif sets the house voice: product names, headings and stories. A sturdy grotesque runs the shop: navigation, prices, sizes and forms. Both are free under the SIL Open Font License, so every site built from this template can use them without licence fees. A paid alternative is noted below.</p>
+    </header>
+
+    <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+      <div style="background: #F7F6F2; border: 1px solid #C8CCD4; padding: 32px 36px 36px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 13px">
+          <span style="font-weight: 600">The house voice</span>
+          <span style="color: #4A5470">Display and editorial</span>
+        </div>
+        <div aria-hidden="true" style="display: flex; align-items: baseline; gap: 28px; height: 272px; padding-top: 8px">
+          <span style="font-family: 'Baskervville', Georgia, serif; font-size: 220px; line-height: 1; letter-spacing: -0.03em">Aa</span>
+          <span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 220px; line-height: 1; letter-spacing: -0.03em; color: #4A5470">g</span>
+        </div>
+        <h2 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 40px; line-height: 1.1">Baskervville</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">ANRT’s revival of the types John Baskerville cut in 18th-century Birmingham: a transitional serif, sharp and calm. Upright and italic, weights 400 to 700. Used for display, headings, product names, editorial text at 20&nbsp;px and larger, and captions in italic.</p>
+        <p style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-size: 26px; line-height: 1.3">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br><i>abcdefghijklmnopqrstuvwxyz</i><br>0123456789 &amp; ? “ ” ’ ( )</p>
+        <p style="margin: 0; padding-top: 14px; border-top: 1px solid #C8CCD4; font-size: 13px; line-height: 1.5; color: #4A5470">Baskervville has no rupee sign, so an amount is never set in it, even inside a serif heading.</p>
+      </div>
+      <div style="background: #F7F6F2; border: 1px solid #C8CCD4; padding: 32px 36px 36px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 13px">
+          <span style="font-weight: 600">The shop voice</span>
+          <span style="color: #4A5470">Interface and text</span>
+        </div>
+        <div aria-hidden="true" style="display: flex; align-items: baseline; gap: 28px; height: 272px; padding-top: 8px">
+          <span style="font-size: 220px; line-height: 1; letter-spacing: -0.04em; font-weight: 400">Aa</span>
+          <span style="font-size: 220px; line-height: 1; letter-spacing: -0.04em; font-weight: 600; color: #4A5470">g</span>
+        </div>
+        <h2 style="margin: 0; font-weight: 500; font-size: 36px; line-height: 1.1; letter-spacing: -0.01em">Schibsted Grotesk</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #4A5470">A sturdy grotesque drawn for the Nordic media group Schibsted: clear at 13&nbsp;px and calm at 15&nbsp;px, with true tabular figures and the rupee sign. Weights 400, 500 and 600 only. Used for everything you click, every price and amount, and all running text below 20&nbsp;px.</p>
+        <p style="margin: 0; font-size: 22px; line-height: 1.45">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br><span class="price" style="font-weight: 500">₹68,500</span><span style="display: inline-block; width: 28px"></span><span style="font-weight: 600">Total <span class="price">₹1,48,000</span></span><br><span class="num">0123456789</span></p>
+        <p style="margin: 0; padding-top: 14px; border-top: 1px solid #C8CCD4; font-size: 13px; line-height: 1.5; color: #4A5470">Prices use proportional figures, so Indian digit grouping keeps its normal spacing. Tabular figures, as in the last line, are for digits that must align.</p>
+      </div>
+    </section>
+
+    <section style="display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 48px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Type scale</h2>
+          <p style="margin: 0; font-size: 14px; color: #4A5470">Sizes in px, desktop / phone. The display size is kept for the Home and Journal heroes.</p>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; background: #F7F6F2; border: 1px solid #C8CCD4">
+          <tbody>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 20px 16px; width: 150px; font-size: 13px; line-height: 1.45; color: #4A5470">Display<br><span class="num">96 / 52</span></td><td class="balance" style="padding: 20px 16px; font-family: 'Baskervville', Georgia, serif; font-size: 96px; line-height: 0.95; letter-spacing: -0.025em">Coats for winter and travel</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Heading 1<br><span class="num">64 / 40</span></td><td style="padding: 16px; font-family: 'Baskervville', Georgia, serif; font-size: 64px; line-height: 1; letter-spacing: -0.02em">Coats &amp; jackets</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Product name<br><span class="num">52 / 34</span></td><td style="padding: 16px; font-family: 'Baskervville', Georgia, serif; font-size: 52px; line-height: 1.05; letter-spacing: -0.015em">The Ink Coat</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Heading 2<br><span class="num">44 / 32</span></td><td style="padding: 16px; font-family: 'Baskervville', Georgia, serif; font-size: 44px; line-height: 1.05; letter-spacing: -0.015em">Shop by fabric</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Heading 3<br><span class="num">28 / 23</span></td><td style="padding: 16px; font-family: 'Baskervville', Georgia, serif; font-size: 28px; line-height: 1.15">Complete the look</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Card name<br><span class="num">21 / 17</span><br>Fabric line<br><span class="num">16 / 14</span></td><td style="padding: 16px"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2">The Ink Coat</span><span style="font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 16px; color: #4A5470">in double-faced wool</span></span></td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Editorial<br><span class="num">21 / 19</span></td><td style="padding: 16px; font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.6; max-width: 36em">In Guimarães, each coat is cut by hand, one layer at a time, so that the nap of the wool runs the same way on every panel.</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Body<br><span class="num">15 / 15</span><br>16 for long reading</td><td style="padding: 16px; font-size: 15px; line-height: 1.6; max-width: 40em">Relaxed through the body, with a dropped shoulder. Take your usual size, or size down for a closer fit. Complimentary sleeve and hem alterations within 30 days.</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Small and caption<br><span class="num">13 / 13</span></td><td style="padding: 16px; font-size: 13px; line-height: 1.5; color: #4A5470">Front view. The model is 5 ft 10 in (177 cm) and wears size S. Photograph by cottonbro studio.</td></tr>
+            <tr><td style="padding: 16px; font-size: 13px; line-height: 1.45; color: #4A5470">Label, capitals<br><span class="num">11 / 10</span></td><td style="padding: 16px"><span class="woven">Made in Portugal</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">House rules</h2>
+          <ul style="margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.55">
+            <li>Sentence case everywhere. Capitals belong to the wordmark and woven labels only.</li>
+            <li>A product name is always two lines: the name in roman, the fabric in italic beneath it.</li>
+            <li>Prices and amounts are always set in Schibsted Grotesk: Baskervville has no rupee sign.</li>
+            <li>Tabular figures only for digits that must align: sizes, quantities, measurements and order numbers. Prices use proportional figures.</li>
+            <li>The serif never sets running text below 20&nbsp;px, and the grotesque never sets a headline.</li>
+            <li>Lines run 55 to 70 characters. Editorial text is set at 21&nbsp;px with a line height of 1.6.</li>
+            <li>No letter-spaced labels stacked above headings, and no single italic word used as decoration.</li>
+          </ul>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px">
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600">Figures in use</h3>
+          <dl style="margin: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.45">
+            <div style="display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid #C8CCD4"><dt style="color: #4A5470">Price</dt><dd style="margin: 0"><span class="price" style="font-weight: 500">₹68,500</span></dd></div>
+            <div style="display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid #C8CCD4"><dt style="color: #4A5470">Sale price</dt><dd style="margin: 0"><span class="price" style="font-weight: 500; color: #A3302A">₹47,950</span>, was <span class="price">₹68,500</span></dd></div>
+            <div style="display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid #C8CCD4"><dt style="color: #4A5470">Order total</dt><dd style="margin: 0; display: flex; flex-direction: column"><span style="font-weight: 600">Total <span class="price">₹88,300</span></span><span style="font-size: 13px; color: #4A5470">Includes GST of <span class="price">₹13,469</span></span></dd></div>
+            <div style="display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid #C8CCD4"><dt style="color: #4A5470">Size</dt><dd style="margin: 0">S is UK <span class="num">8</span> and EU <span class="num">36</span></dd></div>
+            <div style="display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid #C8CCD4"><dt style="color: #4A5470">Order number</dt><dd style="margin: 0">Order TN-<span class="num">0418</span></dd></div>
+            <div style="display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid #C8CCD4"><dt style="color: #4A5470">Measurement</dt><dd style="margin: 0">Chest <span class="num">104</span> cm</dd></div>
+          </dl>
+        </div>
+        <div style="background: #E7DCC3; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px">
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600">Optional upgrade: licensed typefaces</h3>
+          <p style="margin: 0; font-size: 14px; line-height: 1.55">A suitable pair would be <b style="font-weight: 600">Sastre</b> (NM Type) for headings and <b style="font-weight: 600">Die Grotesk</b> (Klim Type Foundry) for the interface. Both need a paid licence for each site, and both must be checked for the rupee sign before they are chosen. Only the font files change; the type roles stay the same.</p>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px">
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600">Set aside on purpose</h3>
+          <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5470">Inter, Poppins, Montserrat, Playfair Display, Cormorant, Instrument Serif, Fraunces and Space Grotesk. They appear on so many sites that they would make this one look generic.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2290}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

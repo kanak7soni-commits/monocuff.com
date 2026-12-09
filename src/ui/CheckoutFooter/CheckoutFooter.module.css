@@ -1,0 +1,42 @@
+.footer {
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 32px;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 24px var(--gutter) 28px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+
+.links a {
+  color: var(--ink);
+}
+
+@media (pointer: coarse) {
+  /* The 44 px targets already space the rows. */
+  .links {
+    row-gap: 0;
+  }
+
+  .links > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+  }
+}

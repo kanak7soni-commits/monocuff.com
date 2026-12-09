@@ -1,0 +1,971 @@
+/**
+ * Database schema. All money columns are integer paise. Timestamps are stored with time zone
+ * and presented in IST. Order and return lines keep a snapshot of what was sold, so later
+ * catalogue edits never change an order's history.
+ */
+
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  check,
+  customType,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgSequence,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import type { GstRule } from '@/lib/gst'
+import type { SizeSystem } from '@/lib/sizes'
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
+
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+const updatedAt = () =>
+  timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date())
+
+/* ───────────────────────── Catalogue ───────────────────────── */
+
+export const sideEnum = pgEnum('side', ['women', 'men', 'unisex'])
+export const productStatusEnum = pgEnum('product_status', ['draft', 'active', 'archived'])
+export const imageRoleEnum = pgEnum('image_role', ['main', 'alternate', 'gallery', 'detail', 'flat'])
+
+export const categories = pgTable(
+  'categories',
+  {
+    id: serial('id').primaryKey(),
+    side: sideEnum('side').notNull(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    sort: integer('sort').notNull().default(0),
+    /** Hidden from the shop (its menu, collection page and lists) while staff prepare it; products keep it. */
+    hidden: boolean('hidden').notNull().default(false),
+    /** Catalogue, Categories: the version a form was opened at is checked on saving (no silent overwrite). */
+    version: integer('version').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Null for the starting catalogue, loaded by a script. */
+    updatedBy: uuid('updated_by'),
+  },
+  (t) => [uniqueIndex('categories_side_slug').on(t.side, t.slug)],
+)
+
+export const fabrics = pgTable('fabrics', {
+  id: serial('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  origin: text('origin').notNull(),
+  weight: text('weight'),
+  description: text('description').notNull(),
+  swatchImage: text('swatch_image').notNull(),
+  /** An uploaded swatch's size (a built-in photograph's is in src/data/images.json). */
+  swatchWidth: integer('swatch_width'),
+  swatchHeight: integer('swatch_height'),
+  /** What the swatch shows, for screen readers; null reads "<name>, close up". */
+  swatchAlt: text('swatch_alt'),
+  usedFor: text('used_for').notNull(),
+  /** "Wording for one side" (spec SIDES.md §9, §12.2): `{ usedFor?: { women?, men? }, description?: { women?, men? } }`. */
+  oneSide: jsonb('one_side').$type<FabricOneSide>().notNull().default({}),
+  sort: integer('sort').notNull().default(0),
+  /** Catalogue, Fabrics: the version a form was opened at is checked on saving (no silent overwrite). */
+  version: integer('version').notNull().default(1),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Null for the starting catalogue, loaded by a script. */
+  updatedBy: uuid('updated_by'),
+})
+
+/** A fabric's words while the shop sells one side; a version left out keeps the main words. */
+export interface FabricOneSide {
+  usedFor?: { women?: string; men?: string }
+  description?: { women?: string; men?: string }
+}
+
+export interface CareInstruction {
+  /** ISO 3758 symbol key, drawn by the CareSymbol component. */
+  symbol: 'dry-clean' | 'do-not-wash' | 'do-not-bleach' | 'iron-low' | 'do-not-tumble' | 'hand-wash' | 'iron-medium'
+  label: string
+}
+
+export interface ProductDetails {
+  composition: string
+  /** The outer fabric in full, for "Fabric & care": "100% virgin wool, double-faced, from Biella, Italy, 620 g per metre". */
+  outer?: string
+  lining?: string
+  care: CareInstruction[]
+  /** How to look after it between cleans ("Brush after wearing…"). */
+  careNote?: string
+  countryOfOrigin: string
+  /** For imported goods (Legal Metrology): "September 2026". */
+  importMonth?: string
+  styleCode: string
+  /** Under the size buttons and in "Size & fit": "Relaxed fit. Take your usual size, or size down for a closer fit." */
+  fit?: string
+  /** The size guide's note on ease: "The coat has about 30 cm of room at the chest in every size, so it fits over knitwear." */
+  guideNote?: string
+  /** Paragraphs for the Description accordion. */
+  description: string[]
+  /** The points listed under the description ("Relaxed fit with a dropped shoulder"). */
+  features?: string[]
+  /** Short "how it is made" lines. */
+  making?: string[]
+  /** `note` says where the piece falls on the model ("The coat falls to her lower calf, about 30 cm below the knee."). */
+  model?: { heightCm: number; size: string; note?: string }
+  /** Garment measurements in cm, by size, for the size guide. */
+  measurements?: { label: string; point: string; bySize: Record<string, number> }[]
+  /** "Complete the look": slugs of pieces chosen to wear with this one, in order. */
+  completeTheLook?: string[]
+}
+
+export const products = pgTable(
+  'products',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    name: text('name').notNull(),
+    fabricLine: text('fabric_line').notNull(),
+    side: sideEnum('side').notNull(),
+    categoryId: integer('category_id')
+      .notNull()
+      .references(() => categories.id),
+    fabricId: integer('fabric_id').references(() => fabrics.id),
+    price: integer('price').notNull(),
+    /** Original price when the item is on sale. */
+    compareAtPrice: integer('compare_at_price'),
+    gstRule: jsonb('gst_rule').$type<GstRule>().notNull(),
+    hsn: text('hsn').notNull(),
+    sizeSystem: text('size_system').$type<SizeSystem>().notNull(),
+    summary: text('summary').notNull(),
+    details: jsonb('details').$type<ProductDetails>().notNull(),
+    /** One woven label at most on cards: "New season", "Hand-finished". Stock labels are derived. */
+    label: text('label'),
+    isNew: boolean('is_new').notNull().default(false),
+    status: productStatusEnum('status').notNull().default('active'),
+    rating: integer('rating_tenths'),
+    reviewCount: integer('review_count').notNull().default(0),
+    sort: integer('sort').notNull().default(0),
+    search: tsvector('search').generatedAlwaysAs(
+      sql`to_tsvector('english', coalesce(name,'') || ' ' || coalesce(fabric_line,'') || ' ' || coalesce(summary,''))`,
+    ),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('products_search_idx').using('gin', t.search), index('products_category_idx').on(t.categoryId)],
+)
+
+export const productColours = pgTable('product_colours', {
+  id: serial('id').primaryKey(),
+  productId: integer('product_id')
+    .notNull()
+    .references(() => products.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  hex: text('hex').notNull(),
+  sort: integer('sort').notNull().default(0),
+})
+
+export const productImages = pgTable('product_images', {
+  id: serial('id').primaryKey(),
+  productId: integer('product_id')
+    .notNull()
+    .references(() => products.id, { onDelete: 'cascade' }),
+  colourId: integer('colour_id').references(() => productColours.id, { onDelete: 'set null' }),
+  role: imageRoleEnum('role').notNull(),
+  src: text('src').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  alt: text('alt').notNull(),
+  caption: text('caption'),
+  credit: text('credit'),
+  sort: integer('sort').notNull().default(0),
+})
+
+export const variants = pgTable(
+  'variants',
+  {
+    id: serial('id').primaryKey(),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    colourId: integer('colour_id')
+      .notNull()
+      .references(() => productColours.id, { onDelete: 'cascade' }),
+    size: text('size').notNull(),
+    sku: text('sku').notNull().unique(),
+    stock: integer('stock').notNull().default(0),
+    sort: integer('sort').notNull().default(0),
+  },
+  (t) => [uniqueIndex('variants_product_colour_size').on(t.productId, t.colourId, t.size)],
+)
+
+/* ───────────────────────── Customers and sessions ───────────────────────── */
+
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** E.164, for example +919820041873. */
+    mobile: text('mobile').unique(),
+    email: text('email').unique(),
+    name: text('name'),
+    passwordHash: text('password_hash'),
+    marketingEmailConsentAt: timestamp('marketing_email_consent_at', { withTimezone: true }),
+    marketingWhatsappConsentAt: timestamp('marketing_whatsapp_consent_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('users_created_idx').on(t.createdAt)],
+)
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    /** SHA-256 of the cookie token; the token itself is never stored. */
+    id: text('id').primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId)],
+)
+
+export const otpChallenges = pgTable(
+  'otp_challenges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    mobile: text('mobile').notNull(),
+    codeHash: text('code_hash').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('otp_mobile_idx').on(t.mobile, t.createdAt)],
+)
+
+export const addresses = pgTable('addresses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  fullName: text('full_name').notNull(),
+  mobile: text('mobile').notNull(),
+  pin: text('pin').notNull(),
+  line1: text('line1').notNull(),
+  line2: text('line2').notNull(),
+  landmark: text('landmark'),
+  city: text('city').notNull(),
+  stateCode: text('state_code').notNull(),
+  isDefault: boolean('is_default').notNull().default(false),
+  createdAt: createdAt(),
+})
+
+/* ───────────────────────── Bag and wishlist ───────────────────────── */
+
+export const carts = pgTable('carts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sessionId: text('session_id')
+    .unique()
+    .references(() => sessions.id, { onDelete: 'set null' }),
+  userId: uuid('user_id')
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  giftWrap: boolean('gift_wrap').notNull().default(false),
+  giftNote: text('gift_note'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+export const cartLines = pgTable(
+  'cart_lines',
+  {
+    id: serial('id').primaryKey(),
+    cartId: uuid('cart_id')
+      .notNull()
+      .references(() => carts.id, { onDelete: 'cascade' }),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull(),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('cart_lines_cart_variant').on(t.cartId, t.variantId)],
+)
+
+export const wishlistItems = pgTable(
+  'wishlist_items',
+  {
+    id: serial('id').primaryKey(),
+    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    colourId: integer('colour_id').references(() => productColours.id, { onDelete: 'set null' }),
+    size: text('size'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('wishlist_user_product').on(t.userId, t.productId),
+    uniqueIndex('wishlist_session_product').on(t.sessionId, t.productId),
+  ],
+)
+
+export const notifyRequests = pgTable(
+  'notify_requests',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    contact: text('contact').notNull(),
+    createdAt: createdAt(),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
+  },
+  // The requests still waiting for a size, for the stock list and the back-in-stock message.
+  (t) => [index('notify_requests_variant_idx').on(t.variantId, t.notifiedAt)],
+)
+
+/* ───────────────────────── Orders, payments, delivery, returns ───────────────────────── */
+
+/** Order numbers read TN-0419, TN-0420… (the seeded history ends at TN-0418). */
+export const orderNumberSeq = pgSequence('order_number_seq', { startWith: 419 })
+export const returnNumberSeq = pgSequence('return_number_seq', { startWith: 120 })
+
+export const orderStatusEnum = pgEnum('order_status', [
+  'pending_payment',
+  'confirmed',
+  'packed',
+  'shipped',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+])
+export const paymentStatusEnum = pgEnum('payment_status', [
+  'unpaid',
+  'pending',
+  'paid',
+  'failed',
+  'refunded',
+  'partially_refunded',
+  'cash_on_delivery',
+])
+export const paymentMethodEnum = pgEnum('payment_method', ['upi', 'card', 'netbanking', 'emi', 'cod'])
+export const deliveryMethodEnum = pgEnum('delivery_method', ['standard', 'express'])
+
+export interface AddressSnapshot {
+  fullName: string
+  mobile: string
+  pin: string
+  line1: string
+  line2: string
+  landmark?: string | null
+  city: string
+  stateCode: string
+  stateName: string
+}
+
+/**
+ * The seller as the order's GST invoice names them, kept when the order is placed: a GSTIN or
+ * registered office changed later in the office applies to new orders only (CGST + SGST or IGST
+ * follows the seller's state at the time).
+ */
+export interface SellerSnapshot {
+  legalName: string
+  registeredOffice: string
+  gstin: string
+  /** The GST state code, the GSTIN's first two digits ("27"). */
+  stateCode: string
+}
+
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The browsing session that placed the order, so a guest can see its confirmation and pay. */
+    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+    email: text('email').notNull(),
+    mobile: text('mobile').notNull(),
+    status: orderStatusEnum('status').notNull().default('pending_payment'),
+    paymentStatus: paymentStatusEnum('payment_status').notNull().default('unpaid'),
+    paymentMethod: paymentMethodEnum('payment_method'),
+    deliveryMethod: deliveryMethodEnum('delivery_method').notNull(),
+    deliveryFee: integer('delivery_fee').notNull(),
+    subtotal: integer('subtotal').notNull(),
+    taxTotal: integer('tax_total').notNull(),
+    cgst: integer('cgst').notNull().default(0),
+    sgst: integer('sgst').notNull().default(0),
+    igst: integer('igst').notNull().default(0),
+    total: integer('total').notNull(),
+    placeOfSupply: text('place_of_supply').notNull(),
+    shippingAddress: jsonb('shipping_address').$type<AddressSnapshot>().notNull(),
+    billingAddress: jsonb('billing_address').$type<AddressSnapshot>(),
+    gstin: text('gstin'),
+    /** Who sold it (null for orders placed before the office managed the seller's details). */
+    seller: jsonb('seller').$type<SellerSnapshot>(),
+    /**
+     * The return window promised when it was placed, in days from delivery: a window changed later
+     * in the office applies to new orders (null for orders placed before: the store's window now).
+     */
+    returnDays: integer('return_days'),
+    giftWrap: boolean('gift_wrap').notNull().default(false),
+    giftNote: text('gift_note'),
+    whatsappUpdates: boolean('whatsapp_updates').notNull().default(false),
+    estimatedDelivery: date('estimated_delivery').notNull(),
+    /** Stock is held until this time while the payment is open. */
+    paymentDueBy: timestamp('payment_due_by', { withTimezone: true }),
+    placedAt: timestamp('placed_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('orders_user_idx').on(t.userId, t.createdAt),
+    // The office's order list: newest first, by status or payment, and found by email or mobile.
+    index('orders_created_idx').on(t.createdAt),
+    index('orders_status_created_idx').on(t.status, t.createdAt),
+    index('orders_payment_status_created_idx').on(t.paymentStatus, t.createdAt),
+    index('orders_email_idx').on(t.email),
+    index('orders_mobile_idx').on(t.mobile),
+  ],
+)
+
+export const orderLines = pgTable(
+  'order_lines',
+  {
+    id: serial('id').primaryKey(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    variantId: integer('variant_id').references(() => variants.id, { onDelete: 'set null' }),
+    productId: integer('product_id').references(() => products.id, { onDelete: 'set null' }),
+    productSlug: text('product_slug').notNull(),
+    name: text('name').notNull(),
+    fabricLine: text('fabric_line').notNull(),
+    colourName: text('colour_name').notNull(),
+    size: text('size').notNull(),
+    sizeLabel: text('size_label').notNull(),
+    imageSrc: text('image_src').notNull(),
+    imageAlt: text('image_alt').notNull(),
+    unitPrice: integer('unit_price').notNull(),
+    quantity: integer('quantity').notNull(),
+    gstRate: integer('gst_rate').notNull(),
+    taxable: integer('taxable').notNull(),
+    tax: integer('tax').notNull(),
+    hsn: text('hsn').notNull(),
+  },
+  (t) => [index('order_lines_order_idx').on(t.orderId)],
+)
+
+export const paymentAttemptStatusEnum = pgEnum('payment_attempt_status', [
+  'created',
+  'pending',
+  'captured',
+  'failed',
+  'cancelled',
+  'expired',
+])
+
+export interface PaymentEvent {
+  at: string
+  type: string
+  detail?: string
+}
+
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref'),
+    method: paymentMethodEnum('method').notNull(),
+    amount: integer('amount').notNull(),
+    status: paymentAttemptStatusEnum('status').notNull().default('created'),
+    upiId: text('upi_id'),
+    emiMonths: integer('emi_months'),
+    emiBank: text('emi_bank'),
+    cardLast4: text('card_last4'),
+    failureReason: text('failure_reason'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    events: jsonb('events').$type<PaymentEvent[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('payments_order_idx').on(t.orderId),
+    // Payments marked refund_due (see REFUND_DUE in src/server/orders.ts), for the office's overview.
+    index('payments_events_idx').using('gin', t.events),
+  ],
+)
+
+export interface TrackingEvent {
+  at: string
+  label: string
+  location?: string
+}
+
+export const shipments = pgTable(
+  'shipments',
+  {
+    id: serial('id').primaryKey(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    carrier: text('carrier').notNull(),
+    awb: text('awb').notNull(),
+    events: jsonb('events').$type<TrackingEvent[]>().notNull().default([]),
+    deliveryCode: text('delivery_code'),
+    createdAt: createdAt(),
+  },
+  // One tracking number belongs to one parcel: two orders can never be sent with the same AWB.
+  (t) => [index('shipments_order_idx').on(t.orderId), uniqueIndex('shipments_carrier_awb_unique').on(t.carrier, t.awb)],
+)
+
+export const returnStatusEnum = pgEnum('return_status', [
+  'requested',
+  'pickup_scheduled',
+  'picked_up',
+  'received',
+  'refunded',
+  'exchanged',
+  'cancelled',
+])
+
+export const returns = pgTable(
+  'returns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    number: text('number').notNull().unique(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    status: returnStatusEnum('status').notNull().default('requested'),
+    resolution: text('resolution').$type<'refund' | 'exchange'>().notNull(),
+    refundTo: text('refund_to').$type<'original' | 'credit'>().notNull().default('original'),
+    refundAmount: integer('refund_amount').notNull(),
+    refundExpectedBy: date('refund_expected_by'),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }),
+    pickupDate: date('pickup_date'),
+    pickupAddress: jsonb('pickup_address').$type<AddressSnapshot>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('returns_order_idx').on(t.orderId), index('returns_status_created_idx').on(t.status, t.createdAt)],
+)
+
+export const returnLines = pgTable(
+  'return_lines',
+  {
+    id: serial('id').primaryKey(),
+    returnId: uuid('return_id')
+      .notNull()
+      .references(() => returns.id, { onDelete: 'cascade' }),
+    orderLineId: integer('order_line_id')
+      .notNull()
+      .references(() => orderLines.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull(),
+    reason: text('reason').notNull(),
+    comment: text('comment'),
+    exchangeSize: text('exchange_size'),
+  },
+  (t) => [index('return_lines_return_idx').on(t.returnId)],
+)
+
+/* ───────────────────────── Messages and newsletter ───────────────────────── */
+
+export const messageChannelEnum = pgEnum('message_channel', ['sms', 'whatsapp', 'email'])
+
+/** Every customer message is written here first; a sender delivers it (or, in test mode, nothing does). */
+export const outbox = pgTable(
+  'outbox',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    channel: messageChannelEnum('channel').notNull(),
+    recipient: text('recipient').notNull(),
+    template: text('template').notNull(),
+    subject: text('subject'),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (t) => [index('outbox_recipient_idx').on(t.recipient, t.createdAt), index('outbox_created_idx').on(t.createdAt)],
+)
+
+export const newsletterSubscribers = pgTable(
+  'newsletter_subscribers',
+  {
+    email: text('email').primaryKey(),
+    consentAt: timestamp('consent_at', { withTimezone: true }).notNull().defaultNow(),
+    source: text('source').notNull(),
+    unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true }),
+  },
+  // Shop, Newsletter lists them newest first and by the day they signed up.
+  (t) => [index('newsletter_subscribers_consent_idx').on(t.consentAt)],
+)
+
+/* ───────────────────────── Rate limits ───────────────────────── */
+
+/**
+ * One row per attempt at something limited (sign-in codes, passwords, order tracking, Notify me,
+ * the newsletter, search), so the limits hold across server instances and restarts. `key` is an
+ * HMAC of what is counted (a mobile number, an email address, a session, a network address),
+ * never the value itself. Rows older than a day are deleted by the scheduled job.
+ */
+export const rateLimitHits = pgTable(
+  'rate_limit_hits',
+  {
+    id: serial('id').primaryKey(),
+    bucket: text('bucket').notNull(),
+    key: text('key').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('rate_limit_hits_bucket_key_at').on(t.bucket, t.key, t.at)],
+)
+
+/* ───────────────────────── The office: staff, audit, stock, notes, refunds ───────────────────────── */
+
+/*
+ * Staff and customers are separate identities: their own table, sessions and cookie. A customer
+ * session never grants the office, and a staff session never signs anyone in to the shop. See
+ * src/server/admin/README.md for the functions that read and write these tables.
+ */
+
+export const staffRoleEnum = pgEnum('staff_role', ['owner', 'manager', 'assistant'])
+
+export const staff = pgTable(
+  'staff',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Stored in lower case. */
+    email: text('email').notNull().unique(),
+    name: text('name').notNull(),
+    role: staffRoleEnum('role').notNull(),
+    /** scrypt, in the format of hashPassword() in src/server/auth.ts. */
+    passwordHash: text('password_hash').notNull(),
+    /** Deactivated staff cannot sign in, and their sessions stop working at once. Staff are never deleted: the audit log names them. */
+    active: boolean('active').notNull().default(true),
+    /** Set when an owner gives a temporary password; the staff member is asked to choose their own after signing in. */
+    mustChangePassword: boolean('must_change_password').notNull().default(false),
+    lastSignInAt: timestamp('last_sign_in_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check('staff_email_lower_case', sql`${t.email} = lower(${t.email})`)],
+)
+
+export const staffSessions = pgTable(
+  'staff_sessions',
+  {
+    /** SHA-256 of the cookie token; the token itself is never stored. */
+    id: text('id').primaryKey(),
+    staffId: uuid('staff_id')
+      .notNull()
+      .references(() => staff.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Twelve hours after the last request (sliding), and never more than seven days after signing in. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    userAgent: text('user_agent'),
+  },
+  (t) => [index('staff_sessions_staff_idx').on(t.staffId), index('staff_sessions_expires_idx').on(t.expiresAt)],
+)
+
+/**
+ * What an audit entry is about. `document`, `page`, `story` and `media` are the site's words and
+ * photographs (src/server/admin/site); `category`, `fabric` and `subscriber` are for the catalogue
+ * lists and the newsletter (their entity ids: the category's id, the fabric's slug, the subscriber's id).
+ */
+export type AuditEntity =
+  | 'order'
+  | 'return'
+  | 'product'
+  | 'variant'
+  | 'staff'
+  | 'refund'
+  | 'document'
+  | 'page'
+  | 'story'
+  | 'media'
+  | 'category'
+  | 'fabric'
+  | 'subscriber'
+  /** The shop as a whole: which sides are open (entity id `settings.sides`, spec/SIDES.md §20.6). */
+  | 'site'
+
+/** The audit log: one row for every change made in the office, written in the same transaction as the change. */
+export const staffActions = pgTable(
+  'staff_actions',
+  {
+    id: serial('id').primaryKey(),
+    staffId: uuid('staff_id')
+      .notNull()
+      .references(() => staff.id),
+    /** "order.shipped", "stock.adjusted", "staff.role_changed"… */
+    action: text('action').notNull(),
+    entity: text('entity').$type<AuditEntity>().notNull(),
+    /** The order or return number, product slug or id, variant id or staff id, as text. */
+    entityId: text('entity_id').notNull(),
+    detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('staff_actions_entity_idx').on(t.entity, t.entityId, t.createdAt),
+    index('staff_actions_staff_idx').on(t.staffId, t.createdAt),
+    index('staff_actions_created_idx').on(t.createdAt),
+  ],
+)
+
+/**
+ * Why a size's stock changed. `order` is a sale (taken when the order is placed), `order_cancelled`
+ * and `order_expired` put an unpaid or cancelled order's pieces back, `returned` a returned piece
+ * restocked, `exchange` the new size sent out for an exchange; the rest are staff adjustments.
+ */
+export const stockReasonEnum = pgEnum('stock_reason', [
+  'received',
+  'correction',
+  'damaged',
+  'returned',
+  'exchange',
+  'order',
+  'order_cancelled',
+  'order_expired',
+])
+export type StockReason = (typeof stockReasonEnum.enumValues)[number]
+
+/** Every change to a variant's stock, with the stock after it, so the history adds up. */
+export const stockMovements = pgTable(
+  'stock_movements',
+  {
+    id: serial('id').primaryKey(),
+    variantId: integer('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    delta: integer('delta').notNull(),
+    /** The variant's stock once this movement was applied. */
+    stockAfter: integer('stock_after').notNull(),
+    reason: stockReasonEnum('reason').notNull(),
+    staffId: uuid('staff_id').references(() => staff.id, { onDelete: 'set null' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    returnId: uuid('return_id').references(() => returns.id, { onDelete: 'set null' }),
+    note: text('note'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('stock_movements_variant_idx').on(t.variantId, t.createdAt),
+    index('stock_movements_order_idx').on(t.orderId),
+    index('stock_movements_return_idx').on(t.returnId),
+    index('stock_movements_created_idx').on(t.createdAt),
+    check('stock_movements_delta_not_zero', sql`${t.delta} <> 0`),
+  ],
+)
+
+/** Internal notes on an order. Never shown to customers. */
+export const orderNotes = pgTable(
+  'order_notes',
+  {
+    id: serial('id').primaryKey(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    staffId: uuid('staff_id')
+      .notNull()
+      .references(() => staff.id),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('order_notes_order_idx').on(t.orderId, t.createdAt)],
+)
+
+export const refundMethodEnum = pgEnum('refund_method', ['original', 'upi', 'bank'])
+export const refundStatusEnum = pgEnum('refund_status', ['pending', 'processed'])
+
+/** Where a refund is paid when it cannot go back the way the customer paid (cash on delivery). */
+export type RefundPayee = { kind: 'upi'; upiId: string } | { kind: 'bank'; accountName: string; accountNumber: string; ifsc: string }
+
+/**
+ * Money given back. Recorded against the order's stored amounts, never recomputed: the refunds of
+ * an order never add up to more than was paid. `paymentId` is the payment refunded (a payment
+ * marked refund_due is settled by a refund recorded against it); `returnId` when it refunds a return.
+ */
+export const refunds = pgTable(
+  'refunds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    returnId: uuid('return_id').references(() => returns.id, { onDelete: 'set null' }),
+    paymentId: uuid('payment_id').references(() => payments.id, { onDelete: 'set null' }),
+    /** Paise. */
+    amount: integer('amount').notNull(),
+    method: refundMethodEnum('method').notNull(),
+    /** For `upi` and `bank`: where the money goes. */
+    payee: jsonb('payee').$type<RefundPayee>(),
+    reason: text('reason').notNull(),
+    status: refundStatusEnum('status').notNull().default('pending'),
+    /** The payment provider's or bank's reference once processed. */
+    providerRef: text('provider_ref'),
+    staffId: uuid('staff_id')
+      .notNull()
+      .references(() => staff.id),
+    createdAt: createdAt(),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('refunds_order_idx').on(t.orderId),
+    index('refunds_return_idx').on(t.returnId),
+    index('refunds_payment_idx').on(t.paymentId),
+    index('refunds_status_created_idx').on(t.status, t.createdAt),
+    check('refunds_amount_positive', sql`${t.amount} > 0`),
+  ],
+)
+
+/* ───────────────────────── The site: settings, written pages, journal, photographs ───────────────────────── */
+
+/*
+ * Everything customers read that is not the catalogue: store settings, menus, the home pages, the
+ * collection words, the size charts, the written pages and the journal. Each stored value is
+ * validated by its zod schema (src/lib/site) when it is read, and a value that fails falls back to
+ * the starting content (src/server/site/starting-content.ts), so bad data never breaks the shop.
+ * See src/server/site/README.md.
+ *
+ * Every write moves `version` on by one; an office form carries the version it was opened at and a
+ * save over a newer version is refused. `content_revisions` keeps every version saved.
+ */
+
+export const contentStateEnum = pgEnum('content_state', ['draft', 'published'])
+export const contentSectionEnum = pgEnum('content_section', ['help', 'legal', 'house'])
+export const revisionKindEnum = pgEnum('revision_kind', ['document', 'page', 'story'])
+
+/**
+ * One document per key: `settings.store`, `settings.announcement`, `home.women`, `collections`,
+ * `size-charts`… (DOCUMENT_KEYS in src/lib/site/documents.ts). Settings publish on save (`draft`
+ * stays null); the home pages, collection words and journal index keep a draft until it is published.
+ */
+export const siteDocuments = pgTable('site_documents', {
+  key: text('key').primaryKey(),
+  /** What the shop shows; null until first published. */
+  published: jsonb('published').$type<unknown>(),
+  /** Changes saved but not yet on the shop. */
+  draft: jsonb('draft').$type<unknown>(),
+  version: integer('version').notNull().default(1),
+  /** The last save of any kind (draft, publish, discard, restore), and who made it. */
+  updatedAt: updatedAt(),
+  updatedBy: uuid('updated_by').references(() => staff.id),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  publishedBy: uuid('published_by').references(() => staff.id),
+})
+
+/**
+ * The help, legal and house pages (/help/delivery, /legal/terms, /about/atelier, and the fixed
+ * pages /about, /services/fittings, /gift-cards, /credits). `href` is the page's address and never
+ * changes; `status` is whether it is on the shop (`published`) or not yet, or no longer (`draft`).
+ */
+export const contentPages = pgTable(
+  'content_pages',
+  {
+    id: serial('id').primaryKey(),
+    href: text('href').notNull().unique(),
+    section: contentSectionEnum('section').notNull(),
+    slug: text('slug').notNull(),
+    /** /about, /services/fittings, /gift-cards and /credits: editable, never removed or moved. */
+    fixed: boolean('fixed').notNull().default(false),
+    sort: integer('sort').notNull().default(0),
+    published: jsonb('published').$type<unknown>(),
+    draft: jsonb('draft').$type<unknown>(),
+    status: contentStateEnum('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by').references(() => staff.id),
+    updatedAt: updatedAt(),
+    updatedBy: uuid('updated_by').references(() => staff.id),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    publishedBy: uuid('published_by').references(() => staff.id),
+  },
+  (t) => [index('content_pages_section_idx').on(t.section, t.status, t.sort)],
+)
+
+/** Journal stories (/journal/<slug>), with the same draft, published and version pattern as pages. */
+export const journalStories = pgTable(
+  'journal_stories',
+  {
+    id: serial('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    published: jsonb('published').$type<unknown>(),
+    draft: jsonb('draft').$type<unknown>(),
+    status: contentStateEnum('status').notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    /** The story's date (newest first on the journal), kept from the version last saved. */
+    storyDate: date('story_date').notNull(),
+    createdAt: createdAt(),
+    createdBy: uuid('created_by').references(() => staff.id),
+    updatedAt: updatedAt(),
+    updatedBy: uuid('updated_by').references(() => staff.id),
+    /** When the story was first published. */
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    publishedBy: uuid('published_by').references(() => staff.id),
+  },
+  (t) => [index('journal_stories_status_date_idx').on(t.status, t.storyDate)],
+)
+
+/**
+ * Every version saved of a document, page or story (`ref` is the document's key, or the page's or
+ * story's id), newest last. Restoring a version saves it again as a new version.
+ */
+export const contentRevisions = pgTable(
+  'content_revisions',
+  {
+    id: serial('id').primaryKey(),
+    kind: revisionKindEnum('kind').notNull(),
+    ref: text('ref').notNull(),
+    version: integer('version').notNull(),
+    snapshot: jsonb('snapshot').$type<unknown>().notNull(),
+    state: contentStateEnum('state').notNull(),
+    /** Null for the starting content, loaded by a script. */
+    staffId: uuid('staff_id').references(() => staff.id),
+    createdAt: createdAt(),
+    /** "Starting content", "Restored from the version of 29 October, 3:40 pm". */
+    note: text('note'),
+  },
+  (t) => [index('content_revisions_ref_idx').on(t.kind, t.ref, t.createdAt)],
+)
+
+/**
+ * Editorial photographs uploaded in the office (the built-in ones are in src/data/images.json).
+ * Stored through src/server/storage as 2,000 px-wide JPEGs; `url` is what pages show.
+ */
+export const media = pgTable(
+  'media',
+  {
+    id: serial('id').primaryKey(),
+    /** The storage key ("site/2026/0b0f….jpg"). */
+    key: text('key').notNull().unique(),
+    url: text('url').notNull().unique(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    bytes: integer('bytes').notNull(),
+    /** A name staff search by ("Atelier work table, October"). */
+    name: text('name').notNull(),
+    /** The description offered when the photograph is chosen; each use keeps its own. */
+    alt: text('alt').notNull(),
+    /** Who took it, for the credits page ("Photograph by …"). */
+    credit: text('credit'),
+    uploadedBy: uuid('uploaded_by').references(() => staff.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('media_created_idx').on(t.createdAt)],
+)

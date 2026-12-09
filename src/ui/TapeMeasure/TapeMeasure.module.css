@@ -1,0 +1,77 @@
+.tape {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+
+/* A manila scale with ink ticks hanging from its top edge. */
+.scale {
+  position: relative;
+  height: 24px;
+  border: 1px solid var(--hairline);
+  background: var(--tag);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow: inset -2px 0 0 var(--ink);
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--ink);
+}
+
+.major {
+  height: 13px;
+}
+
+.figures {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  height: 18px;
+  font-size: var(--fs-small);
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+
+.running {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--ink);
+}
+
+@media (min-width: 768px) {
+  .scale {
+    height: 30px;
+  }
+
+  .tick {
+    height: 8px;
+  }
+
+  .major {
+    height: 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .fill {
+    background: Highlight;
+  }
+}

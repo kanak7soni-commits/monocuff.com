@@ -1,0 +1,340 @@
+/*
+ * Site, Home pages and Site, Collections: the lists and the editors. Parts of a form are apart by
+ * hairlines and spacing (DESIGN.md §6), never boxes; one primary action, in the DraftBar.
+ */
+
+.lead {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: start;
+  max-width: 50rem;
+  margin-bottom: var(--s-6);
+}
+
+.note {
+  max-width: 46rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.title {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.form {
+  display: grid;
+  gap: var(--s-6);
+  max-width: 50rem;
+}
+
+.fields {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A part of the page, as the shop shows it, in order: a hairline above and its heading. */
+.part {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+  padding: var(--s-6) 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.part:first-of-type {
+  border-top-color: var(--ink);
+}
+
+.partHead {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.partTitle {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.partHint {
+  max-width: 44rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+/* A band the editor does not change here (New in, Shop by fabric): one quiet line in its place. */
+.between {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--hairline);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.between strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.group {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.pair {
+  display: grid;
+  gap: var(--s-4);
+}
+
+/* The chalk-marked word: the headline's words to choose from. */
+.chalk {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chalkLegend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.word {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-family: var(--font-house-stack);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.word input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.word:has(input:checked) {
+  border-color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--chalk);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.word:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.preview {
+  padding: var(--s-3) var(--s-4);
+  border-left: 2px solid var(--hairline);
+  font-family: var(--font-house-stack);
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.problem {
+  display: flex;
+  gap: var(--s-1);
+  align-items: flex-start;
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+/* "While the shop sells women only": a disclosure under the words it replaces. */
+.oneSide {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.disclosure {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.disclosure:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.disclosureName {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.disclosureLine {
+  color: var(--ink-muted);
+}
+
+.chevron {
+  transition: transform var(--dur-quick) var(--ease);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.oneSideBody {
+  display: grid;
+  gap: var(--s-3);
+  padding-left: var(--s-4);
+  border-left: 2px solid var(--hairline);
+}
+
+.count {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.countOver {
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* A search result as it may look: the title, the address and the description. */
+.search {
+  display: grid;
+  gap: 2px;
+  max-width: 36rem;
+  padding: var(--s-3) var(--s-4);
+  border-left: 2px solid var(--hairline);
+  font-size: var(--fs-ui);
+}
+
+.searchTitle {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.searchAddress {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.shows {
+  color: var(--ink);
+  font-size: var(--fs-ui);
+}
+
+.choices {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--ink);
+}
+
+.choiceText {
+  display: grid;
+  gap: 2px;
+}
+
+.choiceHint {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.sentence {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sentenceRow {
+  display: grid;
+  gap: var(--s-2);
+  align-items: end;
+}
+
+.sentenceName {
+  padding-bottom: 12px;
+  color: var(--ink-muted);
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.history {
+  margin-top: var(--s-7);
+}
+
+.rowTitle {
+  font-weight: 600;
+}
+
+.address {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.excerpt {
+  max-width: 28rem;
+}
+
+@media (min-width: 768px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sentenceRow {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
+  }
+}

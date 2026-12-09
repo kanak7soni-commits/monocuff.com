@@ -1,0 +1,64 @@
+/* ───────── The list ───────── */
+
+.productCell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.thumb {
+  flex: none;
+  width: 40px;
+  height: 60px;
+  background: var(--surface-sunk);
+}
+
+.thumbImage {
+  display: block;
+  width: 40px;
+  height: 60px;
+  object-fit: cover;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.fabric {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.stock {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* In the table's column of figures, aligned to the end; on a phone the row reads as a list, from the start. */
+@media (min-width: 768px) {
+  .stock {
+    align-items: flex-end;
+  }
+}
+
+.soldOut {
+  font-size: var(--fs-small);
+  color: var(--thread-text);
+}
+
+/* "Not on sale while Men is off" under a product's status (spec/SIDES.md §20.7). */
+.offLine {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}

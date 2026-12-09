@@ -1,0 +1,223 @@
+/*
+ * Help, legal and house pages: a quiet page in the shop's own frame. The section above a 64 px
+ * H1 (40 on phones), the standfirst, then the text in a 760 px column; from 1080 px the side
+ * column lists the section's pages and the page's own headings.
+ */
+.page {
+  padding-top: clamp(32px, 20px + 3vw, 64px);
+  padding-bottom: var(--section-gap);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 920px;
+  padding-bottom: clamp(32px, 20px + 3vw, 56px);
+}
+
+.kicker {
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.title {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--tracking-heading);
+}
+
+.intro {
+  max-width: 32em;
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+.intro a {
+  text-decoration: underline;
+}
+
+.updated {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 767.98px) {
+  .actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  /* A long label ("Chat with a client advisor on WhatsApp") wraps rather than run off a 320 px screen. */
+  .actions > :is(a, button) {
+    padding-block: 12px;
+    white-space: normal;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
+  border-top: 1px solid var(--hairline);
+  padding-top: clamp(32px, 20px + 2vw, 48px);
+}
+
+/* Below 1080 px "On this page" opens the text with its own rule, so the layout's rule would double it. */
+@media (max-width: 1079.98px) {
+  .layout:has(.tocMobile) {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
+.body {
+  min-width: 0;
+  max-width: 760px;
+}
+
+/* The side column: shown from 1080 px. */
+.rail {
+  display: none;
+}
+
+.railGroup + .railGroup {
+  margin-top: 40px;
+}
+
+.railTitle {
+  margin-bottom: 10px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.sectionList,
+.tocList {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  padding: 0;
+}
+
+.sectionList a,
+.tocList a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 6px 0;
+  font-size: var(--fs-body);
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.sectionList a:hover,
+.tocList a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* The page shown, marked as the nav row marks its section: a madder thread under the words. */
+.sectionList a.current {
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--thread);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.tocList a {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+/* Phones and tablets: "On this page" opens above the text. */
+.tocMobile {
+  margin-bottom: 32px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tocSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tocSummary::-webkit-details-marker {
+  display: none;
+}
+
+.tocSummary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-right: 1.3px solid currentColor;
+  border-bottom: 1.3px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.tocMobile[open] .tocSummary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.tocMobile .tocList {
+  padding-bottom: 12px;
+}
+
+/* The section's pages, after the text on phones and tablets. */
+.sectionMobile {
+  padding-top: 32px;
+  border-top: 1px solid var(--hairline);
+}
+
+.sectionMobileTitle {
+  margin-bottom: 8px;
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+
+.sectionMobile .sectionList a {
+  border-bottom: 1px solid var(--hairline);
+}
+
+@media (min-width: 1080px) {
+  .layout {
+    grid-template-columns: 240px minmax(0, 760px);
+    column-gap: clamp(64px, 8vw, 120px);
+  }
+
+  .layout.single {
+    grid-template-columns: minmax(0, 760px);
+  }
+
+  .rail {
+    display: block;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+  }
+
+  .tocMobile,
+  .sectionMobile {
+    display: none;
+  }
+}

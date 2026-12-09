@@ -1,0 +1,421 @@
+/**
+ * The store's settings, as the office edits them and the shop reads them (getSettings() in
+ * src/server/site): one document per group, each published as soon as it is saved. The starting
+ * values come from src/theme/store.ts and src/content/facts.ts (./starting-settings.ts). Amounts are
+ * paise; the office's forms take rupees.
+ *
+ * Pure: the office's forms, the server and the unit tests share these schemas.
+ */
+
+import { z } from 'zod'
+import { STATES } from '@/lib/states'
+import { oneSide, scopeOf } from '@/lib/sides'
+import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
+import { store } from '@/theme/store'
+import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './fields'
+
+/* ───────────────────────── Store details ───────────────────────── */
+
+/**
+ * "Wording for one side" (spec SIDES.md §12.2): the words shown instead while the shop sells only
+ * women's or only men's clothing. A version left empty keeps the main words.
+ */
+function oneSideWording(what: string, max: number) {
+  const version = (side: string) =>
+    z
+      .string()
+      .trim()
+      .max(max, `Keep ${what} for ${side} to ${max} characters.`)
+      .refine((value) => !/[\r\n]/.test(value), `Keep ${what} for ${side} on one line.`)
+      .optional()
+  return z.object({ women: version('women only'), men: version('men only') }).optional()
+}
+
+export const storeSettingsSchema = z.object({
+  /** As customers read it ("About …", the browser tab, messages). */
+  name: line('the store’s name', 40),
+  /** The letters in the header, usually the name in capitals. */
+  wordmark: line('the wordmark', 24),
+  /** For search engines and link previews when a page has none of its own. */
+  description: line('the description for search engines', 160, { min: 50 }),
+  /** The browser tab on a page without a title of its own reads the name, a colon and these words. */
+  titleLine: line('the words after the name', 80).default(store.titleLine),
+  /** The description and the title's words while one side of the shop is closed (SIDES.md §12.4). */
+  oneSide: z
+    .object({
+      description: oneSideWording('the description', 160),
+      titleLine: oneSideWording('the words after the name', 80),
+    })
+    .default({}),
+  /** The season named on the home pages, New in and the collections ("Winter 2026"). */
+  season: line('the season', 30),
+  /** The office's name, in its header and the browser tab. */
+  officeName: line('the office’s name', 40),
+})
+export type StoreSettings = z.output<typeof storeSettingsSchema>
+
+/**
+ * The store's description (search engines, link previews, structured data) and the browser tab's
+ * title on pages without one of their own, in the wording for the sides open now.
+ */
+export function storeWording(settings: Pick<SiteSettings, 'store' | 'sides'>): { description: string; title: string } {
+  const { state } = scopeOf(settings.sides)
+  const s = settings.store
+  return {
+    description: oneSide(s.description, s.oneSide.description, state),
+    title: `${s.name}: ${oneSide(s.titleLine, s.oneSide.titleLine, state)}`,
+  }
+}
+
+/* ───────────────────────── Contact and legal ───────────────────────── */
+
+const phoneSchema = z
+  .string({ error: 'Enter the telephone number.' })
+  .trim()
+  .regex(/^\+91[\d ]{10,14}$/, 'Enter the number with +91, as customers dial it, for example +91 22 4000 1234.')
+  .refine((value) => value.replace(/\D/g, '').length === 12, 'Enter the number with +91 and ten digits.')
+
+const emailSchema = z.string({ error: 'Enter the email address.' }).trim().toLowerCase().pipe(z.email('Enter an email address such as care@example.in.'))
+
+/** GSTIN: 2-digit state code, PAN, entity number, Z, check character. */
+export const GSTIN = /^(\d{2})[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
+
+export const contactSettingsSchema = z.object({
+  legalName: line('the company’s legal name', 120),
+  registeredOffice: line('the registered office', 200),
+  gstin: z
+    .string({ error: 'Enter the GSTIN.' })
+    .trim()
+    .toUpperCase()
+    .regex(GSTIN, 'Enter the 15-character GSTIN, for example 27ABCDE1234F1Z5.')
+    .refine((value) => STATES.some((s) => s.code === value.slice(0, 2)), 'The first two digits of the GSTIN must be a state’s GST code.'),
+  /** The UPI ID payments are made to (shown in the UPI QR code). */
+  upiPayee: z
+    .string({ error: 'Enter the UPI ID.' })
+    .trim()
+    .regex(/^[\w.-]{2,64}@[a-z][a-z0-9.-]{1,40}$/i, 'Enter a UPI ID such as yourstore@icici.'),
+  clientServices: z.object({
+    phone: phoneSchema,
+    email: emailSchema,
+    /** "Monday to Saturday, 10 am to 7 pm IST" */
+    hours: line('the opening hours', 80),
+  }),
+  grievanceOfficer: z.object({
+    name: line('the Grievance Officer’s name', 80),
+    email: emailSchema,
+    phone: phoneSchema,
+  }),
+  atelier: z.object({
+    name: line('the atelier’s name', 60),
+    address: line('the atelier’s address', 160),
+    /** Without the PIN code: "14 Rampart Row, Kala Ghoda, Mumbai". */
+    shortAddress: line('the short address', 120),
+    /** "Kala Ghoda, Mumbai" ("at our atelier in …"). */
+    area: line('the area', 60),
+    /** "Mumbai" ("our … atelier"). */
+    city: line('the city', 40),
+  }),
+})
+export type ContactSettings = z.output<typeof contactSettingsSchema>
+
+/** "+91 22 4000 1234" → "tel:+912240001234" */
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`
+}
+
+/** "+91 22 4000 1234" → "https://wa.me/912240001234" */
+export function whatsappHref(phone: string): string {
+  return `https://wa.me/${phone.replace(/\D/g, '')}`
+}
+
+/** The seller's GST state code from the GSTIN ("27" for Maharashtra): CGST + SGST within it, IGST elsewhere. */
+export function sellerStateCode(gstin: string): string {
+  return gstin.slice(0, 2)
+}
+
+/** The state named by a GSTIN ("Maharashtra"), or null. */
+export function sellerStateName(gstin: string): string | null {
+  return STATES.find((s) => s.code === sellerStateCode(gstin))?.name ?? null
+}
+
+/* ───────────────────────── Policies and service promises ───────────────────────── */
+
+const months = (what: string) =>
+  z
+    .array(count(what, 1, 48))
+    .min(1, `Choose at least one length for ${what}.`)
+    .max(6, `Offer 6 lengths at most for ${what}.`)
+    .refine((values) => values.every((v, i) => i === 0 || v > values[i - 1]!), 'List the months from shortest to longest, each once.')
+
+/** A time in working days, ending with its longest number: "5 to 7 working days", "3 working days". */
+const workingDays = (what: string, example: string) =>
+  line(what, 40).refine((value) => /(\d+) working days?$/.test(value), `End ${what} with a number of working days, for example ${example}.`)
+
+export const promisesSchema = z.object({
+  /** "HDFC Bank, ICICI Bank, Axis Bank and SBI" */
+  noCostEmiBanks: line('the banks offering no-cost EMI', 160),
+  returnCheckDays: count('the days to check a return', 1, 30),
+  /** "5 to 7 working days": refunds are dated by its last number (src/lib/refunds.ts windowDays). */
+  refundWindow: workingDays('the refund time', '5 to 7 working days'),
+  /** "3 working days" */
+  fastRefundWindow: workingDays('the refund time for UPI and gift cards', '3 working days'),
+  /** "within the hour during opening times" */
+  whatsappReply: line('the WhatsApp reply time', 80),
+  giftNoteCharacters: count('the length of a gift note', 20, 1000),
+  /** "between 10 am and 6 pm" */
+  pickupHours: line('the pickup hours', 60),
+  /** "within one working day" */
+  emailReply: line('the email reply time', 60),
+  /** Courier charge reimbursed for a self-shipped return, in paise. */
+  selfShipCap: paise('the courier charge reimbursed', 10_000),
+  damageReportHours: count('the hours to report damage', 1, 720),
+  faultMonths: count('the months faults are covered', 1, 120),
+  giftCardValidityMonths: count('the months a gift card is valid', 1, 120),
+  /** "seven working days" */
+  alterationTurnaround: line('the alteration time', 40),
+  /** "about half an hour" */
+  fittingLength: line('the length of a fitting', 40),
+  deliveryAttempts: count('the delivery attempts', 1, 10),
+  careersEmail: z.string({ error: 'Enter the careers email address.' }).trim().toLowerCase().pipe(z.email('Enter an email address such as careers@example.in.')),
+  accessibilityReplyDays: count('the days to reply about accessibility', 1, 30),
+  inactiveAccountYears: count('the years before an unused account is deleted', 1, 10),
+})
+export type Promises = z.output<typeof promisesSchema>
+
+export const policiesSettingsSchema = z
+  .object({
+    returnDays: count('the days to return', 7, 365),
+    alterationDays: count('the days for complimentary alterations', 0, 365),
+    expressFee: paise('the express delivery fee', 10_000),
+    /** Orders placed before this hour (24-hour clock, IST) go out the same day by express. */
+    expressCutoffHour: count('the express cut-off hour', 8, 20),
+    upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
+    codMaxOrder: paise('the cash on delivery limit', 5_00_000),
+    giftCardFrom: paise('the smallest gift card', 1_00_000),
+    emiMinOrder: paise('the smallest order for EMI', 5_00_000),
+    emiNoCostMonths: months('no-cost EMI'),
+    emiInterestMonths: months('EMI with interest'),
+    /** 0.15 for 15% a year. */
+    emiAnnualInterestRate: z.number({ error: 'Enter the interest rate as a percentage.' }).min(0, 'Enter a rate of 0% or more.').max(0.6, 'Enter a rate of 60% at most.'),
+    promises: promisesSchema,
+  })
+  .superRefine((value, ctx) => {
+    const overlap = value.emiNoCostMonths.filter((m) => value.emiInterestMonths.includes(m))
+    if (overlap.length) ctx.addIssue({ code: 'custom', path: ['emiInterestMonths'], message: `${overlap.join(' and ')} months cannot be both no-cost and with interest.` })
+  })
+export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
+
+/* ───────────────────────── Delivery ───────────────────────── */
+
+const prefixes = (what: string, min: number) =>
+  z
+    .array(z.string().trim().regex(/^\d{2,6}$/, 'Write each PIN code prefix as 2 to 6 digits.'))
+    .min(min, `List at least ${min} PIN code prefix for ${what}.`)
+    .max(80, `List 80 prefixes at most for ${what}.`)
+    .refine((values) => new Set(values).size === values.length, 'List each prefix once.')
+
+export const deliverySettingsSchema = z
+  .object({
+    /** PIN code prefixes where next-day express delivery is offered. */
+    expressPrefixes: prefixes('express delivery', 1),
+    /** The cities those prefixes cover, as the pages say it ("Mumbai, Delhi NCR and Bengaluru"). */
+    expressCities: line('the express cities', 120),
+    /** Working days from dispatch for standard delivery. */
+    standardDays: z.object({
+      metro: count('the days to the express cities', 1, 15),
+      sameState: count('the days within the home state', 1, 15),
+      rest: count('the days to the rest of India', 1, 20),
+      remote: count('the days to remote areas', 1, 30),
+    }),
+    /** Prefixes treated as remote (North East, Jammu and Kashmir, Ladakh, the islands). */
+    remotePrefixes: prefixes('remote areas', 0),
+    carrier: line('the courier’s name', 40),
+  })
+  .superRefine((value, ctx) => {
+    const both = value.expressPrefixes.filter((p) => value.remotePrefixes.includes(p))
+    if (both.length) ctx.addIssue({ code: 'custom', path: ['remotePrefixes'], message: `${both.join(', ')} cannot be both express and remote.` })
+  })
+export type DeliverySettings = z.output<typeof deliverySettingsSchema>
+
+/* ───────────────────────── Announcement ───────────────────────── */
+
+export const announcementSettingsSchema = z.object({
+  /** Shown above the header on every page; off hides the bar. */
+  on: z.boolean({ error: 'Choose whether the announcement is shown.' }),
+  /** From 768 px, with the link after it. */
+  text: prose('the announcement', 140, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the announcement on one line.'),
+  /** Phones: one short line, without the link. */
+  shortText: prose('the short line for phones', 60, { min: 10 }).refine((v) => !/[\r\n]/.test(v), 'Keep the short line on one line.'),
+  link: z.object({
+    label: line('the link’s words', 32),
+    href: hrefSchema,
+  }),
+})
+export type AnnouncementSettings = z.output<typeof announcementSettingsSchema>
+
+/* ───────────────────────── Menus and footer ───────────────────────── */
+
+/** A link in a menu: the nav row's items are short (32 characters); the services, the phone menu and the footer's links may be longer. */
+const navItem = (labelMax: number) =>
+  z.object({
+    label: line('the link’s words', labelMax),
+    href: hrefSchema,
+    /** The Sale item, in the sale colour. */
+    emphasis: z.literal('sale').optional(),
+  })
+export const navItemSchema = navItem(32)
+export type SiteNavItem = z.output<typeof navItemSchema>
+
+const navList = (what: string, max: number, labelMax = 32) =>
+  z.array(navItem(labelMax)).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
+
+export const menusSettingsSchema = z.object({
+  nav: z.object({
+    women: navList('the Women menu', 12),
+    men: navList('the Men menu', 12),
+  }),
+  /** The services column of the desktop menu's panels. */
+  services: navList('the services column', 6, 60),
+  /** The phone menu's links under the categories. */
+  menuLinks: navList('the phone menu', 10, 48),
+  /** Offered in the search dialog and when a search finds nothing. */
+  popularSearches: z
+    .array(z.object({ label: line('the search’s name', 32), query: line('the words searched for', 40) }))
+    .max(8, 'Offer 8 searches at most.'),
+  footer: z.object({
+    newsletter: z.object({
+      title: line('the newsletter’s name', 48),
+      text: line('the line about the newsletter', 120),
+    }),
+    columns: z
+      .array(z.object({ title: line('the column’s heading', 32), links: navList('a footer column', 10, 48) }))
+      .min(1, 'Keep at least one footer column.')
+      .max(4, 'Keep the footer to 4 columns.'),
+    /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking, EMI. */
+    acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Show 10 payment marks at most.'),
+    acceptedPaymentsSentence: line('the sentence about payment', 160),
+    /** "Delivering across India. Prices in ₹, including GST." */
+    regionLine: line('the region line', 100),
+  }),
+})
+export type MenusSettings = z.output<typeof menusSettingsSchema>
+
+/* ───────────────────────── Appearance ───────────────────────── */
+
+/**
+ * The named colours of the dye book (src/theme/tokens.css, layer 1) that the office can change.
+ * Roles (layer 2) keep pointing at them, so a colour changed here changes every role that uses it.
+ */
+const HOUSE_FACE_KEYS = HOUSE_FACES.map((face) => face.key) as [HouseFaceKey, ...HouseFaceKey[]]
+
+export const NAMED_COLOURS = [
+  'chambray',
+  'chambray-deep',
+  'calico',
+  'manila',
+  'rule',
+  'thread',
+  'indigo',
+  'indigo-deep',
+  'washed-indigo',
+  'madder',
+  'loden',
+  'chalk-blue',
+  'weld',
+  'pattern-paper',
+  'inv-text',
+  'inv-body',
+  'inv-muted',
+  'inv-small',
+  'inv-thread',
+  'inv-madder',
+  'inv-hairline',
+] as const
+export type NamedColour = (typeof NAMED_COLOURS)[number]
+
+export const appearanceSettingsSchema = z.object({
+  /** Each named colour as #rrggbb. A colour left out keeps tokens.css's value. */
+  colours: z.partialRecord(z.enum(NAMED_COLOURS), hexSchema),
+  /** The house typeface, a key of HOUSE_FACES in src/theme/faces.ts. */
+  houseFace: z.enum(HOUSE_FACE_KEYS, { error: 'Choose one of the house typefaces.' }),
+  /** The wordmark's letter spacing in em (0.34 in tokens.css). Null keeps tokens.css's. */
+  wordmarkTracking: z.number().min(0, 'Choose a letter spacing of 0 or more.').max(0.6, 'Choose a letter spacing of 0.6 at most.').nullable(),
+})
+export type AppearanceSettings = z.output<typeof appearanceSettingsSchema>
+
+/* ───────────────────────── Women and Men ───────────────────────── */
+
+/**
+ * Which sides of the shop are open (the owner can turn either off; at least one stays on). See
+ * src/server/site/README.md ("Women and Men") for everything that follows a side being off.
+ */
+export const sidesSettingsSchema = z
+  .object({
+    women: z.boolean(),
+    men: z.boolean(),
+  })
+  .refine((value) => value.women || value.men, { message: 'Keep Women or Men open: the shop needs at least one.', path: ['women'] })
+export type SidesSettings = z.output<typeof sidesSettingsSchema>
+
+/* ───────────────────────── All of them ───────────────────────── */
+
+export const SETTINGS_SCHEMAS = {
+  store: storeSettingsSchema,
+  contact: contactSettingsSchema,
+  policies: policiesSettingsSchema,
+  delivery: deliverySettingsSchema,
+  announcement: announcementSettingsSchema,
+  menus: menusSettingsSchema,
+  appearance: appearanceSettingsSchema,
+  sides: sidesSettingsSchema,
+} as const
+
+export type SettingsGroup = keyof typeof SETTINGS_SCHEMAS
+export const SETTINGS_GROUPS = Object.keys(SETTINGS_SCHEMAS) as SettingsGroup[]
+
+/** Every setting the shop reads: getSettings() in src/server/site. */
+export type SiteSettings = { [G in SettingsGroup]: z.output<(typeof SETTINGS_SCHEMAS)[G]> }
+
+/** The document key a settings group is stored under ("settings.announcement"). */
+export function settingsKey(group: SettingsGroup): `settings.${SettingsGroup}` {
+  return `settings.${group}`
+}
+
+/**
+ * The store's name and wordmark, as a Client Component receives them from its server parent
+ * (`brandOf(await getSettings())`): the header's wordmark, "Tenter, home", "New to Tenter?".
+ */
+export interface Brand {
+  name: string
+  wordmark: string
+}
+
+export function brandOf(settings: Pick<SiteSettings, 'store'>): Brand {
+  return { name: settings.store.name, wordmark: settings.store.wordmark }
+}
+
+/** Values the shop works out from the settings rather than storing them. */
+export function derivedSettings(settings: Pick<SiteSettings, 'contact'>) {
+  const { contact } = settings
+  return {
+    phoneHref: telHref(contact.clientServices.phone),
+    whatsappHref: whatsappHref(contact.clientServices.phone),
+    sellerStateCode: sellerStateCode(contact.gstin),
+  }
+}
+
+export { hexSchema, linkSchema }
+
+/**
+ * The announcement from its office form's fields (`on`, `text`, `shortText`, `link.label`,
+ * `link.href`), ready for its schema. A checkbox sends "on" when ticked and nothing otherwise.
+ */
+export function announcementFromForm(form: Record<string, unknown>): unknown {
+  const text = (name: string) => (typeof form[name] === 'string' ? (form[name] as string) : undefined)
+  return {
+    on: form.on === 'on' || form.on === 'true',
+    text: text('text'),
+    shortText: text('shortText'),
+    link: { label: text('link.label'), href: text('link.href') },
+  }
+}

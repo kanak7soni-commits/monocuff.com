@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Colour | Selvedge design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.balance{text-wrap:balance}
+.chalk-c1{filter:url(#chalkc1)}
+.ph-photo{background:url(/_blob/3088826d9f7ab676a52e2d5b4be02975) center 40%/cover}
+.ph-slate{background:url(/_blob/28a01fd2883770a60a33142786db92bf) center 30%/cover}
+.ph-sage{background:url(/_blob/1490c967db763accec26193467d5c9f2) center 30%/cover}
+.ph-rust{background:url(/_blob/9d4002b509127aa7327a9a5ddd87dece) center 40%/cover}
+td,th{text-align:left;vertical-align:top}
+</style>
+</helmet>
+<div class="grain" style="width: 1440px; min-height: 2140px; display: flex; flex-direction: column; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+  <main style="flex: 1; padding: 56px 64px 64px; display: flex; flex-direction: column; gap: 56px">
+
+    <header style="display: grid; grid-template-columns: 1fr 520px; gap: 64px; align-items: end">
+      <div>
+        <h1 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 88px; line-height: 0.95; letter-spacing: -0.025em">Colour</h1>
+        <p style="margin: 12px 0 0; font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 28px">The dye book</p>
+      </div>
+      <p style="margin: 0; font-size: 16px; line-height: 1.6">Colours are named after dyes, fabrics and workroom materials, never after their hex codes. The palette has three layers: <b style="font-weight: 600">named colours</b>, then <b style="font-weight: 600">roles</b> such as ground, ink and thread, then <b style="font-weight: 600">components</b>. Another store changes only the named colours; every role and component follows.</p>
+    </header>
+
+    <section aria-labelledby="named-h" style="display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h2 id="named-h" style="margin: 0; font-size: 15px; font-weight: 600">Grounds and lines</h2>
+        <p style="margin: 0; font-size: 14px; color: #4A5470">Backgrounds, surfaces, labels and lines.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px">
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Chambray</span><span style="font-size: 13px">#F0F1F3</span><span style="font-size: 13px; color: #4A5470">Page ground</span></div>
+          <div class="pinked" style="height: 96px; background: #F0F1F3; border-top: 1px solid #C8CCD4"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Chambray deep</span><span style="font-size: 13px">#E1E4E8</span><span style="font-size: 13px; color: #4A5470">Sunk panels</span></div>
+          <div class="pinked" style="height: 96px; background: #E1E4E8"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Calico</span><span style="font-size: 13px">#F7F6F2</span><span style="font-size: 13px; color: #4A5470">Surfaces</span></div>
+          <div class="pinked" style="height: 96px; background: #F7F6F2; border-top: 1px solid #C8CCD4"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Pattern paper</span><span style="font-size: 13px">#F3F1EA</span><span style="font-size: 13px; color: #4A5470">Illustrations only</span></div>
+          <div class="pinked dotcross" style="height: 96px; background-color: #F3F1EA; border-top: 1px solid #C8CCD4"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Manila</span><span style="font-size: 13px">#E7DCC3</span><span style="font-size: 13px; color: #4A5470">Labels and tags</span></div>
+          <div class="pinked" style="height: 96px; background: #E7DCC3"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Rule</span><span style="font-size: 13px">#C8CCD4</span><span style="font-size: 13px; color: #4A5470">Hairlines only</span></div>
+          <div class="pinked" style="height: 96px; background: #C8CCD4"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Thread</span><span style="font-size: 13px">#77809A</span><span style="font-size: 13px; color: #4A5470">Control borders</span></div>
+          <div class="pinked" style="height: 96px; background: #77809A"></div>
+        </div>
+      </div>
+
+      <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 4px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Ink and dye</h2>
+        <p style="margin: 0; font-size: 14px; color: #4A5470">Text, actions, stock status and the one signature thread.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px">
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Indigo</span><span style="font-size: 13px">#1A2238</span><span style="font-size: 13px; color: #4A5470">Text, primary action</span></div>
+          <div class="pinked" style="height: 96px; background: #1A2238"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Indigo deep</span><span style="font-size: 13px">#121829</span><span style="font-size: 13px; color: #4A5470">Inverse grounds</span></div>
+          <div class="pinked" style="height: 96px; background: #121829"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Washed indigo</span><span style="font-size: 13px">#4A5470</span><span style="font-size: 13px; color: #4A5470">Secondary text</span></div>
+          <div class="pinked" style="height: 96px; background: #4A5470"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Madder</span><span style="font-size: 13px">#A3302A</span><span style="font-size: 13px; color: #4A5470">Thread, errors, sale</span></div>
+          <div class="pinked" style="height: 96px; background: #A3302A"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Loden</span><span style="font-size: 13px">#3B5A45</span><span style="font-size: 13px; color: #4A5470">In stock, success</span></div>
+          <div class="pinked" style="height: 96px; background: #3B5A45"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Chalk blue</span><span style="font-size: 13px">#2F4A8A</span><span style="font-size: 13px; color: #4A5470">Chalk on light</span></div>
+          <div class="pinked" style="height: 96px; background: #2F4A8A"></div>
+        </div>
+        <div style="background: #F7F6F2; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+          <div style="padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Baskervville', Georgia, serif; font-size: 21px; line-height: 1.2; white-space: nowrap">Weld</span><span style="font-size: 13px">#C9A13B</span><span style="font-size: 13px; color: #4A5470">Chalk, focus on dark</span></div>
+          <div class="pinked" style="height: 96px; background: #C9A13B"></div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="prop-h" style="display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h2 id="prop-h" style="margin: 0; font-size: 15px; font-weight: 600">Intended proportion on a typical page</h2>
+        <p style="margin: 0; font-size: 14px; color: #4A5470">The ground and the photographs do almost all of the work.</p>
+      </div>
+      <div role="img" aria-label="Chambray ground 56%, photography 24%, calico 9%, indigo 8%, manila 2.5%, madder under 1%" style="display: flex; height: 44px; border: 1px solid #C8CCD4">
+        <div style="flex: 56; background: #F0F1F3"></div>
+        <div class="ph-photo" style="flex: 24"></div>
+        <div style="flex: 9; background: #F7F6F2; border-left: 1px solid #C8CCD4"></div>
+        <div style="flex: 8; background: #1A2238"></div>
+        <div style="flex: 2.5; background: #E7DCC3"></div>
+        <div style="flex: 0.5; background: #A3302A"></div>
+      </div>
+      <div aria-hidden="true" style="display: flex; font-size: 13px; line-height: 1.45">
+        <span style="flex: 56; min-width: 0; display: flex; flex-direction: column"><span>Chambray ground</span><span style="color: #4A5470">56%</span></span>
+        <span style="flex: 24; min-width: 0; display: flex; flex-direction: column"><span>Photography</span><span style="color: #4A5470">24%</span></span>
+        <span style="flex: 9; min-width: 0; display: flex; flex-direction: column"><span>Calico</span><span style="color: #4A5470">9%</span></span>
+        <span style="flex: 8; min-width: 0; display: flex; flex-direction: column"><span>Indigo</span><span style="color: #4A5470">8%</span></span>
+        <span style="flex: 3; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap"><span>Manila, madder</span><span style="color: #4A5470">3%</span></span>
+      </div>
+    </section>
+
+    <section style="display: grid; grid-template-columns: minmax(0, 1fr) 540px; gap: 48px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Roles</h2>
+          <p style="margin: 0; font-size: 14px; color: #4A5470">Components refer to roles rather than to named colours, so a new palette carries through every page.</p>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; background: #F7F6F2; border: 1px solid #C8CCD4">
+          <thead>
+            <tr style="border-bottom: 1px solid #77809A">
+              <th style="padding: 10px 14px; font-weight: 600">Role</th><th style="padding: 10px 14px; font-weight: 600">Named colour</th><th style="padding: 10px 14px; font-weight: 600">Used for</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Ground</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #F0F1F3; border: 1px solid #77809A"></span>Chambray</span></td><td style="padding: 9px 14px; color: #4A5470">Page background, with a 3% paper grain</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Surface</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #F7F6F2; border: 1px solid #77809A"></span>Calico</span></td><td style="padding: 9px 14px; color: #4A5470">Drawers, menus, inputs, the order summary, text panels</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Sunk surface</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #E1E4E8; border: 1px solid #77809A"></span>Chambray deep</span></td><td style="padding: 9px 14px; color: #4A5470">Images while they load, table stripes, quiet panels</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Tag</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #E7DCC3; border: 1px solid #77809A"></span>Manila</span></td><td style="padding: 9px 14px; color: #4A5470">Woven labels, swing tags, the gift card</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Ink</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #1A2238"></span>Indigo</span></td><td style="padding: 9px 14px; color: #4A5470">Text, icons, primary buttons, chosen sizes and colours</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Muted ink</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #4A5470"></span>Washed indigo</span></td><td style="padding: 9px 14px; color: #4A5470">Captions, metadata, helper text</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Line</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #77809A"></span>Thread</span></td><td style="padding: 9px 14px; color: #4A5470">Input, size and swatch borders (3&nbsp;:&nbsp;1 or better)</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Hairline</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #C8CCD4"></span>Rule</span></td><td style="padding: 9px 14px; color: #4A5470">Decorative dividers only, never the edge of a control</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Thread</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #A3302A"></span>Madder</span></td><td style="padding: 9px 14px; color: #4A5470">The selvedge edge, error text, sale prices, the Sale nav item</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Positive</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #3B5A45"></span>Loden</span></td><td style="padding: 9px 14px; color: #4A5470">In stock, confirmed, delivered</td></tr>
+            <tr style="border-bottom: 1px solid #C8CCD4"><td style="padding: 9px 14px">Inverse</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 14px; height: 14px; background: #121829"></span>Indigo deep</span></td><td style="padding: 9px 14px; color: #4A5470">Footer, the atelier band, the checkout header</td></tr>
+            <tr><td style="padding: 9px 14px">Focus</td><td style="padding: 9px 14px"><span style="display: inline-flex; gap: 10px; align-items: center"><span style="width: 14px; height: 14px; background: #F0F1F3; outline: 2px solid #1A2238; outline-offset: 2px"></span>Indigo, or weld</span></td><td style="padding: 9px 14px; color: #4A5470">A 2 px ring with a 2 px offset; weld on inverse grounds</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Checked pairs</h2>
+          <p style="margin: 0; font-size: 14px; color: #4A5470">WCAG 2.2 contrast ratios, recalculated for the #F0F1F3 ground.</p>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <div style="background: #F0F1F3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #1A2238">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Indigo on chambray<br><b style="font-weight: 600">13.97&nbsp;:&nbsp;1</b> AAA</span></div>
+          <div style="background: #F0F1F3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #4A5470">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Washed indigo on chambray<br><b style="font-weight: 600">6.65&nbsp;:&nbsp;1</b> AA</span></div>
+          <div style="background: #F0F1F3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #A3302A">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Madder on chambray<br><b style="font-weight: 600">6.17&nbsp;:&nbsp;1</b> AA</span></div>
+          <div style="background: #F0F1F3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #3B5A45">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Loden on chambray<br><b style="font-weight: 600">6.80&nbsp;:&nbsp;1</b> AA</span></div>
+          <div style="background: #F0F1F3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #2F4A8A">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Chalk blue on chambray<br><b style="font-weight: 600">7.53&nbsp;:&nbsp;1</b> AAA</span></div>
+          <div style="background: #E7DCC3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #1A2238">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Indigo on manila<br><b style="font-weight: 600">11.60&nbsp;:&nbsp;1</b> AAA</span></div>
+          <div style="background: #E7DCC3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #A3302A">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Madder on manila<br><b style="font-weight: 600">5.12&nbsp;:&nbsp;1</b> AA</span></div>
+          <div style="background: #1A2238; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #F7F6F2"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #F7F6F2">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Calico on indigo<br><b style="font-weight: 600">14.60&nbsp;:&nbsp;1</b> AAA</span></div>
+          <div style="background: #121829; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #F7F6F2"><span style="flex: none; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1; color: #A9B0C2">Aa</span><span style="font-size: 13px; line-height: 1.4; text-align: right">Muted inverse on indigo deep<br><b style="font-weight: 600">8.14&nbsp;:&nbsp;1</b> AAA</span></div>
+          <div style="background: #F0F1F3; border: 1px solid #C8CCD4; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #1A2238"><span style="flex: none; width: 44px; height: 30px; border: 1px solid #77809A"></span><span style="font-size: 13px; line-height: 1.4; text-align: right">Thread border on chambray<br><b style="font-weight: 600">3.48&nbsp;:&nbsp;1</b> non-text</span></div>
+        </div>
+        <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: #4A5470">Rule (1.42&nbsp;:&nbsp;1) is never the only edge of something you can click. Colour is never the only signal: swatches are named, sold-out sizes are struck through and say “Sold out”, and errors carry an icon and a sentence.</p>
+      </div>
+    </section>
+
+    <section style="display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 32px; align-items: stretch">
+      <div class="grain" style="background-color: #121829; color: #F7F6F2; display: flex; flex-direction: column">
+        <div class="selvedge-inv"></div>
+        <div style="flex: 1; padding: 28px 32px 32px; display: flex; flex-direction: column; justify-content: center; gap: 14px">
+          <span style="font-size: 13px; color: #A9B0C2">Inverse ground, used for one band per page at most</span>
+          <h3 style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 40px; line-height: 1.08">Finished by hand</h3>
+          <svg width="250" height="16" viewBox="0 0 250 16" aria-hidden="true" style="margin-top: -10px"><defs><filter id="chalkc1"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="3"></feDisplacementMap></filter></defs><path d="M3 10 C60 5 160 4 246 8" stroke="#C9A13B" stroke-width="4.5" fill="none" stroke-linecap="round" class="chalk-c1" opacity="0.9"></path></svg>
+          <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #A9B0C2">Muted text on this ground uses its own colour, #A9B0C2 (8.14&nbsp;:&nbsp;1). Washed indigo would fail here.</p>
+          <div style="display: flex; gap: 14px; align-items: center; font-size: 14px; margin-top: 4px">
+            <button type="button" style="height: 44px; padding: 0 20px; display: inline-flex; align-items: center; border: 0; background: #F7F6F2; color: #1A2238; font-size: 14px; font-weight: 500">About the atelier</button>
+            <button type="button" style="height: 44px; padding: 0 20px; display: inline-flex; align-items: center; border: 1px solid #6B7590; background: transparent; color: #F7F6F2; font-size: 14px; outline: 2px solid #C9A13B; outline-offset: 2px">Book a fitting</button>
+          </div>
+          <span style="font-size: 13px; color: #A9B0C2">Focus ring on dark grounds: weld, 2 px, with a 2 px offset.</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Seasonal themes</h2>
+          <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5470; max-width: 60em">Internal themes for campaigns and journal stories; customers never see the names. Each borrows a background and a caption colour from its photographs. One season is live at a time, though a journal story may use another theme’s accents, as the men’s story does with rust. Shop pages, the bag and checkout always keep the standard ground.</p>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+          <div style="background: #E3E7EB; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+            <div class="ph-slate" style="height: 150px"></div>
+            <div style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-family: 'Baskervville', Georgia, serif; font-size: 22px; line-height: 1.2">Winter theme (slate)</span>
+              <span style="font-size: 13px; color: #4E5D72">Live now: Winter 2026</span>
+              <span style="font-size: 13px; color: #4E5D72">Caption #4E5D72 on #E3E7EB, 5.39&nbsp;:&nbsp;1</span>
+              <div style="display: flex; gap: 6px; margin-top: 8px"><span style="width: 28px; height: 20px; background: #E3E7EB; border: 1px solid #77809A"></span><span style="width: 28px; height: 20px; background: #4E5D72"></span><span style="width: 28px; height: 20px; background: #1A2238"></span></div>
+            </div>
+          </div>
+          <div style="background: #E6E9E1; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+            <div class="ph-sage" style="height: 150px"></div>
+            <div style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-family: 'Baskervville', Georgia, serif; font-size: 22px; line-height: 1.2">Summer theme (sage)</span>
+              <span style="font-size: 13px; color: #55644F">For summer campaigns</span>
+              <span style="font-size: 13px; color: #55644F">Caption #55644F on #E6E9E1, 5.15&nbsp;:&nbsp;1</span>
+              <div style="display: flex; gap: 6px; margin-top: 8px"><span style="width: 28px; height: 20px; background: #E6E9E1; border: 1px solid #77809A"></span><span style="width: 28px; height: 20px; background: #55644F"></span><span style="width: 28px; height: 20px; background: #1A2238"></span></div>
+            </div>
+          </div>
+          <div style="background: #EFE7DF; border: 1px solid #C8CCD4; display: flex; flex-direction: column">
+            <div class="ph-rust" style="height: 150px"></div>
+            <div style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px">
+              <span style="font-family: 'Baskervville', Georgia, serif; font-size: 22px; line-height: 1.2">Festive theme (rust)</span>
+              <span style="font-size: 13px; color: #8A4325">For festive campaigns</span>
+              <span style="font-size: 13px; color: #8A4325">Caption #8A4325 on #EFE7DF, 5.90&nbsp;:&nbsp;1</span>
+              <div style="display: flex; gap: 6px; margin-top: 8px"><span style="width: 28px; height: 20px; background: #EFE7DF; border: 1px solid #77809A"></span><span style="width: 28px; height: 20px; background: #8A4325"></span><span style="width: 28px; height: 20px; background: #1A2238"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2140}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,350 @@
+'use client'
+
+import Image from 'next/image'
+import Link from 'next/link'
+import { useId, useRef, useState, type CSSProperties } from 'react'
+import { addToBagAction } from '@/app/actions/bag'
+import { restoreWishlistAction, setWishlistSizeAction, toggleWishlistAction } from '@/app/actions/wishlist'
+import type { Paise } from '@/lib/money'
+import { wishlistGroupSentence } from '@/lib/no-longer-available'
+import { cardImageSizes, sizeStockNote } from '@/lib/product-display'
+import type { SizeSystem } from '@/lib/sizes'
+import { sizeLabel } from '@/lib/sizes'
+import { useBag } from '@/ui/BagDrawer'
+import { Button } from '@/ui/Button'
+import { Icon } from '@/ui/Icon'
+import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
+import { NotifyMe } from '@/ui/NotifyMe'
+import { Price } from '@/ui/Price'
+import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
+import styles from './wishlist.module.css'
+
+/** A saved piece, as the wishlist shows it (the shape of `getWishlistView()`'s pieces). */
+export interface WishlistCardData {
+  productId: number
+  slug: string
+  href: string
+  name: string
+  fabricLine: string
+  price: Paise
+  compareAtPrice: Paise | null
+  sizeSystem: SizeSystem
+  image: { src: string; width: number; height: number; alt: string }
+  colour: { id: number; name: string; hex: string }
+  sizes: { size: string; variantId: number; stock: number }[]
+  size: string | null
+}
+
+/** A saved piece that cannot be ordered (its side is turned off): the shape of `getWishlistView()`'s `unavailable`. */
+export interface WishlistUnavailableData {
+  productId: number
+  name: string
+  fabricLine: string
+  colourName: string | null
+  image: { src: string; width: number; height: number; alt: string }
+}
+
+export interface WishlistViewProps {
+  pieces: WishlistCardData[]
+  /** Saved pieces no longer available (SIDES.md §14), shown apart below the grid with Remove only. */
+  unavailable?: WishlistUnavailableData[]
+  signedIn: boolean
+  /** Where "Continue shopping" leads: the side last browsed. */
+  shopHref: string
+}
+
+/** "4 items", "1 item" */
+function itemCount(count: number): string {
+  return count === 1 ? '1 item' : `${count} items`
+}
+
+/** "the Ink Coat", for sentences. */
+function shortName(name: string): string {
+  return name.replace(/^The /, 'the ')
+}
+
+/** "The Ink Coat has", "The Driving Gloves have" */
+function hasOrHave(name: string): string {
+  return /s$/.test(name) ? `${name} have` : `${name} has`
+}
+
+/** The heading row of the Wishlist board: the title, the count, and that nothing is reserved. */
+export function WishlistHead({ count }: { count: number | null }) {
+  return (
+    <div className={styles.head}>
+      <div className={styles.titleBlock}>
+        <h1 id="wishlist-title" className={styles.title}>
+          Wishlist
+        </h1>
+        <p className={styles.count}>{count === null ? <span className={styles.countGhost} /> : itemCount(count)}</p>
+      </div>
+      {/* Nothing to reserve in an empty wishlist; the empty state says what it is for. */}
+      {count === 0 ? null : <p className={styles.reserved}>Items in your wishlist are not reserved.</p>}
+    </div>
+  )
+}
+
+type Notice = { kind: 'removed'; piece: WishlistCardData; size: string | null; text: string } | { kind: 'info'; text: string }
+
+/**
+ * The saved pieces (Wishlist board): each with its colour, a size to choose (sold-out sizes dashed
+ * and struck through, low ones said in words), Add to bag, or Notify me for a sold-out size, and
+ * the filled heart that removes it, with Undo.
+ */
+export function WishlistView({ pieces, unavailable = [], signedIn, shopHref }: WishlistViewProps) {
+  const [removed, setRemoved] = useState<number[]>([])
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const noticeRef = useRef<HTMLParagraphElement>(null)
+  const shown = pieces.filter((p) => !removed.includes(p.productId))
+  const unavailableShown = unavailable.filter((p) => !removed.includes(p.productId))
+  const unavailableRows: UnavailableRow[] = unavailableShown.map((p) => ({ key: p.productId, name: p.name, fabricLine: p.fabricLine, detail: p.colourName, image: p.image }))
+  // Anything saved here, on sale or not: a guest's sign-in line then keeps its "saved" wording (§14).
+  const anythingSaved = shown.length + unavailableShown.length > 0
+
+  /** Removes a piece of the "No longer available" group. It cannot be saved again while its side is off, so there is no Undo. */
+  async function removeUnavailable(row: UnavailableRow): Promise<string | null> {
+    const saved = await toggleWishlistAction(row.key)
+    if (saved) await toggleWishlistAction(row.key)
+    setRemoved((list) => [...list, row.key])
+    setNotice({ kind: 'info', text: `${hasOrHave(row.name)} been removed from your wishlist.` })
+    requestAnimationFrame(() => noticeRef.current?.focus())
+    return null
+  }
+
+  async function remove(piece: WishlistCardData, size: string | null) {
+    setRemoved((list) => [...list, piece.productId])
+    try {
+      const saved = await toggleWishlistAction(piece.productId)
+      if (saved) {
+        // It was already gone (removed in another tab): toggling saved it again, so undo that.
+        await toggleWishlistAction(piece.productId)
+      }
+      setNotice({ kind: 'removed', piece, size, text: `${hasOrHave(piece.name)} been removed from your wishlist.` })
+    } catch {
+      setRemoved((list) => list.filter((id) => id !== piece.productId))
+      setNotice({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+    }
+    // The card has gone; keep the shopper's place on the message that says so.
+    requestAnimationFrame(() => noticeRef.current?.focus())
+  }
+
+  async function undo(piece: WishlistCardData, size: string | null) {
+    try {
+      // Back with its colour and size in one step, so the redrawn wishlist shows the size chosen.
+      await restoreWishlistAction(piece.productId, { colourId: piece.colour.id, size })
+      setRemoved((list) => list.filter((id) => id !== piece.productId))
+      setNotice({ kind: 'info', text: `${hasOrHave(piece.name)} been added back to your wishlist.` })
+    } catch {
+      setNotice({ kind: 'info', text: 'Your wishlist could not be updated. Please try again.' })
+    }
+  }
+
+  return (
+    <>
+      <WishlistHead count={shown.length} />
+
+      <p ref={noticeRef} role="status" tabIndex={-1} className={notice ? styles.notice : styles.noticeEmpty}>
+        {notice ? (
+          <>
+            <span>{notice.text}</span>
+            {notice.kind === 'removed' ? (
+              <button type="button" className={styles.textButton} onClick={() => void undo(notice.piece, notice.size)}>
+                Undo<span className="visually-hidden">, add {shortName(notice.piece.name)} back</span>
+              </button>
+            ) : null}
+          </>
+        ) : null}
+      </p>
+
+      {!signedIn ? (
+        <p className={styles.signIn}>
+          {anythingSaved ? 'Your wishlist is saved in this browser. ' : 'Have a wishlist on another device? '}
+          <SignInLink next="/wishlist" />
+          {anythingSaved ? ' to keep it on every device.' : ' to see it here.'}
+        </p>
+      ) : null}
+
+      {shown.length === 0 ? (
+        <div className={styles.empty}>
+          <p className={styles.emptyText}>Your wishlist is empty.</p>
+          <p className={styles.emptyHint}>Anything you add to your wishlist will appear here, with the sizes still in stock.</p>
+          <Link href={shopHref} className={styles.textLink}>
+            Continue shopping
+          </Link>
+        </div>
+      ) : (
+        <ul role="list" className={styles.grid} aria-label="Items in your wishlist">
+          {shown.map((piece, index) => (
+            <li key={piece.productId} className={styles.cell}>
+              <WishlistCard piece={piece} priority={index < 2} onRemove={(size) => void remove(piece, size)} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Below the grid and above You may also like: kept until removed, back in the grid when the side returns. */}
+      <NoLongerAvailable
+        id="wishlist-unavailable"
+        rows={unavailableRows}
+        sentence={wishlistGroupSentence(unavailableRows.length)}
+        layout="grid"
+        onRemove={removeUnavailable}
+        className={styles.unavailable}
+      />
+    </>
+  )
+}
+
+function WishlistCard({
+  piece,
+  priority,
+  onRemove,
+}: {
+  piece: WishlistCardData
+  priority: boolean
+  onRemove: (size: string | null) => void
+}) {
+  const id = useId()
+  const { openBag } = useBag()
+  const [size, setSize] = useState<string | null>(piece.size)
+  const [error, setError] = useState<string | null>(null)
+  const [notify, setNotify] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  const chosen = piece.sizes.find((s) => s.size === size) ?? null
+  const soldOut = chosen !== null && chosen.stock <= 0
+  const allGone = piece.sizes.every((s) => s.stock <= 0)
+  const groupLabel = `Size, ${shortName(piece.name)}`
+  const lowNote = chosen && !soldOut ? sizeStockNote(chosen.stock) : null
+
+  function choose(next: string) {
+    setSize(next)
+    setError(null)
+    setNotify(false)
+    // Remembered with the piece, so the bag page and the next visit start from it.
+    void setWishlistSizeAction(piece.productId, next).catch(() => {})
+  }
+
+  async function act() {
+    if (!chosen) {
+      setError('Please select a size')
+      const first = piece.sizes.find((s) => s.stock > 0) ?? piece.sizes[0]
+      if (first) buttons.current.get(first.size)?.focus()
+      return
+    }
+    if (soldOut) {
+      setNotify(true)
+      return
+    }
+    setError(null)
+    setAdding(true)
+    try {
+      const result = await addToBagAction(chosen.variantId)
+      if (result.ok) openBag(result.cart, { added: true })
+      else setError(result.message)
+    } catch {
+      setError('We could not add this to your bag. Please try again.')
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  return (
+    <article className={styles.card} aria-labelledby={`${id}-name`}>
+      <div className={styles.media}>
+        <Image
+          src={piece.image.src}
+          width={piece.image.width}
+          height={piece.image.height}
+          alt={piece.image.alt}
+          sizes={cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })}
+          className={styles.image}
+          {...(priority ? { loading: 'eager' as const, fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
+        />
+        {/* The photograph opens the piece too, for a pointer; the name is the link a keyboard or a
+            screen reader uses, so the photograph keeps its description outside any link. */}
+        <Link href={piece.href} tabIndex={-1} aria-hidden="true" className={styles.imageLink} />
+        <button
+          type="button"
+          aria-pressed="true"
+          aria-label={`Remove ${shortName(piece.name)} from your wishlist`}
+          onClick={() => onRemove(size)}
+          className={styles.heart}
+        >
+          <span className={styles.plate}>
+            <Icon name="heart-filled" size={18} strokeWidth={1.4} />
+          </span>
+        </button>
+      </div>
+
+      <div className={styles.words}>
+        <Link id={`${id}-name`} href={piece.href} className={styles.name}>
+          {piece.name}
+        </Link>
+        <span className={styles.fabric}>{piece.fabricLine}</span>
+      </div>
+
+      <div className={styles.meta}>
+        <Price amount={piece.price} was={piece.compareAtPrice} />
+        <span className={styles.colour}>
+          <span className={styles.chip} style={{ backgroundColor: piece.colour.hex }} aria-hidden="true" />
+          {piece.colour.name}
+        </span>
+      </div>
+
+      <p aria-live="polite" className={lowNote ? `${styles.stock} ${styles.low}` : styles.stock}>
+        {allGone
+          ? 'Sold out in every size'
+          : soldOut && chosen
+            ? `Size ${chosen.size} is sold out`
+            : lowNote && chosen
+              ? `${lowNote} in ${chosen.size}`
+              : ''}
+      </p>
+
+      <div
+        role="group"
+        aria-label={groupLabel}
+        className={error && !chosen ? `${styles.sizes} ${styles.invalid}` : styles.sizes}
+        style={{ '--size-cols': `repeat(${Math.min(piece.sizes.length, 6)}, minmax(0, 1fr))` } as CSSProperties}
+      >
+        {piece.sizes.map((option) => {
+          const note = sizeStockNote(option.stock)
+          const pressed = option.size === size
+          const equivalent = piece.sizeSystem === 'women-letter' ? sizeLabel(piece.sizeSystem, option.size).replace(/^Size \S+ \((.+)\)$/, '$1') : null
+          return (
+            <button
+              key={option.variantId}
+              ref={(element) => {
+                if (element) buttons.current.set(option.size, element)
+                else buttons.current.delete(option.size)
+              }}
+              type="button"
+              aria-pressed={pressed}
+              aria-label={[option.size, equivalent && equivalent !== `Size ${option.size}` ? equivalent : null, note?.toLowerCase()]
+                .filter(Boolean)
+                .join(', ')}
+              onClick={() => choose(option.size)}
+              className={[styles.size, note === 'Sold out' ? styles.sizeOut : note ? styles.sizeLow : null].filter(Boolean).join(' ')}
+            >
+              <span className={/^\d+$/.test(option.size) ? 'num' : undefined}>{option.size}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <Button variant="secondary" fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={() => void act()}>
+        {soldOut ? 'Notify me' : 'Add to bag'}
+      </Button>
+
+      {error ? (
+        <p role="alert" className={styles.error}>
+          <Icon name="alert" size={16} strokeWidth={1.4} />
+          {error}
+        </p>
+      ) : null}
+
+      {notify && chosen && soldOut ? <NotifyMe key={chosen.variantId} variantId={chosen.variantId} size={chosen.size} autoFocus /> : null}
+    </article>
+  )
+}

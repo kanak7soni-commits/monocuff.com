@@ -1,0 +1,14 @@
+/* Catalogue, Fabrics: the swatch beside each fabric's name in the list. */
+.named {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}

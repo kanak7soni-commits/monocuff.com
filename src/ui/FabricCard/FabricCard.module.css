@@ -1,0 +1,91 @@
+/* The fabric swatch card from the Home board's "Shop by fabric". */
+/*
+ * Three rows: the swatch, the words and the count. In a grid whose list items are subgrids of
+ * three rows (both "Shop by fabric" grids), the rows are shared across the line of cards, so the
+ * names and the counts line up when a name, an origin or the count line wraps. On its own the card
+ * is an ordinary stack.
+ */
+.card {
+  position: relative;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* A photographed cut of cloth with a pinked (zigzag) lower edge. */
+.swatch {
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: var(--surface-sunk);
+  -webkit-mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% / 8px 100%;
+  mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% / 8px 100%;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.name {
+  font-size: var(--fs-card);
+  line-height: 1.2;
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.card:hover .link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+.facts {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.meta {
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+
+.usedFor {
+  color: var(--ink-muted);
+}

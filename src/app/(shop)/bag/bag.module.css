@@ -1,0 +1,242 @@
+/* The full-page bag, as on the MBag board; from 1080 px the summary sits alongside, as at checkout. */
+.page {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px var(--gutter) 56px;
+}
+
+.layout {
+  display: grid;
+  gap: 0;
+  align-items: start;
+}
+
+.primary,
+.secondary {
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--fs-h1);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-heading);
+}
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.notices:empty {
+  display: none;
+}
+
+.lines {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.lineItem {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.gift.gift {
+  min-height: 52px;
+  padding: 16px 0 24px;
+}
+
+.empty {
+  max-width: 420px;
+  padding: 28px 0 8px;
+}
+
+.checkout {
+  margin-top: 20px;
+}
+
+/* ───────── Wishlist under the bag ───────── */
+
+.wishlist {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ink);
+}
+
+.wishlistTitle {
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+
+.wishlistItems {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.wishlistItems > li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.wishRow {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'image text price'
+    'image action action';
+  column-gap: 14px;
+  row-gap: 10px;
+  align-items: start;
+  padding: 16px 0;
+}
+
+.wishRow[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.wishImage {
+  grid-area: image;
+  display: block;
+}
+
+.wishImage img {
+  display: block;
+  width: 64px;
+  height: 96px;
+  object-fit: cover;
+  background: var(--surface-sunk);
+}
+
+.wishText {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wishName {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-decoration: none;
+}
+
+.wishName:hover .name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.name {
+  font-family: var(--font-house-stack);
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.fabric {
+  font-family: var(--font-house-stack);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.meta {
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.wishAction {
+  grid-area: action;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.moveButton {
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0 18px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.moveButton:hover {
+  background: var(--surface);
+}
+
+.chooseSize {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+}
+
+.wishlistLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-top: 8px;
+  font-size: var(--fs-body);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--negative);
+}
+
+.error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+@media (min-width: 1080px) {
+  .page {
+    padding-top: 44px;
+    padding-bottom: 96px;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr);
+    column-gap: 64px;
+  }
+
+  .secondary {
+    position: sticky;
+    top: 24px;
+    margin-top: calc(var(--fs-h1) * 1.1 + 16px);
+  }
+
+  .wishlist {
+    grid-column: 1 / -1;
+    margin-top: 72px;
+  }
+
+  .wishlistItems {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 64px;
+  }
+}
+
+/* The "No longer available" group (SIDES.md §13.1): in the lines column, after gift wrap; on phones before the summary. */
+.unavailable {
+  margin-bottom: 24px;
+}
+
+.empty ~ .unavailable {
+  max-width: 420px;
+  margin-top: 16px;
+}

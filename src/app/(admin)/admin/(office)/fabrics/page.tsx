@@ -1,0 +1,113 @@
+import type { Metadata } from 'next'
+import Image from 'next/image'
+import Link from 'next/link'
+import { Suspense } from 'react'
+import { moveFabricAction } from '@/app/actions/admin/site/fabrics'
+import { countLabel } from '@/lib/admin-format'
+import { editorialImage } from '@/lib/images'
+import { can } from '@/server/admin/permissions'
+import { requireStaff } from '@/server/admin/session'
+import { listOfficeFabrics, type OfficeFabric } from '@/server/admin/site/fabrics'
+import { AdminSection } from '@/ui/admin/AdminSection'
+import { DataTable } from '@/ui/admin/DataTable'
+import { Button } from '@/ui/Button'
+import { Icon } from '@/ui/Icon'
+import { Skeleton } from '@/ui/Skeleton'
+import { SiteScreenHeader } from '../_shell/SiteScreen'
+import { MoveButtons } from '../_catalogue/MoveButtons'
+import styles from '../_catalogue/catalogue.module.css'
+import fabricStyles from './fabrics.module.css'
+import { hiddenFabricLine } from '@/lib/admin-sides'
+import { getShopScope } from '@/server/site/sides'
+
+export const metadata: Metadata = { title: 'Fabrics' }
+
+const PATH = '/admin/fabrics'
+
+/**
+ * /admin/fabrics: every fabric in its order (the order of /fabrics, Shop by fabric and the menus'
+ * fabric column), with its swatch, its address and the items made in it. Everyone in the office
+ * reads it; managers and owners add, change, reorder and remove fabrics.
+ */
+export default function FabricsScreen() {
+  return (
+    <>
+      <SiteScreenHeader section="fabrics" />
+      <Suspense fallback={<Skeleton lines={12} />}>
+        <FabricsList />
+      </Suspense>
+    </>
+  )
+}
+
+async function FabricsList() {
+  const staff = await requireStaff('content.view', PATH)
+  const [rows, scope] = await Promise.all([listOfficeFabrics(), getShopScope()])
+  // A fabric only the closed side's pieces use is hidden with it (spec/SIDES.md §9, §20.7).
+  const hiddenWith = (row: OfficeFabric) => (scope.closed && row.activeSides.length === 1 && row.activeSides[0] === scope.closed ? scope.closed : null)
+  const canEdit = can(staff.role, 'content.edit')
+  return (
+    <>
+      <div className={styles.lead}>
+        <p className={styles.note}>
+          A product’s fabric is chosen in <Link href="/admin/products">Products</Link>. A fabric with nothing on sale keeps its page, without its count and what we make from it.
+          {canEdit ? null : ' You can see the fabrics but not change them. Managers and owners can.'}
+        </p>
+        {canEdit ? (
+          <Button href={`${PATH}/new`} icon={<Icon name="plus" size={16} />}>
+            Add a fabric
+          </Button>
+        ) : null}
+      </div>
+      <AdminSection title="Fabrics" description={`${countLabel(rows.length, 'fabric')} on /fabrics, in this order.`}>
+        <DataTable<OfficeFabric>
+          caption="Fabrics"
+          rows={rows}
+          rowKey={(row) => row.id}
+          empty={<p className={styles.note}>No fabrics yet.</p>}
+          columns={[
+            {
+              key: 'name',
+              header: 'Fabric',
+              width: '34%',
+              phone: 'title',
+              cell: (row) => {
+                const image = editorialImage(row.swatch)
+                return (
+                  <span className={fabricStyles.named}>
+                    <Image src={image.src} width={image.width} height={image.height} alt="" sizes="48px" className={fabricStyles.thumb} />
+                    <Link href={`${PATH}/${row.id}`} className={styles.name}>
+                      {row.name}
+                    </Link>
+                  </span>
+                )
+              },
+            },
+            { key: 'address', header: 'Address', width: '24%', cell: (row) => <span className={styles.address}>/fabrics/{row.slug}</span> },
+            {
+              key: 'items',
+              header: 'Items on sale',
+              width: '16%',
+              cell: (row) => {
+                const closed = hiddenWith(row)
+                return closed ? <span className={styles.muted}>{hiddenFabricLine(closed)}</span> : countLabel(row.onSale, 'item')
+              },
+            },
+            ...(canEdit
+              ? [
+                  {
+                    key: 'order',
+                    header: 'Order',
+                    cell: (row: OfficeFabric) => {
+                      const index = rows.indexOf(row)
+                      return <MoveButtons name={row.name} first={index === 0} last={index === rows.length - 1} action={moveFabricAction} hidden={{ id: String(row.id) }} />
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </AdminSection>
+    </>
+  )
+}

@@ -1,0 +1,58 @@
+import { Suspense, type ReactNode } from 'react'
+import type { ShopScope } from '@/lib/sides'
+import { getSettings } from '@/server/site'
+import { getShopScope } from '@/server/site/sides'
+import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
+import { SiteFooter } from '@/ui/SiteFooter'
+import { SiteHeader } from '@/ui/SiteHeader'
+import { DeferPath, ShopScopeProvider } from '@/ui/SideSwitch/side'
+import { ToastRegion } from '@/ui/Toast'
+import styles from './ShopFrame.module.css'
+
+export interface ShopFrameProps {
+  children: ReactNode
+  /**
+   * For a page served at many addresses (the 404 page): the header follows the address only once
+   * the page has hydrated, so its cached HTML never claims a section or side it is not showing.
+   */
+  deferPath?: boolean
+  /** The shop's scope when it is not the live one (the office's preview of a side turned off or on, spec/SIDES.md §20.8). */
+  scope?: ShopScope
+}
+
+/**
+ * Every shop page's frame: "Skip to content", the site header, <main id="main">, the footer,
+ * the bag drawer (BagProvider, so any page can call useBag().openBag) and the toast region.
+ * Used by the (shop) layout and by the 404 page, which renders outside that layout.
+ */
+export function ShopFrame({ children, deferPath = false, scope }: ShopFrameProps) {
+  const frame = <Frame scope={scope}>{children}</Frame>
+  return deferPath ? <DeferPath>{frame}</DeferPath> : frame
+}
+
+async function Frame({ children, scope: given }: { children: ReactNode; scope?: ShopScope }) {
+  // The shop's scope is in the static shell (it reads no request); the Client Components under the
+  // frame (the menus, search, the bag drawer) take it from <ShopScopeProvider>, never from the cookie.
+  const [{ policies }, live] = await Promise.all([getSettings(), getShopScope()])
+  const scope = given ?? live
+  return (
+    <ShopScopeProvider scope={scope}>
+    <BagProvider promises={{ returnDays: policies.returnDays, upiMaxPerTransaction: policies.upiMaxPerTransaction }}>
+      <div className={styles.frame}>
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
+        <SiteHeader scope={scope} />
+        <main id="main" tabIndex={-1} className={styles.main}>
+          {children}
+        </main>
+        <SiteFooter />
+      </div>
+      <Suspense fallback={null}>
+        <BagDrawer />
+      </Suspense>
+      <ToastRegion />
+    </BagProvider>
+    </ShopScopeProvider>
+  )
+}

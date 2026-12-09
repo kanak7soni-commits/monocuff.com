@@ -1,0 +1,162 @@
+/* Phones and tablets: the groups in one row, then the sections of the group in use. */
+.nav {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.column {
+  display: none;
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(var(--groups, 4), minmax(0, 1fr));
+  margin: 0;
+  padding: 0 var(--s-2);
+  list-style: none;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Three to a row on phones, so the longest names ("Announcement", "Contact and legal") wrap between words, never inside one. */
+.list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0 var(--s-2);
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  min-width: 0;
+}
+
+.link,
+.groupLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0 var(--s-1);
+  font-size: var(--fs-small);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
+/* The groups read as labels: small capitals, spaced, in the muted ink until chosen. */
+.groupLink {
+  color: var(--ink-muted);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.link:hover,
+.groupLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.link:focus-visible,
+.groupLink:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The current section and its group: underlined in madder, as in the shop's navigation. */
+.link[aria-current],
+.groupLink[aria-current] {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--thread);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* Tablets: the groups in one row, the sections in a row that wraps when a group has many. */
+@media (min-width: 768px) {
+  .groups,
+  .list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s-2);
+    padding: 0 calc(var(--s-6) - var(--s-3));
+  }
+
+  .link,
+  .groupLink {
+    padding: 0 var(--s-3);
+  }
+
+  .link {
+    font-size: var(--fs-ui);
+  }
+}
+
+/* Desktop: every group in a column on the left (the layout draws its hairline) that stays in view while the page scrolls. */
+@media (min-width: 1080px) {
+  .nav {
+    position: sticky;
+    top: 0;
+    max-height: 100dvh;
+    overflow-y: auto;
+    border-bottom: 0;
+  }
+
+  .compact {
+    display: none;
+  }
+
+  .column {
+    display: block;
+    padding: var(--s-4) 0 var(--s-6);
+  }
+
+  .group + .group {
+    margin-top: var(--s-3);
+  }
+
+  .groupLabel {
+    margin: 0;
+    padding: var(--s-2) var(--s-6) var(--s-1);
+    color: var(--ink-muted);
+    font-size: var(--fs-label);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .columnList {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .link {
+    justify-content: flex-start;
+    padding: 0 var(--s-6);
+    font-size: var(--fs-ui);
+    text-align: left;
+  }
+}
+
+/*
+ * With a mouse, the column's rows are closer together so the four groups (24 sections for an
+ * owner) fit a laptop's screen without scrolling the column; touch screens keep 44 px rows.
+ */
+@media (min-width: 1080px) and (pointer: fine) {
+  .column {
+    padding-bottom: var(--s-4);
+  }
+
+  .column .link {
+    min-height: 30px;
+  }
+
+  .group + .group {
+    margin-top: var(--s-2);
+  }
+}

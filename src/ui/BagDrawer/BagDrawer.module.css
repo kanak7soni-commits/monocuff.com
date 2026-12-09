@@ -1,0 +1,237 @@
+/* The drawer body sits on the page ground, with the order summary on calico (Bag board). */
+.body.body {
+  background: var(--ground);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.addedMark {
+  flex: none;
+  color: var(--positive);
+}
+
+/* "The Ink Coat has been removed from your bag." with Undo: calico, a loden rule on its leading edge. */
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 6px 14px;
+  border-left: 2px solid var(--positive);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+
+.notice:focus {
+  outline: none;
+}
+
+.notice:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.noticeAction {
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.noticeAction:hover {
+  color: var(--thread-text);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--negative);
+}
+
+.error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.loadError {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 4px;
+}
+
+/* Gift wrap: the option at the left, "Free" at the right, as on the Bag board. */
+.gift {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 0 18px;
+}
+
+.gift[aria-busy='true'] {
+  opacity: 0.7;
+}
+
+.giftCheck.giftCheck {
+  font-size: var(--fs-ui);
+  text-wrap: balance;
+}
+
+.giftPrice {
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The second action in the bag has an ink outline, as on the Bag board. */
+.inkOutline.inkOutline {
+  min-height: 50px;
+  border-color: var(--ink);
+}
+
+.upiNote {
+  padding: 4px 8px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.policy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.policy svg {
+  flex: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Empty states put their words on calico (DESIGN.md §8). */
+.emptyPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 20px 18px 22px;
+  background: var(--surface);
+}
+
+.emptyCompact {
+  padding-top: 8px;
+}
+
+.emptyTitle {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card);
+  line-height: 1.25;
+}
+
+.emptyText {
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeletonPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px 18px 18px;
+  background: var(--surface);
+}
+
+.skeletonRow {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+/* The filled "Bag (2)" in the headers: 44 px on phones and touch, 38 px in the desktop header. */
+.bagButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Wide enough for "Bag (9)", so the count arriving never moves the header. */
+  min-width: 70px;
+  height: var(--target-min);
+  padding: 0 12px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-ui);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bagButton:hover {
+  background: var(--inverse);
+  color: var(--surface);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.bagButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1080px) and (pointer: fine) {
+  .bagButton {
+    min-width: 74px;
+    height: 38px;
+    padding: 0 14px;
+  }
+}
+
+@media (forced-colors: active) {
+  .bagButton {
+    border: 1px solid LinkText;
+  }
+}

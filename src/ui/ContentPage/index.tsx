@@ -1,0 +1,157 @@
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+import type { ContentPage as ContentPageData } from '@/content/types'
+import { formatFullDate } from '@/lib/dates'
+import type { SizeCharts } from '@/lib/site/size-charts'
+import type { ProductCardData } from '@/server/catalog'
+import { Button } from '@/ui/Button'
+import { ContentBlocks, InlineText } from './Blocks'
+import styles from './ContentPage.module.css'
+
+export { ContentBlocks, FigureView, InlineText, shopLabel, slugify, type ContentBlocksProps, type FigureViewProps, type InlineTextProps } from './Blocks'
+
+export interface SectionNav {
+  /** "Client services", "The house", "Legal" */
+  title: string
+  links: readonly { label: string; href: string }[]
+}
+
+/** The first part of an address: "help" for /help/returns, "about" for /about/atelier and /about. */
+const sectionOf = (href: string) => href.split(/[/?#]/).filter(Boolean)[0] ?? ''
+
+/**
+ * The footer column a page belongs to ("Client services", "The house", "Legal"), used as the
+ * page's section: its title sits above the H1 and its links become the side list. The columns are
+ * the live footer (Site, Menus and footer: `getSettings().menus.footer.columns`); the starting
+ * content's when none are given. A page the footer does not list (one just added in the office)
+ * takes the column that lists the other pages of its part of the site (/help/…, /legal/…,
+ * /about/…), so it never stands without its section.
+ */
+export function sectionFor(href: string, columns: readonly SectionNav[]): SectionNav | null {
+  const column =
+    columns.find((c) => c.links.some((l) => l.href === href)) ??
+    (sectionOf(href) ? columns.find((c) => c.links.some((l) => l.href.startsWith('/') && sectionOf(l.href) === sectionOf(href))) : undefined)
+  return column ? { title: column.title, links: column.links } : null
+}
+
+/** An ISO date ("2026-10-26") as "26 October 2026", read at noon in India so it never slips a day. */
+export function contentDate(iso: string): string {
+  return formatFullDate(new Date(`${iso}T12:00:00+05:30`))
+}
+
+export interface ContentPageProps {
+  page: ContentPageData
+  /** The side list and the line above the title: the page's column in the live footer (`sectionFor`), or none. */
+  section?: SectionNav | null
+  /** Catalogue cards for `product` blocks, by slug. */
+  products?: Record<string, ProductCardData>
+  /**
+   * The size charts for a page with `sizeChart` sections (the size guide). When not given, each
+   * chart is read live where it is drawn (getSizeCharts(), cached in the static shell).
+   */
+  sizeCharts?: SizeCharts
+  /** Anything after the blocks (for example structured data). */
+  children?: ReactNode
+}
+
+/**
+ * A help, legal or house page from src/content: the section above the title, the H1, the
+ * standfirst, "Last updated" on legal pages, at most one filled action, then the text. From
+ * 1080 px a side column lists the other pages of the section and "On this page" (the page's
+ * h2s); on smaller screens "On this page" opens above the text and the section's pages follow it.
+ */
+export function ContentPage({ page, section = null, products, sizeCharts, children }: ContentPageProps) {
+  const toc = page.blocks.flatMap((b) => (b.type === 'h2' ? [{ id: b.id, text: b.text }] : []))
+  const showToc = toc.length >= 3
+  const sectionLinks = section?.links ?? []
+
+  const sectionList = (
+    <ul className={styles.sectionList}>
+      {sectionLinks.map((link) => {
+        const current = link.href === page.href
+        return (
+          <li key={link.href}>
+            <Link href={link.href} aria-current={current ? 'page' : undefined} className={current ? styles.current : undefined}>
+              {link.label}
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
+  )
+
+  const tocList = (
+    <ol className={styles.tocList}>
+      {toc.map((item) => (
+        <li key={item.id}>
+          <a href={`#${item.id}`}>{item.text}</a>
+        </li>
+      ))}
+    </ol>
+  )
+
+  return (
+    <div className={`page-width ${styles.page}`}>
+      <header className={styles.header}>
+        {section ? <p className={styles.kicker}>{section.title}</p> : null}
+        <h1 className={styles.title}>{page.title}</h1>
+        {page.intro ? (
+          <p className={styles.intro}>
+            <InlineText text={page.intro} />
+          </p>
+        ) : null}
+        {page.updated ? (
+          <p className={styles.updated}>
+            Last updated <time dateTime={page.updated}>{contentDate(page.updated)}</time>
+          </p>
+        ) : null}
+        {page.actions?.length ? (
+          <div className={styles.actions}>
+            {page.actions.map((action, index) => (
+              <Button key={action.href} href={action.href} variant={index === 0 ? 'primary' : 'secondary'}>
+                {action.label}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </header>
+
+      <div className={sectionLinks.length || showToc ? styles.layout : `${styles.layout} ${styles.single}`}>
+        {sectionLinks.length || showToc ? (
+          <div className={styles.rail}>
+            {sectionLinks.length ? (
+              <nav aria-label={`${section!.title} pages`} className={styles.railGroup}>
+                <p className={styles.railTitle}>{section!.title}</p>
+                {sectionList}
+              </nav>
+            ) : null}
+            {showToc ? (
+              <nav aria-label="On this page" className={styles.railGroup}>
+                <p className={styles.railTitle}>On this page</p>
+                {tocList}
+              </nav>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className={styles.body}>
+          {showToc ? (
+            <details className={styles.tocMobile}>
+              <summary className={styles.tocSummary}>On this page</summary>
+              <nav aria-label="On this page">{tocList}</nav>
+            </details>
+          ) : null}
+          <ContentBlocks blocks={page.blocks} products={products} sizeCharts={sizeCharts} />
+          {children}
+        </div>
+
+        {sectionLinks.length ? (
+          <nav aria-label={`${section!.title} pages`} className={styles.sectionMobile}>
+            <h2 className={styles.sectionMobileTitle}>{section!.title}</h2>
+            {sectionList}
+          </nav>
+        ) : null}
+      </div>
+    </div>
+  )
+}

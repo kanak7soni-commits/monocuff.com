@@ -1,0 +1,211 @@
+import { execSync } from 'node:child_process'
+import { and, desc, eq } from 'drizzle-orm'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { jar } from './setup'
+import { notifyMeAction } from '@/app/actions/subscriptions'
+import { addToBag } from '@/server/cart'
+import { db } from '@/server/db/client'
+import { outbox, productColours, products, variants } from '@/server/db/schema'
+import { sendOrderConfirmation, sendReturnScheduled, sendSignInCode } from '@/server/messages'
+import { placeOrder } from '@/server/orders'
+
+/*
+ * The words customers receive by SMS, WhatsApp and email (src/server/messages.ts), checked as they
+ * land in the outbox: each names the shop, uses the glossary ("Delivery", never "shipping") and
+ * the house formats for money, dates and times.
+ */
+
+const env = { ...process.env }
+
+beforeAll(() => {
+  execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env, stdio: 'pipe' })
+})
+beforeEach(() => jar.clear())
+
+async function latest(recipient: string, template: string) {
+  const [row] = await db
+    .select()
+    .from(outbox)
+    .where(and(eq(outbox.recipient, recipient), eq(outbox.template, template)))
+    .orderBy(desc(outbox.createdAt))
+    .limit(1)
+  return row!
+}
+
+async function variantOf(slug: string, colour: string, size: string) {
+  const [row] = await db
+    .select({ id: variants.id })
+    .from(variants)
+    .innerJoin(products, eq(products.id, variants.productId))
+    .innerJoin(productColours, eq(productColours.id, variants.colourId))
+    .where(and(eq(products.slug, slug), eq(productColours.name, colour), eq(variants.size, size)))
+  return row!.id
+}
+
+/** Rules every message follows (design/DESIGN.md §12–13). */
+function expectHouseStyle(text: string) {
+  expect(text).not.toMatch(/!|·|\b(ship|ships|shipping|shipped|cart|basket)\b/i)
+  expect(text).not.toMatch(/\bRs\.?|\bINR\b|\b\d{1,2}(am|pm)\b/)
+  expect(text).not.toMatch(/\b(of|about|to) The [A-Z]/)
+}
+
+describe('customer messages', () => {
+  it('sends the sign-in code first, so a phone can offer to fill it in', async () => {
+    await sendSignInCode('+919820041873', '123456')
+    const sms = await latest('+919820041873', 'sign-in-code')
+    expect(sms.channel).toBe('sms')
+    expect(sms.body).toBe('123456 is your Tenter sign-in code. It expires in 10 minutes. Do not share it with anyone.')
+    expectHouseStyle(sms.body)
+  })
+
+  it('confirms an order by email and WhatsApp, with the carrier who brings the tracking number', async () => {
+    await sendOrderConfirmation({
+      email: 'ananya.rao@gmail.com',
+      mobile: '+919820041873',
+      whatsapp: true,
+      name: 'Ananya Rao',
+      orderNumber: 'TN-0418',
+      total: 88_300_00,
+      arrives: 'Thursday 29 October',
+    })
+    const email = await latest('ananya.rao@gmail.com', 'order-confirmed')
+    const whatsapp = await latest('+919820041873', 'order-confirmed')
+    expect(email.subject).toBe('Your order TN-0418 is confirmed')
+    expect(email.body).toBe(
+      'Thank you, Ananya. Your Tenter order TN-0418 is confirmed (₹88,300). It arrives Thursday 29 October. We will send the tracking number as soon as Blue Dart collects your parcel.',
+    )
+    expect(whatsapp.channel).toBe('whatsapp')
+    expect(whatsapp.body).toBe(email.body)
+    expectHouseStyle(email.body)
+  })
+
+  it('books a return pickup in the shop’s name, for every item in the parcel', async () => {
+    await sendReturnScheduled({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', returnNumber: 'RT-0120', pickup: 'Friday 30 October' })
+    const sms = await latest('+919820041873', 'return-scheduled')
+    expect(sms.body).toBe(
+      'Your Tenter return RT-0120 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with the tags attached.',
+    )
+    expectHouseStyle(sms.body)
+  })
+
+  it('asks for the cash when the order is paid on delivery', async () => {
+    await sendOrderConfirmation({
+      email: 'meera.iyer@example.in',
+      mobile: '+919900012345',
+      whatsapp: false,
+      name: 'Meera Iyer',
+      orderNumber: 'TN-0419',
+      total: 15_250_00,
+      arrives: 'Friday 30 October',
+      cashOnDelivery: true,
+    })
+    const sms = await latest('+919900012345', 'order-confirmed')
+    expect(sms.channel).toBe('sms')
+    expect(sms.body).toBe(
+      'Thank you, Meera. Your Tenter order TN-0419 is confirmed. It arrives Friday 30 October; please keep ₹15,250 ready in cash for the courier. We will send the tracking number as soon as Blue Dart collects your parcel.',
+    )
+    expectHouseStyle(sms.body)
+  })
+
+  it('calls an exchange an exchange, and says what the courier brings', async () => {
+    await sendReturnScheduled({
+      mobile: '+919820041873',
+      email: 'ananya.rao@gmail.com',
+      returnNumber: 'RT-0121',
+      pickup: 'Friday 30 October',
+      newSizes: ['M'],
+      exchangeOnly: true,
+    })
+    const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
+    expect(email.subject).toBe('Your exchange RT-0121 is booked')
+    expect(email.body).toBe(
+      'Your Tenter exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.',
+    )
+    expectHouseStyle(email.body)
+
+    // A return that refunds one piece and exchanges two: still a return, with the new sizes.
+    await sendReturnScheduled({
+      mobile: '+919820041873',
+      email: 'ananya.rao@gmail.com',
+      returnNumber: 'RT-0122',
+      pickup: 'Saturday 31 October',
+      newSizes: ['M', '40'],
+      exchangeOnly: false,
+    })
+    const sms = await latest('+919820041873', 'return-scheduled')
+    expect(sms.body).toBe(
+      'Your Tenter return RT-0122 is booked. A courier will collect it on Saturday 31 October, between 10 am and 6 pm, and hand over the new sizes at the same visit. Please pack each item in its original bag with the tags attached.',
+    )
+  })
+
+  it('confirms Notify me with the piece, its colour when it comes in several, and the size', async () => {
+    const ink = await variantOf('the-ink-coat', 'Tobacco', 'L')
+    expect(await notifyMeAction(ink, 'ananya.rao@gmail.com')).toMatchObject({ ok: true })
+    const email = await latest('ananya.rao@gmail.com', 'notify-me')
+    expect(email.channel).toBe('email')
+    expect(email.subject).toBe('The Ink Coat in Tobacco, size L')
+    expect(email.body).toBe('Thank you for asking about the Ink Coat in Tobacco, size L. Tenter will let you know once, as soon as it is back in stock.')
+    expectHouseStyle(email.body)
+
+    // One colour only: the colour would add nothing. A mobile number gets an SMS.
+    const crew = await variantOf('the-moss-crew', 'Moss', 'M')
+    expect(await notifyMeAction(crew, '98200 41873')).toMatchObject({ ok: true })
+    const sms = await latest('+919820041873', 'notify-me')
+    expect(sms.channel).toBe('sms')
+    expect(sms.subject).toBeNull()
+    expect(sms.body).toBe('Thank you for asking about the Moss Crew, size M. Tenter will let you know once, as soon as it is back in stock.')
+  })
+
+  it('asks for a contact it can use', async () => {
+    const crew = await variantOf('the-moss-crew', 'Moss', 'M')
+    expect(await notifyMeAction(crew, 'ananya.rao')).toEqual({ ok: false, message: 'Enter an email address or a 10-digit mobile number.' })
+  })
+})
+
+describe('checkout messages', () => {
+  const order = (payment: unknown) => ({
+    mobile: '98200 41873',
+    email: 'guest.shopper@gmail.com',
+    whatsappUpdates: false,
+    newsletter: false,
+    address: {
+      fullName: 'Ananya Rao',
+      pin: '400050',
+      line1: 'Flat 12B, Sea Breeze Apartments',
+      line2: 'Carter Road, Bandra West',
+      landmark: '',
+      city: 'Mumbai',
+      stateCode: '27',
+    },
+    billingSame: true,
+    deliveryMethod: 'standard',
+    payment,
+  })
+
+  it('states the payment limits from the store’s policies, in rupees', async () => {
+    const crew = await variantOf('the-moss-crew', 'Moss', 'M')
+    expect((await addToBag(crew)).ok).toBe(true)
+    // ₹14,500: below the EMI minimum.
+    const emi = await placeOrder(order({ method: 'emi', bank: 'HDFC Bank', months: 3 }))
+    expect(emi).toMatchObject({ ok: false, message: 'EMI is available on orders from ₹15,000.', fieldErrors: { payment: 'Available on orders from ₹15,000.' } })
+    expectHouseStyle(emi.ok ? '' : emi.message)
+
+    // Four coats: above the cash on delivery and UPI limits.
+    const coat = await variantOf('the-reading-coat', 'Loden', '42')
+    expect((await addToBag(coat, 2)).ok).toBe(true)
+    const coat2 = await variantOf('the-reading-coat', 'Loden', '38')
+    expect((await addToBag(coat2, 1)).ok).toBe(true)
+    const cod = await placeOrder(order({ method: 'cod' }))
+    expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹50,000.' })
+    const upi = await placeOrder(order({ method: 'upi', flow: 'qr' }))
+    expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹1,00,000. Please choose another way to pay.' })
+  })
+
+  it('names the piece in the sentence when stock runs out at checkout', async () => {
+    const crew = await variantOf('the-moss-crew', 'Moss', 'L')
+    expect((await addToBag(crew, 2)).ok).toBe(true)
+    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, crew))
+    const result = await placeOrder(order({ method: 'card' }))
+    expect(result).toEqual({ ok: false, message: 'Only 1 left of the Moss Crew in size L. Please change the quantity in your bag.' })
+  })
+})

@@ -1,0 +1,242 @@
+/*
+ * 404 body. Desktop (from 1080 px) follows the NotFound board: the pattern piece in a
+ * 520 px square on the left, the text column (at most 600 px) 104 px to its right.
+ * Tablet keeps the two columns, narrower. Phones stack them, illustration first in a
+ * shorter 3:2 panel so the heading, search and links stay near the top of the screen.
+ */
+
+.body {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding: var(--s-7) var(--gutter) var(--s-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  align-items: center;
+}
+
+@media (min-width: 768px) {
+  .body {
+    padding-block: var(--s-9) var(--s-10);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--s-7);
+  }
+}
+
+@media (min-width: 1080px) {
+  .body {
+    padding-block: var(--s-9) 128px;
+    grid-template-columns: minmax(0, 520px) minmax(0, 600px);
+    column-gap: 104px;
+  }
+}
+
+/* Illustration: pattern paper never carries text. */
+.figure {
+  min-width: 0;
+}
+
+.paper {
+  aspect-ratio: 3 / 2;
+}
+
+@media (min-width: 768px) {
+  .paper {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+.piece {
+  display: block;
+  width: auto;
+  height: 82%;
+  max-width: 78%;
+  overflow: visible;
+}
+
+@media (min-width: 768px) {
+  .piece {
+    width: 78%;
+    height: auto;
+    max-width: none;
+  }
+}
+
+.cut {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.seam {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 5 5;
+}
+
+.mark {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.dart {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+.notch {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+/* The tailor's chalk cross, blue on a light ground. */
+.chalk {
+  fill: none;
+  stroke: var(--chalk);
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.82;
+}
+
+/* Text column */
+.text {
+  min-width: 0;
+  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  /* 28 px and 18 px below, as on the NotFound board. */
+  gap: 28px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.title {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-heading);
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  font-size: var(--fs-body-long);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+}
+
+/* Search */
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.field {
+  position: relative;
+  /* The field takes the row; the button keeps its width beside it, or fills the row once it wraps. */
+  flex: 999 1 220px;
+  min-width: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--s-4);
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.input {
+  display: block;
+  width: 100%;
+  height: var(--primary-h);
+  margin: 0;
+  padding: 0 var(--s-4) 0 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  /* 16 px on phones so iOS does not zoom into the field. */
+  font-size: 16px;
+  appearance: none;
+}
+
+.input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.input::-webkit-search-decoration {
+  appearance: none;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .input {
+    font-size: var(--fs-body);
+  }
+}
+
+.submit {
+  flex: 1 0 auto;
+  /* 25 px plus the button's 1 px border: the board's 26 px on a borderless button. */
+  padding-inline: 25px;
+}
+
+/* Helpful links: hairline rows, a quiet arrow that nudges on hover. */
+.links {
+  margin-top: var(--s-3);
+}
+
+.linksTitle {
+  margin: 0 0 10px;
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.list > li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 56px;
+  font-size: var(--fs-body-long);
+  text-decoration: none;
+}
+
+.arrow {
+  transition: translate var(--dur-quick) var(--ease);
+}
+
+.link:hover .arrow {
+  translate: 3px 0;
+}

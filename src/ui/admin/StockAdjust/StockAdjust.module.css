@@ -1,0 +1,108 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.quantity {
+  max-width: 10rem;
+}
+
+.save {
+  align-self: flex-start;
+}
+
+/* The Stock table: "Adjust" opens the form in place. */
+.details {
+  min-width: 0;
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: var(--s-2);
+  border-right: 1.3px solid currentColor;
+  border-bottom: 1.3px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.details[open] > .summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.summary:hover {
+  border-color: var(--ink);
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.details[open] > .summary {
+  border-color: var(--ink);
+}
+
+/* Phones: the form opens in the row, full width. */
+.panel {
+  margin-top: var(--s-3);
+  padding: var(--s-4);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  text-align: left;
+}
+
+/* The selvedge tops the panel when it opens as a menu (from 768 px); not in the phone's row. */
+.edge {
+  display: none;
+}
+
+/*
+ * Tables (from 768 px): the form opens over the rows below, like a menu, so the row keeps its
+ * height and the list stays readable; it casts the menu shadow, under the selvedge.
+ */
+@media (min-width: 768px) {
+  .details {
+    position: relative;
+  }
+
+  .panel {
+    position: absolute;
+    top: calc(100% + var(--s-2));
+    right: 0;
+    z-index: 5;
+    width: 22rem;
+    margin-top: 0;
+    padding-top: 0;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .edge {
+    display: block;
+    margin: 0 calc(-1 * var(--s-4)) var(--s-4);
+  }
+}

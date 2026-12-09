@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Selvedge design system | Tenter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&amp;family=Schibsted+Grotesk:ital,wght@0,400..700;1,400..700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F0F1F3}
+*{box-sizing:border-box}
+a{color:#1A2238;text-underline-offset:3px;text-decoration-thickness:1px}a:hover{color:#A3302A}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.grain{background-image:url(/_blob/40b47476dece34933c6c313a13479488);background-size:256px 256px}
+.selvedge{height:5px;background:linear-gradient(#1A2238 0 1px,#F7F6F2 1px 3px,#A3302A 3px 4px,#F7F6F2 4px 5px)}
+.selvedge-inv{height:5px;background:linear-gradient(#F7F6F2 0 1px,transparent 1px 3px,#E8A898 3px 4px,transparent 4px 5px)}
+.woven{display:inline-flex;align-items:center;height:24px;padding:0 11px;font:500 11px/1 'Schibsted Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#1A2238;background:repeating-linear-gradient(135deg,rgba(26,34,56,.06) 0 1px,transparent 1px 3px),#E7DCC3;box-shadow:inset 3px 0 0 rgba(26,34,56,.09),inset -3px 0 0 rgba(26,34,56,.09)}
+.pinked{-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/8px 100%}
+.dotcross{background-image:url(/_blob/8d10725749b8915ef6dc89b39fc5d06d);background-size:48px 48px}
+.perf{height:12px;background:radial-gradient(circle,#F0F1F3 3px,transparent 3.6px) 0 50%/12px 12px repeat-x}
+.navlink{text-decoration:none}
+.num{font-variant-numeric:tabular-nums}
+.price{font-family:'Schibsted Grotesk',system-ui,sans-serif;font-variant-numeric:lining-nums proportional-nums;white-space:nowrap}
+.sw-twill{background:url(/_blob/e4329a2a3466a7033280a72acb2b4626) center/cover}
+.sw-melton{background:url(/_blob/bfb67fdf54701fdbb1ec15702061df22) center/cover}
+.sw-flannel{background:url(/_blob/d3e2164a68b3a3cb337d7e111b18fd6d) center/cover}
+.sw-loden{background:url(/_blob/cd3aadad974372ff3724d64f11379557) center/cover}
+.sw-lambswool{background:url(/_blob/5d1b2fa93c15cbad3c395f8fcae35733) center/cover}
+.sw-linen{background:url(/_blob/692a37cb0191a5bc081bdf0c28c002a7) center/cover}
+.sw-silk{background:url(/_blob/dc9f295e93795ed56dc33bf0ea8ed321) center/cover}
+.balance{text-wrap:balance}
+</style>
+</helmet>
+<div class="grain" style="width: 1440px; min-height: 1240px; display: flex; flex-direction: column; background-color: #F0F1F3; color: #1A2238; font-family: 'Schibsted Grotesk', system-ui, sans-serif">
+  <div class="selvedge"></div>
+
+  <main style="flex: 1; padding: 56px 64px 64px; display: flex; flex-direction: column; gap: 56px">
+    <div style="display: grid; grid-template-columns: 640px minmax(0, 1fr); gap: 64px">
+      <div style="display: flex; flex-direction: column; gap: 24px">
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A5470">Second edition, October 2026</p>
+        <div>
+          <h1 style="margin: 0 0 0 -8px; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 184px; line-height: 1; letter-spacing: -0.035em">Selvedge</h1>
+          <p style="margin: 14px 0 0; font-family: 'Baskervville', Georgia, serif; font-size: 30px; line-height: 1.2">The design system for Tenter</p>
+        </div>
+        <p style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-style: italic; font-size: 21px; line-height: 1.45; max-width: 30em">selvedge, <span style="font-style: normal">n.</span> The self-finished edge of a woven cloth, which keeps it from fraying. Mills often weave a coloured thread or their name into it, so a length of cloth can be traced back to the mill.</p>
+        <p style="margin: 0; font-size: 16px; line-height: 1.6; max-width: 36em">Good clothes show their quality at the edges. This system applies the same idea to a shop: calm, spacious pages, with the detail concentrated in the finishing. Labels, swatches, seams and tags appear only where they carry real information, and every page shares one palette, two typefaces and one signature thread.</p>
+
+        <section aria-labelledby="india-h" style="display: flex; flex-direction: column; gap: 10px">
+          <h2 id="india-h" style="margin: 0; font-size: 15px; font-weight: 600">Built for India</h2>
+          <dl style="margin: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.5">
+            <div style="display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid #C8CCD4"><dt style="font-weight: 500">Prices</dt><dd style="margin: 0; color: #4A5470">In rupees, with Indian digit grouping: <span class="price">₹68,500</span> and <span class="price">₹1,48,000</span>.</dd></div>
+            <div style="display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid #C8CCD4"><dt style="font-weight: 500">GST</dt><dd style="margin: 0; color: #4A5470">Every price includes GST. Totals carry the line “Includes GST of <span class="price">₹13,469</span>” instead of a tax row.</dd></div>
+            <div style="display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid #C8CCD4"><dt style="font-weight: 500">Payment</dt><dd style="margin: 0; color: #4A5470">UPI first, then RuPay and other cards, net banking and no-cost EMI.</dd></div>
+            <div style="display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-top: 1px solid #C8CCD4; border-bottom: 1px solid #C8CCD4"><dt style="font-weight: 500">Sizes</dt><dd style="margin: 0; color: #4A5470">Indian sizing follows UK, so sizes show UK and EU: S is UK 8 and EU 36.</dd></div>
+          </dl>
+        </section>
+
+        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+          <span class="woven">Tenter</span>
+          <span style="font-size: 13px; color: #4A5470">A working name for the brand. The final name, logo and products will replace it.</span>
+        </div>
+      </div>
+
+      <div style="position: relative; min-height: 820px">
+        <figure style="margin: 0; position: absolute; right: 0; top: 0; width: 500px">
+          <img src="/_blob/d086bee49137fe363977a6ab8b810af5" alt="Man in a loden overcoat with his arms folded, against a rust-coloured backdrop with dried grasses" style="width: 500px; height: 750px; object-fit: cover; display: block">
+          <figcaption style="margin-top: 12px; font-size: 13px; line-height: 1.5; color: #4A5470">The Reading Coat, from the men’s Winter 2026 journal story. All photography is graded to one house look: lifted blacks, loden shadows and calico highlights.</figcaption>
+        </figure>
+        <figure style="margin: 0; position: absolute; left: 0; top: 330px; width: 238px; padding: 9px 9px 12px; background: #F7F6F2; border: 1px solid #C8CCD4">
+          <img src="/_blob/0e4793d936d5b2f9afcd783ea9bfe054" alt="Woman in a sage silk slip dress with a trench coat slipping off one shoulder" style="width: 218px; height: 300px; object-fit: cover; display: block">
+          <figcaption style="margin-top: 10px; display: flex; flex-direction: column; gap: 1px; font-family: 'Baskervville', Georgia, serif; line-height: 1.25"><span style="font-size: 16px">The Bias Slip</span><span style="font-style: italic; font-size: 14px; color: #4A5470">in washed silk</span></figcaption>
+        </figure>
+        <div style="position: absolute; left: 132px; top: 24px; display: flex; gap: 10px" aria-label="Four of the named colours: indigo, chambray, manila and madder" role="img">
+          <div style="width: 68px; display: flex; flex-direction: column; background: #F7F6F2">
+            <span style="font-size: 11px; padding: 6px 7px 5px">Indigo</span>
+            <div class="pinked" style="height: 84px; background: #1A2238"></div>
+          </div>
+          <div style="width: 68px; display: flex; flex-direction: column; background: #F7F6F2">
+            <span style="font-size: 11px; padding: 6px 7px 5px">Chambray</span>
+            <div class="pinked" style="height: 84px; background: #F0F1F3; border-top: 1px solid #C8CCD4"></div>
+          </div>
+          <div style="width: 68px; display: flex; flex-direction: column; background: #F7F6F2">
+            <span style="font-size: 11px; padding: 6px 7px 5px">Manila</span>
+            <div class="pinked" style="height: 84px; background: #E7DCC3"></div>
+          </div>
+          <div style="width: 68px; display: flex; flex-direction: column; background: #F7F6F2">
+            <span style="font-size: 11px; padding: 6px 7px 5px">Madder</span>
+            <div class="pinked" style="height: 84px; background: #A3302A"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section aria-label="Principles" style="border-top: 1px solid #C8CCD4; padding-top: 32px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 40px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="balance" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">Calm pages, finished edges</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5470">Generous space and restrained type on every page. Detail is kept for labels, seams and edges, as it is on a well-made coat.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="balance" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">Every detail is information</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5470">Labels say where a garment was made, swatches name the fabric, and captions give the model’s height and size. Nothing is there only as decoration.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="balance" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">Shopping stays familiar</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5470">Menus, filters, the product page and checkout follow tested patterns. The editorial voice is kept for stories and campaigns.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="balance" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">Photography carries colour</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5470">Indigo, chambray and calico frame the pictures. Madder is kept for the selvedge thread, sale prices and errors, never a large area of colour.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 class="balance" style="margin: 0; font-family: 'Baskervville', Georgia, serif; font-weight: 400; font-size: 28px; line-height: 1.15">One system, many stores</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4A5470">Change the colours, the display typeface and the motifs, and the same pages can sell ceramics, skincare or coffee. See “One system, three other stores”.</p>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

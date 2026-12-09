@@ -1,0 +1,67 @@
+/**
+ * The newsletter's subscribers as the office lists and exports them (Shop, Newsletter): where each
+ * signed up, in words, and the list as a CSV file that opens safely in a spreadsheet. Pure, so the
+ * page, the export route and the unit tests share it.
+ */
+
+import { istDateValue } from './admin-orders'
+
+/** Where a subscriber signed up, as the office says it ("The footer", "At checkout"). Unknown sources read as stored. */
+export function subscriberSource(source: string): string {
+  switch (source) {
+    case 'footer':
+      return 'The footer'
+    case 'checkout':
+      return 'At checkout'
+    case 'account':
+      return 'Their account'
+    default:
+      return source.charAt(0).toUpperCase() + source.slice(1)
+  }
+}
+
+/**
+ * One cell of a CSV file, safe to open in a spreadsheet. A cell that starts with =, +, - or @ (or a
+ * tab or carriage return) would be read as a formula there, so it is kept as text with a leading
+ * apostrophe; a cell with a comma, quote or line break is quoted, its quotes doubled.
+ */
+export function csvCell(value: string | number | null | undefined): string {
+  let text = value == null ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+/** Rows of cells as a CSV file (CRLF line ends, as spreadsheets expect). */
+export function csvFile(rows: readonly (readonly (string | number | null | undefined)[])[]): string {
+  return `${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
+}
+
+export interface SubscriberRow {
+  email: string
+  consentAt: Date
+  source: string
+  unsubscribedAt: Date | null
+}
+
+/** The subscribers as a CSV file: email address, the day they signed up (India) and where. Those who have left are listed with the day they left. */
+export function subscribersCsv(rows: readonly SubscriberRow[]): string {
+  return csvFile([
+    ['Email address', 'Signed up', 'Where', 'Left'],
+    ...rows.map((row) => [row.email, istDateValue(row.consentAt), subscriberSource(row.source), row.unsubscribedAt ? istDateValue(row.unsubscribedAt) : '']),
+  ])
+}
+
+/** The export's file name: "newsletter-subscribers-2026-11-01.csv". */
+export function subscribersFileName(now: Date = new Date()): string {
+  return `newsletter-subscribers-${istDateValue(now)}.csv`
+}
+
+/** An email address shown in the audit log once its subscriber is removed: "pr•••@example.in", so the log keeps no address the person asked to be forgotten by. */
+export function maskedEmail(email: string): string {
+  const [name = '', domain = ''] = email.split('@')
+  return `${name.slice(0, 2)}•••@${domain}`
+}
+
+/** Which subscribers a list shows: those who receive the newsletter (default), those who have left it, or everyone. */
+export const SUBSCRIBER_STATES = ['subscribed', 'left', 'all'] as const
+export type SubscriberState = (typeof SUBSCRIBER_STATES)[number]

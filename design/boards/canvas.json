@@ -1,0 +1,367 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-10-24T20:05:00Z"
+ },
+ "title": "Selvedge — Storefront Design",
+ "launch": {
+  "view": "canvas",
+  "page": "system"
+ },
+ "pages": [
+  {
+   "id": "system",
+   "name": "System"
+  },
+  {
+   "id": "desktop",
+   "name": "Desktop pages"
+  },
+  {
+   "id": "mobile",
+   "name": "Phone"
+  },
+  {
+   "id": "reskin",
+   "name": "Other stores"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Cover: the Selvedge design system",
+   "page": "system",
+   "expand": "fill"
+  },
+  "Colour.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 2140,
+   "title": "Colour",
+   "page": "system",
+   "expand": "fill"
+  },
+  "Type.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 2290,
+   "title": "Typography",
+   "page": "system",
+   "expand": "fill"
+  },
+  "Details.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 2240,
+   "title": "Signature details",
+   "page": "system",
+   "expand": "fill"
+  },
+  "Components.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 7680,
+   "title": "Components and states",
+   "page": "system",
+   "expand": "fill"
+  },
+  "Home.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 7270,
+   "title": "Home, women",
+   "page": "desktop",
+   "expand": "fill"
+  },
+  "Collection.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 3660,
+   "title": "Collection: women's coats & jackets",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Product.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 5370,
+   "title": "Product: The Ink Coat",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SizeGuide.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 1540,
+   "title": "Size guide drawer",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Bag.dc.html": {
+   "x": 4560,
+   "y": 1660,
+   "w": 1440,
+   "h": 1010,
+   "title": "Bag drawer",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SignIn.dc.html": {
+   "x": 4560,
+   "y": 2790,
+   "w": 1440,
+   "h": 970,
+   "title": "Sign in drawer: mobile number and one-time code",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Checkout.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 2790,
+   "title": "Checkout",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PaymentStates.dc.html": {
+   "x": 6080,
+   "y": 2910,
+   "w": 1440,
+   "h": 1430,
+   "title": "Payment: UPI, EMI, confirming and failed",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OrderConfirmation.dc.html": {
+   "x": 7600,
+   "y": 0,
+   "w": 1440,
+   "h": 2950,
+   "title": "Order confirmation",
+   "page": "desktop",
+   "expand": "fill"
+  },
+  "Account.dc.html": {
+   "x": 9120,
+   "y": 0,
+   "w": 1440,
+   "h": 2870,
+   "title": "Account: orders, tracking and refunds",
+   "page": "desktop",
+   "expand": "fill"
+  },
+  "ReturnRequest.dc.html": {
+   "x": 9120,
+   "y": 2990,
+   "w": 1440,
+   "h": 2820,
+   "title": "Return request with doorstep pickup",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Wishlist.dc.html": {
+   "x": 10640,
+   "y": 0,
+   "w": 1440,
+   "h": 2660,
+   "title": "Wishlist",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MegaMenu.dc.html": {
+   "x": 12160,
+   "y": 0,
+   "w": 1440,
+   "h": 2060,
+   "title": "Navigation: coats & jackets menu",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Search.dc.html": {
+   "x": 12160,
+   "y": 2180,
+   "w": 1440,
+   "h": 2010,
+   "title": "Search: results and no results",
+   "page": "desktop",
+   "expand": "fill"
+  },
+  "NotFound.dc.html": {
+   "x": 12160,
+   "y": 4310,
+   "w": 1440,
+   "h": 1600,
+   "title": "Page not found",
+   "page": "desktop",
+   "expand": "fill"
+  },
+  "Journal.dc.html": {
+   "x": 13680,
+   "y": 0,
+   "w": 1440,
+   "h": 6620,
+   "title": "Journal story, men",
+   "page": "desktop",
+   "expand": "fill"
+  },
+  "MHome.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 4890,
+   "title": "Phone: home, men",
+   "page": "mobile"
+  },
+  "MMenu.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone: menu",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "MCollection.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 3150,
+   "title": "Phone: collection",
+   "page": "mobile"
+  },
+  "MFilterSheet.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone: filter and sort",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "MProduct.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Phone: product, The Reading Coat",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "MBag.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 2210,
+   "title": "Phone: bag",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "MCheckout.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 2630,
+   "title": "Phone: checkout",
+   "page": "mobile",
+   "is_interactive": true
+  },
+  "Reskin.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 2890,
+   "title": "One system, three other stores",
+   "page": "reskin",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Colour.dc.html",
+  "Type.dc.html",
+  "Details.dc.html",
+  "Components.dc.html",
+  "Home.dc.html",
+  "Collection.dc.html",
+  "Product.dc.html",
+  "SizeGuide.dc.html",
+  "Bag.dc.html",
+  "SignIn.dc.html",
+  "Checkout.dc.html",
+  "PaymentStates.dc.html",
+  "OrderConfirmation.dc.html",
+  "Account.dc.html",
+  "ReturnRequest.dc.html",
+  "Wishlist.dc.html",
+  "MegaMenu.dc.html",
+  "Search.dc.html",
+  "NotFound.dc.html",
+  "Journal.dc.html",
+  "MHome.dc.html",
+  "MMenu.dc.html",
+  "MCollection.dc.html",
+  "MFilterSheet.dc.html",
+  "MProduct.dc.html",
+  "MBag.dc.html",
+  "MCheckout.dc.html",
+  "Reskin.dc.html"
+ ],
+ "notes": {
+  "t-system": {
+   "x": 0,
+   "y": -300,
+   "text": "Selvedge: the design system",
+   "kind": "title1",
+   "maxW": 7520,
+   "page": "system"
+  },
+  "t-desktop": {
+   "x": 0,
+   "y": -300,
+   "text": "Desktop: from home page to order confirmation, account and returns",
+   "kind": "title1",
+   "maxW": 15120,
+   "page": "desktop"
+  },
+  "t-mobile": {
+   "x": 0,
+   "y": -300,
+   "text": "Phone: browse, buy and check out",
+   "kind": "title1",
+   "maxW": 3210,
+   "page": "mobile"
+  },
+  "t-reskin": {
+   "x": 0,
+   "y": -300,
+   "text": "The same system for other stores",
+   "kind": "title1",
+   "maxW": 1440,
+   "page": "reskin"
+  }
+ },
+ "designSystems": []
+}

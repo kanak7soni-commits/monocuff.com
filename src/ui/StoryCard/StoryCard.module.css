@@ -1,0 +1,114 @@
+/* Journal cards, as in the Home board's "From the journal" band and the Journal board's "Read next". */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.media {
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lead .image {
+  aspect-ratio: 3 / 2;
+}
+
+.tile .image {
+  aspect-ratio: 4 / 5;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kicker {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--story-kicker, var(--ink));
+}
+
+.title {
+  font-size: var(--fs-card);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.lead .title {
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The title's hit area covers the card. */
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.card:hover .link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+.standfirst {
+  max-width: 34em;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card);
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.meta {
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  color: var(--story-caption, var(--ink-muted));
+}
+
+/* A row: a 4 : 5 portrait beside the words (104 px on phones, 136 px from 768 px). */
+.row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.row .image {
+  aspect-ratio: 4 / 5;
+}
+
+@media (min-width: 768px) {
+  .row {
+    grid-template-columns: 136px minmax(0, 1fr);
+    gap: 20px;
+  }
+}

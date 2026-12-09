@@ -1,0 +1,313 @@
+/* Above the page, so the navigation panels and their scrim cover the content below. */
+.header {
+  position: relative;
+  z-index: 20;
+  background-color: var(--ground);
+}
+
+.desktopOnly {
+  display: none;
+}
+
+.phoneOnly {
+  display: contents;
+}
+
+@media (min-width: 1080px) {
+  .desktopOnly {
+    display: contents;
+  }
+
+  .phoneOnly {
+    display: none;
+  }
+}
+
+/* ───────── Announcement ───────── */
+
+.announcement {
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.announceLong {
+  display: none;
+}
+
+.announceShort {
+  padding: 8px 16px;
+}
+
+@media (min-width: 768px) {
+  .announceLong {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+    /* 34 px with the hairline under it, as on the Home board. */
+    min-height: 33px;
+    padding: 6px 16px;
+  }
+
+  .announceLong a {
+    position: relative;
+    color: var(--ink);
+  }
+
+  .announceShort {
+    display: none;
+  }
+}
+
+/* Tablets and other touch screens with the long line: a 44 px target for its link without changing the line. */
+@media (min-width: 768px) and (pointer: coarse) {
+  .announceLong a::after {
+    content: '';
+    position: absolute;
+    inset: -13px -6px;
+  }
+}
+
+/* ───────── Header row ───────── */
+
+.bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  max-width: var(--page-max);
+  height: 60px;
+  margin: 0 auto;
+  padding: 0 max(8px, calc(var(--gutter) - 12px)) 0 max(4px, calc(var(--gutter) - 12px));
+}
+
+.start {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+}
+
+.end {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-ui);
+}
+
+.wordmark {
+  /* A 44 px tall target on touch screens, with the letters centred in it. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-right: calc(-1 * var(--tracking-wordmark-sm));
+  font-family: var(--font-house-stack);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: var(--tracking-wordmark-sm);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.wordmark:hover {
+  color: var(--ink);
+}
+
+.textLinks a,
+.textLinks :where(button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.textLinks a:hover,
+.textLinks :where(button):hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* The page shown (Wishlist on /wishlist): underlined in madder, as the current section in the nav row. */
+.textLinks a[aria-current='page'] {
+  text-decoration: underline;
+  text-decoration-color: var(--thread);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+
+/* Touch screens wide enough for the desktop header (a tablet held sideways): 44 px targets. */
+@media (pointer: coarse) {
+  .textLinks a,
+  .textLinks :where(button) {
+    min-height: var(--target-min);
+  }
+}
+
+@media (min-width: 1080px) {
+  .bar {
+    gap: 16px;
+    height: auto;
+    min-height: var(--header-row);
+    padding: 14px var(--gutter);
+  }
+
+  .end {
+    gap: 14px;
+  }
+
+  .wordmark {
+    margin-right: calc(-1 * var(--tracking-wordmark));
+    font-size: 28px;
+    letter-spacing: var(--tracking-wordmark);
+  }
+}
+
+/*
+ * The narrowest phones (below 360 px): Menu, the wordmark, and Search with Bag do not fit three
+ * equal columns, so the side columns take what they need and a slightly smaller wordmark centres
+ * in the space between them. Nothing scrolls sideways at 320 px.
+ */
+@media (max-width: 359.98px) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+
+  .wordmark {
+    justify-self: center;
+    margin-right: calc(-1 * var(--tracking-wordmark-xxs));
+    font-size: 17px;
+    letter-spacing: var(--tracking-wordmark-xxs);
+  }
+}
+
+/* Phones: the switch under the header on the two side home pages. */
+.homeSwitch.homeSwitch {
+  display: grid;
+  width: auto;
+  margin: 0 var(--gutter) 16px;
+}
+
+@media (min-width: 1080px) {
+  .homeSwitch.homeSwitch {
+    display: none;
+  }
+}
+
+/* ───────── Phone menu foot (rendered here, shown inside the menu) ───────── */
+
+.menuAccount {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.menuAccount a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+}
+
+/* ───────── Placeholders ───────── */
+
+.switchPlaceholder {
+  display: inline-flex;
+  height: 38px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-ui);
+}
+
+.switchPlaceholder a {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  text-decoration: none;
+}
+
+.switchPlaceholder a:first-child {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 500;
+}
+
+.menuPlaceholder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: var(--target-min);
+  height: var(--target-min);
+  padding: 0 12px;
+  font-size: var(--fs-ui);
+}
+
+.navPlaceholder {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.navPlaceholder ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 26px;
+  max-width: var(--page-max);
+  min-height: var(--nav-row);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  font-size: var(--fs-ui);
+}
+
+.navPlaceholder li {
+  display: flex;
+  align-items: center;
+}
+
+.navPlaceholder a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.navPlaceholder .sale {
+  color: var(--sale);
+}
+
+@media (min-width: 1280px) {
+  .end {
+    gap: 22px;
+  }
+
+  .navPlaceholder ul {
+    column-gap: 34px;
+    font-size: var(--fs-body);
+  }
+}
+
+/*
+ * One side open (spec/SIDES.md §4.2): Search takes the switch's place at the start of the row,
+ * 200 px wide at every desktop width, so the two ends of the row stay balanced around the wordmark.
+ */
+@media (min-width: 1080px) {
+  .startSearch button {
+    width: 200px;
+  }
+}

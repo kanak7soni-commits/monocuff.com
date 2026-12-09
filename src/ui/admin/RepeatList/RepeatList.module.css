@@ -1,0 +1,112 @@
+/* An editable list: rows separated by hairlines, never boxed (DESIGN.md §6). */
+.list {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.hint,
+.empty,
+.full {
+  margin-top: var(--s-1);
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.error {
+  display: flex;
+  gap: var(--s-1);
+  align-items: flex-start;
+  margin-top: var(--s-2);
+  color: var(--thread-text);
+  font-size: var(--fs-small);
+}
+
+.rows {
+  margin: var(--s-3) 0 var(--s-4);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.row {
+  padding: var(--s-3) 0 var(--s-4);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.position {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+/* Quiet buttons with a 44 px target; their words are visible from 768 px. */
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.control span {
+  display: none;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--line);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.control:disabled {
+  color: var(--hairline);
+  cursor: default;
+}
+
+.up {
+  transform: rotate(180deg);
+}
+
+.fields {
+  display: grid;
+  gap: var(--s-3);
+}
+
+@media (min-width: 768px) {
+  .control span {
+    display: inline;
+  }
+}

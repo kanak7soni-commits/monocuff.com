@@ -1,0 +1,31 @@
+.name {
+  font-weight: 600;
+}
+
+.unnamed {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.contact {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.email {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.guests {
+  margin-top: var(--s-4);
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}

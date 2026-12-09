@@ -1,0 +1,238 @@
+'use client'
+
+import Image from 'next/image'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { trackOrderAction, type TrackedOrder } from '@/app/actions/track'
+import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX } from '@/lib/ids'
+import { mobileDigits } from '@/lib/sign-in'
+import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { lineDetail } from '@/ui/OrderSummary'
+import { Selvedge } from '@/ui/Selvedge'
+import { TextInput } from '@/ui/TextInput'
+import { TrackingTimeline } from '@/ui/TrackingTimeline'
+import styles from './track.module.css'
+
+const NUMBER_ERROR = `Enter the order number from your confirmation email, for example ${EXAMPLE_ORDER_NUMBER}.`
+const MOBILE_ERROR = 'Enter the 10-digit mobile number you gave at checkout, for example 98200 41873.'
+
+function swatch(src: string) {
+  return src.startsWith('/images/fabrics/') || src.endsWith('.svg')
+}
+
+/**
+ * The order number and mobile number, then the order's progress in place: the delivery headline,
+ * carrier and AWB, the tracking steps and the items. "Track another order" goes back to the form.
+ */
+export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; phoneHref: string; whatsappHref: string }) {
+  const [number, setNumber] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [errors, setErrors] = useState<{ number?: string; mobile?: string }>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const [order, setOrder] = useState<TrackedOrder | null>(null)
+  const numberRef = useRef<HTMLInputElement>(null)
+  const mobileRef = useRef<HTMLInputElement>(null)
+  const resultRef = useRef<HTMLHeadingElement>(null)
+  const shown = useRef(false)
+
+  // Focus follows the view once it is on screen: the order's headline when it appears, the order
+  // number field when the visitor goes back to track another.
+  useEffect(() => {
+    if (order) resultRef.current?.focus()
+    else if (shown.current) numberRef.current?.focus()
+    shown.current = Boolean(order)
+  }, [order])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    setFormError(null)
+    const local: typeof errors = {}
+    if (!/^\s*(tn)?[\s-]*\d{1,6}\s*$/i.test(number)) local.number = NUMBER_ERROR
+    if (!mobileDigits(mobile)) local.mobile = MOBILE_ERROR
+    setErrors(local)
+    if (local.number || local.mobile) {
+      ;(local.number ? numberRef : mobileRef).current?.focus()
+      return
+    }
+    setPending(true)
+    try {
+      const result = await trackOrderAction(number, mobile)
+      if (result.ok) {
+        setOrder(result.order)
+      } else {
+        setErrors(result.fieldErrors ?? {})
+        setFormError(result.fieldErrors ? null : result.message)
+        if (result.fieldErrors?.number) numberRef.current?.focus()
+        else if (result.fieldErrors?.mobile) mobileRef.current?.focus()
+      }
+    } catch {
+      setFormError('We could not look up your order just now. Please try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (order) {
+    const inTransit = order.status === 'shipped' || order.status === 'out_for_delivery'
+    return (
+      <section aria-labelledby="track-result" className={styles.result}>
+        <Selvedge />
+        <div className={styles.resultBody}>
+          <div className={styles.resultHead}>
+            <p className={styles.kicker}>
+              Order {order.number}, placed {order.placedOn}
+            </p>
+            <h2 id="track-result" ref={resultRef} tabIndex={-1} className={styles.headline}>
+              {order.headline}
+            </h2>
+            {order.carrier && order.awb ? (
+              <p>
+                {order.status === 'delivered' ? 'Delivered by' : order.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
+                {order.carrier}, AWB <span className="num">{order.awb}</span>
+              </p>
+            ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
+              // The headline already gives the date, so this line says what comes next (as in the account).
+              <p>
+                {order.statusName}. We send the tracking number as soon as {order.storeCarrier} collects your parcel.
+              </p>
+            )}
+            {order.headline === 'Running late' ? <p className={styles.muted}>We expected to deliver it on {order.estimated}.</p> : null}
+            <p className={styles.muted}>Delivering to {order.deliverTo}</p>
+          </div>
+
+          {order.events.length ? (
+            <TrackingTimeline
+              events={order.events}
+              upcoming={order.upcoming ?? undefined}
+              className={styles.timeline}
+            />
+          ) : null}
+
+          <div className={styles.resultMain}>
+            <ul className={styles.lines} aria-label={`Items in order ${order.number}`}>
+              {order.lines.map((line) => (
+                <li key={line.id} className={styles.line}>
+                  <Image
+                    src={line.image.src}
+                    alt={line.image.alt}
+                    width={64}
+                    height={96}
+                    sizes="64px"
+                    quality={75}
+                    className={swatch(line.image.src) ? `${styles.lineImage} ${styles.pinked}` : styles.lineImage}
+                  />
+                  <span className={styles.lineText}>
+                    <span className={styles.lineName}>{line.name}</span>
+                    <span className={styles.lineFabric}>{line.fabricLine}</span>
+                    <span className={styles.muted}>{lineDetail(line)}</span>
+                    <span className={styles.muted}>
+                      Qty <span className="num">{line.quantity}</span>
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            {inTransit ? (
+              <p className={styles.code}>
+                <Icon name="mobile" className={styles.codeIcon} />
+                <span>
+                  On the day of delivery we send a one-time code to the mobile number ending <span className="num">{order.mobileEnding}</span>.
+                  Share it with the courier to receive your parcel.
+                </span>
+              </p>
+            ) : null}
+            {order.status === 'delivered' ? (
+              <p className={styles.muted}>
+                Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange one, sign in to your account or{' '}
+                <a href={whatsappHref}>chat with a client advisor</a>.
+              </p>
+            ) : null}
+
+            <div className={styles.resultActions}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setOrder(null)
+                  setNumber('')
+                }}
+              >
+                Track another order
+              </Button>
+              <a href={whatsappHref} className={styles.textLink}>
+                Get help with this order
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <form className={styles.form} onSubmit={submit} noValidate data-track-form aria-describedby="track-intro">
+      <p id="track-intro" className={styles.intro}>
+        Enter the order number from your confirmation email and the mobile number you gave at checkout.
+      </p>
+      <Field id="track-number" label="Order number" error={errors.number} hint={`It begins with ${ORDER_PREFIX}, for example ${EXAMPLE_ORDER_NUMBER}`}>
+        {(p) => (
+          <TextInput
+            {...p}
+            ref={numberRef}
+            value={number}
+            onChange={(e) => {
+              setNumber(e.currentTarget.value)
+              setErrors((x) => ({ ...x, number: undefined }))
+              setFormError(null)
+            }}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={12}
+            className="num"
+          />
+        )}
+      </Field>
+      <Field id="track-mobile" label="Mobile number" error={errors.mobile} hint="The number you gave at checkout">
+        {(p) => (
+          <TextInput
+            {...p}
+            ref={mobileRef}
+            prefix="+91"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            value={mobile}
+            onChange={(e) => {
+              setMobile(e.currentTarget.value)
+              setErrors((x) => ({ ...x, mobile: undefined }))
+              setFormError(null)
+            }}
+            maxLength={14}
+            className="num"
+          />
+        )}
+      </Field>
+      {formError ? (
+        <p role="alert" className={styles.error}>
+          <Icon name="alert" size={16} />
+          <span>
+            {formError}
+            {formError.startsWith('We could not find') ? (
+              <>
+                {' '}
+                If you need help, call <a href={phoneHref}>{phone}</a>.
+              </>
+            ) : null}
+          </span>
+        </p>
+      ) : null}
+      <Button type="submit" fullWidth loading={pending} loadingLabel="Finding your order">
+        Track order
+      </Button>
+    </form>
+  )
+}

@@ -1,0 +1,452 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
+import { setStatusAction } from '@/app/actions/admin/products'
+import { countLabel } from '@/lib/admin-format'
+import { SIDE_LABELS, SIZE_SYSTEMS, variantTitle } from '@/lib/admin-products'
+import { gstRatePercent } from '@/lib/gst'
+import { formatINR } from '@/lib/money'
+import type { AuditEntry } from '@/server/admin/audit'
+import { can } from '@/server/admin/permissions'
+import { getOfficeProduct, productFormOptions, productHistory, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
+import { requireStaff } from '@/server/admin/session'
+import { AdminSection } from '@/ui/admin/AdminSection'
+import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { DataTable } from '@/ui/admin/DataTable'
+import { KeyValue } from '@/ui/admin/KeyValue'
+import { PageHeader } from '@/ui/admin/PageHeader'
+import { Notice } from '@/ui/Notice'
+import { StatusChip, stockStatus } from '@/ui/admin/StatusChip'
+import { StockAdjust } from '@/ui/admin/StockAdjust'
+import { Timeline } from '@/ui/admin/Timeline'
+import { Button } from '@/ui/Button'
+import { Price } from '@/ui/Price'
+import { Skeleton } from '@/ui/Skeleton'
+import { Photographs } from './Photographs'
+import { ColourForm, ColourList, PriceForm, SizeForm, SizeList, SkuForm } from './ProductParts'
+import styles from './product.module.css'
+import { notOnShopLine, productBanner, publishWhileOffLine } from '@/lib/admin-sides'
+import type { Side } from '@/lib/sides'
+import { getShopScope } from '@/server/site/sides'
+
+type Params = Promise<{ slug: string }>
+
+export const metadata: Metadata = { title: 'Product' }
+
+/**
+ * /admin/products/<slug> (ADMIN.md, screen 5): one product. Whether it is in the shop (publish,
+ * move to draft, archive), its price and sale price, its sizes with stock and SKUs, its colours
+ * and sizes, its photographs, a summary of its details (edited on their own page) and its history.
+ * Assistants see it all and can adjust stock; changing the product is for owners and managers.
+ */
+export default function ProductOfficePage({ params }: { params: Params }) {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <Skeleton width="35%" height={36} />
+          <Skeleton lines={10} />
+        </>
+      }
+    >
+      <ProductOffice params={params} />
+    </Suspense>
+  )
+}
+
+async function ProductOffice({ params }: { params: Params }) {
+  const { slug: raw } = await params
+  const slug = decodeURIComponent(raw)
+  const staff = await requireStaff('products.view', `/admin/products/${raw}`)
+  const product = await getOfficeProduct(slug)
+  if (!product) notFound()
+  const [history, options, scope] = await Promise.all([productHistory(product.id), productFormOptions(), getShopScope()])
+  // Its side off (spec/SIDES.md §20.7): kept and editable, not on sale until the side is on again.
+  const closed = scope.closed && product.side === scope.closed ? scope.closed : null
+  const may = {
+    edit: can(staff.role, 'products.edit'),
+    price: can(staff.role, 'products.price'),
+    publish: can(staff.role, 'products.publish'),
+    adjust: can(staff.role, 'stock.adjust'),
+  }
+  const category = `${SIDE_LABELS[product.side]}, ${product.category.name.toLowerCase()}`
+  const styleCode = product.details.styleCode
+  const now = new Date()
+
+  return (
+    <>
+      <PageHeader
+        breadcrumbs={[{ label: 'Products', href: '/admin/products' }, { label: product.name }]}
+        title={product.name}
+        status={<StatusChip kind="product" status={product.status} />}
+        description={
+          <>
+            {product.fabricLine}. {category}. Style {styleCode}.
+          </>
+        }
+        actions={
+          <>
+            {product.status === 'active' && closed ? (
+              <span className={styles.headerNote}>{notOnShopLine(closed)}</span>
+            ) : product.status === 'active' ? (
+              <a href={`/products/${product.slug}`} target="_blank" rel="noopener" className={styles.headerLink}>
+                View in the shop<span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+            ) : null}
+            {may.edit ? (
+              <Button href={`/admin/products/${product.slug}/details`} variant="secondary">
+                Edit details
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+
+      {closed ? (
+        <Notice tone="info" className={styles.sideOff}>
+          {productBanner(closed)}
+        </Notice>
+      ) : null}
+
+      <div className={styles.layout}>
+        <div className={styles.aside}>
+          <AdminSection title="In the shop">
+            <StatusPanel product={product} mayPublish={may.publish} closed={closed} />
+          </AdminSection>
+          <AdminSection title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
+            {may.price ? (
+              <PriceForm slug={product.slug} name={product.name} price={product.price} salePrice={product.salePrice} />
+            ) : (
+              <KeyValue
+                items={[
+                  { label: 'Price', value: <Price amount={product.price} size="sm" /> },
+                  { label: 'Sale price', value: product.salePrice != null ? <Price amount={product.salePrice} was={product.price} size="sm" /> : null },
+                ]}
+              />
+            )}
+          </AdminSection>
+        </div>
+
+        <div className={styles.main}>
+          <AdminSection
+            title="Sizes and stock"
+            description={`${countLabel(product.stockTotal, 'piece')} in stock across ${countLabel(product.variants.length, 'size')}.`}
+            actions={
+              <Link href={`/admin/stock?product=${encodeURIComponent(product.slug)}`} prefetch={false}>
+                Open in Stock
+              </Link>
+            }
+          >
+            <VariantsTable product={product} mayEdit={may.edit} mayAdjust={may.adjust} />
+          </AdminSection>
+
+          <div className={styles.twoUp}>
+            <AdminSection title="Colours" headingLevel={2}>
+              <ColourList slug={product.slug} colours={product.colours} editable={may.edit} />
+              {may.edit ? <ColourForm slug={product.slug} /> : null}
+            </AdminSection>
+            <AdminSection title="Sizes" headingLevel={2}>
+              <SizeList slug={product.slug} sizes={product.sizes} editable={may.edit} />
+              {may.edit ? <SizeForm slug={product.slug} /> : null}
+            </AdminSection>
+          </div>
+
+          <AdminSection
+            title="Photographs"
+            description={may.edit ? 'In the order the product page shows them. The main photograph is also the one on cards.' : 'In the order the product page shows them.'}
+          >
+            <Photographs
+              slug={product.slug}
+              productName={product.name}
+              images={product.images}
+              colours={product.colours.map((c) => ({ id: c.id, name: c.name }))}
+              editable={may.edit}
+              inShop={product.status === 'active'}
+            />
+          </AdminSection>
+
+          <AdminSection
+            title="Details"
+            actions={
+              may.edit ? (
+                <Link href={`/admin/products/${product.slug}/details`}>
+                  Edit details<span className="visually-hidden"> of {product.name}</span>
+                </Link>
+              ) : null
+            }
+          >
+            <DetailsSummary product={product} looks={options.products} fabrics={options.fabrics} />
+          </AdminSection>
+
+          <AdminSection title="History">
+            <Timeline now={now} entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name, detail: historyDetail(entry) }))} empty="No changes in the office yet." />
+          </AdminSection>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/* ───────────────────────── In the shop ───────────────────────── */
+
+function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; mayPublish: boolean; closed: Side | null }) {
+  const waitingInStock = product.variants.filter((v) => v.stock > 0).reduce((sum, v) => sum + v.waiting, 0)
+  const statusLine =
+    product.status === 'active'
+      ? 'Customers can find and buy it.'
+      : product.status === 'archived'
+        ? 'Archived: not in the shop. Its orders and history are kept.'
+        : 'Draft: not in the shop yet.'
+  const publish =
+    product.status !== 'active' && mayPublish ? (
+      <ConfirmDialog
+        trigger={{ label: 'Publish', variant: 'primary', disabled: product.publishProblems.length > 0 }}
+        title={`Put ${product.name} in the shop?`}
+        confirmLabel={`Publish ${product.name}`}
+        pendingLabel="Publishing"
+        hidden={{ product: product.slug, status: 'active' }}
+        action={setStatusAction}
+      >
+        <p>
+          {closed ? (
+            <>
+              It is saved as on sale, at {formatINR(product.salePrice ?? product.price)}
+              {product.salePrice != null ? ', in Sale' : ''}. {publishWhileOffLine(closed)}
+            </>
+          ) : (
+            <>
+              Customers can find and buy it at once, at {formatINR(product.salePrice ?? product.price)}
+              {product.salePrice != null ? ', in Sale' : ''}.
+            </>
+          )}
+        </p>
+        {waitingInStock ? (
+          <p>
+            {waitingInStock === 1 ? 'One customer who asked about a size in stock is' : `${waitingInStock} customers who asked about sizes in stock are`} told it is
+            available.
+          </p>
+        ) : null}
+      </ConfirmDialog>
+    ) : null
+  return (
+    <div className={styles.stack}>
+      <p>{statusLine}</p>
+      {product.status !== 'active' && product.publishProblems.length ? (
+        <div className={styles.problems}>
+          <p>Before it can go in the shop:</p>
+          <ul>
+            {product.publishProblems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {mayPublish ? (
+        <div className={styles.statusButtons}>
+          {publish}
+          {product.status !== 'draft' ? (
+            <ConfirmDialog
+              trigger={{ label: 'Move to draft', variant: 'secondary' }}
+              title={`Move ${product.name} to draft?`}
+              confirmLabel="Move to draft"
+              pendingLabel="Moving to draft"
+              hidden={{ product: product.slug, status: 'draft' }}
+              action={setStatusAction}
+            >
+              <p>{product.status === 'active' ? 'It leaves the shop at once: its page and cards are no longer shown. You can publish it again later.' : 'It stays out of the shop, ready to be changed and published again.'}</p>
+            </ConfirmDialog>
+          ) : null}
+          {product.status === 'active' ? (
+            <ConfirmDialog
+              trigger={{ label: 'Archive', variant: 'text' }}
+              title={`Archive ${product.name}?`}
+              confirmLabel={`Archive ${product.name}`}
+              pendingLabel="Archiving"
+              hidden={{ product: product.slug, status: 'archived' }}
+              action={setStatusAction}
+            >
+              <p>It leaves the shop at once and stays out until it is published again. Its orders, returns and history are kept.</p>
+            </ConfirmDialog>
+          ) : null}
+        </div>
+      ) : (
+        <p className={styles.muted}>Only managers and owners can publish or archive products.</p>
+      )}
+    </div>
+  )
+}
+
+/* ───────────────────────── Sizes and stock ───────────────────────── */
+
+function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct; mayEdit: boolean; mayAdjust: boolean }) {
+  const several = product.colours.length > 1
+  const colourOf = (v: OfficeVariant) => product.colours.find((c) => c.id === v.colourId)
+  const rows = [...product.variants].sort((a, b) => {
+    const ca = colourOf(a)?.sort ?? 0
+    const cb = colourOf(b)?.sort ?? 0
+    return ca - cb || a.sort - b.sort || a.id - b.id
+  })
+  const title = (v: OfficeVariant) => variantTitle(product.name, v.size, several ? (colourOf(v)?.name ?? null) : null)
+  return (
+    <DataTable<OfficeVariant>
+      className={styles.adjustable}
+      caption={`Sizes and stock of ${product.name}`}
+      rows={rows}
+      rowKey={(v) => v.id}
+      columns={[
+        ...(several ? [{ key: 'colour', header: 'Colour', phone: 'title' as const, cell: (v: OfficeVariant) => colourOf(v)?.name ?? '' }] : []),
+        { key: 'size', header: 'Size', phone: 'title', cell: (v) => v.size },
+        { key: 'sku', header: 'SKU', cell: (v) => (mayEdit ? <SkuForm slug={product.slug} variantId={v.id} sku={v.sku} title={title(v)} /> : v.sku) },
+        {
+          key: 'stock',
+          header: 'Stock',
+          align: 'end',
+          cell: (v) => (
+            <span className={styles.stockCell}>
+              <Link href={`/admin/stock/${v.id}`} prefetch={false} className={styles.stockLink}>
+                <span className="num">{v.stock.toLocaleString('en-IN')}</span>
+                <span className="visually-hidden"> in stock, history of {title(v)}</span>
+              </Link>
+              {stockStatus(v.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock)} />}
+            </span>
+          ),
+        },
+        { key: 'waiting', header: 'Notify me', align: 'end', cell: (v) => (v.waiting ? <strong>{countLabel(v.waiting, 'request')}</strong> : <span className={styles.muted}>None</span>) },
+        ...(mayAdjust
+          ? [
+              {
+                key: 'adjust',
+                header: 'Adjust',
+                width: '13rem',
+                cell: (v: OfficeVariant) => <StockAdjust variantId={v.id} stock={v.stock} waiting={v.waiting} inShop={product.status === 'active'} title={title(v)} />,
+              },
+            ]
+          : []),
+      ]}
+      empty="No sizes yet. Add a colour and its sizes below."
+    />
+  )
+}
+
+/* ───────────────────────── Details ───────────────────────── */
+
+function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; looks: { slug: string; name: string }[]; fabrics: { id: number; name: string }[] }) {
+  const d = product.details
+  const rate = gstRatePercent(product.gstRule, product.salePrice ?? product.price)
+  const gst =
+    product.gstRule.kind === 'apparel'
+      ? `Clothing rate: 5% up to ₹2,500 a piece before tax, 18% above. ${rate}% at today’s price.`
+      : `${product.gstRule.ratePercent}% on every piece.`
+  const look = (d.completeTheLook ?? []).map((slug) => looks.find((p) => p.slug === slug)?.name ?? slug)
+  return (
+    <KeyValue
+      columns={2}
+      items={[
+        { label: 'Summary', value: product.summary },
+        { label: 'Fabric', value: fabrics.find((f) => f.id === product.fabricId)?.name ?? null },
+        { label: 'Composition', value: d.composition },
+        { label: 'Lining', value: d.lining ?? null },
+        { label: 'Country of origin', value: d.countryOfOrigin, hint: d.importMonth ? `Imported ${d.importMonth}` : undefined },
+        { label: 'Care', value: d.care.length ? d.care.map((c) => c.label).join('. ') + '.' : null },
+        { label: 'Sizes', value: SIZE_SYSTEMS.find((s) => s.value === product.sizeSystem)?.label ?? product.sizeSystem },
+        { label: 'Fit', value: d.fit ?? null },
+        { label: 'HSN', value: <span className="num">{product.hsn}</span> },
+        { label: 'GST', value: gst },
+        { label: 'Woven label', value: product.label },
+        { label: 'New in', value: product.isNew ? 'Yes, shown in New in' : 'No' },
+        { label: 'Complete the look', value: look.length ? look.join(', ') : null },
+        { label: 'Web address', value: `/products/${product.slug}`, hint: product.everPublished ? 'Fixed: the product has been in the shop.' : 'Can change until the product is published.' },
+      ]}
+    />
+  )
+}
+
+/* ───────────────────────── History ───────────────────────── */
+
+type PriceDetail = { price?: number; salePrice?: number | null }
+
+/** One line about what an entry changed: "₹68,500 to ₹59,000", "Summary and description". */
+function historyDetail(entry: AuditEntry): string | undefined {
+  const d = entry.detail as Record<string, unknown>
+  switch (entry.action) {
+    case 'product.price_changed': {
+      const from = d.from as PriceDetail
+      const to = d.to as PriceDetail
+      const words = (p: PriceDetail) => (p.salePrice != null ? `${formatINR(p.salePrice)} in Sale (from ${formatINR(p.price ?? 0)})` : formatINR(p.price ?? 0))
+      return `${words(from)} to ${words(to)}`
+    }
+    case 'product.created':
+      return `${formatINR(Number(d.price ?? 0))}, in ${String(d.colour ?? '')}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}`
+    case 'product.updated': {
+      const changed = (d.changed as string[] | undefined) ?? []
+      const slug = d.slug as { from: string; to: string } | undefined
+      const fields = changed.map(fieldWords)
+      if (slug) fields.push(`web address from ${slug.from}`)
+      return fields.length ? sentence(fields) : 'Nothing changed'
+    }
+    case 'product.published':
+      return d.notified ? `${countLabel(Number(d.notified), 'customer')} told it is available` : undefined
+    case 'product.image_added':
+      return `As ${String(d.role) === 'main' ? 'the main photograph' : String(d.role) === 'alternate' ? 'the second view' : 'a gallery photograph'}`
+    case 'product.colour_added':
+      return String(d.colour ?? '')
+    case 'product.colour_changed': {
+      const from = d.from as { name: string }
+      const to = d.to as { name: string }
+      return from.name === to.name ? `${to.name}, swatch colour` : `${from.name} to ${to.name}`
+    }
+    case 'variant.created':
+      return `Size ${String(d.size ?? '')}`
+    case 'variant.updated': {
+      const size = d.size as { from: string; to: string } | undefined
+      const sku = d.sku as { from: string; to: string } | undefined
+      if (size) return `Size ${size.from} renamed ${size.to}`
+      if (sku) return `SKU ${sku.from} to ${sku.to}`
+      return undefined
+    }
+    case 'product.colours_reordered':
+    case 'product.sizes_reordered':
+      return ((d.order as string[] | undefined) ?? []).join(', ')
+    default:
+      return undefined
+  }
+}
+
+const FIELD_WORDS: Record<string, string> = {
+  name: 'name',
+  fabricLine: 'fabric line',
+  side: 'side',
+  categoryId: 'category',
+  fabricId: 'fabric',
+  summary: 'summary',
+  sizeSystem: 'size system',
+  hsn: 'HSN',
+  gstRule: 'GST',
+  label: 'woven label',
+  isNew: 'New in',
+  description: 'description',
+  features: 'points',
+  composition: 'composition',
+  outer: 'outer fabric',
+  lining: 'lining',
+  care: 'care',
+  careNote: 'care note',
+  countryOfOrigin: 'country of origin',
+  importMonth: 'import month',
+  styleCode: 'style code',
+  fit: 'fit',
+  guideNote: 'size guide note',
+  model: 'model',
+  measurements: 'measurements',
+  completeTheLook: 'Complete the look',
+}
+
+function fieldWords(key: string): string {
+  return FIELD_WORDS[key] ?? key
+}
+
+function sentence(words: string[]): string {
+  const text = words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

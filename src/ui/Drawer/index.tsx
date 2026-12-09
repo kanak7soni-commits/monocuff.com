@@ -1,0 +1,290 @@
+'use client'
+
+import {
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  type SyntheticEvent,
+} from 'react'
+import { Icon } from '@/ui/Icon'
+import { Selvedge } from '@/ui/Selvedge'
+import styles from './Drawer.module.css'
+
+export interface DrawerProps {
+  open: boolean
+  /** Called for the close button, Esc and a press on the scrim. Set `open` to false in response. */
+  onClose: () => void
+  /** The drawer's heading ("Your bag (2)", "Filter and sort"); also its accessible name. */
+  title: string
+  /** `bottom` becomes a bottom sheet on phones and a right-hand drawer from 768 px; `left` slides in from the left (the phone menu). */
+  side?: 'right' | 'bottom' | 'left'
+  /** Width in px from 768 px up (default 480). Phones always get the full width. */
+  width?: number
+  children: ReactNode
+  /** Sticky actions under the scrolling body ("Go to checkout", "Show 18 items"). */
+  footer?: ReactNode
+  /** The id of another element to name the dialog by, instead of the title. */
+  labelledBy?: string
+  /** A mark before the title, such as the loden check in "Added to your bag". */
+  titleIcon?: ReactNode
+  /** Spoken name of the close button. Default "Close". */
+  closeLabel?: string
+  /**
+   * `plain` (default): a bare 44 px close button. `outlined`: a 44 px square with a thread border,
+   * as on the SizeGuide board.
+   */
+  closeStyle?: 'plain' | 'outlined'
+  /**
+   * Replaces the title row (the phone menu's "Close, wordmark, Bag" bar). The title is then
+   * visually hidden but still names the dialog; the custom header must offer its own close button.
+   */
+  header?: ReactNode
+  /** A muted line under the title ("The Ink Coat" under "Size guide"); it also describes the dialog. */
+  subtitle?: string
+  className?: string
+  /** Extra class on the title row (for example the size guide's wider padding). */
+  headerClassName?: string
+  /** Extra class on the scrolling body (for example a different ground or padding). */
+  bodyClassName?: string
+  /** Extra class on the sticky footer. */
+  footerClassName?: string
+  /**
+   * Where focus goes on closing when the control that opened the drawer is no longer on the page
+   * (the header's Account button becomes a link once the customer signs in inside the drawer).
+   */
+  returnFocusRef?: RefObject<HTMLElement | null>
+}
+
+const FOCUSABLE = [
+  'a[href]',
+  'area[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'summary',
+  'iframe',
+  '[contenteditable="true"]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
+/* Page scroll lock, shared by every open drawer. */
+let scrollLocks = 0
+let savedScroll: { overflow: string; paddingRight: string } | null = null
+
+function lockScroll() {
+  scrollLocks += 1
+  if (scrollLocks > 1) return
+  const html = document.documentElement
+  const scrollbar = window.innerWidth - html.clientWidth
+  savedScroll = { overflow: html.style.overflow, paddingRight: document.body.style.paddingRight }
+  html.style.overflow = 'hidden'
+  if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`
+}
+
+function unlockScroll() {
+  scrollLocks = Math.max(0, scrollLocks - 1)
+  if (scrollLocks > 0 || !savedScroll) return
+  document.documentElement.style.overflow = savedScroll.overflow
+  document.body.style.paddingRight = savedScroll.paddingRight
+  savedScroll = null
+}
+
+/**
+ * A modal drawer on the native `<dialog>` (`showModal`): the page behind is inert, focus is kept
+ * inside, Esc and a press on the scrim close it, page scroll is locked and focus returns to the
+ * control that opened it. It slides in (240 ms) and then the madder thread runs along its top
+ * edge (320 ms); with reduced motion it appears with the thread already drawn.
+ */
+export function Drawer({
+  open,
+  onClose,
+  title,
+  side = 'right',
+  width = 480,
+  children,
+  footer,
+  labelledBy,
+  titleIcon,
+  closeLabel = 'Close',
+  closeStyle = 'plain',
+  header,
+  subtitle,
+  className,
+  headerClassName,
+  bodyClassName,
+  footerClassName,
+  returnFocusRef,
+}: DrawerProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const shownRef = useRef(false)
+  const pressStartedOnScrim = useRef(false)
+  const titleId = useId()
+
+  function finishClose(dialog: HTMLDialogElement) {
+    if (!shownRef.current) return
+    shownRef.current = false
+    dialog.removeAttribute('data-state')
+    if (dialog.open) dialog.close()
+    unlockScroll()
+    const opener = openerRef.current
+    openerRef.current = null
+    const target = opener?.isConnected ? opener : returnFocusRef?.current
+    if (target?.isConnected) target.focus({ preventScroll: true })
+  }
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    if (open) {
+      if (!shownRef.current) {
+        openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        shownRef.current = true
+        if (!dialog.open) dialog.showModal()
+        lockScroll()
+        // showModal focuses the first control; a field marked data-autofocus takes precedence.
+        dialog.querySelector<HTMLElement>('[data-autofocus], [autofocus]')?.focus()
+      }
+      dialog.setAttribute('data-state', 'open')
+      return
+    }
+
+    if (!shownRef.current) return
+    dialog.setAttribute('data-state', 'closing')
+    const finish = () => finishClose(dialog)
+    const onAnimationEnd = (event: AnimationEvent) => {
+      if (event.target === panelRef.current) finish()
+    }
+    dialog.addEventListener('animationend', onAnimationEnd)
+    const fallback = window.setTimeout(finish, 400)
+    return () => {
+      dialog.removeEventListener('animationend', onAnimationEnd)
+      window.clearTimeout(fallback)
+    }
+    // finishClose reads only refs, so the effect needs to rerun only when `open` changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  // If the drawer unmounts while open, release the scroll lock and return focus.
+  useEffect(() => {
+    const dialog = dialogRef.current
+    return () => {
+      if (dialog) finishClose(dialog)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on unmount
+  }, [])
+
+  function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
+    // Esc: keep the dialog open for the exit animation and let the owner close it.
+    event.preventDefault()
+    onClose()
+  }
+
+  function handleNativeClose(event: SyntheticEvent<HTMLDialogElement>) {
+    // The browser closed the dialog itself (for example a second Esc): bring the owner into line.
+    // The close event is queued, so a drawer mounted already open can see one from React's
+    // development remount after it has been shown again; a dialog that is open now is left alone.
+    if (shownRef.current && !event.currentTarget.open) {
+      finishClose(event.currentTarget)
+      onClose()
+    }
+  }
+
+  function handlePointerDown(event: PointerEvent<HTMLDialogElement>) {
+    pressStartedOnScrim.current = event.target === event.currentTarget
+  }
+
+  function handleClick(event: MouseEvent<HTMLDialogElement>) {
+    // Only a press that starts and ends on the scrim closes; dragging out of a field does not.
+    if (event.target === event.currentTarget && pressStartedOnScrim.current) onClose()
+    pressStartedOnScrim.current = false
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== 'Tab' || !panelRef.current) return
+    const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (element) => element.getClientRects().length > 0 && !element.closest('[inert]'),
+    )
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (!first || !last) {
+      event.preventDefault()
+      return
+    }
+    const active = document.activeElement
+    if (event.shiftKey && (active === first || !panelRef.current.contains(active))) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && (active === last || !panelRef.current.contains(active))) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className={className ? `${styles.dialog} ${className}` : styles.dialog}
+      data-side={side}
+      aria-labelledby={labelledBy ?? titleId}
+      aria-describedby={subtitle && !header ? `${titleId}-subtitle` : undefined}
+      onCancel={handleCancel}
+      onClose={handleNativeClose}
+      onPointerDown={handlePointerDown}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+    >
+      <div ref={panelRef} className={styles.panel} style={{ '--drawer-width': `${width}px` } as CSSProperties}>
+        <div className={styles.edge}>
+          <Selvedge />
+        </div>
+        {header ? (
+          <>
+            <h2 id={titleId} className="visually-hidden">
+              {title}
+            </h2>
+            {header}
+          </>
+        ) : (
+          <div className={headerClassName ? `${styles.header} ${headerClassName}` : styles.header}>
+            {subtitle ? (
+              <div className={styles.heading}>
+                <h2 id={titleId} className={styles.title}>
+                  {titleIcon}
+                  {title}
+                </h2>
+                <p id={`${titleId}-subtitle`} className={styles.subtitle}>
+                  {subtitle}
+                </p>
+              </div>
+            ) : (
+              <h2 id={titleId} className={styles.title}>
+                {titleIcon}
+                {title}
+              </h2>
+            )}
+            <button
+              type="button"
+              className={closeStyle === 'outlined' ? `${styles.close} ${styles.outlined}` : styles.close}
+              aria-label={closeLabel}
+              onClick={onClose}
+            >
+              <Icon name="close" size={closeStyle === 'outlined' ? 16 : 18} />
+            </button>
+          </div>
+        )}
+        <div className={bodyClassName ? `${styles.body} ${bodyClassName}` : styles.body}>{children}</div>
+        {footer ? <div className={footerClassName ? `${styles.footer} ${footerClassName}` : styles.footer}>{footer}</div> : null}
+      </div>
+    </dialog>
+  )
+}

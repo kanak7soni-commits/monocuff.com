@@ -1,0 +1,103 @@
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  font-size: var(--fs-body);
+  line-height: 1.45;
+}
+
+.box {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+}
+
+.input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.input:checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--negative);
+  box-shadow: inset 0 0 0 0.5px var(--negative);
+}
+
+.tick {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  color: var(--surface);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.input:checked + .tick {
+  opacity: 1;
+}
+
+.label {
+  cursor: pointer;
+}
+
+/* The label's hit area covers the whole row, and reaches 44 px on touch screens. */
+.label::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+@media (pointer: coarse) {
+  .label::after {
+    inset: -11px 0;
+  }
+}
+
+.hint {
+  position: relative;
+  z-index: 1;
+  color: var(--ink-muted);
+}
+
+.input:disabled {
+  border-style: dashed;
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.input:disabled:checked {
+  border-style: solid;
+  border-color: var(--line);
+  background: var(--line);
+}
+
+.row:has(.input:disabled) .label {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .input:checked + .tick {
+    color: Canvas;
+  }
+}

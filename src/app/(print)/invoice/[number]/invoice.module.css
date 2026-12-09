@@ -1,0 +1,342 @@
+/* The GST tax invoice: a sheet the width of A4 on screen, and A4 on paper. */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-bottom: var(--s-5);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-body);
+}
+
+.noscript {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.sheet {
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.selvedge {
+  display: block;
+}
+
+.head,
+.parties,
+.foot,
+.footer {
+  padding-inline: var(--s-4);
+}
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  padding-top: var(--s-6);
+  padding-bottom: var(--s-5);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.wordmark {
+  margin: 0 0 var(--s-3);
+  font-family: var(--font-house-stack);
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: var(--tracking-wordmark-sm);
+}
+
+.title {
+  margin-bottom: var(--s-3);
+  font-size: var(--fs-h3);
+  line-height: 1.1;
+}
+
+.address {
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+}
+
+.address strong {
+  font-weight: 600;
+}
+
+.metaList {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.metaList > div {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr);
+  gap: var(--s-3);
+}
+
+.metaList dt {
+  color: var(--ink-muted);
+}
+
+.metaList dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.parties {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  padding-top: var(--s-5);
+  padding-bottom: var(--s-5);
+}
+
+.label {
+  margin-bottom: var(--s-2);
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.small {
+  margin-top: var(--s-2);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The table scrolls sideways inside the sheet on a phone, never the page. */
+.tableWrap {
+  overflow-x: auto;
+  margin-inline: var(--s-4);
+}
+
+.tableWrap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.table th,
+.table td {
+  padding: 10px 0 10px var(--s-3);
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+}
+
+.table thead th {
+  font-weight: 400;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.table .left {
+  text-align: left;
+}
+
+.table tbody th {
+  font-weight: 400;
+  white-space: normal;
+}
+
+.itemName {
+  display: block;
+  font-weight: 500;
+}
+
+.itemDetail {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.rate {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  padding-top: var(--s-5);
+  padding-bottom: var(--s-5);
+}
+
+.words p:first-of-type {
+  font-weight: 500;
+}
+
+.totals {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+}
+
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.totals dd {
+  margin: 0;
+  text-align: right;
+}
+
+.totals dt {
+  color: var(--ink-muted);
+}
+
+.grand {
+  margin-top: var(--s-2);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--ink);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.grand dt {
+  color: var(--ink);
+}
+
+.footer {
+  display: grid;
+  gap: var(--s-1);
+  padding-top: var(--s-4);
+  padding-bottom: var(--s-6);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.notReady {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-6) var(--s-4);
+  background: var(--surface);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.notReadyTitle {
+  font-size: var(--fs-h3);
+  line-height: 1.15;
+}
+
+@media (min-width: 768px) {
+  .head,
+  .parties,
+  .foot,
+  .footer {
+    padding-inline: 40px;
+  }
+
+  .tableWrap {
+    margin-inline: 40px;
+  }
+
+  .head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-6);
+    padding-top: 40px;
+  }
+
+  .parties,
+  .foot {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-6);
+  }
+
+  .notReady {
+    padding: var(--s-7);
+  }
+}
+
+/* Paper: A4, no shop chrome, no toolbar, black on white. */
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+
+@media print {
+  .toolbar {
+    display: none;
+  }
+
+  .sheet {
+    background: none;
+    font-size: 10pt;
+  }
+
+  .selvedge {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .head,
+  .parties,
+  .foot,
+  .footer {
+    padding-inline: 0;
+  }
+
+  .head {
+    grid-template-columns: 1fr 1fr;
+    gap: 10mm;
+    padding-top: 6mm;
+  }
+
+  .parties,
+  .foot {
+    grid-template-columns: 1fr 1fr;
+    gap: 10mm;
+  }
+
+  .tableWrap {
+    overflow: visible;
+    margin-inline: 0;
+  }
+
+  .table {
+    min-width: 0;
+    font-size: 8.5pt;
+  }
+
+  .table tr {
+    break-inside: avoid;
+  }
+
+  .foot,
+  .footer {
+    break-inside: avoid;
+  }
+}

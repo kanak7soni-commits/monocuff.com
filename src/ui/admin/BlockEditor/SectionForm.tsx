@@ -1,0 +1,673 @@
+'use client'
+
+import type { Block, Figure, ListItem, TableRow } from '@/content/types'
+import { addColumn, anchorFor, anchorsIn, asListItem, asTableRow, IMAGE_LAYOUTS, moveColumn, removeColumn, SIZE_CHART_LABELS, storedListItem, storedTableRow } from '@/lib/site/block-editing'
+import { plainText } from '@/content/text'
+import { Button } from '@/ui/Button'
+import { Checkbox } from '@/ui/Checkbox'
+import { Field } from '@/ui/Field'
+import { Icon } from '@/ui/Icon'
+import { Select } from '@/ui/Select'
+import { TextInput } from '@/ui/TextInput'
+import { PhotoPicker } from '@/ui/admin/PhotoPicker'
+import { ProductPicker, type PickedProduct } from '@/ui/admin/ProductPicker'
+import { RepeatList } from '@/ui/admin/RepeatList'
+import { SideOptions, useTools, WordsField, type WordingOption } from './parts'
+import styles from './BlockEditor.module.css'
+
+export interface SectionFormProps {
+  block: Block
+  index: number
+  blocks: readonly Block[]
+  /** Replaces the section. */
+  update: (next: Block) => void
+  /** The problems under this section, by the rest of their path ("text", "items.2", "src"). */
+  errors: Readonly<Record<string, string>>
+  /** Stem for the section's ids (stable while it moves). */
+  id: string
+  /** Its heading address follows its words (a heading added in this visit, its address not typed). */
+  anchorFollows: boolean
+  onAnchorTyped: () => void
+}
+
+const pointLabel = (item: ListItem, index: number) => plainText(item.text).slice(0, 40) || `Point ${index + 1}`
+
+/**
+ * The form for one section, by its kind: its words with Add link and the facts menu, a table's
+ * columns and rows, photographs through PhotoPicker with their place on the page, a product through
+ * ProductPicker, the size chart; then "When the shop sells one side". Every field is named by its
+ * path, so a problem the server returns sits beside it and receives focus.
+ */
+export function SectionForm({ block, index, blocks, update, errors, id, anchorFollows, onAnchorTyped }: SectionFormProps) {
+  const tools = useTools()
+  const path = `${tools.name}.${index}`
+  const story = tools.variant === 'story'
+  const err = (rest: string) => errors[rest]
+  const when = (
+    <SideOptions
+      id={`${id}-side`}
+      what="this section"
+      when={block.shownWhen}
+      onWhen={(shownWhen) => update({ ...block, shownWhen } as Block)}
+      whenError={err('shownWhen')}
+      wordings={wordingsFor(block, path, errors, (next) => update(next))}
+    />
+  )
+
+  switch (block.type) {
+    case 'p':
+    case 'note':
+      return (
+        <>
+          <WordsField
+            id={`${id}-text`}
+            name={`${path}.text`}
+            label={block.type === 'p' ? 'Words' : 'The note'}
+            hint={block.type === 'note' ? 'A short notice, set apart from the words around it.' : undefined}
+            value={block.text}
+            onChange={(text) => update({ ...block, text })}
+            error={err('text')}
+            multiline
+            rows={block.type === 'p' ? 6 : 3}
+            max={block.type === 'p' ? 1500 : 400}
+            links
+          />
+          {when}
+        </>
+      )
+
+    case 'h2':
+    case 'h3': {
+      const taken = anchorsIn(blocks, index)
+      const shopPath = `#${block.id || anchorFor(block.text, taken)}`
+      return (
+        <>
+          <WordsField
+            id={`${id}-text`}
+            name={`${path}.text`}
+            label="Heading"
+            hint={block.type === 'h2' ? 'Listed under On this page when the page has three headings or more.' : undefined}
+            value={block.text}
+            onChange={(text) => update({ ...block, text, ...(anchorFollows ? { id: text.trim() ? anchorFor(text, taken) : '' } : {}) } as Block)}
+            error={err('text')}
+            max={80}
+            serif
+          />
+          <Field
+            id={`${id}-anchor`}
+            label="Heading’s address"
+            optional={block.type === 'h3'}
+            hint={
+              anchorFollows
+                ? `Worked out from the heading. A link can go straight to it: ${shopPath}.`
+                : `A link can go straight to this heading: ${shopPath}. Links may use it already, so change it only if you must. Lower-case letters, numbers and hyphens.`
+            }
+            error={err('id')}
+          >
+            {(p) => (
+              <TextInput
+                {...p}
+                name={`${path}.id`}
+                value={block.id ?? ''}
+                maxLength={60}
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(e) => {
+                  onAnchorTyped()
+                  const value = e.target.value.toLowerCase().replace(/\s+/g, '-')
+                  update({ ...block, id: value } as Block)
+                }}
+              />
+            )}
+          </Field>
+          {when}
+        </>
+      )
+    }
+
+    case 'quote':
+      return (
+        <>
+          <WordsField
+            id={`${id}-text`}
+            name={`${path}.text`}
+            label="The quotation"
+            hint="Each sentence is set on a line of its own."
+            value={block.text}
+            onChange={(text) => update({ ...block, text })}
+            error={err('text')}
+            multiline
+            rows={3}
+            max={300}
+            serif
+          />
+          <WordsField
+            id={`${id}-cite`}
+            name={`${path}.cite`}
+            label="Who said it"
+            hint="Name and role, for example Ana Ribeiro, head cutter, Guimarães."
+            value={block.cite ?? ''}
+            onChange={(cite) => update({ ...block, cite: cite || undefined })}
+            error={err('cite')}
+            max={100}
+            optional
+          />
+          {when}
+        </>
+      )
+
+    case 'list': {
+      const items = block.items.map(asListItem)
+      return (
+        <>
+          <Checkbox
+            id={`${id}-ordered`}
+            label="Numbered"
+            hint="For steps in order; bullets otherwise."
+            checked={Boolean(block.ordered)}
+            disabled={tools.readOnly}
+            onChange={(e) => update({ ...block, ordered: e.target.checked || undefined })}
+          />
+          <RepeatList<ListItem>
+            legend="Points"
+            items={items}
+            onChange={(next) => update({ ...block, items: next.map(storedListItem) })}
+            itemLabel={pointLabel}
+            newItem={tools.readOnly ? undefined : () => ({ text: '' })}
+            addLabel="Add a point"
+            min={1}
+            max={30}
+            movable={!tools.readOnly}
+            error={err('items')}
+            render={(item, i, change) => (
+              <>
+                <WordsField
+                  id={`${id}-item-${i}`}
+                  name={`${path}.items.${i}${typeof block.items[i] === 'string' ? '' : '.text'}`}
+                  label={`Point ${i + 1}`}
+                  value={item.text}
+                  onChange={(text) => change({ ...item, text })}
+                  error={err(`items.${i}`) ?? err(`items.${i}.text`)}
+                  multiline
+                  rows={2}
+                  max={400}
+                  links
+                />
+                <SideOptions
+                  id={`${id}-item-${i}-side`}
+                  what="this point"
+                  when={item.shownWhen}
+                  onWhen={(shownWhen) => change({ ...item, shownWhen })}
+                  whenError={err(`items.${i}.shownWhen`)}
+                  wordings={[
+                    {
+                      label: 'the point',
+                      value: item.oneSide,
+                      onChange: (oneSide) => change({ ...item, oneSide }),
+                      path: `${path}.items.${i}.oneSide`,
+                      errors: { women: err(`items.${i}.oneSide.women`), men: err(`items.${i}.oneSide.men`) },
+                      multiline: true,
+                      max: 400,
+                      links: true,
+                    },
+                  ]}
+                />
+              </>
+            )}
+          />
+          {when}
+        </>
+      )
+    }
+
+    case 'table':
+      return (
+        <>
+          <WordsField
+            id={`${id}-caption`}
+            name={`${path}.caption`}
+            label="Caption"
+            hint="Says what the table shows, for example Delivery times in working days. Read out before the table."
+            value={block.caption}
+            onChange={(caption) => update({ ...block, caption })}
+            error={err('caption')}
+            max={120}
+          />
+          <TableColumns block={block} update={update} id={id} path={path} errors={errors} />
+          <RepeatList<TableRow>
+            legend="Rows"
+            hint="The first cell of each row is its heading."
+            items={block.rows.map(asTableRow)}
+            onChange={(next) => update({ ...block, rows: next.map(storedTableRow) })}
+            itemLabel={(row, r) => plainText(row.cells[0] ?? '').slice(0, 40) || `Row ${r + 1}`}
+            newItem={tools.readOnly ? undefined : () => ({ cells: block.head.map(() => '') })}
+            addLabel="Add a row"
+            min={1}
+            max={80}
+            movable={!tools.readOnly}
+            error={err('rows')}
+            render={(row, r, change) => (
+              <>
+                {err(`rows.${r}`) ? (
+                  <p className={styles.error} role="alert">
+                    <Icon name="alert" size={16} />
+                    <span>{err(`rows.${r}`)}</span>
+                  </p>
+                ) : null}
+                <div className={styles.cells}>
+                  {block.head.map((heading, c) => {
+                    const cellPath = Array.isArray(block.rows[r]) ? `rows.${r}.${c}` : `rows.${r}.cells.${c}`
+                    return (
+                      <Field key={c} id={`${id}-cell-${r}-${c}`} label={heading.trim() || `Column ${c + 1}`} error={err(cellPath)}>
+                        {(p) => (
+                          <TextInput
+                            {...p}
+                            name={`${path}.${cellPath}`}
+                            value={row.cells[c] ?? ''}
+                            maxLength={200}
+                            inputMode={block.numeric?.[c] ? 'decimal' : undefined}
+                            onChange={(e) => change({ ...row, cells: block.head.map((_, k) => (k === c ? e.target.value : (row.cells[k] ?? ''))) })}
+                          />
+                        )}
+                      </Field>
+                    )
+                  })}
+                </div>
+                <SideOptions id={`${id}-row-${r}-side`} what="this row" when={row.shownWhen} onWhen={(shownWhen) => change({ ...row, shownWhen })} whenError={err(`rows.${r}.shownWhen`)} />
+              </>
+            )}
+          />
+          {when}
+        </>
+      )
+
+    case 'dl':
+      return (
+        <>
+          <RepeatList<{ term: string; text: string }>
+            legend="Terms and descriptions"
+            hint="For example Telephone, then the number and the hours."
+            items={block.items}
+            onChange={(next) => update({ ...block, items: next })}
+            itemLabel={(item, i) => item.term || `Term ${i + 1}`}
+            newItem={tools.readOnly ? undefined : () => ({ term: '', text: '' })}
+            addLabel="Add a term"
+            min={1}
+            max={20}
+            movable={!tools.readOnly}
+            error={err('items')}
+            render={(item, i, change) => (
+              <>
+                <WordsField
+                  id={`${id}-term-${i}`}
+                  name={`${path}.items.${i}.term`}
+                  label="Term"
+                  value={item.term}
+                  onChange={(term) => change({ ...item, term })}
+                  error={err(`items.${i}.term`)}
+                  max={40}
+                />
+                <WordsField
+                  id={`${id}-desc-${i}`}
+                  name={`${path}.items.${i}.text`}
+                  label="Description"
+                  value={item.text}
+                  onChange={(text) => change({ ...item, text })}
+                  error={err(`items.${i}.text`)}
+                  multiline
+                  rows={2}
+                  max={300}
+                  links
+                />
+              </>
+            )}
+          />
+          {when}
+        </>
+      )
+
+    case 'faq':
+      return (
+        <>
+          <RepeatList<{ question: string; answer: string }>
+            legend="Questions"
+            hint="Each opens to show its answer. Search engines can show them too."
+            items={block.items}
+            onChange={(next) => update({ ...block, items: next })}
+            itemLabel={(item, i) => item.question.slice(0, 40) || `Question ${i + 1}`}
+            newItem={tools.readOnly ? undefined : () => ({ question: '', answer: '' })}
+            addLabel="Add a question"
+            min={1}
+            max={20}
+            movable={!tools.readOnly}
+            error={err('items')}
+            render={(item, i, change) => (
+              <>
+                <WordsField
+                  id={`${id}-q-${i}`}
+                  name={`${path}.items.${i}.question`}
+                  label="Question"
+                  value={item.question}
+                  onChange={(question) => change({ ...item, question })}
+                  error={err(`items.${i}.question`)}
+                  max={160}
+                />
+                <WordsField
+                  id={`${id}-a-${i}`}
+                  name={`${path}.items.${i}.answer`}
+                  label="Answer"
+                  value={item.answer}
+                  onChange={(answer) => change({ ...item, answer })}
+                  error={err(`items.${i}.answer`)}
+                  multiline
+                  rows={4}
+                  max={1200}
+                  links
+                />
+              </>
+            )}
+          />
+          {when}
+        </>
+      )
+
+    case 'image':
+      return (
+        <>
+          <FigureFields figure={block} onChange={(figure) => update({ ...block, ...figure })} id={id} path={path} errors={errors} />
+          <Field id={`${id}-layout`} label="Place on the page" hint={IMAGE_LAYOUTS.find((l) => l.value === (block.layout ?? 'wide'))?.hint}>
+            {(p) => (
+              <Select
+                {...p}
+                name={`${path}.layout`}
+                value={block.layout ?? 'wide'}
+                onChange={(e) => update({ ...block, layout: e.target.value === 'wide' ? undefined : (e.target.value as 'full' | 'aside') })}
+              >
+                {IMAGE_LAYOUTS.map((layout) => (
+                  <option key={layout.value} value={layout.value}>
+                    {layout.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          {when}
+        </>
+      )
+
+    case 'gallery':
+      return (
+        <>
+          <RepeatList<Figure & { shownWhen?: Block['shownWhen'] }>
+            legend="Photographs"
+            hint="Two or three, side by side, each with its own caption."
+            items={block.images}
+            onChange={(images) => update({ ...block, images })}
+            itemLabel={(figure, i) => figure.title || `Photograph ${i + 1}`}
+            newItem={tools.readOnly ? undefined : () => ({ src: '', alt: '' })}
+            addLabel="Add a photograph"
+            min={2}
+            max={3}
+            movable={!tools.readOnly}
+            error={err('images')}
+            render={(figure, i, change) => (
+              <>
+                <FigureFields
+                  figure={figure}
+                  onChange={(next) => change({ ...figure, ...next })}
+                  id={`${id}-g${i}`}
+                  path={`${path}.images.${i}`}
+                  errors={prefixed(errors, `images.${i}`)}
+                  legend={`Photograph ${i + 1}`}
+                />
+                <SideOptions id={`${id}-g${i}-side`} what="this photograph" when={figure.shownWhen} onWhen={(shownWhen) => change({ ...figure, shownWhen })} whenError={err(`images.${i}.shownWhen`)} />
+              </>
+            )}
+          />
+          {when}
+        </>
+      )
+
+    case 'product': {
+      const picked: PickedProduct[] = block.slug
+        ? [tools.products[block.slug] ?? { slug: block.slug, name: block.slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false }]
+        : []
+      return (
+        <>
+          <ProductPicker
+            legend="Product"
+            hint={story ? 'Shown beside the words, with its price and a link to it.' : 'Shown with its photograph, price and a link to it.'}
+            value={picked}
+            onChange={(products) => {
+              const chosen = products[0]
+              if (chosen) tools.rememberProduct(chosen)
+              update({ ...block, slug: chosen?.slug ?? '' })
+            }}
+            min={0}
+            max={1}
+            error={err('slug')}
+          />
+          {when}
+        </>
+      )
+    }
+
+    case 'sizeChart':
+      return (
+        <>
+          <Field id={`${id}-chart`} label="Size chart" hint="Drawn from Catalogue, Size guide, so it always matches the drawer on product pages.">
+            {(p) => (
+              <Select
+                {...p}
+                name={`${path}.chart`}
+                value={block.chart}
+                onChange={(e) => update({ ...block, chart: e.target.value as typeof block.chart, unit: e.target.value === 'women' ? (block.unit ?? 'cm') : undefined })}
+              >
+                {Object.entries(SIZE_CHART_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          {block.chart === 'women' ? (
+            <Field id={`${id}-unit`} label="Body measurements in" hint="The women’s chart shows one at a time; add a second chart for the other.">
+              {(p) => (
+                <Select {...p} name={`${path}.unit`} value={block.unit ?? 'cm'} onChange={(e) => update({ ...block, unit: e.target.value as 'cm' | 'in' })}>
+                  <option value="cm">Centimetres</option>
+                  <option value="in">Inches</option>
+                </Select>
+              )}
+            </Field>
+          ) : null}
+          {when}
+        </>
+      )
+  }
+}
+
+/** The problems under a part of the section, with its prefix taken off. */
+function prefixed(errors: Readonly<Record<string, string>>, prefix: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [key, message] of Object.entries(errors)) if (key.startsWith(`${prefix}.`)) out[key.slice(prefix.length + 1)] = message
+  return out
+}
+
+/** The one-side wordings a section's own words can take. */
+function wordingsFor(block: Block, path: string, errors: Readonly<Record<string, string>>, update: (next: Block) => void): WordingOption[] {
+  const e = (key: string) => ({ women: errors[`${key}.women`], men: errors[`${key}.men`] })
+  switch (block.type) {
+    case 'p':
+    case 'note':
+      return [
+        {
+          label: block.type === 'p' ? 'the paragraph' : 'the note',
+          value: block.oneSide,
+          onChange: (oneSide) => update({ ...block, oneSide }),
+          path: `${path}.oneSide`,
+          errors: e('oneSide'),
+          multiline: true,
+          max: block.type === 'p' ? 1500 : 400,
+          links: true,
+        },
+      ]
+    case 'h2':
+    case 'h3':
+      return [{ label: 'the heading', value: block.oneSide, onChange: (oneSide) => update({ ...block, oneSide } as Block), path: `${path}.oneSide`, errors: e('oneSide'), max: 80, serif: true }]
+    case 'quote':
+      return [
+        { label: 'the quotation', value: block.oneSide, onChange: (oneSide) => update({ ...block, oneSide }), path: `${path}.oneSide`, errors: e('oneSide'), multiline: true, max: 300, serif: true },
+      ]
+    case 'image':
+      return [
+        {
+          label: 'the title',
+          value: block.titleOneSide,
+          onChange: (titleOneSide) => update({ ...block, titleOneSide }),
+          path: `${path}.titleOneSide`,
+          errors: e('titleOneSide'),
+          max: 80,
+          serif: true,
+        },
+        {
+          label: 'the caption',
+          value: block.captionOneSide,
+          onChange: (captionOneSide) => update({ ...block, captionOneSide }),
+          path: `${path}.captionOneSide`,
+          errors: e('captionOneSide'),
+          multiline: true,
+          max: 300,
+        },
+      ]
+    default:
+      return []
+  }
+}
+
+/** A table's columns: each heading, whether it holds figures, moved or removed; Add a column. */
+function TableColumns({
+  block,
+  update,
+  id,
+  path,
+  errors,
+}: {
+  block: Extract<Block, { type: 'table' }>
+  update: (next: Block) => void
+  id: string
+  path: string
+  errors: Readonly<Record<string, string>>
+}) {
+  const tools = useTools()
+  const count = block.head.length
+  return (
+    <fieldset className={styles.columns}>
+      <legend className={styles.statesLegend}>Columns</legend>
+      <p className={styles.hint}>Two to eight. Tick Figures for a column of numbers (sizes, days, measurements): they line up on the right.</p>
+      {errors.head || errors.numeric ? (
+        <p className={styles.error} role="alert">
+          <Icon name="alert" size={16} />
+          <span>{errors.head ?? errors.numeric}</span>
+        </p>
+      ) : null}
+      <ol className={styles.columnList}>
+        {block.head.map((heading, c) => {
+          const name = heading.trim() || `Column ${c + 1}`
+          return (
+            <li key={c} className={styles.column}>
+              <Field id={`${id}-head-${c}`} label={`Column ${c + 1} heading`} error={errors[`head.${c}`]}>
+                {(p) => (
+                  <TextInput {...p} name={`${path}.head.${c}`} value={heading} maxLength={40} onChange={(e) => update({ ...block, head: block.head.map((h, k) => (k === c ? e.target.value : h)) })} />
+                )}
+              </Field>
+              <div className={styles.columnTools}>
+                <Checkbox
+                  id={`${id}-numeric-${c}`}
+                  label="Figures"
+                  checked={Boolean(block.numeric?.[c])}
+                  disabled={tools.readOnly}
+                  onChange={(e) => update({ ...block, numeric: block.head.map((_, k) => (k === c ? e.target.checked : Boolean(block.numeric?.[k]))) })}
+                />
+                {tools.readOnly ? null : (
+                  <span className={styles.columnButtons}>
+                    <button type="button" className={styles.control} disabled={c === 0} onClick={() => update(moveColumn(block, c, -1))} aria-label={`Move ${name} left`}>
+                      <Icon name="chevron-down" size={16} className={styles.left} />
+                    </button>
+                    <button type="button" className={styles.control} disabled={c === count - 1} onClick={() => update(moveColumn(block, c, 1))} aria-label={`Move ${name} right`}>
+                      <Icon name="chevron-down" size={16} className={styles.right} />
+                    </button>
+                    <button type="button" className={styles.control} disabled={count <= 2} onClick={() => update(removeColumn(block, c))} aria-label={`Remove ${name} and its cells`}>
+                      <Icon name="close" size={16} />
+                    </button>
+                  </span>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      {tools.readOnly || count >= 8 ? null : (
+        <Button type="button" variant="secondary" onClick={() => update(addColumn(block))} icon={<Icon name="plus" size={16} />}>
+          Add a column
+        </Button>
+      )}
+    </fieldset>
+  )
+}
+
+/** A photograph (PhotoPicker), its title in italic and its caption. */
+function FigureFields({
+  figure,
+  onChange,
+  id,
+  path,
+  errors,
+  legend = 'Photograph',
+}: {
+  figure: Figure
+  onChange: (next: Partial<Figure>) => void
+  id: string
+  path: string
+  errors: Readonly<Record<string, string>>
+  legend?: string
+}) {
+  const tools = useTools()
+  return (
+    <>
+      <PhotoPicker
+        legend={legend}
+        value={figure.src ? { src: figure.src, width: figure.width, height: figure.height, alt: figure.alt } : null}
+        onChange={(photo) => onChange(photo ? { src: photo.src, width: photo.width, height: photo.height, alt: photo.alt } : { src: '', width: undefined, height: undefined, alt: '' })}
+        errors={{ src: errors.src ?? errors.width, alt: errors.alt }}
+        canUpload={tools.canUpload && !tools.readOnly}
+        name={path}
+      />
+      <WordsField
+        id={`${id}-title`}
+        name={`${path}.title`}
+        label="Title"
+        hint="Set in italic before the caption, for example The Ink Coat."
+        value={figure.title ?? ''}
+        onChange={(title) => onChange({ title: title || undefined })}
+        error={errors.title}
+        max={80}
+        serif
+        optional
+      />
+      <WordsField
+        id={`${id}-caption`}
+        name={`${path}.caption`}
+        label="Caption"
+        hint="What the photograph shows; where a model wears it, their height and size."
+        value={figure.caption ?? ''}
+        onChange={(caption) => onChange({ caption: caption || undefined })}
+        error={errors.caption}
+        multiline
+        rows={2}
+        max={300}
+        optional
+      />
+    </>
+  )
+}

@@ -1,0 +1,315 @@
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { JournalStory } from '@/content'
+import { journalStories } from '@/content'
+import { rupees } from '@/lib/money'
+import { startingSettings as S } from '@/lib/site/starting-settings'
+import {
+  LOW_STOCK_UNITS,
+  articleJsonLd,
+  availabilityFor,
+  breadcrumbJsonLd,
+  faqJsonLd,
+  organizationJsonLd,
+  paiseToDecimal,
+  parseOpeningHours,
+  postalAddress,
+  productJsonLd,
+  serializeJsonLd,
+  siteJsonLd,
+  stockUnits,
+  websiteJsonLd,
+  type ArticleLdInput,
+  type ProductLdInput,
+} from '@/lib/structured-data'
+import type { ProductData } from '@/server/catalog'
+import { JsonLd } from '@/ui/JsonLd'
+
+beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.tenter.in'))
+afterEach(() => vi.unstubAllEnvs())
+
+const inkCoat: ProductLdInput = {
+  slug: 'the-ink-coat',
+  name: 'The Ink Coat',
+  fabricLine: 'in double-faced wool',
+  summary: 'A long, single-breasted coat in double-faced wool, with no lining at the front.',
+  side: 'women',
+  price: rupees(68_500),
+  compareAtPrice: null,
+  rating: 48,
+  reviewCount: 32,
+  category: { name: 'Coats & jackets' },
+  fabric: { name: 'Double-faced wool' },
+  colours: [{ name: 'Ink' }, { name: 'Loden' }, { name: 'Tobacco' }],
+  details: { styleCode: '0412-09', countryOfOrigin: 'Portugal' },
+  images: [
+    { src: '/images/products/ink-coat/2-front.jpg', role: 'gallery' },
+    { src: '/images/products/ink-coat/1-full-length.jpg', role: 'main' },
+    { src: '/images/products/ink-coat/flat.svg', role: 'flat' },
+  ],
+}
+
+/** Reads a nested field from a builder's output without fighting the loose node type. */
+const get = (value: unknown, ...keys: (string | number)[]): unknown =>
+  keys.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | undefined)?.[k], value)
+
+describe('serializeJsonLd', () => {
+  it('escapes characters that could end the script element', () => {
+    const json = serializeJsonLd(
+      productJsonLd({ ...inkCoat, summary: 'Wool </script><script>alert(1)</script> & <!-- more' }, S),
+    )
+    expect(json).not.toMatch(/[<>]/)
+    expect(json).not.toContain('&')
+    expect(json).toContain('\\u003c/script\\u003e')
+    expect(json).toContain('\\u0026')
+  })
+  it('round-trips to the same value', () => {
+    const doc = productJsonLd({ ...inkCoat, summary: 'Line one\u2028line two <b>&</b>' }, S)
+    expect(JSON.parse(serializeJsonLd(doc))).toEqual(JSON.parse(JSON.stringify(doc)))
+    expect(serializeJsonLd(doc)).not.toContain('\u2028')
+  })
+})
+
+describe('<JsonLd>', () => {
+  it('renders one script element whose text cannot close it early', () => {
+    const html = renderToStaticMarkup(
+      h(JsonLd, { data: productJsonLd({ ...inkCoat, name: 'Coat</script><script>alert(1)</script>' }, S), id: 'product-ld' }),
+    )
+    expect(html.startsWith('<script id="product-ld" type="application/ld+json">')).toBe(true)
+    expect(html.match(/<\/script>/g)).toHaveLength(1)
+    expect(html).not.toContain('<script>alert')
+    const json = html.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, '')
+    expect(JSON.parse(json)).toMatchObject({ '@type': 'Product', name: 'Coat</script><script>alert(1)</script>' })
+  })
+})
+
+describe('inputs', () => {
+  it('accepts the catalogue product and the journal story as they are', () => {
+    // Compile-time checks: wave 3 passes getProduct() and getStory() results straight in.
+    const fromCatalogue = (p: ProductData): ProductLdInput => p
+    const fromJournal = (s: JournalStory): ArticleLdInput => s
+    expect(typeof fromCatalogue).toBe('function')
+    expect(typeof fromJournal).toBe('function')
+  })
+})
+
+describe('helpers', () => {
+  it('writes paise as a decimal rupee string', () => {
+    expect(paiseToDecimal(rupees(68_500))).toBe('68500.00')
+    expect(paiseToDecimal(12_345_50)).toBe('12345.50')
+    expect(paiseToDecimal(5)).toBe('0.05')
+    expect(paiseToDecimal(0)).toBe('0.00')
+    expect(paiseToDecimal(-1_50)).toBe('-1.50')
+    expect(() => paiseToDecimal(1.5)).toThrow()
+  })
+  it('maps stock to availability', () => {
+    expect(availabilityFor(0)).toBe('OutOfStock')
+    expect(availabilityFor(-2)).toBe('OutOfStock')
+    expect(availabilityFor(1)).toBe('LimitedAvailability')
+    expect(availabilityFor(LOW_STOCK_UNITS)).toBe('LimitedAvailability')
+    expect(availabilityFor(LOW_STOCK_UNITS + 1)).toBe('InStock')
+  })
+  it('totals stock from a count or a map of variants', () => {
+    expect(stockUnits(7)).toBe(7)
+    expect(stockUnits({ 11: 2, 12: 0, 13: 3 })).toBe(5)
+    expect(stockUnits({ 11: -1, 12: 1 })).toBe(1)
+  })
+  it('reads opening hours from the house-style sentence', () => {
+    expect(parseOpeningHours('Monday to Saturday, 10 am to 7 pm IST')).toEqual({
+      dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+      opens: '10:00',
+      closes: '19:00',
+    })
+    expect(parseOpeningHours('Saturday to Monday, 9.30 am to 12 pm')).toEqual({
+      dayOfWeek: ['Saturday', 'Sunday', 'Monday'],
+      opens: '09:30',
+      closes: '12:00',
+    })
+    expect(parseOpeningHours('Every day, all day')).toBeNull()
+  })
+  it('splits an Indian address into its parts', () => {
+    expect(postalAddress('14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001')).toEqual({
+      '@type': 'PostalAddress',
+      streetAddress: '14 Rampart Row, Kala Ghoda',
+      addressLocality: 'Mumbai',
+      addressRegion: 'Maharashtra',
+      postalCode: '400001',
+      addressCountry: 'IN',
+    })
+    expect(postalAddress('Kala Ghoda, Mumbai')).toEqual({
+      '@type': 'PostalAddress',
+      streetAddress: 'Kala Ghoda, Mumbai',
+      addressCountry: 'IN',
+    })
+  })
+})
+
+describe('organisation and website', () => {
+  it('describes the business with Indian contact routes and legal details', () => {
+    const org = organizationJsonLd(S)
+    expect(org).toMatchObject({
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      '@id': 'https://www.tenter.in/#organization',
+      name: 'Tenter',
+      legalName: 'Tenter Atelier Private Limited',
+      url: 'https://www.tenter.in/',
+      taxID: '27ABCDE1234F1Z5',
+      address: { addressLocality: 'Mumbai', postalCode: '400001', addressCountry: 'IN' },
+    })
+    expect(get(org, 'contactPoint', 0)).toMatchObject({
+      '@type': 'ContactPoint',
+      contactType: 'customer service',
+      telephone: '+91 22 6900 0418',
+      areaServed: 'IN',
+      hoursAvailable: { '@type': 'OpeningHoursSpecification', opens: '10:00', closes: '19:00' },
+    })
+    expect(get(org, 'contactPoint', 1)).toMatchObject({ contactType: 'grievance officer', name: 'Rohan Desai' })
+  })
+  it('offers the site search as a SearchAction', () => {
+    const site = websiteJsonLd(S)
+    expect(site).toMatchObject({
+      '@type': 'WebSite',
+      url: 'https://www.tenter.in/',
+      publisher: { '@id': 'https://www.tenter.in/#organization' },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: { '@type': 'EntryPoint', urlTemplate: 'https://www.tenter.in/search?q={search_term_string}' },
+        'query-input': 'required name=search_term_string',
+      },
+    })
+  })
+  it('puts both in one graph for the layout', () => {
+    const graph = get(siteJsonLd(S), '@graph') as { '@type': string }[]
+    expect(graph.map((n) => n['@type'])).toEqual(['Organization', 'WebSite'])
+  })
+})
+
+describe('productJsonLd', () => {
+  it('describes the product and its offer in rupees', () => {
+    const doc = productJsonLd(inkCoat, S, { stock: 18 })
+    expect(doc).toMatchObject({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: 'The Ink Coat',
+      url: 'https://www.tenter.in/products/the-ink-coat',
+      sku: '0412-09',
+      brand: { '@type': 'Brand', name: 'Tenter' },
+      material: 'Double-faced wool',
+      color: 'Ink, Loden, Tobacco',
+      countryOfOrigin: { '@type': 'Country', name: 'Portugal' },
+      audience: { suggestedGender: 'female' },
+      offers: {
+        '@type': 'Offer',
+        url: 'https://www.tenter.in/products/the-ink-coat',
+        priceCurrency: 'INR',
+        price: '68500.00',
+        availability: 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/NewCondition',
+        seller: { '@type': 'Organization', '@id': 'https://www.tenter.in/#organization', name: 'Tenter' },
+        hasMerchantReturnPolicy: { merchantReturnDays: 30, returnFees: 'https://schema.org/FreeReturn' },
+        shippingDetails: { shippingRate: { value: '0.00', currency: 'INR' } },
+      },
+    })
+    expect(get(doc, 'offers', 'priceSpecification')).toEqual([
+      { '@type': 'UnitPriceSpecification', price: '68500.00', priceCurrency: 'INR', valueAddedTaxIncluded: true },
+    ])
+  })
+  it('lists photographs only, main image first, as absolute URLs', () => {
+    expect(get(productJsonLd(inkCoat, S), 'image')).toEqual([
+      'https://www.tenter.in/images/products/ink-coat/1-full-length.jpg',
+      'https://www.tenter.in/images/products/ink-coat/2-front.jpg',
+    ])
+  })
+  it('includes the rating out of five when there are reviews', () => {
+    expect(get(productJsonLd(inkCoat, S), 'aggregateRating')).toEqual({
+      '@type': 'AggregateRating',
+      ratingValue: '4.8',
+      bestRating: '5',
+      worstRating: '1',
+      reviewCount: 32,
+    })
+    expect(get(productJsonLd({ ...inkCoat, rating: null, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
+    expect(get(productJsonLd({ ...inkCoat, rating: 45, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
+  })
+  it('follows live stock for availability', () => {
+    expect(get(productJsonLd(inkCoat, S, { stock: { 1: 0, 2: 0 } }), 'offers', 'availability')).toBe('https://schema.org/OutOfStock')
+    expect(get(productJsonLd(inkCoat, S, { stock: { 1: 2, 2: 0 } }), 'offers', 'availability')).toBe(
+      'https://schema.org/LimitedAvailability',
+    )
+    expect(get(productJsonLd(inkCoat, S), 'offers', 'availability')).toBeUndefined()
+  })
+  it('shows the sale price with the earlier price struck through', () => {
+    const doc = productJsonLd({ ...inkCoat, price: rupees(47_950), compareAtPrice: rupees(68_500) }, S)
+    expect(get(doc, 'offers', 'price')).toBe('47950.00')
+    expect(get(doc, 'offers', 'priceSpecification', 1)).toEqual({
+      '@type': 'UnitPriceSpecification',
+      priceType: 'https://schema.org/StrikethroughPrice',
+      price: '68500.00',
+      priceCurrency: 'INR',
+      valueAddedTaxIncluded: true,
+    })
+  })
+  it('marks men’s and unisex pieces', () => {
+    expect(get(productJsonLd({ ...inkCoat, side: 'men' }, S), 'audience', 'suggestedGender')).toBe('male')
+    expect(get(productJsonLd({ ...inkCoat, side: 'unisex' }, S), 'audience', 'suggestedGender')).toBe('unisex')
+  })
+})
+
+describe('breadcrumbJsonLd', () => {
+  it('numbers the trail and links every step that has a page', () => {
+    const doc = breadcrumbJsonLd([
+      { label: 'Women', href: '/women' },
+      { label: 'Coats & jackets', href: '/women/coats-jackets' },
+      { label: 'The Ink Coat' },
+    ])
+    expect(get(doc, 'itemListElement')).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Women', item: 'https://www.tenter.in/women' },
+      { '@type': 'ListItem', position: 2, name: 'Coats & jackets', item: 'https://www.tenter.in/women/coats-jackets' },
+      { '@type': 'ListItem', position: 3, name: 'The Ink Coat', item: undefined },
+    ])
+  })
+})
+
+describe('articleJsonLd', () => {
+  it('describes a journal story', () => {
+    const story = journalStories.find((s) => s.slug === 'making-the-reading-coat')!
+    const doc = articleJsonLd(story)
+    expect(doc).toMatchObject({
+      '@type': 'Article',
+      headline: story.title,
+      url: `https://www.tenter.in${story.href}`,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': `https://www.tenter.in${story.href}` },
+      image: [`https://www.tenter.in${story.hero.src}`],
+      datePublished: story.date,
+      dateModified: story.date,
+      author: [{ '@type': 'Person', name: story.author }],
+      publisher: { '@id': 'https://www.tenter.in/#organization' },
+      articleSection: story.category,
+    })
+  })
+  it('keeps headlines within 110 characters', () => {
+    const doc = articleJsonLd({
+      href: '/journal/long',
+      title: 'A'.repeat(140),
+      description: 'Long.',
+      date: '2026-10-16',
+      author: 'Meera Iyer',
+      hero: { src: '/images/editorial/atelier-cutting.jpg' },
+    })
+    expect((get(doc, 'headline') as string).length).toBeLessThanOrEqual(110)
+  })
+})
+
+describe('faqJsonLd', () => {
+  it('pairs questions with answers', () => {
+    expect(get(faqJsonLd([{ question: 'Is delivery free?', answer: 'Standard delivery is free across India.' }]), 'mainEntity')).toEqual([
+      {
+        '@type': 'Question',
+        name: 'Is delivery free?',
+        acceptedAnswer: { '@type': 'Answer', text: 'Standard delivery is free across India.' },
+      },
+    ])
+  })
+})

@@ -1,0 +1,23 @@
+.number {
+  font-weight: 600;
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+}
+
+.customer {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.muted {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}

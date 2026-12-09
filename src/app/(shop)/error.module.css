@@ -1,0 +1,38 @@
+/* A shop page that failed to draw: the global error's message and one action, inside the shop frame. */
+
+.body {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: var(--s-9) var(--gutter) var(--s-10);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+
+.title {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-heading);
+  letter-spacing: -0.02em;
+}
+
+.text {
+  font-size: var(--fs-body-long);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+}
+
+.text a {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.reference {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.actions {
+  margin-top: var(--s-4);
+}

@@ -1,0 +1,439 @@
+/* ───────── The page ───────── */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--s-7);
+  align-items: start;
+}
+
+.aside,
+.main {
+  min-width: 0;
+}
+
+@media (min-width: 1080px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  }
+
+  /* Status and price sit on the right on wide screens, first on narrow ones. */
+  .aside {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: var(--s-5);
+  }
+
+  .main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+.twoUp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--s-6);
+}
+
+@media (min-width: 768px) {
+  .twoUp {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.headerLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  font-size: var(--fs-ui);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.stack > p {
+  margin: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-items: start;
+  gap: var(--s-4);
+}
+
+.preview {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.problems {
+  font-size: var(--fs-ui);
+  color: var(--ink);
+}
+
+.problems p {
+  margin: 0 0 var(--s-1);
+}
+
+.problems ul {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--thread-text);
+}
+
+.statusButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+}
+
+.subheading {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+/* ───────── Moving up and down ───────── */
+
+.move {
+  display: inline-flex;
+  gap: var(--s-1);
+}
+
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.iconButton:disabled {
+  border-style: dashed;
+  color: var(--ink-muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.up {
+  transform: rotate(180deg);
+}
+
+/* ───────── Colours and sizes ───────── */
+
+.list {
+  margin: 0 0 var(--s-5);
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  min-height: 56px;
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.swatch {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+}
+
+.rowName {
+  flex: 1 1 8rem;
+  font-size: var(--fs-ui);
+}
+
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.inlineForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  width: 100%;
+  padding: var(--s-2) 0;
+}
+
+.hexPair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.colourInput {
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.colourInput:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.formButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+}
+
+/* ───────── Sizes and stock ───────── */
+
+.stockCell {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+
+.stockLink {
+  position: relative;
+}
+
+/* On touch screens the count (one or two figures) keeps its look but gains a 44 px target, from its right edge. */
+@media (pointer: coarse) {
+  .stockCell .stockLink::after {
+    content: '';
+    position: absolute;
+    inset: auto;
+    top: 50%;
+    right: -6px;
+    width: max(100% + 12px, 44px);
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+.skuText {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+}
+
+.skuChange {
+  font-size: var(--fs-small);
+}
+
+.skuForm {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) auto;
+  align-items: start;
+  gap: 0 var(--s-2);
+}
+
+.skuButtons {
+  display: inline-flex;
+  gap: var(--s-3);
+}
+
+.skuForm > :first-child {
+  min-width: 0;
+}
+
+.skuInput {
+  height: 40px;
+  font-size: var(--fs-ui);
+}
+
+.skuSave {
+  min-height: 40px;
+}
+
+.skuAlert {
+  grid-column: 1 / -1;
+  margin-top: var(--s-1);
+}
+
+/* ───────── Photographs ───────── */
+
+.photos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-6) var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .photoGrid {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+}
+
+.photo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.photoFrame {
+  aspect-ratio: 2 / 3;
+  background: var(--surface-sunk);
+}
+
+.photoImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.photoMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-2);
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.photoMeta strong {
+  font-weight: 600;
+}
+
+.photoAlt,
+.photoCaption {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.photoCaption {
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.photoActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+/* On touch screens Edit and Remove are as wide as the arrows beside them (44 px); the text button's own target adds the height. */
+@media (pointer: coarse) {
+  .photoActions > button {
+    min-width: 44px;
+  }
+}
+
+.upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  max-width: 36rem;
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}
+
+.file {
+  display: block;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--s-2);
+  border: 1px dashed var(--line);
+  background: var(--surface);
+  font-size: var(--fs-ui);
+}
+
+.file:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.file[aria-invalid='true'] {
+  border-color: var(--negative);
+}
+
+.uploadPreview {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s-3);
+  font-size: var(--fs-small);
+}
+
+.uploadPreview p {
+  margin: 0;
+}
+
+.uploadPreviewImage {
+  width: 80px;
+  height: 120px;
+  object-fit: contain;
+  background: var(--surface-sunk);
+}
+
+/*
+ * The sizes table has an Adjust form that shows over the rows below. On a tablet a wide table
+ * would scroll sideways in its own frame, which would also clip the open form: this one fits the
+ * page instead (its cells wrap), so the form shows whole.
+ */
+@media (min-width: 768px) and (max-width: 1079.98px) {
+  .adjustable.adjustable {
+    overflow: visible;
+  }
+}
+
+/* While the product's side is off (spec/SIDES.md §20.7). */
+.headerNote {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--ink-muted);
+  font-size: var(--fs-ui);
+}
+
+.sideOff {
+  margin-bottom: var(--s-5);
+}

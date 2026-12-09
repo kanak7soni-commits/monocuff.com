@@ -1,0 +1,225 @@
+.button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease);
+}
+
+.content {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.full {
+  display: grid;
+  width: 100%;
+}
+
+/*
+ * A full-width label that is longer than the screen is narrow ("Cancel and choose another way to
+ * pay" at 320 px) wraps onto a second line inside the button rather than running out of it.
+ */
+.full:not(.text) {
+  padding-block: 10px;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* On an inverse ground (the footer, the atelier band) the ring is weld, as everywhere else there. */
+:global(.inverse) .button:focus-visible {
+  outline-color: var(--focus-inverse);
+}
+
+/* Primary: ink fill. Hover deepens the ink and underlines the label. */
+.primary {
+  min-height: var(--primary-h);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.primary.lg {
+  min-height: 56px;
+}
+
+.primary:hover {
+  border-color: var(--inverse);
+  background: var(--inverse);
+  color: var(--surface);
+}
+
+/* Secondary: thread outline. */
+.secondary {
+  min-height: var(--control-h);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.secondary.lg {
+  min-height: var(--primary-h);
+}
+
+.secondary:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* Inverse: calico fill on indigo grounds. */
+.inverse {
+  min-height: var(--control-h);
+  border-color: var(--surface);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.inverse.lg {
+  min-height: var(--primary-h);
+}
+
+.inverse:hover {
+  border-color: var(--tag);
+  background: var(--tag);
+  color: var(--ink);
+}
+
+.inverse:focus-visible {
+  outline-color: var(--focus-inverse);
+}
+
+.primary:hover .content,
+.secondary:hover .content,
+.inverse:hover .content {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/*
+ * An amount in the words ("Pay ₹88,300") runs in the line, so the hover underline carries on under
+ * it: as its own inline-flex box it would stop at "Pay ".
+ */
+.content :global(.price) {
+  display: inline;
+}
+
+/* Text: an underlined action for small tasks in a list ("Move to wishlist"). */
+.text {
+  display: inline-grid;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  white-space: normal;
+  text-align: left;
+}
+
+.text.lg {
+  font-size: var(--fs-body);
+}
+
+.text:hover {
+  color: var(--thread-text);
+}
+
+.text:focus-visible {
+  outline-offset: 2px;
+}
+
+/* On touch screens a text action keeps its look but gains a 44 px target. */
+@media (pointer: coarse) {
+  .text::after {
+    content: '';
+    position: absolute;
+    inset: -10px -6px;
+  }
+}
+
+/* Disabled: dashed and muted, never just faded. Used for "Sold out" when every size has gone. */
+.button:disabled,
+.button:disabled:hover {
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.button:disabled .content {
+  text-decoration: none;
+}
+
+.text:disabled,
+.text:disabled:hover {
+  border: 0;
+  text-decoration: none;
+}
+
+/* Loading keeps the width: the label stays in place, hidden, under the spinner and loading label. */
+.loading {
+  cursor: progress;
+}
+
+.loading .content {
+  visibility: hidden;
+}
+
+.loading:hover .content {
+  text-decoration: none;
+}
+
+.loadingLayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 12px;
+  overflow: hidden;
+}
+
+.spinner {
+  flex: none;
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (forced-colors: active) {
+  .button {
+    border-color: ButtonText;
+  }
+}

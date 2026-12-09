@@ -1,0 +1,94 @@
+/*
+ * The heart over a photograph: a 44 px target. Full cards fill it with a calico plate; compact
+ * cards show a 32 px plate centred in it, so less of the photograph is covered.
+ */
+.icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plate {
+  display: grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  transition: background-color var(--dur-quick) var(--ease);
+}
+
+.sm .plate {
+  width: 32px;
+  height: 32px;
+}
+
+.icon:hover .plate {
+  background: var(--surface);
+}
+
+.icon:hover {
+  color: var(--thread-text);
+}
+
+.icon[aria-pressed='true']:hover {
+  color: var(--ink);
+}
+
+/* The ring sits on a calico halo so it stays visible over a dark photograph. */
+.icon:focus-visible {
+  outline: none;
+}
+
+.icon:focus-visible .plate {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* `auto`: the compact plate on phones, the full plate from 768 px. */
+@media (max-width: 767.98px) {
+  .auto .plate {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* Beside Add to bag in the phone's sticky bar: a 52 px square with a thread edge. */
+.square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.square:hover {
+  border-color: var(--ink);
+}
+
+.square:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .plate {
+    border: 1px solid ButtonText;
+  }
+}

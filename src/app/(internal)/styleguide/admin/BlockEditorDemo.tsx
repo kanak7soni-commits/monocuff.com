@@ -1,0 +1,57 @@
+'use client'
+
+import { useState } from 'react'
+import type { Block } from '@/content/types'
+import { factOptions, startingFacts } from '@/lib/site/facts'
+import { FIXED_SHOP_PATHS } from '@/lib/site/links'
+import { AdminSection } from '@/ui/admin/AdminSection'
+import { BlockEditor } from '@/ui/admin/BlockEditor'
+import type { PickedProduct } from '@/ui/admin/ProductPicker'
+
+const FACTS = factOptions(startingFacts)
+const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/legal/cookies', '/services/fittings', '/products/the-ink-coat']
+
+const PRODUCTS: Record<string, PickedProduct> = {
+  'the-ink-coat': { slug: 'the-ink-coat', name: 'The Ink Coat', fabricLine: 'Double-faced wool', price: 68_500_00 as PickedProduct['price'], side: 'women', image: { src: '/images/products/ink-coat/2-front.jpg', width: 1600, height: 2400, alt: '' }, inShop: true },
+}
+
+/** A page's sections in each state: conditions, one-side wording, a table, questions, a photograph and a product, with a problem and house-style notes. */
+const BLOCKS: Block[] = [
+  { type: 'h2', text: 'Women’s clothing', id: 'women', oneSide: { women: 'Clothing sizes' }, shownWhen: ['both', 'women'] },
+  { type: 'p', text: 'Free returns within {{returnDays}} days. [Book a fitting](/services/fittings) if you are between sizes!', shownWhen: ['both', 'women'] },
+  {
+    type: 'table',
+    caption: 'Delivery times in working days',
+    head: ['Where', 'Standard', 'Express'],
+    numeric: [false, true, true],
+    rows: [['Metro cities', '2–3', '1'], { cells: ['Rest of India', '4–6', '—'], shownWhen: ['both'] }],
+  },
+  { type: 'list', items: ['Bust: around the fullest part.', { text: 'Chest: around the fullest part of the chest.', shownWhen: ['both', 'men'] }] },
+  { type: 'faq', items: [{ question: 'How long do I have to return an item?', answer: '{{returnDays}} days from delivery.' }] },
+  { type: 'image', src: '/images/editorial/atelier-threading.jpg', alt: 'A tailor threads a needle at a work table, a tape measure around the neck', title: 'The atelier.', layout: 'wide' },
+  { type: 'quote', text: 'You can see how a coat was made by looking inside it. That is why we bind every seam.', cite: 'Ana Ribeiro, head cutter' },
+  { type: 'product', slug: 'the-ink-coat' },
+  { type: 'sizeChart', chart: 'women', unit: 'cm' },
+]
+
+/** BlockEditor in a working state for /styleguide/admin (nothing is saved). */
+export function BlockEditorDemo() {
+  const [blocks, setBlocks] = useState<Block[]>(BLOCKS)
+  return (
+    <AdminSection
+      title="BlockEditor"
+      description="A page's or story's sections: open one to edit it, move it, remove it (with Undo), add a section from the menu, Add link, Insert a fact, When the shop sells one side, live checks under each section."
+    >
+      <BlockEditor
+        blocks={blocks}
+        onChange={(next) => setBlocks(next)}
+        errors={{ 'blocks.1.text': 'There is no page at /services/fitings. Check the address, or choose a page from the list.' }}
+        variant="page"
+        facts={FACTS}
+        paths={PATHS}
+        products={PRODUCTS}
+        canUpload={false}
+      />
+    </AdminSection>
+  )
+}
