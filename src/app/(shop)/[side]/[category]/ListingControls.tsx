@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   createContext,
@@ -455,7 +456,7 @@ function FacetPanel({
       <div className={styles.panel} role="group" aria-label={title} ref={panelRef}>
         {facetKey === 'sizes' ? (
           <p className={styles.panelGuide}>
-            <a href={SIZE_GUIDE_HREF}>Size guide</a>
+            <Link href={SIZE_GUIDE_HREF}>Size guide</Link>
           </p>
         ) : null}
         <ul className={styles.options}>
@@ -572,9 +573,9 @@ function SheetForm({ facets, total, change, hydrated }: { facets: Facets; total:
       {facets.sizes.length ? (
         <fieldset className={styles.sheetSection}>
           <legend className={styles.sheetHeading}>Size</legend>
-          <a href={SIZE_GUIDE_HREF} className={styles.sheetGuide}>
+          <Link href={SIZE_GUIDE_HREF} className={styles.sheetGuide}>
             Size guide
-          </a>
+          </Link>
           <div className={styles.sizeTiles}>
             {facets.sizes.map((option) => {
               const checked = query.sizes.includes(option.value)
