@@ -105,8 +105,8 @@ function form(fields: Record<string, string | string[] | Blob>): FormData {
   return data
 }
 
-async function categoryId(side: 'women' | 'men' | 'unisex', slug: string) {
-  const [row] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.side, side), eq(categories.slug, slug)))
+async function categoryId(slug: string) {
+  const [row] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.side, 'men'), eq(categories.slug, slug)))
   return row!.id
 }
 
@@ -125,24 +125,23 @@ async function productRow(slug: string) {
   return row!
 }
 
-/** The details form's fields for a women's coat, with any changes. */
+/** The details form's fields for a shirt, with any changes. */
 async function detailsFields(changes: Record<string, string> = {}): Promise<Record<string, string>> {
   return {
-    name: 'The Atelier Cape',
-    fabricLine: 'in boiled wool',
-    side: 'women',
-    categoryId: String(await categoryId('women', 'coats-jackets')),
+    name: 'The Resort Shirt',
+    fabricLine: 'in cotton voile',
+    categoryId: String(await categoryId('cuban-collar-shirts')),
     fabricId: '',
-    summary: 'A short cape in boiled wool that fastens with two horn toggles at the throat.',
-    description: 'A short cape in boiled wool.\n\nIt fastens with two horn toggles.',
-    features: 'Two horn toggles\nSlits for the arms',
-    composition: '100% boiled wool',
-    'care.dry-clean': 'on',
-    'careLabel.dry-clean': 'Dry clean only',
-    countryOfOrigin: 'Portugal',
-    styleCode: '0777-01',
-    sizeSystem: 'women-letter',
-    hsn: '6202',
+    summary: 'A light half-sleeved shirt in cotton voile, with an open collar that lies flat.',
+    description: 'A light half-sleeved shirt in cotton voile.\n\nIts open collar lies flat.',
+    features: 'Open collar\nStraight hem with side vents',
+    composition: '100% cotton',
+    'care.machine-wash-30': 'on',
+    'careLabel.machine-wash-30': 'Machine wash at 30 °C',
+    countryOfOrigin: 'India',
+    styleCode: 'RS-601',
+    sizeSystem: 'shirt',
+    hsn: '62052000',
     gstKind: 'apparel',
     label: '',
     ...changes,
@@ -155,7 +154,7 @@ async function photograph(width: number, format: 'jpeg' | 'png' | 'webp' = 'jpeg
   return format === 'png' ? image.png().toBuffer() : format === 'webp' ? image.webp().toBuffer() : image.jpeg({ quality: 90 }).toBuffer()
 }
 
-const ALT = 'A woman in the Atelier Cape, seen full length from the front against a pale wall'
+const ALT = 'The Resort Shirt in sky, laid flat, seen from the front'
 
 /** A shopper's checkout, paid by card (the order waits for payment until the card is charged). */
 function checkoutDetails() {
@@ -179,9 +178,9 @@ function nameFor(slug: string) {
     .join(' ')
 }
 
-async function newDraft(slug: string, sizes = 'XS, S, M', styleCode = '0777-01') {
+async function newDraft(slug: string, sizes = 'S, M, L', styleCode = 'RS-601') {
   const result = await as('manager', async () =>
-    createProductAction(null, form({ ...(await detailsFields({ name: nameFor(slug), styleCode })), slug, price: '42,000', salePrice: '', colourName: 'Ink', colourHex: '#22273a', sizes })),
+    createProductAction(null, form({ ...(await detailsFields({ name: nameFor(slug), styleCode })), slug, price: '1,099', salePrice: '', colourName: 'Sky', colourHex: '#bfd3e6', sizes })),
   )
   expect(result).toMatchObject({ ok: true, slug })
   return slug
@@ -206,52 +205,52 @@ describe('prices in rupees', () => {
     const same = priceSchema.safeParse({ price: '68,500', salePrice: '68500' })
     expect(same.success).toBe(false)
     expect(same.error!.issues[0]).toMatchObject({ path: ['salePrice'], message: 'The sale price must be lower than the price.' })
-    expect(priceSchema.safeParse({ price: '', salePrice: '' }).error!.issues[0]).toMatchObject({ path: ['price'], message: 'Enter the price, for example 68,500.' })
+    expect(priceSchema.safeParse({ price: '', salePrice: '' }).error!.issues[0]).toMatchObject({ path: ['price'], message: 'Enter the price, for example 1,199.' })
     expect(priceSchema.safeParse({ price: '6,00,00,000' }).error!.issues[0]!.message).toBe('Enter an amount of ₹50,00,000 or less.')
   })
 
   it('saves a price and a sale price, records both, and expires the shop’s catalogue so it shows them at once', async () => {
-    const before = await productRow('the-check-overcoat')
-    expect(before).toMatchObject({ price: 54_000_00, compareAtPrice: null })
-    const result = await as('manager', () => updatePriceAction(null, form({ product: 'the-check-overcoat', price: '56,000', salePrice: '44,800' })))
-    expect(result).toEqual({ ok: true, message: 'The Check Overcoat now costs ₹44,800, reduced from ₹56,000.' })
+    const before = await productRow('the-poplin-shirt')
+    expect(before).toMatchObject({ price: 849_00, compareAtPrice: null })
+    const result = await as('manager', () => updatePriceAction(null, form({ product: 'the-poplin-shirt', price: '899', salePrice: '749' })))
+    expect(result).toEqual({ ok: true, message: 'The Poplin Shirt now costs ₹749, reduced from ₹899.' })
     // What customers pay is products.price; the full price waits in compare_at_price while it is on sale.
-    expect(await productRow('the-check-overcoat')).toMatchObject({ price: 44_800_00, compareAtPrice: 56_000_00 })
+    expect(await productRow('the-poplin-shirt')).toMatchObject({ price: 749_00, compareAtPrice: 899_00 })
     expect(cache.tags).toEqual([['catalog', { expire: 0 }]])
     expect(cache.refreshed).toBe(1)
     // The shop reads it: the product page's price and the Sale collection.
-    expect(await getProduct('the-check-overcoat')).toMatchObject({ price: 44_800_00, compareAtPrice: 56_000_00 })
-    expect((await listProducts({ side: 'women', onSale: true })).map((p) => p.slug)).toContain('the-check-overcoat')
-    const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.entityId, 'the-check-overcoat'), eq(staffActions.action, 'product.price_changed'))).orderBy(desc(staffActions.id))
-    expect(entry!.detail).toMatchObject({ from: { price: 54_000_00, salePrice: null }, to: { price: 56_000_00, salePrice: 44_800_00 } })
+    expect(await getProduct('the-poplin-shirt')).toMatchObject({ price: 749_00, compareAtPrice: 899_00 })
+    expect((await listProducts({ side: 'men', onSale: true })).map((p) => p.slug)).toContain('the-poplin-shirt')
+    const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.entityId, 'the-poplin-shirt'), eq(staffActions.action, 'product.price_changed'))).orderBy(desc(staffActions.id))
+    expect(entry!.detail).toMatchObject({ from: { price: 849_00, salePrice: null }, to: { price: 899_00, salePrice: 749_00 } })
 
     // Ending the sale takes it out of Sale.
-    expect(await as('owner', () => updatePriceAction(null, form({ product: 'the-check-overcoat', price: '54000', salePrice: '' })))).toMatchObject({ ok: true })
-    expect(await productRow('the-check-overcoat')).toMatchObject({ price: 54_000_00, compareAtPrice: null })
-    expect((await listProducts({ side: 'women', onSale: true })).map((p) => p.slug)).not.toContain('the-check-overcoat')
+    expect(await as('owner', () => updatePriceAction(null, form({ product: 'the-poplin-shirt', price: '849', salePrice: '' })))).toMatchObject({ ok: true })
+    expect(await productRow('the-poplin-shirt')).toMatchObject({ price: 849_00, compareAtPrice: null })
+    expect((await listProducts({ side: 'men', onSale: true })).map((p) => p.slug)).not.toContain('the-poplin-shirt')
   })
 
   it('refuses a sale price at or above the price beside the field, and changes nothing', async () => {
-    const result = await as('manager', () => updatePriceAction(null, form({ product: 'the-check-overcoat', price: '54,000', salePrice: '60,000' })))
+    const result = await as('manager', () => updatePriceAction(null, form({ product: 'the-poplin-shirt', price: '849', salePrice: '899' })))
     expect(result).toEqual({ ok: false, message: 'Please check the price.', fieldErrors: { salePrice: 'The sale price must be lower than the price.' } })
-    expect(await productRow('the-check-overcoat')).toMatchObject({ price: 54_000_00, compareAtPrice: null })
+    expect(await productRow('the-poplin-shirt')).toMatchObject({ price: 849_00, compareAtPrice: null })
     expect(cache.tags).toEqual([])
   })
 
   it('refuses the same in the server function, whoever calls it, and an amount that is not whole rupees', async () => {
     const arjun = await actor('manager')
-    expect(await updateProductPrice(arjun, 'the-check-overcoat', { price: 54_000_00, salePrice: 54_000_00 })).toMatchObject({
+    expect(await updateProductPrice(arjun, 'the-poplin-shirt', { price: 849_00, salePrice: 849_00 })).toMatchObject({
       ok: false,
       fieldErrors: { salePrice: 'The sale price must be lower than the price.' },
     })
-    expect(await updateProductPrice(arjun, 'the-check-overcoat', { price: 54_000_50, salePrice: null })).toMatchObject({ ok: false, fieldErrors: { price: expect.any(String) } })
-    expect(await productRow('the-check-overcoat')).toMatchObject({ price: 54_000_00, compareAtPrice: null })
+    expect(await updateProductPrice(arjun, 'the-poplin-shirt', { price: 849_50, salePrice: null })).toMatchObject({ ok: false, fieldErrors: { price: expect.any(String) } })
+    expect(await productRow('the-poplin-shirt')).toMatchObject({ price: 849_00, compareAtPrice: null })
   })
 
   it('tells the shop’s proxy to read its product addresses again, so an archived product is gone at once', async () => {
     const before = catalogueChangedAt()
     await new Promise((resolve) => setTimeout(resolve, 2))
-    expect(await as('manager', () => updatePriceAction(null, form({ product: 'the-check-overcoat', price: '54,000', salePrice: '' })))).toMatchObject({ ok: true })
+    expect(await as('manager', () => updatePriceAction(null, form({ product: 'the-poplin-shirt', price: '849', salePrice: '' })))).toMatchObject({ ok: true })
     expect(catalogueChangedAt()).toBeGreaterThan(before)
   })
 })
@@ -263,31 +262,31 @@ describe('who may change products', () => {
     const neha = await actor('assistant')
     const refusal = { ok: false, message: 'Only managers and owners can do this.' }
     const details = productDetailsSchema.parse(detailsFromForm(form(await detailsFields())))
-    expect(await updateProductPrice(neha, 'the-ink-coat', { price: 1_00, salePrice: null })).toEqual(refusal)
-    expect(await updateProductDetails(neha, 'the-ink-coat', details)).toEqual(refusal)
-    expect(await setProductStatus(neha, 'the-ink-coat', 'archived')).toEqual(refusal)
-    expect(await addColour(neha, 'the-ink-coat', { name: 'Red', hex: '#AA0000' })).toEqual(refusal)
-    expect(await addSize(neha, 'the-ink-coat', 'XXL')).toEqual(refusal)
-    expect(await updateSku(neha, 'the-ink-coat', (await variantOf('the-ink-coat', 'Ink', 'M')).id, 'X-1')).toEqual(refusal)
-    expect(await addImage(neha, 'the-ink-coat', await photograph(1200), { alt: ALT, caption: null, role: 'gallery', colourId: null })).toEqual(refusal)
+    expect(await updateProductPrice(neha, 'the-oxford-shirt', { price: 1_00, salePrice: null })).toEqual(refusal)
+    expect(await updateProductDetails(neha, 'the-oxford-shirt', details)).toEqual(refusal)
+    expect(await setProductStatus(neha, 'the-oxford-shirt', 'archived')).toEqual(refusal)
+    expect(await addColour(neha, 'the-oxford-shirt', { name: 'Red', hex: '#AA0000' })).toEqual(refusal)
+    expect(await addSize(neha, 'the-oxford-shirt', '4XL')).toEqual(refusal)
+    expect(await updateSku(neha, 'the-oxford-shirt', (await variantOf('the-oxford-shirt', 'White', 'M')).id, 'X-1')).toEqual(refusal)
+    expect(await addImage(neha, 'the-oxford-shirt', await photograph(1200), { alt: ALT, caption: null, role: 'gallery', colourId: null })).toEqual(refusal)
     expect(
-      await createProduct(neha, { details, slug: 'the-assistants-coat', prices: { price: 1_000_00, salePrice: null }, colour: { name: 'Ink', hex: '#22273A' }, sizes: ['M'] }),
+      await createProduct(neha, { details, slug: 'the-assistants-shirt', prices: { price: 1_000_00, salePrice: null }, colour: { name: 'Sky', hex: '#BFD3E6' }, sizes: ['M'] }),
     ).toEqual(refusal)
     // The actions say the same, and nothing in the shop is expired.
-    expect(await as('assistant', () => updatePriceAction(null, form({ product: 'the-ink-coat', price: '1' })))).toEqual(refusal)
-    expect(await as('assistant', () => setStatusAction(null, form({ product: 'the-ink-coat', status: 'archived' })))).toEqual(refusal)
-    expect(await as('assistant', async () => createProductAction(null, form({ ...(await detailsFields()), slug: 'x', price: '1', colourName: 'Ink', colourHex: '#22273A', sizes: 'M' })))).toEqual(
+    expect(await as('assistant', () => updatePriceAction(null, form({ product: 'the-oxford-shirt', price: '1' })))).toEqual(refusal)
+    expect(await as('assistant', () => setStatusAction(null, form({ product: 'the-oxford-shirt', status: 'archived' })))).toEqual(refusal)
+    expect(await as('assistant', async () => createProductAction(null, form({ ...(await detailsFields()), slug: 'x', price: '1', colourName: 'Sky', colourHex: '#BFD3E6', sizes: 'M' })))).toEqual(
       refusal,
     )
     expect(cache.tags).toEqual([])
-    expect(await productRow('the-ink-coat')).toMatchObject({ price: 68_500_00, status: 'active' })
+    expect(await productRow('the-oxford-shirt')).toMatchObject({ price: 999_00, status: 'active' })
 
-    const m = await variantOf('the-ink-coat', 'Ink', 'M')
+    const m = await variantOf('the-oxford-shirt', 'White', 'M')
     expect(await as('assistant', () => adjustStockAction(null, form({ variantId: String(m.id), reason: 'received', quantity: '1', note: '' })))).toMatchObject({ ok: true, stock: m.stock + 1 })
   })
 
   it('refuses a signed-out browser', async () => {
-    expect(await asBrowser(newBrowser(), () => updatePriceAction(null, form({ product: 'the-ink-coat', price: '1' })))).toEqual({
+    expect(await asBrowser(newBrowser(), () => updatePriceAction(null, form({ product: 'the-oxford-shirt', price: '1' })))).toEqual({
       ok: false,
       message: 'You have been signed out. Please sign in again.',
     })
@@ -300,29 +299,29 @@ describe('who may change products', () => {
 describe('adding a product', () => {
   it('saves a draft with its first colour, every size at no stock, SKUs from the style code, and an audit entry', async () => {
     const result = await as('manager', async () =>
-      createProductAction(null, form({ ...(await detailsFields()), slug: 'the-atelier-cape', price: '38,500', salePrice: '', colourName: 'Ink', colourHex: '#22273a', sizes: 'XS, S, M, L' })),
+      createProductAction(null, form({ ...(await detailsFields()), slug: 'the-resort-shirt', price: '1,149', salePrice: '', colourName: 'Sky', colourHex: '#bfd3e6', sizes: 'S, M, L, XL' })),
     )
-    expect(result).toEqual({ ok: true, slug: 'the-atelier-cape', message: 'The Atelier Cape is saved as a draft. Add photographs and stock, then publish it.' })
-    const product = await getOfficeProduct('the-atelier-cape')
-    expect(product).toMatchObject({ status: 'draft', price: 38_500_00, salePrice: null, sizes: ['XS', 'S', 'M', 'L'], stockTotal: 0, everPublished: false })
-    expect(product!.colours).toEqual([expect.objectContaining({ name: 'Ink', hex: '#22273A' })])
+    expect(result).toEqual({ ok: true, slug: 'the-resort-shirt', message: 'The Resort Shirt is saved as a draft. Add photographs and stock, then publish it.' })
+    const product = await getOfficeProduct('the-resort-shirt')
+    expect(product).toMatchObject({ status: 'draft', price: 1_149_00, salePrice: null, sizes: ['S', 'M', 'L', 'XL'], stockTotal: 0, everPublished: false })
+    expect(product!.colours).toEqual([expect.objectContaining({ name: 'Sky', hex: '#BFD3E6' })])
     expect(product!.variants.map((v) => [v.sku, v.stock])).toEqual([
-      ['0777-01-01-XS', 0],
-      ['0777-01-01-S', 0],
-      ['0777-01-01-M', 0],
-      ['0777-01-01-L', 0],
+      ['RS-601-01-S', 0],
+      ['RS-601-01-M', 0],
+      ['RS-601-01-L', 0],
+      ['RS-601-01-XL', 0],
     ])
     expect(product!.details).toMatchObject({
-      description: ['A short cape in boiled wool.', 'It fastens with two horn toggles.'],
-      features: ['Two horn toggles', 'Slits for the arms'],
-      care: [{ symbol: 'dry-clean', label: 'Dry clean only' }],
+      description: ['A light half-sleeved shirt in cotton voile.', 'Its open collar lies flat.'],
+      features: ['Open collar', 'Straight hem with side vents'],
+      care: [{ symbol: 'machine-wash-30', label: 'Machine wash at 30 °C' }],
     })
     expect(product!.publishProblems).toEqual(['Add a main photograph.', 'Put at least one size in stock.'])
-    const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.action, 'product.created'), eq(staffActions.entityId, 'the-atelier-cape')))
+    const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.action, 'product.created'), eq(staffActions.entityId, 'the-resort-shirt')))
     expect(entry).toBeTruthy()
     // A draft is not in the shop.
-    expect(await getProduct('the-atelier-cape')).toBeNull()
-    expect(await readProductSlugs()).not.toContain('the-atelier-cape')
+    expect(await getProduct('the-resort-shirt')).toBeNull()
+    expect(await readProductSlugs()).not.toContain('the-resort-shirt')
   })
 
   it('puts each problem beside its field', async () => {
@@ -330,12 +329,12 @@ describe('adding a product', () => {
       createProductAction(
         null,
         form({
-          ...(await detailsFields({ name: '', categoryId: String(await categoryId('men', 'shirts')), hsn: '62', 'measurements.0.label': 'Chest' })),
+          ...(await detailsFields({ name: '', categoryId: String(await categoryId('oxford-shirts')), hsn: '62', 'measurements.0.label': 'Chest' })),
           slug: 'new',
-          price: '38,500',
-          salePrice: '40,000',
+          price: '1,149',
+          salePrice: '1,299',
           colourName: '',
-          colourHex: 'ink',
+          colourHex: 'sky',
           sizes: 'S, S',
         }),
       ),
@@ -343,49 +342,62 @@ describe('adding a product', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors).toMatchObject({
-      name: 'Enter the product’s name, for example The Ink Coat.',
-      hsn: 'Enter the 4, 6 or 8-figure HSN code, for example 6202.',
+      name: 'Enter the product’s name, for example The Oxford Shirt.',
+      hsn: 'Enter the 4, 6 or 8-figure HSN code, for example 62052000.',
       'measurements.0.point': 'Use the letter on the drawing, A to Z.',
       slug: 'This address is used by the office. Choose another, for example the product’s name.',
       salePrice: 'The sale price must be lower than the price.',
-      colourName: 'Enter the colour’s name, for example Ink.',
+      colourName: 'Enter the colour’s name, for example Sky.',
       colourHex: 'Choose the colour, or type it as # and six figures, for example #22273A.',
       sizes: 'Enter each size once.',
     })
-    // A category on the other side is caught by the server, once the form itself is right.
-    const sideMismatch = await as('manager', async () =>
-      createProductAction(null, form({ ...(await detailsFields({ categoryId: String(await categoryId('men', 'shirts')) })), slug: 'the-mismatched-cape', price: '1,000', colourName: 'Ink', colourHex: '#22273A', sizes: 'M' })),
-    )
-    expect(sideMismatch).toMatchObject({ ok: false, fieldErrors: { categoryId: 'Choose a category on the same side as the product.' } })
+    // A category the shop does not sell (a women's one, kept in an older database) is caught by
+    // the server, once the form itself is right.
+    const [stray] = await db.insert(categories).values({ side: 'women', slug: 'dresses', name: 'Dresses', sort: 99 }).returning({ id: categories.id })
+    try {
+      const strayCategory = await as('manager', async () =>
+        createProductAction(null, form({ ...(await detailsFields({ categoryId: String(stray!.id) })), slug: 'the-stray-shirt', price: '1,000', colourName: 'Sky', colourHex: '#BFD3E6', sizes: 'M' })),
+      )
+      expect(strayCategory).toMatchObject({ ok: false, fieldErrors: { categoryId: 'Choose a category.' } })
+      expect(await getOfficeProduct('the-stray-shirt')).toBeNull()
+    } finally {
+      await db.delete(categories).where(eq(categories.id, stray!.id))
+    }
     const taken = await as('manager', async () =>
-      createProductAction(null, form({ ...(await detailsFields()), slug: 'the-ink-coat', price: '1,000', colourName: 'Ink', colourHex: '#22273A', sizes: 'M' })),
+      createProductAction(null, form({ ...(await detailsFields()), slug: 'the-oxford-shirt', price: '1,000', colourName: 'Sky', colourHex: '#BFD3E6', sizes: 'M' })),
     )
     expect(taken).toMatchObject({ ok: false, fieldErrors: { slug: expect.stringContaining('Another product has this web address') } })
   })
 
   it('changes the words of a product in the shop, keeps its address, and expires the catalogue', async () => {
-    const fields = await detailsFields({ name: 'The Ink Coat', fabricLine: 'in double-faced wool', summary: 'A long coat in double-faced wool with a deep collar, cut and sewn in Portugal.', styleCode: '0412-09' })
-    const changed = await as('owner', () => updateDetailsAction(null, form({ ...fields, product: 'the-ink-coat', slug: 'the-new-ink-coat' })))
+    const fields = await detailsFields({
+      name: 'The Oxford Shirt',
+      fabricLine: 'in Oxford cotton',
+      categoryId: String(await categoryId('oxford-shirts')),
+      summary: 'An everyday button-down in soft Oxford cotton, cut and sewn in Bengaluru.',
+      styleCode: 'OX-101',
+    })
+    const changed = await as('owner', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt', slug: 'the-new-oxford-shirt' })))
     expect(changed).toMatchObject({ ok: false, fieldErrors: { slug: expect.stringContaining('cannot change once the product has been in the shop') } })
-    const saved = await as('owner', () => updateDetailsAction(null, form({ ...fields, product: 'the-ink-coat' })))
-    expect(saved).toMatchObject({ ok: true, slug: 'the-ink-coat', message: 'The Ink Coat is saved.' })
-    expect((await productRow('the-ink-coat')).summary).toBe('A long coat in double-faced wool with a deep collar, cut and sewn in Portugal.')
+    const saved = await as('owner', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt' })))
+    expect(saved).toMatchObject({ ok: true, slug: 'the-oxford-shirt', message: 'The Oxford Shirt is saved.' })
+    expect((await productRow('the-oxford-shirt')).summary).toBe('An everyday button-down in soft Oxford cotton, cut and sewn in Bengaluru.')
     expect(cache.tags).toContainEqual(['catalog', { expire: 0 }])
-    expect((await getProduct('the-ink-coat'))!.summary).toContain('cut and sewn in Portugal')
+    expect((await getProduct('the-oxford-shirt'))!.summary).toContain('cut and sewn in Bengaluru')
   })
 
   it('lets a draft change its address, and other products’ Complete the look follow it', async () => {
-    await newDraft('the-draft-wrap')
+    await newDraft('the-draft-shirt')
     const manager = await actor('manager')
-    const details = productDetailsSchema.parse(detailsFromForm(form(await detailsFields({ name: 'The Draft Wrap' }))))
-    expect(await updateProductDetails(manager, 'the-draft-wrap', { ...details, newSlug: 'the-wool-wrap' })).toMatchObject({ ok: true, slug: 'the-wool-wrap' })
-    expect(await getOfficeProduct('the-draft-wrap')).toBeNull()
-    expect(await getOfficeProduct('the-wool-wrap')).toMatchObject({ name: 'The Draft Wrap' })
+    const details = productDetailsSchema.parse(detailsFromForm(form(await detailsFields({ name: 'The Draft Shirt' }))))
+    expect(await updateProductDetails(manager, 'the-draft-shirt', { ...details, newSlug: 'the-voile-shirt' })).toMatchObject({ ok: true, slug: 'the-voile-shirt' })
+    expect(await getOfficeProduct('the-draft-shirt')).toBeNull()
+    expect(await getOfficeProduct('the-voile-shirt')).toMatchObject({ name: 'The Draft Shirt' })
 
     // Its history reads whole under the new address, SKU changes (recorded against the size) included.
-    const wrap = (await getOfficeProduct('the-wool-wrap'))!
-    expect(await updateSku(manager, 'the-wool-wrap', wrap.variants[0]!.id, '0777-01-01-XS-B')).toMatchObject({ ok: true })
-    expect((await productHistory(wrap.id)).map((e) => [e.action, e.label])).toEqual([
+    const draft = (await getOfficeProduct('the-voile-shirt'))!
+    expect(await updateSku(manager, 'the-voile-shirt', draft.variants[0]!.id, 'RS-601-01-S-B')).toMatchObject({ ok: true })
+    expect((await productHistory(draft.id)).map((e) => [e.action, e.label])).toEqual([
       ['variant.updated', 'Size changed'],
       ['product.updated', 'Details changed'],
       ['product.created', 'Product added'],
@@ -397,24 +409,24 @@ describe('adding a product', () => {
 
 describe('colours and sizes', () => {
   it('adds a colour in every size and a size in every colour, at no stock, with their SKUs', async () => {
-    await newDraft('the-colour-test', 'S, M', '0888-02')
-    expect(await as('manager', () => addColourAction(null, form({ product: 'the-colour-test', name: 'Loden', hex: '#5b5e45' })))).toEqual({
+    await newDraft('the-colour-test', 'S, M', 'RS-602')
+    expect(await as('manager', () => addColourAction(null, form({ product: 'the-colour-test', name: 'Sage', hex: '#b7c4ae' })))).toEqual({
       ok: true,
-      message: 'Loden is added, with all 2 sizes at no stock.',
+      message: 'Sage is added, with all 2 sizes at no stock.',
     })
-    expect(await as('manager', () => addColourAction(null, form({ product: 'the-colour-test', name: 'loden', hex: '#5b5e45' })))).toMatchObject({
+    expect(await as('manager', () => addColourAction(null, form({ product: 'the-colour-test', name: 'sage', hex: '#b7c4ae' })))).toMatchObject({
       ok: false,
-      fieldErrors: { name: 'The Colour Test already comes in loden.' },
+      fieldErrors: { name: 'The Colour Test already comes in sage.' },
     })
     const manager = await actor('manager')
     expect(await addSize(manager, 'the-colour-test', 'L')).toEqual({ ok: true, message: 'Size L is added in all 2 colours, at no stock.' })
     expect(await addSize(manager, 'the-colour-test', 'l')).toMatchObject({ ok: false, fieldErrors: { size: expect.stringContaining('already has size l') } })
     const product = await getOfficeProduct('the-colour-test')
     expect(product!.sizes).toEqual(['S', 'M', 'L'])
-    expect(product!.variants.map((v) => v.sku).sort()).toEqual(['0888-02-01-L', '0888-02-01-M', '0888-02-01-S', '0888-02-02-L', '0888-02-02-M', '0888-02-02-S'].sort())
+    expect(product!.variants.map((v) => v.sku).sort()).toEqual(['RS-602-01-L', 'RS-602-01-M', 'RS-602-01-S', 'RS-602-02-L', 'RS-602-02-M', 'RS-602-02-S'].sort())
     // A style code shared with another product still gives each size a SKU of its own.
-    await newDraft('the-twin-test', 'S', '0888-02')
-    expect((await getOfficeProduct('the-twin-test'))!.variants.map((v) => v.sku)).toEqual(['0888-02-01-S-2'])
+    await newDraft('the-twin-test', 'S', 'RS-602')
+    expect((await getOfficeProduct('the-twin-test'))!.variants.map((v) => v.sku)).toEqual(['RS-602-01-S-2'])
 
     // Renaming keeps the size's rows (stock, requests); moving reorders it in every colour.
     expect(await renameSize(manager, 'the-colour-test', 'L', 'XL')).toEqual({ ok: true, message: 'Size L is now size XL.' })
@@ -422,7 +434,7 @@ describe('colours and sizes', () => {
     expect((await getOfficeProduct('the-colour-test'))!.sizes).toEqual(['S', 'XL', 'M'])
     // A SKU is unique across the shop.
     const variant = (await getOfficeProduct('the-colour-test'))!.variants[0]!
-    expect(await updateSku(manager, 'the-colour-test', variant.id, '0412-09-01-M')).toMatchObject({ ok: false, fieldErrors: { sku: '0412-09-01-M is already used by another size.' } })
+    expect(await updateSku(manager, 'the-colour-test', variant.id, 'OX-101-01-M')).toMatchObject({ ok: false, fieldErrors: { sku: 'OX-101-01-M is already used by another size.' } })
   })
 })
 
@@ -462,7 +474,7 @@ describe('photographs', () => {
     const base = { caption: '', role: 'gallery', colourId: '' }
     expect(imageDetailsSchema.safeParse({ ...base, alt: '' }).error!.issues[0]!.message).toContain('Describe what the photograph shows')
     expect(imageDetailsSchema.safeParse({ ...base, alt: 'IMG_2041.jpg' }).error!.issues[0]!.message).toBe('Describe what the photograph shows rather than its file name.')
-    expect(imageDetailsSchema.safeParse({ ...base, alt: 'Product photo' }).error!.issues[0]!.message).toBe('Say what is in the photograph: who or what, the colour and the view.')
+    expect(imageDetailsSchema.safeParse({ ...base, alt: 'Product photo' }).error!.issues[0]!.message).toBe('Say what is in the photograph: the shirt, its colour and the view.')
     expect(imageDetailsSchema.safeParse({ ...base, alt: ALT }).data).toEqual({ alt: ALT, caption: null, role: 'gallery', colourId: null })
   })
 
@@ -483,12 +495,12 @@ describe('photographs', () => {
     const noAlt = await as('manager', () => upload('http://localhost:3000', { file, alt: '', role: 'main', colourId: '' }))
     expect(await noAlt.json()).toMatchObject({ ok: false, fieldErrors: { alt: expect.stringContaining('Describe what the photograph shows') } })
 
-    const added = await as('manager', () => upload('http://localhost:3000', { file, alt: ALT, role: 'main', colourId: '', caption: 'Shown in Ink.' }))
+    const added = await as('manager', () => upload('http://localhost:3000', { file, alt: ALT, role: 'main', colourId: '', caption: 'Shown in sky.' }))
     expect(added.status).toBe(200)
     expect(await added.json()).toMatchObject({ ok: true, message: 'The photograph is added as the main photograph, first in the gallery.' })
     expect(cache.tags).toEqual([['catalog', { expire: 0 }]])
     const [image] = await db.select().from(productImages).innerJoin(products, eq(products.id, productImages.productId)).where(eq(products.slug, 'the-photo-test'))
-    expect(image!.product_images).toMatchObject({ role: 'main', width: 2000, height: 3000, alt: ALT, caption: 'Shown in Ink.', sort: 0 })
+    expect(image!.product_images).toMatchObject({ role: 'main', width: 2000, height: 3000, alt: ALT, caption: 'Shown in sky.', sort: 0 })
     expect(image!.product_images.src).toMatch(/^\/uploads\/products\/\d+\/[0-9a-f-]{36}\.jpg$/)
     const stored = join(uploads, image!.product_images.src.replace('/uploads/', ''))
     expect(existsSync(stored)).toBe(true)
@@ -572,9 +584,9 @@ describe('publishing', () => {
     expect(await setProductStatus(manager, slug, 'active')).toEqual({ ok: false, message: 'The Publish Test cannot go in the shop yet. Put at least one size in stock.' })
 
     // A customer waiting for a size of a draft (asked before it was withdrawn) hears nothing until it is published.
-    const xs = (await getOfficeProduct(slug))!.variants.find((v) => v.size === 'XS')!
-    await db.insert(notifyRequests).values({ variantId: xs.id, contact: 'waiting.for.draft@example.in' })
-    await stockUp(slug, 'XS', 1)
+    const small = (await getOfficeProduct(slug))!.variants.find((v) => v.size === 'S')!
+    await db.insert(notifyRequests).values({ variantId: small.id, contact: 'waiting.for.draft@example.in' })
+    await stockUp(slug, 'S', 1)
     expect(await db.select().from(outbox).where(and(eq(outbox.recipient, 'waiting.for.draft@example.in'), eq(outbox.template, 'back-in-stock')))).toHaveLength(0)
 
     const { proxy } = await import('@/proxy')
@@ -586,14 +598,14 @@ describe('publishing', () => {
     expect(cache.tags).toEqual([['catalog', { expire: 0 }]])
     expect(await db.select().from(outbox).where(and(eq(outbox.recipient, 'waiting.for.draft@example.in'), eq(outbox.template, 'back-in-stock')))).toHaveLength(1)
     expect(await readProductSlugs()).toContain(slug)
-    expect(await getProduct(slug)).toMatchObject({ slug, price: 42_000_00 })
+    expect(await getProduct(slug)).toMatchObject({ slug, price: 1_099_00 })
     // The proxy's list of product pages picks it up: a second later at most, the page opens.
     await new Promise((resolve) => setTimeout(resolve, 1_100))
     const opened = await visit(`/products/${slug}`)
     expect(opened.headers.get('x-middleware-rewrite')).toBeNull()
     expect(opened.headers.get('x-middleware-next')).toBe('1')
     // An address that never existed is still a 404.
-    expect((await visit('/products/no-such-coat')).headers.get('x-middleware-rewrite')).toContain('/_not-found')
+    expect((await visit('/products/no-such-shirt')).headers.get('x-middleware-rewrite')).toContain('/_not-found')
 
     // Archived: out of the shop, kept in the office.
     expect(await setProductStatus(manager, slug, 'archived')).toMatchObject({ ok: true, message: 'The Publish Test is archived and no longer in the shop.' })
@@ -609,9 +621,9 @@ describe('publishing', () => {
 describe('stock adjustments', () => {
   it('writes each adjustment to the stock ledger with who, why and the note, and to the audit log', async () => {
     const neha = await actor('assistant')
-    const m = await variantOf('the-field-trench', 'Loden', 'M')
+    const m = await variantOf('the-denim-shirt', 'Indigo', 'M')
     const result = await as('assistant', () => adjustStockAction(null, form({ variantId: String(m.id), reason: 'received', quantity: '3', note: 'Delivery note 4471' })))
-    expect(result).toEqual({ ok: true, stock: m.stock + 3, notified: 0, message: `Received: The Field Trench in Loden, size M now has ${m.stock + 3} in stock.` })
+    expect(result).toEqual({ ok: true, stock: m.stock + 3, notified: 0, message: `Received: The Denim Shirt in Indigo, size M now has ${m.stock + 3} in stock.` })
     expect(cache.tags).toEqual([['stock', 'max']])
     expect(cache.refreshed).toBe(1)
     const [movement] = await db.select().from(stockMovements).where(eq(stockMovements.variantId, m.id)).orderBy(desc(stockMovements.id)).limit(1)
@@ -620,7 +632,7 @@ describe('stock adjustments', () => {
     expect(entry!.detail).toMatchObject({ reason: 'received', delta: 3, from: m.stock, to: m.stock + 3, note: 'Delivery note 4471' })
 
     // Damaged or lost takes pieces away; a count sets the number on the shelf.
-    expect(await adjustStock(neha, { variantId: m.id, reason: 'damaged', quantity: 1, expected: null, note: 'Torn lining' })).toMatchObject({ ok: true, stock: m.stock + 2 })
+    expect(await adjustStock(neha, { variantId: m.id, reason: 'damaged', quantity: 1, expected: null, note: 'Torn seam' })).toMatchObject({ ok: true, stock: m.stock + 2 })
     expect(await adjustStock(neha, { variantId: m.id, reason: 'count', quantity: 2, expected: m.stock + 2, note: null })).toMatchObject({ ok: true, stock: 2 })
     const history = await getStockVariant(m.id)
     expect(history!.movements.slice(0, 3).map((x) => [x.reason, x.delta, x.stockAfter, x.staff])).toEqual([
@@ -635,7 +647,7 @@ describe('stock adjustments', () => {
 
   it('refuses taking more than there is, a count when the stock moved meanwhile, and a change of nothing', async () => {
     const neha = await actor('assistant')
-    const s = await variantOf('the-roll-neck', 'Ink', 'XL')
+    const s = await variantOf('the-pinstripe-shirt', 'Navy pinstripe', 'XL')
     const ledger = async () => (await db.select().from(stockMovements).where(eq(stockMovements.variantId, s.id))).length
     const before = await ledger()
     expect(await adjustStock(neha, { variantId: s.id, reason: 'damaged', quantity: s.stock + 1, expected: null, note: null })).toMatchObject({
@@ -654,7 +666,11 @@ describe('stock adjustments', () => {
   })
 
   it('tells the customers waiting with Notify me, once, when a sold-out size comes back', async () => {
-    const l = await variantOf('the-check-overcoat', 'Brown check', 'L')
+    // The Striped Oxford in green stripe sells out in L: the last pieces are counted off the shelf.
+    // (The seeded sold-out size, the Oxford Shirt in white in 3XL, stays sold out for the list below.)
+    const counted = await variantOf('the-striped-oxford', 'Green stripe', 'L')
+    expect(await adjustStock(await actor('assistant'), { variantId: counted.id, reason: 'count', quantity: 0, expected: counted.stock, note: null })).toMatchObject({ ok: true, stock: 0 })
+    const l = await variantOf('the-striped-oxford', 'Green stripe', 'L')
     expect(l.stock).toBe(0)
     await db.insert(notifyRequests).values([
       { variantId: l.id, contact: 'meera.iyer@example.in' },
@@ -670,15 +686,15 @@ describe('stock adjustments', () => {
       ok: true,
       stock: 2,
       notified: 2,
-      message: 'Received: The Check Overcoat, size L now has 2 in stock. 2 customers who asked have been told it is back.',
+      message: 'Received: The Striped Oxford in Green stripe, size L now has 2 in stock. 2 customers who asked have been told it is back.',
     })
     const messages = await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), inArray(outbox.recipient, ['meera.iyer@example.in', '+919820041873']))).orderBy(asc(outbox.channel))
     expect(messages.map((m) => [m.channel, m.recipient, m.subject])).toEqual([
       ['sms', '+919820041873', null],
-      ['email', 'meera.iyer@example.in', 'The Check Overcoat, size L, is back in stock'],
+      ['email', 'meera.iyer@example.in', 'The Striped Oxford in Green stripe, size L, is back in stock'],
     ])
     expect(messages[0]!.body).toBe(
-      'The Check Overcoat, size L, is back in stock at monocuff. You can order it at http://localhost:3000/products/the-check-overcoat. As promised, this is the only message we will send about it.',
+      'The Striped Oxford in Green stripe, size L, is back in stock at monocuff. You can order it at http://localhost:3000/products/the-striped-oxford. As promised, this is the only message we will send about it.',
     )
     expect(await db.select().from(notifyRequests).where(and(eq(notifyRequests.variantId, l.id), isNull(notifyRequests.notifiedAt)))).toHaveLength(0)
     expect((await listStock({ state: 'waiting' })).rows.map((r) => r.variantId)).not.toContain(l.id)
@@ -691,7 +707,7 @@ describe('stock adjustments', () => {
 
   it('answers requests left waiting on a size in stock (an unpaid order’s pieces put back) at its next adjustment', async () => {
     const neha = await actor('assistant')
-    const m = await variantOf('the-roll-neck', 'Ink', 'M')
+    const m = await variantOf('the-pinstripe-shirt', 'Navy pinstripe', 'M')
     expect(m.stock).toBeGreaterThan(1)
     await db.insert(notifyRequests).values({ variantId: m.id, contact: 'kabir.mehta@example.in' })
     expect((await listStock({ state: 'waiting' })).rows.map((r) => r.variantId)).toContain(m.id)
@@ -701,10 +717,10 @@ describe('stock adjustments', () => {
       ok: true,
       stock: m.stock - 1,
       notified: 1,
-      message: `Damaged or lost: The Roll-neck, size M now has ${m.stock - 1} in stock. One customer who asked has been told it is back.`,
+      message: `Damaged or lost: The Pinstripe Shirt in Navy pinstripe, size M now has ${m.stock - 1} in stock. One customer who asked has been told it is back.`,
     })
     const sent = await db.select().from(outbox).where(and(eq(outbox.template, 'back-in-stock'), eq(outbox.recipient, 'kabir.mehta@example.in')))
-    expect(sent.map((x) => x.subject)).toEqual(['The Roll-neck, size M, is back in stock'])
+    expect(sent.map((x) => x.subject)).toEqual(['The Pinstripe Shirt in Navy pinstripe, size M, is back in stock'])
     expect((await listStock({ state: 'waiting' })).rows.map((r) => r.variantId)).not.toContain(m.id)
 
     // A request waiting on a size counted down to none stays waiting.
@@ -716,7 +732,7 @@ describe('stock adjustments', () => {
 
   it('sends one message to a customer who asked twice for the same size', async () => {
     const owner = await actor('owner')
-    const xs = await variantOf('the-check-overcoat', 'Brown check', 'XS')
+    const xs = await variantOf('the-poplin-shirt', 'White', 'S')
     const before = xs.stock
     // Two taps at once can leave two requests: the shop checks for one before it saves another.
     await db.insert(notifyRequests).values([
@@ -735,7 +751,7 @@ describe('stock adjustments', () => {
       .select({ id: variants.id, stock: variants.stock, slug: products.slug, size: variants.size })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(eq(products.status, 'active'), eq(variants.stock, 1), notInArray(products.slug, ['the-check-overcoat', 'the-roll-neck', 'the-ink-coat'])))
+      .where(and(eq(products.status, 'active'), eq(variants.stock, 1), notInArray(products.slug, ['the-poplin-shirt', 'the-pinstripe-shirt', 'the-oxford-shirt', 'the-striped-oxford'])))
       .orderBy(asc(variants.id))
       .limit(1)
     expect(size).toBeDefined()
@@ -769,7 +785,7 @@ describe('stock adjustments', () => {
       .select({ id: variants.id, stock: variants.stock, name: products.name })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(eq(products.slug, 'the-driving-gloves'), sql`${variants.stock} >= 1`))
+      .where(and(eq(products.slug, 'the-chambray-shirt'), sql`${variants.stock} >= 1`))
       .orderBy(asc(variants.id))
       .limit(1)
     const shopper = newBrowser()
@@ -777,13 +793,13 @@ describe('stock adjustments', () => {
       const added = await addToBag(size!.id, 1)
       if (!added.ok) throw new Error(added.message)
     })
-    expect(await setProductStatus(owner, 'the-driving-gloves', 'archived')).toMatchObject({ ok: true })
+    expect(await setProductStatus(owner, 'the-chambray-shirt', 'archived')).toMatchObject({ ok: true })
     try {
       const placed = await asBrowser(shopper, () => placeOrder(checkoutDetails()))
       expect(placed).toEqual({ ok: false, message: `${size!.name} is no longer available. Please remove it from your bag.` })
       expect((await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, size!.id)))[0]!.stock).toBe(size!.stock)
     } finally {
-      expect(await setProductStatus(owner, 'the-driving-gloves', 'active')).toMatchObject({ ok: true })
+      expect(await setProductStatus(owner, 'the-chambray-shirt', 'active')).toMatchObject({ ok: true })
     }
   })
 
@@ -791,10 +807,10 @@ describe('stock adjustments', () => {
     const all = await listStock({})
     expect(all.total).toBeGreaterThan(50)
     expect(all.rows).toHaveLength(50)
-    const ink = await listStock({ product: 'the-ink-coat' })
-    expect(ink.total).toBe(15)
-    expect(new Set(ink.rows.map((r) => r.colourName))).toEqual(new Set(['Ink', 'Loden', 'Tobacco']))
-    expect((await listStock({ q: '0412-09-01-M' })).rows.map((r) => r.sku)).toEqual(['0412-09-01-M'])
+    const oxford = await listStock({ product: 'the-oxford-shirt' })
+    expect(oxford.total).toBe(24)
+    expect(new Set(oxford.rows.map((r) => r.colourName))).toEqual(new Set(['White', 'Sky', 'Pink', 'Sage']))
+    expect((await listStock({ q: 'OX-101-01-M' })).rows.map((r) => r.sku)).toEqual(['OX-101-01-M'])
     const low = await listStock({ state: 'low' })
     expect(low.rows.every((r) => r.stock >= 1 && r.stock <= 3)).toBe(true)
     const byStock = await listStock({ sort: { key: 'stock', dir: 'desc' } })
@@ -806,23 +822,23 @@ describe('stock adjustments', () => {
 
 describe('the products list', () => {
   it('filters by side, status, stock and search (name, style code or SKU)', async () => {
-    expect((await listOfficeProducts({ q: 'ink coat' })).rows.map((r) => r.slug)).toEqual(['the-ink-coat'])
-    expect((await listOfficeProducts({ q: '0412-09' })).rows.map((r) => r.slug)).toEqual(['the-ink-coat'])
-    expect((await listOfficeProducts({ q: '0901-31-01-75' })).rows.map((r) => r.slug)).toEqual(['the-driving-gloves'])
+    expect((await listOfficeProducts({ q: 'oxford shirt' })).rows.map((r) => r.slug)).toEqual(['the-oxford-shirt'])
+    expect((await listOfficeProducts({ q: 'OX-101' })).rows.map((r) => r.slug)).toEqual(['the-oxford-shirt'])
+    expect((await listOfficeProducts({ q: 'LN-202-02-XL' })).rows.map((r) => r.slug)).toEqual(['the-band-collar-linen'])
     const drafts = await listOfficeProducts({ status: 'draft' })
     expect(drafts.rows.every((r) => r.status === 'draft')).toBe(true)
-    expect(drafts.rows.map((r) => r.slug)).toContain('the-atelier-cape')
+    expect(drafts.rows.map((r) => r.slug)).toContain('the-resort-shirt')
     const men = await listOfficeProducts({ side: 'men' })
     expect(men.rows.every((r) => r.side === 'men')).toBe(true)
-    const ink = (await listOfficeProducts({ q: 'the-ink-coat' })).rows[0]!
-    expect(ink).toMatchObject({ category: 'Coats & jackets', sizes: 15, image: expect.objectContaining({ src: expect.stringMatching(/^\//) }) })
-    expect(ink.soldOutSizes).toBeGreaterThan(0)
+    const oxford = (await listOfficeProducts({ q: 'the-oxford-shirt' })).rows[0]!
+    expect(oxford).toMatchObject({ category: 'Oxford shirts', sizes: 24, image: expect.objectContaining({ src: expect.stringMatching(/^\//) }) })
+    expect(oxford.soldOutSizes).toBeGreaterThan(0)
     const byPrice = await listOfficeProducts({ status: 'active', sort: { key: 'price', dir: 'desc' } })
     expect(byPrice.rows[0]!.price).toBeGreaterThanOrEqual(byPrice.rows[1]!.price)
   })
 
   it('counts what each filter finds, for the pages and "11 products"', async () => {
-    for (const filter of [{}, { stock: 'sold_out' as const }, { stock: 'low' as const }, { q: '0901-31-01-75' }, { q: 'ink' }]) {
+    for (const filter of [{}, { stock: 'sold_out' as const }, { stock: 'low' as const }, { q: 'LN-202-02-XL' }, { q: 'oxford' }]) {
       const { rows, total } = await listOfficeProducts(filter)
       expect({ filter, total }).toEqual({ filter, total: rows.length })
     }
@@ -834,7 +850,7 @@ describe('the products list', () => {
 
 describe('Notify me requests on a product’s page', () => {
   it('counts the requests waiting for each size, whatever their ids', async () => {
-    const xs = await variantOf('the-ink-coat', 'Ink', 'XS')
+    const xs = await variantOf('the-oxford-shirt', 'White', 'S')
     await db.delete(notifyRequests).where(eq(notifyRequests.variantId, xs.id))
     // Ids far from the size's own, so a count that compared the wrong columns would find none.
     await db.insert(notifyRequests).values([
@@ -842,7 +858,7 @@ describe('Notify me requests on a product’s page', () => {
       { variantId: xs.id, contact: 'second.waiting@example.in' },
       { variantId: xs.id, contact: 'told.already@example.in', notifiedAt: new Date() },
     ])
-    const product = await getOfficeProduct('the-ink-coat')
+    const product = await getOfficeProduct('the-oxford-shirt')
     expect(product!.variants.find((v) => v.id === xs.id)!.waiting).toBe(2)
     expect(product!.variants.filter((v) => v.id !== xs.id).every((v) => v.waiting === 0)).toBe(true)
     await db.delete(notifyRequests).where(eq(notifyRequests.variantId, xs.id))

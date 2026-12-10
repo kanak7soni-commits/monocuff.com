@@ -203,7 +203,10 @@ function lineFromCatalogue(slug: string, colour: string, size: string): LineInpu
   }
 }
 
-/** A shirt sold earlier that is no longer in the range: kept only as order history. */
+/**
+ * Shirts sold earlier that are no longer in the range: kept only as order history. With no size
+ * left to send, they can be refunded but not exchanged, and a return of one restocks nothing.
+ */
 const MADRAS_SHIRT: LineInput = {
   slug: 'the-madras-check-shirt',
   name: 'The Madras Check Shirt',
@@ -212,6 +215,19 @@ const MADRAS_SHIRT: LineInput = {
   size: 'XL',
   sizeSystem: 'shirt',
   priceRupees: 949,
+  gstRule: { kind: 'apparel' },
+  hsn: '62052000',
+  imageSrc: '/images/products/placeholders/shirt.svg',
+  imageAlt: 'Line drawing of a shirt',
+}
+const SEERSUCKER_SHIRT: LineInput = {
+  slug: 'the-seersucker-shirt',
+  name: 'The Seersucker Shirt',
+  fabricLine: 'in cotton seersucker',
+  colour: 'Blue stripe',
+  size: 'L',
+  sizeSystem: 'shirt',
+  priceRupees: 899,
   gstRule: { kind: 'apparel' },
   hsn: '62052000',
   imageSrc: '/images/products/placeholders/shirt.svg',
@@ -362,7 +378,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     placed: '2026-10-02T12:40:00',
     status: 'delivered',
     method: 'card',
-    lines: [MADRAS_SHIRT, lineFromCatalogue('the-striped-oxford', 'Blue stripe', 'L')],
+    lines: [MADRAS_SHIRT, SEERSUCKER_SHIRT],
     estimated: '2026-10-06',
   })
   const mc0396 = await order({
@@ -401,7 +417,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     },
   ])
 
-  // The Madras Check Shirt was returned for a refund (too big); the Striped Oxford was kept.
+  // The Madras Check Shirt was returned for a refund (too big); the Seersucker Shirt can still be returned.
   const shirtLine = mc0371.lines.find((l) => l.name === MADRAS_SHIRT.name)!
   const [ret] = await db
     .insert(s.returns)

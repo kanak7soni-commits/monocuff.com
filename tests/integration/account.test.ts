@@ -210,10 +210,10 @@ describe('returns and payments for the account pages', () => {
       number: 'RT-0119',
       orderNumber: 'MC-0371',
       status: 'refunded',
-      refundAmount: 12_800_00,
+      refundAmount: 949_00,
       refundExpectedBy: '2026-11-02',
       pickupDate: '2026-10-20',
-      lines: [{ name: 'The Atelier Shirt', quantity: 1, reason: 'Too big', exchangeSize: null }],
+      lines: [{ name: 'The Madras Check Shirt', quantity: 1, reason: 'Too big', exchangeSize: null }],
       paidWith: { method: 'card', cardLast4: '4417' },
     })
 
@@ -270,10 +270,10 @@ describe('guest order tracking', () => {
       deliverTo: 'Mumbai, Maharashtra',
       mobileEnding: '873',
     })
-    expect(order.lines).toEqual([expect.objectContaining({ name: 'The Field Trench', colourName: 'Loden', sizeLabel: 'Size S (UK 8)', quantity: 1 })])
+    expect(order.lines).toEqual([expect.objectContaining({ name: 'The Denim Shirt', colourName: 'Indigo', sizeLabel: 'Size L (42)', quantity: 1 })])
     expect(order.events.map((e) => e.label)).toEqual([
       'Order placed',
-      'Packed at the atelier',
+      'Packed',
       'Shipped with Delhivery',
       'Left the sorting centre',
       'Arrived at the Mumbai hub',
@@ -282,7 +282,7 @@ describe('guest order tracking', () => {
     const text = JSON.stringify(result)
     expect(text).not.toContain('4821')
     expect(text).not.toContain('Sea Breeze')
-    expect(text).not.toContain('4250000')
+    expect(text).not.toContain('114900')
 
     const delivered = await trackOrder('MC-0371', '9820041873', now)
     expect(delivered.ok && delivered.order.headline).toBe('Delivered on Tuesday 6 October')
@@ -338,7 +338,7 @@ describe('private pages, before they render (src/proxy.ts)', () => {
     expect(await verdict('/account/orders/MC-0396')).toBe('sign-in')
     expect(await verdict('/invoice/MC-0396')).toBe('sign-in')
     expect(await verdict('/invoice/not-an-order')).toBe('not-found')
-    expect(await verdict('/women/coats-jackets')).toBe('allow')
+    expect(await verdict('/men/oxford-shirts')).toBe('allow')
     // A browser session without an account is still signed out.
     await requireViewer()
     expect(await verdict('/account')).toBe('sign-in')
@@ -383,8 +383,8 @@ describe('return requests', () => {
   it('refuses another customer’s order and the same item twice in one request', async () => {
     await signIn(ANANYA)
     const info = await getReturnable('MC-0371', mc0371Open)
-    const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
-    const line = { orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }
+    const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!
+    const line = { orderLineId: kept.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }
     const request = { orderNumber: 'MC-0371', lines: [line], pickupDate: info!.pickupDates[0], refundTo: 'original' }
 
     const twice = await requestReturn({ ...request, lines: [line, line] }, mc0371Open)
@@ -398,39 +398,39 @@ describe('return requests', () => {
   it('gives a cancelled return’s items back, to be returned again', async () => {
     await signIn(ANANYA)
     const info = await getReturnable('MC-0371', mc0371Open)
-    const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
+    const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!
     const done = await requestReturn(
-      { orderNumber: 'MC-0371', lines: [{ orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Changed my mind', resolution: 'refund' }], pickupDate: info!.pickupDates[1], refundTo: 'original' },
+      { orderNumber: 'MC-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Changed my mind', resolution: 'refund' }], pickupDate: info!.pickupDates[1], refundTo: 'original' },
       mc0371Open,
     )
     expect(done.ok).toBe(true)
     if (!done.ok) return
-    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Pinafore')).toMatchObject({ quantity: 0, inReturn: { number: done.returnNumber } })
+    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 0, inReturn: { number: done.returnNumber } })
 
     await db.update(returns).set({ status: 'cancelled' }).where(eq(returns.number, done.returnNumber))
-    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Pinafore')).toMatchObject({ quantity: 1, inReturn: null })
+    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
     await db.delete(returns).where(eq(returns.number, done.returnNumber))
   })
 
   it('exchanges only for another size of the same piece and colour that is in stock', async () => {
-    // MC-0322 (the Check Overcoat in brown check, size S) was delivered on 18 August.
+    // MC-0322 (the Oxford Shirt in white and the Poplin Shirt in light blue, both size L) was delivered on 18 August.
     const inWindow = new Date('2026-09-01T06:00:00Z')
     await signIn(ANANYA)
     const info = await getReturnable('MC-0322', inWindow)
     expect(info!.open).toBe(true)
-    const coat = info!.lines[0]!
+    const shirt = info!.lines.find((l) => l.name === 'The Oxford Shirt')!
     const ask = (exchangeSize: string) =>
       requestReturn(
         {
           orderNumber: 'MC-0322',
-          lines: [{ orderLineId: coat.orderLineId, quantity: 1, reason: 'Too small', resolution: 'exchange', exchangeSize }],
+          lines: [{ orderLineId: shirt.orderLineId, quantity: 1, reason: 'Too big', resolution: 'exchange', exchangeSize }],
           pickupDate: info!.pickupDates[0],
           refundTo: 'original',
         },
         inWindow,
       )
-    // L is sold out in brown check; S is the size bought; XXL is not made.
-    for (const size of ['L', 'S', 'XXL']) {
+    // 3XL is sold out in white; L is the size bought; 4XL is not made.
+    for (const size of ['3XL', 'L', '4XL']) {
       expect(await ask(size)).toEqual({ ok: false, message: `Size ${size} is no longer in stock. Please choose another size or a refund.` })
     }
     const exchanged = await ask('M')
