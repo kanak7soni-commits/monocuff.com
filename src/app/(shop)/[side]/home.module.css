@@ -1041,6 +1041,24 @@
 }
 
 /*
+ * Four to six swatches (the shop's five cloths) share one row from 768 px, so none is left alone
+ * on a row of its own; more fill the rows as they fit. On phones an odd number would leave the last
+ * swatch alone in the second column's place: the band keeps to full rows, and "All fabrics" leads
+ * to every one.
+ */
+@media (min-width: 768px) {
+  .fabricsRow .fabricGrid {
+    grid-template-columns: repeat(var(--fabric-count), minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .fabricsOdd .fabricGrid > li:last-child {
+    display: none;
+  }
+}
+
+/*
  * One to three fabrics (SIDES.md §5.2): the swatches keep their size, one column each of a
  * three-column grid from 768 px and a four-column grid from 1080 px, at the right; the heading and
  * a note in the house serif take the columns they leave. On phones two columns as with more, and a

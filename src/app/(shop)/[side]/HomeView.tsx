@@ -350,10 +350,13 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
             fabricForm === 'grid' ? null : styles.fabricsShort,
             fabricForm === 'one' ? styles.fabricsOne : null,
             shownFabrics.length === 3 ? styles.fabricsThree : null,
+            // Four to six swatches share one row from 768 px; an odd number keeps to full rows on phones.
+            fabricForm === 'grid' && shownFabrics.length <= 6 ? styles.fabricsRow : null,
+            fabricForm === 'grid' && shownFabrics.length % 2 ? styles.fabricsOdd : null,
           ]
             .filter(Boolean)
             .join(' ')}
-          style={fabricForm === 'grid' ? undefined : ({ '--fabric-count': shownFabrics.length } as CSSProperties)}
+          style={{ '--fabric-count': shownFabrics.length } as CSSProperties}
         >
           <div className={styles.sectionHead}>
             <h2 id="home-fabrics" className={styles.h2}>
@@ -452,12 +455,13 @@ function giftSizes(form: ReturnType<typeof giftsForm>, index: number): string {
 /** The swatches' image `sizes`: as built for four or more (they share the row); one column of the three- or four-column grid otherwise (SIDES.md §5.2). */
 function fabricSizes(count: number, form: ReturnType<typeof fabricsForm>): string {
   if (form === 'grid') {
-    // The swatches share the row (auto-fit), so their width follows how many fabrics are shown.
+    // Up to six swatches share the row from 768 px (more fill it as they fit), so their width
+    // follows how many fabrics are shown.
     const columns = Math.min(Math.max(count, 1), 6)
     return [
       `(min-width: 1440px) ${Math.ceil((1312 - (columns - 1) * 24) / columns)}px`,
-      `(min-width: 1080px) ${Math.ceil(91 / Math.min(columns, 4))}vw`,
-      `(min-width: 768px) ${Math.ceil(91 / Math.min(columns, 4))}vw`,
+      `(min-width: 1080px) ${Math.ceil(91 / columns)}vw`,
+      `(min-width: 768px) ${Math.ceil(91 / columns)}vw`,
       '46vw',
     ].join(', ')
   }

@@ -5,8 +5,9 @@ import postgres from 'postgres'
 import { expectProfessionalCopy } from './helpers'
 
 /*
- * The site shell: header, Women / Men switch, navigation, search dialog, phone menu, bag drawer
- * and full-page bag, footer newsletter and the 404 page. Runs in both projects (desktop 1440 px
+ * The site shell: header, navigation, search dialog, phone menu, bag drawer and full-page bag,
+ * footer newsletter and the 404 page. The shop sells men's shirts only, so the header carries no
+ * Women / Men switch. Runs in both projects (desktop 1440 px
  * and phone 390 px); steps that only exist at one size check the project first.
  */
 
@@ -26,7 +27,7 @@ async function axe(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
-/** A browser session holding the Ink Coat (Ink, S) and the Bias Slip (Sage, S) in its bag. */
+/** A browser session holding the Linen Shirt (Sand, S) and the Oxford Shirt (Sky, S) in its bag. */
 async function sessionWithBag(page: Page) {
   const token = randomBytes(24).toString('base64url')
   const id = createHash('sha256').update(token).digest('hex')
@@ -36,76 +37,64 @@ async function sessionWithBag(page: Page) {
     select v.id from variants v
     join products p on p.id = v.product_id
     join product_colours c on c.id = v.colour_id
-    where (p.slug = 'the-ink-coat' and c.name = 'Ink' and v.size = 'S')
-       or (p.slug = 'the-bias-slip' and c.name = 'Sage' and v.size = 'S')
+    where (p.slug = 'the-linen-shirt' and c.name = 'Sand' and v.size = 'S')
+       or (p.slug = 'the-oxford-shirt' and c.name = 'Sky' and v.size = 'S')
     order by p.price desc`
   for (const v of variants) await db`insert into cart_lines (cart_id, variant_id, quantity) values (${cart!.id}, ${v.id}, 1)`
   await page.context().addCookies([{ name: 'monocuff_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
 }
 
 test.describe('header', () => {
-  test('the Women / Men switch updates its pressed state and the navigation', async ({ page }) => {
-    await page.goto('/women', { waitUntil: 'networkidle' })
-    const shopFor = page.getByRole('group', { name: 'Shop for' })
-    const women = { name: 'Women', exact: true }
-    const men = { name: 'Men', exact: true }
-    await expect(shopFor.getByRole('button', women)).toHaveAttribute('aria-pressed', 'true')
-    await expect(shopFor.getByRole('button', men)).toHaveAttribute('aria-pressed', 'false')
+  test('the wordmark leads home, the navigation holds the shirt types, and there is no Women / Men switch', async ({ page }) => {
+    await page.goto('/men/oxford-shirts', { waitUntil: 'networkidle' })
+    await expect(page.getByRole('group', { name: 'Shop for' })).toHaveCount(0)
+    await expect(page.locator('button[aria-pressed]').filter({ hasText: /^(Women|Men)$/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'monocuff, home' }).first()).toHaveAttribute('href', '/')
 
     if (!isPhone(page)) {
-      await expect(page.getByRole('navigation', { name: 'Women’s shop' }).getByRole('link', { name: 'Shirts & blouses' })).toBeVisible()
+      const nav = page.getByRole('navigation', { name: 'Shop', exact: true })
+      for (const [name, href] of [
+        ['New in', '/men/new-in'],
+        ['Oxford shirts', '/men/oxford-shirts'],
+        ['Linen shirts', '/men/linen-shirts'],
+        ['Cuban collar shirts', '/men/cuban-collar-shirts'],
+        ['Formal shirts', '/men/formal-shirts'],
+        ['Denim shirts', '/men/denim-shirts'],
+        ['Sale', '/men/sale'],
+      ] as const) {
+        await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('href', href)
+      }
     }
 
-    await shopFor.getByRole('button', men).click()
-    await expect(page).toHaveURL(/\/men$/)
-    await expect(page.getByRole('group', { name: 'Shop for' }).getByRole('button', men)).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('group', { name: 'Shop for' }).getByRole('button', women)).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByRole('link', { name: 'monocuff, home' }).first()).toHaveAttribute('href', '/men')
-
-    if (!isPhone(page)) {
-      const nav = page.getByRole('navigation', { name: 'Men’s shop' })
-      await expect(nav.getByRole('link', { name: 'Tailoring' })).toBeVisible()
-      await expect(nav.getByRole('link', { name: 'Sale' })).toHaveAttribute('href', '/men/sale')
-    }
-
-    // The choice is remembered: the bare address now opens the men's side.
-    await page.goto('/')
-    await expect(page).toHaveURL(/\/men$/)
+    await page.getByRole('link', { name: 'monocuff, home' }).first().click()
+    await expect(page).toHaveURL(/\/$/)
     await expectProfessionalCopy(page)
-  })
-
-  test('on a page outside either side, the side shown still leads to its home', async ({ page }) => {
-    test.skip(isPhone(page), 'On phones the switch sits in the menu and on the two home pages')
-    await page.goto('/bag', { waitUntil: 'networkidle' })
-    const women = page.getByRole('group', { name: 'Shop for' }).getByRole('button', { name: 'Women', exact: true })
-    await expect(women).toHaveAttribute('aria-pressed', 'true')
-    await women.click()
-    await expect(page).toHaveURL(/\/women$/)
   })
 
   test('marks the current section with aria-current', async ({ page }) => {
     test.skip(isPhone(page), 'The navigation row is shown from 1080 px')
-    await page.goto('/women/coats-jackets')
-    const nav = page.getByRole('navigation', { name: 'Women’s shop' })
-    await expect(nav.getByRole('link', { name: 'Coats & jackets' })).toHaveAttribute('aria-current', 'page')
-    await expect(nav.getByRole('link', { name: 'Knitwear' })).not.toHaveAttribute('aria-current', 'page')
+    await page.goto('/men/oxford-shirts')
+    const nav = page.getByRole('navigation', { name: 'Shop', exact: true })
+    await expect(nav.getByRole('link', { name: 'Oxford shirts', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Linen shirts', exact: true })).not.toHaveAttribute('aria-current', 'page')
   })
 
   test('opens a category panel from its chevron, and Esc closes it', async ({ page }) => {
     test.skip(isPhone(page), 'The navigation row is shown from 1080 px')
-    await page.goto('/women', { waitUntil: 'networkidle' })
-    const chevron = page.getByRole('button', { name: 'Coats & jackets menu' })
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const chevron = page.getByRole('button', { name: 'Oxford shirts menu' })
     await expect(chevron).toHaveAttribute('aria-expanded', 'false')
     await chevron.focus()
     await page.keyboard.press('Enter')
     await expect(chevron).toHaveAttribute('aria-expanded', 'true')
     const panel = page.locator(`#${await chevron.getAttribute('aria-controls')}`)
     await expect(panel.getByRole('heading', { name: 'Shop by fabric' })).toBeVisible()
-    await expect(panel.getByRole('link', { name: /Knitwear/ })).toBeVisible()
-    await expect(panel.getByRole('link', { name: 'See the Ink Coat' })).toBeVisible()
+    await expect(panel.getByRole('link', { name: /Linen shirts/ })).toBeVisible()
+    await expect(panel.getByRole('link', { name: 'Oxford cotton' })).toHaveAttribute('href', '/fabrics/oxford-cotton')
+    await expect(panel.getByRole('link', { name: 'See the Oxford Shirt' })).toBeVisible()
     // The feature's words start 24 px from its photograph, as on the MegaMenu board.
     const photo = (await panel.locator('img').boundingBox())!
-    const featureName = (await panel.getByText('The Ink Coat', { exact: true }).boundingBox())!
+    const featureName = (await panel.getByText('The Oxford Shirt', { exact: true }).boundingBox())!
     expect(Math.round(featureName.x - (photo.x + photo.width))).toBe(24)
     await page.keyboard.press('Escape')
     await expect(chevron).toHaveAttribute('aria-expanded', 'false')
@@ -115,11 +104,11 @@ test.describe('header', () => {
 
   test('opens a panel when the pointer rests on a category, and closes it when the pointer leaves', async ({ page }) => {
     test.skip(isPhone(page), 'The navigation row is shown from 1080 px')
-    await page.goto('/women', { waitUntil: 'networkidle' })
-    const nav = page.getByRole('navigation', { name: 'Women’s shop' })
-    const chevron = nav.getByRole('button', { name: 'Knitwear menu' })
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const nav = page.getByRole('navigation', { name: 'Shop', exact: true })
+    const chevron = nav.getByRole('button', { name: 'Linen shirts menu' })
     await expect(chevron).toHaveAttribute('aria-expanded', 'false')
-    await nav.getByRole('link', { name: 'Knitwear', exact: true }).hover()
+    await nav.getByRole('link', { name: 'Linen shirts', exact: true }).hover()
     await expect(chevron).toHaveAttribute('aria-expanded', 'true')
     const panel = page.locator(`#${await chevron.getAttribute('aria-controls')}`)
     await panel.getByRole('link', { name: 'Book a fitting' }).hover()
@@ -130,14 +119,14 @@ test.describe('header', () => {
   })
 
   test('the header has no accessibility violations', async ({ page }) => {
-    await page.goto('/women')
+    await page.goto('/')
     await axe(page)
   })
 })
 
 test.describe('search', () => {
-  test('finds the Ink Coat, and Esc closes the dialog and returns focus', async ({ page }) => {
-    await page.goto('/women', { waitUntil: 'networkidle' })
+  test('finds the Oxford Shirt, and Esc closes the dialog and returns focus', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' })
     const opener = page.getByRole('button', { name: 'Search' }).first()
     await opener.click()
     const dialog = page.getByRole('dialog', { name: 'Search' })
@@ -146,8 +135,8 @@ test.describe('search', () => {
     await expect(field).toBeFocused()
     await expect(dialog.getByRole('heading', { name: 'Popular searches' })).toBeVisible()
 
-    await field.fill('ink coat')
-    await expect(dialog.getByRole('link', { name: /The Ink Coat/ }).first()).toBeVisible()
+    await field.fill('oxford shirt')
+    await expect(dialog.getByRole('link', { name: /The Oxford Shirt/ }).first()).toBeVisible()
     if (!isPhone(page)) {
       // The heart's 44 px plate sits 6 px in from the photograph's corner, as on every product card.
       const card = dialog.locator('article').first()
@@ -155,7 +144,7 @@ test.describe('search', () => {
       expect(Math.round(heart!.y - photo!.y)).toBe(6)
       expect(Math.round(photo!.x + photo!.width - (heart!.x + heart!.width))).toBe(6)
     }
-    await expect(dialog.getByRole('link', { name: /^See all/ })).toHaveAttribute('href', '/search?q=ink%20coat')
+    await expect(dialog.getByRole('link', { name: /^See all/ })).toHaveAttribute('href', '/search?q=oxford%20shirt')
     await expectProfessionalCopy(page)
     await axe(page)
 
@@ -165,7 +154,7 @@ test.describe('search', () => {
   })
 
   test('says so when nothing matches, and opens with the / key', async ({ page }) => {
-    await page.goto('/women', { waitUntil: 'networkidle' })
+    await page.goto('/', { waitUntil: 'networkidle' })
     const dialog = page.getByRole('dialog', { name: 'Search' })
     // Retried until the page has hydrated and the shortcut is listening.
     await expect(async () => {
@@ -175,7 +164,7 @@ test.describe('search', () => {
     await dialog.getByRole('searchbox', { name: 'Search' }).fill('parka')
     const noResults = dialog.getByRole('heading', { name: 'No results for “parka”' })
     await expect(noResults).toBeVisible()
-    const hint = dialog.getByText('Check the spelling, or try a broader word such as coat or jacket.')
+    const hint = dialog.getByText('Check the spelling, or try a broader word such as shirt or linen.')
     await expect(hint).toBeVisible()
     // Spaced as on the Search board: 20 px to the hint, then 32 px to the popular searches.
     const [headingBox, hintBox, popularBox] = await Promise.all(
@@ -183,31 +172,29 @@ test.describe('search', () => {
     )
     expect(Math.round(hintBox!.y - (headingBox!.y + headingBox!.height))).toBe(20)
     expect(Math.round(popularBox!.y - (hintBox!.y + hintBox!.height))).toBe(32)
-    await dialog.getByRole('button', { name: 'Loden' }).click()
-    await expect(dialog.getByRole('searchbox', { name: 'Search' })).toHaveValue('loden')
-    await expect(dialog.getByRole('link', { name: /The Reading Coat/ }).first()).toBeVisible()
+    await dialog.getByRole('button', { name: 'Pinstripe' }).click()
+    await expect(dialog.getByRole('searchbox', { name: 'Search' })).toHaveValue('pinstripe')
+    await expect(dialog.getByRole('link', { name: /The Pinstripe Shirt/ }).first()).toBeVisible()
     await dialog.getByRole('button', { name: /Close/ }).click()
     await expect(dialog).toBeHidden()
   })
 })
 
 test.describe('phone menu', () => {
-  test('opens from the left, switches side in place, and closes', async ({ page }) => {
+  test('opens from the left, lists the shirt types, and closes', async ({ page }) => {
     test.skip(!isPhone(page), 'The menu replaces the navigation row below 1080 px')
-    await page.goto('/women', { waitUntil: 'networkidle' })
+    await page.goto('/', { waitUntil: 'networkidle' })
     const menuButton = page.getByRole('button', { name: 'Menu' })
     await menuButton.click()
     const menu = page.getByRole('dialog', { name: 'Menu' })
     await expect(menu).toBeVisible()
-    await expect(menu.getByRole('navigation', { name: 'Women’s shop' }).getByRole('link', { name: /Coats & jackets/ })).toBeVisible()
+    const sections = menu.getByRole('navigation', { name: 'Shop', exact: true })
+    await expect(sections.getByRole('link', { name: /^Oxford shirts/ })).toHaveAttribute('href', '/men/oxford-shirts')
+    await expect(sections.getByRole('link', { name: /^Denim shirts/ })).toHaveAttribute('href', '/men/denim-shirts')
+    await expect(menu.getByRole('group', { name: 'Shop for' })).toHaveCount(0)
     // On phones the footer's columns are closed accordions, so read the link from the markup.
     const footerTrack = await page.getByRole('contentinfo').locator('a', { hasText: 'Track an order' }).first().getAttribute('href')
     await expect(menu.getByRole('link', { name: 'Track an order' })).toHaveAttribute('href', footerTrack!)
-
-    await menu.getByRole('button', { name: 'Men', exact: true }).click()
-    await expect(menu.getByRole('button', { name: 'Men', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(menu.getByRole('navigation', { name: 'Men’s shop' }).getByRole('link', { name: 'Tailoring' })).toBeVisible()
-    await expect(page).toHaveURL(/\/women$/)
     await expectProfessionalCopy(page)
     await axe(page)
 
@@ -220,7 +207,7 @@ test.describe('phone menu', () => {
     await expect(menu).toBeVisible()
     await menu.getByRole('link', { name: 'monocuff, home' }).click()
     await expect(menu).toBeHidden()
-    await expect(page).toHaveURL(/\/women$/)
+    await expect(page).toHaveURL(/\/$/)
   })
 })
 
@@ -229,7 +216,7 @@ test.describe('bag', () => {
     await page.goto('/bag')
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag' })).toBeVisible()
     await expect(page.getByRole('main').getByText('Your bag is empty.')).toBeVisible()
-    await expect(page.getByRole('main').getByRole('link', { name: 'Shop women’s new in' })).toHaveAttribute('href', '/women/new-in')
+    await expect(page.getByRole('main').getByRole('link', { name: 'Shop new in' })).toHaveAttribute('href', '/men/new-in')
     await expect(page.getByRole('main').getByRole('link', { name: 'View your wishlist' })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
@@ -238,24 +225,25 @@ test.describe('bag', () => {
   test('the drawer edits the bag and confirms each change inside itself', async ({ page }) => {
     test.skip(isPhone(page), 'On phones Bag (n) opens the full-page bag')
     await sessionWithBag(page)
-    await page.goto('/women', { waitUntil: 'networkidle' })
+    await page.goto('/', { waitUntil: 'networkidle' })
     await page.getByRole('link', { name: 'Bag, 2 items' }).click()
     const drawer = page.getByRole('dialog', { name: 'Your bag' })
     await expect(drawer).toBeVisible()
-    await expect(drawer.getByText('Includes GST of ₹13,469')).toBeVisible()
+    // 5% GST inside each shirt's price: ₹57.10 and ₹47.57.
+    await expect(drawer.getByText('Includes GST of ₹105')).toBeVisible()
     await expect(drawer.getByRole('link', { name: 'Go to checkout' })).toHaveAttribute('href', '/checkout')
     await expect(drawer.getByRole('link', { name: 'Pay with UPI' })).toBeVisible()
 
-    await drawer.getByRole('button', { name: 'Increase quantity of the Ink Coat' }).click()
-    await expect(drawer.getByText('Quantity of the Ink Coat: 2')).toBeAttached()
-    await expect(drawer.getByText('₹1,37,000')).toBeVisible()
+    await drawer.getByRole('button', { name: 'Increase quantity of the Linen Shirt' }).click()
+    await expect(drawer.getByText('Quantity of the Linen Shirt: 2')).toBeAttached()
+    await expect(drawer.getByText('₹2,398')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Bag, 3 items' })).toBeAttached()
 
-    await drawer.getByRole('button', { name: 'Remove the Bias Slip' }).click()
-    await expect(drawer.getByText('The Bias Slip has been removed from your bag.')).toBeVisible()
+    await drawer.getByRole('button', { name: 'Remove the Oxford Shirt' }).click()
+    await expect(drawer.getByText('The Oxford Shirt has been removed from your bag.')).toBeVisible()
     await drawer.getByRole('button', { name: /^Undo/ }).click()
-    await expect(drawer.getByText('The Bias Slip is back in your bag.')).toBeVisible()
-    await expect(drawer.getByRole('link', { name: /The Bias Slip/ })).toBeVisible()
+    await expect(drawer.getByText('The Oxford Shirt is back in your bag.')).toBeVisible()
+    await expect(drawer.getByRole('link', { name: /The Oxford Shirt/ })).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
 
@@ -267,7 +255,7 @@ test.describe('bag', () => {
     await sessionWithBag(page)
     if (isPhone(page)) {
       // On phones Bag (n) in the header opens this page rather than the drawer.
-      await page.goto('/women', { waitUntil: 'networkidle' })
+      await page.goto('/', { waitUntil: 'networkidle' })
       await page.getByRole('banner').getByRole('link', { name: 'Bag, 2 items' }).click()
       await expect(page).toHaveURL(/\/bag$/)
       await expect(page.getByRole('dialog', { name: 'Your bag' })).toBeHidden()
@@ -278,10 +266,10 @@ test.describe('bag', () => {
     const items = page.getByRole('list', { name: 'Items in your bag' })
     await expect(items.getByRole('listitem')).toHaveCount(2)
     await expect(page.getByRole('heading', { name: 'Order summary' })).toBeVisible()
-    await expect(page.getByText('₹88,300').first()).toBeVisible()
+    await expect(page.getByText('₹2,198').first()).toBeVisible()
 
-    await items.getByRole('button', { name: 'Move to wishlist: the Bias Slip' }).click()
-    await expect(page.getByText('The Bias Slip is now in your wishlist.')).toBeVisible()
+    await items.getByRole('button', { name: 'Move to wishlist: the Oxford Shirt' }).click()
+    await expect(page.getByText('The Oxford Shirt is now in your wishlist.')).toBeVisible()
     await expect(items.getByRole('listitem')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (1)' })).toBeVisible()
     await expectProfessionalCopy(page)
@@ -291,30 +279,25 @@ test.describe('bag', () => {
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
 
-  test('the Women / Men switch, the search control and Bag (n) still lead somewhere', async ({ page }) => {
-    await page.goto('/women')
-    const header = page.getByRole('banner')
-    await header.getByRole('button', { name: 'Men', exact: true }).click()
-    await expect(page).toHaveURL(/\/men\??$/)
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Men', exact: true })).toHaveAttribute('aria-pressed', 'true')
-
+  test('the search control and Bag (n) still lead somewhere', async ({ page }) => {
+    await page.goto('/')
     await page.getByRole('banner').getByRole('button', { name: 'Search' }).click()
     await expect(page).toHaveURL(/\/search\??$/)
 
-    await page.goto('/women')
+    await page.goto('/')
     await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).click()
     await expect(page).toHaveURL(/\/bag$/)
   })
 
   test('the full-page bag lists the items; the newsletter waits for JavaScript rather than sending the address in the URL', async ({ page }) => {
     await sessionWithBag(page)
-    await page.goto('/women')
+    await page.goto('/')
     // The count streams in after the page's static shell, so without JavaScript it reads "Bag".
     await page.getByRole('banner').getByRole('link', { name: /^Bag/ }).click()
     await expect(page).toHaveURL(/\/bag$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Your bag (2)' })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Items in your bag' }).getByRole('listitem')).toHaveCount(2)
-    await expect(page.getByText('₹88,300').first()).toBeVisible()
+    await expect(page.getByText('₹2,198').first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Go to checkout' })).toHaveAttribute('href', '/checkout')
 
     await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Subscribe' })).toBeDisabled()
@@ -323,7 +306,7 @@ test.describe('without JavaScript', () => {
 
 test.describe('footer', () => {
   test('the newsletter sign-up announces errors and success', async ({ page }) => {
-    await page.goto('/women', { waitUntil: 'networkidle' })
+    await page.goto('/', { waitUntil: 'networkidle' })
     const footer = page.getByRole('contentinfo')
     const field = footer.getByRole('textbox', { name: 'Email address' })
     await field.fill('not-an-email')
@@ -343,7 +326,7 @@ test.describe('footer', () => {
 test.describe('page not found', () => {
   test('shows the shop header and footer once around the 404 body', async ({ page }) => {
     // An address that matches no route at all: a real 404 status.
-    const deep = await page.goto('/women/coats-jackets/old/lookbook')
+    const deep = await page.goto('/men/oxford-shirts/old/lookbook')
     expect(deep?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
     await expect(page.getByRole('banner')).toHaveCount(1)
@@ -352,16 +335,15 @@ test.describe('page not found', () => {
     await expect(page.getByRole('link', { name: 'Skip to content' })).toBeAttached()
     await expectProfessionalCopy(page)
 
-    // One page serves every unknown address; once hydrated, its header follows the address shown.
+    // One page serves every unknown address, with the shop's own navigation.
     if (!isPhone(page)) {
       await page.goto('/men/old-lookbook')
-      const shopFor = page.getByRole('group', { name: 'Shop for' })
-      await expect(shopFor.getByRole('button', { name: 'Men', exact: true })).toHaveAttribute('aria-pressed', 'true')
-      await expect(shopFor.getByRole('button', { name: 'Women', exact: true })).toHaveAttribute('aria-pressed', 'false')
-      await expect(page.getByRole('navigation', { name: 'Men’s shop' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
+      await expect(page.getByRole('navigation', { name: 'Shop', exact: true })).toBeVisible()
+      await expect(page.getByRole('group', { name: 'Shop for' })).toHaveCount(0)
     }
 
-    // An unknown side (/kids) reaches the side home, which answers with the same page. With partial
+    // An unknown first segment answers with the same page. With partial
     // prefetching the very first visit to an unlisted address streams from the shell, so its status
     // can be 200; Next.js marks that response noindex, and later visits get the stored 404.
     await page.goto('/the-old-autumn-lookbook')

@@ -74,7 +74,7 @@ async function signInAsAnanya(page: Page) {
   await sessionCookie(page, token)
 }
 
-/** A guest with the Field Trench in the bag. */
+/** A guest with the Denim Shirt in the bag. */
 async function guestWithBag(page: Page) {
   const token = randomBytes(24).toString('base64url')
   const id = createHash('sha256').update(token).digest('hex')
@@ -82,7 +82,7 @@ async function guestWithBag(page: Page) {
   const [cart] = await db<{ id: string }[]>`insert into carts (session_id) values (${id}) returning id`
   const [variant] = await db<{ id: number }[]>`
     select v.id from variants v join products p on p.id = v.product_id
-    where p.slug = 'the-field-trench' order by v.stock desc, v.id limit 1`
+    where p.slug = 'the-denim-shirt' order by v.stock desc, v.id limit 1`
   await db`insert into cart_lines (cart_id, variant_id, quantity) values (${cart!.id}, ${variant!.id}, 1)`
   await sessionCookie(page, token)
 }
@@ -90,19 +90,21 @@ async function guestWithBag(page: Page) {
 /* ───────────────────────── Every main page ───────────────────────── */
 
 const GUEST_PAGES = [
-  '/women',
-  '/men',
-  '/women/coats-jackets',
-  '/women/coats-jackets?size=S&sort=price-asc',
-  '/men/shirts',
-  '/women/sale',
-  '/search?q=trench',
+  '/',
+  '/men/oxford-shirts',
+  '/men/oxford-shirts?size=S&sort=price-asc',
+  '/men/denim-shirts',
+  '/men/new-in',
+  '/men/sale',
+  '/men/overshirts',
+  '/search?q=linen',
   '/search?q=zzzz',
   '/fabrics',
-  '/fabrics/loden',
-  '/products/the-ink-coat',
-  '/products/the-reading-coat',
-  '/products/the-driving-gloves',
+  '/fabrics/oxford-cotton',
+  '/products/the-oxford-shirt',
+  '/products/the-cuban-collar-shirt',
+  '/products/the-chambray-shirt',
+  '/products/the-everyday-oxford-01',
   '/bag',
   '/wishlist',
   '/track',
@@ -159,7 +161,7 @@ test.describe('every page passes axe', () => {
       await page.goto(path)
       await settled(page)
       // On phones the checkout's order summary is folded away behind "Show order summary".
-      await expect(main(page).getByText('The Field Trench').first()).toBeAttached()
+      await expect(main(page).getByText('The Denim Shirt').first()).toBeAttached()
       await axe(page)
       await expectUniqueIds(page)
     })
@@ -180,13 +182,13 @@ test.describe('every page passes axe', () => {
 
 test.describe('every state passes axe', () => {
   test('search, with results and with none', async ({ page }) => {
-    await page.goto('/women')
+    await page.goto('/')
     const button = page.getByRole('button', { name: 'Search', exact: true })
     await interactive(button)
     await button.click()
     const dialog = page.getByRole('dialog', { name: 'Search' })
-    await dialog.getByRole('combobox').or(dialog.getByRole('searchbox')).first().fill('trench')
-    await expect(dialog.getByRole('link', { name: /The Field Trench/ }).first()).toBeVisible()
+    await dialog.getByRole('combobox').or(dialog.getByRole('searchbox')).first().fill('denim')
+    await expect(dialog.getByRole('link', { name: /The Denim Shirt/ }).first()).toBeVisible()
     await axe(page)
     await dialog.getByRole('combobox').or(dialog.getByRole('searchbox')).first().fill('zzzzq')
     await expect(dialog.getByText(/No results|nothing/i).first()).toBeVisible()
@@ -195,9 +197,9 @@ test.describe('every state passes axe', () => {
   })
 
   test('the menu: a category panel on desktop, the menu drawer on phones', async ({ page }) => {
-    await page.goto('/women')
+    await page.goto('/')
     if (isDesktop(page)) {
-      const chevron = page.getByRole('button', { name: 'Coats & jackets menu' })
+      const chevron = page.getByRole('button', { name: 'Oxford shirts menu' })
       await interactive(chevron)
       await chevron.click()
       await expect(chevron).toHaveAttribute('aria-expanded', 'true')
@@ -213,7 +215,8 @@ test.describe('every state passes axe', () => {
   })
 
   test('filters: a panel on desktop, the sheet on phones, and Shop the look', async ({ page }) => {
-    await page.goto('/women/coats-jackets')
+    // Denim shirts carry the starting look row.
+    await page.goto('/men/denim-shirts')
     if (isPhone(page)) {
       const open = page.getByRole('button', { name: /^Filter and sort/ })
       await interactive(open)
@@ -245,7 +248,7 @@ test.describe('every state passes axe', () => {
   })
 
   test('product: no size chosen, the size guide and the bag drawer', async ({ page }) => {
-    await page.goto('/products/the-field-trench')
+    await page.goto('/products/the-denim-shirt')
     const add = main(page).getByRole('button', { name: 'Add to bag', exact: true }).first()
     await interactive(add)
     await add.click()
@@ -278,7 +281,7 @@ test.describe('every state passes axe', () => {
     await axe(page)
 
     if (isDesktop(page)) {
-      await page.goto('/women')
+      await page.goto('/')
       const account = page.getByRole('button', { name: 'Account' })
       await interactive(account)
       await account.click()
@@ -431,7 +434,7 @@ async function smallTargets(page: Page): Promise<string[]> {
       while (right < 60 && answers(cx + right + 1, cy)) right++
       const width = Math.max(r.width, left + right + 1)
       const height = Math.max(r.height, up + down + 1)
-      // 44 px is the house rule; the Women / Men segments sit inside a 44 px control with a hairline border.
+      // 44 px is the house rule; a segmented control's buttons sit inside a 44 px control with a hairline border.
       if (height < 42 || width < 24) {
         const name = (el.getAttribute('aria-label') ?? el.innerText ?? '').trim().replace(/\s+/g, ' ').slice(0, 50)
         out.push(`${el.tagName.toLowerCase()} "${name}" ${Math.round(width)}×${Math.round(height)}`)
@@ -446,7 +449,7 @@ test.describe('phones', () => {
     test.skip(!isPhone(page), 'Touch targets and reflow are checked at phone width.')
   })
 
-  for (const path of ['/women/coats-jackets', '/products/the-ink-coat', '/journal', '/help/faqs']) {
+  for (const path of ['/men/oxford-shirts', '/products/the-oxford-shirt', '/journal', '/help/faqs']) {
     test(`every control on ${path} is a 44 px target`, async ({ page }) => {
       await page.goto(path)
       await settled(page)
@@ -474,7 +477,7 @@ test.describe('phones', () => {
 
   test('nothing scrolls sideways at 320 px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 })
-    for (const path of ['/women', '/women/coats-jackets', '/products/the-ink-coat', '/journal/making-the-reading-coat', '/help/size-guide', '/sign-in', '/checkout']) {
+    for (const path of ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/journal/making-the-reading-coat', '/help/size-guide', '/sign-in', '/checkout']) {
       await page.goto(path)
       await settled(page)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -489,7 +492,7 @@ const TEXT_SPACING = `*, *::before, *::after {
 } p { margin-bottom: 2em !important; }`
 
 test('spaced-out text is never cut short', async ({ page }) => {
-  for (const path of ['/products/the-ink-coat', '/products/the-reading-coat', '/women/coats-jackets']) {
+  for (const path of ['/products/the-oxford-shirt', '/products/the-cuban-collar-shirt', '/men/oxford-shirts']) {
     await page.goto(path)
     await settled(page)
     await page.addStyleTag({ content: TEXT_SPACING })
@@ -523,7 +526,7 @@ function contrast(a: string, b: string): number {
 
 test('links on dark grounds stay readable under the pointer', async ({ page }) => {
   test.skip(isPhone(page), 'Hover needs a pointer.')
-  await page.goto('/women')
+  await page.goto('/')
   await settled(page)
   const links = [page.locator('section.inverse a').first(), page.getByRole('contentinfo').getByRole('link').first()]
   for (const link of links) {
@@ -542,7 +545,7 @@ test('links on dark grounds stay readable under the pointer', async ({ page }) =
 
 test('with reduced motion, drawers appear without sliding and the thread is already drawn', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/women')
+  await page.goto('/')
   const button = isDesktop(page) ? page.getByRole('button', { name: 'Account' }) : page.getByRole('button', { name: 'Menu', exact: true })
   await interactive(button)
   await button.click()
@@ -563,17 +566,17 @@ test('with reduced motion, drawers appear without sliding and the thread is alre
 /* ───────────────────────── Performance ───────────────────────── */
 
 const SHOP_PAGES = [
-  '/women',
-  '/men',
-  '/women/coats-jackets',
-  '/women/sale',
-  '/search?q=trench',
+  '/',
+  '/men/oxford-shirts',
+  '/men/denim-shirts',
+  '/men/sale',
+  '/search?q=linen',
   // Nothing found, and an empty wishlist: the pieces suggested instead are the largest photographs in view.
   '/search?q=zzzz',
   '/wishlist',
-  '/products/the-ink-coat',
+  '/products/the-oxford-shirt',
   '/fabrics',
-  '/fabrics/loden',
+  '/fabrics/oxford-cotton',
   '/journal',
   '/journal/making-the-reading-coat',
   '/about',
@@ -661,7 +664,7 @@ test.describe('performance', () => {
     // The project's own screen, and on the desktop run a tablet too (768–1079 px has layouts of its own).
     const screens = [{ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent }]
     if (!isMobile) screens.push({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, isMobile: false, hasTouch: false, userAgent })
-    const pages = [...SHOP_PAGES, '/products/the-driving-gloves', '/journal/packing-for-a-winter-city-break']
+    const pages = [...SHOP_PAGES, '/products/the-cuban-collar-shirt', '/products/the-everyday-oxford-01', '/journal/wool-that-lasts']
     for (const screen of screens) {
       for (const path of pages) {
         // A browser that has not seen the photographs: one already fetched wider for another page is
@@ -715,7 +718,7 @@ test.describe('performance', () => {
     page.on('response', (response) => {
       if (response.request().resourceType() === 'script') scripts.push(response.url())
     })
-    await page.goto('/women')
+    await page.goto('/')
     await settled(page)
     const loaded = async () => {
       const bodies = await Promise.all(scripts.map((url) => page.request.get(url).then((r) => r.text())))
@@ -734,7 +737,7 @@ test.describe('performance', () => {
     // The router's segment prefetch of the header's links. Next.js answers it with a CDN lifetime
     // ("s-maxage=60, stale-while-revalidate=3540"); browsers then reuse an old copy and revalidate
     // it in a background request that stays open for 20-30 seconds after every reload.
-    const response = await request.get('/women/knitwear', {
+    const response = await request.get('/men/linen-shirts', {
       headers: { RSC: '1', 'Next-Router-Prefetch': '1', 'Next-Router-Segment-Prefetch': '/_tree' },
     })
     expect(response.headers()['content-type']).toContain('text/x-component')
@@ -752,7 +755,7 @@ test.describe('performance', () => {
     const done = (event: { requestId: string }) => open.delete(event.requestId)
     cdp.on('Network.loadingFinished', done)
     cdp.on('Network.loadingFailed', done)
-    await page.goto('/women')
+    await page.goto('/')
     await settled(page)
     await page.waitForTimeout(3000)
     phase = 'reload'
