@@ -741,7 +741,7 @@ be turned off; with one off, a first-time visitor cannot tell the shop ever had 
 | When the sides last changed (`getSidesChanges`: the sitemap's `lastModified` for a side back on, "Last updated" on the privacy and cookie pages) | `src/server/site/sides.ts` |
 | The proxy's read, straight from the database, kept a minute and read again at once after a change on this server | `src/server/sides-paths.ts`, `src/proxy.ts` |
 | The toggle, the dialogs' numbers, "Worth reading again" | `src/server/admin/site/sides.ts`, `src/app/actions/admin/site/sides.ts`, `src/lib/admin-sides.ts`, `src/lib/sides-scan.ts` |
-| The page cache's guard for the toggle | `src/server/page-cache.cjs` (src/server/admin/README.md, "The sides and the cache") |
+| The page cache's guard for the toggle and every publish | `src/server/page-cache.cjs` (src/server/admin/README.md, "The sides and the cache") |
 
 **The sellable rule, at the lowest layer (§2.4, §2.5).** A product is on sale while it is active and
 its side is open; the unisex Driving Gloves while either side is. It is applied in one place per

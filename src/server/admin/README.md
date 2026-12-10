@@ -319,10 +319,14 @@ tests/e2e/sides-core.spec.ts). One race remains in Next.js itself, and is guarde
   its tags would have been served as fresh until it next expired: the review's "a page computed
   before the change stored after it". `src/server/page-cache.cjs` (the `cacheHandler` in
   next.config.ts) is Next.js's own file-system cache with one guard: it notes when each key was
-  first read since it was last written, and when `site:sides` is expired it records the fence; a page
-  written afterwards whose first read came before the fence is served as missing once more (as an
-  expired tag is), so it is drawn again before anyone sees it. Precise whatever a render's length,
-  at most one extra render per page per change; tests/unit/sides-page-cache.test.ts shows the race
+  first read since it was last written, and when a tag is expired at once it records that tag's
+  fence (`site:sides` fences every page); a page written afterwards, carrying a fenced tag, whose
+  first read came before the fence is served as missing once more (as an expired tag is), so it is
+  drawn again before anyone sees it. The same race follows every publish, not only the sides: on a
+  cold server, a background render begun by a visit just before a Publish can be stored just after
+  it, with the old words (tests/e2e/site-cpages.spec.ts, the returns page's fact, caught it). Precise
+  whatever a render's length, at most one extra render per page per change; tags revalidated in the
+  background ('max', the stock) set no fence. tests/unit/sides-page-cache.test.ts shows the race
   with the built-in cache and the guard.
 - `expireForSides()` expires everything once more `SIDES_SETTLE_MS` (10 s) after the change, for a
   host whose page cache is its own (a platform's ISR cache does not use this `cacheHandler`).

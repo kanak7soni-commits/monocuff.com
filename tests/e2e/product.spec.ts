@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { expectProfessionalCopy, latestMessage } from './helpers'
+import { expectProfessionalCopy, interactive, latestMessage } from './helpers'
 
 /**
  * The product and commerce components, on their style guide page (/styleguide/commerce), which
@@ -18,6 +18,8 @@ test.describe('commerce components', () => {
     await open(page)
     await expect(page).toHaveTitle('Commerce components | Tenter')
     await expectProfessionalCopy(page)
+    // A title streams in just after a client-side navigation: check the page once it has settled.
+    await expect(page).not.toHaveTitle('')
     // @axe-core/playwright types its Page against an older Playwright; the object is the same.
     const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
@@ -267,7 +269,9 @@ test.describe('commerce components', () => {
 
   test('the size guide shows the chart in centimetres or inches and closes with Esc', async ({ page }) => {
     await open(page)
-    await page.getByRole('button', { name: "Women's coat, size S marked" }).click()
+    const trigger = page.getByRole('button', { name: "Women's coat, size S marked" })
+    await interactive(trigger)
+    await trigger.click()
     const guide = page.getByRole('dialog', { name: 'Size guide' })
     await expect(guide).toBeVisible()
     await expect(guide.getByText('The Ink Coat', { exact: true })).toBeVisible()

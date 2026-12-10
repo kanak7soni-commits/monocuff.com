@@ -32,6 +32,8 @@ async function axe(page: Page) {
   // axe cannot work out a colour behind one: it would leave the contrast of nearly every word
   // unchecked. They are set aside while it runs (the grain is 3 %, so the ground colour stands).
   const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
+  // A title streams in just after a client-side navigation: check the page once it has settled.
+  await expect(page).not.toHaveTitle('')
   // @axe-core/playwright types its Page against an older Playwright; the object is the same.
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
   await plain.evaluate((element) => (element as Element).remove())

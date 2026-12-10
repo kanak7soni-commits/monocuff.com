@@ -41,6 +41,8 @@ async function clearCodes(e164: string) {
 }
 
 async function axe(page: Page, include: string) {
+  // A title streams in just after a client-side navigation: check the page once it has settled.
+  await expect(page).not.toHaveTitle('')
   // @axe-core/playwright types its Page against an older Playwright; the object is the same.
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] })
     .include(include)

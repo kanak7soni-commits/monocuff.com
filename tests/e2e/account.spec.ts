@@ -39,6 +39,8 @@ async function axe(page: Page) {
   // 300 ms, measured). axe waits for it, so it judges the page and not that moment; a page with no
   // title at all still fails here.
   await expect(page).toHaveTitle(/\S/)
+  // A title streams in just after a client-side navigation: check the page once it has settled.
+  await expect(page).not.toHaveTitle('')
   // @axe-core/playwright types its Page against an older Playwright; the object is the same.
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])

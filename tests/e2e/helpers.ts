@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
 
 const sql = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -86,4 +86,9 @@ export async function expectProfessionalCopy(page: Page) {
 
 export async function closeDb() {
   await sql.end()
+}
+
+/** Waits until React has hydrated a control, so a click is not lost before the page is interactive (a long page on a phone hydrates late). */
+export async function interactive(control: Locator) {
+  await expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')))).toBe(true)
 }

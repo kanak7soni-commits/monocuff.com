@@ -39,6 +39,8 @@ const main = (page: Page) => page.getByRole('main')
 async function axe(page: Page) {
   // The paper grain is a background image, which axe cannot see behind; it is set aside while it runs.
   const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
+  // A title streams in just after a client-side navigation: check the page once it has settled.
+  await expect(page).not.toHaveTitle('')
   const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
   await plain.evaluate((element) => (element as Element).remove())
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])

@@ -227,6 +227,8 @@ async function open(page: Page, path: string) {
 
 async function axe(page: Page, include?: string) {
   const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
+  // A title streams in just after a client-side navigation: check the page once it has settled.
+  await expect(page).not.toHaveTitle('')
   const builder = new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] })
   const results = await (include ? builder.include(include) : builder).analyze()
   await plain.evaluate((element) => (element as Element).remove())

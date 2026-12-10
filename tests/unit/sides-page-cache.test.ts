@@ -18,8 +18,9 @@ interface PageCache {
 }
 const handler = require('../../src/server/page-cache.cjs') as {
   new (ctx: object): PageCache
-  drawnBeforeFence(since: number | undefined, now: number): boolean
+  drawnBeforeFence(since: number | undefined, now: number, fenceAt?: number): boolean
   noteSidesChanged(now?: number): void
+  noteTagsExpired(tags: string[], now?: number): void
   resetForTests(): void
   SETTLE_MS: number
   SIDES_TAG: string
@@ -27,7 +28,7 @@ const handler = require('../../src/server/page-cache.cjs') as {
 const FileSystemCache = require('next/dist/server/lib/incremental-cache/file-system-cache').default as new (ctx: object) => PageCache
 
 const options = { fs: undefined, serverDistDir: '/nonexistent', flushToDisk: false, maxMemoryCacheSize: 5_000_000, revalidatedTags: [] }
-const page = (html: string) => ({ kind: 'APP_PAGE', html, rscData: undefined, headers: { 'x-next-cache-tags': 'site:settings,site:sides,_N_T_/layout' }, postponed: undefined, status: 200, segmentData: undefined })
+const page = (html: string, tags = 'site:settings,site:sides,_N_T_/layout') => ({ kind: 'APP_PAGE', html, rscData: undefined, headers: { 'x-next-cache-tags': tags }, postponed: undefined, status: 200, segmentData: undefined })
 const APP_PAGE = { kind: 'APP_PAGE' }
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
 let n = 0
@@ -87,6 +88,51 @@ describe('a page drawn while a side was turned off (the race)', () => {
     await tick()
     await cache.set(other, page('page'), {})
     expect((await cache.get(other, APP_PAGE))?.value).toMatchObject({ html: 'page' })
+  })
+})
+
+describe('a page drawn while the office published new words (the same race, for every tag expired at once)', () => {
+  const RETURNS = 'site:pages,site:settings,_N_T_/layout,_N_T_/help/returns'
+
+  it('is drawn again before it is served, when the page carries the tag the publish expired', async () => {
+    const cache = new handler(options)
+    const key = freshKey()
+    await cache.get(key, APP_PAGE) // a visit just before the publish begins a render
+    await tick()
+    await cache.revalidateTag('site:pages', { expire: 0 }) // Publish
+    await tick()
+    await cache.set(key, page('Couriers collect returns', RETURNS), {}) // stored after it, with the old words
+    expect(await cache.get(key, APP_PAGE)).toBeNull()
+    await tick()
+    await cache.set(key, page('The starting words', RETURNS), {})
+    expect((await cache.get(key, APP_PAGE))?.value).toMatchObject({ html: 'The starting words' })
+  })
+
+  it('leaves pages without the tag alone, and sets no fence for a background revalidation', async () => {
+    const cache = new handler(options)
+    const other = freshKey()
+    await cache.get(other, APP_PAGE)
+    await tick()
+    await cache.revalidateTag('site:pages', { expire: 0 })
+    await tick()
+    await cache.set(other, page('a product page', 'catalog,site:settings,_N_T_/layout'), {})
+    expect((await cache.get(other, APP_PAGE))?.value).toMatchObject({ html: 'a product page' })
+    // The stock is revalidated in the background ('max'): its pages are served stale by design.
+    const stocked = freshKey()
+    await cache.get(stocked, APP_PAGE)
+    await tick()
+    await cache.revalidateTag('stock', { expire: 31_536_000 })
+    await tick()
+    await cache.set(stocked, page('Only 2 left in M', 'stock,catalog'), {})
+    expect((await cache.get(stocked, APP_PAGE))?.value).toMatchObject({ html: 'Only 2 left in M' })
+  })
+
+  it('takes the latest fence among the page’s tags', () => {
+    handler.noteTagsExpired(['catalog'], 5_000)
+    handler.noteTagsExpired(['site:pages'], 7_000)
+    // First read between the two changes: drawn before the second.
+    expect(handler.drawnBeforeFence(6_000, 7_100, 7_000)).toBe(true)
+    expect(handler.drawnBeforeFence(7_000, 7_100, 7_000)).toBe(false)
   })
 })
 
