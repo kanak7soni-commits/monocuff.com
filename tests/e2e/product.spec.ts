@@ -27,30 +27,30 @@ test.describe('commerce components', () => {
 
   test('the wishlist heart changes at once, announces the change and can be undone', async ({ page }) => {
     await open(page)
-    const add = page.getByRole('button', { name: 'Add the Field Trench to your wishlist' }).first()
+    const add = page.getByRole('button', { name: 'Add the Striped Oxford to your wishlist' }).first()
     await expect(add).toHaveAttribute('aria-pressed', 'false')
     await add.click()
 
-    const remove = page.getByRole('button', { name: 'Remove the Field Trench from your wishlist' }).first()
+    const remove = page.getByRole('button', { name: 'Remove the Striped Oxford from your wishlist' }).first()
     await expect(remove).toHaveAttribute('aria-pressed', 'true')
     const toasts = page.getByRole('region', { name: 'Notifications' })
     await expect(toasts.getByText('Added to your wishlist')).toBeVisible()
-    await expect(toasts.getByText('The Field Trench')).toBeVisible()
-    await expect(page.getByRole('status').filter({ hasText: 'Added to your wishlist. The Field Trench' })).toHaveCount(1)
+    await expect(toasts.getByText('The Striped Oxford')).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Added to your wishlist. The Striped Oxford' })).toHaveCount(1)
     // Every heart for the same product agrees.
-    for (const heart of await page.getByRole('button', { name: /The Field Trench (to|from) your wishlist/ }).all()) {
+    for (const heart of await page.getByRole('button', { name: /The Striped Oxford (to|from) your wishlist/ }).all()) {
       await expect(heart).toHaveAttribute('aria-pressed', 'true')
     }
 
     await toasts.getByRole('button', { name: 'Undo' }).click()
-    await expect(page.getByRole('button', { name: 'Add the Field Trench to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'Add the Striped Oxford to your wishlist' }).first()).toHaveAttribute('aria-pressed', 'false')
     await expect(toasts.getByText('Removed from your wishlist')).toBeVisible()
 
     // The buy box button shows the same state in words.
     const section = page.locator('#wishlist')
     await section.getByRole('button', { name: 'Add to wishlist' }).click()
     await expect(section.getByRole('button', { name: 'In your wishlist' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(toasts.getByText('The Moss Crew')).toBeVisible()
+    await expect(toasts.getByText('The Cuban Collar Shirt')).toBeVisible()
   })
 
   test('Add to bag without a size says so by the sizes and moves focus to them', async ({ page }) => {
@@ -59,22 +59,23 @@ test.describe('commerce components', () => {
     await box.getByRole('button', { name: 'Add to bag' }).click()
 
     await expect(box.getByRole('alert')).toHaveText('Please select a size')
-    await expect(box.getByRole('button', { name: 'XS', exact: true })).toBeFocused()
+    await expect(box.getByRole('button', { name: 'S', exact: true })).toBeFocused()
     await expect(box.getByRole('group', { name: 'Size' })).toBeVisible()
 
-    // A sold-out size cannot be added; it offers Notify me instead.
-    await box.getByRole('button', { name: 'L Sold out' }).click()
-    await expect(box.getByRole('group', { name: 'Size: L' })).toBeVisible()
+    // A sold-out size cannot be added; it offers Notify me instead (the Oxford Shirt in white, 3XL).
+    await box.getByRole('button', { name: '3XL Sold out' }).click()
+    await expect(box.getByRole('group', { name: 'Size: 3XL' })).toBeVisible()
     await expect(box.getByRole('textbox', { name: 'Email address or mobile number' })).toBeVisible()
     await box.getByRole('button', { name: 'Add to bag' }).click()
     await expect(box.getByRole('alert')).toHaveText('Please choose an available size')
 
     await box.getByRole('button', { name: 'S', exact: true }).click()
     await expect(box.getByRole('button', { name: 'S', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(box.getByText('S is UK 8 and EU 36.')).toBeVisible()
+    // The size in Indian terms: the chest it fits, in inches and centimetres.
+    await expect(box.getByText('S (38) fits a 36 to 38 in (91 to 96 cm) chest.')).toBeVisible()
     await expect(box.getByRole('alert')).toHaveCount(0)
     await box.getByRole('button', { name: 'Add to bag' }).click()
-    await expect(box.getByRole('status').filter({ hasText: 'Added to your bag: Ink, size S.' })).toBeVisible()
+    await expect(box.getByRole('status').filter({ hasText: 'Added to your bag: White, size S.' })).toBeVisible()
   })
 
   test('the PIN check gives dates for 400050, refuses 12345 and remembers the PIN', async ({ page }) => {
@@ -193,10 +194,10 @@ test.describe('commerce components', () => {
     await section.getByRole('button', { name: 'Notify me' }).click()
     await expect(section.getByRole('status').filter({ hasText: 'Thank you. We will email you when size L is back in stock.' })).toBeVisible()
     await expect(field).toHaveCount(0)
-    // The email names the piece, its colour (the coat comes in three) and the size, in a sentence.
+    // The email names the piece, its colour (the shirt comes in four) and the size, in a sentence.
     const message = await latestMessage('ananya.rao@gmail.com', 'notify-me')
-    expect(message.subject).toBe('The Ink Coat in Ink, size L')
-    expect(message.body).toBe('Thank you for asking about the Ink Coat in Ink, size L. monocuff will let you know once, as soon as it is back in stock.')
+    expect(message.subject).toBe('The Oxford Shirt in White, size L')
+    expect(message.body).toBe('Thank you for asking about the Oxford Shirt in White, size L. monocuff will let you know once, as soon as it is back in stock.')
   })
 
   test('the size finder recommends a size in stock and chooses it in the buy box', async ({ page }) => {
@@ -205,42 +206,40 @@ test.describe('commerce components', () => {
     await box.getByRole('button', { name: 'Size guide' }).click()
     const guide = page.getByRole('dialog', { name: 'Size guide' })
     await expect(guide.getByRole('heading', { name: 'Find your size' })).toBeVisible()
-    await expect(guide.getByLabel('Your height')).toHaveValue('165-170')
+    // A shirt ends well above the knee, so the finder does not ask for a height.
+    await expect(guide.getByLabel('Your height')).toHaveCount(0)
     const usual = guide.getByRole('group', { name: 'Size you usually wear' })
     const fit = guide.getByRole('group', { name: 'Preferred fit' })
-    await expect(usual.getByRole('button', { name: 'S UK 8' })).toHaveAttribute('aria-pressed', 'true')
+    // No size chosen and no model: the middle of the six to start.
+    await expect(usual.getByRole('button', { name: 'L 42' })).toHaveAttribute('aria-pressed', 'true')
     await expect(fit.getByRole('button', { name: 'Regular' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(guide.getByRole('status')).toContainText('We recommend size S.')
-    await expect(guide.getByRole('status')).toContainText(/It will fall about \d+ cm below your knee/)
+    await expect(guide.getByRole('status')).toContainText('We recommend size L.')
 
-    // M for a relaxed fit would be L, which is sold out in Ink.
-    await usual.getByRole('button', { name: 'M UK 10' }).click()
+    // XXL for a relaxed fit would be 3XL, which is sold out in white.
+    await usual.getByRole('button', { name: 'XXL 46' }).click()
     await fit.getByRole('button', { name: 'Relaxed' }).click()
-    await expect(guide.getByRole('status')).toContainText('Size L is sold out, so we recommend size M. Only 2 left.')
+    await expect(guide.getByRole('status')).toContainText('Size 3XL is sold out, so we recommend size XXL.')
 
-    // In inches, the length is given in inches too.
-    await guide.getByRole('button', { name: 'in', exact: true }).click()
-    await expect(guide.getByRole('status')).toContainText(/ in below your knee/)
-
-    await guide.getByRole('button', { name: 'Choose size M' }).click()
+    await guide.getByRole('button', { name: 'Choose size XXL' }).click()
     await expect(guide).toBeHidden()
-    await expect(box.getByRole('button', { name: 'M Only 2 left' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(box.getByRole('group', { name: 'Size: M' })).toBeVisible()
+    await expect(box.getByRole('button', { name: /^XXL\b/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(box.getByRole('group', { name: 'Size: XXL' })).toBeVisible()
   })
 
   test('a photograph opens enlarged, moves with the arrow keys and closes with Esc', async ({ page }) => {
     await open(page)
-    const first = page.getByRole('button', { name: /^Enlarge photograph 1 of 5/ }).first()
+    // The Oxford Shirt in white, the colour the page opens in: front, back, collar and cuff.
+    const first = page.getByRole('button', { name: /^Enlarge photograph 1 of 4/ }).first()
     await first.click()
 
-    const dialog = page.getByRole('dialog', { name: 'Photographs of the Ink Coat' })
+    const dialog = page.getByRole('dialog', { name: 'Photographs of the Oxford Shirt' })
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Photograph 1 of 5', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Photograph 1 of 4', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
-    await expect(dialog.getByRole('img')).toHaveAttribute('alt', /Ink Coat over a black roll-neck/)
+    await expect(dialog.getByRole('img')).toHaveAttribute('alt', /The Oxford Shirt in white, laid flat, seen from the front/)
 
     await page.keyboard.press('ArrowRight')
-    await expect(dialog.getByText('Photograph 2 of 5', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Photograph 2 of 4', { exact: true })).toBeVisible()
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowLeft')
     // The last frame is the technical drawing, named as such rather than counted as a photograph.
@@ -258,35 +257,36 @@ test.describe('commerce components', () => {
   test('on a phone, the thumbnails move the photograph and the position is read out', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'The thumbnails are the phone layout')
     await open(page)
-    const gallery = page.getByRole('region', { name: 'Photographs of the Ink Coat', exact: true })
+    const gallery = page.getByRole('region', { name: 'Photographs of the Oxford Shirt', exact: true })
     const thumbs = gallery.getByRole('group', { name: 'Photographs' })
-    await expect(thumbs.getByRole('button', { name: 'Photograph 1 of 5' })).toHaveAttribute('aria-current', 'true')
-    await thumbs.getByRole('button', { name: 'Photograph 3 of 5' }).click()
-    await expect(thumbs.getByRole('button', { name: 'Photograph 3 of 5' })).toHaveAttribute('aria-current', 'true')
-    await expect(gallery.getByText('Photograph 3 of 5', { exact: true }).last()).toBeAttached()
-    await expect(gallery.getByText(/^3\s*of\s*5$/)).toBeVisible()
+    await expect(thumbs.getByRole('button', { name: 'Photograph 1 of 4' })).toHaveAttribute('aria-current', 'true')
+    await thumbs.getByRole('button', { name: 'Photograph 3 of 4' }).click()
+    await expect(thumbs.getByRole('button', { name: 'Photograph 3 of 4' })).toHaveAttribute('aria-current', 'true')
+    await expect(gallery.getByText('Photograph 3 of 4', { exact: true }).last()).toBeAttached()
+    await expect(gallery.getByText(/^3\s*of\s*4$/)).toBeVisible()
   })
 
-  test('the size guide shows the chart in centimetres or inches and closes with Esc', async ({ page }) => {
+  test('the size guide shows the chart in inches or centimetres and closes with Esc', async ({ page }) => {
     await open(page)
-    const trigger = page.getByRole('button', { name: "Women's coat, size S marked" })
+    const trigger = page.getByRole('button', { name: 'Oxford shirt, size S marked' })
     await interactive(trigger)
     await trigger.click()
     const guide = page.getByRole('dialog', { name: 'Size guide' })
     await expect(guide).toBeVisible()
-    await expect(guide.getByText('The Ink Coat', { exact: true })).toBeVisible()
-    const table = guide.getByRole('table', { name: 'All measurements in centimetres' })
-    await expect(table.getByRole('columnheader', { name: 'UK and India' })).toBeVisible()
-    await expect(table.getByRole('row', { name: /^S \(your size\)/ })).toContainText('84')
+    await expect(guide.getByText('The Oxford Shirt', { exact: true })).toBeVisible()
+    // Inches first, as shirts are sized in India.
+    const inches = guide.getByRole('table', { name: 'All measurements in inches' })
+    await expect(inches.getByRole('columnheader', { name: 'Indian size' })).toBeVisible()
+    await expect(inches.getByRole('row', { name: /^S \(your size\)/ })).toContainText('36–38')
 
-    await guide.getByRole('button', { name: 'in', exact: true }).click()
-    await expect(guide.getByRole('button', { name: 'in', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(guide.getByRole('table', { name: 'All measurements in inches' })).toBeVisible()
+    await guide.getByRole('button', { name: 'cm', exact: true }).click()
+    await expect(guide.getByRole('button', { name: 'cm', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(guide.getByRole('table', { name: 'All measurements in centimetres' }).getByRole('row', { name: /^S \(your size\)/ })).toContainText('91–96')
     await expect(guide.getByRole('heading', { name: 'How to measure' })).toBeVisible()
-    await expect(guide.getByRole('img', { name: /Drawing of the coat laid flat/ })).toBeVisible()
+    await expect(guide.getByRole('img', { name: /Drawing of the shirt laid flat/ })).toBeVisible()
 
     await page.keyboard.press('Escape')
     await expect(guide).toBeHidden()
-    await expect(page.getByRole('button', { name: "Women's coat, size S marked" })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Oxford shirt, size S marked' })).toBeFocused()
   })
 })

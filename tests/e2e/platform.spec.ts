@@ -11,8 +11,10 @@ test.describe('page not found', () => {
     await expect(page.getByText('The link may be out of date, or the page may have moved.')).toBeVisible()
 
     const links = page.getByRole('navigation', { name: 'Helpful links' }).getByRole('link')
-    await expect(links).toHaveText(['New in for women', 'New in for men', 'Women’s coats & jackets', 'Contact client services'])
-    await expect(links.nth(0)).toHaveAttribute('href', '/women/new-in')
+    // New in, the first category with shirts in it, tracking and customer care.
+    await expect(links).toHaveText(['New in', 'Oxford shirts', 'Track an order', 'Contact client services'])
+    await expect(links.nth(0)).toHaveAttribute('href', '/men/new-in')
+    await expect(links.nth(1)).toHaveAttribute('href', '/men/oxford-shirts')
     await expect(links.nth(3)).toHaveAttribute('href', '/help/contact')
     await expectProfessionalCopy(page)
 
@@ -23,9 +25,9 @@ test.describe('page not found', () => {
     expect(results.violations.map((v) => v.id)).toEqual([])
 
     const search = page.getByRole('search').getByRole('searchbox', { name: 'Search' })
-    await search.fill('loden coat')
+    await search.fill('oxford shirt')
     await search.press('Enter')
-    await expect(page).toHaveURL(/\/search\?q=loden\+coat$/)
+    await expect(page).toHaveURL(/\/search\?q=oxford\+shirt$/)
   })
 })
 
@@ -63,9 +65,12 @@ test.describe('platform', () => {
     expect(robots).toMatch(/Sitemap: https?:\/\/\S+\/sitemap\.xml/)
 
     const sitemap = await (await request.get('/sitemap.xml')).text()
-    for (const path of ['/women', '/men', '/women/new-in', '/products/the-ink-coat', '/fabrics', '/journal', '/help/delivery', '/legal/terms']) {
+    for (const path of ['/', '/men/new-in', '/men/oxford-shirts', '/products/the-oxford-shirt', '/fabrics', '/journal', '/help/delivery', '/legal/terms']) {
       expect(sitemap).toContain(`${path}</loc>`)
     }
     expect(sitemap).not.toContain('/checkout</loc>')
+    // The shop sells men's shirts only: no women's address, and the home page at / rather than /men.
+    expect(sitemap).not.toContain('/women')
+    expect(sitemap).not.toContain('/men</loc>')
   })
 })

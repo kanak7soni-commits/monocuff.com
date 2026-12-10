@@ -93,7 +93,7 @@ interface Made {
 
 /** An order of Ananya's (signed in when she placed it), paid by card unless `cod`, placed two hours ago. */
 async function makeOrder(options: { status?: string; cod?: boolean; slug?: string; colour?: string; size?: string } = {}): Promise<Made> {
-  const { status = 'confirmed', cod = false, slug = 'the-moss-crew', colour = 'Moss', size = 'M' } = options
+  const { status = 'confirmed', cod = false, slug = 'the-oxford-shirt', colour = 'Sky', size = 'M' } = options
   const [user] = await db<{ id: string; name: string; email: string; mobile: string }[]>`select id, name, email, mobile from users where mobile = ${ANANYA.e164}`
   const [next] = await db<{ n: number }[]>`select nextval('order_number_seq')::int as n`
   const number = `MC-${String(next!.n).padStart(4, '0')}`
@@ -106,7 +106,8 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
     await db`update variants set stock = 3 where id = ${v!.id}`
     await db`insert into stock_movements (variant_id, delta, stock_after, reason, note) values (${v!.id}, ${3 - v!.stock}, 3, 'received', 'Test stock')`
   }
-  const taxable = Math.round((v!.price * 100) / 118)
+  // A shirt: 5% GST, inside the price (src/lib/gst.ts).
+  const taxable = Math.round((v!.price * 100) / 105)
   const tax = v!.price - taxable
   const address = { fullName: user!.name, mobile: user!.mobile, pin: '400050', line1: 'Flat 12B, Sea Breeze Apartments', line2: 'Carter Road, Bandra West', landmark: null, city: 'Mumbai', stateCode: '27', stateName: 'Maharashtra' }
   const placed = new Date(Date.now() - 2 * 3_600_000)
@@ -118,7 +119,7 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
     returning id`
   const [line] = await db<{ id: number }[]>`
     insert into order_lines (order_id, variant_id, product_id, product_slug, name, fabric_line, colour_name, size, size_label, image_src, image_alt, unit_price, quantity, gst_rate, taxable, tax, hsn)
-    values (${order!.id}, ${v!.id}, ${v!.product_id}, ${slug}, ${v!.name}, ${v!.fabric_line}, ${colour}, ${size}, ${`Size ${size}`}, ${v!.src}, ${v!.alt}, ${v!.price}, 1, 18, ${taxable}, ${tax}, ${v!.hsn})
+    values (${order!.id}, ${v!.id}, ${v!.product_id}, ${slug}, ${v!.name}, ${v!.fabric_line}, ${colour}, ${size}, ${`Size ${size}`}, ${v!.src}, ${v!.alt}, ${v!.price}, 1, 5, ${taxable}, ${tax}, ${v!.hsn})
     returning id`
   const [after] = await db<{ stock: number }[]>`update variants set stock = stock - 1 where id = ${v!.id} returning stock`
   await db`insert into stock_movements (variant_id, delta, stock_after, reason, order_id) values (${v!.id}, -1, ${after!.stock}, 'order', ${order!.id})`
@@ -131,7 +132,7 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
 
 /** A delivered order of Ananya's with a return booked for a refund. */
 async function makeReturn(): Promise<{ order: Made; number: string }> {
-  const order = await makeOrder({ status: 'delivered', slug: 'the-roll-neck', colour: 'Ink', size: 'S' })
+  const order = await makeOrder({ status: 'delivered', slug: 'the-poplin-shirt', colour: 'Grey', size: 'S' })
   await db`insert into shipments (order_id, carrier, awb, delivery_code, events) values (${order.id}, 'Delhivery', ${`7731${String(Date.now()).slice(-7)}`}, '4821',
     ${db.json([
       { at: new Date(Date.now() - 3 * 86_400_000).toISOString(), label: 'Shipped with Delhivery', location: 'Mumbai' },
@@ -234,7 +235,7 @@ test.describe('orders in the office', () => {
   })
 
   test('a manager cancels a paid order: the item goes back into stock and the refund is paid', async ({ browser, viewport }) => {
-    const order = await makeOrder({ slug: 'the-driving-gloves', colour: 'Chestnut', size: '8' })
+    const order = await makeOrder({ slug: 'the-denim-shirt', colour: 'Indigo', size: 'M' })
     const stockNow = async () => (await db<{ stock: number }[]>`select stock from variants where id = ${order.lines[0]!.variantId}`)[0]!.stock
     const before = await stockNow()
     const arjun = await office(browser, 'manager', viewport)
@@ -313,14 +314,14 @@ test.describe('returns in the office', () => {
     await arjun.context().close()
 
     const ananya = await customer(browser, '/account', viewport)
-    await expect(main(ananya).locator('p', { hasText: /We have refunded ₹[\d,]+ for the Roll-neck/ }).first()).toBeVisible()
+    await expect(main(ananya).locator('p', { hasText: /We have refunded ₹[\d,]+ for the Poplin Shirt/ }).first()).toBeVisible()
     await ananya.context().close()
   })
 })
 
 test.describe('what an assistant is offered', () => {
   test('no cancelling or refunding, and a refund to pay is left to a manager', async ({ browser, viewport }) => {
-    const order = await makeOrder({ slug: 'the-driving-gloves', colour: 'Chestnut', size: '8.5' })
+    const order = await makeOrder({ slug: 'the-denim-shirt', colour: 'Light wash', size: 'M' })
     const priya = await office(browser, 'owner', viewport)
     await priya.goto(`/admin/orders/${order.number}`)
     await main(priya).getByRole('button', { name: 'Cancel order' }).click()

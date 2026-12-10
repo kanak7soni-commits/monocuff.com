@@ -9,6 +9,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
 import { modelNote } from '@/lib/size-chart'
 import type { TrackingEvent } from '@/lib/tracking'
 import { getProduct, getStock, listProducts, type ProductCardData, type ProductData } from '@/server/catalog'
+import { getImageColours } from '@/server/related'
 import { getSettings } from '@/server/site'
 import { NotifyMe } from '@/ui/NotifyMe'
 import { PinCheck } from '@/ui/PinCheck'
@@ -64,6 +65,8 @@ export default async function CommerceStyleguidePage() {
   ])
   const [ink, reading, moss, gloves, slip, swing] = products
   if (!ink || !reading || !moss || !gloves || !slip || !swing) notFound()
+  // Each photograph's colour, as the product page reads it, so a gallery opens on the first colour's.
+  const [inkColours, readingColours] = await Promise.all([getImageColours(ink.id), getImageColours(reading.id)])
   const card = (slug: string) => cards.find((c) => c.slug === slug)
   const field = card('the-striped-oxford')
   const inkCard = card('the-oxford-shirt')
@@ -161,7 +164,7 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.productLayout}>
             <ProductGallery
               productName={ink.name}
-              images={firstColourGallery(ink)}
+              images={firstColourGallery(ink, inkColours)}
               modelNote={modelNote(ink.details.model)}
               className={styles.productGallery}
               flatAside={
@@ -191,7 +194,7 @@ export default async function CommerceStyleguidePage() {
               <ProductGallery
                 productName={ink.name}
                 label="Photographs of the Oxford Shirt, as on the Product board"
-                images={boardGallery(ink)}
+                images={boardGallery(ink, inkColours)}
                 modelNote={modelNote(ink.details.model)}
                 flatAside={
                   inkFlat.length ? (
@@ -207,7 +210,7 @@ export default async function CommerceStyleguidePage() {
           </Demo>
           <Demo caption="Men's gallery: six photographs, no drawing">
             <div className={styles.galleryOnly}>
-              <ProductGallery productName={reading.name} images={firstColourGallery(reading)} modelNote={modelNote(reading.details.model)} />
+              <ProductGallery productName={reading.name} images={firstColourGallery(reading, readingColours)} modelNote={modelNote(reading.details.model)} />
             </div>
           </Demo>
         </Section>
@@ -478,8 +481,9 @@ async function LiveSizeGuides(products: GuideProducts) {
  * A product's gallery as its page opens: the first colour's photographs and the drawing
  * (photographs belong to their colour, design/MONOCUFF.md §4.5).
  */
-function firstColourGallery(product: ProductData): ProductData['images'] {
-  return galleryForColour(product.images, product.colours[0]?.id ?? 0, product.colours.map((colour) => colour.id)).images
+function firstColourGallery(product: ProductData, colours: Record<string, number | null>): ProductData['images'] {
+  const photos = product.images.map((image) => ({ ...image, colourId: image.role === 'flat' ? null : (colours[image.src] ?? null) }))
+  return galleryForColour(photos, product.colours[0]?.id ?? 0, product.colours.map((colour) => colour.id)).images
 }
 
 /** The atelier's landscape photograph, for the gallery's full-width cell (the shirts are photographed upright). */
@@ -490,8 +494,8 @@ const LANDSCAPE = '/images/editorial/atelier-threading.jpg'
  * photograph across both columns, then the drawing. The landscape is an editorial stand-in, since
  * every generated shirt image is upright.
  */
-function boardGallery(product: ProductData): ProductData['images'] {
-  const images = firstColourGallery(product)
+function boardGallery(product: ProductData, colours: Record<string, number | null>): ProductData['images'] {
+  const images = firstColourGallery(product, colours)
   const byRole = (role: string) => images.filter((image) => image.role === role)
   if (images.some((image) => image.src === LANDSCAPE)) return images
   return [

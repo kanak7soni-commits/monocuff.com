@@ -71,7 +71,7 @@ async function orderToPack(): Promise<{ id: string; number: string }> {
   const [order] = await db<{ id: string }[]>`
     insert into orders (number, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, subtotal, tax_total, igst, total,
       place_of_supply, shipping_address, estimated_delivery, placed_at, created_at)
-    values (${number}, 'meera.iyer@example.in', '+919900155501', 'confirmed', 'paid', 'card', 'standard', 0, 2340000, 357000, 357000, 2340000,
+    values (${number}, 'meera.iyer@example.in', '+919900155501', 'confirmed', 'paid', 'card', 'standard', 0, 99900, 4757, 4757, 99900,
       '29', ${db.json(address)}, ${istDate(new Date(Date.now() + 3 * 86_400_000))}, ${placed}, ${placed})
     returning id`
   return { id: order!.id, number }
@@ -83,13 +83,13 @@ async function returnToPickUp(): Promise<string> {
   await db`update orders set status = 'delivered' where id = ${order.id}`
   const [line] = await db<{ id: number }[]>`
     insert into order_lines (order_id, product_slug, name, fabric_line, colour_name, size, size_label, image_src, image_alt, unit_price, quantity, gst_rate, taxable, tax, hsn)
-    values (${order.id}, 'the-moss-crew', 'The Moss Crew', 'in lambswool', 'Moss', 'M', 'Size M', '/images/fabrics/irish-linen.jpg', 'A crew-neck jumper', 2340000, 1, 18, 1983000, 357000, '6110')
+    values (${order.id}, 'the-oxford-shirt', 'The Oxford Shirt', 'in Oxford cotton', 'White', 'M', 'Size M (40)', '/images/products/the-oxford-shirt/white-front.jpg', 'The Oxford Shirt in white, laid flat, seen from the front', 99900, 1, 5, 95143, 4757, '62052000')
     returning id`
   const [next] = await db<{ n: number }[]>`select nextval('return_number_seq')::int as n`
   const number = `RT-${String(next!.n).padStart(4, '0')}`
   const [ret] = await db<{ id: string }[]>`
     insert into returns (number, order_id, status, resolution, refund_to, refund_amount, pickup_date, pickup_address)
-    select ${number}, ${order.id}, 'pickup_scheduled', 'refund', 'original', 2340000, ${istDate(new Date(Date.now() + 86_400_000))}, shipping_address from orders where id = ${order.id}
+    select ${number}, ${order.id}, 'pickup_scheduled', 'refund', 'original', 99900, ${istDate(new Date(Date.now() + 86_400_000))}, shipping_address from orders where id = ${order.id}
     returning id`
   await db`insert into return_lines (return_id, order_line_id, quantity, reason) values (${ret!.id}, ${line!.id}, 1, 'Too big')`
   return number

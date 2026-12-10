@@ -20,7 +20,8 @@ const STAFF = {
 /** The office's navigation in its groups (CONTENT.md, Office navigation), every section an owner has. */
 const GROUPS = {
   Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Newsletter', 'Messages'],
-  Catalogue: ['Products', 'Stock', 'Categories', 'Women and Men', 'Fabrics', 'Size guide'],
+  // The shop sells men's shirts only: there is no Women and Men screen.
+  Catalogue: ['Products', 'Stock', 'Categories', 'Fabrics', 'Size guide'],
   Site: ['Home pages', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Photographs'],
   Settings: ['Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Staff'],
 } as const
@@ -241,7 +242,8 @@ test.describe('the office for each role', () => {
 
   test('an address the office does not have gets the office’s own page, with a 404', async ({ page }) => {
     await signIn(page, 'assistant')
-    for (const path of ['/admin/ordrs', '/admin/stock/12/oops']) {
+    // The Women and Men screen is gone with the women's shop.
+    for (const path of ['/admin/ordrs', '/admin/stock/12/oops', '/admin/sides']) {
       const response = await page.goto(path)
       expect(response!.status(), path).toBe(404)
       await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that' })).toBeVisible()
