@@ -9,14 +9,12 @@ import {
   LOOK_SLOTS,
   MEASUREMENT_ROWS,
   PRODUCT_LABELS,
-  SIDE_LABELS,
   SIZE_SYSTEMS,
   parseRupees,
   sizeList,
   sizesFor,
   slugify,
   type CareSymbolKey,
-  type ProductSide,
 } from '@/lib/admin-products'
 import { APPAREL_THRESHOLD } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
@@ -37,7 +35,6 @@ export interface ProductFormValues {
   name: string
   fabricLine: string
   slug: string
-  side: ProductSide
   categoryId: string
   fabricId: string
   summary: string
@@ -51,6 +48,7 @@ export interface ProductFormValues {
   care: { symbol: CareSymbolKey; label: string }[]
   careNote: string
   countryOfOrigin: string
+  manufactureMonth: string
   importMonth: string
   styleCode: string
   sizeSystem: SizeSystem
@@ -69,10 +67,12 @@ export interface ProductFormValues {
 }
 
 export interface ProductFormOptions {
-  /** `hidden`: hidden from the shop in Catalogue, Categories (its collection answers “not found”; the product stays on sale). */
-  categories: { id: number; side: ProductSide; name: string; hidden?: boolean }[]
+  /** The shop's shirt types. `hidden`: hidden from the shop in Catalogue, Categories (its collection answers “not found”; the product stays on sale). */
+  categories: { id: number; name: string; hidden?: boolean }[]
   fabrics: { id: number; name: string }[]
-  products: { slug: string; name: string; fabricLine: string; side: ProductSide; status: 'draft' | 'active' | 'archived' }[]
+  products: { slug: string; name: string; fabricLine: string; status: 'draft' | 'active' | 'archived' }[]
+  /** The sizes of the live shirt chart (Catalogue, Size guide), which a new shirt starts with. */
+  chartSizes: string[]
 }
 
 export type ProductDetailsFormProps =
@@ -108,10 +108,8 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
   const [name, setName] = useState(initial.name)
   const [slug, setSlug] = useState(initial.slug)
   const [slugTouched, setSlugTouched] = useState(!isNew)
-  const [side, setSide] = useState<ProductSide>(initial.side)
-  const [categoryId, setCategoryId] = useState(initial.categoryId)
   const [sizeSystem, setSizeSystem] = useState<SizeSystem>(initial.sizeSystem)
-  const [sizesText, setSizesText] = useState(() => sizesFor(initial.sizeSystem).join(', '))
+  const [sizesText, setSizesText] = useState(() => sizesFor(initial.sizeSystem, options.chartSizes).join(', '))
   const [sizesTouched, setSizesTouched] = useState(false)
   const [gstKind, setGstKind] = useState(initial.gstKind)
   const [price, setPrice] = useState('')
@@ -133,13 +131,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
   const e = form.errors
 
   const sizes = useMemo(() => (mode === 'edit' ? props.sizes : sizeList(sizesText)), [mode, props, sizesText])
-  const categories = options.categories.filter((c) => c.side === side)
   const looks = options.products.filter((p) => p.slug !== currentSlug && p.status !== 'archived')
-
-  function chooseSide(next: ProductSide) {
-    setSide(next)
-    if (!options.categories.some((c) => c.side === next && String(c.id) === categoryId)) setCategoryId('')
-  }
 
   return (
     <>
@@ -148,7 +140,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
 
         <Section title="Name and place in the shop">
           <div className={styles.grid}>
-            <Field id={`${id}-name`} label="Name" hint="As customers read it, for example The Ink Coat." error={e.name}>
+            <Field id={`${id}-name`} label="Name" hint="As customers read it, for example The Oxford Shirt." error={e.name}>
               {(f) => (
                 <TextInput
                   {...f}
@@ -163,14 +155,14 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                 />
               )}
             </Field>
-            <Field id={`${id}-fabricLine`} label="Fabric line" hint="In italic under the name, for example in double-faced wool." error={e.fabricLine}>
+            <Field id={`${id}-fabricLine`} label="Fabric line" hint="In italic under the name, for example in Oxford cotton." error={e.fabricLine}>
               {(f) => <TextInput {...f} name="fabricLine" defaultValue={initial.fabricLine} maxLength={80} autoComplete="off" />}
             </Field>
             {isNew || (mode === 'edit' && props.slugEditable) ? (
               <Field
                 id={`${id}-slug`}
                 label="Web address"
-                hint={`The product page’s address: /products/${slug || 'the-ink-coat'}. It cannot change once the product has been in the shop.`}
+                hint={`The product page’s address: /products/${slug || 'the-oxford-shirt'}. It cannot change once the product has been in the shop.`}
                 error={e.slug}
               >
                 {(f) => (
@@ -198,22 +190,11 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             )}
           </div>
           <div className={styles.grid}>
-            <Field id={`${id}-side`} label="Side" hint="Pieces for women and men appear on both sides." error={e.side}>
+            <Field id={`${id}-category`} label="Category" hint="The shirt type it is listed under." error={e.categoryId}>
               {(f) => (
-                <Select {...f} name="side" value={side} onChange={(event) => chooseSide(event.currentTarget.value as ProductSide)}>
-                  {(['women', 'men', 'unisex'] as const).map((s) => (
-                    <option key={s} value={s}>
-                      {SIDE_LABELS[s]}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Field id={`${id}-category`} label="Category" error={e.categoryId}>
-              {(f) => (
-                <Select {...f} name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.currentTarget.value)}>
+                <Select {...f} name="categoryId" defaultValue={initial.categoryId}>
                   <option value="">Choose a category</option>
-                  {categories.map((c) => (
+                  {options.categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.hidden ? `${c.name} (hidden from the shop)` : c.name}
                     </option>
@@ -246,7 +227,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               )}
             </Field>
           </div>
-          <Checkbox name="isNew" label="Show in New in" hint="On the home page’s New this week and in each side’s New in." defaultChecked={initial.isNew} />
+          <Checkbox name="isNew" label="Show in New in" hint="On the home page’s New this week and in New in." defaultChecked={initial.isNew} />
         </Section>
 
         {isNew ? (
@@ -268,7 +249,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
         {isNew ? (
           <Section title="First colour and sizes" description="More colours and sizes can be added once it is saved. Every size starts at no stock.">
             <div className={styles.grid}>
-              <Field id={`${id}-colourName`} label="Colour" hint="For example Ink." error={e.colourName}>
+              <Field id={`${id}-colourName`} label="Colour" hint="For example Sky." error={e.colourName}>
                 {(f) => <TextInput {...f} name="colourName" maxLength={30} autoComplete="off" />}
               </Field>
               <Field id={`${id}-colourHex`} label="Swatch colour" error={e.colourHex}>
@@ -278,7 +259,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             <div className={styles.grid}>
               <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={(next) => {
                 setSizeSystem(next)
-                if (!sizesTouched) setSizesText(sizesFor(next).join(', '))
+                if (!sizesTouched) setSizesText(sizesFor(next, options.chartSizes).join(', '))
               }} />
               <Field id={`${id}-sizes`} label="Sizes" hint="In order, separated by commas." error={e.sizes}>
                 {(f) => (
@@ -305,21 +286,21 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
           <Field id={`${id}-description`} label="Description" hint="Separate paragraphs with an empty line. Facts over adjectives." error={e.description}>
             {(f) => <Textarea {...f} name="description" defaultValue={initial.description} rows={7} />}
           </Field>
-          <Field id={`${id}-features`} label="Points" optional hint="One a line, listed under the description, for example Relaxed fit with a dropped shoulder." error={e.features}>
+          <Field id={`${id}-features`} label="Points" optional hint="One a line, listed under the description, for example Button-down collar." error={e.features}>
             {(f) => <Textarea {...f} name="features" defaultValue={initial.features} rows={4} />}
           </Field>
         </Section>
 
         <Section title="Fabric and care">
           <div className={styles.grid}>
-            <Field id={`${id}-composition`} label="Composition" hint="For example 100% virgin wool." error={e.composition}>
+            <Field id={`${id}-composition`} label="Composition" hint="For example 100% cotton, 140 g per square metre." error={e.composition}>
               {(f) => <TextInput {...f} name="composition" defaultValue={initial.composition} maxLength={200} autoComplete="off" />}
             </Field>
             <Field id={`${id}-lining`} label="Lining" optional error={e.lining}>
               {(f) => <TextInput {...f} name="lining" defaultValue={initial.lining} maxLength={120} autoComplete="off" />}
             </Field>
           </div>
-          <Field id={`${id}-outer`} label="Outer fabric in full" optional hint="For Fabric & care: where it is woven and its weight." error={e.outer}>
+          <Field id={`${id}-outer`} label="Cloth in full" optional hint="For Fabric & care: where it is woven and its weight." error={e.outer}>
             {(f) => <TextInput {...f} name="outer" defaultValue={initial.outer} maxLength={200} autoComplete="off" />}
           </Field>
           <fieldset className={styles.fieldset}>
@@ -347,7 +328,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               })}
             </ul>
           </fieldset>
-          <Field id={`${id}-careNote`} label="Care note" optional hint="How to look after it between cleans." error={e.careNote}>
+          <Field id={`${id}-careNote`} label="Care note" optional hint="How to look after it between washes." error={e.careNote}>
             {(f) => <Textarea {...f} name="careNote" defaultValue={initial.careNote} maxLength={400} rows={2} />}
           </Field>
         </Section>
@@ -357,10 +338,10 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             <SizeSystemField id={id} value={sizeSystem} error={e.sizeSystem} onChange={setSizeSystem} hint="For the size guide and the conversion line. The sizes themselves are changed on the product’s page." />
           )}
           <div className={styles.grid}>
-            <Field id={`${id}-fit`} label="Fit" optional hint="Under the sizes, for example Relaxed fit. Take your usual size." error={e.fit}>
+            <Field id={`${id}-fit`} label="Fit" optional hint="Under the sizes, for example Regular fit. Take your usual size." error={e.fit}>
               {(f) => <Textarea {...f} name="fit" defaultValue={initial.fit} maxLength={300} rows={2} />}
             </Field>
-            <Field id={`${id}-guideNote`} label="Size guide note" optional hint="The ease, for example about 30 cm of room at the chest." error={e.guideNote}>
+            <Field id={`${id}-guideNote`} label="Size guide note" optional hint="The ease, for example about 10 cm of room at the chest." error={e.guideNote}>
               {(f) => <Textarea {...f} name="guideNote" defaultValue={initial.guideNote} maxLength={300} rows={2} />}
             </Field>
           </div>
@@ -381,7 +362,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               )}
             </Field>
           </div>
-          <Field id={`${id}-modelNote`} label="Where it falls on the model" optional hint="For example The coat falls to her lower calf." error={e.modelNote}>
+          <Field id={`${id}-modelNote`} label="Where it falls on the model" optional hint="For example The shirt ends at the top of his hips." error={e.modelNote}>
             {(f) => <TextInput {...f} name="modelNote" defaultValue={initial.modelNote} maxLength={200} autoComplete="off" />}
           </Field>
           {isNew ? (
@@ -396,13 +377,16 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
             <Field id={`${id}-countryOfOrigin`} label="Country of origin" error={e.countryOfOrigin}>
               {(f) => <TextInput {...f} name="countryOfOrigin" defaultValue={initial.countryOfOrigin} maxLength={60} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods, for example September 2026." error={e.importMonth}>
+            <Field id={`${id}-manufactureMonth`} label="Month of manufacture" optional hint="For goods made in India, for example September 2026." error={e.manufactureMonth}>
+              {(f) => <TextInput {...f} name="manufactureMonth" defaultValue={initial.manufactureMonth} maxLength={20} autoComplete="off" />}
+            </Field>
+            <Field id={`${id}-importMonth`} label="Month of import" optional hint="For imported goods instead, for example September 2026." error={e.importMonth}>
               {(f) => <TextInput {...f} name="importMonth" defaultValue={initial.importMonth} maxLength={20} autoComplete="off" />}
             </Field>
-            <Field id={`${id}-styleCode`} label="Style code" hint="For example 0412-09. New sizes take their SKU from it." error={e.styleCode}>
+            <Field id={`${id}-styleCode`} label="Style code" hint="For example OX-101. New sizes take their SKU from it." error={e.styleCode}>
               {(f) => <TextInput {...f} name="styleCode" defaultValue={initial.styleCode} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
             </Field>
-            <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 figures, for example 6202." error={e.hsn}>
+            <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 figures, for example 62052000 for cotton shirts." error={e.hsn}>
               {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={8} autoComplete="off" className={styles.short} />}
             </Field>
           </div>

@@ -13,6 +13,7 @@ import {
   publishProblems,
   rupeesForField,
   sizeList,
+  sizesFor,
   skuFor,
   slugify,
   sniffImageType,
@@ -25,13 +26,14 @@ import {
 
 describe('prices in the office', () => {
   it('keeps the price customers pay in price, and the full price aside while on sale', () => {
-    expect(storedPrices(68_500_00, null)).toEqual({ price: 68_500_00, compareAtPrice: null })
-    expect(storedPrices(68_500_00, 47_950_00)).toEqual({ price: 47_950_00, compareAtPrice: 68_500_00 })
-    expect(officePrices({ price: 47_950_00, compareAtPrice: 68_500_00 })).toEqual({ price: 68_500_00, salePrice: 47_950_00 })
-    expect(officePrices({ price: 68_500_00, compareAtPrice: null })).toEqual({ price: 68_500_00, salePrice: null })
+    expect(storedPrices(1_049_00, null)).toEqual({ price: 1_049_00, compareAtPrice: null })
+    expect(storedPrices(1_049_00, 899_00)).toEqual({ price: 899_00, compareAtPrice: 1_049_00 })
+    expect(officePrices({ price: 899_00, compareAtPrice: 1_049_00 })).toEqual({ price: 1_049_00, salePrice: 899_00 })
+    expect(officePrices({ price: 1_049_00, compareAtPrice: null })).toEqual({ price: 1_049_00, salePrice: null })
   })
 
   it('writes paise back into a field in rupees with Indian grouping', () => {
+    expect(rupeesForField(1_199_00)).toBe('1,199')
     expect(rupeesForField(1_48_000_00)).toBe('1,48,000')
     expect(rupeesForField(null)).toBe('')
   })
@@ -39,37 +41,38 @@ describe('prices in the office', () => {
 
 describe('words', () => {
   it('makes a web address from a name', () => {
-    expect(slugify('The Ink Coat')).toBe('the-ink-coat')
-    expect(slugify('  Shirts & Blouses: Édition 2  ')).toBe('shirts-and-blouses-edition-2')
-    expect(slugify('The Roll-neck')).toBe('the-roll-neck')
+    expect(slugify('The Oxford Shirt')).toBe('the-oxford-shirt')
+    expect(slugify('  Shirts & Kurtas: Édition 2  ')).toBe('shirts-and-kurtas-edition-2')
+    expect(slugify('The Band-Collar Linen Shirt')).toBe('the-band-collar-linen-shirt')
   })
 
   it('splits paragraphs at empty lines and points at line ends', () => {
     expect(paragraphs('One\nline wraps.\r\n\r\nTwo.\n\n\n')).toEqual(['One line wraps.', 'Two.'])
-    expect(lines('- Relaxed fit\n• Horn buttons\n\n  Made in Portugal ')).toEqual(['Relaxed fit', 'Horn buttons', 'Made in Portugal'])
-    expect(sizeList('XS, S,M\nL')).toEqual(['XS', 'S', 'M', 'L'])
+    expect(lines('- Relaxed fit\n• Shell buttons\n\n  Made in India ')).toEqual(['Relaxed fit', 'Shell buttons', 'Made in India'])
+    expect(sizeList('S, M,L\nXL')).toEqual(['S', 'M', 'L', 'XL'])
   })
 
   it('names a size in words, with the colour only when there is a choice', () => {
-    expect(variantTitle('The Ink Coat', 'M', 'Ink')).toBe('The Ink Coat in Ink, size M')
-    expect(variantTitle('The Check Overcoat', 'L', null)).toBe('The Check Overcoat, size L')
-    expect(variantTitle('The Silk Scarf', 'One size', null)).toBe('The Silk Scarf, one size')
+    expect(variantTitle('The Oxford Shirt', 'M', 'Sky')).toBe('The Oxford Shirt in Sky, size M')
+    expect(variantTitle('The Denim Shirt', 'L', null)).toBe('The Denim Shirt, size L')
+    expect(variantTitle('The Pocket Square', 'One size', null)).toBe('The Pocket Square, one size')
   })
 })
 
 describe('sizes and SKUs', () => {
   it('gives a new size its SKU from the style code, the colour’s place and the size', () => {
-    expect(skuFor('0412-09', 0, 'M')).toBe('0412-09-01-M')
-    expect(skuFor('0901-31', 1, '7.5')).toBe('0901-31-02-75')
-    expect(skuFor('0901-31', 0, 'One size')).toBe('0901-31-01-ONESIZE')
+    expect(skuFor('OX-101', 0, 'M')).toBe('OX-101-01-M')
+    expect(skuFor('cb-301', 1, '3XL')).toBe('CB-301-02-3XL')
+    expect(skuFor('FM-401', 2, '15.5')).toBe('FM-401-03-155')
+    expect(skuFor('FM-401', 0, 'One size')).toBe('FM-401-01-ONESIZE')
   })
 
   it('refuses the address the office uses and repeated sizes', () => {
-    const base = { colourName: 'Ink', colourHex: '#22273a', sizes: 'S, M' }
+    const base = { colourName: 'Sky', colourHex: '#a9c1d9', sizes: 'S, M' }
     expect(newProductSchema.safeParse({ ...base, slug: 'new' }).success).toBe(false)
-    expect(newProductSchema.safeParse({ ...base, slug: 'The Ink Coat' }).success).toBe(false)
-    expect(newProductSchema.safeParse({ ...base, slug: 'the-ink-coat', sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size once.')
-    expect(newProductSchema.parse({ ...base, slug: 'the-ink-coat' })).toEqual({ slug: 'the-ink-coat', colourName: 'Ink', colourHex: '#22273A', sizes: ['S', 'M'] })
+    expect(newProductSchema.safeParse({ ...base, slug: 'The Oxford Shirt' }).success).toBe(false)
+    expect(newProductSchema.safeParse({ ...base, slug: 'the-oxford-shirt', sizes: 'S, s' }).error!.issues[0]!.message).toBe('Enter each size once.')
+    expect(newProductSchema.parse({ ...base, slug: 'the-oxford-shirt' })).toEqual({ slug: 'the-oxford-shirt', colourName: 'Sky', colourHex: '#A9C1D9', sizes: ['S', 'M'] })
   })
 })
 
@@ -86,9 +89,9 @@ describe('photographs', () => {
     expect(altTextProblem('')).toMatch(/^Describe what the photograph shows/)
     expect(altTextProblem('DSC_0042')).toBe('Describe what the photograph shows rather than its file name.')
     expect(altTextProblem('front.webp')).toBe('Describe what the photograph shows rather than its file name.')
-    expect(altTextProblem('Image')).toBe('Say what is in the photograph: who or what, the colour and the view.')
-    expect(altTextProblem('A coat')).toMatch(/a little more detail/)
-    expect(altTextProblem('A woman in the Ink Coat, seen full length from the front')).toBeNull()
+    expect(altTextProblem('Image')).toBe('Say what is in the photograph: the shirt, its colour and the view.')
+    expect(altTextProblem('A shirt')).toMatch(/a little more detail/)
+    expect(altTextProblem('The Oxford Shirt in sky, laid flat, seen from the front')).toBeNull()
   })
 })
 
@@ -118,17 +121,17 @@ describe('the details form', () => {
     return data
   }
   const fields = {
-    name: 'The Atelier Cape',
-    fabricLine: 'in boiled wool',
-    side: 'women',
+    name: 'The Camp Shirt',
+    fabricLine: 'in cotton poplin',
+    side: 'men',
     categoryId: '1',
-    summary: 'A short cape in boiled wool with two horn toggles.',
+    summary: 'A short-sleeved camp shirt in cotton poplin with a straight hem.',
     description: 'One.\n\nTwo.',
-    composition: '100% wool',
-    countryOfOrigin: 'Portugal',
-    styleCode: '0777-01',
-    sizeSystem: 'women-letter',
-    hsn: '6202',
+    composition: '100% cotton',
+    countryOfOrigin: 'India',
+    styleCode: 'CB-303',
+    sizeSystem: 'shirt',
+    hsn: '62052000',
     gstKind: 'apparel',
   }
 
@@ -136,29 +139,32 @@ describe('the details form', () => {
     const raw = detailsFromForm(
       form({
         ...fields,
-        'care.dry-clean': 'on',
-        'careLabel.dry-clean': 'Dry clean only',
-        'care.iron-low': 'on',
+        'care.do-not-dry-clean': 'on',
+        'care.line-dry-shade': 'on',
+        'careLabel.line-dry-shade': 'Dry in the shade, inside out',
+        'care.iron-medium': 'on',
         'measurements.0.label': 'Chest, laid flat',
         'measurements.0.point': 'a',
-        'measurements.0.size.S': '58',
-        'measurements.0.size.M': '60,5',
-        'look.1': 'the-roll-neck',
+        'measurements.0.size.S': '53',
+        'measurements.0.size.M': '55,5',
+        'look.1': 'the-oxford-shirt',
         isNew: 'on',
       }),
     )
     const parsed = productDetailsSchema.parse(raw)
+    // In the care label's order, each with its usual words unless staff wrote their own.
     expect(parsed.care).toEqual([
-      { symbol: 'iron-low', label: 'Iron at low heat' },
-      { symbol: 'dry-clean', label: 'Dry clean only' },
+      { symbol: 'line-dry-shade', label: 'Dry in the shade, inside out' },
+      { symbol: 'iron-medium', label: 'Iron at medium heat' },
+      { symbol: 'do-not-dry-clean', label: 'Do not dry clean' },
     ])
-    expect(parsed.measurements).toEqual([{ label: 'Chest, laid flat', point: 'A', bySize: { S: 58, M: 60.5 } }])
-    expect(parsed).toMatchObject({ completeTheLook: ['the-roll-neck'], isNew: true, description: ['One.', 'Two.'], label: null, fabricId: null })
+    expect(parsed.measurements).toEqual([{ label: 'Chest, laid flat', point: 'A', bySize: { S: 53, M: 55.5 } }])
+    expect(parsed).toMatchObject({ completeTheLook: ['the-oxford-shirt'], isNew: true, description: ['One.', 'Two.'], label: null, fabricId: null, side: 'men' })
   })
 
   it('names the form field a problem belongs to', () => {
-    const raw = detailsFromForm(form({ ...fields, 'care.dry-clean': 'on', 'careLabel.dry-clean': 'x' }))
-    expect(detailsFieldName(['care', 0, 'label'], raw)).toBe('careLabel.dry-clean')
+    const raw = detailsFromForm(form({ ...fields, 'care.do-not-dry-clean': 'on', 'careLabel.do-not-dry-clean': 'x' }))
+    expect(detailsFieldName(['care', 0, 'label'], raw)).toBe('careLabel.do-not-dry-clean')
     expect(detailsFieldName(['measurements', 2, 'point'], raw)).toBe('measurements.2.point')
     expect(detailsFieldName(['measurements', 1, 'bySize', 'M'], raw)).toBe('measurements.1.size.M')
     expect(detailsFieldName(['completeTheLook', 3], raw)).toBe('look.3')
@@ -213,11 +219,53 @@ describe('the details form', () => {
   })
 })
 
+describe('a shirt shop', () => {
+  function form(fields: Record<string, string>) {
+    const data = new FormData()
+    for (const [name, value] of Object.entries(fields)) data.append(name, value)
+    return data
+  }
+  const fields = {
+    name: 'The Camp Shirt',
+    fabricLine: 'in cotton poplin',
+    categoryId: '1',
+    summary: 'A short-sleeved camp shirt in cotton poplin with a straight hem.',
+    description: 'One.',
+    composition: '100% cotton',
+    countryOfOrigin: 'India',
+    styleCode: 'CB-303',
+    sizeSystem: 'shirt',
+    hsn: '62052000',
+    gstKind: 'apparel',
+  }
+
+  it('starts a new product with the live chart’s sizes, or the starting ones', () => {
+    expect(sizesFor('shirt')).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
+    expect(sizesFor('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL'])
+    expect(sizesFor('shirt', [])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
+    expect(sizesFor('one-size', ['S'])).toEqual(['One size'])
+  })
+
+  it('lists every product for men, and refuses any other side', () => {
+    expect(productDetailsSchema.parse(detailsFromForm(form(fields))).side).toBe('men')
+    const women = productDetailsSchema.safeParse(detailsFromForm(form({ ...fields, side: 'women' })))
+    expect(women.error!.issues[0]).toMatchObject({ path: ['side'], message: 'Every product is for men.' })
+  })
+
+  it('takes the month of manufacture, or of import, never both', () => {
+    const made = productDetailsSchema.parse(detailsFromForm(form({ ...fields, manufactureMonth: 'October 2026' })))
+    expect(made.manufactureMonth).toBe('October 2026')
+    expect(made.importMonth).toBeUndefined()
+    const both = productDetailsSchema.safeParse(detailsFromForm(form({ ...fields, manufactureMonth: 'October 2026', importMonth: 'September 2026' })))
+    expect(both.error!.issues[0]).toMatchObject({ path: ['importMonth'], message: 'Fill in the month of manufacture or the month of import, not both.' })
+  })
+})
+
 describe('photograph and stock forms', () => {
   it('explain a colour or size that cannot be read in words', () => {
-    const image = imageDetailsSchema.safeParse({ alt: 'A woman in the Ink Coat seen from the front by a window', role: 'main', colourId: 'abc' })
+    const image = imageDetailsSchema.safeParse({ alt: 'The Oxford Shirt in sky, laid flat, seen from the front', role: 'main', colourId: 'abc' })
     expect(image.error!.issues[0]).toMatchObject({ path: ['colourId'], message: 'Choose one of the product’s colours, or All colours.' })
-    expect(imageDetailsSchema.parse({ alt: 'A woman in the Ink Coat seen from the front by a window', role: 'main', colourId: '' }).colourId).toBeNull()
+    expect(imageDetailsSchema.parse({ alt: 'The Oxford Shirt in sky, laid flat, seen from the front', role: 'main', colourId: '' }).colourId).toBeNull()
     const stock = stockAdjustSchema.safeParse({ variantId: 'abc', reason: 'received', quantity: '2' })
     expect(stock.error!.issues[0]).toMatchObject({ path: ['variantId'], message: 'Please reload the page.' })
   })

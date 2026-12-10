@@ -3,7 +3,8 @@ import 'server-only'
 import { and, asc, desc, eq, gt, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { Paise } from '@/lib/money'
-import type { SizeSystem } from '@/lib/sizes'
+import { leadPhotographs } from '@/lib/product-page'
+import { asSizeSystem, type SizeSystem } from '@/lib/sizes'
 import type { GstRule } from '@/lib/gst'
 import { fabricWording } from '@/lib/site/catalogue'
 import { SETTINGS_TAG } from '@/lib/site/documents'
@@ -160,8 +161,12 @@ async function withCardExtras(
       .groupBy(variants.productId),
   ])
   const cards = rows.map((r): ProductCardData => {
-    const main = images.find((i) => i.productId === r.id && i.role === 'main')
-    const alt = images.find((i) => i.productId === r.id && i.role === 'alternate')
+    const own = colours.filter((c) => c.productId === r.id)
+    // The first colour's photographs (or those for every colour), never a mix of two colours.
+    const { main, alternate: alt } = leadPhotographs(
+      images.filter((i) => i.productId === r.id),
+      own.map((c) => c.id),
+    )
     if (!main) throw new Error(`Product ${r.slug} has no main image`)
     const total = stock.find((s) => s.productId === r.id)?.total ?? 0
     const label =
@@ -178,7 +183,7 @@ async function withCardExtras(
       label,
       image: toImage(main),
       hoverImage: alt ? toImage(alt) : null,
-      colours: colours.filter((c) => c.productId === r.id).map((c) => ({ name: c.name, hex: c.hex })),
+      colours: own.map((c) => ({ name: c.name, hex: c.hex })),
     }
   })
   if (keepOrderOf?.length) cards.sort((a, b) => keepOrderOf.indexOf(a.slug) - keepOrderOf.indexOf(b.slug))
@@ -272,7 +277,7 @@ async function productIn(slug: string, state: ShopState | 'any'): Promise<Produc
     compareAtPrice: p.compareAtPrice,
     gstRule: p.gstRule,
     hsn: p.hsn,
-    sizeSystem: p.sizeSystem,
+    sizeSystem: asSizeSystem(p.sizeSystem),
     summary: p.summary,
     details: p.details,
     label: p.label,

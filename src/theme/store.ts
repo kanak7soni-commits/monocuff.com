@@ -119,26 +119,16 @@ export const store = {
     carrier: 'Delhivery',
   },
   nav: {
-    women: [
-      { label: 'New in', href: '/women/new-in' },
-      { label: 'Coats & jackets', href: '/women/coats-jackets' },
-      { label: 'Knitwear', href: '/women/knitwear' },
-      { label: 'Shirts & blouses', href: '/women/shirts-blouses' },
-      { label: 'Dresses', href: '/women/dresses' },
-      { label: 'Trousers & skirts', href: '/women/trousers-skirts' },
-      { label: 'Accessories', href: '/women/accessories' },
-      { label: 'Fabrics', href: '/fabrics' },
-      { label: 'Journal', href: '/journal' },
-      { label: 'Sale', href: '/women/sale', emphasis: 'sale' },
-    ] satisfies NavItem[],
+    /** The shop sells men only (MONOCUFF.md §3): the women's menu is kept, empty, so stored menus still parse. */
+    women: [] as NavItem[],
+    /** The shirt types (MONOCUFF.md §4.1) between New in and Sale. */
     men: [
       { label: 'New in', href: '/men/new-in' },
-      { label: 'Coats & jackets', href: '/men/coats-jackets' },
-      { label: 'Tailoring', href: '/men/tailoring' },
-      { label: 'Knitwear', href: '/men/knitwear' },
-      { label: 'Shirts', href: '/men/shirts' },
-      { label: 'Trousers', href: '/men/trousers' },
-      { label: 'Accessories', href: '/men/accessories' },
+      { label: 'Oxford shirts', href: '/men/oxford-shirts' },
+      { label: 'Linen shirts', href: '/men/linen-shirts' },
+      { label: 'Cuban collar shirts', href: '/men/cuban-collar-shirts' },
+      { label: 'Formal shirts', href: '/men/formal-shirts' },
+      { label: 'Denim shirts', href: '/men/denim-shirts' },
       { label: 'Fabrics', href: '/fabrics' },
       { label: 'Journal', href: '/journal' },
       { label: 'Sale', href: '/men/sale', emphasis: 'sale' },
@@ -161,11 +151,11 @@ export const store = {
   ] satisfies NavItem[],
   /** Searches offered in the search dialog and when a search finds nothing. */
   popularSearches: [
-    { label: 'Trench coat', query: 'trench' },
-    { label: 'Wool coat', query: 'wool coat' },
-    { label: 'Loden', query: 'loden' },
-    { label: 'Silk slip', query: 'silk' },
-    { label: 'Merino knitwear', query: 'merino' },
+    { label: 'Oxford shirt', query: 'oxford' },
+    { label: 'Linen shirt', query: 'linen' },
+    { label: 'Cuban collar', query: 'cuban' },
+    { label: 'Pinstripe', query: 'pinstripe' },
+    { label: 'Denim shirt', query: 'denim' },
   ],
   footer: {
     newsletter: {

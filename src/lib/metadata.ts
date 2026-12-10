@@ -9,9 +9,9 @@
  * Usage in a page:
  *
  *   export const metadata = pageMetadata({
- *     title: "Women's coats & jackets",
- *     description: 'Wool, loden and cotton coats, cut and sewn in Portugal and finished by hand.',
- *     path: '/women/coats-jackets',
+ *     title: 'Oxford shirts',
+ *     description: 'Oxford cotton shirts for men, cut and sewn in Bengaluru, in sizes S to 3XL.',
+ *     path: '/men/oxford-shirts',
  *   })
  *
  * The root layout's title template adds " | monocuff" to `title`. Next.js replaces `openGraph`
@@ -24,7 +24,6 @@
 import type { Metadata } from 'next'
 import { hostSiteUrl } from './hosting'
 import { staticImage } from './images'
-import type { SidesSettings } from './site/settings'
 
 export const DEFAULT_SITE_URL = 'http://localhost:3000'
 
@@ -105,26 +104,16 @@ export interface ShareImage {
   alt: string
 }
 
-const DEFAULT_SHARE_SRC = '/images/editorial/women-hero-fog.jpg'
-const MEN_SHARE_SRC = '/images/editorial/reading-coat-wide.jpg'
+const DEFAULT_SHARE_SRC = '/images/products/the-oxford-shirt/sky-front.jpg'
 
 /**
- * The share image used when a page has no photograph of its own: the Winter 2026 campaign, the
- * women's hero. While the shop sells men only it is the men's hero (spec/SIDES.md §5.3): a men's
- * shop is never shared with a photograph of a woman.
+ * The share image used when a page has no photograph of its own: the home page's photograph, the
+ * Oxford Shirt in sky. The shop sells men's shirts only (MONOCUFF.md §3), so there is one share
+ * image whatever the stored sides say.
  */
-export function defaultShareImage(sides?: SidesSettings): ShareImage {
-  if (sides && sides.men && !sides.women) {
-    const { src, width, height } = staticImage(MEN_SHARE_SRC)
-    return { src, width, height, alt: 'A man in a long loden overcoat sits on a rock among dried grasses and branches, in front of a rust-coloured wall' }
-  }
+export function defaultShareImage(): ShareImage {
   const { src, width, height } = staticImage(DEFAULT_SHARE_SRC)
-  return {
-    src,
-    width,
-    height,
-    alt: 'A woman in a long ink wool coat over a black roll-neck, standing among dried hogweed stems in a fog-filled studio',
-  }
+  return { src, width, height, alt: 'The Oxford Shirt in sky, laid flat, seen from the front' }
 }
 
 /** The Open Graph image object for an image, with an absolute URL. */
@@ -138,8 +127,8 @@ export function openGraphImage(image: ShareImage = defaultShareImage()) {
  * `description` are the store's live settings; `title` is the browser tab's title on a page with
  * none of its own ("monocuff: men’s shirts").
  */
-export function siteMetadata({ name, description, title = name, sides }: { name: string; description: string; title?: string; sides?: SidesSettings }): Metadata {
-  const image = openGraphImage(defaultShareImage(sides))
+export function siteMetadata({ name, description, title = name }: { name: string; description: string; title?: string }): Metadata {
+  const image = openGraphImage(defaultShareImage())
   return {
     metadataBase: new URL(`${siteUrl()}/`),
     title: { default: title, template: titleTemplate(name) },
@@ -178,14 +167,12 @@ export interface PageMetadataInput {
   noIndex?: boolean
   /** The store's name now (`getSettings().store.name`), for og:site_name. */
   siteName: string
-  /** Which sides are open (`getSettings().sides`): the default share image follows them (SIDES.md §5.3). */
-  sides?: SidesSettings
 }
 
 /** Metadata for one page: title, description, canonical link, Open Graph and Twitter card. */
 export function pageMetadata(input: PageMetadataInput): Metadata {
   const url = canonicalUrl(input.path)
-  const image = openGraphImage(input.image ?? defaultShareImage(input.sides))
+  const image = openGraphImage(input.image ?? defaultShareImage())
   const shared = { title: input.title, description: input.description }
   const siteName = input.siteName
   const openGraph: Metadata['openGraph'] =

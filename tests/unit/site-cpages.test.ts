@@ -62,8 +62,9 @@ describe('the starting content in each state (spec/SIDES.md §12.4)', () => {
   it('shows the size guide’s parts for the side the shop sells', () => {
     const guide = contentPages.find((p) => p.href === '/help/size-guide')!
     const headings = (state: 'women' | 'men') => blocksFor(guide.blocks, state).flatMap((b) => (b.type === 'h2' ? [b.text] : []))
-    expect(headings('women')).toEqual(['Clothing sizes', 'Gloves', 'How to measure', 'Still unsure?'])
-    expect(headings('men')).toEqual(['Coats and tailoring', 'Knitwear', 'Gloves', 'How to measure', 'Still unsure?'])
+    expect(headings('men')).toEqual(['Shirt sizes', 'How to measure', 'Still unsure?'])
+    // The shirt guide has no part for one side only.
+    expect(headings('women')).toEqual(headings('men'))
   })
 
   it('turns a gallery left with one photograph into a photograph beside the words', () => {
@@ -137,11 +138,10 @@ describe('the section editor’s helpers', () => {
     expect(blockName({ type: 'p', text: '' }, 3)).toBe('Paragraph 4')
     expect(blockExcerpt({ type: 'p', text: 'See [Delivery](/help/delivery) for times.' })).toBe('See Delivery for times.')
     expect(blockExcerpt({ type: 'list', items: ['One', { text: 'Two' }] })).toBe('2 points: One')
-    expect(blockExcerpt({ type: 'product', slug: 'the-ink-coat' }, () => 'The Ink Coat')).toBe('The Ink Coat')
-    expect(blockExcerpt({ type: 'sizeChart', chart: 'menCoats' })).toBe('Men’s coats and tailoring')
-    // The two women's charts of the size guide are told apart by their unit.
-    expect(blockExcerpt({ type: 'sizeChart', chart: 'women', unit: 'cm' })).toBe('Women’s sizes, centimetres')
-    expect(blockExcerpt({ type: 'sizeChart', chart: 'women', unit: 'in' })).toBe('Women’s sizes, inches')
+    expect(blockExcerpt({ type: 'product', slug: 'the-oxford-shirt' }, () => 'The Oxford Shirt')).toBe('The Oxford Shirt')
+    // The size guide's two charts are told apart by their unit.
+    expect(blockExcerpt({ type: 'sizeChart', chart: 'shirts', unit: 'cm' })).toBe('Shirt sizes, centimetres')
+    expect(blockExcerpt({ type: 'sizeChart', chart: 'shirts', unit: 'in' })).toBe('Shirt sizes, inches')
     // Facts are filled in before the links are taken out, so a fact that is a link reads as its words.
     const fill = (text: string) => text.replace('{{phoneLink}}', '[+91 22 6900 0418](tel:+912269000418)')
     expect(blockExcerpt({ type: 'p', text: 'Call {{phoneLink}}, Monday to Saturday.' }, undefined, fill)).toBe('Call +91 22 6900 0418, Monday to Saturday.')

@@ -111,21 +111,22 @@ describe('MegaMenu', () => {
 
 describe('MobileMenu', () => {
   const sections = {
-    women: [
-      { label: 'Coats & jackets', href: '/women/coats-jackets', count: 5 },
+    men: [
+      { label: 'Oxford shirts', href: '/men/oxford-shirts', count: 5 },
       { label: 'Fabrics', href: '/fabrics' },
-      { label: 'Sale', href: '/women/sale', sale: true },
+      { label: 'Sale', href: '/men/sale', sale: true },
     ],
-    men: [{ label: 'Tailoring', href: '/men/tailoring', count: 2 }],
+    women: [{ label: 'Tailoring', href: '/women/tailoring', count: 2 }],
   }
 
-  it('lists the side in the path with counts, and marks the current section as the desktop row does', () => {
-    pathname = '/fabrics/loden'
+  // With no side in the path the menu lists Men, the side the shop sells (MONOCUFF.md §3).
+  it('lists the side in the path, else Men, with counts, and marks the current section as the desktop row does', () => {
+    pathname = '/fabrics/oxford-cotton'
     const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'monocuff', wordmark: 'monocuff' }, regionLine: 'Delivering across India. Prices in ₹, including GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
-    expect(html).toContain('aria-label="Women’s shop"')
+    expect(html).toContain('aria-label="Men’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)
-    expect(html).not.toMatch(/aria-current="page" href="\/women\/coats-jackets"/)
+    expect(html).not.toMatch(/aria-current="page" href="\/men\/oxford-shirts"/)
     expect(html).toContain('5 items')
     expect(html).not.toContain('Tailoring')
   })

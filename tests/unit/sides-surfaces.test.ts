@@ -4,7 +4,7 @@ import { journalGrid } from '@/lib/journal-grid'
 import { isBuilt, newThisWeekForm, railFormKeys, railPlan, searchCategoryForm, type RailKind } from '@/lib/rails'
 import { fabricIndexForm, fabricIndexSizes, otherFabricsForm } from '@/lib/site/catalogue'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
-import { searchDescription, searchLede, scopeForState } from '@/lib/sides'
+import { searchDescription, searchLede } from '@/lib/sides'
 
 vi.mock('@/app/actions/bag', () => ({ addToBagAction: vi.fn(), getCartAction: vi.fn() }))
 vi.mock('@/app/actions/editorial', () => ({ lookStockAction: vi.fn() }))
@@ -18,9 +18,6 @@ const { journalLabel, storyKicker } = await import('@/ui/StoryCard')
  * journal's kickers (§11.1). With both sides open every one of them is the shop as it was built.
  */
 
-const women = scopeForState('women')
-const men = scopeForState('men')
-const both = scopeForState('both')
 const charts = structuredClone(sizeCharts) as unknown as SizeCharts
 
 describe('the short-row rule (railPlan, §7.1)', () => {
@@ -204,28 +201,19 @@ describe('search with one side open (§4.6, §8)', () => {
     expect([0, 1, 2, 3, 4].map(newThisWeekForm)).toEqual(['rows', 'rows', 'rows', 'cards', 'cards'])
   })
 
-  it('names no pair of sides in the lede and the description with one side open', () => {
-    expect(searchLede(both)).toBe('Search by name, fabric or colour, across women and men.')
-    expect(searchLede(women)).toBe('Search by name, fabric or colour.')
-    expect(searchLede(men)).toBe('Search by name, fabric or colour.')
-    expect(searchDescription('monocuff', both)).toBe('Search monocuff for coats, knitwear, tailoring and accessories, across women and men.')
-    expect(searchDescription('monocuff', women)).toBe('Search monocuff for women’s coats, knitwear, dresses and accessories.')
-    expect(searchDescription('monocuff', men)).toBe('Search monocuff for men’s coats, knitwear, tailoring and accessories.')
+  // The shop sells men's shirts only (MONOCUFF.md §3): one lede and one description, naming no pair of sides.
+  it('names no pair of sides in the lede, and men’s shirts in the description', () => {
+    expect(searchLede()).toBe('Search by name, fabric or colour.')
+    expect(searchDescription('monocuff')).toBe('Search monocuff for men’s shirts in Oxford cotton, linen, poplin and denim.')
+    expect(`${searchLede()} ${searchDescription('monocuff')}`).not.toMatch(/women|across/i)
   })
 })
 
 describe('the size guide’s captions (§12.4)', () => {
-  it('names the side while both are open, and drops it with one', () => {
-    expect(sizeChartTable(charts, 'women', 'cm').caption).toBe('Women’s sizes, body measurements in centimetres')
-    expect(sizeChartTable(charts, 'women', 'in', 'both').caption).toBe('Women’s sizes, body measurements in inches')
-    expect(sizeChartTable(charts, 'women', 'cm', 'women').caption).toBe('Sizes, body measurements in centimetres')
-    expect(sizeChartTable(charts, 'women', 'in', 'women').caption).toBe('Sizes, body measurements in inches')
-    expect(sizeChartTable(charts, 'menCoats', 'cm', 'both').caption).toBe('Men’s coat and jacket sizes')
-    expect(sizeChartTable(charts, 'menCoats', 'cm', 'men').caption).toBe('Coat and jacket sizes')
-    expect(sizeChartTable(charts, 'menKnitwear', 'cm', 'men').caption).toBe('Knitwear sizes')
-    expect(sizeChartTable(charts, 'gloves', 'cm', 'men').caption).toBe('Glove sizes')
-    // The rows are the same in every state.
-    expect(sizeChartTable(charts, 'women', 'cm', 'women').rows).toEqual(sizeChartTable(charts, 'women', 'cm').rows)
+  it('name no side: the shirt chart reads the same while the shop sells men only', () => {
+    expect(sizeChartTable(charts, 'shirts', 'cm').caption).toBe('Shirt sizes, measurements in centimetres')
+    expect(sizeChartTable(charts, 'shirts', 'in').caption).toBe('Shirt sizes, measurements in inches')
+    expect(sizeChartTable(charts, 'shirts', 'in').caption).not.toMatch(/women|men’s/i)
   })
 })
 

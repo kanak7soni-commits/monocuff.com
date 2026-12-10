@@ -68,30 +68,25 @@ export function collectionKey(side: Side, kind: CollectionKind, slug: string): s
 
 /** The collection pages' words, with each fact's value from `f`. */
 export function collectionWordsWith(f: FactValues) {
-  const alterations = `Every coat includes complimentary sleeve and hem alterations within ${f.alterationDays} days.`
   const newIn = `The newest pieces for ${f.season}, added as they arrive.`
   const sale = `Pieces from this and earlier seasons at sale prices. Sale items can be returned within ${f.returnDays} days, with doorstep pickup, like everything we sell.`
   return {
     /** Introductions that say more than the catalogue's one-line category description. */
     introductions: {
-      'women/new-in': newIn,
       'men/new-in': newIn,
-      'women/sale': sale,
       'men/sale': sale,
-      'women/coats-jackets': `Overcoats and trench coats in wool and cotton, cut and sewn in Portugal. Cotton is light enough for a mild winter; wool is warmer, for the north or for travel. ${alterations}`,
-      'men/coats-jackets': `Overcoats in Tyrolean loden, cut and sewn in Portugal. Loden sheds light rain and wind, so it suits the north in winter and travel. ${alterations}`,
     } as Record<string, string>,
     lookRows: [
       {
-        side: 'women',
-        slug: 'coats-jackets',
+        side: 'men',
+        slug: 'denim-shirts',
         eyebrow: f.season,
-        title: 'Layered for evening',
-        caption: 'The Bias Slip under the Ecru Trench.',
-        productSlugs: ['the-ecru-trench', 'the-bias-slip'],
+        title: 'Denim, dark and light',
+        caption: 'The Denim Shirt and the Chambray Shirt.',
+        productSlugs: ['the-denim-shirt', 'the-chambray-shirt'],
         image: {
-          src: '/images/editorial/layered-for-evening.jpg',
-          alt: 'A woman in a sage silk slip with an ecru cotton trench coat slipped off her shoulders, standing beside budding branches',
+          src: '/images/products/the-denim-shirt/indigo-front.jpg',
+          alt: 'The Denim Shirt in indigo, laid flat, seen from the front',
         },
       },
     ] as LookRow[],
@@ -107,12 +102,13 @@ export function collectionWordsWith(f: FactValues) {
       },
     } as FittingsTileWords,
     /** Collections where the fittings tile is not relevant (gloves and bags are not altered). */
-    fittingsTileHiddenIn: ['women/accessories', 'men/accessories'],
+    fittingsTileHiddenIn: ['men/accessories'],
     /** What an empty collection says. */
     empty: {
       title: 'Nothing here at the moment',
+      // The women's words are dormant and neutral: the shop sells men only (MONOCUFF.md §3).
       category: {
-        women: { before: 'We have no', after: 'for women in the shop yet.' },
+        women: { before: 'We have no', after: 'in the shop yet.' },
         men: { before: 'We have no', after: 'for men in the shop yet.' },
       },
       categoryOneSide: {

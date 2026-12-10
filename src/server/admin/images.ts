@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { refused, type AdminResult } from '@/lib/admin-result'
 import {
@@ -30,9 +30,11 @@ import { refusalFor, type StaffViewer } from './session'
  * a JPEG at quality 86 with no camera metadata (no location), through the file storage
  * (src/server/storage). The width and height stored are the saved file's.
  *
- * A product has one main photograph (on cards, and needed to be in the shop) and one second view;
- * choosing either for a photograph moves the previous one to the gallery. While a product is in
- * the shop its main photograph cannot be removed or changed without choosing another.
+ * Photographs belong to the colour they show (design/MONOCUFF.md §4.5), or to every colour. Each
+ * colour, and the product for every colour, has one main photograph (cards, the bag, and the first
+ * of that colour's gallery) and one second view; choosing either for a photograph moves the previous
+ * one of the same colour to the gallery. While a product is in the shop its last main photograph
+ * cannot be removed or changed without choosing another.
  */
 
 type Staff = Pick<StaffViewer, 'id' | 'role'>
@@ -78,13 +80,33 @@ async function colourProblem(tx: Tx, productId: number, colourId: number | null)
   return colour ? null : 'Choose one of the product’s colours, or All colours.'
 }
 
-/** Moves the product's other photographs out of a role it has only one of (main, second view). */
-async function freeRole(tx: Tx, productId: number, role: ImageDetailsInput['role'], exceptId: number | null) {
+/**
+ * Moves the colour's other photographs out of a role each colour has only one of (main, second
+ * view); `colourId` null is the photographs for every colour.
+ */
+async function freeRole(tx: Tx, productId: number, role: ImageDetailsInput['role'], colourId: number | null, exceptId: number | null) {
   if (!SINGLE_ROLES.includes(role)) return
   await tx
     .update(productImages)
     .set({ role: 'gallery' })
-    .where(and(eq(productImages.productId, productId), eq(productImages.role, role), exceptId ? ne(productImages.id, exceptId) : undefined))
+    .where(
+      and(
+        eq(productImages.productId, productId),
+        eq(productImages.role, role),
+        colourId == null ? isNull(productImages.colourId) : eq(productImages.colourId, colourId),
+        exceptId ? ne(productImages.id, exceptId) : undefined,
+      ),
+    )
+}
+
+/** Whether the product has a main photograph besides this one (another colour's counts): it then stays on its cards. */
+async function hasOtherMain(tx: Tx, productId: number, imageId: number): Promise<boolean> {
+  const [other] = await tx
+    .select({ id: productImages.id })
+    .from(productImages)
+    .where(and(eq(productImages.productId, productId), eq(productImages.role, 'main'), ne(productImages.id, imageId)))
+    .limit(1)
+  return Boolean(other)
 }
 
 /**
@@ -111,7 +133,7 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
       if (!locked) return refused(NOT_FOUND)
       const problem = await colourProblem(tx, locked.id, details.colourId)
       if (problem) return { ok: false as const, message: 'Please check the details.', fieldErrors: { colourId: problem } }
-      await freeRole(tx, locked.id, details.role, null)
+      await freeRole(tx, locked.id, details.role, details.colourId, null)
       const [{ next } = { next: 0 }] = await tx
         .select({ next: sql<number>`coalesce(max(${productImages.sort}), -1)::int + 1` })
         .from(productImages)
@@ -171,14 +193,14 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
     if (!image) return refused(NO_PHOTO)
     const problem = await colourProblem(tx, product.id, details.colourId)
     if (problem) return { ok: false as const, message: 'Please check the details.', fieldErrors: { colourId: problem } }
-    if (image.role === 'main' && details.role !== 'main' && product.status === 'active') {
+    if (image.role === 'main' && details.role !== 'main' && product.status === 'active' && !(await hasOtherMain(tx, product.id, image.id))) {
       return {
         ok: false as const,
         message: `${product.name} is in the shop, so it needs a main photograph. Make another photograph the main one first.`,
         fieldErrors: { role: 'Make another photograph the main one first.' },
       }
     }
-    await freeRole(tx, product.id, details.role, image.id)
+    await freeRole(tx, product.id, details.role, details.colourId, image.id)
     await tx
       .update(productImages)
       .set({ role: details.role, colourId: details.colourId, alt: details.alt, caption: details.caption })
@@ -223,7 +245,7 @@ export async function moveImage(staff: Staff, slug: string, imageId: number, dir
 
 /**
  * Takes a photograph off a product. The file is kept: orders placed with it still show it. While
- * the product is in the shop, its only main photograph cannot go. Needs products.edit.
+ * the product is in the shop, its last main photograph cannot go. Needs products.edit.
  */
 export async function removeImage(staff: Staff, slug: string, imageId: number): Promise<AdminResult> {
   if (!can(staff.role, 'products.edit')) return refused(refusalFor('products.edit'))
@@ -232,7 +254,7 @@ export async function removeImage(staff: Staff, slug: string, imageId: number): 
     if (!product) return refused(NOT_FOUND)
     const [image] = await tx.select().from(productImages).where(and(eq(productImages.id, imageId), eq(productImages.productId, product.id)))
     if (!image) return refused(NO_PHOTO)
-    if (image.role === 'main' && product.status === 'active') {
+    if (image.role === 'main' && product.status === 'active' && !(await hasOtherMain(tx, product.id, image.id))) {
       return refused(`${product.name} is in the shop, so it needs its main photograph. Make another photograph the main one first, or move the product to draft.`)
     }
     await tx.delete(productImages).where(eq(productImages.id, image.id))

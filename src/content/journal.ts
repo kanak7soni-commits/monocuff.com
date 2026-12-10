@@ -42,7 +42,7 @@ const readingCoatBlocks: Block[] = [
     type: 'p',
     text: 'The loden for the Reading Coat comes from a mill in Tyrol, where the cloth is woven loosely and then fulled: soaked, beaten and shrunk until the fibres lock together. What comes out weighs 540 grams a metre, dense enough to shed light rain and soft enough to drape. It also has a direction. Run your hand down it and it lies flat; run it up and it resists.',
   },
-  { type: 'product', slug: 'the-reading-coat' },
+  { type: 'product', slug: 'the-oxford-shirt' },
   {
     type: 'p',
     text: 'Loden has been made in the Alps for centuries, first for shepherds and hunters who spent whole days outdoors. Fulling is what makes it work. The felted surface closes the gaps in the weave, so wind and light rain stay out while the wool still breathes, and it never turns clammy the way a coated fabric does. It is also why loden lasts: with the fibres locked together, it does not wear thin at the elbows or at the mouths of the pockets.',
@@ -173,7 +173,7 @@ const readingCoat: JournalStory = {
   },
   theme: 'rust',
   blocks: readingCoatBlocks,
-  productSlugs: ['the-reading-coat', 'the-moss-crew', 'the-driving-gloves'],
+  productSlugs: ['the-oxford-shirt', 'the-linen-shirt', 'the-denim-shirt'],
   readNext: 'wool-that-lasts',
 }
 
@@ -188,57 +188,21 @@ const oneLayerBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'Our coats are cut differently. At the workshop in Guimarães that makes them, each coat is laid out alone on the table, the card pattern is chalked around by hand, and the pieces are cut with long shears. It is slower, and it uses more cloth. There are three reasons we do it.',
-    // With Men only, two of the three sections are hidden (spec/SIDES.md §12.4).
-    oneSide: {
-      men: 'Our coats are cut differently. At the workshop in Guimarães that makes them, each coat is laid out alone on the table, the card pattern is chalked around by hand, and the pieces are cut with long shears. It is slower, and it uses more cloth. The reason is in the cloth itself.',
-    },
+    text: 'Our coats are cut differently. At the workshop in Guimarães that makes them, each coat is laid out alone on the table, the card pattern is chalked around by hand, and the pieces are cut with long shears. It is slower, and it uses more cloth. The reason is in the cloth itself.',
   },
   { type: 'h2', text: 'Cloth with a direction', id: 'nap' },
   {
     type: 'p',
     text: 'Loden and brushed wool have a nap: the surface fibres lie one way, like the pile of velvet. Seen along the nap the cloth looks lighter, and against it darker. Every piece of a coat has to be laid with the nap running the same way, down the body, or the two sleeves will look like two shades of one colour as soon as you stand in daylight.',
-    oneSide: {
-      women:
-        'Brushed wool has a nap: the surface fibres lie one way, like the pile of velvet. Seen along the nap the cloth looks lighter, and against it darker. Every piece of a coat has to be laid with the nap running the same way, down the body, or the two sleeves will look like two shades of one colour as soon as you stand in daylight.',
-    },
   },
   {
     type: 'p',
-    text: 'In a deep stack, heavy cloth also shifts. A double-faced wool of 620 grams a metre, like the one in the [Ink Coat](/products/the-ink-coat), settles under its own weight, and a knife pushing through it drifts slightly from the line by the time it reaches the bottom layers. Cut alone, every piece is exactly the shape of the pattern and lies the way its arrow points.',
-    oneSide: {
-      men: 'In a deep stack, heavy cloth also shifts. A loden of 540 grams a metre, like the one in the [Reading Coat](/products/the-reading-coat), settles under its own weight, and a knife pushing through it drifts slightly from the line by the time it reaches the bottom layers. Cut alone, every piece is exactly the shape of the pattern and lies the way its arrow points.',
-    },
+    text: 'In a deep stack, heavy cloth also shifts. A loden of 540 grams a metre, like the one in the Reading Coat, settles under its own weight, and a knife pushing through it drifts slightly from the line by the time it reaches the bottom layers. Cut alone, every piece is exactly the shape of the pattern and lies the way its arrow points.',
   },
-  {
-    type: 'image',
-    layout: 'wide',
-    src: '/images/fabrics/double-faced-wool.jpg',
-    alt: 'Close-up of charcoal wool twill, the diagonal lines of the weave running across the frame',
-    title: 'Double-faced wool from Biella.',
-    caption: 'Two cloths woven as one and brushed on both faces, 620 grams a metre.',
-    shownWhen: ['both', 'women'],
-  },
-  { type: 'h2', text: 'Checks that meet', id: 'checks', shownWhen: ['both', 'women'] },
+  { type: 'h2', text: 'Stripes that meet', id: 'stripes' },
   {
     type: 'p',
-    shownWhen: ['both', 'women'],
-    text: 'The [Check Overcoat](/products/the-check-overcoat) is made in a small Shetland wool check. On a well-made coat, the check runs unbroken across the front edge, the side seams, the pockets and the back of the collar. That happens only if each piece is placed on the cloth by eye, so that a line of the check falls in the same place on every piece it has to meet. In a stack, no two layers lie exactly over each other, and the check wanders by a few millimetres from one coat to the next.',
-  },
-  {
-    type: 'image',
-    layout: 'aside',
-    src: '/images/products/check-overcoat/2-front.jpg',
-    alt: 'A woman in a brown and cream check overcoat, seen from the front, waist up, one hand at her waist',
-    title: 'The Check Overcoat.',
-    caption: modelLine(172, 'S'),
-    shownWhen: ['both', 'women'],
-  },
-  { type: 'h2', text: 'Silk on the bias', id: 'bias', shownWhen: ['both', 'women'] },
-  {
-    type: 'p',
-    shownWhen: ['both', 'women'],
-    text: 'The [Bias Slip](/products/the-bias-slip) is cut on the bias, at forty-five degrees to the weave, which is what lets washed silk follow the body without clinging. Silk this fine slides at the touch of the shears, so it is laid on a sheet of paper and cut through the paper, one slip at a time. The seams are then sewn as French seams, with every raw edge enclosed, and the hem is rolled by hand.',
+    text: 'A striped shirt asks the same of the cutter. On a well-made one, the stripes run straight down the front and meet across the placket, the pocket sits so that its stripes carry on from the body’s, and the two points of the collar mirror each other. That happens only if each piece is placed on the cloth by eye, so that a stripe falls in the same place on every piece it has to meet. In a deep stack, no two layers lie exactly over each other, and the stripes wander by a few millimetres from one shirt to the next.',
   },
   { type: 'h2', text: 'What it changes', id: 'difference' },
   {
@@ -251,10 +215,7 @@ const oneLayerBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'You can check any coat in a minute, ours or anyone else’s. Stand by a window and compare the sleeves with the front: they should be the same shade. On a check, follow one line of it across the front edge and round the side seam. Then look inside. A coat that has been cut with care has usually been sewn with care too.',
-    oneSide: {
-      men: 'You can check any coat in a minute, ours or anyone else’s. Stand by a window and compare the sleeves with the front: they should be the same shade. Then look inside. A coat that has been cut with care has usually been sewn with care too.',
-    },
+    text: 'You can check any coat in a minute, ours or anyone else’s. Stand by a window and compare the sleeves with the front: they should be the same shade. Then look inside. A coat that has been cut with care has usually been sewn with care too.',
   },
   {
     type: 'p',
@@ -279,12 +240,11 @@ const oneLayer: JournalStory = {
     src: '/images/fabrics/loden.jpg',
     alt: 'Lengths of olive-green wool cloth, folded and stacked one on another',
     title: 'Loden, folded as it comes from the mill.',
-    titleOneSide: { women: 'Wool cloth, folded as it comes from the mill.' },
     caption: 'Each length has a nap, and the nap decides how every piece is laid.',
   },
   theme: 'sage',
   blocks: oneLayerBlocks,
-  productSlugs: ['the-check-overcoat', 'the-ink-coat', 'the-bias-slip'],
+  productSlugs: ['the-striped-oxford', 'the-pinstripe-shirt', 'the-striped-cuban'],
   readNext: 'making-the-reading-coat',
 }
 
@@ -317,17 +277,7 @@ const woolBlocks: Block[] = [
   { type: 'h2', text: 'If it is caught in the rain', id: 'rain' },
   {
     type: 'p',
-    text: 'Shake it off and hang it on its hanger at room temperature, away from heaters, direct sun and hairdryers, which shrink and harden wool. Button it to hold the front in shape. Once it is completely dry, brush it to lift the nap. Loden and double-faced wool are made to shed light rain, so a shower is not a reason to send a coat to the dry cleaner.',
-    oneSide: {
-      women:
-        'Shake it off and hang it on its hanger at room temperature, away from heaters, direct sun and hairdryers, which shrink and harden wool. Button it to hold the front in shape. Once it is completely dry, brush it to lift the nap. Double-faced wool is made to shed light rain, so a shower is not a reason to send a coat to the dry cleaner.',
-      men: 'Shake it off and hang it on its hanger at room temperature, away from heaters, direct sun and hairdryers, which shrink and harden wool. Button it to hold the front in shape. Once it is completely dry, brush it to lift the nap. Loden is made to shed light rain, so a shower is not a reason to send a coat to the dry cleaner.',
-    },
-  },
-  {
-    type: 'p',
-    text: 'A waxed cotton trench needs only a wipe with a damp sponge. Never wash it, and never iron the waxed side.',
-    shownWhen: ['both', 'women'],
+    text: 'Shake it off and hang it on its hanger at room temperature, away from heaters, direct sun and hairdryers, which shrink and harden wool. Button it to hold the front in shape. Once it is completely dry, brush it to lift the nap. Loden is made to shed light rain, so a shower is not a reason to send a coat to the dry cleaner.',
   },
   { type: 'h2', text: 'Before the monsoon', id: 'storing' },
   {
@@ -401,7 +351,7 @@ const wool: JournalStory = {
   },
   theme: 'slate',
   blocks: woolBlocks,
-  productSlugs: ['the-reading-coat', 'the-ink-coat', 'the-moss-crew'],
+  productSlugs: ['the-linen-shirt', 'the-poplin-shirt', 'the-chambray-shirt'],
   readNext: 'what-happens-at-a-fitting',
 }
 
@@ -417,10 +367,7 @@ const fittingBlocks: Block[] = [
   { type: 'h2', text: 'What to bring', id: 'bring' },
   {
     type: 'p',
-    text: 'Bring the piece, if you have it, and wear or bring what you mean to wear with it. A thick jumper changes where a coat sleeve falls, a heel changes where a hem should end, and a coat fitted over a shirt in October will feel tight over knitwear in December. If you are between sizes, tell us when you book and we will have both ready.',
-    oneSide: {
-      men: 'Bring the piece, if you have it, and wear or bring what you mean to wear with it. A thick jumper changes where a coat sleeve falls, a thicker sole changes where a hem should end, and a coat fitted over a shirt in October will feel tight over knitwear in December. If you are between sizes, tell us when you book and we will have both ready.',
-    },
+    text: 'Bring the piece, if you have it, and wear or bring what you mean to wear with it. A thick jumper changes where a coat sleeve falls, a thicker sole changes where a hem should end, and a coat fitted over a shirt in October will feel tight over knitwear in December. If you are between sizes, tell us when you book and we will have both ready.',
   },
   { type: 'h2', text: 'What the tailor looks at', id: 'fit' },
   {
@@ -430,14 +377,6 @@ const fittingBlocks: Block[] = [
   {
     type: 'p',
     text: 'Then the sleeves. With your arms relaxed, a coat sleeve should cover the cuff of a shirt or jumper and end around the base of your thumb. The tailor asks you to reach forward, as if for a steering wheel or a bag, and checks that your wrist stays covered. Then the length: for a long coat, we look at it with you standing and sitting, in the shoes you will wear.',
-  },
-  {
-    type: 'image',
-    layout: 'aside',
-    src: '/images/products/ink-coat/2-front.jpg',
-    alt: 'A woman in a long black wool coat over a black roll-neck, seen from the front, waist up, holding the lapel',
-    title: 'The Ink Coat, from the front.',
-    caption: modelLine(177, 'S'),
   },
   {
     type: 'p',
@@ -494,129 +433,11 @@ const fitting: JournalStory = {
     alt: 'Hands pinning a paper pattern beside gold shears and tape measures on black fabric',
   },
   blocks: fittingBlocks,
-  productSlugs: ['the-ink-coat', 'the-reading-coat', 'the-check-overcoat'],
+  productSlugs: ['the-poplin-shirt', 'the-pinstripe-shirt', 'the-oxford-shirt'],
   readNext: 'why-we-cut-one-layer-at-a-time',
 }
 
-/* ------------------------------------------------------------------------------------------ */
-/* How to pack for a winter city break                                                          */
-/* ------------------------------------------------------------------------------------------ */
-
-const travelBlocks: Block[] = [
-  {
-    type: 'p',
-    text: 'From Mumbai or Chennai, a winter city break means packing for weather you rarely dress for at home: single figures by day, rain on many of them, and long walks between a cold street and an overheated museum. It is easier with fewer clothes, chosen to layer, than with a suitcase of jumpers, and all of it will fit in one cabin bag with the coat on your back.',
-  },
-  { type: 'h2', text: 'Start with the weather', id: 'weather' },
-  {
-    type: 'p',
-    text: 'London and Paris in December have daytime highs of about 8 degrees, and it rains on roughly one day in three. Berlin, Vienna and Prague are colder, with highs of three or four degrees and frost on many nights. Look at the forecast a week before you leave, and pack for the coldest evening rather than the average afternoon: on holiday you spend far more of the day outdoors than you do at home.',
-  },
-  { type: 'h2', text: 'Wear the coat', id: 'coat' },
-  {
-    type: 'p',
-    text: 'The coat is the bulkiest thing you will take, so wear it on the plane, and choose it first: everything else is planned around it. A long coat in double-faced wool, like the [Ink Coat](/products/the-ink-coat), is warm enough for London or Paris in December over a fine knit, and because it has no lining at the front, it folds flat on your lap or in an overhead locker without a lining twisting inside it.',
-  },
-  {
-    type: 'p',
-    text: 'For a milder city, or one where rain matters more than cold, a trench does more. The [Field Trench](/products/the-field-trench) is waxed cotton and sheds a downpour; on colder days, wear a knit underneath it. For Rome or Lisbon, where December is cool rather than cold, the [Ecru Trench](/products/the-ecru-trench) in undyed cotton gabardine is lighter again.',
-  },
-  {
-    type: 'image',
-    layout: 'wide',
-    src: '/images/editorial/field-trench-landscape.jpg',
-    alt: 'A woman in an olive belted trench coat stands among bare branches and daffodils against a pale grey wall',
-    title: 'The Field Trench in waxed cotton.',
-    caption: modelLine(172, 'S'),
-  },
-  { type: 'h2', text: 'Knits for layering', id: 'knits' },
-  {
-    type: 'p',
-    text: 'Two or three fine knits do more than one heavy one. [The Roll-neck](/products/the-roll-neck), in extra-fine merino, sits flat under a coat, keeps your neck warm on milder days without a scarf, and can be worn two days running, because merino resists odour and recovers its shape overnight, folded over a chair. Roll knits rather than folding them: they take less room and arrive without creases. Keep them fine enough to wear under the coat without bunching at the armholes; a chunky jumper under a fitted coat pulls across the back and makes the sleeves look short.',
-  },
-  { type: 'h2', text: 'Keep to three colours', id: 'colours' },
-  {
-    type: 'p',
-    text: 'A small bag works when everything goes with everything else. Choose one dark colour for the coat and trousers, such as ink, loden or charcoal; one light colour for knits and shirts; and one colour you love, for a scarf or the dress. Then any top goes with any pair of trousers, and a week of outfits comes from far fewer clothes.',
-  },
-  { type: 'h2', text: 'One thing for the evening', id: 'evening' },
-  {
-    type: 'p',
-    text: 'A slip dress weighs almost nothing and takes the least room of anything in the bag. The [Bias Slip](/products/the-bias-slip), in washed silk, goes under the coat for dinner, over a roll-neck or with tights and boots, and on its own in a warm restaurant. Fold it in tissue, and hang it in the bathroom while you shower on the first evening: the steam lets the creases fall out.',
-  },
-  {
-    type: 'image',
-    layout: 'aside',
-    src: '/images/editorial/layered-for-evening.jpg',
-    alt: 'A woman in a sage silk slip dress, a beige trench coat slipping from her shoulders, among budding branches',
-    title: 'The Bias Slip in washed silk.',
-    caption: `Under a trench for the evening. ${modelLine(172, 'S')}`,
-  },
-  { type: 'h2', text: 'Hands and feet', id: 'accessories' },
-  {
-    type: 'p',
-    text: 'Gloves are the thing most often forgotten and most often needed. Keep a pair in the coat pocket from the moment you leave home. Unlined leather, like our [Driving Gloves](/products/the-driving-gloves), is fine enough to hold a ticket, a map or a cup of coffee without taking them off. It is not made for hard frost, so in a colder city keep your hands in your pockets between stops. A wool scarf is the lightest warmth you can carry: wrapped twice, it closes the neck of the coat, and on the plane it doubles as a pillow.',
-  },
-  {
-    type: 'p',
-    text: 'Take one pair of waterproof boots and wear them on the plane with the coat; city streets in winter are wet more often than they are cold. A pair of trousers in dark wool will go with everything you wear above them.',
-  },
-  { type: 'h2', text: 'A week in one cabin bag', id: 'list' },
-  {
-    type: 'list',
-    items: [
-      'Worn on the plane: the coat, a fine knit, dark wool trousers and waterproof boots, with gloves in a pocket.',
-      'Two more fine knits, one of them a roll-neck.',
-      'A second pair of trousers, or a skirt.',
-      'Two shirts or blouses to wear under the knits.',
-      'The slip dress, folded in tissue.',
-      'A pair of flat shoes for the evening.',
-      'A wool scarf, socks and tights for the week, and a cotton bag for laundry.',
-    ],
-  },
-  { type: 'h2', text: 'In the bag', id: 'packing' },
-  {
-    type: 'p',
-    text: 'Order matters in a cabin bag. Shoes go at the bottom, against the wheels; rolled knits along the sides; the slip in its tissue on top. Keep the cotton bag for anything worn, so it does not sit against clean clothes, and leave a little room for what you bring back.',
-  },
-  {
-    type: 'p',
-    text: 'On a long flight the coat doubles as a blanket. Before it goes in the overhead locker, fold it in half lengthways with the outside turned in, so that it stays clean, and hang it up as soon as you reach your hotel.',
-  },
-  { type: 'h2', text: 'Coming home', id: 'home' },
-  {
-    type: 'p',
-    text: 'Back in Mumbai, the coat goes from cold, dry air into humid air, and the moisture it picks up is what invites mould in storage. Brush it, and air it on a broad hanger for a day or two before it goes into the wardrobe. If winter is over where you live, have it cleaned before you put it away. [Our guide to caring for wool through the monsoon](/journal/wool-that-lasts) covers the rest.',
-  },
-]
-
-const travel: JournalStory = {
-  slug: 'packing-for-a-winter-city-break',
-  href: '/journal/packing-for-a-winter-city-break',
-  title: 'How to pack for a winter city break',
-  description:
-    'A week in a European winter with one coat, a few knits and a single cabin bag: what to wear on the plane, what to fold and what to leave at home.',
-  standfirst:
-    'A week in London or Paris in December, with one coat, a few knits and a single cabin bag. What to wear on the plane, what to fold, and what to leave at home.',
-  category: 'Travel',
-  side: 'women',
-  readMinutes: readingMinutes(travelBlocks),
-  author: AUTHOR,
-  photographer: COTTONBRO,
-  date: '2026-10-23',
-  hero: {
-    src: '/images/products/ink-coat/5-fog.jpg',
-    alt: 'A woman in a long black wool coat stands in fog among tall dried stems, her arms folded against the cold',
-    title: 'The Ink Coat in double-faced wool.',
-    caption: modelLine(177, 'S'),
-  },
-  theme: 'slate',
-  blocks: travelBlocks,
-  productSlugs: ['the-ink-coat', 'the-roll-neck', 'the-bias-slip', 'the-driving-gloves'],
-  readNext: 'making-the-reading-coat',
-}
-
-return [travel, readingCoat, oneLayer, fitting, wool].sort((a, b) => b.date.localeCompare(a.date))
+return [readingCoat, oneLayer, fitting, wool].sort((a, b) => b.date.localeCompare(a.date))
 }
 
 /** Newest first. */

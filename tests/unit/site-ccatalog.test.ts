@@ -75,54 +75,62 @@ const charts = (): SizeCharts => structuredClone(sizeCharts) as unknown as SizeC
 /* ───────────────────────── Size charts ───────────────────────── */
 
 describe('the size charts', () => {
-  it('accept the starting charts, and turn them into the size guide page’s tables as before', () => {
+  it('accept the starting chart, and turn it into the size guide page’s tables in centimetres and inches', () => {
     expect(problems(sizeCharts)).toEqual({})
-    const table = sizeChartTable(charts(), 'women')
-    expect(table.head).toEqual(['Size', 'UK and India', 'EU', 'Bust', 'Waist', 'Hip'])
-    expect(table.rows[2]).toEqual(['M', '10', '38', '88', '70', '95'])
-    expect(sizeChartTable(charts(), 'menKnitwear').rows[0]).toEqual(['S', '36–38', '91–97'])
+    const table = sizeChartTable(charts(), 'shirts')
+    expect(table.caption).toBe('Shirt sizes, measurements in centimetres')
+    expect(table.head).toEqual(['Size', 'Indian size', 'Fits chest', 'Shirt chest', 'Length', 'Shoulder', 'Sleeve'])
+    expect(table.rows[1]).toEqual(['M', '40', '97–102', '107', '74', '44.5', '63.5'])
+    const inches = sizeChartTable(charts(), 'shirts', 'in')
+    expect(inches.caption).toBe('Shirt sizes, measurements in inches')
+    expect(inches.rows[1]).toEqual(['M', '40', '38–40', '42', '29', '17.5', '25'])
+    expect(table.rows.map((row) => (row as string[])[0])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
   })
 
   it('say in plain words what is out of order, on the cell that shows it', () => {
     const smaller = charts()
-    smaller.women[2]!.bust = 84
-    expect(problems(smaller)).toEqual({ 'women.2.bust': 'Bust for size M must be larger than for size S.' })
+    smaller.shirts[2]!.chestIn = 40
+    expect(problems(smaller)).toEqual({ 'shirts.2.chestIn': 'The Indian size for size L must be larger than for size M.' })
 
     const same = charts()
-    same.menCoats[1]!.chestCm = same.menCoats[0]!.chestCm
-    expect(problems(same)['menCoats.1.chestCm']).toBe('Chest in centimetres for size 38 must be larger than for size 36.')
+    same.shirts[2] = { ...same.shirts[2]!, fitsChestCm: [103, 106], chestCm: same.shirts[1]!.chestCm }
+    expect(problems(same)['shirts.2.chestCm']).toBe('The shirt’s chest for size L must be larger than for size M.')
+
+    const tight = charts()
+    tight.shirts[1]!.chestCm = 102
+    expect(problems(tight)['shirts.1.chestCm']).toBe('The shirt’s chest for size M must be larger than the largest chest it fits, or it will not button.')
 
     const twice = charts()
-    twice.women[1]!.size = 'XS'
-    expect(problems(twice)['women.1.size']).toBe('Size XS is in the chart twice. Give each size its own name.')
+    twice.shirts[1]!.size = 'S'
+    expect(problems(twice)['shirts.1.size']).toBe('Size S is in the chart twice. Give each size its own name.')
   })
 
   it('check ranges run from the smaller measurement to the larger, and start higher than the size before', () => {
     const backwards = charts()
-    backwards.menKnitwear[1]!.chestIn = [40, 38]
-    expect(problems(backwards)['menKnitwear.1.chestIn.1']).toBe('The chest for size M must run from the smaller measurement to the larger.')
+    backwards.shirts[1]!.fitsChestCm = [102, 97]
+    expect(problems(backwards)['shirts.1.fitsChestCm.1']).toBe('The chest for size M must run from the smaller measurement to the larger.')
 
     const overlap = charts()
-    overlap.menKnitwear[2]!.chestIn = [37, 42]
-    expect(problems(overlap)['menKnitwear.2.chestIn.0']).toBe('The chest for size L must start higher than for size M.')
+    overlap.shirts[2]!.fitsChestCm = [96, 108]
+    expect(problems(overlap)['shirts.2.fitsChestCm.0']).toBe('The chest for size L must start higher than for size M.')
   })
 
   it('refuse words where numbers go, whole numbers where they must be whole, and empty charts', () => {
     const cells = chartsToCells(charts())
-    cells.rows.women[0]!.bust = 'eighty'
-    cells.rows.gloves[0]!.aroundCm = '17.5'
+    cells.rows.shirts[0]!.chestCm = 'wide'
+    cells.rows.shirts[1]!.chestIn = '40.5'
     const out = problems(cellsToCharts(cells))
-    expect(out['women.0.bust']).toBe('Enter the bust as a number.')
-    expect(out['gloves.0.aroundCm']).toBe('Enter the measurement in centimetres as a whole number.')
+    expect(out['shirts.0.chestCm']).toBe('Enter the shirt’s chest as a number.')
+    expect(out['shirts.1.chestIn']).toBe('Enter the Indian size as a whole number.')
 
-    const empty = { ...charts(), gloves: [] }
-    expect(problems(empty).gloves).toBe('Keep at least one size in the glove chart.')
+    const empty = { ...charts(), shirts: [] }
+    expect(problems(empty).shirts).toBe('Keep at least one size in the shirt chart.')
   })
 
   it('keep the cells as typed in the editor and turn them back into the charts exactly', () => {
     const cells = chartsToCells(charts())
-    expect(cells.rows.menKnitwear[0]).toEqual({ size: 'S', 'chestIn.0': '36', 'chestIn.1': '38' })
-    expect(cells.extra.women).toEqual([])
+    expect(cells.rows.shirts[0]).toEqual({ size: 'S', chestIn: '38', 'fitsChestCm.0': '91', 'fitsChestCm.1': '96', chestCm: '102', lengthCm: '72', shoulderCm: '43', sleeveCm: '62' })
+    expect(cells.extra.shirts).toEqual([])
     expect(cellsToCharts(cells)).toEqual(sizeCharts)
     expect(numberOrText(' 7½ ')).toBe(7.5)
     expect(numberOrText('38,5')).toBe(38.5)
@@ -131,71 +139,67 @@ describe('the size charts', () => {
   })
 
   it('take measurements of the shop’s own: named once, a number for every size, shown after the chart’s columns', () => {
-    let editor = addMeasurement(chartsToCells(charts()), 'menCoats')
-    editor = { ...editor, extra: { ...editor.extra, menCoats: [{ label: 'Sleeve', unit: 'cm' }] } }
-    expect(editorColumns(CHART_DEFINITIONS[1]!, editor.extra.menCoats).at(-1)).toEqual({ key: 'more.0', label: 'Sleeve (cm)', long: 'Sleeve in centimetres', kind: 'number' })
+    let editor = addMeasurement(chartsToCells(charts()), 'shirts')
+    editor = { ...editor, extra: { ...editor.extra, shirts: [{ label: 'Collar', unit: 'cm' }] } }
+    expect(editorColumns(CHART_DEFINITIONS[0]!, editor.extra.shirts).at(-1)).toEqual({ key: 'more.0', label: 'Collar (cm)', long: 'Collar in centimetres', kind: 'number' })
     // Every size needs its number, as typed.
-    expect(problems(cellsToCharts(editor))['menCoats.0.more.0']).toBe('Enter a number, for example 81 or 81.5.')
-    editor = { ...editor, rows: { ...editor.rows, menCoats: editor.rows.menCoats.map((row, i) => ({ ...row, 'more.0': String(62 + i) })) } }
+    expect(problems(cellsToCharts(editor))['shirts.0.more.0']).toBe('Enter a number, for example 81 or 81.5.')
+    editor = { ...editor, rows: { ...editor.rows, shirts: editor.rows.shirts.map((row, i) => ({ ...row, 'more.0': String(38 + i) })) } }
     const stored = cellsToCharts(editor) as SizeCharts
     expect(problems(stored)).toEqual({})
-    expect(stored.extra).toEqual({ menCoats: [{ label: 'Sleeve', unit: 'cm' }] })
-    expect(stored.menCoats[1]!.more).toEqual([63])
-    // The size guide page names the unit beside it; the women's chart gives it in the table's unit.
-    const coats = sizeChartTable(stored, 'menCoats')
-    expect(coats.head.at(-1)).toBe('Sleeve (cm)')
-    expect(coats.rows[1]).toEqual(['38', '38', '97', '48', '63'])
-    expect(coats.numeric?.at(-1)).toBe(true)
+    expect(stored.extra).toEqual({ shirts: [{ label: 'Collar', unit: 'cm' }] })
+    expect(stored.shirts[1]!.more).toEqual([39])
+    // The size guide page gives it in the table's unit, after the chart's own columns.
+    const table = sizeChartTable(stored, 'shirts')
+    expect(table.head.at(-1)).toBe('Collar')
+    expect(table.rows[1]).toEqual(['M', '40', '97–102', '107', '74', '44.5', '63.5', '39'])
+    expect(table.numeric?.at(-1)).toBe(true)
+    expect((sizeChartTable(stored, 'shirts', 'in').rows[1] as string[]).at(-1)).toBe('15.5')
     // The drawer adds it to the body measurements, in the unit chosen.
-    const drawer = sizeGuideTable({ system: 'men-chest', sizes: ['38'], unit: 'in', charts: stored })!
-    expect(drawer.columns.map((c) => c.label)).toEqual(['Size', 'EU', 'Your chest', 'Sleeve'])
-    expect(drawer.rows[0]!.cells).toEqual(['38', '48', '38', '25'])
+    const drawer = sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'in', charts: stored })!
+    expect(drawer.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Your chest', 'Collar'])
+    expect(drawer.rows[0]!.cells).toEqual(['M', '40', '38–40', '15½'])
     // Back into the editor as they were.
-    expect(chartsToCells(stored).rows.menCoats[1]!['more.0']).toBe('63')
-
-    const women = { ...charts(), extra: { women: [{ label: 'Inside leg', unit: 'cm' as const }] }, women: charts().women.map((row) => ({ ...row, more: [78] })) }
-    expect(sizeChartTable(women, 'women', 'in').head.at(-1)).toBe('Inside leg')
-    expect((sizeChartTable(women, 'women', 'in').rows[0] as string[]).at(-1)).toBe('30.5')
-    expect((sizeChartTable(women, 'women').rows[0] as string[]).at(-1)).toBe('78')
+    expect(chartsToCells(stored).rows.shirts[1]!['more.0']).toBe('39')
   })
 
   it('refuse a measurement named twice, after one of the chart’s own columns, without a name or too large', () => {
     const base = charts()
-    const twice = { ...base, extra: { gloves: [{ label: 'Length', unit: 'cm' as const }, { label: 'length', unit: 'in' as const }] }, gloves: base.gloves.map((row) => ({ ...row, more: [20, 8] })) }
-    expect(problems(twice)['extra.gloves.1.label']).toBe('length is in this chart twice. Give each measurement its own name.')
-    const own = { ...base, extra: { women: [{ label: 'Bust', unit: 'cm' as const }] }, women: base.women.map((row) => ({ ...row, more: [80] })) }
-    expect(problems(own)['extra.women.0.label']).toBe('Bust is already a column of this chart. Choose another name.')
-    const nameless = { ...base, extra: { women: [{ label: ' ', unit: 'cm' as const }] }, women: base.women.map((row) => ({ ...row, more: [80] })) }
-    expect(problems(nameless)['extra.women.0.label']).toBe('Name the measurement, for example Inside leg.')
-    const huge = { ...base, extra: { gloves: [{ label: 'Length', unit: 'in' as const }] }, gloves: base.gloves.map((row) => ({ ...row, more: [400] })) }
-    expect(problems(huge)['gloves.0.more.0']).toBe('Enter length for size 7 of 120 in at most.')
-    const four = { ...base, extra: { gloves: ['A', 'B', 'C', 'D'].map((label) => ({ label, unit: 'cm' as const })) } }
-    expect(problems(four)['extra.gloves']).toBe('Add 3 measurements at most to a chart.')
+    const twice = { ...base, extra: { shirts: [{ label: 'Collar', unit: 'cm' as const }, { label: 'collar', unit: 'in' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [40, 16] })) }
+    expect(problems(twice)['extra.shirts.1.label']).toBe('collar is in this chart twice. Give each measurement its own name.')
+    const own = { ...base, extra: { shirts: [{ label: 'Sleeve', unit: 'cm' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [62] })) }
+    expect(problems(own)['extra.shirts.0.label']).toBe('Sleeve is already a column of this chart. Choose another name.')
+    const nameless = { ...base, extra: { shirts: [{ label: ' ', unit: 'cm' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [40] })) }
+    expect(problems(nameless)['extra.shirts.0.label']).toBe('Name the measurement, for example Collar.')
+    const huge = { ...base, extra: { shirts: [{ label: 'Collar', unit: 'in' as const }] }, shirts: base.shirts.map((row) => ({ ...row, more: [400] })) }
+    expect(problems(huge)['shirts.0.more.0']).toBe('Enter collar for size S of 120 in at most.')
+    const four = { ...base, extra: { shirts: ['A', 'B', 'C', 'D'].map((label) => ({ label, unit: 'cm' as const })) } }
+    expect(problems(four)['extra.shirts']).toBe('Add 3 measurements at most to a chart.')
   })
 
   it('remove a measurement with its cells, the later ones moving up, and put it back with Undo', () => {
-    let editor = addMeasurement(addMeasurement(chartsToCells(charts()), 'gloves'), 'gloves')
-    editor = { ...editor, extra: { ...editor.extra, gloves: [{ label: 'Length', unit: 'cm' }, { label: 'Palm', unit: 'in' }] } }
-    editor = { ...editor, rows: { ...editor.rows, gloves: editor.rows.gloves.map((row, i) => ({ ...row, 'more.0': String(20 + i), 'more.1': String(3 + i) })) } }
-    const removed = removeMeasurement(editor, 'gloves', 0)
-    expect(removed.extra.gloves).toEqual([{ label: 'Palm', unit: 'in' }])
-    expect(removed.rows.gloves[1]).toMatchObject({ 'more.0': '4' })
-    expect(removed.rows.gloves[1]!['more.1']).toBeUndefined()
-    const back = restoreMeasurement(removed, 'gloves', 0, { label: 'Length', unit: 'cm' }, editor.rows.gloves.map((row) => row['more.0']!))
+    let editor = addMeasurement(addMeasurement(chartsToCells(charts()), 'shirts'), 'shirts')
+    editor = { ...editor, extra: { ...editor.extra, shirts: [{ label: 'Collar', unit: 'cm' }, { label: 'Cuff', unit: 'in' }] } }
+    editor = { ...editor, rows: { ...editor.rows, shirts: editor.rows.shirts.map((row, i) => ({ ...row, 'more.0': String(38 + i), 'more.1': String(9 + i) })) } }
+    const removed = removeMeasurement(editor, 'shirts', 0)
+    expect(removed.extra.shirts).toEqual([{ label: 'Cuff', unit: 'in' }])
+    expect(removed.rows.shirts[1]).toMatchObject({ 'more.0': '10' })
+    expect(removed.rows.shirts[1]!['more.1']).toBeUndefined()
+    const back = restoreMeasurement(removed, 'shirts', 0, { label: 'Collar', unit: 'cm' }, editor.rows.shirts.map((row) => row['more.0']!))
     expect(back).toEqual(editor)
-    expect(addMeasurement(addMeasurement(back, 'gloves'), 'gloves').extra.gloves).toHaveLength(3)
+    expect(addMeasurement(addMeasurement(back, 'shirts'), 'shirts').extra.shirts).toHaveLength(3)
   })
 
   it('feed the size guide on product pages: the lines under the size buttons, the table and the size finder follow an edited chart', () => {
     const edited = charts()
-    edited.women[2] = { ...edited.women[2]!, uk: 11, eu: 39, bust: 89 }
-    expect(conversionLine('women-letter', 'M', edited)).toBe('M is UK 11 and EU 39.')
-    expect(conversionLine('women-letter', 'M')).toBe('M is UK 10 and EU 38.')
-    expect(sizeRangeLine('women-letter', ['XS', 'M'], edited)).toBe('Sizes XS to M are UK 6 to 11 and EU 34 to 39.')
-    expect(usualSizeOptions('women-letter', ['M'], edited)).toEqual([{ size: 'M', note: 'UK 11' }])
-    const table = sizeGuideTable({ system: 'women-letter', sizes: ['M'], unit: 'cm', charts: edited })
-    expect(table?.rows[0]?.cells).toContain('89')
-    expect(STARTING_BODY_CHARTS.women[2]!.bust).toBe(88)
+    edited.shirts[1] = { ...edited.shirts[1]!, chestIn: 39, fitsChestCm: [96, 100] }
+    expect(conversionLine('shirt', 'M', edited)).toBe('M (39) fits a 38 to 39½ in (96 to 100 cm) chest.')
+    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38 to 40 in (97 to 102 cm) chest.')
+    expect(sizeRangeLine('shirt', ['S', 'M'], edited)).toBe('Sizes S (38) to M (39) fit a 36 to 39½ in chest.')
+    expect(usualSizeOptions('shirt', ['M'], edited)).toEqual([{ size: 'M', note: '39' }])
+    const table = sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'cm', charts: edited })
+    expect(table?.rows[0]?.cells).toContain('96–100')
+    expect(STARTING_BODY_CHARTS.shirts[1]!.chestIn).toBe(40)
   })
 })
 
@@ -235,38 +239,39 @@ describe('a category’s address', () => {
 })
 
 describe('the menus and a category', () => {
-  const women = startingSettings.menus.nav.women
-  const categories = ['/women/coats-jackets', '/women/knitwear', '/women/dresses', '/women/tailoring', '/women/accessories']
+  const men = startingSettings.menus.nav.men
+  const categories = ['/men/oxford-shirts', '/men/linen-shirts', '/men/cuban-collar-shirts', '/men/formal-shirts', '/men/denim-shirts']
 
   it('adds a new category’s link after the side’s last category link, once', () => {
-    const items = menuWithCategory(women, { label: 'Evening wear', href: '/women/evening-wear' }, [...categories, '/women/evening-wear'])
-    const at = items.findIndex((item) => item.href === '/women/evening-wear')
-    const lastCategory = Math.max(...women.map((item, index) => (categories.includes(item.href) ? index : -1)))
+    const items = menuWithCategory(men, { label: 'Overshirts', href: '/men/overshirts' }, [...categories, '/men/overshirts'])
+    const at = items.findIndex((item) => item.href === '/men/overshirts')
+    const lastCategory = Math.max(...men.map((item, index) => (categories.includes(item.href) ? index : -1)))
+    expect(lastCategory).toBeGreaterThan(0)
     expect(at).toBe(lastCategory + 1)
-    expect(items).toHaveLength(women.length + 1)
-    expect(menuWithCategory(items, { label: 'Evening wear', href: '/women/evening-wear' }, categories)).toBe(items)
+    expect(items).toHaveLength(men.length + 1)
+    expect(menuWithCategory(items, { label: 'Overshirts', href: '/men/overshirts' }, categories)).toBe(items)
   })
 
   it('leaves a hidden category’s links out of every menu while the stored menus keep them', () => {
     const menus = structuredClone(startingSettings.menus)
-    menus.footer.columns.push({ title: 'Knitwear', links: [{ label: 'Knitwear', href: '/women/knitwear' }] })
-    menus.menuLinks.push({ label: 'Knitwear', href: '/women/knitwear?sort=new' })
-    const shown = menusWithout(menus, new Set(['/women/knitwear']))
+    menus.footer.columns.push({ title: 'Linen shirts', links: [{ label: 'Linen shirts', href: '/men/linen-shirts' }] })
+    menus.menuLinks.push({ label: 'Linen shirts', href: '/men/linen-shirts?sort=new' })
+    const shown = menusWithout(menus, new Set(['/men/linen-shirts']))
     const hrefs = JSON.stringify(shown)
-    expect(hrefs).not.toContain('/women/knitwear')
-    expect(shown.footer.columns.map((c) => c.title)).not.toContain('Knitwear')
-    expect(shown.nav.men).toEqual(menus.nav.men)
-    expect(JSON.stringify(menus)).toContain('/women/knitwear')
+    expect(hrefs).not.toContain('/men/linen-shirts')
+    expect(shown.footer.columns.map((c) => c.title)).not.toContain('Linen shirts')
+    expect(shown.nav.men.map((item) => item.href)).toEqual(menus.nav.men.map((item) => item.href).filter((href) => href !== '/men/linen-shirts'))
+    expect(JSON.stringify(menus)).toContain('/men/linen-shirts')
     expect(menusWithout(menus, new Set())).toBe(menus)
   })
 
   it('leaves a hidden category out of a product page’s breadcrumb, which would otherwise lead to “not found”', () => {
-    const piece = { name: 'The Bias Slip', side: 'women' as const, category: { slug: 'dresses', name: 'Dresses' } }
+    const piece = { name: 'The Cuban Collar Shirt', side: 'men' as const, category: { slug: 'cuban-collar-shirts', name: 'Cuban collar shirts' } }
     expect(productCrumbs({ ...piece, category: { ...piece.category, shown: true } })).toEqual(productCrumbs(piece))
-    expect(productCrumbs(piece).map((crumb) => crumb.label)).toEqual(['Women', 'Dresses', 'The Bias Slip'])
+    expect(productCrumbs(piece).map((crumb) => crumb.label)).toEqual(['Home', 'Cuban collar shirts', 'The Cuban Collar Shirt'])
     expect(productCrumbs({ ...piece, category: { ...piece.category, shown: false } })).toEqual([
-      { label: 'Women', href: '/women' },
-      { label: 'The Bias Slip', href: undefined },
+      { label: 'Home', href: '/' },
+      { label: 'The Cuban Collar Shirt', href: undefined },
     ])
   })
 })

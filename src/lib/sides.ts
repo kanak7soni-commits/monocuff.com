@@ -56,8 +56,14 @@ export function scopeForState(state: ShopState): ShopScope {
   return scopeOf({ women: state !== 'men', men: state !== 'women' })
 }
 
-/** Both sides open: the shop as it always was. */
+/** Both sides open: the shop this one was built from, as it always was. */
 export const BOTH_OPEN: ShopScope = scopeForState('both')
+
+/**
+ * Men only: the shop as it is (MONOCUFF.md §3). Nothing in the office can open women, so this is
+ * also the fallback wherever the stored setting cannot be read (the proxy, back-in-stock, the office).
+ */
+export const MEN_ONLY: ShopScope = scopeForState('men')
 
 /** The setting with one side turned on or off (the office's dialog and preview, §20). */
 export function sidesWith(scope: ShopScope, side: Side, open: boolean): SidesSettings {
@@ -80,18 +86,15 @@ export function isStorySideOpen(side: Side | 'both', scope: ShopScope): boolean 
   return side === 'both' || scope.open.includes(side)
 }
 
-/**
- * The side whose collections a product is listed under: its own, and for a unisex piece the side
- * open (Women while both are, as the shop always listed it).
- */
+/** The side whose collections a product is listed under: its own, and for a unisex piece the side open (Men). */
 export function listedSide(side: ProductSide, scope: ShopScope): Side {
   if (side !== 'unisex') return side
-  return scope.only ?? 'women'
+  return scope.only ?? 'men'
 }
 
-/** The home a visitor starts on: the one side open, else the side they last browsed, else Women (§17.3). */
+/** The home a visitor starts on: the one side open, else the side they last browsed, else Men. */
 export function homeSide(scope: ShopScope, remembered: Side | null): Side {
-  return scope.only ?? remembered ?? 'women'
+  return scope.only ?? remembered ?? 'men'
 }
 
 /** Whether an item with this condition shows in this state (no condition: always). */
@@ -219,67 +222,31 @@ export interface HelpfulLink {
   href: string
 }
 
-/** The four routes back into the shop on the ordinary 404 page with both sides open (the NotFound board). */
-export const NOT_FOUND_LINKS_BOTH: readonly HelpfulLink[] = [
-  { label: 'New in for women', href: '/women/new-in' },
-  { label: 'New in for men', href: '/men/new-in' },
-  { label: 'Women’s coats & jackets', href: '/women/coats-jackets' },
-  { label: 'Contact client services', href: '/help/contact' },
-]
-
 /**
- * The ordinary 404 page's four links (§10.3): with both sides open, the board's; with one, New in,
- * the open side's first category with items (`firstCategory`), Gift cards and Contact client
- * services. Four rows always, so the layout never changes.
+ * The ordinary 404 page's four links: New in, the first category with items (`firstCategory`), or
+ * Sale, Track an order and customer care. Four rows always, so the layout never changes.
  */
 export function notFoundLinks(scope: ShopScope, firstCategory?: { name: string; slug: string } | null): HelpfulLink[] {
-  if (!scope.only) return [...NOT_FOUND_LINKS_BOTH]
-  const side = scope.only
+  const side = scope.only ?? 'men'
   return [
     { label: 'New in', href: `/${side}/new-in` },
     firstCategory ? { label: firstCategory.name, href: `/${side}/${firstCategory.slug}` } : { label: 'Sale', href: `/${side}/sale` },
-    { label: 'Gift cards', href: '/gift-cards' },
+    { label: 'Track an order', href: '/track' },
     { label: 'Contact client services', href: '/help/contact' },
   ]
 }
 
-/**
- * The request header src/proxy.ts adds when it answers an address of the side that is off with the
- * 404 page (`/_not-found`): its value is the side, and the page then says that side is not sold at
- * present (§10.4). Honoured only while that side is in fact off.
- */
-export const UNAVAILABLE_HEADER = 'x-shop-closed-side'
-
-/** The closed-side page's words (§10.4), for an address of the side that is off. */
-export function closedSidePage(closed: Side): { title: string; description: string; lede: string; links: HelpfulLink[] } {
-  const open = otherSide(closed)
-  const sentence = `We are not selling ${sidePossessive(closed)} clothing at present.`
-  return {
-    title: 'This page is not available',
-    description: sentence,
-    lede: `${sentence} Orders already placed are delivered, returned and repaired as usual.`,
-    links: [
-      { label: `Shop ${sidePossessive(open)} clothing`, href: `/${open}` },
-      { label: 'Gift cards', href: '/gift-cards' },
-      { label: 'Track an order', href: '/track' },
-      { label: 'Contact client services', href: '/help/contact' },
-    ],
-  }
+/** The search page's lede with nothing typed. */
+export function searchLede(): string {
+  return 'Search by name, fabric or colour.'
 }
 
-/** The search page's lede with nothing typed (§8): "across women and men" only while both sides are open. */
-export function searchLede(scope: ShopScope): string {
-  return scope.only ? 'Search by name, fabric or colour.' : 'Search by name, fabric or colour, across women and men.'
+/** The search page's meta description: the shop sells men's shirts only (MONOCUFF.md §3). */
+export function searchDescription(name: string): string {
+  return `Search ${name} for men’s shirts in Oxford cotton, linen, poplin and denim.`
 }
 
-/** The search page's meta description (§8): the clothes of the side open, never a pair of sides with one. */
-export function searchDescription(name: string, scope: ShopScope): string {
-  if (scope.only === 'women') return `Search ${name} for women’s coats, knitwear, dresses and accessories.`
-  if (scope.only === 'men') return `Search ${name} for men’s coats, knitwear, tailoring and accessories.`
-  return `Search ${name} for coats, knitwear, tailoring and accessories, across women and men.`
-}
-
-/** The first crumb of a collection or product page (§3, §6, §7): the side's name with both open, "Home" with one. */
-export function breadcrumbRoot(side: Side, scope: ShopScope): { label: string; href: string } {
-  return { label: scope.only ? 'Home' : sideName(side), href: `/${side}` }
+/** The first crumb of a collection or product page: "Home", the home page at the bare address. */
+export function breadcrumbRoot(): { label: string; href: string } {
+  return { label: 'Home', href: '/' }
 }

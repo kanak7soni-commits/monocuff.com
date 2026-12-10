@@ -16,7 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/bag',
     noIndex: true,
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 

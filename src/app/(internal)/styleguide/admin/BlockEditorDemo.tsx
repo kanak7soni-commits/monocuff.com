@@ -26,12 +26,12 @@ const BLOCKS: Block[] = [
     numeric: [false, true, true],
     rows: [['Metro cities', '2–3', '1'], { cells: ['Rest of India', '4–6', '—'], shownWhen: ['both'] }],
   },
-  { type: 'list', items: ['Bust: around the fullest part.', { text: 'Chest: around the fullest part of the chest.', shownWhen: ['both', 'men'] }] },
+  { type: 'list', items: ['Chest: around the fullest part.', { text: 'Sleeve: from the shoulder seam to the end of the cuff.', shownWhen: ['both', 'men'] }] },
   { type: 'faq', items: [{ question: 'How long do I have to return an item?', answer: '{{returnDays}} days from delivery.' }] },
   { type: 'image', src: '/images/editorial/atelier-threading.jpg', alt: 'A tailor threads a needle at a work table, a tape measure around the neck', title: 'The atelier.', layout: 'wide' },
-  { type: 'quote', text: 'You can see how a coat was made by looking inside it. That is why we bind every seam.', cite: 'Ana Ribeiro, head cutter' },
-  { type: 'product', slug: 'the-ink-coat' },
-  { type: 'sizeChart', chart: 'women', unit: 'cm' },
+  { type: 'quote', text: 'You can see how a shirt was made by looking inside it. That is why we fell every seam.', cite: 'Ana Ribeiro, head cutter' },
+  { type: 'product', slug: 'the-oxford-shirt' },
+  { type: 'sizeChart', chart: 'shirts', unit: 'cm' },
 ]
 
 /** BlockEditor in a working state for /styleguide/admin (nothing is saved). */

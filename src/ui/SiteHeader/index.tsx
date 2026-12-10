@@ -136,7 +136,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
   // at the start of the row (200 px), and the wordmark is a plain link to that side's home in the
   // static shell. With both open the header is exactly as built.
   const only = scope.only
-  const shown: Side = only ?? 'women'
+  const shown: Side = only ?? 'men'
   const brand = brandOf(settings)
   const { whatsappHref } = derivedSettings(settings)
   const trackHref = trackOrderHref(settings.menus)
@@ -182,7 +182,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
         </div>
 
         {only ? (
-          <Link href={`/${only}`} aria-label={`${brand.name}, home`} className={styles.wordmark}>
+          <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
             {brand.wordmark}
           </Link>
         ) : (

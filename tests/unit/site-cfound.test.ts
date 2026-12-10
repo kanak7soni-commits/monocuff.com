@@ -175,7 +175,8 @@ describe('the starting content, stored with facts', () => {
     const settings = startingSiteSettings()
     expect(resolveFacts(settings.menus, factValues(settings))).toStrictEqual(copy(startingSettings.menus))
     expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement) })
-    expect(settings.sides).toStrictEqual({ women: true, men: true })
+    // The shop sells men only (MONOCUFF.md §3).
+    expect(settings.sides).toStrictEqual({ women: false, men: true })
     // Every other group is store.ts's values (and the promises of src/content/facts.ts), unchanged.
     expect(settings.store).toStrictEqual({
       name: store.name,
@@ -212,12 +213,11 @@ describe('the starting content, stored with facts', () => {
   it('keeps the size guide’s tables as they were, drawn from the size charts', () => {
     const guide = contentPages.find((p) => p.href === '/help/size-guide')!
     const charts = guide.blocks.filter((b) => b.type === 'sizeChart')
-    expect(charts.map((b) => `${b.chart}/${b.unit ?? ''}`)).toEqual(['women/cm', 'women/in', 'menCoats/', 'menKnitwear/', 'gloves/'])
-    const women = sizeChartTable(sizeCharts, 'women', 'cm')
-    expect(women.caption).toBe('Women’s sizes, body measurements in centimetres')
-    expect(women.rows[1]).toEqual(['S', '8', '36', '84', '66', '91'])
-    expect(sizeChartTable(sizeCharts, 'women', 'in').rows[0]).toEqual(['XS', '6', '34', '31.5', '24.5', '34.5'])
-    expect(sizeChartTable(sizeCharts, 'menKnitwear').rows[0]).toEqual(['S', '36–38', '91–97'])
+    expect(charts.map((b) => `${b.chart}/${b.unit ?? ''}`)).toEqual(['shirts/cm', 'shirts/in'])
+    const shirts = sizeChartTable(sizeCharts, 'shirts', 'cm')
+    expect(shirts.caption).toBe('Shirt sizes, measurements in centimetres')
+    expect(shirts.rows[1]).toEqual(['M', '40', '97–102', '107', '74', '44.5', '63.5'])
+    expect(sizeChartTable(sizeCharts, 'shirts', 'in').rows[0]).toEqual(['S', '38', '36–38', '40', '28.5', '17', '24.5'])
   })
 })
 

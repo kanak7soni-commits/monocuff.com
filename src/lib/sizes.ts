@@ -1,39 +1,36 @@
-/** Size systems and the conversion lines shown under size buttons. */
+/** Size systems, and how a size reads in the bag and on orders. */
 
-export type SizeSystem = 'women-letter' | 'men-chest' | 'men-letter' | 'one-size' | 'glove'
+/**
+ * How a product is sized: 'shirt', letter sizes charted in Catalogue, Size guide (the chest each
+ * fits, and the Indian size, the chest in inches a size is named for: M is a 40), or 'one-size',
+ * with nothing to choose. The chart's sizes are where a new product starts; each product keeps
+ * its own list.
+ */
+export type SizeSystem = 'shirt' | 'one-size'
 
-const WOMEN: Record<string, { uk: number; eu: number }> = {
-  XS: { uk: 6, eu: 34 },
-  S: { uk: 8, eu: 36 },
-  M: { uk: 10, eu: 38 },
-  L: { uk: 12, eu: 40 },
-  XL: { uk: 14, eu: 42 },
+export const SIZE_SYSTEM_VALUES = ['shirt', 'one-size'] as const satisfies readonly SizeSystem[]
+
+/**
+ * A size system as stored: the systems of the shop this one was built from (women's letter sizes,
+ * men's chest sizes and letter sizes, gloves) read as shirts, so a row written before the change
+ * still shows its sizes; only one size stays one size.
+ */
+export function asSizeSystem(value: string): SizeSystem {
+  return value === 'one-size' ? 'one-size' : 'shirt'
 }
 
-/** "S is UK 8 and EU 36." (India follows UK numbering.) */
-export function sizeConversionLine(system: SizeSystem, size: string): string | null {
-  switch (system) {
-    case 'women-letter': {
-      const c = WOMEN[size]
-      return c ? `${size} is UK ${c.uk} and EU ${c.eu}.` : null
-    }
-    case 'men-chest':
-      return `Chest size in inches: ${size} fits a ${size} in chest.`
-    case 'glove':
-      return `Glove size ${size} fits a hand measuring ${size} in around the knuckles.`
-    default:
-      return null
-  }
-}
+/**
+ * The Indian size of each starting shirt size, the chest in inches it is named for: S is a 38, 3XL
+ * a 48 (the starting size chart, src/content/size-charts.ts, uses the same figures). A size staff
+ * add later has none here and reads by its name alone.
+ */
+export const SHIRT_INDIAN_SIZES: Readonly<Record<string, number>> = { S: 38, M: 40, L: 42, XL: 44, XXL: 46, '3XL': 48 }
 
-/** How a chosen size reads in the bag and on orders: "Size S (UK 8)", "Size 40", "One size". */
+/** How a chosen size reads in the bag and on orders: "Size M (40)", "Size 4XL", "One size". */
 export function sizeLabel(system: SizeSystem, size: string): string {
   if (system === 'one-size') return 'One size'
-  if (system === 'women-letter') {
-    const c = WOMEN[size]
-    return c ? `Size ${size} (UK ${c.uk})` : `Size ${size}`
-  }
-  return `Size ${size}`
+  const indian = SHIRT_INDIAN_SIZES[size]
+  return indian ? `Size ${size} (${indian})` : `Size ${size}`
 }
 
 /** Feet and inches first, centimetres in brackets: 177 → "5 ft 10 in (177 cm)", 183 → "6 ft (183 cm)". */

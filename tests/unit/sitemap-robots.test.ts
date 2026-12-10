@@ -1,20 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const categories = {
-  women: [
-    { slug: 'coats-jackets', name: 'Coats & jackets', count: 5 },
-    { slug: 'dresses', name: 'Dresses', count: 1 },
-    { slug: 'trousers-skirts', name: 'Trousers & skirts', count: 0 },
-  ],
+  women: [],
   men: [
-    { slug: 'coats-jackets', name: 'Coats & jackets', count: 2 },
-    { slug: 'tailoring', name: 'Tailoring', count: 0 },
+    { slug: 'oxford-shirts', name: 'Oxford shirts', count: 5 },
+    { slug: 'linen-shirts', name: 'Linen shirts', count: 2 },
+    { slug: 'formal-shirts', name: 'Formal shirts', count: 0 },
   ],
 }
 
 const catalog = vi.hoisted(() => ({
   getCategories: vi.fn(),
-  getProductSlugs: vi.fn(async () => ['the-reading-coat', 'the-ink-coat']),
+  getProductSlugs: vi.fn(async () => ['the-oxford-shirt', 'the-linen-shirt']),
 }))
 vi.mock('@/server/catalog', () => catalog)
 
@@ -22,9 +19,9 @@ vi.mock('@/server/catalog', () => catalog)
 const site = vi.hoisted(() => ({ listPages: vi.fn(), listStories: vi.fn(), getSettings: vi.fn() }))
 vi.mock('@/server/site', () => site)
 
-// Both sides open, never changed (src/server/site/sides.ts reads the database).
+// Men only, the shop's state (MONOCUFF.md §3), never changed (src/server/site/sides.ts reads the database).
 const sides = vi.hoisted(() => ({
-  getShopScope: vi.fn(async () => ({ state: 'both', open: ['women', 'men'], only: null, closed: null })),
+  getShopScope: vi.fn(async () => ({ state: 'men', open: ['men'], only: 'men', closed: 'women' })),
   getSidesChanges: vi.fn(async () => ({ changedAt: null, turnedOnAt: { women: null, men: null } })),
 }))
 vi.mock('@/server/site/sides', () => sides)
@@ -50,35 +47,34 @@ describe('sitemap', () => {
   it('lists the shop, products, fabrics, journal and written pages with absolute URLs', async () => {
     const entries = await sitemap()
     const urls = entries.map((e) => e.url)
-    for (const path of ['/women', '/men', '/women/new-in', '/men/new-in', '/women/sale', '/men/sale', '/fabrics', '/journal']) {
+    // The home page is the bare address; /men answers 308 to it, and /women is an unknown address.
+    for (const path of ['/', '/men/new-in', '/men/sale', '/fabrics', '/journal']) {
       expect(urls).toContain(`${BASE}${path}`)
     }
-    expect(urls).toContain(`${BASE}/women/coats-jackets`)
-    expect(urls).toContain(`${BASE}/women/dresses`)
-    expect(urls).toContain(`${BASE}/men/coats-jackets`)
-    expect(urls).toContain(`${BASE}/products/the-ink-coat`)
-    expect(urls).toContain(`${BASE}/products/the-reading-coat`)
+    expect(urls).not.toContain(`${BASE}/men`)
+    expect(urls.some((u) => u.startsWith(`${BASE}/women`))).toBe(false)
+    expect(urls).toContain(`${BASE}/men/oxford-shirts`)
+    expect(urls).toContain(`${BASE}/men/linen-shirts`)
+    expect(urls).toContain(`${BASE}/products/the-oxford-shirt`)
+    expect(urls).toContain(`${BASE}/products/the-linen-shirt`)
     for (const page of contentPages) expect(urls).toContain(`${BASE}${page.href}`)
     for (const story of journalStories) expect(urls).toContain(`${BASE}${story.href}`)
     expect(urls.every((u) => u.startsWith(`${BASE}/`))).toBe(true)
   })
   it('leaves out empty categories, private pages and duplicates', async () => {
     const urls = (await sitemap()).map((e) => e.url)
-    expect(urls).not.toContain(`${BASE}/women/trousers-skirts`)
-    expect(urls).not.toContain(`${BASE}/men/tailoring`)
+    expect(urls).not.toContain(`${BASE}/men/formal-shirts`)
     expect(urls.some((u) => /\/(account|bag|checkout|pay|search|styleguide|api)(\/|$)/.test(u))).toBe(false)
     expect(new Set(urls).size).toBe(urls.length)
   })
   it('falls back to the navigation when the categories cannot be read', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
-    catalog.getCategories.mockImplementation(async (side: 'women' | 'men') => {
-      if (side === 'men') throw new Error('database unavailable')
-      return categories.women
+    catalog.getCategories.mockImplementation(async () => {
+      throw new Error('database unavailable')
     })
     const urls = (await sitemap()).map((e) => e.url)
-    expect(urls).toContain(`${BASE}/men/tailoring`)
-    expect(urls).toContain(`${BASE}/men/shirts`)
-    expect(urls).not.toContain(`${BASE}/women/trousers-skirts`)
+    // Every shirt type in the menu, empty or not, and New in and Sale.
+    for (const path of ['/men/oxford-shirts', '/men/formal-shirts', '/men/denim-shirts', '/men/new-in', '/men/sale']) expect(urls).toContain(`${BASE}${path}`)
     expect(quiet).toHaveBeenCalledOnce()
     quiet.mockRestore()
   })

@@ -13,10 +13,12 @@ import { readFileSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import { inclusiveBreakdown, splitTax, type GstRule } from '../src/lib/gst'
+import type { GstRule } from '../src/lib/gst'
 import { sellerSnapshot } from '../src/lib/invoice'
 import { orderNumberFor, returnNumberFor } from '../src/lib/ids'
 import { hashPassword } from '../src/lib/password'
+import { priceLine, totals } from '../src/lib/pricing'
+import { STARTING_RULES } from '../src/lib/shop-rules'
 import { startingSettings } from '../src/lib/site/starting-settings'
 import { rupees } from '../src/lib/money'
 import { sizeLabel, type SizeSystem } from '../src/lib/sizes'
@@ -114,12 +116,20 @@ async function seedCatalogue() {
       .values(p.colours.map((c, ci) => ({ productId: product.id, name: c.name, hex: c.hex, sort: ci })))
       .returning()
 
+    // Each photograph belongs to the colour it shows (MONOCUFF.md §4.5), so choosing a colour shows
+    // its own; the technical drawing shows the cut, for every colour.
+    const colourIdOf = (name: string | undefined) => {
+      if (!name) return null
+      const row = colourRows.find((c) => c.name === name)
+      if (!row) throw new Error(`${p.slug}: a photograph names the colour ${name}, which the product does not have`)
+      return row.id
+    }
     await db.insert(s.productImages).values(
       p.images.map((img, ii) => {
         const d = imageDims(img.src)
         return {
           productId: product.id,
-          colourId: colourRows[0]!.id,
+          colourId: colourIdOf(img.colour),
           role: img.role,
           src: img.src,
           width: d.width,
@@ -175,7 +185,9 @@ interface LineInput {
 function lineFromCatalogue(slug: string, colour: string, size: string): LineInput {
   const p = PRODUCTS.find((x) => x.slug === slug)
   if (!p) throw new Error(`Unknown product ${slug}`)
-  const main = p.images.find((i) => i.role === 'main')!
+  if (!p.colours.some((c) => c.name === colour) || !p.sizes.includes(size)) throw new Error(`${slug} has no ${colour} in ${size}`)
+  // The photograph of the colour bought, as the bag shows it when the order is placed.
+  const main = p.images.find((i) => i.role === 'main' && i.colour === colour) ?? p.images.find((i) => i.role === 'main')!
   return {
     slug,
     name: p.name,
@@ -191,32 +203,19 @@ function lineFromCatalogue(slug: string, colour: string, size: string): LineInpu
   }
 }
 
-/** Items sold earlier that are no longer in the range: kept only as order history. */
-const ATELIER_SHIRT: LineInput = {
-  slug: 'the-atelier-shirt',
-  name: 'The Atelier Shirt',
-  fabricLine: 'in cotton poplin',
-  colour: 'White',
-  size: 'S',
-  sizeSystem: 'women-letter',
-  priceRupees: 12_800,
+/** A shirt sold earlier that is no longer in the range: kept only as order history. */
+const MADRAS_SHIRT: LineInput = {
+  slug: 'the-madras-check-shirt',
+  name: 'The Madras Check Shirt',
+  fabricLine: 'in cotton madras',
+  colour: 'Green check',
+  size: 'XL',
+  sizeSystem: 'shirt',
+  priceRupees: 949,
   gstRule: { kind: 'apparel' },
-  hsn: '6206',
+  hsn: '62052000',
   imageSrc: '/images/products/placeholders/shirt.svg',
   imageAlt: 'Line drawing of a shirt',
-}
-const PINAFORE: LineInput = {
-  slug: 'the-pinafore',
-  name: 'The Pinafore',
-  fabricLine: 'in Irish linen',
-  colour: 'Natural',
-  size: 'S',
-  sizeSystem: 'women-letter',
-  priceRupees: 18_500,
-  gstRule: { kind: 'apparel' },
-  hsn: '6204',
-  imageSrc: '/images/fabrics/irish-linen.jpg',
-  imageAlt: 'A swatch of natural Irish linen',
 }
 
 async function seedCustomers(variantIndex: Map<string, { id: number; productId: number }>) {
@@ -265,14 +264,11 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     delivered?: string
     estimated: string
   }) {
-    const lines = input.lines.map((l) => {
-      const price = rupees(l.priceRupees)
-      const b = inclusiveBreakdown(l.gstRule, price, 1)
-      return { l, price, b }
-    })
-    const subtotal = lines.reduce((t, x) => t + x.price, 0)
-    const tax = lines.reduce((t, x) => t + x.b.tax, 0)
-    const split = splitTax(tax, sellerSnapshot(startingSettings.contact).stateCode, snapshot.stateCode)
+    // Priced as the shop prices an order (src/lib/pricing.ts), under the starting rules: standard
+    // delivery, so no delivery fee.
+    const priced = input.lines.map((l) => ({ unitPrice: rupees(l.priceRupees), quantity: 1, gstRule: l.gstRule }))
+    const lines = input.lines.map((l, i) => ({ l, price: priced[i]!.unitPrice, b: priceLine(priced[i]!) }))
+    const sum = totals(priced, STARTING_RULES, { deliveryFee: 0, placeOfSupplyStateCode: snapshot.stateCode })
     const placedAt = ist(input.placed)
     const [o] = await db
       .insert(s.orders)
@@ -285,11 +281,11 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         paymentStatus: 'paid',
         paymentMethod: input.method,
         deliveryMethod: 'standard',
-        deliveryFee: 0,
-        subtotal,
-        taxTotal: tax,
-        ...split,
-        total: subtotal,
+        deliveryFee: sum.deliveryFee,
+        subtotal: sum.subtotal,
+        taxTotal: sum.tax,
+        ...sum.split!,
+        total: sum.total,
         placeOfSupply: snapshot.stateCode,
         // Sold under the starting content, as every order keeps its seller and return window.
         seller: sellerSnapshot(startingSettings.contact),
@@ -322,7 +318,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
             imageAlt: l.imageAlt,
             unitPrice: price,
             quantity: 1,
-            gstRate: b.ratePercent,
+            gstRate: b.gstRate,
             taxable: b.taxable,
             tax: b.tax,
             hsn: l.hsn,
@@ -335,7 +331,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
       provider: 'test',
       providerRef: `pay_seed_${input.number}`,
       method: input.method,
-      amount: subtotal,
+      amount: sum.total,
       status: 'captured',
       upiId: input.method === 'upi' ? 'ananyarao@okicici' : null,
       cardLast4: input.method === 'card' ? '4417' : null,
@@ -350,7 +346,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     placed: '2026-06-03T11:20:00',
     status: 'delivered',
     method: 'upi',
-    lines: [lineFromCatalogue('the-bias-slip', 'Sage', 'S')],
+    lines: [lineFromCatalogue('the-cuban-collar-shirt', 'Ecru', 'L')],
     estimated: '2026-06-06',
   })
   await order({
@@ -358,7 +354,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     placed: '2026-08-14T16:05:00',
     status: 'delivered',
     method: 'card',
-    lines: [lineFromCatalogue('the-check-overcoat', 'Brown check', 'S')],
+    lines: [lineFromCatalogue('the-oxford-shirt', 'White', 'L'), lineFromCatalogue('the-poplin-shirt', 'Light blue', 'L')],
     estimated: '2026-08-18',
   })
   const mc0371 = await order({
@@ -366,7 +362,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     placed: '2026-10-02T12:40:00',
     status: 'delivered',
     method: 'card',
-    lines: [ATELIER_SHIRT, PINAFORE],
+    lines: [MADRAS_SHIRT, lineFromCatalogue('the-striped-oxford', 'Blue stripe', 'L')],
     estimated: '2026-10-06',
   })
   const mc0396 = await order({
@@ -374,7 +370,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     placed: '2026-10-21T18:40:00',
     status: 'shipped',
     method: 'upi',
-    lines: [lineFromCatalogue('the-field-trench', 'Loden', 'S')],
+    lines: [lineFromCatalogue('the-denim-shirt', 'Indigo', 'L')],
     estimated: '2026-10-27',
   })
 
@@ -397,7 +393,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
       deliveryCode: '4821',
       events: [
         { at: ist('2026-10-21T18:40:00').toISOString(), label: 'Order placed' },
-        { at: ist('2026-10-22T15:30:00').toISOString(), label: 'Packed at the atelier', location: 'Mumbai' },
+        { at: ist('2026-10-22T15:30:00').toISOString(), label: 'Packed', location: 'Mumbai' },
         { at: ist('2026-10-23T17:05:00').toISOString(), label: `Shipped with ${carrier}`, location: 'Mumbai' },
         { at: ist('2026-10-23T22:40:00').toISOString(), label: 'Left the sorting centre', location: 'Bhiwandi' },
         { at: ist('2026-10-26T08:12:00').toISOString(), label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
@@ -405,8 +401,8 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     },
   ])
 
-  // The Atelier Shirt was returned; its refund is on its way. The Pinafore can still be returned.
-  const shirtLine = mc0371.lines.find((l) => l.name === 'The Atelier Shirt')!
+  // The Madras Check Shirt was returned for a refund (too big); the Striped Oxford was kept.
+  const shirtLine = mc0371.lines.find((l) => l.name === MADRAS_SHIRT.name)!
   const [ret] = await db
     .insert(s.returns)
     .values({

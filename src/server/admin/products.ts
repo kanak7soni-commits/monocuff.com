@@ -28,8 +28,10 @@ import {
   staff as staffMembers,
   staffActions,
   variants,
+  wishlistItems,
   type ProductDetails,
 } from '../db/schema'
+import { getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
@@ -360,18 +362,27 @@ export async function productHistory(productId: number, limit = 40): Promise<Aud
   }))
 }
 
-/** The choices the product form offers: categories by side (with whether each is hidden from the shop, Catalogue, Categories), fabrics, and the pieces for Complete the look. */
+/**
+ * The choices the product form offers: the shirt types (with whether each is hidden from the shop,
+ * Catalogue, Categories), fabrics, the pieces for Complete the look, and the live shirt chart's
+ * sizes, which a new shirt starts with.
+ */
 export async function productFormOptions() {
-  const [categoryRows, fabricRows, productRows] = await Promise.all([
-    db.select({ id: categories.id, side: categories.side, slug: categories.slug, name: categories.name, hidden: categories.hidden }).from(categories).orderBy(asc(categories.side), asc(categories.sort), asc(categories.id)),
+  const [categoryRows, fabricRows, productRows, charts] = await Promise.all([
+    db
+      .select({ id: categories.id, slug: categories.slug, name: categories.name, hidden: categories.hidden })
+      .from(categories)
+      .where(eq(categories.side, 'men'))
+      .orderBy(asc(categories.sort), asc(categories.id)),
     db.select({ id: fabrics.id, name: fabrics.name }).from(fabrics).orderBy(asc(fabrics.sort)),
     db
-      .select({ slug: products.slug, name: products.name, fabricLine: products.fabricLine, side: products.side, status: products.status })
+      .select({ slug: products.slug, name: products.name, fabricLine: products.fabricLine, status: products.status })
       .from(products)
       .where(ne(products.status, 'archived'))
       .orderBy(asc(products.name)),
+    getSizeCharts(),
   ])
-  return { categories: categoryRows, fabrics: fabricRows, products: productRows }
+  return { categories: categoryRows, fabrics: fabricRows, products: productRows, chartSizes: charts.shirts.map((row) => row.size) }
 }
 
 /* ───────────────────────── Writing ───────────────────────── */
@@ -396,6 +407,7 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     care: input.care,
     careNote: input.careNote,
     countryOfOrigin: input.countryOfOrigin,
+    manufactureMonth: input.manufactureMonth,
     importMonth: input.importMonth,
     styleCode: input.styleCode,
     fit: input.fit,
@@ -423,12 +435,11 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
   }
 }
 
-/** Problems with the choices that need the database: the category's side, the fabric, the pieces for Complete the look. */
+/** Problems with the choices that need the database: the category (one of the shop's shirt types), the fabric, the pieces for Complete the look. */
 async function checkChoices(tx: Tx, input: ProductDetailsInput, ownSlug: string | null): Promise<Record<string, string>> {
   const errors: Record<string, string> = {}
   const [category] = await tx.select({ side: categories.side }).from(categories).where(eq(categories.id, input.categoryId))
-  if (!category) errors.categoryId = 'Choose a category.'
-  else if (category.side !== input.side) errors.categoryId = 'Choose a category on the same side as the product.'
+  if (!category || category.side !== input.side) errors.categoryId = 'Choose a category.'
   if (input.fabricId) {
     const [fabric] = await tx.select({ id: fabrics.id }).from(fabrics).where(eq(fabrics.id, input.fabricId))
     if (!fabric) errors.fabricId = 'Choose a fabric from the list, or none.'
@@ -741,8 +752,9 @@ export async function addSize(staff: Staff, slug: string, size: string): Promise
 }
 
 /**
- * Renames a size in every colour (its stock, history and Notify me requests stay with it), and in
- * the measurements and the model's size. Orders keep the size they were placed with. Needs products.edit.
+ * Renames a size in every colour (its stock, history and Notify me requests stay with it), in
+ * wishlists that keep it, and in the measurements and the model's size. Orders keep the size they
+ * were placed with. Needs products.edit.
  */
 export async function renameSize(staff: Staff, slug: string, from: string, to: string): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
@@ -755,6 +767,8 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
     if (!sizes.some((s) => s.size === from)) return refused('We could not find that size. Please reload the page.')
     if (sizes.some((s) => s.size !== from && s.size.toLowerCase() === to.toLowerCase())) return { ok: false as const, message: 'Please check the size.', fieldErrors: { size: `${product.name} already has size ${to}.` } }
     await tx.update(variants).set({ size: to }).where(and(eq(variants.productId, product.id), eq(variants.size, from)))
+    // A wishlist keeps the size a customer chose; it would otherwise name a size the shirt no longer has.
+    await tx.update(wishlistItems).set({ size: to }).where(and(eq(wishlistItems.productId, product.id), eq(wishlistItems.size, from)))
     const details: ProductDetails = { ...product.details }
     if (details.measurements) {
       details.measurements = details.measurements.map((m) => {

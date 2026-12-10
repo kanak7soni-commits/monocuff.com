@@ -28,21 +28,22 @@ function seededSizeStock(slug: string) {
 
 describe('getCardStock', () => {
   it('adds up each size across colours, in size order', async () => {
-    const ink = await productId('the-ink-coat')
-    const reading = await productId('the-reading-coat')
-    const stock = await getCardStock([ink, reading])
-    expect(stock[ink]).toEqual(seededSizeStock('the-ink-coat'))
-    expect(stock[reading]).toEqual(seededSizeStock('the-reading-coat'))
+    const oxford = await productId('the-oxford-shirt')
+    const linen = await productId('the-linen-shirt')
+    const stock = await getCardStock([oxford, linen])
+    expect(stock[oxford]).toEqual(seededSizeStock('the-oxford-shirt'))
+    expect(stock[linen]).toEqual(seededSizeStock('the-linen-shirt'))
+    expect(stock[oxford]!.map((s) => s.size)).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
   })
 
   it('gives the stock line a card shows when a product runs low', async () => {
-    const ink = await productId('the-ink-coat')
-    await db.update(variants).set({ stock: 0 }).where(eq(variants.productId, ink))
-    const [first] = await db.select({ id: variants.id }).from(variants).where(eq(variants.productId, ink)).limit(1)
+    const oxford = await productId('the-oxford-shirt')
+    await db.update(variants).set({ stock: 0 }).where(eq(variants.productId, oxford))
+    const [first] = await db.select({ id: variants.id }).from(variants).where(eq(variants.productId, oxford)).limit(1)
     await db.update(variants).set({ stock: 1 }).where(eq(variants.id, first!.id))
-    const stock = await getCardStock([ink])
-    const line = stockLine(stock[ink]!)
-    expect(line).toMatch(/^Only 1 left in (XS|S|M|L|XL)$/)
+    const stock = await getCardStock([oxford])
+    const line = stockLine(stock[oxford]!)
+    expect(line).toMatch(/^Only 1 left in (S|M|L|XL|XXL|3XL)$/)
     execSync('npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
   })
 
@@ -54,76 +55,77 @@ describe('getCardStock', () => {
 
 describe('getVariantStock', () => {
   it('reads live stock for every variant of the products asked for', async () => {
-    const ink = await productId('the-ink-coat')
-    const gloves = await productId('the-driving-gloves')
-    const stock = await getVariantStock([ink, gloves])
-    const expected = { ...(await getStock(ink)), ...(await getStock(gloves)) }
+    const oxford = await productId('the-oxford-shirt')
+    const denim = await productId('the-denim-shirt')
+    const stock = await getVariantStock([oxford, denim])
+    const expected = { ...(await getStock(oxford)), ...(await getStock(denim)) }
     expect(stock).toEqual(expected)
     expect(Object.keys(stock)).toHaveLength(Object.keys(expected).length)
   })
 
   it('never reports negative stock', async () => {
-    const ink = await productId('the-ink-coat')
-    const [first] = await db.select({ id: variants.id }).from(variants).where(eq(variants.productId, ink)).limit(1)
+    const oxford = await productId('the-oxford-shirt')
+    const [first] = await db.select({ id: variants.id }).from(variants).where(eq(variants.productId, oxford)).limit(1)
     await db.update(variants).set({ stock: -2 }).where(eq(variants.id, first!.id))
-    const stock = await getVariantStock([ink])
+    const stock = await getVariantStock([oxford])
     expect(stock[first!.id]).toBe(0)
     execSync('npx tsx scripts/seed.ts', { env: process.env, stdio: 'pipe' })
   })
 
   it('reads at most the products a look can hold', async () => {
-    const ink = await productId('the-ink-coat')
+    const oxford = await productId('the-oxford-shirt')
     const filler = Array.from({ length: MAX_PRODUCTS_PER_READ }, (_, i) => 900_000 + i)
-    expect(await getVariantStock([...filler, ink])).toEqual({})
-    expect(Object.keys(await getVariantStock([ink, ...filler])).length).toBeGreaterThan(0)
+    expect(await getVariantStock([...filler, oxford])).toEqual({})
+    expect(Object.keys(await getVariantStock([oxford, ...filler])).length).toBeGreaterThan(0)
   })
 })
 
 describe('getLookPieces', () => {
   it('keeps the order given, with colours, sizes by colour and the main photograph', async () => {
-    const pieces = await getLookPieces(['the-reading-coat', 'the-moss-crew', 'the-driving-gloves'])
-    expect(pieces.map((p) => p.slug)).toEqual(['the-reading-coat', 'the-moss-crew', 'the-driving-gloves'])
-    const coat = pieces[0]!
-    const product = (await getProduct('the-reading-coat'))!
-    expect(coat).toMatchObject({
+    const pieces = await getLookPieces(['the-denim-shirt', 'the-chambray-shirt', 'the-oxford-shirt'])
+    expect(pieces.map((p) => p.slug)).toEqual(['the-denim-shirt', 'the-chambray-shirt', 'the-oxford-shirt'])
+    const shirt = pieces[0]!
+    const product = (await getProduct('the-denim-shirt'))!
+    expect(shirt).toMatchObject({
       id: product.id,
-      href: '/products/the-reading-coat',
-      name: 'The Reading Coat',
-      fabricLine: 'in loden wool',
+      href: '/products/the-denim-shirt',
+      name: 'The Denim Shirt',
+      fabricLine: 'in denim',
       price: product.price,
-      sizeSystem: 'men-chest',
+      sizeSystem: 'shirt',
       swatchImage: product.fabric?.swatchImage,
     })
-    expect(coat.colours.map((c) => c.name)).toEqual(product.colours.map((c) => c.name))
-    expect(coat.variants).toHaveLength(product.variants.length)
-    expect(coat.image.src).toBe(product.images.find((i) => i.role === 'main')!.src)
-    expect(coat.image.alt.length).toBeGreaterThan(10)
+    expect(shirt.colours.map((c) => c.name)).toEqual(product.colours.map((c) => c.name))
+    expect(shirt.variants).toHaveLength(product.variants.length)
+    // The main photograph is the first colour's front.
+    expect(shirt.image.src).toBe(product.images.find((i) => i.role === 'main')!.src)
+    expect(shirt.image.alt.length).toBeGreaterThan(10)
   })
 
   it('leaves out products that are missing or no longer sold, and repeats', async () => {
-    await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-moss-crew'))
+    await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-chambray-shirt'))
     try {
-      const pieces = await getLookPieces(['the-ink-coat', 'no-such-coat', 'the-moss-crew', 'the-ink-coat'])
-      expect(pieces.map((p) => p.slug)).toEqual(['the-ink-coat'])
+      const pieces = await getLookPieces(['the-denim-shirt', 'no-such-shirt', 'the-chambray-shirt', 'the-denim-shirt'])
+      expect(pieces.map((p) => p.slug)).toEqual(['the-denim-shirt'])
     } finally {
-      await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-moss-crew'))
+      await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-chambray-shirt'))
     }
   })
 })
 
 describe('countNewArrivals', () => {
-  it('counts every active new arrival of a side, unisex pieces included, beyond the cards the home page shows', async () => {
-    for (const side of ['women', 'men'] as const) {
-      const expected = PRODUCTS.filter((p) => p.isNew && (p.side === side || p.side === 'unisex')).length
-      expect(await countNewArrivals(side)).toBe(expected)
-    }
-    const field = await productId('the-field-trench')
-    await db.update(products).set({ status: 'archived' }).where(eq(products.id, field))
+  it('counts every active new arrival, beyond the cards the home page shows, and none for women', async () => {
+    const expected = PRODUCTS.filter((p) => p.isNew).length
+    expect(expected).toBeGreaterThan(0)
+    expect(await countNewArrivals('men')).toBe(expected)
+    // The shop sells men only (MONOCUFF.md §3).
+    expect(await countNewArrivals('women')).toBe(0)
+    const linen = await productId('the-linen-shirt')
+    await db.update(products).set({ status: 'archived' }).where(eq(products.id, linen))
     try {
-      const expected = PRODUCTS.filter((p) => p.isNew && p.slug !== 'the-field-trench' && (p.side === 'women' || p.side === 'unisex')).length
-      expect(await countNewArrivals('women')).toBe(expected)
+      expect(await countNewArrivals('men')).toBe(PRODUCTS.filter((p) => p.isNew && p.slug !== 'the-linen-shirt').length)
     } finally {
-      await db.update(products).set({ status: 'active' }).where(eq(products.id, field))
+      await db.update(products).set({ status: 'active' }).where(eq(products.id, linen))
     }
   })
 })
@@ -155,9 +157,9 @@ describe('readEditorialPaths', () => {
 
 describe('lookStockAction', () => {
   it('returns live stock for the pieces of a look', async () => {
-    const ink = await productId('the-ink-coat')
-    const result = await lookStockAction([ink])
-    expect(result).toEqual({ ok: true, stock: await getStock(ink) })
+    const oxford = await productId('the-oxford-shirt')
+    const result = await lookStockAction([oxford])
+    expect(result).toEqual({ ok: true, stock: await getStock(oxford) })
   })
 
   it('refuses requests no page would make', async () => {

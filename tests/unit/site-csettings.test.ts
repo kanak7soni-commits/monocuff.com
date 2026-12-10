@@ -216,11 +216,12 @@ describe('the store’s details everywhere', () => {
     expect(officeNameUnderWordmark(brand, 'monocuffs office')).toBe('monocuffs office')
   })
 
-  it('says who the shop sells to in the side facts', () => {
+  // The shop sells men's shirts only (MONOCUFF.md §3): the facts say so whatever the stored sides.
+  it('says the shop sells men’s shirts in the side facts, whatever the stored sides', () => {
     const facts = (sides: SiteSettings['sides']) => factValues({ ...startingSettings, sides })
-    expect(facts({ women: true, men: true })).toMatchObject({ sidesPhrase: 'women and men', clothingPhrase: 'women’s and men’s clothing' })
-    expect(facts({ women: true, men: false })).toMatchObject({ sidesPhrase: 'women', clothingPhrase: 'women’s clothing' })
-    expect(facts({ women: false, men: true })).toMatchObject({ sidesPhrase: 'men', clothingPhrase: 'men’s clothing' })
+    for (const sides of [{ women: true, men: true }, { women: true, men: false }, { women: false, men: true }]) {
+      expect(facts(sides)).toMatchObject({ sidesPhrase: 'men', clothingPhrase: 'men’s shirts' })
+    }
   })
 })
 

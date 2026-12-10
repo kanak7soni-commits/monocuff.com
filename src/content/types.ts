@@ -110,15 +110,15 @@ export type Block = (
   /**
    * A size chart as a table, drawn from the live size charts (Catalogue, Size guide in the office)
    * when the page renders, so the size guide page and drawer always agree. `unit` chooses
-   * centimetres or inches for the women's chart; the others show both.
+   * centimetres (the default) or inches.
    */
   | { type: 'sizeChart'; chart: SizeChartKey; unit?: 'cm' | 'in' }
 ) &
   /** Every section can say when it shows (SIDES.md §12.1). */
   Conditional
 
-/** The size charts: women's, men's coats and tailoring, men's knitwear, gloves. */
-export type SizeChartKey = 'women' | 'menCoats' | 'menKnitwear' | 'gloves'
+/** The size charts: one, for shirts. */
+export type SizeChartKey = 'shirts'
 
 export type BlockType = Block['type']
 

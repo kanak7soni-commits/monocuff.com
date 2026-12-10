@@ -118,41 +118,41 @@ describe('WishlistButton', () => {
 
 describe('SizePicker', () => {
   const sizes = [
-    { size: 'XS', variantId: 1, stock: 4 },
-    { size: 'S', variantId: 2, stock: 6 },
-    { size: 'M', variantId: 3, stock: 2 },
-    { size: 'L', variantId: 4, stock: 0 },
-    { size: 'XL', variantId: 5, stock: 3 },
+    { size: 'S', variantId: 1, stock: 4 },
+    { size: 'M', variantId: 2, stock: 6 },
+    { size: 'L', variantId: 3, stock: 2 },
+    { size: 'XL', variantId: 4, stock: 0 },
+    { size: 'XXL', variantId: 5, stock: 3 },
   ]
 
   it('is a named group of size buttons with stock in words', () => {
-    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: null, onChange: () => {}, onGuide: () => {} }))
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: null, onChange: () => {}, onGuide: () => {} }))
     expect(html).toMatch(/role="group" aria-labelledby="[^"]+-label"/)
     expect(count(html, /aria-pressed="false"/g)).toBe(5)
     expect(html).toContain('Only 2 left')
     expect(html).toContain('Sold out')
-    expect(html).toContain('Sizes XS to XL are UK 6 to 14 and EU 34 to 42.')
+    expect(html).toContain('Sizes S (38) to XXL (46) fit a 36 to 47 in chest.')
     expect(html).toMatch(/aria-haspopup="dialog"[^>]*>.*Size guide/)
-    expect(html).toContain('Size L is sold out.')
+    expect(html).toContain('Size XL is sold out.')
   })
 
   it('shows the chosen size in the label and converts it', () => {
-    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: 'S', onChange: () => {} }))
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: 'M', onChange: () => {} }))
     expect(html).toContain('Size<span')
-    expect(html).toContain(': S</span>')
-    expect(html).toContain('S is UK 8 and EU 36.')
+    expect(html).toContain(': M</span>')
+    expect(html).toContain('M (40) fits a 38 to 40 in (97 to 102 cm) chest.')
     expect(count(html, /aria-pressed="true"/g)).toBe(1)
   })
 
   it('announces the error by the label', () => {
-    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: null, onChange: () => {}, error: 'Please select a size' }))
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: null, onChange: () => {}, error: 'Please select a size' }))
     expect(html).toMatch(/role="alert"[^>]*>.*Please select a size/)
   })
 
   it('opens Notify me for a chosen sold-out size', () => {
-    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'women-letter', value: 'L', onChange: () => {} }))
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: 'XL', onChange: () => {} }))
     expect(html).toContain('Email address or mobile number')
-    expect(html).toContain('Size L is sold out. Leave your email address or mobile number')
+    expect(html).toContain('Size XL is sold out. Leave your email address or mobile number')
   })
 })
 
@@ -271,60 +271,67 @@ describe('MeasurementsPanel', () => {
 
 describe('SizeGuideDrawer', () => {
   const measurements = [
-    { label: 'Chest, measured flat', point: 'A', bySize: { XS: 54, S: 56, M: 58, L: 60, XL: 62 } },
-    { label: 'Length from the shoulder', point: 'B', bySize: { XS: 116, S: 118, M: 120, L: 122, XL: 124 } },
+    { label: 'Chest, laid flat', point: 'A', bySize: { S: 51, M: 53.5, L: 56, XL: 58.5, XXL: 61, '3XL': 63.5 } },
+    { label: 'Length, centre back', point: 'B', bySize: { S: 72, M: 74, L: 76, XL: 78, XXL: 79, '3XL': 80 } },
   ]
   const base = {
     open: false,
     onClose: () => {},
-    productName: 'The Ink Coat',
-    system: 'women-letter' as const,
-    sizes: ['XS', 'S', 'M', 'L', 'XL'],
+    productName: 'The Oxford Shirt',
+    system: 'shirt' as const,
+    sizes: ['S', 'M', 'L', 'XL', 'XXL', '3XL'],
     measurements,
-    model: { heightCm: 177, size: 'S' },
-    garment: 'Coat',
-    help: { whatsappHref: 'https://wa.me/912269000418', alterationDays: 30 },
+    model: { heightCm: 180, size: 'M' },
+    garment: 'Shirt',
+    help: { whatsappHref: 'https://wa.me/918049000418', alterationDays: 30 },
   }
 
-  it('charts the sizes with the coat laid flat and marks the size chosen', () => {
+  it('charts the sizes with the shirt laid flat, in inches, and marks the size chosen', () => {
     const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: 'M' }))
-    expect(html).toContain('All measurements in centimetres')
-    expect(html).toContain('Coat, laid flat')
+    expect(html).toContain('All measurements in inches')
+    expect(html).toContain('Shirt, laid flat')
     expect(html).toMatch(/M<span class="visually-hidden"> \(your size\)<\/span>/)
     expect(html).toContain('<b class="')
     expect(html).toContain('across the front, from armpit to armpit.')
+    expect(html).toContain('from the centre back of the collar to the hem.')
+    // Tabular figures on the digits only: the dash keeps its own width ("38–40", not "38 – 40").
+    expect(html).toContain('<span class="num">38</span>–<span class="num">40</span>')
+    expect(html).not.toMatch(/class="num">38–40</)
   })
 
-  it('finds a size from the size usually worn, the fit and the height, and offers to choose it', () => {
-    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, stock: { XS: 4, S: 6, M: 2, L: 0, XL: 3 }, onChoose: () => {} }))
+  it('finds a size from the size usually worn and the fit, and offers to choose it', () => {
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, stock: { S: 4, M: 6, L: 2, XL: 0, XXL: 3, '3XL': 1 }, onChoose: () => {} }))
     expect(html).toContain('Find your size')
-    expect(html).toMatch(/<label[^>]*>Your height<\/label>/)
-    expect(html).toContain('5 ft 5 in to 5 ft 7 in (165 to 170 cm)')
     expect(html).toMatch(/role="group" aria-labelledby="[^"]+"[^>]*><span[^>]*>Size you usually wear/)
-    // The model's size is the starting point; Regular is pressed.
-    expect(html).toMatch(/aria-pressed="true"[^>]*><span>S<\/span><span[^>]*>UK 8<\/span>/)
+    // The model's size is the starting point, with its Indian size beneath; Regular is pressed.
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span>M<\/span><span[^>]*>40<\/span>/)
     expect(html).toMatch(/aria-pressed="true"[^>]*>Regular/)
-    expect(html).toMatch(/role="status"[^>]*><b[^>]*>We recommend size S\.<\/b><span>It will fall about 23 cm below your knee, at the lower calf\.<\/span>/)
-    expect(html).toContain('Choose size S')
+    expect(html).toMatch(/role="status"[^>]*><b[^>]*>We recommend size M\.<\/b><\/div>/)
+    expect(html).toContain('Choose size M')
     // Before a size is chosen, the chart marks the size recommended.
-    expect(html).toMatch(/S<span class="visually-hidden"> \(recommended\)<\/span>/)
+    expect(html).toMatch(/M<span class="visually-hidden"> \(recommended\)<\/span>/)
+    // A shirt finishes well above the knee, so height changes nothing and is not asked.
+    expect(html).not.toContain('Your height')
   })
 
-  it('leaves out the button with nothing to choose into, and height where the knee is no guide', () => {
+  it('asks for height, and says where the hem falls, only for a piece long enough for the knee to be a guide', () => {
+    const long = [{ label: 'Length, centre back', point: 'B', bySize: { S: 108, M: 110, L: 112, XL: 114, XXL: 116, '3XL': 118 } }]
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, measurements: long, onChoose: () => {} }))
+    expect(html).toMatch(/<label[^>]*>Your height<\/label>/)
+    expect(html).toContain('5 ft 9 in to 5 ft 11 in (175 to 180 cm)')
+    expect(html).toMatch(/We recommend size M\.<\/b><span>It will finish just below your knee\.<\/span>/)
+  })
+
+  it('leaves out the button with nothing to choose into', () => {
     const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, measurements: [measurements[0]!] }))
     expect(html).toContain('Find your size')
     expect(html).not.toContain('Your height')
     expect(html).not.toContain('Choose size')
   })
 
-  it('has no size finder for gloves', () => {
-    const html = renderToStaticMarkup(
-      h(SizeGuideDrawer, { ...base, system: 'glove' as const, sizes: ['7', '7.5', '8'], measurements: null, garment: 'Glove' }),
-    )
-    expect(html).toContain('Around the knuckles')
+  it('has no chart and no size finder for a piece in one size', () => {
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, system: 'one-size' as const, sizes: ['One size'], measurements: null, model: null }))
     expect(html).not.toContain('Find your size')
-    // Tabular figures on the digits only: the point keeps its own width ("7.5", not "7 . 5").
-    expect(html).toContain('<span class="num">7</span>.<span class="num">5</span>')
-    expect(html).not.toMatch(/class="num">7\.5</)
+    expect(html).not.toContain('All measurements in')
   })
 })

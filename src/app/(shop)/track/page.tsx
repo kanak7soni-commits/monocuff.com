@@ -14,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
     description: 'Follow your order with its order number and the mobile number you gave at checkout, without signing in.',
     path: '/track',
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 

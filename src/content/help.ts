@@ -7,10 +7,10 @@
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { sizeCharts, toHalfInch } from './size-charts'
-import type { Block, ContentPage, ShopState } from './types'
+import type { Block, ContentPage } from './types'
 
 export { sizeCharts, toHalfInch }
-export type { WomenSizeRow } from './size-charts'
+export type { ShirtSizeRow } from './size-charts'
 
 /** The help pages, with each fact's value from `f`. */
 export function helpPagesWith(f: FactValues): ContentPage[] {
@@ -18,92 +18,54 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
   const whatsapp = (label: string) => `[${label}](${f.whatsappHref})`
 
   /* ------------------------------------------------------------------------------------------ */
-  /* The size guide. Its tables are drawn from the live size charts when the page renders.      */
+  /* The size guide. Its tables are drawn from the live shirt chart when the page renders.      */
   /* ------------------------------------------------------------------------------------------ */
 
-  /*
-   * Each part says when it shows (spec/SIDES.md §12.4): the women's sizes while the shop sells
-   * women, the men's while it sells men, so the guide reads right in all three states.
-   */
-  const women: ShopState[] = ['both', 'women']
-  const men: ShopState[] = ['both', 'men']
-
   const sizeGuideBlocks: Block[] = [
-    { type: 'h2', text: 'Women’s clothing', id: 'women', oneSide: { women: 'Clothing sizes' }, shownWhen: women },
+    { type: 'h2', text: 'Shirt sizes', id: 'shirts' },
     {
       type: 'p',
-      text: 'Coats, dresses, knitwear, shirts and trousers share one size scale. The measurements below are of the body, not the garment.',
-      shownWhen: women,
+      text: 'Find your chest measurement in the Fits chest column. The Indian size is that chest in inches: M (40) fits a 40 in chest. The other columns measure the shirt itself: its chest all the way round, the length from the collar seam at the back to the hem, the shoulder from seam to seam, and the full sleeve from the shoulder seam to the end of the cuff.',
     },
-    { type: 'sizeChart', chart: 'women', unit: 'cm', shownWhen: women },
-    { type: 'sizeChart', chart: 'women', unit: 'in', shownWhen: women },
+    { type: 'sizeChart', chart: 'shirts', unit: 'cm' },
+    { type: 'sizeChart', chart: 'shirts', unit: 'in' },
     {
       type: 'p',
-      text: 'Our coats are cut with room for knitwear underneath. Each product page has a note on fit, for example where a style is generous and you may prefer the smaller size.',
-      shownWhen: women,
+      text: 'Half sleeves measure about 23 cm from the shoulder seam. Each product page says how the shirt fits: take your usual size in a regular fit; a relaxed, boxy fit can be taken one size down for a closer fit.',
     },
-
-    { type: 'h2', text: 'Men’s coats and tailoring', id: 'men-coats', oneSide: { men: 'Coats and tailoring' }, shownWhen: men },
-    {
-      type: 'p',
-      text: 'Coats and jackets are sized by chest measurement in inches: a 40 fits a 40 in chest. Our coats are cut with room for a jacket underneath, so take your usual chest size.',
-      shownWhen: men,
-    },
-    { type: 'sizeChart', chart: 'menCoats', shownWhen: men },
-
-    { type: 'h2', text: 'Men’s knitwear', id: 'men-knitwear', oneSide: { men: 'Knitwear' }, shownWhen: men },
-    { type: 'sizeChart', chart: 'menKnitwear', shownWhen: men },
-    {
-      type: 'p',
-      text: 'If you are between sizes, take the larger for a relaxed fit over a shirt, or the smaller to wear close under a coat.',
-      shownWhen: men,
-    },
-
-    { type: 'h2', text: 'Gloves', id: 'gloves' },
-    {
-      type: 'p',
-      text: 'Glove sizes are the measurement around the knuckles of your writing hand, in inches. Our gloves fit closely at first and give a little with wear.',
-    },
-    { type: 'sizeChart', chart: 'gloves' },
 
     { type: 'h2', text: 'How to measure', id: 'measure' },
     {
       type: 'p',
-      text: 'Measure over light clothing, with the tape snug but not tight. It is easier, and more accurate, with someone to help.',
+      text: 'Measure over a vest or a thin T-shirt, with the tape snug but not tight. It is easier, and more accurate, with someone to help.',
+    },
+    {
+      type: 'p',
+      text: 'Chest: around the fullest part of the chest, under the arms and across the shoulder blades, with the tape level. That is the figure to find in the Fits chest column.',
+    },
+    { type: 'h3', text: 'Measuring a shirt', id: 'garment' },
+    {
+      type: 'p',
+      text: 'Product pages also give the measurements of the shirt itself, laid flat and buttoned, against the letters on its technical drawing:',
     },
     {
       type: 'list',
       items: [
-        { text: 'Bust: around the fullest part, with the tape level under the arms.', shownWhen: women },
-        { text: 'Waist: around the narrowest part, usually just above the navel.', shownWhen: women },
-        { text: 'Hip: around the fullest part, with your feet together.', shownWhen: women },
-        { text: 'Chest: around the fullest part of the chest, under the arms and across the shoulder blades, with the tape level.', shownWhen: men },
-        'Hand: around the knuckles of your writing hand, held flat, without the thumb.',
-      ],
-    },
-    { type: 'h3', text: 'Garment measurements', id: 'garment' },
-    {
-      type: 'p',
-      text: 'Product pages also give the measurements of the garment itself, laid flat, against the letters on its technical drawing:',
-    },
-    {
-      type: 'list',
-      items: [
-        'A, chest: across the front, from armpit to armpit, with the coat buttoned.',
-        'B, length: from the centre back of the collar to the hem.',
-        'C, sleeve: from the shoulder seam to the end of the cuff.',
-        'D, shoulder width: across the back, from one shoulder seam to the other.',
+        'A, chest: across the front, from armpit to armpit.',
+        'B, length: from the collar seam at the centre back to the hem.',
+        'C, sleeve: from the shoulder seam to the end of the cuff, or to the hem of a half sleeve.',
+        'D, shoulder: across the back, from one shoulder seam to the other.',
       ],
     },
     {
       type: 'p',
-      text: 'The surest guide is a coat you already own and like. Lay it flat, measure A and B, and compare them with the product page.',
+      text: 'The surest guide is a shirt you already own and like. Lay it flat and buttoned, measure A and B, and compare them with the product page.',
     },
 
     { type: 'h2', text: 'Still unsure?', id: 'advice' },
     {
       type: 'p',
-      text: `A client advisor can help on ${whatsapp('WhatsApp')} or on ${f.phoneLink}, ${f.hours}. You can also [book a fitting](/services/fittings) at our Mumbai atelier or by video, and sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery.`,
+      text: `Our customer care team can help on ${whatsapp('WhatsApp')} or on ${f.phoneLink}, ${f.hours}. If a shirt does not fit, you can exchange it for another size within ${f.returnDays} days of delivery: see [returns and exchanges](/help/returns).`,
     },
   ]
 
@@ -319,18 +281,8 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/size-guide',
     section: 'help',
     title: 'Size guide',
-    description:
-      'Women’s sizes with UK, India and EU equivalents, men’s coat and knitwear sizes, glove sizes, and how to measure yourself and a garment.',
-    descriptionOneSide: {
-      women: 'Women’s sizes with UK, India and EU equivalents, glove sizes, and how to measure yourself and a garment.',
-      men: 'Men’s coat, jacket and knitwear sizes, glove sizes, and how to measure yourself and a garment.',
-    },
-    intro:
-      'Women’s sizes follow UK and Indian numbering; men’s coats are sized by chest in inches. Each product page also gives the garment’s own measurements, and the model’s height and size.',
-    introOneSide: {
-      women: 'Our sizes follow UK and Indian numbering, with EU equivalents. Each product page also gives the garment’s own measurements, and the model’s height and size.',
-      men: 'Our coats and jackets are sized by chest in inches, and our knitwear from S to XL. Each product page also gives the garment’s own measurements, and the model’s height and size.',
-    },
+    description: 'Shirt sizes from S to 3XL with the Indian size in inches, the measurements of each shirt, and how to measure yourself and a shirt you own.',
+    intro: 'Our shirts come in six sizes, S to 3XL. The Indian size beside each letter is the chest in inches it fits. Each product page also gives the shirt’s own measurements.',
     blocks: sizeGuideBlocks,
   }
 

@@ -6,7 +6,7 @@
 
 import images from '@/data/images.json'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
-import type { ContentPage, Side, TableRow } from './types'
+import type { ContentPage, TableRow } from './types'
 
 /* ------------------------------------------------------------------------------------------ */
 /* Credits. Photographs are listed from src/data/images.json, so every photograph on the site    */
@@ -70,39 +70,6 @@ const NAMED: Record<string, string> = {
   '/images/fabrics/wool-flannel.jpg': 'Wool flannel, up close',
 }
 
-/** The products of each side, by the folder their photographs are in (the Driving Gloves are for both). */
-const PRODUCT_SIDES: Record<string, Side> = {
-  'ink-coat': 'women',
-  'field-trench': 'women',
-  'check-overcoat': 'women',
-  'bias-slip': 'women',
-  'ecru-trench': 'women',
-  'swing-trench': 'women',
-  'roll-neck': 'women',
-  'reading-coat': 'men',
-  'moss-crew': 'men',
-  'merino-crew': 'men',
-}
-
-/** The editorial photographs and swatches shown only while one side is open (its home page, its stories, its fabrics). */
-const PHOTOGRAPH_SIDES: Record<string, Side> = {
-  '/images/editorial/women-hero-fog.jpg': 'women',
-  '/images/editorial/field-trench-landscape.jpg': 'women',
-  '/images/editorial/layered-for-evening.jpg': 'women',
-  '/images/editorial/reading-coat-newspaper.jpg': 'men',
-  '/images/editorial/reading-coat-wide.jpg': 'men',
-  '/images/fabrics/double-faced-wool.jpg': 'women',
-  '/images/fabrics/washed-silk.jpg': 'women',
-  '/images/fabrics/lambswool.jpg': 'men',
-}
-
-/** The side a photograph is shown for, or null when the shop shows it whichever sides are open. */
-export function photographSide(src: string): Side | null {
-  const product = /^\/images\/products\/([^/]+)\//.exec(src)?.[1]
-  if (product) return PRODUCT_SIDES[product] ?? null
-  return PHOTOGRAPH_SIDES[src] ?? null
-}
-
 /** "The Ink Coat, full length" from "/images/products/ink-coat/1-full-length.jpg". */
 export function photographLabel(src: string): string {
   const named = NAMED[src]
@@ -144,10 +111,6 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     title: `About ${f.name}`,
     description:
       'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal, Italy and Scotland, and looked after in Mumbai.',
-    // Each side's wording where a sentence names a fabric or a place only one side's pieces use (spec/SIDES.md §12.4).
-    descriptionOneSide: {
-      women: 'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal and Italy, and looked after in Mumbai.',
-    },
     intro:
       `${f.name} makes coats, knitwear and the pieces worn with them, for winter in India and travel abroad. We are based in Mumbai, at an atelier in Kala Ghoda.`,
     blocks: [
@@ -155,8 +118,6 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well: double-faced wool from Biella, loden from the Tyrol, Shetland wool for our check, and tightly woven cotton for the trenches. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
         oneSide: {
-          women:
-            'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well: double-faced wool from Biella, Shetland wool for our check, and tightly woven cotton for the trenches. Our knitwear and our gloves are made in Italy.',
           men: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well, such as the loden from the Tyrol that our overcoats are cut from. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
         },
       },
@@ -169,23 +130,12 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         caption: 'Cut and sewn in Guimarães, Portugal.',
         shownWhen: ['both', 'men'],
       },
-      {
-        type: 'image',
-        layout: 'wide',
-        src: '/images/editorial/field-trench-landscape.jpg',
-        alt: 'A woman in an olive belted trench coat stands among bare branches and daffodils against a pale grey wall',
-        title: 'The Field Trench in waxed cotton.',
-        caption: 'Cut and sewn in Guimarães, Portugal.',
-        shownWhen: ['women'],
-      },
 
       { type: 'h2', text: 'What we make', id: 'range' },
       {
         type: 'p',
         text: 'Coats are the centre of the range: long wool and loden coats for a Delhi December or a winter abroad, and cotton trenches for milder cities and the monsoon. Around them are the pieces we wear with them: fine merino and lambswool knits, washed-silk slips, cotton and linen shirts, and leather gloves.',
         oneSide: {
-          women:
-            'Coats are the centre of the range: long wool coats for a Delhi December or a winter abroad, and cotton trenches for milder cities and the monsoon. Around them are the pieces we wear with them: fine merino knits, washed-silk slips, cotton and linen shirts, and leather gloves.',
           men: 'Coats are the centre of the range: long loden and wool coats for a Delhi December or a winter abroad. Around them are the pieces we wear with them: fine merino and lambswool knits, cotton and linen shirts, and leather gloves.',
         },
       },
@@ -198,10 +148,6 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: 'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand. [Notes from the cutting table](/journal/making-the-reading-coat) follows one coat from the mill to Mumbai.',
-        oneSide: {
-          women:
-            'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand. [Why we still cut one layer at a time](/journal/why-we-cut-one-layer-at-a-time) explains the reasons.',
-        },
       },
 
       { type: 'h2', text: 'After you buy', id: 'service' },
@@ -324,10 +270,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'At the atelier', id: 'in-person' },
       {
         type: 'p',
-        text: `A fitting at ${f.atelierShortAddress} takes ${s.fittingLength}. Bring the piece, and the clothes and shoes you mean to wear with it: a jumper under a coat changes where the sleeve falls, and a heel changes where the hem should end. A tailor checks the fit, pins the sleeves and hem, and tells you plainly what can be changed and what cannot.`,
-        oneSide: {
-          men: `A fitting at ${f.atelierShortAddress} takes ${s.fittingLength}. Bring the piece, and the clothes and shoes you mean to wear with it: a jumper under a coat changes where the sleeve falls, and a thicker sole changes where the hem should end. A tailor checks the fit, pins the sleeves and hem, and tells you plainly what can be changed and what cannot.`,
-        },
+        text: `A fitting at ${f.atelierShortAddress} takes ${s.fittingLength}. Bring the piece, and the clothes and shoes you mean to wear with it: a jumper under a coat changes where the sleeve falls, and a thicker sole changes where the hem should end. A tailor checks the fit, pins the sleeves and hem, and tells you plainly what can be changed and what cannot.`,
       },
       {
         type: 'p',
@@ -443,20 +386,11 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         type: 'table',
         caption: 'Photographs used on this website',
         head: ['Photograph', 'Credit'],
-        // Only the photographs the shop shows in its state (SIDES.md §12.4): a photograph of one side's
-        // pieces or pages is listed while that side is open; the loden swatch, which heads a story
-        // for both, is "Wool cloth, folded" while the shop sells women only, as that story calls it.
-        rows: creditedPhotographs.flatMap((p): TableRow[] => {
+        // Every photograph the shop shows. It sells men only (MONOCUFF.md §3), so no row waits for
+        // a side to open.
+        rows: creditedPhotographs.map((p): TableRow => {
           const credit = p.photographer ?? 'Pexels'
-          const cells = [p.label, p.url ? `[${credit}](${p.url})` : credit]
-          const side = photographSide(p.src)
-          if (p.src === '/images/fabrics/loden.jpg') {
-            return [
-              { cells, shownWhen: ['both', 'men'] },
-              { cells: ['Wool cloth, folded', cells[1]!], shownWhen: ['women'] },
-            ]
-          }
-          return [side ? { cells, shownWhen: ['both', side] } : { cells }]
+          return { cells: [p.label, p.url ? `[${credit}](${p.url})` : credit] }
         }),
       },
 

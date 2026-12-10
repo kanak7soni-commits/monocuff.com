@@ -70,32 +70,32 @@ describe('pageTitle', () => {
 })
 
 describe('share images', () => {
-  it('defaults to the campaign photograph with its real dimensions', () => {
+  it('defaults to the home page’s photograph with its real dimensions', () => {
     const image = defaultShareImage()
-    expect(image.src).toBe('/images/editorial/women-hero-fog.jpg')
+    expect(image.src).toBe('/images/products/the-oxford-shirt/sky-front.jpg')
     expect(image.width).toBeGreaterThan(1000)
     expect(image.height).toBeGreaterThan(600)
     expect(image.alt.length).toBeGreaterThan(20)
-    expect(openGraphImage()).toMatchObject({ url: 'https://www.monocuff.com/images/editorial/women-hero-fog.jpg' })
+    expect(openGraphImage()).toMatchObject({ url: 'https://www.monocuff.com/images/products/the-oxford-shirt/sky-front.jpg' })
   })
 })
 
 describe('pageMetadata', () => {
   it('sets the canonical link, Open Graph and Twitter card', () => {
     const m = pageMetadata({
-      title: "Women's coats & jackets",
-      description: 'Wool, loden and cotton coats, cut and sewn in Portugal and finished by hand.',
-      path: '/women/coats-jackets?sort=new',
+      title: 'Oxford shirts',
+      description: 'Oxford cotton shirts for men, cut and sewn in Bengaluru, in sizes S to 3XL.',
+      path: '/men/oxford-shirts?sort=new',
       siteName: 'monocuff',
     })
-    expect(m.title).toBe("Women's coats & jackets")
-    expect(m.alternates?.canonical).toBe('https://www.monocuff.com/women/coats-jackets')
+    expect(m.title).toBe('Oxford shirts')
+    expect(m.alternates?.canonical).toBe('https://www.monocuff.com/men/oxford-shirts')
     expect(m.openGraph).toMatchObject({
       type: 'website',
-      url: 'https://www.monocuff.com/women/coats-jackets',
+      url: 'https://www.monocuff.com/men/oxford-shirts',
       siteName: 'monocuff',
       locale: 'en_IN',
-      images: [{ url: 'https://www.monocuff.com/images/editorial/women-hero-fog.jpg' }],
+      images: [{ url: 'https://www.monocuff.com/images/products/the-oxford-shirt/sky-front.jpg' }],
     })
     expect(m.twitter).toMatchObject({ card: 'summary_large_image' })
     expect(m.robots).toBeUndefined()

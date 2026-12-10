@@ -24,7 +24,7 @@ const pageAt = async (params: Params) => getPage(`${PREFIX}${(await params).slug
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const [page, settings] = await Promise.all([pageAt(params), getSettings()])
   if (!page) return {}
-  return pageMetadata({ title: page.title, description: page.description, path: page.href, siteName: settings.store.name, sides: settings.sides })
+  return pageMetadata({ title: page.title, description: page.description, path: page.href, siteName: settings.store.name })
 }
 
 export default async function AboutSubPage({ params }: { params: Params }) {

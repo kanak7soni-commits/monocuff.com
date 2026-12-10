@@ -38,10 +38,7 @@ export const BLOCK_KINDS: readonly BlockKind[] = [
 
 /** The size charts, as staff know them. */
 export const SIZE_CHART_LABELS: Record<Extract<Block, { type: 'sizeChart' }>['chart'], string> = {
-  women: 'Women’s sizes',
-  menCoats: 'Men’s coats and tailoring',
-  menKnitwear: 'Men’s knitwear',
-  gloves: 'Gloves',
+  shirts: 'Shirt sizes',
 }
 
 /** A photograph's places on the page. */
@@ -85,7 +82,7 @@ export function newBlock(type: BlockType): Block {
     case 'product':
       return { type: 'product', slug: '' }
     case 'sizeChart':
-      return { type: 'sizeChart', chart: 'women', unit: 'cm' }
+      return { type: 'sizeChart', chart: 'shirts', unit: 'cm' }
   }
 }
 
@@ -131,8 +128,8 @@ export function blockExcerpt(block: Block, productName?: (slug: string) => strin
     case 'product':
       return block.slug ? (productName?.(block.slug) ?? block.slug) : ''
     case 'sizeChart':
-      // The women's chart is shown in one unit at a time, so two of them are told apart by it.
-      return block.chart === 'women' ? `${SIZE_CHART_LABELS.women}, ${block.unit === 'in' ? 'inches' : 'centimetres'}` : SIZE_CHART_LABELS[block.chart]
+      // A chart is shown in one unit at a time, so two of them are told apart by it.
+      return `${SIZE_CHART_LABELS[block.chart]}, ${block.unit === 'in' ? 'inches' : 'centimetres'}`
   }
 }
 

@@ -110,5 +110,5 @@ export function useSide(): Side {
   const pathname = useShopPathname()
   const remembered = useRememberedSide()
   if (only) return only
-  return sideFromPath(pathname) ?? remembered ?? 'women'
+  return sideFromPath(pathname) ?? remembered ?? 'men'
 }

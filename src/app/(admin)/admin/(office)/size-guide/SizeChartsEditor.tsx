@@ -37,7 +37,7 @@ export interface SizeChartsEditorProps {
   readOnly: string | null
 }
 
-/** The schema's problems for the cells as typed, by cell path ("women.2.bust"), the first for each. */
+/** The schema's problems for the cells as typed, by cell path ("shirts.2.chestCm"), the first for each. */
 function liveProblems(editor: ChartsInEditor): Record<string, string> {
   const parsed = sizeChartsSchema.safeParse(cellsToCharts(editor))
   const out: Record<string, string> = {}
@@ -47,9 +47,9 @@ function liveProblems(editor: ChartsInEditor): Record<string, string> {
 }
 
 /**
- * Catalogue, Size guide: the women's chart, men's coats, men's knitwear and gloves as tables, a row
- * per size: add a size at the end, move one up or down, remove one (with Undo); add up to three
- * measurements of the shop's own to a chart ("Inside leg", in centimetres or inches), each a column
+ * Catalogue, Size guide: the shirt chart as a table, a row per size: add a size at the end, move one
+ * up or down, remove one (with Undo); add up to three measurements of the shop's own to a chart
+ * ("Collar", in centimetres or inches), each a column
  * after the chart's, renamed or removed (with Undo). Each cell is checked as it is left (numbers,
  * each size once, every measurement larger than the size before), with the problem beside the cell;
  * the server checks again on saving. Saved at once: the size guide page, the size guide on product
@@ -226,14 +226,14 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                       Measurements of your own
                     </h3>
                     <p className={styles.note}>
-                      Up to {EXTRA_MEASUREMENTS_MAX} more, such as an inside leg or a sleeve, each a column after the chart’s own on the size guide page and in the size guide on product pages.
+                      Up to {EXTRA_MEASUREMENTS_MAX} more, such as the collar or a half sleeve, each a column after the chart’s own on the size guide page and in the size guide on product pages.
                     </p>
                     {added.map((column, index) => {
                       const base = `extra.${chart.key}.${index}`
                       const name = column.label.trim() || `Measurement ${index + 1}`
                       return (
                         <div key={index} className={styles.measure}>
-                          <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="Its name, for example Inside leg. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
+                          <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="Its name, for example Collar. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
                             {(p) => <TextInput {...p} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={() => touch(`${base}.label`)} />}
                           </Field>
                           <Field id={`${formId}-${chart.key}-unit-${index}`} label="Measured in" error={form.errors[`${base}.unit`]}>

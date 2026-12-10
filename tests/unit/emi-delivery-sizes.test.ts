@@ -3,7 +3,7 @@ import { emiPlans, noCostEmiFrom } from '@/lib/emi'
 import { rupees } from '@/lib/money'
 import { deliveryOptions, dispatchDate, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
-import { heightLabel, sizeConversionLine, sizeLabel } from '@/lib/sizes'
+import { asSizeSystem, heightLabel, sizeLabel } from '@/lib/sizes'
 import { STARTING_RULES as R } from '@/lib/shop-rules'
 
 describe('EMI', () => {
@@ -56,9 +56,18 @@ describe('delivery', () => {
 })
 
 describe('sizes', () => {
-  it('converts women letter sizes', () => {
-    expect(sizeConversionLine('women-letter', 'S')).toBe('S is UK 8 and EU 36.')
-    expect(sizeLabel('women-letter', 'S')).toBe('Size S (UK 8)')
+  it('names a shirt size with its Indian size in the bag and on orders', () => {
+    expect(sizeLabel('shirt', 'S')).toBe('Size S (38)')
+    expect(sizeLabel('shirt', '3XL')).toBe('Size 3XL (48)')
+    // A size staff added later reads by its name alone.
+    expect(sizeLabel('shirt', '4XL')).toBe('Size 4XL')
+    expect(sizeLabel('one-size', 'One size')).toBe('One size')
+  })
+  it('reads a size system stored by the shop this one was built from as shirts, and one size as one size', () => {
+    expect(asSizeSystem('shirt')).toBe('shirt')
+    expect(asSizeSystem('women-letter')).toBe('shirt')
+    expect(asSizeSystem('men-chest')).toBe('shirt')
+    expect(asSizeSystem('one-size')).toBe('one-size')
   })
   it('writes model heights in feet and inches first', () => {
     expect(heightLabel(177)).toBe('5 ft 10 in (177 cm)')

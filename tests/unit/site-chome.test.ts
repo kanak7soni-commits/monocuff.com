@@ -51,9 +51,12 @@ describe('the stored home pages and collection words', () => {
   })
 
   it('still accept a value stored before the title, one-side words, gifting line and empty words were editable', () => {
-    const { title, introOneSide, secondaryOneSide, ...older } = startingDocument('home.women')
-    expect([title, introOneSide, secondaryOneSide].every(Boolean)).toBe(true)
+    const { title, ...older } = startingDocument('home.women')
+    expect(title).toBeTruthy()
     expect(homeDocumentSchema.safeParse(older).success).toBe(true)
+    // One-side words stored by the shop this one was built from still parse.
+    const oneSide = { introOneSide: { women: 'Our coats.' }, secondaryOneSide: { women: { label: 'How a coat is cut', href: '/journal/why-we-cut-one-layer-at-a-time' } } }
+    expect(homeDocumentSchema.safeParse({ ...older, ...oneSide }).success).toBe(true)
     const bands = startingDocument('home.bands')
     const { on, line, ...gift } = bands.gifting
     expect([on, line].every((v) => v !== undefined)).toBe(true)
@@ -103,26 +106,27 @@ describe('the stored home pages and collection words', () => {
     expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.sentence']).toMatch(/house typeface/)
   })
 
-  it('carry the spec/SIDES.md §5 starting values: the Women gifts list, the one-side paragraph and second link, the atelier alt, the gifting line', () => {
-    expect(campaigns.women.gifts).toEqual(['the-driving-gloves', 'the-merino-crew', 'the-roll-neck'])
-    expect(campaigns.men.gifts).toEqual(['the-driving-gloves', 'the-merino-crew'])
-    expect(campaigns.women.introOneSide?.women).toBe(
-      'Our Winter 2026 coats range from showerproof cotton trenches for milder cities to double-faced wool for a Delhi December or a winter abroad. Each one is made in Portugal, with its seams, buttons and hems finished by hand.',
-    )
-    expect(startingDocument('home.women').introOneSide?.women).toContain('Our {{season}} coats')
-    expect(campaigns.women.secondaryOneSide).toEqual({ women: { label: 'How a coat is cut', href: '/journal/why-we-cut-one-layer-at-a-time' } })
+  it('carry monocuff’s starting values (MONOCUFF.md §3): the men’s page, a dormant women’s page with the same neutral words, the atelier alt, the gifting line', () => {
+    expect(campaigns.men.title).toBe('Men’s shirts')
+    expect(campaigns.men.look).toEqual(['the-oxford-shirt'])
+    expect(campaigns.men.gifts).toEqual(['the-chambray-shirt', 'the-cuban-collar-shirt'])
+    expect(campaigns.men.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts' })
+    expect(campaigns.women).toStrictEqual(campaigns.men)
+    expect(startingDocument('home.women')).toStrictEqual(startingDocument('home.men'))
+    expect(startingDocument('home.men').intro).toContain('within {{returnDays}} days')
     expect(campaigns.men.introOneSide).toBeUndefined()
+    expect(campaigns.men.secondaryOneSide).toBeUndefined()
     expect(atelier.image.alt).toBe('A tailor threads a needle at a work table, a tape measure around the neck')
     expect(gifting.line).toBe('Order by Tuesday 3 November for delivery before Diwali.')
     expect(gifting.line).toBe(firstSentence(store.announcement.text))
     expect(gifting.on).toBe(true)
-    expect([defaultHomeTitle('women'), defaultHomeTitle('men')]).toEqual([campaigns.women.title, campaigns.men.title])
+    expect(defaultHomeTitle()).toBe(campaigns.men.title)
     expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'We have no', after: 'in the shop yet.' })
   })
 
   it('refuse a piece, a gift or a story twice, a fifth story, and a second shop-the-look row for one collection', () => {
     const home = startingDocument('home.women')
-    const twice = homeDocumentSchema.safeParse({ ...home, gifts: ['the-driving-gloves', 'the-driving-gloves'] })
+    const twice = homeDocumentSchema.safeParse({ ...home, gifts: ['the-oxford-shirt', 'the-oxford-shirt'] })
     expect(twice.success).toBe(false)
     expect(twice.error?.issues[0]).toMatchObject({ path: ['gifts', 1], message: 'This piece is in the list already.' })
     expect(homeDocumentSchema.safeParse({ ...home, journal: ['a-story', 'a-story'] }).error?.issues[0]?.message).toBe('This story is in the list already.')
@@ -284,19 +288,20 @@ describe('the collection words', () => {
   })
 
   it('find a look row for New in and Sale as well as a category, and the fittings tile where the words say', () => {
-    expect(lookRowFor('women', 'category', 'coats-jackets', words)?.title).toBe('Layered for evening')
+    expect(lookRowFor('men', 'category', 'denim-shirts', words)?.title).toBe('Denim, dark and light')
     const withNewIn = { ...words, lookRows: [...words.lookRows, { ...words.lookRows[0]!, slug: 'new-in' }] }
-    expect(lookRowFor('women', 'new-in', 'new-in', withNewIn)?.slug).toBe('new-in')
-    expect(lookRowFor('men', 'new-in', 'new-in', withNewIn)).toBeNull()
-    expect(showsFittingsTile('category', 'accessories', 'women', words)).toBe(false)
-    expect(showsFittingsTile('category', 'knitwear', 'women', words)).toBe(true)
+    expect(lookRowFor('men', 'new-in', 'new-in', withNewIn)?.slug).toBe('new-in')
+    expect(lookRowFor('men', 'sale', 'sale', withNewIn)).toBeNull()
+    expect(lookRowFor('women', 'new-in', 'new-in', withNewIn)).toBeNull()
+    expect(showsFittingsTile('category', 'accessories', 'men', words)).toBe(false)
+    expect(showsFittingsTile('category', 'oxford-shirts', 'men', words)).toBe(true)
     expect(showsFittingsTile('sale', 'sale', 'men', { ...words, fittingsTileHiddenIn: ['men/sale'] })).toBe(false)
   })
 
   it('store facts as facts, so the season and windows follow the settings', () => {
     const stored = collectionWordsWith(tokenFacts)
     expect(stored.lookRows[0]!.eyebrow).toBe('{{season}}')
-    expect(stored.introductions['women/new-in']).toContain('{{season}}')
+    expect(stored.introductions['men/new-in']).toContain('{{season}}')
   })
 })
 

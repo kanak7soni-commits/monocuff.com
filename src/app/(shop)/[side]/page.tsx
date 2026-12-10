@@ -10,9 +10,10 @@ import type { Side } from '@/theme/store'
 import { HomeView } from './HomeView'
 
 /*
- * The Women and Men home pages (Home and MHome boards): the published home documents (Site, Home
- * pages: home.women or home.men, and home.bands), facts filled in from the live settings, drawn by
- * HomeView with the catalogue. Every read is cached ('use cache', tagged with the document, the
+ * The side's home page, at /men (Home board). The shop sells men only and its home is at the bare
+ * address (src/app/(shop)/page.tsx): src/proxy.ts moves /men there for good, so this page is drawn
+ * only where the proxy did not answer. The published home documents (Site, Home pages: home.men and
+ * home.bands), facts filled in from the live settings, drawn by HomeView with the catalogue. Every read is cached ('use cache', tagged with the document, the
  * settings and the catalogue), so the page is prerendered with the static shell, and publishing in
  * the office expires its tags: the next request shows the change. The words are read together with
  * the address so that the route's shared shell carries their tags too (homeContent).
@@ -28,7 +29,8 @@ import { HomeView } from './HomeView'
 export const instant = false
 
 export function generateStaticParams(): { side: Side }[] {
-  return [{ side: 'women' }, { side: 'men' }]
+  // Men only (MONOCUFF.md §3); Cache Components needs at least one.
+  return [{ side: 'men' }]
 }
 
 function asSide(value: string): Side | null {
@@ -42,12 +44,11 @@ export async function generateMetadata({ params }: { params: Promise<{ side: str
   const [home, settings] = await Promise.all([getDocument(homeKey(side)), getSettings()])
   const hero = editorialImage(home.hero)
   return pageMetadata({
-    title: home.title ?? defaultHomeTitle(side),
+    title: home.title ?? defaultHomeTitle(),
     description: home.description,
-    path: `/${side}`,
+    path: '/',
     image: { ...hero, alt: home.hero.alt },
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 

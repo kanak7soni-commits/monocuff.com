@@ -9,7 +9,7 @@ const HREF = '/about'
 export async function generateMetadata(): Promise<Metadata> {
   const [page, settings] = await Promise.all([getPage(HREF), getSettings()])
   if (!page) return {}
-  return pageMetadata({ title: page.title, description: page.description, path: page.href, siteName: settings.store.name, sides: settings.sides })
+  return pageMetadata({ title: page.title, description: page.description, path: page.href, siteName: settings.store.name })
 }
 
 /** About the house (Site, Pages in the office): one of the fixed pages, editable but never removed. */

@@ -67,5 +67,5 @@ export async function notifyBackInStock(tx: Tx, variantIds: readonly number[], s
 /** Which sides are open, read in the transaction (never cached): a change committed just before is seen. */
 export async function sidesIn(tx: Tx): Promise<ShopScope> {
   const [row] = await tx.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.sides'))
-  return scopeOf(checked(sidesSettingsSchema, row?.published, () => ({ women: true, men: true }), 'settings.sides'))
+  return scopeOf(checked(sidesSettingsSchema, row?.published, () => ({ women: false, men: true }), 'settings.sides'))
 }

@@ -60,7 +60,7 @@ export interface HomeEditorData {
  */
 
 export function homeWithDefaults(side: Side, value: HomeDocument): HomeDocument {
-  return { ...value, title: value.title ?? defaultHomeTitle(side) }
+  return { ...value, title: value.title ?? defaultHomeTitle() }
 }
 
 export function bandsWithDefaults(value: HomeBandsDocument, announcementText: string): HomeBandsDocument {

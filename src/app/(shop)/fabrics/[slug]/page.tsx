@@ -6,6 +6,7 @@ import { coverSizes, editorialImage } from '@/lib/images'
 import { otherFabricsForm, swatchAlt } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { nameInSentence } from '@/lib/listing'
 import { slugParams } from '@/lib/static-params'
 import { breadcrumbJsonLd } from '@/lib/structured-data'
 import { BOTH_OPEN } from '@/lib/sides'
@@ -50,7 +51,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const swatch = swatchOf(fabric)
   return pageMetadata({
     siteName: settings.store.name,
-    sides: settings.sides,
     title: `${fabric.name}, from ${fabric.origin}`,
     description: clip(`${fabric.name} from ${fabric.origin}. ${fabric.description}`),
     path: `/fabrics/${fabric.slug}`,
@@ -68,13 +68,6 @@ const SHORT_SIZES = '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-w
 
 const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const
 
-/** Words that keep their capital inside a sentence ("Irish linen", "Shetland check"). */
-const PROPER = /^(Irish|Shetland|Harris|Scottish|Italian|Portuguese|Tyrolean|Indian)\b/
-
-/** "Double-faced wool" → "double-faced wool", "Irish linen" stays as it is. */
-function inSentence(name: string): string {
-  return PROPER.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1)
-}
 
 export default async function FabricPage({ params }: { params: Promise<{ slug: string }> }) {
   // The fabrics shown (which follow the sides open) are read with the address, so the route's shared
@@ -139,12 +132,12 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
       <section aria-labelledby="fabric-pieces" className={styles.section}>
         <div className={styles.sectionHead}>
           <h2 id="fabric-pieces" className={styles.h2}>
-            Made in {inSentence(fabric.name)}
+            Made in {nameInSentence(fabric.name)}
           </h2>
           {products.length ? <p className={styles.count}>{itemCount(products.length)}</p> : null}
         </div>
         {products.length ? (
-          <ProductGrid columns={COLUMNS} label={`Made in ${inSentence(fabric.name)}`}>
+          <ProductGrid columns={COLUMNS} label={`Made in ${nameInSentence(fabric.name)}`}>
             {products.map((product) => (
               <ProductCard
                 key={product.id}
@@ -156,7 +149,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
           </ProductGrid>
         ) : (
           <p className={styles.empty}>
-            We have nothing in {inSentence(fabric.name)} in the collection at the moment.{' '}
+            We have nothing in {nameInSentence(fabric.name)} in the collection at the moment.{' '}
             <Link href="/fabrics">See the other fabrics</Link>, or <Link href="/help/contact">ask a client advisor</Link>.
           </p>
         )}

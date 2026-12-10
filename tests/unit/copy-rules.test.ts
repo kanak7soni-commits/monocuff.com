@@ -123,7 +123,7 @@ describe('copy rules in the code', () => {
     expect(texts).toContain('Added to your bag')
     expect(texts).toContain('Inclusive of all taxes')
     expect(texts.some((t) => t.startsWith('Your X order X is confirmed'))).toBe(true)
-    expect(texts).toContain('A long coat in double-faced wool from Biella, with a deep collar that lies flat or turns up and fastens at the throat.')
+    expect(texts).toContain('An everyday button-down in soft Oxford cotton, with a chest pocket and a curved hem that sits well tucked in or left out.')
     expect(strings.length).toBeGreaterThan(1500)
   })
 

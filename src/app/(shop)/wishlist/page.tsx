@@ -29,7 +29,6 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/wishlist',
     noIndex: true,
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 
@@ -54,8 +53,8 @@ export default function WishlistPage() {
 }
 
 /**
- * The side "Continue shopping" and the rail follow (spec/SIDES.md §2.5, §14): with one side open,
- * that side, and the cookie is not read; with both, the side last browsed, Women by default.
+ * The side "Continue shopping" and the rail follow: with one side open (the shop sells men only,
+ * MONOCUFF.md §3), that side, and the cookie is not read; with both, the side last browsed.
  */
 async function rememberedSide(): Promise<Side> {
   const scope = await getShopScope()
@@ -65,8 +64,10 @@ async function rememberedSide(): Promise<Side> {
 
 /** Request-time: the viewer's wishlist with live stock. */
 async function LiveWishlist() {
-  const [view, side] = await Promise.all([getWishlistView(), rememberedSide()])
-  return <WishlistView pieces={view.pieces} unavailable={view.unavailable} signedIn={view.signedIn} shopHref={`/${side}`} />
+  const [view, side, scope] = await Promise.all([getWishlistView(), rememberedSide(), getShopScope()])
+  // With one side open its home page is the bare address (MONOCUFF.md §3).
+  const shopHref = scope.only ? '/' : `/${side}`
+  return <WishlistView pieces={view.pieces} unavailable={view.unavailable} signedIn={view.signedIn} shopHref={shopHref} />
 }
 
 function WishlistFallback() {

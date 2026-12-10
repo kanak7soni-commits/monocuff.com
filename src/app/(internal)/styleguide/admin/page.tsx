@@ -35,7 +35,6 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/styleguide/admin',
     noIndex: true,
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 

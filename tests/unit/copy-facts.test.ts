@@ -19,24 +19,23 @@ describe('no-cost EMI', () => {
 })
 
 describe('complimentary sleeve and hem alterations', () => {
-  it('are offered on coats and trousers, never on knitwear, slips or gloves', () => {
-    expect(offersSleeveAndHemAlterations('coats-jackets', 'women-letter')).toBe(true)
-    expect(offersSleeveAndHemAlterations('coats-jackets', 'men-chest')).toBe(true)
-    expect(offersSleeveAndHemAlterations('trousers', 'men-chest')).toBe(true)
-    expect(offersSleeveAndHemAlterations('knitwear', 'women-letter')).toBe(false)
-    expect(offersSleeveAndHemAlterations('dresses', 'women-letter')).toBe(false)
-    expect(offersSleeveAndHemAlterations('accessories', 'glove')).toBe(false)
+  it('are offered on coats and trousers, never on shirts, knitwear or accessories', () => {
+    expect(offersSleeveAndHemAlterations('coats-jackets', 'one-size')).toBe(true)
+    expect(offersSleeveAndHemAlterations('trousers', 'one-size')).toBe(true)
+    expect(offersSleeveAndHemAlterations('oxford-shirts', 'shirt')).toBe(false)
+    // A piece sized as a shirt is a shirt, whatever its category's address.
+    expect(offersSleeveAndHemAlterations('coats-jackets', 'shirt')).toBe(false)
+    expect(offersSleeveAndHemAlterations('knitwear', 'one-size')).toBe(false)
+    expect(offersSleeveAndHemAlterations('accessories', 'one-size')).toBe(false)
   })
 
-  it('go with every coat in the catalogue, as the collection page says ("Every coat includes…")', () => {
-    for (const p of PRODUCTS.filter((p) => p.category === 'coats-jackets')) {
-      expect(offersSleeveAndHemAlterations(p.category, p.sizeSystem), p.name).toBe(true)
-    }
+  it('go with no piece in the catalogue: the shop sells shirts, which the pages never promise to alter', () => {
+    for (const p of PRODUCTS) expect(offersSleeveAndHemAlterations(p.category, p.sizeSystem), p.name).toBe(false)
   })
 })
 
 describe('collection introductions', () => {
-  const MATERIALS = ['wool', 'loden', 'cotton', 'merino', 'lambswool', 'silk', 'linen', 'leather', 'poplin', 'cashmere', 'tweed']
+  const MATERIALS = ['wool', 'loden', 'cotton', 'merino', 'lambswool', 'silk', 'linen', 'leather', 'poplin', 'cashmere', 'tweed', 'oxford', 'denim', 'chambray', 'seersucker', 'flannel']
 
   it('name only fabrics that a piece in the collection is made of', () => {
     const wrong: string[] = []
@@ -52,8 +51,10 @@ describe('collection introductions', () => {
     expect(wrong).toEqual([])
   })
 
-  it('promise no kinds of goods the collection does not hold', () => {
-    const accessories = CATEGORIES.filter((c) => c.slug === 'accessories')
-    for (const c of accessories) expect(c.description).not.toMatch(/leather goods|bags|belts|scarves/i)
+  it('promise no kinds of goods the shop does not sell: every collection is of shirts', () => {
+    for (const c of CATEGORIES) {
+      expect(c.description, c.slug).not.toMatch(/leather goods|bags|belts|scarves|coats?\b|knitwear|trousers|dresses/i)
+      expect(c.name, c.slug).toMatch(/shirts$/)
+    }
   })
 })

@@ -34,12 +34,12 @@ export interface PhotographsProps {
   images: PhotographItem[]
   colours: { id: number; name: string }[]
   editable: boolean
-  /** In the shop: its main photograph cannot be removed or changed without choosing another. */
+  /** In the shop: its last main photograph cannot be removed or changed without choosing another. */
   inShop: boolean
 }
 
-const ALT_HINT = 'What the photograph shows, for customers who cannot see it: who or what, the colour and the view. For example: A woman in the Ink Coat, seen full length from the front.'
-const CAPTION_HINT = 'Shown under the photograph on the product page: what the frame shows, then the model’s height and size.'
+const ALT_HINT = 'What the photograph shows, for customers who cannot see it: the shirt, the colour and the view. For example: The Oxford Shirt in sky, laid flat, seen from the front.'
+const CAPTION_HINT = 'Shown under the photograph on the product page: what the frame shows.'
 
 /**
  * A product's photographs in the order the shop shows them: what each is for, its colour, the
@@ -60,7 +60,8 @@ export function Photographs({ slug, productName, images, colours, editable, inSh
               count={images.length}
               colours={colours}
               editable={editable}
-              inShop={inShop}
+              // Each colour has its own main photograph; only the product's last one is kept while it is in the shop.
+              lockedMain={inShop && image.role === 'main' && !images.some((other) => other.id !== image.id && other.role === 'main')}
             />
           ))}
         </ol>
@@ -83,7 +84,7 @@ function PhotographCard({
   count,
   colours,
   editable,
-  inShop,
+  lockedMain,
 }: {
   slug: string
   image: PhotographItem
@@ -91,11 +92,10 @@ function PhotographCard({
   count: number
   colours: { id: number; name: string }[]
   editable: boolean
-  inShop: boolean
+  lockedMain: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const name = `photograph ${position}`
-  const lockedMain = inShop && image.role === 'main'
   return (
     <li className={styles.photo}>
       <div className={styles.photoFrame}>

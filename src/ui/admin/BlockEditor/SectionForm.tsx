@@ -461,7 +461,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
                 {...p}
                 name={`${path}.chart`}
                 value={block.chart}
-                onChange={(e) => update({ ...block, chart: e.target.value as typeof block.chart, unit: e.target.value === 'women' ? (block.unit ?? 'cm') : undefined })}
+                onChange={(e) => update({ ...block, chart: e.target.value as typeof block.chart })}
               >
                 {Object.entries(SIZE_CHART_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -471,16 +471,14 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
               </Select>
             )}
           </Field>
-          {block.chart === 'women' ? (
-            <Field id={`${id}-unit`} label="Body measurements in" hint="The women’s chart shows one at a time; add a second chart for the other.">
-              {(p) => (
-                <Select {...p} name={`${path}.unit`} value={block.unit ?? 'cm'} onChange={(e) => update({ ...block, unit: e.target.value as 'cm' | 'in' })}>
-                  <option value="cm">Centimetres</option>
-                  <option value="in">Inches</option>
-                </Select>
-              )}
-            </Field>
-          ) : null}
+          <Field id={`${id}-unit`} label="Measurements in" hint="A chart shows one at a time; add a second chart for the other.">
+            {(p) => (
+              <Select {...p} name={`${path}.unit`} value={block.unit ?? 'cm'} onChange={(e) => update({ ...block, unit: e.target.value as 'cm' | 'in' })}>
+                <option value="cm">Centimetres</option>
+                <option value="in">Inches</option>
+              </Select>
+            )}
+          </Field>
           {when}
         </>
       )

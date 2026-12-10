@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { setStatusAction } from '@/app/actions/admin/products'
 import { countLabel } from '@/lib/admin-format'
-import { SIDE_LABELS, SIZE_SYSTEMS, variantTitle } from '@/lib/admin-products'
+import { SIZE_SYSTEMS, variantTitle } from '@/lib/admin-products'
+import { asSizeSystem } from '@/lib/sizes'
 import { gstRatePercent } from '@/lib/gst'
 import { formatINR } from '@/lib/money'
 import type { AuditEntry } from '@/server/admin/audit'
@@ -70,7 +71,7 @@ async function ProductOffice({ params }: { params: Params }) {
     publish: can(staff.role, 'products.publish'),
     adjust: can(staff.role, 'stock.adjust'),
   }
-  const category = `${SIDE_LABELS[product.side]}, ${product.category.name.toLowerCase()}`
+  const category = product.category.name
   const styleCode = product.details.styleCode
   const now = new Date()
 
@@ -347,9 +348,13 @@ function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; l
         { label: 'Fabric', value: fabrics.find((f) => f.id === product.fabricId)?.name ?? null },
         { label: 'Composition', value: d.composition },
         { label: 'Lining', value: d.lining ?? null },
-        { label: 'Country of origin', value: d.countryOfOrigin, hint: d.importMonth ? `Imported ${d.importMonth}` : undefined },
+        {
+          label: 'Country of origin',
+          value: d.countryOfOrigin,
+          hint: d.manufactureMonth ? `Made ${d.manufactureMonth}` : d.importMonth ? `Imported ${d.importMonth}` : undefined,
+        },
         { label: 'Care', value: d.care.length ? d.care.map((c) => c.label).join('. ') + '.' : null },
-        { label: 'Sizes', value: SIZE_SYSTEMS.find((s) => s.value === product.sizeSystem)?.label ?? product.sizeSystem },
+        { label: 'Sizes', value: SIZE_SYSTEMS.find((s) => s.value === asSizeSystem(product.sizeSystem))?.label ?? product.sizeSystem },
         { label: 'Fit', value: d.fit ?? null },
         { label: 'HSN', value: <span className="num">{product.hsn}</span> },
         { label: 'GST', value: gst },

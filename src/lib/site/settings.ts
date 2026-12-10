@@ -271,8 +271,10 @@ const navList = (what: string, max: number, labelMax = 32) =>
 
 export const menusSettingsSchema = z.object({
   nav: z.object({
-    women: navList('the Women menu', 12),
-    men: navList('the Men menu', 12),
+    // The shop sells men only (MONOCUFF.md §3): the women's menu is no longer edited and starts
+    // empty, and a stored one still parses.
+    women: z.array(navItemSchema).max(12).default([]),
+    men: navList('the menu', 12),
   }),
   /** The services column of the desktop menu's panels. */
   services: navList('the services column', 6, 60),

@@ -6,7 +6,7 @@
  *
  * The address is the state. Filters are repeated parameters, as a plain GET form writes them:
  *
- *   /women/coats-jackets?size=S&size=M&colour=ink&fabric=waxed-cotton&price=40000-60000&sale=1&sort=price-asc&page=2
+ *   /men/oxford-shirts?size=M&size=L&colour=sky&fabric=oxford-cotton&price=800-999&sale=1&sort=price-asc&page=2
  *
  * Within a filter the values are alternatives (S or M); different filters narrow each other.
  * `page=2` shows the first two pages, so "Load more" works as a plain link.
@@ -14,7 +14,7 @@
 
 import { formatINR, type Paise } from './money'
 import { stockLine, type SizeStock } from './product-display'
-import type { SizeSystem } from './sizes'
+import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
 
 /** Items per page; a multiple of 2, 3 and 4 so only the last row of a collection can be short. */
 export const PAGE_SIZE = 12
@@ -52,12 +52,14 @@ export interface PriceBand {
 
 const R = (rupees: number): Paise => rupees * 100
 
-/** Fixed bands across the shop, so a band means the same on every page. Prices include GST. */
+/**
+ * Fixed bands across the shop, so a band means the same on every page, cut for shirts at ₹699 to
+ * ₹1,199 (design/MONOCUFF.md §1). Prices include GST.
+ */
 export const PRICE_BANDS: readonly PriceBand[] = [
-  { id: 'under-20000', label: `Under ${formatINR(R(20_000))}`, matches: (p) => p < R(20_000) },
-  { id: '20000-40000', label: `${formatINR(R(20_000))} to ${formatINR(R(40_000))}`, matches: (p) => p >= R(20_000) && p < R(40_000) },
-  { id: '40000-60000', label: `${formatINR(R(40_000))} to ${formatINR(R(60_000))}`, matches: (p) => p >= R(40_000) && p <= R(60_000) },
-  { id: 'over-60000', label: `Above ${formatINR(R(60_000))}`, matches: (p) => p > R(60_000) },
+  { id: 'under-800', label: `Under ${formatINR(R(800))}`, matches: (p) => p < R(800) },
+  { id: '800-999', label: `${formatINR(R(800))} to ${formatINR(R(999))}`, matches: (p) => p >= R(800) && p < R(1_000) },
+  { id: 'from-1000', label: `${formatINR(R(1_000))} and above`, matches: (p) => p >= R(1_000) },
 ]
 
 export function priceBand(id: string): PriceBand | undefined {
@@ -209,6 +211,18 @@ export function isOnSale(item: Pick<ListingItem, 'price' | 'compareAtPrice'>): b
   return item.compareAtPrice != null && item.compareAtPrice > item.price
 }
 
+/** Words that keep their capital inside a sentence: places and the cloths named after them. */
+const PROPER_WORDS = /^(Oxford|Cuban|Madras|Irish|Shetland|Harris|Scottish|Italian|Portuguese|Tyrolean|Indian)\b/
+
+/**
+ * A name as it reads inside a sentence: "Linen shirts" → "linen shirts", while "Oxford shirts"
+ * and "Cuban collar shirts" keep their capital (they are named after a place). Only the first
+ * letter changes, so a capital the owner typed later in a name stays.
+ */
+export function nameInSentence(name: string): string {
+  return PROPER_WORDS.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1)
+}
+
 /** "Brown check" → "brown-check". */
 export function slugify(text: string): string {
   return text
@@ -286,20 +300,14 @@ export interface Facets {
   sale: { count: number; selected: boolean } | null
 }
 
-const LETTER_SIZES = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL']
-const WOMEN_CONVERSION: Record<string, string> = {
-  XS: 'UK 6, EU 34',
-  S: 'UK 8, EU 36',
-  M: 'UK 10, EU 38',
-  L: 'UK 12, EU 40',
-  XL: 'UK 14, EU 42',
-}
+/** Letter sizes in wearing order; 2XL is XXL and XXXL is 3XL, as labels write them either way. */
+const LETTER_RANK: Record<string, number> = { XXS: 0, XS: 1, S: 2, M: 3, L: 4, XL: 5, XXL: 6, '2XL': 6, XXXL: 7, '3XL': 7, '4XL': 8, '5XL': 9 }
 
 /** Letter sizes in wearing order, then numeric sizes from smallest, then anything else. */
 export function compareSizes(a: string, b: string): number {
-  const la = LETTER_SIZES.indexOf(a)
-  const lb = LETTER_SIZES.indexOf(b)
-  if (la !== -1 || lb !== -1) return la === -1 ? 1 : lb === -1 ? -1 : la - lb
+  const la = LETTER_RANK[a.toUpperCase()]
+  const lb = LETTER_RANK[b.toUpperCase()]
+  if (la !== undefined || lb !== undefined) return la === undefined ? 1 : lb === undefined ? -1 : la - lb || a.localeCompare(b)
   const na = Number(a)
   const nb = Number(b)
   if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb
@@ -308,39 +316,52 @@ export function compareSizes(a: string, b: string): number {
   return a.localeCompare(b)
 }
 
-/** The line beside a size in the Size filter: "UK 8, EU 36" for women's sizes, "40 in chest" for men's coats. */
-export function sizeNote(system: SizeSystem, size: string): string | undefined {
-  if (system === 'women-letter') return WOMEN_CONVERSION[size]
-  if (system === 'men-chest') return `${size} in chest`
-  return undefined
-}
+/** The shirt chart's sizes as the Size filter reads them: their order, and the Indian size (the chest in inches) of each. */
+export type ChartSizes = readonly { size: string; chestIn: number }[]
 
 /**
- * The line under the size buttons in the phone sheet: the conversion of the chosen sizes ("S is
- * UK 8 and EU 36."), or the range when none or several are chosen. Women's letter sizes only.
+ * The order of the sizes in the Size filter: the live shirt chart's order (Catalogue, Size guide),
+ * so a size the owner adds or moves there is offered in its place; sizes the chart does not have
+ * follow, in wearing order.
+ */
+export function sizeOrder(chart: ChartSizes | undefined): (a: string, b: string) => number {
+  const place = new Map((chart ?? []).map((row, index) => [row.size, index]))
+  return (a, b) => {
+    const pa = place.get(a)
+    const pb = place.get(b)
+    if (pa !== undefined || pb !== undefined) return pa === undefined ? 1 : pb === undefined ? -1 : pa - pb
+    return compareSizes(a, b)
+  }
+}
+
+/** The line beside a size in the Size filter: "40 in chest", the Indian size of a shirt size from the chart. */
+export function sizeNote(system: SizeSystem, size: string, chart?: ChartSizes): string | undefined {
+  if (system !== 'shirt') return undefined
+  const chestIn = chart?.find((row) => row.size === size)?.chestIn ?? SHIRT_INDIAN_SIZES[size]
+  return chestIn ? `${chestIn} in chest` : undefined
+}
+
+const CHEST_NOTE = /^(\d+) in chest$/
+
+/**
+ * The line under the size buttons in the phone sheet, where the notes beside the sizes do not
+ * show: the chest each chosen size fits ("M fits a 40 in chest."), or the range when none or
+ * several are chosen. Shirt sizes only.
  */
 export function sizeConversionNote(options: readonly FacetOption[]): string | null {
-  const women = options.filter((o) => WOMEN_CONVERSION[o.value] && o.note === WOMEN_CONVERSION[o.value])
-  if (!women.length) return null
-  const picked = women.filter((o) => o.selected)
-  if (picked.length > 0 && picked.length < 3) {
-    return picked
-      .map((o) => {
-        const [uk, eu] = WOMEN_CONVERSION[o.value]!.split(', ')
-        return `${o.value} is ${uk} and ${eu}.`
-      })
-      .join(' ')
-  }
-  const firstSize = women[0]!
-  const lastSize = women[women.length - 1]!
-  if (firstSize === lastSize) {
-    const [uk, eu] = WOMEN_CONVERSION[firstSize.value]!.split(', ')
-    return `${firstSize.value} is ${uk} and ${eu}.`
-  }
-  const [ukFrom, euFrom] = WOMEN_CONVERSION[firstSize.value]!.split(', ')
-  const [ukTo, euTo] = WOMEN_CONVERSION[lastSize.value]!.split(', ')
+  const shirts = options.flatMap((o) => {
+    const inches = o.note ? CHEST_NOTE.exec(o.note)?.[1] : undefined
+    return inches ? [{ option: o, inches }] : []
+  })
+  if (!shirts.length) return null
+  const picked = shirts.filter((s) => s.option.selected)
+  const one = (s: (typeof shirts)[number]) => `${s.option.value} fits a ${s.inches} in chest.`
+  if (picked.length > 0 && picked.length < 3) return picked.map(one).join(' ')
+  const first = shirts[0]!
+  const last = shirts[shirts.length - 1]!
+  if (first === last) return one(first)
   // Worded as the product page's line under the size buttons (sizeRangeLine).
-  return `Sizes ${firstSize.value} to ${lastSize.value} are ${ukFrom} to ${ukTo!.replace('UK ', '')} and ${euFrom} to ${euTo!.replace('EU ', '')}.`
+  return `Sizes ${first.option.value} to ${last.option.value} fit a ${first.inches} to ${last.inches} in chest.`
 }
 
 function countWith(items: readonly ListingItem[], query: ListingQuery): number {
@@ -359,7 +380,7 @@ function byCollectionCount(counts: Map<string, number>) {
  * place of the others chosen in its own filter, with every other filter as it is, so the numbers
  * never contradict the grid.
  */
-export function buildFacets(items: readonly ListingItem[], query: ListingQuery, kind: CollectionKind): Facets {
+export function buildFacets(items: readonly ListingItem[], query: ListingQuery, kind: CollectionKind, chart?: ChartSizes): Facets {
   const sizes = new Map<string, SizeSystem>()
   const colours = new Map<string, { name: string; hex: string }>()
   const fabrics = new Map<string, string>()
@@ -384,8 +405,8 @@ export function buildFacets(items: readonly ListingItem[], query: ListingQuery, 
   })
 
   const sizeOptions = [...sizes.keys()]
-    .sort(compareSizes)
-    .map((size) => option('sizes', size, size, { note: sizeNote(sizes.get(size)!, size) }))
+    .sort(sizeOrder(chart))
+    .map((size) => option('sizes', size, size, { note: sizeNote(sizes.get(size)!, size, chart) }))
   const colourOptions = [...colours]
     .map(([slug, c]) => option('colours', slug, c.name, { hex: c.hex }))
     .sort(byCollectionCount(colourTotals))
@@ -431,11 +452,11 @@ export interface ListingResult {
   pageCount: number
 }
 
-/** Filters, counts, sorts and pages a collection. */
-export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery, kind: CollectionKind): ListingResult {
-  const firstPass = buildFacets(items, rawQuery, kind)
+/** Filters, counts, sorts and pages a collection; `chart` orders and notes the sizes (sizeOrder). */
+export function runListing(items: readonly ListingItem[], rawQuery: ListingQuery, kind: CollectionKind, chart?: ChartSizes): ListingResult {
+  const firstPass = buildFacets(items, rawQuery, kind, chart)
   const known = knownValues(rawQuery, firstPass)
-  const facets = known === rawQuery || sameFilters(known, rawQuery) ? firstPass : buildFacets(items, known, kind)
+  const facets = known === rawQuery || sameFilters(known, rawQuery) ? firstPass : buildFacets(items, known, kind, chart)
   const matches = sortItems(
     items.filter((item) => matchesQuery(item, known)),
     known.sort,

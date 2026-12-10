@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import images from '@/data/images.json'
 import { CATEGORIES, PRODUCTS } from '@/server/data/catalogue'
-import { sizeConversionLine } from '@/lib/sizes'
+import { SHIRT_INDIAN_SIZES } from '@/lib/sizes'
+import { cmToHalfInch, conversionLine, formatInches } from '@/lib/size-chart'
 import { store } from '@/theme/store'
 import {
   contentPages,
@@ -201,24 +202,23 @@ describe('journal stories', () => {
 
   it('shows the reading times on the approved boards', () => {
     expect(getStory('making-the-reading-coat')?.readMinutes).toBe(8)
-    expect(getStory('packing-for-a-winter-city-break')?.readMinutes).toBe(6)
     expect(getStory('wool-that-lasts')?.readMinutes).toBe(4)
     expect(getStory('what-happens-at-a-fitting')?.readMinutes).toBe(3)
   })
 
   it('puts the home board’s journal band first: the four newest stories, in its order', () => {
     expect(journalStories.slice(0, 4).map((s) => s.slug)).toEqual([
-      'packing-for-a-winter-city-break',
       'making-the-reading-coat',
       'wool-that-lasts',
       'what-happens-at-a-fitting',
+      'why-we-cut-one-layer-at-a-time',
     ])
   })
 
   it('keeps the Reading Coat story to the board: Shop the story and Read next', () => {
     const s = getStory('making-the-reading-coat')!
     expect(s.side).toBe('men')
-    expect(s.productSlugs).toEqual(['the-reading-coat', 'the-moss-crew', 'the-driving-gloves'])
+    expect(s.productSlugs).toEqual(['the-oxford-shirt', 'the-linen-shirt', 'the-denim-shirt'])
     expect(s.readNext).toBe('wool-that-lasts')
   })
 
@@ -431,17 +431,18 @@ describe('photographs', () => {
 })
 
 describe('size charts', () => {
-  it("agree with the size conversions shown under the size buttons", () => {
-    for (const r of sizeCharts.women) {
-      expect(sizeConversionLine('women-letter', r.size)).toBe(`${r.size} is UK ${r.uk} and EU ${r.eu}.`)
+  it('agree with the Indian sizes shown in the bag and the size filter', () => {
+    for (const r of sizeCharts.shirts) {
+      if (SHIRT_INDIAN_SIZES[r.size] !== undefined) expect(SHIRT_INDIAN_SIZES[r.size], r.size).toBe(r.chestIn)
+      expect(conversionLine('shirt', r.size)).toBe(`${r.size} (${r.chestIn}) fits a ${formatInches(cmToHalfInch(r.fitsChestCm[0]))} to ${formatInches(cmToHalfInch(r.fitsChestCm[1]))} in (${r.fitsChestCm[0]} to ${r.fitsChestCm[1]} cm) chest.`)
     }
+    expect(sizeCharts.shirts.map((r) => `${r.size} (${r.chestIn})`)).toEqual(['S (38)', 'M (40)', 'L (42)', 'XL (44)', 'XXL (46)', '3XL (48)'])
   })
 
   it('cover every size the catalogue sells', () => {
-    const sizes = (system: string) => [...new Set(PRODUCTS.filter((p) => p.sizeSystem === system).flatMap((p) => p.sizes))]
-    expect(sizeCharts.women.map((r) => r.size)).toEqual(expect.arrayContaining(sizes('women-letter')))
-    expect(sizeCharts.menCoats.map((r) => r.size)).toEqual(expect.arrayContaining(sizes('men-chest')))
-    expect(sizeCharts.menKnitwear.map((r) => r.size)).toEqual(expect.arrayContaining(sizes('men-letter')))
-    expect(sizeCharts.gloves.map((r) => r.size)).toEqual(expect.arrayContaining(sizes('glove')))
+    const sizes = [...new Set(PRODUCTS.filter((p) => p.sizeSystem === 'shirt').flatMap((p) => p.sizes))]
+    expect(sizes.length).toBeGreaterThan(0)
+    expect(sizeCharts.shirts.map((r) => r.size)).toEqual(expect.arrayContaining(sizes))
+    expect(PRODUCTS.every((p) => p.sizeSystem === 'shirt')).toBe(true)
   })
 })

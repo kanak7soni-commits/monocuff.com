@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { countLabel, formatStamp } from '@/lib/admin-format'
 import { hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
-import { SIDE_LABELS } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { listOfficeProducts, PRODUCT_SORTS, PRODUCTS_PAGE_SIZE, productFormOptions, type ProductListRow } from '@/server/admin/products'
 import { getStaff, requireStaff } from '@/server/admin/session'
@@ -23,11 +22,6 @@ import { getShopScope } from '@/server/site/sides'
 export const metadata: Metadata = { title: 'Products' }
 
 const PATH = '/admin/products'
-const SIDES = [
-  { value: 'women', label: 'Women' },
-  { value: 'men', label: 'Men' },
-  { value: 'unisex', label: 'Women and men' },
-] as const
 const STOCK = [
   { value: 'sold_out', label: 'A size sold out' },
   { value: 'low', label: 'Low stock (3 or fewer in all)' },
@@ -67,7 +61,6 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
   const params = await searchParams
   await requireStaff('products.view', hrefWith(PATH, params, {}))
   const q = param(params, 'q')
-  const side = oneOf(params, 'side', ['women', 'men', 'unisex'] as const)
   const status = oneOf(params, 'status', ['draft', 'active', 'archived'] as const)
   const stock = oneOf(params, 'stock', ['sold_out', 'low'] as const)
   const categoryParam = Number(param(params, 'category'))
@@ -75,19 +68,18 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
   const page = pageParam(params)
   const options = await productFormOptions()
   const categoryId = options.categories.some((c) => c.id === categoryParam) ? categoryParam : undefined
-  const [{ rows, total }, scope] = await Promise.all([listOfficeProducts({ q, side, status, stock, categoryId, sort, page }), getShopScope()])
-  const active = [q, side, status, stock, categoryId].filter(Boolean).length
+  const [{ rows, total }, scope] = await Promise.all([listOfficeProducts({ q, status, stock, categoryId, sort, page }), getShopScope()])
+  const active = [q, status, stock, categoryId].filter(Boolean).length
   const now = new Date()
 
   return (
     <>
       <FiltersBar action={PATH} label="Filter products" keep={{ sort: param(params, 'sort'), dir: param(params, 'dir') }} active={active}>
         <FilterSearch name="q" label="Search" hint="Name, style code or SKU" defaultValue={q} />
-        <FilterSelect name="side" label="Side" options={SIDES} defaultValue={side} allLabel="Any side" />
         <FilterSelect
           name="category"
           label="Category"
-          options={options.categories.map((c) => ({ value: String(c.id), label: `${c.name} (${SIDE_LABELS[c.side].toLowerCase()}${c.hidden ? ', hidden from the shop' : ''})` }))}
+          options={options.categories.map((c) => ({ value: String(c.id), label: c.hidden ? `${c.name} (hidden from the shop)` : c.name }))}
           defaultValue={categoryId ? String(categoryId) : undefined}
         />
         <FilterSelect name="status" label="Status" options={statusOptions('product')} defaultValue={status} />
@@ -131,7 +123,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
               </>
             ),
           },
-          { key: 'category', header: 'Category', cell: (p) => `${SIDE_LABELS[p.side]}, ${p.category.toLowerCase()}` },
+          { key: 'category', header: 'Category', cell: (p) => p.category },
           { key: 'price', header: 'Price', sort: 'price', firstDir: 'desc', align: 'end', cell: (p) => <Price amount={p.price} was={p.compareAtPrice} size="sm" /> },
           {
             key: 'stock',

@@ -9,15 +9,13 @@ import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../_shell/SiteScreen'
 import styles from '../_catalogue/catalogue.module.css'
 import { SizeChartsEditor } from './SizeChartsEditor'
-import { closedEntryLine } from '@/lib/admin-sides'
-import { getShopScope } from '@/server/site/sides'
 
 export const metadata: Metadata = { title: 'Size guide' }
 
 /**
- * /admin/size-guide: the size charts (the `size-charts` document). Everyone in the office reads
- * them; managers and owners change them and restore an earlier version. The words of the size
- * guide page around the charts are in Site, Pages.
+ * /admin/size-guide: the shirt size chart (the `size-charts` document). Everyone in the office
+ * reads it; managers and owners change it and restore an earlier version. New products start with
+ * its sizes. The words of the size guide page around the chart are in Site, Pages.
  */
 export default function SizeGuideScreen() {
   return (
@@ -32,21 +30,15 @@ export default function SizeGuideScreen() {
 
 async function Editor() {
   const staff = await requireStaff('content.view', '/admin/size-guide')
-  const [document, history, scope] = await Promise.all([readDocument('size-charts'), documentHistory('size-charts'), getShopScope()])
+  const [document, history] = await Promise.all([readDocument('size-charts'), documentHistory('size-charts')])
   const canEdit = can(staff.role, 'content.edit')
   return (
     <>
       <p className={styles.note}>
-        The charts on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on every product page,
-        with its size finder. The words around the charts are written in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). Each chart keeps its own columns, because the size finder and the line
-        under the size buttons read them; add measurements of your own, such as an inside leg, under a chart.
+        The chart on <a href="/help/size-guide" target="_blank" rel="noopener">the size guide page<span className="visually-hidden"> (opens in a new tab)</span></a> and in the size guide on every product page,
+        with its size finder. The words around the chart are written in <Link href="/admin/site/pages">Site, Pages</Link> (Size guide). The chart keeps its own columns, because the size finder and the line
+        under the size buttons read them; add measurements of your own, such as the collar, under it. A new product starts with the chart’s sizes, in its order, and the size filter on the shop lists sizes in that order.
       </p>
-      {scope.closed ? (
-        // The closed side's charts stay here, editable; the shop leaves their sections out (spec/SIDES.md §20.7).
-        <p className={styles.note}>
-          {scope.closed === 'men' ? 'The men’s coat and knitwear charts' : 'The women’s chart'}: {closedEntryLine(scope.closed)}
-        </p>
-      ) : null}
       <SizeChartsEditor
         value={document.value}
         version={document.info.version}

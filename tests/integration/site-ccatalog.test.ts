@@ -231,41 +231,41 @@ describe('categories', () => {
   })
 
   it('are hidden from the shop at once, leaving the menus, Shop by category and the proxy’s list, their products still on sale, and shown again', async () => {
-    const knitwear = (await category('women', 'knitwear'))!
-    const rollNeck = (await db.select({ status: products.status }).from(products).where(eq(products.slug, 'the-roll-neck')))[0]
-    expect(rollNeck?.status).toBe('active')
-    const hidden = await as('manager', () => setCategoryHiddenAction(null, form({ id: String(knitwear.id), hidden: 'true' })))
-    expect(hidden).toMatchObject({ ok: true, message: 'Knitwear is hidden. Its page and menu links are off the shop; its products are still on sale.' })
+    const linen = (await category('men', 'linen-shirts'))!
+    const linenShirt = (await db.select({ status: products.status }).from(products).where(eq(products.slug, 'the-linen-shirt')))[0]
+    expect(linenShirt?.status).toBe('active')
+    const hidden = await as('manager', () => setCategoryHiddenAction(null, form({ id: String(linen.id), hidden: 'true' })))
+    expect(hidden).toMatchObject({ ok: true, message: 'Linen shirts is hidden. Its page and menu links are off the shop; its products are still on sale.' })
     expect(tagsExpired()).toEqual(['catalog', 'site:categories'])
-    expect((await readCollectionSlugs()).women).not.toContain('knitwear')
-    expect((await readCollectionSlugs()).men).toContain('knitwear')
-    expect(await getCollection('women', 'knitwear')).toBeNull()
-    expect((await getCategories('women')).map((c) => c.slug)).not.toContain('knitwear')
-    expect((await getSettings()).menus.nav.women.map((item) => item.href)).not.toContain('/women/knitwear')
+    expect((await readCollectionSlugs()).men).not.toContain('linen-shirts')
+    expect((await readCollectionSlugs()).men).toContain('oxford-shirts')
+    expect(await getCollection('men', 'linen-shirts')).toBeNull()
+    expect((await getCategories('men')).map((c) => c.slug)).not.toContain('linen-shirts')
+    expect((await getSettings()).menus.nav.men.map((item) => item.href)).not.toContain('/men/linen-shirts')
     // The stored menus keep the link for when it is shown again.
-    expect((await readDocument('settings.menus')).value.nav.women.map((item) => item.href)).toContain('/women/knitwear')
+    expect((await readDocument('settings.menus')).value.nav.men.map((item) => item.href)).toContain('/men/linen-shirts')
     // Its products stay on sale: their own pages and New in. A product page's breadcrumb leaves the
-    // hidden collection out rather than leading to "not found"; a men's knitwear page keeps its own.
-    expect((await getCollection('women', 'new-in'))?.kind).toBe('new-in')
-    expect((await db.select({ status: products.status }).from(products).where(eq(products.slug, 'the-roll-neck')))[0]?.status).toBe('active')
-    const rollNeckPage = (await getProduct('the-roll-neck'))!
-    expect(rollNeckPage.category).toMatchObject({ slug: 'knitwear', shown: false })
-    expect(productCrumbs(rollNeckPage).map((crumb) => crumb.label)).toEqual(['Women', rollNeckPage.name])
-    expect((await getProduct('the-moss-crew'))!.category).toMatchObject({ slug: 'knitwear', shown: true })
+    // hidden collection out rather than leading to "not found"; another category's page keeps its own.
+    expect((await getCollection('men', 'new-in'))?.kind).toBe('new-in')
+    expect((await db.select({ status: products.status }).from(products).where(eq(products.slug, 'the-linen-shirt')))[0]?.status).toBe('active')
+    const linenPage = (await getProduct('the-linen-shirt'))!
+    expect(linenPage.category).toMatchObject({ slug: 'linen-shirts', shown: false })
+    expect(productCrumbs(linenPage).map((crumb) => crumb.label)).toEqual(['Home', linenPage.name])
+    expect((await getProduct('the-oxford-shirt'))!.category).toMatchObject({ slug: 'oxford-shirts', shown: true })
     // The office still reads it, marked, and the product editor's category list says it is hidden.
-    expect((await listOfficeCategories()).find((c) => c.id === knitwear.id)).toMatchObject({ hidden: true, path: '/women/knitwear' })
+    expect((await listOfficeCategories()).find((c) => c.id === linen.id)).toMatchObject({ hidden: true, path: '/men/linen-shirts' })
     const choices = (await productFormOptions()).categories
-    expect(choices.find((c) => c.id === knitwear.id)).toMatchObject({ name: 'Knitwear', hidden: true })
-    expect(choices.find((c) => c.side === 'women' && c.slug === 'coats-jackets')).toMatchObject({ hidden: false })
+    expect(choices.find((c) => c.id === linen.id)).toMatchObject({ name: 'Linen shirts', hidden: true })
+    expect(choices.find((c) => c.slug === 'oxford-shirts')).toMatchObject({ hidden: false })
 
-    const again = await as('manager', () => setCategoryHiddenAction(null, form({ id: String(knitwear.id), hidden: 'true' })))
-    expect(again).toMatchObject({ ok: true, message: 'Knitwear is already hidden.' })
-    const shown = await as('owner', () => setCategoryHiddenAction(null, form({ id: String(knitwear.id), hidden: 'false' })))
-    expect(shown.message).toBe('Knitwear is on the shop again at /women/knitwear, with its menu links.')
-    expect((await getSettings()).menus.nav.women.map((item) => item.href)).toContain('/women/knitwear')
-    expect((await readCollectionSlugs()).women).toContain('knitwear')
-    expect((await getProduct('the-roll-neck'))!.category.shown).toBe(true)
-    expect(await audit('category', knitwear.id)).toEqual(['category.hidden', 'category.shown'])
+    const again = await as('manager', () => setCategoryHiddenAction(null, form({ id: String(linen.id), hidden: 'true' })))
+    expect(again).toMatchObject({ ok: true, message: 'Linen shirts is already hidden.' })
+    const shown = await as('owner', () => setCategoryHiddenAction(null, form({ id: String(linen.id), hidden: 'false' })))
+    expect(shown.message).toBe('Linen shirts is on the shop again at /men/linen-shirts, with its menu links.')
+    expect((await getSettings()).menus.nav.men.map((item) => item.href)).toContain('/men/linen-shirts')
+    expect((await readCollectionSlugs()).men).toContain('linen-shirts')
+    expect((await getProduct('the-linen-shirt'))!.category.shown).toBe(true)
+    expect(await audit('category', linen.id)).toEqual(['category.hidden', 'category.shown'])
   })
 
   it('are reordered within their side, the shop’s lists following', async () => {
@@ -426,13 +426,15 @@ describe('the size charts', () => {
   it('refuse a chart out of order in plain words, beside the cell, and save nothing', async () => {
     const before = await readDocument('size-charts')
     const charts = structuredClone(before.value) as SizeCharts
-    charts.women[2]!.bust = 84
-    charts.menKnitwear[1]!.chestIn = [40, 38]
+    charts.shirts[2]!.chestIn = 40
+    charts.shirts[1]!.fitsChestCm = [102, 97]
+    charts.shirts[3]!.chestCm = 110
     const result = await save('manager', charts)
     expect(result.ok).toBe(false)
     expect(errorsOf(result)).toMatchObject({
-      'women.2.bust': 'Bust for size M must be larger than for size S.',
-      'menKnitwear.1.chestIn.1': 'The chest for size M must run from the smaller measurement to the larger.',
+      'shirts.2.chestIn': 'The Indian size for size L must be larger than for size M.',
+      'shirts.1.fitsChestCm.1': 'The chest for size M must run from the smaller measurement to the larger.',
+      'shirts.3.chestCm': 'The shirt’s chest for size XL must be larger than the largest chest it fits, or it will not button.',
     })
     expect((await readDocument('size-charts')).info.version).toBe(before.info.version)
   })
@@ -440,16 +442,16 @@ describe('the size charts', () => {
   it('take a measurement of the shop’s own, checked by name and number, and drop it again', async () => {
     const before = await readDocument('size-charts')
     const base = structuredClone(before.value) as SizeCharts
-    const nameless = await save('manager', { ...base, extra: { menCoats: [{ label: 'Chest', unit: 'cm' }] }, menCoats: base.menCoats.map((row) => ({ ...row, more: [60] })) })
-    expect(errorsOf(nameless)['extra.menCoats.0.label']).toBe('Chest is already a column of this chart. Choose another name.')
-    const missing = await save('manager', { ...base, extra: { menCoats: [{ label: 'Sleeve', unit: 'cm' }] } })
-    expect(errorsOf(missing)['menCoats.0.more.0']).toBe('Enter sleeve for size 36.')
+    const nameless = await save('manager', { ...base, extra: { shirts: [{ label: 'Chest', unit: 'cm' }] }, shirts: base.shirts.map((row) => ({ ...row, more: [60] })) })
+    expect(errorsOf(nameless)['extra.shirts.0.label']).toBe('Chest is already a column of this chart. Choose another name.')
+    const missing = await save('manager', { ...base, extra: { shirts: [{ label: 'Collar', unit: 'cm' }] } })
+    expect(errorsOf(missing)['shirts.0.more.0']).toBe('Enter collar for size S.')
 
-    const sleeve = { ...base, extra: { menCoats: [{ label: 'Sleeve', unit: 'cm' as const }] }, menCoats: base.menCoats.map((row, i) => ({ ...row, more: [62 + i] })) }
-    expect((await save('manager', sleeve)).ok).toBe(true)
+    const collar = { ...base, extra: { shirts: [{ label: 'Collar', unit: 'cm' as const }] }, shirts: base.shirts.map((row, i) => ({ ...row, more: [38 + i] })) }
+    expect((await save('manager', collar)).ok).toBe(true)
     const live = await getSizeCharts()
-    expect(live.extra).toEqual({ menCoats: [{ label: 'Sleeve', unit: 'cm' }] })
-    expect(live.menCoats[0]!.more).toEqual([62])
+    expect(live.extra).toEqual({ shirts: [{ label: 'Collar', unit: 'cm' }] })
+    expect(live.shirts[0]!.more).toEqual([38])
     expect((await save('manager', base)).ok).toBe(true)
     expect((await getSizeCharts()).extra).toBeUndefined()
   })
@@ -457,14 +459,14 @@ describe('the size charts', () => {
   it('save at once for the size guide page and the drawer, with a version that can be restored', async () => {
     const before = await readDocument('size-charts')
     const charts = structuredClone(before.value) as SizeCharts
-    charts.women[2] = { ...charts.women[2]!, bust: 89, waist: 71 }
-    charts.gloves.push({ size: '9.5', aroundIn: 9.5, aroundCm: 24 })
+    charts.shirts[1] = { ...charts.shirts[1]!, lengthCm: 75, sleeveCm: 64 }
+    charts.shirts.push({ size: '4XL', chestIn: 50, fitsChestCm: [127, 132], chestCm: 133, lengthCm: 81, shoulderCm: 52, sleeveCm: 67 })
     const saved = await save('manager', charts)
     expect(saved).toMatchObject({ ok: true, version: before.info.version + 1 })
     expect(tagsExpired()).toEqual(expect.arrayContaining(['site:doc:size-charts']))
     const live = await getSizeCharts()
-    expect(live.women[2]).toMatchObject({ size: 'M', bust: 89, waist: 71 })
-    expect(live.gloves.at(-1)).toEqual({ size: '9.5', aroundIn: 9.5, aroundCm: 24 })
+    expect(live.shirts[1]).toMatchObject({ size: 'M', lengthCm: 75, sleeveCm: 64 })
+    expect(live.shirts.at(-1)).toMatchObject({ size: '4XL', chestIn: 50 })
 
     const stale = await save('owner', startingCharts, before.info.version)
     expect(stale).toMatchObject({ ok: false, conflict: true })

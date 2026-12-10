@@ -7,20 +7,22 @@ import { startingSettings } from '@/lib/site/starting-settings'
  * /sitemap.xml and /robots.txt with one side off (spec/SIDES.md §17.1, §17.4): only the side open,
  * the products on sale and the stories shown; a side turned on again dated the moment it came back;
  * robots unchanged (closed addresses are not disallowed, so crawlers see their 404 and drop them).
+ * The shop sells men only (MONOCUFF.md §3): its home page is the bare address, and the women's
+ * rows below are made up, to show they stay out.
  */
 
 const PRODUCTS = [
-  { slug: 'the-ink-coat', side: 'women' },
-  { slug: 'the-bias-slip', side: 'women' },
-  { slug: 'the-reading-coat', side: 'men' },
-  { slug: 'the-driving-gloves', side: 'unisex' },
+  { slug: 'the-wrap-blouse', side: 'women' },
+  { slug: 'the-oxford-shirt', side: 'men' },
+  { slug: 'the-linen-shirt', side: 'men' },
+  { slug: 'the-pocket-square', side: 'unisex' },
 ] as const
 
 const CATEGORIES = {
-  women: [{ slug: 'coats-jackets', name: 'Coats & jackets', count: 5 }],
+  women: [{ slug: 'blouses', name: 'Blouses', count: 1 }],
   men: [
-    { slug: 'coats-jackets', name: 'Coats & jackets', count: 1 },
-    { slug: 'tailoring', name: 'Tailoring', count: 0 },
+    { slug: 'oxford-shirts', name: 'Oxford shirts', count: 1 },
+    { slug: 'formal-shirts', name: 'Formal shirts', count: 0 },
   ],
 }
 
@@ -54,39 +56,45 @@ beforeEach(() => {
 
 describe('the sitemap by state (§17.4)', () => {
   it('lists both sides while both are open', async () => {
+    state.scope = scopeForState('both')
     const urls = await paths()
-    expect(urls).toEqual(expect.arrayContaining(['/women', '/men', '/women/coats-jackets', '/men/coats-jackets', '/products/the-reading-coat', '/products/the-ink-coat', '/journal/making-the-reading-coat']))
+    expect(urls).toEqual(expect.arrayContaining(['/women', '/men', '/women/blouses', '/men/oxford-shirts', '/products/the-oxford-shirt', '/products/the-wrap-blouse', '/journal/making-the-reading-coat']))
   })
 
   it('lists only the side open, its products on sale and the stories shown, with Women only', async () => {
     state.scope = scopeForState('women')
     const urls = await paths()
     expect(urls.filter((u) => u === '/men' || u.startsWith('/men/'))).toEqual([])
-    expect(urls).not.toContain('/products/the-reading-coat')
+    expect(urls).not.toContain('/products/the-oxford-shirt')
     expect(urls).not.toContain('/journal/making-the-reading-coat')
-    expect(urls).toEqual(expect.arrayContaining(['/women', '/women/new-in', '/women/sale', '/women/coats-jackets', '/products/the-ink-coat', '/products/the-driving-gloves', '/fabrics', '/journal']))
+    // The women's menu starts empty (MONOCUFF.md §3), so its New in and Sale are not listed.
+    expect(urls).toEqual(expect.arrayContaining(['/', '/women/blouses', '/products/the-wrap-blouse', '/products/the-pocket-square', '/fabrics', '/journal']))
     // Written pages stay, whatever the sides.
     for (const page of contentPages) expect(urls).toContain(page.href)
   })
 
-  it('lists only the men’s side with Men only', async () => {
+  it('lists the home page at the bare address and only the men’s side with Men only, the shop’s state', async () => {
     state.scope = scopeForState('men')
     const urls = await paths()
     expect(urls.filter((u) => u === '/women' || u.startsWith('/women/'))).toEqual([])
-    expect(urls).not.toContain('/products/the-ink-coat')
-    expect(urls).not.toContain('/journal/packing-for-a-winter-city-break')
-    expect(urls).toEqual(expect.arrayContaining(['/men', '/men/coats-jackets', '/products/the-reading-coat', '/products/the-driving-gloves']))
+    // /men answers 308 to the home page, so it is not listed itself.
+    expect(urls).not.toContain('/men')
+    expect(urls).not.toContain('/products/the-wrap-blouse')
+    expect(urls).toEqual(expect.arrayContaining(['/', '/men/new-in', '/men/sale', '/men/oxford-shirts', '/products/the-oxford-shirt', '/products/the-linen-shirt', '/products/the-pocket-square', '/journal/making-the-reading-coat']))
     // An empty category stays out, as always.
-    expect(urls).not.toContain('/men/tailoring')
+    expect(urls).not.toContain('/men/formal-shirts')
+    // Written pages stay.
+    for (const page of contentPages) expect(urls).toContain(page.href)
   })
 
   it('dates a side turned on again the moment it came back, so crawlers visit it soon', async () => {
     const back = new Date('2026-11-02T09:00:00Z')
+    state.scope = scopeForState('both')
     state.turnedOnAt = { women: null, men: back }
     const entries = await sitemap()
     const at = (path: string) => entries.find((e) => e.url === `${BASE}${path}`)?.lastModified
     expect(at('/men')).toEqual(back)
-    expect(at('/men/coats-jackets')).toEqual(back)
+    expect(at('/men/oxford-shirts')).toEqual(back)
     expect(at('/men/new-in')).toEqual(back)
     expect(at('/women')).toBeUndefined()
   })

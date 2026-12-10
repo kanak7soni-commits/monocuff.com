@@ -34,7 +34,7 @@ async function Editor() {
   return (
     <SharedEditor
       collections={collections}
-      previewHref={`/admin/preview/collections/${example?.side ?? 'women'}/${example?.slug ?? 'new-in'}?from=shared`}
+      previewHref={`/admin/preview/collections/${example?.side ?? 'men'}/${example?.slug ?? 'new-in'}?from=shared`}
       value={document.value}
       version={document.info.version}
       state={draftLine(document.info)}

@@ -12,7 +12,7 @@ import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { derivedSettings } from '@/lib/site/settings'
 import { newThisWeekForm, searchCategoryForm } from '@/lib/rails'
-import { scopeOf, searchDescription, searchLede, searchTerms, type ShopScope } from '@/lib/sides'
+import { searchDescription, searchLede, searchTerms, type ShopScope } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -52,11 +52,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Search',
-    description: searchDescription(settings.store.name, scopeOf(settings.sides)),
+    description: searchDescription(settings.store.name),
     path: '/search',
     noIndex: true,
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 
@@ -80,7 +79,7 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
         <header className={styles.header}>
           <h1 className={styles.title}>Search</h1>
           <p className={styles.count}>
-            {q ? 'Type at least two letters to search.' : searchLede(scope)}
+            {q ? 'Type at least two letters to search.' : searchLede()}
           </p>
         </header>
         <Suggestions query={null} scope={scope} />

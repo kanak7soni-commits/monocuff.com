@@ -106,5 +106,6 @@ export const startingSettings: SiteSettings = {
     houseFace: STARTING_HOUSE_FACE,
     wordmarkTracking: null,
   },
-  sides: { women: true, men: true },
+  // The shop sells men only (MONOCUFF.md §3); nothing in the office can open women.
+  sides: { women: false, men: true },
 }

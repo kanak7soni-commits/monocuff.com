@@ -22,7 +22,6 @@ export async function generateMetadata(): Promise<Metadata> {
     description: DESCRIPTIONS[scopeOf(settings.sides).state],
     path: '/fabrics',
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 

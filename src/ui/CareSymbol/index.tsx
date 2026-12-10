@@ -7,8 +7,18 @@ export type CareSymbolName = CareInstruction['symbol']
 /* ISO 3758 care symbols on a 24 px grid with 1.2 px strokes, as drawn on the care label. */
 const tub = 'M2.5 7 4.5 19h15l2-12M2.5 7c1.6-1.6 3.2-1.6 4.8 0s3.2 1.6 4.7 0 3.2-1.6 4.7 0 3.2 1.6 4.8 0'
 const iron = 'M3 18h18l-.8-4.6C19.6 10.3 17.4 8.5 14.4 8.5H6.6L3 18Z'
+const square = 'M3.5 3.5h17v17h-17Z'
 
 const drawings: Record<CareSymbolName, ReactNode> = {
+  'machine-wash-30': (
+    <>
+      <path d={tub} />
+      {/* The highest washing temperature, in degrees Celsius, written in the tub. */}
+      <text x="12" y="16.6" textAnchor="middle" fontSize="6.6" fontWeight="600" fill="currentColor" stroke="none">
+        30
+      </text>
+    </>
+  ),
   'do-not-wash': <path d={`${tub}M6 10l12 7M18 10 6 17`} />,
   'hand-wash': (
     <>
@@ -39,8 +49,24 @@ const drawings: Record<CareSymbolName, ReactNode> = {
   ),
   'do-not-tumble': (
     <>
-      <path d="M3.5 3.5h17v17h-17ZM4 4l16 16M20 4 4 20" />
+      <path d={`${square}M4 4l16 16M20 4 4 20`} />
       <circle cx="12" cy="12" r="6" />
+    </>
+  ),
+  'tumble-dry-low': (
+    <>
+      <path d={square} />
+      <circle cx="12" cy="12" r="6" />
+      {/* One dot: low heat. */}
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  // Line drying is the line down the square; the two strokes in its corner mean in the shade.
+  'line-dry-shade': <path d={`${square}M12 6.5v11M3.8 8.2 8.2 3.8M3.8 11.2 11.2 3.8`} />,
+  'do-not-dry-clean': (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M4 4l16 16M20 4 4 20" />
     </>
   ),
 }

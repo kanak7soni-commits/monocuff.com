@@ -11,14 +11,13 @@ import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/no
 import styles from './sign-in.module.css'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { store, sides } = await getSettings()
+  const { store } = await getSettings()
   return pageMetadata({
     title: 'Sign in',
     description: `Sign in to ${store.name} or create an account with your mobile number, to track orders and returns and keep your wishlist.`,
     path: '/sign-in',
     noIndex: true,
     siteName: store.name,
-    sides,
   })
 }
 

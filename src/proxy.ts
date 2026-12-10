@@ -2,17 +2,17 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { ADMIN_NO_ACCESS, ADMIN_PASSWORD, ADMIN_SIGN_IN, adminSignInHref, isAdminPath, isInSection, safeAdminPath } from '@/lib/admin-paths'
 import { ADMIN_SECTIONS, can, permissionForPath } from '@/server/admin/permissions'
 import { catalogueChangedAt, pathsChangedAt } from '@/lib/catalogue-changes'
-import { homeSide, scopeOf, UNAVAILABLE_HEADER, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
+import { MEN_ONLY, scopeOf, type ProductSide, type ShopScope, type Side } from '@/lib/sides'
 import { signInHref } from '@/lib/sign-in'
 import { store } from '@/theme/store'
 
 /**
  * Every first path segment the shop answers to. Anything else is answered with the 404 page here,
  * before rendering starts: once a page has begun streaming its static shell (as the /[side] route
- * does for an unknown value), the status is already 200 and can no longer become 404.
+ * does for an unknown value), the status is already 200 and can no longer become 404. The shop
+ * sells men only (MONOCUFF.md §3), so /women and its addresses are ordinary unknown addresses.
  */
 const KNOWN_FIRST_SEGMENTS = new Set([
-  'women',
   'men',
   'products',
   'search',
@@ -52,8 +52,8 @@ const KNOWN_FIRST_SEGMENTS = new Set([
 ])
 
 /*
- * Collections (/women/coats-jackets, /men/new-in) are prerendered for every category. With partial
- * prefetching, the first request for any other second segment (/women/kids) would be served the
+ * Collections (/men/oxford-shirts, /men/new-in) are prerendered for every category. With partial
+ * prefetching, the first request for any other second segment (/men/kids) would be served the
  * route's shared shell with a 200 before the page could call notFound(), so unknown collections
  * are answered here too. The list comes from the catalogue and is kept for a minute; a category
  * changed in the office on this server makes it be read again at once (src/lib/catalogue-changes.ts),
@@ -93,7 +93,7 @@ async function collectionSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Record<'wom
  * again (at most once a second, so a run of unknown addresses cannot keep the database busy).
  */
 const RECHECK_MS = 1_000
-/** Each active product's address with its side (a product of a side that is off answers the closed-side page). */
+/** Each active product's address with its side (a product of a side that is off answers 404). */
 let products: { at: number; slugs: Map<string, ProductSide> } | null = null
 let loadingProducts: Promise<Map<string, ProductSide> | null> | null = null
 
@@ -146,11 +146,9 @@ async function editorialPaths(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, 
 }
 
 /*
- * Which sides are open (Catalogue, Women and Men; spec/SIDES.md §17, §18.2), read straight from the
- * database and kept for a minute like the lists above. Turning a side on or off on this server
- * makes it be read again at once (the action notes the collections list changed); another server
- * behind the same load balancer follows within the minute, and its pages check for themselves
- * (§18.3). If it cannot be read, both sides count as open and the pages answer for themselves.
+ * Which sides are open, read straight from the database and kept for a minute like the lists
+ * above. The shop sells men only (MONOCUFF.md §3) and nothing in the office can open women, so this
+ * is men only; if it cannot be read, the shop is men only all the same.
  */
 let sides: { at: number; scope: ShopScope } | null = null
 let loadingSides: Promise<ShopScope | null> | null = null
@@ -173,85 +171,43 @@ async function shopScope(): Promise<ShopScope | null> {
 }
 
 /**
- * The closed-side page for an address of the side that is off (§10.4): the shop's 404 page, told by
- * a request header which side the address belongs to, so it answers 404 from the first byte and
- * says that side is not sold at present (src/app/not-found.tsx).
- */
-function closedSidePage(request: NextRequest, closed: Side): NextResponse {
-  const headers = new Headers(request.headers)
-  headers.set(UNAVAILABLE_HEADER, closed)
-  return NextResponse.rewrite(new URL('/_not-found', request.url), { request: { headers } })
-}
-
-/**
- * A Server Action posted from a page of the side that is off, drawn before the change (§18.4). It
- * runs and answers for itself ("This item is no longer available."), but it carries the header, so
- * a page drawn again after an action that changed something (a line removed in the bag drawer, a
- * heart pressed for another piece) is the closed-side page, as a fresh visit would be, rather than
- * the ordinary 404.
- */
-function closedSideAction(request: NextRequest, closed: Side): NextResponse {
-  const headers = new Headers(request.headers)
-  headers.set(UNAVAILABLE_HEADER, closed)
-  return NextResponse.next({ request: { headers } })
-}
-
-/**
  * While one side is off the side cookie means nothing (§17.3): it is neither read nor written, and
  * a request that still carries it has it deleted, so the cookie policy's "one cookie" is true.
  */
-function forgetSideCookie(request: NextRequest, response: NextResponse, scope: ShopScope | null): NextResponse {
-  if (scope?.only && request.cookies.has(store.storageKeys.side)) response.cookies.set(store.storageKeys.side, '', { path: '/', maxAge: 0 })
+function forgetSideCookie(request: NextRequest, response: NextResponse, scope: ShopScope): NextResponse {
+  if (scope.only && request.cookies.has(store.storageKeys.side)) response.cookies.set(store.storageKeys.side, '', { path: '/', maxAge: 0 })
   return response
-}
-
-/**
- * The closed-side header is the proxy's own word to the 404 page: one sent by a browser is dropped
- * before the page reads it, so no visitor can make an unknown address claim a side is off.
- */
-function withoutClosedSideHeader(request: NextRequest): { request: { headers: Headers } } | undefined {
-  if (!request.headers.has(UNAVAILABLE_HEADER)) return undefined
-  const headers = new Headers(request.headers)
-  headers.delete(UNAVAILABLE_HEADER)
-  return { request: { headers } }
 }
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const segments = pathname.split('/').filter(Boolean)
   const first = segments[0] ?? ''
-  const passOn = withoutClosedSideHeader(request)
-  if (first === 'admin') return adminResponse(request, passOn)
-  const scope = await shopScope()
+  if (first === 'admin') return adminResponse(request)
+  const scope = (await shopScope()) ?? MEN_ONLY
   const answer = (response: NextResponse) => forgetSideCookie(request, response, scope)
-  const notFoundPage = () => NextResponse.rewrite(new URL('/_not-found', request.url), passOn)
+  const notFoundPage = () => NextResponse.rewrite(new URL('/_not-found', request.url))
 
-  // The bare address opens the side open, else the side the shopper last browsed, Women by default
-  // (always 307, never permanent, keeping the query string: §17.2).
-  if (pathname === '/') {
-    const remembered = request.cookies.get(store.storageKeys.side)?.value === 'men' ? 'men' : null
-    const side = homeSide(scope ?? scopeOf({ women: true, men: true }), scope?.only ? null : remembered)
-    const target = new URL(`/${side}`, request.url)
-    target.search = request.nextUrl.search
-    return answer(NextResponse.redirect(target, 307))
-  }
+  // The bare address is the home page (MONOCUFF.md §3).
+  if (pathname === '/') return answer(NextResponse.next())
   if (!KNOWN_FIRST_SEGMENTS.has(first)) return answer(notFoundPage())
 
-  // A page of the side that is off answers the closed-side page with a 404 (§10.4, §18.2): its home
-  // and every address under it, a product of that side, a story written for it, a fabric only its
-  // pieces use. A Server Action posted from a page drawn before the change is not rewritten: it
-  // answers for itself ("This item is no longer available.", §18.4), and any page drawn after it is
-  // the closed-side page (closedSideAction).
-  const closed = scope?.closed ?? null
-  const pageLoad = request.method === 'GET' || request.method === 'HEAD'
-  const closedAnswer = (side: Side) => answer(pageLoad ? closedSidePage(request, side) : closedSideAction(request, side))
-  if (closed && first === closed) return closedAnswer(closed)
+  // The men's home has one address, the bare one: /men moves there for good, keeping the query.
+  if (first === 'men' && segments.length === 1) {
+    const target = new URL('/', request.url)
+    target.search = request.nextUrl.search
+    return answer(NextResponse.redirect(target, 308))
+  }
 
-  if ((first === 'women' || first === 'men') && segments.length === 2) {
+  // A product, a story or a fabric of the side that is off (a row stored before the shop sold men
+  // only) is an unknown address, as /women is.
+  const closed = scope.closed
+
+  if (first === 'men' && segments.length === 2) {
     const slug = decodeSegment(segments[1]!)
     let known = await collectionSlugs()
-    if (known && !known[first].has(slug)) known = await collectionSlugs(RECHECK_MS)
-    if (known && !known[first].has(slug)) {
+    if (known && !known.men.has(slug)) known = await collectionSlugs(RECHECK_MS)
+    if (known && !known.men.has(slug)) {
       return answer(notFoundPage())
     }
   }
@@ -263,7 +219,7 @@ export async function proxy(request: NextRequest) {
     if (known && !known.has(slug)) {
       return answer(notFoundPage())
     }
-    if (closed && known?.get(slug) === closed) return closedAnswer(closed)
+    if (closed && known?.get(slug) === closed) return answer(notFoundPage())
   }
 
   if (EDITORIAL_SECTIONS.has(first)) {
@@ -273,7 +229,7 @@ export async function proxy(request: NextRequest) {
     if (known && !known.has(path)) {
       return answer(notFoundPage())
     }
-    if (closed && (first === 'journal' || first === 'fabrics') && known?.get(path) === closed) return closedAnswer(closed)
+    if (closed && (first === 'journal' || first === 'fabrics') && known?.get(path) === closed) return answer(notFoundPage())
   }
 
   /*
@@ -289,10 +245,10 @@ export async function proxy(request: NextRequest) {
     if (verdict === 'sign-in') return answer(NextResponse.redirect(new URL(signInHref(pathname), request.url), 307))
     if (verdict === 'not-found') {
       // An invoice keeps the plain print frame ("We can't find that invoice"); the account, the shop's 404.
-      return answer(NextResponse.rewrite(new URL(first === 'invoice' ? '/invoice/unavailable' : '/_not-found', request.url), passOn))
+      return answer(NextResponse.rewrite(new URL(first === 'invoice' ? '/invoice/unavailable' : '/_not-found', request.url)))
     }
   }
-  return answer(NextResponse.next(passOn))
+  return answer(NextResponse.next())
 }
 
 /*
@@ -308,7 +264,7 @@ export async function proxy(request: NextRequest) {
  * office response, redirects included, is kept out of search engines. The pages and Server
  * Actions still check the session and the role for themselves (src/server/admin/session.ts).
  */
-async function adminResponse(request: NextRequest, passOn?: { request: { headers: Headers } }): Promise<NextResponse> {
+async function adminResponse(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl
   const token = request.cookies.get(store.storageKeys.staff)?.value
   const session = token
@@ -341,7 +297,7 @@ async function adminResponse(request: NextRequest, passOn?: { request: { headers
       }
     }
   }
-  const response = goTo && isAdminPath(goTo.split('?')[0]!) ? NextResponse.redirect(new URL(goTo, request.url), 307) : NextResponse.next(passOn)
+  const response = goTo && isAdminPath(goTo.split('?')[0]!) ? NextResponse.redirect(new URL(goTo, request.url), 307) : NextResponse.next()
   if (token && session?.found?.touched && session.options) response.cookies.set(store.storageKeys.staff, token, session.options)
   // A cookie whose session has ended (expired, signed out elsewhere, deactivated) is forgotten.
   if (token && session && !session.found) response.cookies.delete(store.storageKeys.staff)

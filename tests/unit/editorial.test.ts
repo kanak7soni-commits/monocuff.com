@@ -52,7 +52,8 @@ describe('look and story wording', () => {
 
 describe('journal labels', () => {
   const reading = journalStories.find((s) => s.slug === 'making-the-reading-coat')!
-  const travel = journalStories.find((s) => s.slug === 'packing-for-a-winter-city-break')!
+  // The shop sells men only and has no women's story; the labels still work for one stored before.
+  const travel = { category: 'Travel' as const, side: 'women' as const }
   const care = journalStories.find((s) => s.slug === 'wool-that-lasts')!
 
   it('introduces a story from the other side as that side’s journal, as on the Home board', () => {
@@ -67,6 +68,12 @@ describe('journal labels', () => {
     expect(journalLabel(reading)).toBe('Men’s journal')
     expect(journalLabel(travel)).toBe('Women’s journal')
     expect(journalLabel(care)).toBe('Care')
+  })
+
+  it('heads every story with its category while the shop sells one side', () => {
+    expect(journalLabel(reading, 'men')).toBe('Making')
+    expect(storyKicker(reading, 'men', 'men')).toBe('Making')
+    expect(storyKicker(care, 'men', 'men')).toBe('Care')
   })
 })
 

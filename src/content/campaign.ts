@@ -66,64 +66,37 @@ export function photoCredit(src: string): string | null {
   return name && !/pexels/i.test(name) && name !== store.name ? `Photograph by ${name}.` : null
 }
 
-/** Each side's campaign, with each fact's value from `f` (src/lib/site/facts.ts). */
+/**
+ * Each side's campaign, with each fact's value from `f` (src/lib/site/facts.ts). The shop sells
+ * men only (MONOCUFF.md §3): the women's campaign is a dormant copy of the men's, kept so a stored
+ * document still parses, with no women's photograph or words. The photographs are the generated
+ * flat-lays until the editorial photographs arrive.
+ */
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
-  return {
-    women: {
-      title: 'Women’s clothing',
-      description:
-        'Coats for winter and travel, made in Portugal and finished by hand, with knitwear and silk. Complimentary delivery and returns across India.',
-      hero: {
-        src: '/images/editorial/women-hero-fog.jpg',
-        alt: 'A woman in a long black wool coat over a black roll-neck stands in fog among dried hogweed stems on a pale studio floor',
-        position: '50% 100%',
-      },
-      phoneHero: {
-        src: '/images/editorial/women-hero-fog.jpg',
-        alt: 'A woman in a long black wool coat over a black roll-neck stands in fog among dried hogweed stems on a pale studio floor',
-        position: '50% 60%',
-      },
-      heroTitle: 'The Ink Coat in double-faced wool.',
-      look: ['the-ink-coat', 'the-roll-neck'],
-      headline: { text: 'Coats for winter and travel', chalk: 'travel' },
-      intro: `Our ${f.season} coats range from showerproof cotton trenches for milder cities to double-faced wool and loden for a Delhi December or a winter abroad. Each one is made in Portugal, with its seams, buttons and hems finished by hand.`,
-      // With Women only, loden (a fabric only men's pieces use) leaves the paragraph (SIDES.md §5).
-      introOneSide: {
-        women: `Our ${f.season} coats range from showerproof cotton trenches for milder cities to double-faced wool for a Delhi December or a winter abroad. Each one is made in Portugal, with its seams, buttons and hems finished by hand.`,
-      },
-      primary: { label: 'Shop women’s coats', href: '/women/coats-jackets' },
-      secondary: { label: 'How a coat is finished', href: '/journal/making-the-reading-coat' },
-      // With Women only, the men's story gives way to one written for both (SIDES.md §5).
-      secondaryOneSide: { women: { label: 'How a coat is cut', href: '/journal/why-we-cut-one-layer-at-a-time' } },
-      categoryFeature: { slug: 'the-ecru-trench', position: '50% 70%' },
-      // The band shows the first two on sale: the gloves and the Merino Crew, or with Women only the gloves and the Roll-neck (SIDES.md §5.1).
-      gifts: ['the-driving-gloves', 'the-merino-crew', 'the-roll-neck'],
+  const shirts: Campaign = {
+    title: 'Men’s shirts',
+    description: 'Shirts for men in Oxford cotton, cotton-linen, poplin and denim, cut and sewn in Bengaluru, in sizes S to 3XL.',
+    hero: {
+      src: '/images/products/the-oxford-shirt/sky-front.jpg',
+      alt: 'The Oxford Shirt in sky, laid flat, seen from the front',
+      position: '50% 30%',
     },
-    men: {
-      title: 'Men’s clothing',
-      description:
-        'Loden and wool coats for men, made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India.',
-      hero: {
-        src: '/images/editorial/reading-coat-wide.jpg',
-        alt: 'A man in a long loden overcoat sits on a rock among dried grasses and branches, in front of a rust-coloured wall',
-        position: '50% 55%',
-      },
-      phoneHero: {
-        src: '/images/products/reading-coat/7-arms-folded.jpg',
-        alt: 'A man in a long loden overcoat with his arms crossed, against an amber wall',
-        position: '50% 32%',
-      },
-      heroTitle: 'The Reading Coat in loden wool.',
-      look: ['the-reading-coat'],
-      headline: { text: 'The loden coat', chalk: 'loden' },
-      intro:
-        'Loden is a dense, felted wool from Tyrol, in Austria, that keeps off wind and light rain. The Reading Coat is cut long and relaxed, to wear over a jacket.',
-      primary: { label: 'Shop men’s coats', href: '/men/coats-jackets' },
-      secondary: { label: 'Read how the Reading Coat is made', href: '/journal/making-the-reading-coat' },
-      categoryFeature: { slug: 'the-moss-crew', position: '50% 30%' },
-      gifts: ['the-driving-gloves', 'the-merino-crew'],
+    phoneHero: {
+      src: '/images/products/the-oxford-shirt/sky-front.jpg',
+      alt: 'The Oxford Shirt in sky, laid flat, seen from the front',
+      position: '50% 40%',
     },
+    heroTitle: 'The Oxford Shirt in sky.',
+    look: ['the-oxford-shirt'],
+    headline: { text: 'Shirts for every day', chalk: 'Shirts' },
+    intro:
+      `Oxford cotton for the office, cotton-linen for the heat, poplin for occasions and denim for the weekend. Every shirt is cut and sewn in Bengaluru, in sizes S to 3XL, and can be returned within ${f.returnDays} days.`,
+    primary: { label: 'Shop Oxford shirts', href: '/men/oxford-shirts' },
+    secondary: { label: 'See what is new', href: '/men/new-in' },
+    categoryFeature: { slug: 'the-linen-shirt', position: '50% 30%' },
+    gifts: ['the-chambray-shirt', 'the-cuban-collar-shirt'],
   }
+  return { women: shirts, men: shirts }
 }
 
 export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)

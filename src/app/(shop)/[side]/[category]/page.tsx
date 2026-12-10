@@ -44,7 +44,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
   return pageMetadata({
     siteName: settings.store.name,
-    sides: settings.sides,
     title,
     description: collectionDescription(intro ? plainText(intro) : null, title, settings.store.name),
     path: collection.path,

@@ -8,7 +8,7 @@ import { checkCopy } from '@/lib/site/copy-checks'
 import { collectionsFields } from '@/lib/site/copy-fields'
 import { resolveFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { shownPicks } from '@/lib/site/home'
-import { scopeOf } from '@/lib/sides'
+import { MEN_ONLY } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { OfficeCollection } from '@/server/admin/site/home-editors'
 import type { PickedProduct } from '@/server/admin/site/products'
@@ -124,7 +124,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
       return { ...current, fittingsTileHiddenIn: show ? hidden : [...hidden, key] }
     })
 
-  const empty = emptyCollection(collection, resolveFacts(value, values), scopeOf({ women: true, men: true }))
+  const empty = emptyCollection(collection, resolveFacts(value, values), MEN_ONLY)
   const piecesShown = row ? shownPicks(row.productSlugs, shown).map((slug) => productFor(known, slug).name) : []
   // The introduction is left out on phones (the heading and its count stand alone there), so say so
   // before someone checks the shop on a phone and looks for it.

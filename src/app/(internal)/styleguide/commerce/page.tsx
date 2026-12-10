@@ -34,7 +34,6 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/styleguide/commerce',
     noIndex: true,
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 
@@ -337,10 +336,7 @@ function variantFor(product: ProductData, size: string, colourIndex = 0): number
 }
 
 function garmentFor(product: ProductData): string {
-  if (product.sizeSystem === 'glove') return 'Glove'
-  if (product.category.slug.includes('coat')) return 'Coat'
-  if (product.category.slug.includes('knit')) return 'Jumper'
-  return 'Garment'
+  return product.sizeSystem === 'shirt' ? 'Shirt' : 'Garment'
 }
 
 function demoProduct(product: ProductData, stock: Record<number, number>): DemoProduct {

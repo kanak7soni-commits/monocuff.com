@@ -132,7 +132,7 @@ export const blockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('gallery'), images: z.array(figureSchema.extend(when)).min(2, 'A gallery has two or three photographs.').max(3, 'A gallery has two or three photographs.'), ...when }),
   z.object({ type: z.literal('quote'), text: prose('the quotation', 300), cite: optionalProse('who said it', 100), oneSide: oneSideSchema('the quotation', 300), ...when }),
   z.object({ type: z.literal('product'), slug: productSlugSchema, ...when }),
-  z.object({ type: z.literal('sizeChart'), chart: z.enum(['women', 'menCoats', 'menKnitwear', 'gloves']), unit: z.enum(['cm', 'in']).optional(), ...when }),
+  z.object({ type: z.literal('sizeChart'), chart: z.enum(['shirts']), unit: z.enum(['cm', 'in']).optional(), ...when }),
 ])
 
 export const blocksSchema = z.array(blockSchema).min(1, 'Add at least one section of text.').max(120, 'Keep a page to 120 sections.')

@@ -1,13 +1,13 @@
+import { asSizeSystem } from '@/lib/sizes'
 import type { OfficeProduct } from '@/server/admin/products'
 import type { ProductFormValues } from './ProductDetailsForm'
 
-/** A new product's form: women's clothing, apparel GST, made in Portugal as most of the range is. */
+/** A new product's form: a shirt in shirt sizes, apparel GST, made in India as the range is (HSN 6205 20 00, cotton shirts). */
 export function blankValues(): ProductFormValues {
   return {
     name: '',
     fabricLine: '',
     slug: '',
-    side: 'women',
     categoryId: '',
     fabricId: '',
     summary: '',
@@ -18,17 +18,18 @@ export function blankValues(): ProductFormValues {
     lining: '',
     care: [],
     careNote: '',
-    countryOfOrigin: 'Portugal',
+    countryOfOrigin: 'India',
+    manufactureMonth: '',
     importMonth: '',
     styleCode: '',
-    sizeSystem: 'women-letter',
+    sizeSystem: 'shirt',
     fit: '',
     guideNote: '',
     modelHeight: '',
     modelSize: '',
     modelNote: '',
     measurements: [],
-    hsn: '',
+    hsn: '62052000',
     gstKind: 'apparel',
     gstRate: '',
     label: '',
@@ -44,7 +45,6 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     name: product.name,
     fabricLine: product.fabricLine,
     slug: product.slug,
-    side: product.side,
     categoryId: String(product.categoryId),
     fabricId: product.fabricId ? String(product.fabricId) : '',
     summary: product.summary,
@@ -56,9 +56,10 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     care: d.care.map((c) => ({ symbol: c.symbol, label: c.label })),
     careNote: d.careNote ?? '',
     countryOfOrigin: d.countryOfOrigin,
+    manufactureMonth: d.manufactureMonth ?? '',
     importMonth: d.importMonth ?? '',
     styleCode: d.styleCode,
-    sizeSystem: product.sizeSystem,
+    sizeSystem: asSizeSystem(product.sizeSystem),
     fit: d.fit ?? '',
     guideNote: d.guideNote ?? '',
     modelHeight: d.model ? String(d.model.heightCm) : '',

@@ -61,26 +61,22 @@ function standardTimes(s: SiteSettings): string {
 
 const mailLink = (email: string) => `[${email}](mailto:${email})`
 
-/** Who the shop sells to, as the sides open now say it (SIDES.md §12.3): "women and men", "women" or "men". */
-function sidesPhrase(s: SiteSettings): string {
-  const { women, men } = s.sides
-  return women && men ? 'women and men' : men ? 'men' : 'women'
-}
-
-/** "women’s and men’s clothing", "women’s clothing" or "men’s clothing" (SIDES.md §12.3). */
-function clothingPhrase(s: SiteSettings): string {
-  const { women, men } = s.sides
-  return women && men ? 'women’s and men’s clothing' : men ? 'men’s clothing' : 'women’s clothing'
-}
+/*
+ * Who the shop sells to and what it sells. The shop sells men's shirts only (MONOCUFF.md §3) and
+ * nothing in the office can open women, so these no longer follow the stored sides; they stay
+ * facts so that pages an owner has written with them keep reading well.
+ */
+const sidesPhrase = () => 'men'
+const clothingPhrase = () => 'men’s shirts'
 
 export const FACTS = [
   // Store
   { name: 'name', label: 'Store name', description: 'The store’s name as customers read it.', group: 'Store', compute: (s) => s.store.name },
   { name: 'season', label: 'Season', description: 'The season on sale now, for example Winter 2026.', group: 'Store', compute: (s) => s.store.season },
 
-  // The shop: follows Women and Men being open (SIDES.md §12.3)
-  { name: 'sidesPhrase', label: 'Who we dress', description: 'Who the shop sells to now: women and men, or only women or only men while one side is closed. For example: Clothes for women and men, made in Portugal.', group: 'Shop', compute: sidesPhrase },
-  { name: 'clothingPhrase', label: 'What we sell', description: 'Women’s and men’s clothing, or only one of them while one side is closed. For example: We make women’s and men’s clothing for winter and travel.', group: 'Shop', compute: clothingPhrase },
+  // The shop: men's shirts (MONOCUFF.md §3)
+  { name: 'sidesPhrase', label: 'Who we dress', description: 'Who the shop sells to: men. For example: Shirts for men, cut and sewn in Bengaluru.', group: 'Shop', compute: sidesPhrase },
+  { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells: men’s shirts. For example: We make men’s shirts for the office and the weekend.', group: 'Shop', compute: clothingPhrase },
 
   // Contact and legal
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },
@@ -103,7 +99,7 @@ export const FACTS = [
   { name: 'grievanceEmailLink', label: 'Grievance Officer’s email link', description: 'The Grievance Officer’s email address as a link.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.grievanceOfficer.email) },
   { name: 'grievancePhoneLink', label: 'Grievance Officer’s telephone link', description: 'The Grievance Officer’s number as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.grievanceOfficer.phone}](${telHref(s.contact.grievanceOfficer.phone)})` },
   { name: 'sessionCookie', label: 'Bag and sign-in cookie', description: 'The name of the cookie that keeps the bag and sign-in (fixed by the site).', group: 'Contact', compute: () => store.storageKeys.session },
-  { name: 'sideCookie', label: 'Women or Men cookie', description: 'The name of the cookie that remembers Women or Men (fixed by the site).', group: 'Contact', compute: () => store.storageKeys.side },
+  { name: 'sideCookie', label: 'Side cookie', description: 'The name of the cookie that remembers the side last browsed (fixed by the site). The shop sells men only, so it is not set.', group: 'Contact', compute: () => store.storageKeys.side },
 
   // Policies
   { name: 'returnDays', label: 'Days to return', description: 'How many days after delivery an item can be returned.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },

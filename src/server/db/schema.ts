@@ -92,33 +92,46 @@ export interface FabricOneSide {
 
 export interface CareInstruction {
   /** ISO 3758 symbol key, drawn by the CareSymbol component. */
-  symbol: 'dry-clean' | 'do-not-wash' | 'do-not-bleach' | 'iron-low' | 'do-not-tumble' | 'hand-wash' | 'iron-medium'
+  symbol:
+    | 'machine-wash-30'
+    | 'hand-wash'
+    | 'do-not-wash'
+    | 'do-not-bleach'
+    | 'do-not-tumble'
+    | 'tumble-dry-low'
+    | 'line-dry-shade'
+    | 'iron-medium'
+    | 'iron-low'
+    | 'do-not-dry-clean'
+    | 'dry-clean'
   label: string
 }
 
 export interface ProductDetails {
   composition: string
-  /** The outer fabric in full, for "Fabric & care": "100% virgin wool, double-faced, from Biella, Italy, 620 g per metre". */
+  /** The cloth in full, for "Fabric & care": "Oxford cotton, woven in Tiruppur, 140 g per square metre". */
   outer?: string
   lining?: string
   care: CareInstruction[]
-  /** How to look after it between cleans ("Brush after wearing…"). */
+  /** How to look after it between washes ("Wash it inside out with similar colours…"). */
   careNote?: string
   countryOfOrigin: string
+  /** For goods made in India (Legal Metrology): the month and year of manufacture, "September 2026". */
+  manufactureMonth?: string
   /** For imported goods (Legal Metrology): "September 2026". */
   importMonth?: string
   styleCode: string
-  /** Under the size buttons and in "Size & fit": "Relaxed fit. Take your usual size, or size down for a closer fit." */
+  /** Under the size buttons and in "Size & fit": "Regular fit. Take your usual size." */
   fit?: string
-  /** The size guide's note on ease: "The coat has about 30 cm of room at the chest in every size, so it fits over knitwear." */
+  /** The size guide's note on ease: "The shirt has about 10 cm of room at the chest over the body it fits." */
   guideNote?: string
   /** Paragraphs for the Description accordion. */
   description: string[]
-  /** The points listed under the description ("Relaxed fit with a dropped shoulder"). */
+  /** The points listed under the description ("Button-down collar"). */
   features?: string[]
   /** Short "how it is made" lines. */
   making?: string[]
-  /** `note` says where the piece falls on the model ("The coat falls to her lower calf, about 30 cm below the knee."). */
+  /** `note` says where the piece falls on the model ("The shirt ends at the top of his hips."). Shirts photographed laid flat have none. */
   model?: { heightCm: number; size: string; note?: string }
   /** Garment measurements in cm, by size, for the size guide. */
   measurements?: { label: string; point: string; bySize: Record<string, number> }[]
@@ -146,7 +159,7 @@ export const products = pgTable(
     sizeSystem: text('size_system').$type<SizeSystem>().notNull(),
     summary: text('summary').notNull(),
     details: jsonb('details').$type<ProductDetails>().notNull(),
-    /** One woven label at most on cards: "New season", "Hand-finished". Stock labels are derived. */
+    /** One woven label at most on cards: "New season", "Bestseller". Stock labels are derived. */
     label: text('label'),
     isNew: boolean('is_new').notNull().default(false),
     status: productStatusEnum('status').notNull().default('active'),

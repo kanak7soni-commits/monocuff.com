@@ -8,13 +8,11 @@ import { addressShown } from '@/lib/site/home'
 import {
   BOTH_OPEN,
   breadcrumbRoot,
-  closedSidePage,
   homeSide,
   isSideOpen,
   isStorySideOpen,
   linkIsOpen,
   listedSide,
-  NOT_FOUND_LINKS_BOTH,
   notFoundLinks,
   oneSide,
   otherSide,
@@ -32,7 +30,9 @@ import {
 /*
  * The model of a shop that sells one side or both (spec/SIDES.md §2, §3, §8.1, §10, §12.5, §13,
  * §17): the scope, the sellable rule, addresses and the link guard, the search words, the words of
- * the two 404 pages and the breadcrumbs, the "no longer available" words, and the share image.
+ * the 404 page and the breadcrumbs, the "no longer available" words, and the share image. The
+ * shop sells men only (MONOCUFF.md §3); the machinery stays, pinned to Men, so it is still tested
+ * in every state.
  */
 
 const women = scopeForState('women')
@@ -66,8 +66,10 @@ describe('the scope (scopeOf, §2.3)', () => {
     expect(otherSide('men')).toBe('women')
   })
 
-  it('starts a visitor on the side open, else the side last browsed, else Women (homeSide, §17.3)', () => {
-    expect(homeSide(both, null)).toBe('women')
+  // Men is the fallback: the shop sells men only (MONOCUFF.md §3).
+  it('starts a visitor on the side open, else the side last browsed, else Men (homeSide, §17.3)', () => {
+    expect(homeSide(both, null)).toBe('men')
+    expect(homeSide(both, 'women')).toBe('women')
     expect(homeSide(both, 'men')).toBe('men')
     expect(homeSide(women, 'men')).toBe('women')
     expect(homeSide(men, null)).toBe('men')
@@ -107,8 +109,8 @@ describe('the sellable rule (§2.4)', () => {
     expect(isStoryShown({ published: false, side: 'both' }, women)).toBe(false)
   })
 
-  it('lists a unisex piece under the side open (Women while both are)', () => {
-    expect(listedSide('unisex', both)).toBe('women')
+  it('lists a unisex piece under the side open (Men while both are)', () => {
+    expect(listedSide('unisex', both)).toBe('men')
     expect(listedSide('unisex', women)).toBe('women')
     expect(listedSide('unisex', men)).toBe('men')
     expect(listedSide('men', both)).toBe('men')
@@ -227,67 +229,46 @@ describe('words that name a side in a search (searchTerms, §8.1)', () => {
   })
 })
 
-describe('the two 404 pages (§10.3, §10.4)', () => {
-  it('offers the board’s four links with both sides open', () => {
-    expect(notFoundLinks(both)).toEqual([...NOT_FOUND_LINKS_BOTH])
-    expect(notFoundLinks(both).map((l) => l.label)).toEqual(['New in for women', 'New in for men', 'Women’s coats & jackets', 'Contact client services'])
-  })
-
-  it('offers New in, the first category with items, Gift cards and client services with one side open', () => {
-    expect(notFoundLinks(women, { name: 'Coats & jackets', slug: 'coats-jackets' })).toEqual([
-      { label: 'New in', href: '/women/new-in' },
-      { label: 'Coats & jackets', href: '/women/coats-jackets' },
-      { label: 'Gift cards', href: '/gift-cards' },
-      { label: 'Contact client services', href: '/help/contact' },
-    ])
-    expect(notFoundLinks(men, { name: 'Coats & jackets', slug: 'coats-jackets' }).map((l) => l.href)).toEqual(['/men/new-in', '/men/coats-jackets', '/gift-cards', '/help/contact'])
-    // Four rows always, so the layout never changes; no side words in any of them.
-    for (const scope of [women, men]) {
-      const links = notFoundLinks(scope, null)
-      expect(links).toHaveLength(4)
-      expect(links.map((l) => l.label).join(' ')).not.toMatch(/women|men/i)
-    }
-  })
-
-  it('names the closed side on its own page, and offers the side open, Gift cards, Track an order and client services', () => {
-    const page = closedSidePage('men')
-    expect(page.title).toBe('This page is not available')
-    expect(page.description).toBe('We are not selling men’s clothing at present.')
-    expect(page.lede).toBe('We are not selling men’s clothing at present. Orders already placed are delivered, returned and repaired as usual.')
-    expect(page.links).toEqual([
-      { label: 'Shop women’s clothing', href: '/women' },
-      { label: 'Gift cards', href: '/gift-cards' },
+describe('the 404 page (§10.3)', () => {
+  // One 404 page in every state: /women addresses are unknown ones (MONOCUFF.md §3).
+  it('offers New in, the first category with items, Track an order and client services', () => {
+    expect(notFoundLinks(men, { name: 'Oxford shirts', slug: 'oxford-shirts' })).toEqual([
+      { label: 'New in', href: '/men/new-in' },
+      { label: 'Oxford shirts', href: '/men/oxford-shirts' },
       { label: 'Track an order', href: '/track' },
       { label: 'Contact client services', href: '/help/contact' },
     ])
-    const other = closedSidePage('women')
-    expect(other.lede).toBe('We are not selling women’s clothing at present. Orders already placed are delivered, returned and repaired as usual.')
-    expect(other.links[0]).toEqual({ label: 'Shop men’s clothing', href: '/men' })
+    expect(notFoundLinks(men, null).map((l) => l.href)).toEqual(['/men/new-in', '/men/sale', '/track', '/help/contact'])
+    // With both open (never, while women stays off) the links are still the men's.
+    expect(notFoundLinks(both, null).map((l) => l.href)).toEqual(['/men/new-in', '/men/sale', '/track', '/help/contact'])
+    // Four rows always, so the layout never changes; no side words and no gift cards in any of them.
+    for (const scope of [women, men, both]) {
+      const links = notFoundLinks(scope, null)
+      expect(links).toHaveLength(4)
+      expect(links.map((l) => l.label).join(' ')).not.toMatch(/women|men|gift/i)
+    }
   })
 })
 
 describe('the breadcrumb’s first crumb (§3, §6, §7)', () => {
-  it('names the side while both are open, and reads Home with one', () => {
-    expect(breadcrumbRoot('women', both)).toEqual({ label: 'Women', href: '/women' })
-    expect(breadcrumbRoot('men', both)).toEqual({ label: 'Men', href: '/men' })
-    expect(breadcrumbRoot('women', women)).toEqual({ label: 'Home', href: '/women' })
-    expect(breadcrumbRoot('men', men)).toEqual({ label: 'Home', href: '/men' })
+  it('reads Home, the home page at the bare address', () => {
+    expect(breadcrumbRoot()).toEqual({ label: 'Home', href: '/' })
   })
 
-  it('leads a product page to its collection, the gloves to the side open', () => {
-    const ink = { name: 'The Ink Coat', side: 'women' as const, category: { slug: 'coats-jackets', name: 'Coats & jackets' } }
-    const gloves = { name: 'The Driving Gloves', side: 'unisex' as const, category: { slug: 'accessories', name: 'Accessories' } }
-    expect(productCrumbs(ink)).toEqual([
-      { label: 'Women', href: '/women' },
-      { label: 'Coats & jackets', href: '/women/coats-jackets' },
-      { label: 'The Ink Coat', href: undefined },
+  it('leads a product page to its collection under Men, a unisex piece too', () => {
+    const oxford = { name: 'The Oxford Shirt', side: 'men' as const, category: { slug: 'oxford-shirts', name: 'Oxford shirts' } }
+    const denim = { name: 'The Denim Shirt', side: 'unisex' as const, category: { slug: 'denim-shirts', name: 'Denim shirts' } }
+    expect(productCrumbs(oxford)).toEqual([
+      { label: 'Home', href: '/' },
+      { label: 'Oxford shirts', href: '/men/oxford-shirts' },
+      { label: 'The Oxford Shirt', href: undefined },
     ])
-    expect(productCrumbs(ink, women).map((c) => c.label)).toEqual(['Home', 'Coats & jackets', 'The Ink Coat'])
-    expect(productCrumbs(gloves, both).map((c) => c.href)).toEqual(['/women', '/women/accessories', undefined])
-    expect(productCrumbs(gloves, men)).toEqual([
-      { label: 'Home', href: '/men' },
-      { label: 'Accessories', href: '/men/accessories' },
-      { label: 'The Driving Gloves', href: undefined },
+    expect(productCrumbs(oxford, both).map((c) => c.label)).toEqual(['Home', 'Oxford shirts', 'The Oxford Shirt'])
+    expect(productCrumbs(denim, both).map((c) => c.href)).toEqual(['/', '/men/denim-shirts', undefined])
+    expect(productCrumbs(denim, men)).toEqual([
+      { label: 'Home', href: '/' },
+      { label: 'Denim shirts', href: '/men/denim-shirts' },
+      { label: 'The Denim Shirt', href: undefined },
     ])
   })
 })
@@ -324,30 +305,27 @@ describe('pieces no longer available (§13, §14)', () => {
 })
 
 describe('the default share image (§5.3, §17.5)', () => {
-  it('is the women’s hero with both sides and Women only, and the men’s hero with Men only', () => {
-    expect(defaultShareImage().src).toBe('/images/editorial/women-hero-fog.jpg')
-    expect(defaultShareImage({ women: true, men: true }).src).toBe('/images/editorial/women-hero-fog.jpg')
-    expect(defaultShareImage({ women: true, men: false }).src).toBe('/images/editorial/women-hero-fog.jpg')
-    const menShare = defaultShareImage({ women: false, men: true })
-    expect(menShare.src).toBe('/images/editorial/reading-coat-wide.jpg')
-    expect(menShare.alt).toMatch(/^A man in a long loden overcoat/)
-    expect(menShare.width).toBeGreaterThan(0)
+  // One share image: the shop sells men's shirts only (MONOCUFF.md §3), so it never follows the sides.
+  it('is the Oxford Shirt in sky, a photograph of a shirt rather than a person', () => {
+    const share = defaultShareImage()
+    expect(share.src).toBe('/images/products/the-oxford-shirt/sky-front.jpg')
+    expect(share.alt).toBe('The Oxford Shirt in sky, laid flat, seen from the front')
+    expect(share.width).toBeGreaterThan(0)
+    expect(share.height).toBeGreaterThan(0)
   })
 
-  it('follows the sides in the site’s and a page’s metadata, and a page’s own photograph wins', () => {
+  it('is the same in the site’s and a page’s metadata, and a page’s own photograph wins', () => {
     const imageOf = (m: ReturnType<typeof siteMetadata>) => {
       const images = m.openGraph?.images
       const first = Array.isArray(images) ? images[0] : images
       return typeof first === 'object' && first && 'url' in first ? String(first.url) : String(first)
     }
-    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd', sides: { women: false, men: true } }))).toContain('reading-coat-wide')
-    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd', sides: { women: true, men: true } }))).toContain('women-hero-fog')
-    expect(imageOf(pageMetadata({ title: 'Gift cards', description: 'd', path: '/gift-cards', siteName: 'monocuff', sides: { women: false, men: true } }))).toContain('reading-coat-wide')
+    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd' }))).toContain('the-oxford-shirt/sky-front')
+    expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', siteName: 'monocuff' }))).toContain('the-oxford-shirt/sky-front')
     const own = { src: '/images/editorial/layered-for-evening.jpg', width: 1600, height: 1067, alt: 'A photograph' }
-    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'monocuff', image: own, sides: { women: false, men: true } }))).toContain('layered-for-evening')
-    // Canonical addresses never change with the sides.
-    const a = pageMetadata({ title: 'Coats', description: 'd', path: '/women/coats-jackets', siteName: 'monocuff', sides: { women: true, men: false } })
-    const b = pageMetadata({ title: 'Coats', description: 'd', path: '/women/coats-jackets', siteName: 'monocuff' })
-    expect(a.alternates?.canonical).toEqual(b.alternates?.canonical)
+    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'monocuff', image: own }))).toContain('layered-for-evening')
+    // Canonical addresses are the page's own.
+    const a = pageMetadata({ title: 'Oxford shirts', description: 'd', path: '/men/oxford-shirts', siteName: 'monocuff' })
+    expect(a.alternates?.canonical).toMatch(/\/men\/oxford-shirts$/)
   })
 })

@@ -156,22 +156,19 @@ describe('delivery promise', () => {
 
 describe('size conversions', () => {
   it('writes the line under the size buttons for each size system', () => {
-    expect(conversionLine('women-letter', 'S')).toBe('S is UK 8 and EU 36.')
-    expect(conversionLine('men-chest', '40')).toBe('Size 40 fits a 40 in (102 cm) chest.')
-    expect(conversionLine('men-letter', 'M')).toBe('M fits a 38 to 40 in (97 to 102 cm) chest.')
-    expect(conversionLine('glove', '8')).toBe('Size 8 fits a hand measuring 8 in (20 cm) around the knuckles.')
-    expect(conversionLine('glove', '7.5')).toBe('Size 7.5 fits a hand measuring 7.5 in (19 cm) around the knuckles.')
+    expect(conversionLine('shirt', 'S')).toBe('S (38) fits a 36 to 38 in (91 to 96 cm) chest.')
+    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38 to 40 in (97 to 102 cm) chest.')
+    expect(conversionLine('shirt', '3XL')).toBe('3XL (48) fits a 47½ to 49½ in (121 to 126 cm) chest.')
     expect(conversionLine('one-size', 'One size')).toBeNull()
-    expect(conversionLine('women-letter', 'XXS')).toBeNull()
+    expect(conversionLine('shirt', '4XL')).toBeNull()
   })
 
   it('summarises the range before a size is chosen', () => {
-    expect(sizeRangeLine('women-letter', ['XS', 'S', 'M', 'L', 'XL'])).toBe('Sizes XS to XL are UK 6 to 14 and EU 34 to 42.')
-    expect(sizeRangeLine('women-letter', ['S'])).toBe('S is UK 8 and EU 36.')
-    expect(sizeRangeLine('men-chest', ['36', '46'])).toBe('Sizes are chest measurements, in inches.')
-    expect(sizeRangeLine('men-letter', ['S', 'M', 'L', 'XL'])).toBe('Sizes S to XL fit a 36 to 44 in chest.')
-    expect(sizeRangeLine('glove', ['7', '9'])).toBe('Sizes are the measurement around the knuckles, in inches.')
-    expect(sizeRangeLine('women-letter', [])).toBeNull()
+    expect(sizeRangeLine('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('Sizes S (38) to 3XL (48) fit a 36 to 49½ in chest.')
+    expect(sizeRangeLine('shirt', ['M', 'L'])).toBe('Sizes M (40) to L (42) fit a 38 to 42½ in chest.')
+    expect(sizeRangeLine('shirt', ['S'])).toBe('S (38) fits a 36 to 38 in (91 to 96 cm) chest.')
+    expect(sizeRangeLine('shirt', [])).toBeNull()
+    expect(sizeRangeLine('one-size', ['One size'])).toBeNull()
   })
 
   it('writes the model’s height in feet and inches first', () => {
@@ -189,71 +186,62 @@ describe('size conversions', () => {
     expect(formatMeasure(118, 'in')).toBe('46½')
   })
 
-  it('charts women in centimetres and men and gloves in inches by default', () => {
-    expect(defaultUnit('women-letter')).toBe('cm')
-    expect(defaultUnit('men-chest')).toBe('in')
-    expect(defaultUnit('glove')).toBe('in')
+  it('charts shirts in inches by default, as Indian shirt sizes are given', () => {
+    expect(defaultUnit('shirt')).toBe('in')
+    expect(defaultUnit('one-size')).toBe('cm')
   })
 })
 
 describe('size guide table', () => {
-  const inkCoat: GarmentMeasurement[] = [
-    { label: 'Chest, measured flat', point: 'A', bySize: { XS: 54, S: 56, M: 58, L: 60, XL: 62 } },
-    { label: 'Length from the shoulder', point: 'B', bySize: { XS: 116, S: 118, M: 120, L: 122, XL: 124 } },
-    { label: 'Sleeve from the shoulder seam', point: 'C', bySize: { XS: 60, S: 61, M: 62, L: 63, XL: 64 } },
-    { label: 'Shoulder width', point: 'D', bySize: { XS: 40, S: 41, M: 42, L: 43, XL: 44 } },
+  const oxford: GarmentMeasurement[] = [
+    { label: 'Chest, laid flat', point: 'A', bySize: { S: 51, M: 53.5, L: 56, XL: 58.5 } },
+    { label: 'Length, centre back', point: 'B', bySize: { S: 72, M: 74, L: 76, XL: 78 } },
+    { label: 'Sleeve, from the shoulder seam', point: 'C', bySize: { S: 62, M: 63.5, L: 65, XL: 65.5 } },
+    { label: 'Shoulder, seam to seam', point: 'D', bySize: { S: 43, M: 44.5, L: 46, XL: 47.5 } },
   ]
 
   it('names garment columns by their first word', () => {
-    expect(garmentColumnLabel('Chest, measured flat')).toBe('Chest')
-    expect(garmentColumnLabel('Shoulder width')).toBe('Shoulder')
+    expect(garmentColumnLabel('Chest, laid flat')).toBe('Chest')
+    expect(garmentColumnLabel('Shoulder, seam to seam')).toBe('Shoulder')
   })
 
-  it('puts body measurements and the coat laid flat side by side, in centimetres', () => {
-    const table = sizeGuideTable({ system: 'women-letter', sizes: ['XS', 'S', 'M', 'L', 'XL'], measurements: inkCoat, unit: 'cm', garment: 'Coat' })!
+  it('puts body measurements and the shirt laid flat side by side, in centimetres', () => {
+    const table = sizeGuideTable({ system: 'shirt', sizes: ['S', 'M', 'L', 'XL'], measurements: oxford, unit: 'cm', garment: 'Shirt' })!
     expect(table.caption).toBe('All measurements in centimetres')
     expect(table.groups).toEqual([
-      { label: '', span: 3 },
-      { label: 'Body measurements', span: 3 },
-      { label: 'Coat, laid flat', span: 4 },
+      { label: '', span: 2 },
+      { label: 'Body measurements', span: 1 },
+      { label: 'Shirt, laid flat', span: 4 },
     ])
     expect(table.columns.map((c) => (c.point ? `${c.point} ${c.label}` : c.label))).toEqual([
       'Size',
-      'UK and India',
-      'EU',
-      'Bust',
-      'Waist',
-      'Hip',
+      'Indian size',
+      'Your chest',
       'A Chest',
       'B Length',
       'C Sleeve',
       'D Shoulder',
     ])
-    expect(table.rows[1]).toEqual({ size: 'S', cells: ['S', '8', '36', '84', '66', '91', '56', '118', '61', '41'] })
+    expect(table.rows[1]).toEqual({ size: 'M', cells: ['M', '40', '97–102', '53.5', '74', '63.5', '44.5'] })
   })
 
   it('converts to inches without changing the sizes', () => {
-    const table = sizeGuideTable({ system: 'women-letter', sizes: ['S'], measurements: inkCoat, unit: 'in' })!
+    const table = sizeGuideTable({ system: 'shirt', sizes: ['M'], measurements: oxford, unit: 'in' })!
     expect(table.caption).toBe('All measurements in inches')
-    expect(table.rows[0]!.cells).toEqual(['S', '8', '36', '33', '26', '36', '22', '46½', '24', '16'])
+    expect(table.rows[0]!.cells).toEqual(['M', '40', '38–40', '21', '29', '25', '17½'])
   })
 
-  it('charts men’s coats by chest, with the EU size', () => {
-    const table = sizeGuideTable({ system: 'men-chest', sizes: ['38', '40'], unit: 'in' })!
+  it('charts shirts by the chest they fit, with the Indian size, without a garment', () => {
+    const table = sizeGuideTable({ system: 'shirt', sizes: ['S', 'M'], unit: 'in' })!
     expect(table.groups).toBeNull()
-    expect(table.columns.map((c) => c.label)).toEqual(['Size', 'EU', 'Your chest'])
+    expect(table.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Your chest'])
     expect(table.rows).toEqual([
-      { size: '38', cells: ['38', '48', '38'] },
-      { size: '40', cells: ['40', '50', '40'] },
+      { size: 'S', cells: ['S', '38', '36–38'] },
+      { size: 'M', cells: ['M', '40', '38–40'] },
     ])
-    expect(sizeGuideTable({ system: 'men-chest', sizes: ['40'], unit: 'cm' })!.rows[0]!.cells).toEqual(['40', '50', '102'])
-  })
-
-  it('charts knitwear by chest range and gloves around the knuckles', () => {
-    expect(sizeGuideTable({ system: 'men-letter', sizes: ['M'], unit: 'in' })!.rows[0]!.cells).toEqual(['M', '38–40'])
-    expect(sizeGuideTable({ system: 'men-letter', sizes: ['M'], unit: 'cm' })!.rows[0]!.cells).toEqual(['M', '97–102'])
-    expect(sizeGuideTable({ system: 'glove', sizes: ['7.5'], unit: 'in' })!.rows[0]!.cells).toEqual(['7.5', '7.5'])
-    expect(sizeGuideTable({ system: 'glove', sizes: ['7.5'], unit: 'cm' })!.rows[0]!.cells).toEqual(['7.5', '19'])
+    expect(sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'cm' })!.rows[0]!.cells).toEqual(['M', '40', '97–102'])
+    // With no sizes of its own, the table lists the chart's.
+    expect(sizeGuideTable({ system: 'shirt', unit: 'cm' })!.rows.map((r) => r.size)).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
   })
 
   it('has nothing to chart for one-size pieces', () => {
@@ -261,9 +249,9 @@ describe('size guide table', () => {
   })
 
   it('explains how to take each body measurement', () => {
-    expect(bodyMeasureNotes('women-letter').map((n) => n.name)).toEqual(['Bust', 'Waist', 'Hip'])
-    expect(bodyMeasureNotes('men-chest').map((n) => n.name)).toEqual(['Chest'])
-    expect(bodyMeasureNotes('glove')[0]!.text).toContain('knuckles')
+    expect(bodyMeasureNotes('shirt').map((n) => n.name)).toEqual(['Chest'])
+    expect(bodyMeasureNotes('shirt')[0]!.text).toContain('under the arms')
+    expect(bodyMeasureNotes('one-size')).toEqual([])
   })
 })
 

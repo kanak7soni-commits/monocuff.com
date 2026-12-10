@@ -1,11 +1,13 @@
 /**
- * The stand-in catalogue from the design canvas (design/DESIGN.md §16). Prices are in rupees
- * here for readability and converted to paise by the seed script. Replace with the client's
- * range before launch.
+ * The starting catalogue (design/MONOCUFF.md §4): five shirt types, ten shirts in twenty-eight
+ * colours, and the five cloths they are made of. Prices are in rupees here for readability and
+ * converted to paise by the seed script. The products, stock and photographs are stand-ins
+ * (DESIGN.md §16) until the owner's range is photographed; the owner changes them in the office.
  */
 
 import type { CareInstruction, ProductDetails } from '../db/schema'
 import type { GstRule } from '@/lib/gst'
+import { slugify } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
 
 export interface SeedImage {
@@ -13,13 +15,15 @@ export interface SeedImage {
   alt: string
   role: 'main' | 'alternate' | 'gallery' | 'detail' | 'flat'
   caption?: string
+  /** The colour the photograph shows, by name; none for the technical drawing, which shows the cut. */
+  colour?: string
 }
 
 export interface SeedProduct {
   slug: string
   name: string
   fabricLine: string
-  side: 'women' | 'men' | 'unisex'
+  side: 'men'
   category: string
   fabric?: string
   priceRupees: number
@@ -28,729 +32,560 @@ export interface SeedProduct {
   hsn: string
   sizeSystem: SizeSystem
   sizes: string[]
+  /** `stock` by size, in the order of `sizes`. Every colour carries every size. */
   colours: { name: string; hex: string; stock: number[] }[]
   summary: string
   details: ProductDetails
-  label?: 'New season' | 'Hand-finished'
+  label?: 'New season' | 'Bestseller'
   isNew?: boolean
+  /** Average rating in tenths and the number of reviews: none until customers review (MONOCUFF.md §7). */
   rating?: number
   reviewCount?: number
   images: SeedImage[]
 }
 
-/** As on the Product board's care label, in the order shown there. */
-const DRY_CLEAN: CareInstruction[] = [
-  { symbol: 'do-not-wash', label: 'Do not wash' },
-  { symbol: 'do-not-bleach', label: 'Do not bleach' },
-  { symbol: 'iron-low', label: 'Iron at low heat' },
-  { symbol: 'dry-clean', label: 'Dry clean only' },
-  { symbol: 'do-not-tumble', label: 'Do not tumble dry' },
-]
+/** The shirt sizes of the starting size chart (src/content/size-charts.ts), smallest first. */
+export const SHIRT_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL']
 
-const HAND_WASH: CareInstruction[] = [
-  { symbol: 'hand-wash', label: 'Hand wash cold' },
-  { symbol: 'do-not-bleach', label: 'Do not bleach' },
-  { symbol: 'do-not-tumble', label: 'Do not tumble dry; dry flat' },
-  { symbol: 'iron-low', label: 'Iron at low heat' },
-]
-
-const WOMEN_SIZES = ['XS', 'S', 'M', 'L', 'XL']
-const MEN_KNIT_SIZES = ['S', 'M', 'L', 'XL']
-const MEN_COAT_SIZES = ['36', '38', '40', '42', '44', '46']
 const APPAREL: GstRule = { kind: 'apparel' }
 
-/** The month the current stock was imported, for "Product details" (Legal Metrology). Stand-in. */
-const IMPORTED = 'September 2026'
+/** HSN 6205 20 00, men's woven shirts of cotton; 6205 90 90, of other textiles (cotton-linen). */
+const HSN_COTTON = '62052000'
+const HSN_OTHER = '62059090'
+
+/** Legal Metrology: goods made in India declare the month of manufacture. Stand-ins. */
+const MADE = 'October 2026'
+const MADE_NEW = 'November 2026'
+
+const WORKSHOP = 'Cut and sewn in Bengaluru, Karnataka'
+
+/** The care label of a cotton or cotton-linen shirt, in the order a care label reads. */
+function shirtCare(wash = 'Machine wash at 30 °C', iron = 'Iron at medium heat'): CareInstruction[] {
+  return [
+    { symbol: 'machine-wash-30', label: wash },
+    { symbol: 'do-not-bleach', label: 'Do not bleach' },
+    { symbol: 'do-not-tumble', label: 'Do not tumble dry' },
+    { symbol: 'line-dry-shade', label: 'Line dry in shade' },
+    { symbol: 'iron-medium', label: iron },
+    { symbol: 'do-not-dry-clean', label: 'Do not dry clean' },
+  ]
+}
+
+const COTTON_CARE = shirtCare()
+const LINEN_CARE = shirtCare('Machine wash at 30 °C', 'Iron at medium heat while damp')
+const DENIM_CARE = shirtCare('Machine wash at 30 °C, inside out')
+
+const COTTON_NOTE = 'Wash it with similar colours and hang it on a hanger to dry, out of direct sun; it then needs only a light iron.'
+
+const REGULAR = 'Regular fit. Take your usual size.'
+const RELAXED = 'Relaxed, boxy fit. Take your usual size, or one down for a closer fit.'
+const REGULAR_EASE = 'The shirt is 6 to 11 cm bigger than the chest it fits, all the way round, so it sits easily without billowing.'
+const RELAXED_EASE = 'The shirt is 10 to 15 cm bigger than the chest it fits, all the way round, for an easy, boxy shape.'
 
 /**
- * A coat's measurements, laid flat, against the three points on its technical drawing (Product
- * and SizeGuide boards): A chest, B length from the centre back of the collar, C sleeve.
+ * A shirt's measurements in centimetres, laid flat, against the four points on its technical
+ * drawing: A chest (armpit to armpit), B length (collar seam at the centre back to the hem),
+ * C sleeve (shoulder seam to the end of the cuff, or to the hem of a half sleeve), D shoulder.
  */
-const coatMeasurements = (chest: number[], length: number[], sleeve: number[], sizes = WOMEN_SIZES) => [
-  { label: 'Chest, laid flat', point: 'A', bySize: Object.fromEntries(sizes.map((s, i) => [s, chest[i]!])) },
-  { label: 'Length, centre back', point: 'B', bySize: Object.fromEntries(sizes.map((s, i) => [s, length[i]!])) },
-  { label: 'Sleeve, shoulder to cuff', point: 'C', bySize: Object.fromEntries(sizes.map((s, i) => [s, sleeve[i]!])) },
-]
+function measurements(chest: number[], length: number[], sleeve: number[], shoulder: number[]): NonNullable<ProductDetails['measurements']> {
+  const bySize = (values: number[]) => Object.fromEntries(SHIRT_SIZES.map((size, i) => [size, values[i]!]))
+  return [
+    { label: 'Chest, laid flat', point: 'A', bySize: bySize(chest) },
+    { label: 'Length, centre back', point: 'B', bySize: bySize(length) },
+    { label: 'Sleeve, from the shoulder seam', point: 'C', bySize: bySize(sleeve) },
+    { label: 'Shoulder, seam to seam', point: 'D', bySize: bySize(shoulder) },
+  ]
+}
 
-const WORKSHOP = 'Cut and sewn by a family workshop in Guimarães, Portugal'
-const WOOL_CARE = 'Brush after wearing and rest it for a day between wears. Through the monsoon, store it in its cotton bag with cedar, never in plastic.'
+/** The shirt chart's garment (half its chest, laid flat), for the regular fits. */
+const REGULAR_MEASUREMENTS = measurements([51, 53.5, 56, 58.5, 61, 63.5], [72, 74, 76, 78, 79, 80], [62, 63.5, 65, 65.5, 66, 66.5], [43, 44.5, 46, 47.5, 49, 50.5])
+/** The boxy Cuban collar shirts: 4 cm more at the chest, a dropped shoulder, a shorter straight hem and half sleeves. */
+const CUBAN_MEASUREMENTS = measurements([53, 55.5, 58, 60.5, 63, 65.5], [70, 71.5, 73, 74.5, 75.5, 76.5], [23, 23.5, 24, 24.5, 25, 25.5], [44.5, 46, 47.5, 49, 50.5, 52])
+
+/** "The Oxford Shirt" → "the Oxford Shirt", inside a sentence. */
+function inSentence(name: string): string {
+  return name.replace(/^The /, 'the ')
+}
+
+/**
+ * Each colour's four generated photographs (scripts/shirtgen, design/MONOCUFF.md §4.5), front
+ * first, then the technical drawing for every colour. The front is the main photograph, the back
+ * the second view on cards, the collar and the cuff the close-ups.
+ */
+function photographs(slug: string, name: string, style: { collar: string; sleeve: 'full' | 'half' }, colours: readonly { name: string }[]): SeedImage[] {
+  const shirt = inSentence(name)
+  const images = colours.flatMap(({ name: colour }): SeedImage[] => {
+    const file = (view: string) => `/images/products/${slug}/${slugify(colour)}-${view}.jpg`
+    const tone = colour.toLowerCase()
+    return [
+      { src: file('front'), role: 'main', colour, alt: `${name} in ${tone}, laid flat, seen from the front` },
+      { src: file('back'), role: 'alternate', colour, alt: `${name} in ${tone}, laid flat, seen from the back` },
+      { src: file('collar'), role: 'detail', colour, alt: `The ${style.collar} of ${shirt} in ${tone}, close up` },
+      {
+        src: file('cuff'),
+        role: 'detail',
+        colour,
+        alt:
+          style.sleeve === 'full'
+            ? `The cuff of ${shirt} in ${tone}, close up, with its single button`
+            : `The turned-up hem of a half sleeve of ${shirt} in ${tone}, close up`,
+      },
+    ]
+  })
+  images.push({
+    src: `/images/products/${slug}/flat.svg`,
+    role: 'flat',
+    alt: `Technical drawing of ${shirt} from the front, marked A for chest, B for length, C for sleeve and D for shoulder`,
+    caption: 'A for chest, B for length, C for sleeve and D for shoulder.',
+  })
+  return images
+}
 
 export const FABRICS = [
   {
-    slug: 'double-faced-wool',
-    name: 'Double-faced wool',
-    origin: 'Biella, Italy',
-    weight: '620 g per metre',
-    usedFor: 'Coats',
+    slug: 'oxford-cotton',
+    name: 'Oxford cotton',
+    origin: 'Ahmedabad, Gujarat',
+    weight: '140 g per square metre',
+    usedFor: 'Oxford shirts',
     description:
-      'Two layers of wool woven together as one, so the edges can be separated, turned in and stitched by hand. Brushed on both faces.',
-    swatchImage: '/images/fabrics/double-faced-wool.jpg',
+      'Pairs of fine yarns woven across a heavier one, which gives the cloth its soft, slightly textured face. It is thick enough to wear without a vest, softens with every wash and looks better for a few years of wear. Wash at 30 °C and dry in shade.',
+    swatchImage: '/images/fabrics/oxford-cotton.jpg',
   },
   {
-    slug: 'loden',
-    name: 'Loden',
-    origin: 'Tyrol, Austria',
-    weight: '540 g per metre',
-    usedFor: 'Coats',
+    slug: 'cotton-poplin',
+    name: 'Cotton poplin',
+    origin: 'Coimbatore, Tamil Nadu',
+    weight: '110 g per square metre',
+    usedFor: 'Cuban collar and formal shirts',
     description:
-      'Wool that is fulled and brushed until it sheds light rain and wind. It keeps its shape for decades and softens with wear.',
-    swatchImage: '/images/fabrics/loden.jpg',
+      'A close plain weave of fine two-ply cotton, smooth and cool against the skin, with a quiet sheen. It irons crisp for the office and stays light in the heat. Wash at 30 °C and iron while slightly damp.',
+    swatchImage: '/images/fabrics/cotton-poplin.jpg',
   },
   {
-    slug: 'lambswool',
-    name: 'Lambswool',
-    origin: 'Hawick, Scotland',
-    weight: 'Two-ply yarn',
-    usedFor: 'Knitwear',
-    description: 'The first shearing of the lamb, spun in the Scottish Borders. Warm without weight, and soft from the first wear.',
-    swatchImage: '/images/fabrics/lambswool.jpg',
+    slug: 'cotton-linen',
+    name: 'Cotton-linen',
+    origin: 'Bhilwara, Rajasthan',
+    weight: '150 g per square metre',
+    usedFor: 'Linen shirts',
+    description:
+      'Linen woven with cotton, 55 to 45, so it breathes like linen and creases a little less. It starts slightly crisp and softens with every wash; the creases it keeps are part of its look. Wash at 30 °C and dry in shade to keep the colour.',
+    swatchImage: '/images/fabrics/cotton-linen.jpg',
   },
   {
-    slug: 'irish-linen',
-    name: 'Irish linen',
-    origin: 'Northern Ireland',
-    weight: '190 g per metre',
-    usedFor: 'Shirts and dresses',
-    description: 'A close, dense linen woven in Northern Ireland. It creases less than most linen and softens with every wash.',
-    swatchImage: '/images/fabrics/irish-linen.jpg',
-    // With Men only the shop makes no dresses (spec SIDES.md §9); nothing shows until a linen piece is on sale.
-    oneSide: { usedFor: { men: 'Shirts' } },
+    slug: 'denim',
+    name: 'Denim',
+    origin: 'Ahmedabad, Gujarat',
+    weight: '170 g per square metre',
+    usedFor: 'Denim shirts',
+    description:
+      'A light shirting denim: an indigo warp across a white weft in a twill, so the inside is paler than the face. It fades where it is worn, at the collar, the cuffs and the seams, and each shirt fades its own way. Wash inside out at 30 °C, on its own at first.',
+    swatchImage: '/images/fabrics/denim.jpg',
   },
   {
-    slug: 'washed-silk',
-    name: 'Washed silk',
-    origin: 'Como, Italy',
-    weight: '95 g per metre',
-    usedFor: 'Slips and blouses',
-    description: 'Silk crepe de chine washed after dyeing for a matte, sand-soft surface that drapes on the bias.',
-    swatchImage: '/images/fabrics/washed-silk.jpg',
+    slug: 'chambray',
+    name: 'Chambray',
+    origin: 'Erode, Tamil Nadu',
+    weight: '120 g per square metre',
+    usedFor: 'Chambray shirts',
+    description:
+      'Plain-woven with a coloured warp and a white weft, chambray looks like denim and wears like a light cotton shirt. It is softer and cooler than denim, and fades gently with washing. Wash at 30 °C with similar colours.',
+    swatchImage: '/images/fabrics/chambray.jpg',
   },
 ] as const
 
+/** The shirt types (Catalogue, Categories), each a collection at /men/<slug>. */
 export const CATEGORIES = [
-  { side: 'women', slug: 'coats-jackets', name: 'Coats & jackets', description: 'Wool and cotton coats, cut and sewn in Portugal and finished by hand.' },
-  { side: 'women', slug: 'knitwear', name: 'Knitwear', description: 'Knits in fine merino.' },
-  { side: 'women', slug: 'shirts-blouses', name: 'Shirts & blouses', description: 'Poplin, linen and silk.' },
-  { side: 'women', slug: 'dresses', name: 'Dresses', description: 'Slips and dresses in washed silk.' },
-  { side: 'women', slug: 'trousers-skirts', name: 'Trousers & skirts', description: 'Tailored trousers and skirts.' },
-  { side: 'women', slug: 'accessories', name: 'Accessories', description: 'Gloves in calf leather, made in Italy.' },
-  { side: 'men', slug: 'coats-jackets', name: 'Coats & jackets', description: 'Loden and wool coats for winter and for travel.' },
-  { side: 'men', slug: 'tailoring', name: 'Tailoring', description: 'Jackets and trousers.' },
-  { side: 'men', slug: 'knitwear', name: 'Knitwear', description: 'Lambswool and merino knits.' },
-  { side: 'men', slug: 'shirts', name: 'Shirts', description: 'Cotton and linen shirts.' },
-  { side: 'men', slug: 'trousers', name: 'Trousers', description: 'Wool and cotton trousers.' },
-  { side: 'men', slug: 'accessories', name: 'Accessories', description: 'Gloves in calf leather, made in Italy.' },
-  { side: 'unisex', slug: 'accessories', name: 'Accessories', description: 'Gloves in calf leather, made in Italy.' },
+  { side: 'men', slug: 'oxford-shirts', name: 'Oxford shirts', description: 'Button-down shirts in soft Oxford cotton, for every day.' },
+  { side: 'men', slug: 'linen-shirts', name: 'Linen shirts', description: 'Cotton-linen shirts that stay cool in the heat.' },
+  { side: 'men', slug: 'cuban-collar-shirts', name: 'Cuban collar shirts', description: 'Half-sleeved shirts with an open collar, cut to wear untucked.' },
+  { side: 'men', slug: 'formal-shirts', name: 'Formal shirts', description: 'Poplin shirts with a spread collar, for work and for occasions.' },
+  { side: 'men', slug: 'denim-shirts', name: 'Denim shirts', description: 'Denim and chambray shirts that fade with wear.' },
 ] as const
 
+const OXFORD_COLOURS = [
+  { name: 'White', hex: '#F7F7F4', stock: [6, 14, 16, 11, 7, 0] },
+  { name: 'Sky', hex: '#BFD3E6', stock: [5, 12, 2, 9, 5, 3] },
+  { name: 'Pink', hex: '#EBC9CB', stock: [4, 9, 10, 7, 3, 3] },
+  { name: 'Sage', hex: '#B7C4AE', stock: [3, 8, 9, 6, 4, 3] },
+]
+const STRIPED_OXFORD_COLOURS = [
+  { name: 'Blue stripe', hex: '#5B7FB2', stock: [4, 10, 11, 8, 4, 3] },
+  { name: 'Green stripe', hex: '#4F7A5C', stock: [3, 7, 9, 6, 3, 3] },
+]
+const LINEN_COLOURS = [
+  { name: 'White', hex: '#F5F3EE', stock: [5, 11, 12, 9, 5, 3] },
+  { name: 'Sand', hex: '#D9CBB0', stock: [4, 10, 11, 8, 4, 3] },
+  { name: 'Olive', hex: '#7D7B55', stock: [3, 8, 7, 1, 3, 3] },
+  { name: 'Sky', hex: '#B9CCDD', stock: [4, 9, 10, 7, 3, 3] },
+]
+const BAND_COLLAR_COLOURS = [
+  { name: 'Ecru', hex: '#E9E1CF', stock: [4, 9, 10, 7, 4, 3] },
+  { name: 'Indigo', hex: '#3A4A6B', stock: [3, 8, 9, 6, 3, 3] },
+]
+const CUBAN_COLOURS = [
+  { name: 'Black', hex: '#1E1E1F', stock: [6, 13, 14, 10, 6, 3] },
+  { name: 'Ecru', hex: '#E8E0CE', stock: [5, 11, 12, 9, 5, 3] },
+  { name: 'Rust', hex: '#A4532E', stock: [2, 9, 10, 7, 4, 3] },
+  { name: 'Bottle green', hex: '#2F4A3A', stock: [4, 9, 10, 7, 3, 3] },
+]
+const STRIPED_CUBAN_COLOURS = [
+  { name: 'Brown stripe', hex: '#7A5A3C', stock: [4, 9, 10, 7, 3, 3] },
+  { name: 'Blue stripe', hex: '#2F5D8C', stock: [4, 10, 11, 8, 4, 3] },
+]
+const POPLIN_COLOURS = [
+  { name: 'White', hex: '#FAFAF8', stock: [7, 15, 17, 12, 7, 4] },
+  { name: 'Light blue', hex: '#CFE0EF', stock: [6, 13, 14, 10, 6, 3] },
+  { name: 'Grey', hex: '#B9BDC2', stock: [4, 9, 10, 7, 4, 3] },
+  { name: 'Lilac', hex: '#CFC6DE', stock: [3, 7, 8, 5, 3, 1] },
+]
+const PINSTRIPE_COLOURS = [
+  { name: 'Navy pinstripe', hex: '#22304D', stock: [5, 11, 12, 9, 5, 3] },
+  { name: 'Grey pinstripe', hex: '#6C7079', stock: [4, 9, 10, 7, 3, 3] },
+]
+const DENIM_COLOURS = [
+  { name: 'Indigo', hex: '#2D3E5E', stock: [4, 10, 11, 8, 4, 3] },
+  { name: 'Light wash', hex: '#7F9BBD', stock: [3, 8, 9, 6, 2, 3] },
+]
+const CHAMBRAY_COLOURS = [
+  { name: 'Light blue', hex: '#A9BCD3', stock: [3, 7, 8, 6, 3, 3] },
+  { name: 'Grey', hex: '#A7A9AC', stock: [3, 6, 7, 5, 3, 3] },
+]
+
+/*
+ * Stock is a believable spread with a few sizes nearly gone ("Only 2 left in L": the Oxford Shirt
+ * in sky, the Linen Shirt in olive at XL, the Cuban Collar Shirt in rust at S, the Poplin Shirt in
+ * lilac at 3XL, the Denim Shirt in light wash at XXL) and one size sold out, so Notify me shows:
+ * the Oxford Shirt in white, 3XL.
+ */
 export const PRODUCTS: SeedProduct[] = [
   {
-    slug: 'the-ink-coat',
-    name: 'The Ink Coat',
-    fabricLine: 'in double-faced wool',
-    side: 'women',
-    category: 'coats-jackets',
-    fabric: 'double-faced-wool',
-    priceRupees: 68_500,
+    slug: 'the-oxford-shirt',
+    name: 'The Oxford Shirt',
+    fabricLine: 'in Oxford cotton',
+    side: 'men',
+    category: 'oxford-shirts',
+    fabric: 'oxford-cotton',
+    priceRupees: 999,
     gstRule: APPAREL,
-    hsn: '6202',
-    sizeSystem: 'women-letter',
-    sizes: WOMEN_SIZES,
-    colours: [
-      { name: 'Ink', hex: '#22273A', stock: [4, 6, 2, 0, 3] },
-      { name: 'Loden', hex: '#5B5E45', stock: [2, 3, 3, 1, 0] },
-      { name: 'Tobacco', hex: '#9A7A55', stock: [1, 2, 2, 2, 1] },
-    ],
-    summary:
-      'A long coat in double-faced wool from Biella, with a deep collar that lies flat or turns up and fastens at the throat.',
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: OXFORD_COLOURS,
+    summary: 'An everyday button-down in soft Oxford cotton, with a chest pocket and a curved hem that sits well tucked in or left out.',
     details: {
       description: [
-        'A long coat with a deep collar that lies flat or turns up and fastens at the throat. The double-faced wool is woven in Biella, Italy, and every edge is turned and stitched by hand.',
+        'Our everyday shirt: a button-down collar that keeps its roll without a tie, a pocket on the chest and a curved hem that works tucked in or left out. The Oxford cotton is thick enough to wear without a vest and softens with every wash.',
       ],
-      features: [
-        'Relaxed fit with a dropped shoulder',
-        'Concealed horn-button fastening and two patch pockets',
-        'Throat tab to fasten the collar when it is turned up',
-        'Lined in cupro, so it slips easily over knitwear',
-        WORKSHOP,
+      features: ['Button-down collar', 'Patch pocket on the left chest', 'Single-button cuffs and a box pleat at the back', 'Curved hem', WORKSHOP],
+      composition: '100% cotton, 140 g per square metre',
+      outer: '100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre',
+      care: COTTON_CARE,
+      careNote: COTTON_NOTE,
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE,
+      styleCode: 'OX-101',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
+    },
+    label: 'Bestseller',
+    images: photographs('the-oxford-shirt', 'The Oxford Shirt', { collar: 'button-down collar', sleeve: 'full' }, OXFORD_COLOURS),
+  },
+  {
+    slug: 'the-striped-oxford',
+    name: 'The Striped Oxford',
+    fabricLine: 'in striped Oxford cotton',
+    side: 'men',
+    category: 'oxford-shirts',
+    fabric: 'oxford-cotton',
+    priceRupees: 1_049,
+    gstRule: APPAREL,
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: STRIPED_OXFORD_COLOURS,
+    summary: 'The Oxford shirt in a fine stripe, with a button-down collar and a clean front without a pocket.',
+    details: {
+      description: [
+        'A fine stripe woven into the Oxford cloth rather than printed on it, so it keeps its colour wash after wash. The front is plain, without a pocket, for a neat line under a jacket.',
       ],
-      composition: 'Outer: 100% virgin wool, double-faced. Lining: 100% cupro.',
-      outer: '100% virgin wool, double-faced, from Biella, Italy, 620 g per metre',
-      lining: '100% cupro',
-      care: DRY_CLEAN,
-      careNote: WOOL_CARE,
-      countryOfOrigin: 'Portugal',
-      importMonth: IMPORTED,
-      styleCode: '0412-09',
-      fit: 'Relaxed fit. Take your usual size, or size down for a closer fit.',
-      guideNote: 'The coat has about 30 cm of room at the chest in every size, so it fits over knitwear.',
-      model: { heightCm: 177, size: 'S', note: 'The coat falls to her lower calf, about 30 cm below the knee.' },
-      measurements: coatMeasurements([56, 58, 60, 62, 64], [128, 130, 132, 134, 136], [60, 61, 62, 63, 64]),
-      completeTheLook: ['the-roll-neck', 'the-driving-gloves', 'the-bias-slip'],
+      features: ['Button-down collar', 'Stripes woven into the cloth', 'Plain front without a pocket', 'Curved hem', WORKSHOP],
+      composition: '100% cotton, 140 g per square metre',
+      outer: '100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre',
+      care: COTTON_CARE,
+      careNote: COTTON_NOTE,
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE,
+      styleCode: 'OX-102',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
+    },
+    images: photographs('the-striped-oxford', 'The Striped Oxford', { collar: 'button-down collar', sleeve: 'full' }, STRIPED_OXFORD_COLOURS),
+  },
+  {
+    slug: 'the-linen-shirt',
+    name: 'The Linen Shirt',
+    fabricLine: 'in cotton-linen',
+    side: 'men',
+    category: 'linen-shirts',
+    fabric: 'cotton-linen',
+    priceRupees: 1_199,
+    gstRule: APPAREL,
+    hsn: HSN_OTHER,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: LINEN_COLOURS,
+    summary: 'A cool cotton-linen shirt with a spread collar and a chest pocket, for hot days and humid evenings.',
+    details: {
+      description: [
+        'Linen woven with cotton, so it breathes like linen and creases a little less. A spread collar, a pocket on the chest and a curved hem: wear it buttoned up, or open over a T-shirt. It softens with every wash.',
+      ],
+      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs that roll up neatly', 'Curved hem', WORKSHOP],
+      composition: '55% linen, 45% cotton, 150 g per square metre',
+      outer: '55% linen and 45% cotton, woven in Bhilwara, Rajasthan, 150 g per square metre',
+      care: LINEN_CARE,
+      careNote: 'Linen creases: hang it up as soon as it is washed and most creases fall out as it dries. Iron it while damp for a crisper look.',
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE_NEW,
+      styleCode: 'LN-201',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
     },
     label: 'New season',
     isNew: true,
-    rating: 48,
-    reviewCount: 32,
-    // In the order of the Product board's gallery. The full-length photograph is the card image;
-    // the back view is the card's second view.
-    images: [
-      {
-        src: '/images/products/ink-coat/2-front.jpg',
-        role: 'gallery',
-        alt: 'A woman in the Ink Coat over a black roll-neck, seen from the waist up, holding the front closed and looking to one side',
-        caption: 'From the front.',
-      },
-      {
-        src: '/images/products/ink-coat/1-full-length.jpg',
-        role: 'main',
-        alt: 'A woman in a long ink-black wool coat over a black roll-neck, standing full length among dried hogweed stems, holding an ice-cream cone',
-        caption: 'Full length. On the model, it falls to the lower calf.',
-      },
-      {
-        src: '/images/products/ink-coat/3-back.jpg',
-        role: 'alternate',
-        alt: 'A woman in the Ink Coat turning to look over her shoulder, showing the back and sleeve of the coat',
-        caption: 'From the back. The dropped shoulder leaves room for knitwear underneath.',
-      },
-      {
-        src: '/images/products/ink-coat/4-fabric.jpg',
-        role: 'detail',
-        alt: 'Close-up of the dark double-faced wool, showing a fine diagonal twill weave',
-        caption: 'The fabric, up close. Double-faced virgin wool from Biella, Italy, 620 g per metre.',
-      },
-      {
-        src: '/images/products/ink-coat/5-fog.jpg',
-        role: 'gallery',
-        alt: 'A woman in the Ink Coat and a black roll-neck, arms wrapped around herself, standing among dried hogweed stems in mist',
-        caption: 'Worn closed. Styled with the Roll-neck in fine merino.',
-      },
-      {
-        src: '/images/products/ink-coat/flat.svg',
-        role: 'flat',
-        alt: 'Technical drawing of the Ink Coat from the front, marked A for chest, B for length and C for sleeve',
-        caption: 'A for chest, B for length and C for sleeve.',
-      },
-    ],
+    images: photographs('the-linen-shirt', 'The Linen Shirt', { collar: 'spread collar', sleeve: 'full' }, LINEN_COLOURS),
   },
   {
-    slug: 'the-field-trench',
-    name: 'The Field Trench',
-    fabricLine: 'in waxed cotton',
-    side: 'women',
-    category: 'coats-jackets',
-    priceRupees: 42_500,
+    slug: 'the-band-collar-linen',
+    name: 'The Band-Collar Linen Shirt',
+    fabricLine: 'in cotton-linen',
+    side: 'men',
+    category: 'linen-shirts',
+    fabric: 'cotton-linen',
+    priceRupees: 1_099,
     gstRule: APPAREL,
-    hsn: '6202',
-    sizeSystem: 'women-letter',
-    sizes: WOMEN_SIZES,
-    colours: [
-      { name: 'Loden', hex: '#5B5E45', stock: [3, 5, 4, 3, 2] },
-      { name: 'Sand', hex: '#B9A27E', stock: [2, 4, 3, 2, 1] },
-    ],
-    summary: 'A belted field trench in waxed cotton that sheds rain, with storm flaps and deep bellows pockets.',
+    hsn: HSN_OTHER,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: BAND_COLLAR_COLOURS,
+    summary: 'A cotton-linen shirt with a neat band in place of a collar, cool enough for the warmest days.',
     details: {
       description: [
-        'A belted trench in a fine waxed cotton that sheds monsoon rain and softens to a matte finish with wear.',
+        'A short band where the collar would be, so the neck stays open and cool. In cotton-linen that breathes like linen and softens with every wash; wear it untucked with chinos or linen trousers.',
       ],
-      features: [
-        'Straight fit, with a belt that ties or runs through the loops at the back',
-        'Storm flap and back yoke',
-        'Two bellows pockets with button flaps',
-        'Lined in cotton',
-        WORKSHOP,
-      ],
-      composition: '100% cotton with a paraffin wax finish. Lining: 100% cotton.',
-      outer: '100% cotton with a paraffin wax finish',
-      lining: '100% cotton',
-      care: [
-        { symbol: 'do-not-wash', label: 'Do not wash; sponge clean' },
-        { symbol: 'do-not-bleach', label: 'Do not bleach' },
-        { symbol: 'iron-low', label: 'Do not iron the waxed side' },
-        { symbol: 'do-not-tumble', label: 'Do not tumble dry' },
-      ],
-      careNote: 'Sponge off marks with cold water and hang it to dry away from heat. Re-wax once a year, or ask us to do it for you.',
-      countryOfOrigin: 'Portugal',
-      importMonth: IMPORTED,
-      styleCode: '0388-21',
-      fit: 'Straight through the body. Take your usual size.',
-      model: { heightCm: 172, size: 'S' },
-      measurements: coatMeasurements([53, 55, 57, 59, 61], [108, 110, 112, 114, 116], [59, 60, 61, 62, 63]),
-      completeTheLook: ['the-bias-slip', 'the-roll-neck', 'the-driving-gloves'],
+      features: ['Band collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem', WORKSHOP],
+      composition: '55% linen, 45% cotton, 150 g per square metre',
+      outer: '55% linen and 45% cotton, woven in Bhilwara, Rajasthan, 150 g per square metre',
+      care: LINEN_CARE,
+      careNote: 'Linen creases: hang it up as soon as it is washed and most creases fall out as it dries. Iron it while damp for a crisper look.',
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE_NEW,
+      styleCode: 'LN-202',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
     },
     label: 'New season',
     isNew: true,
-    rating: 47,
-    reviewCount: 18,
-    images: [
-      {
-        src: '/images/products/field-trench/1-full-length.jpg',
-        role: 'main',
-        alt: 'A woman in an olive waxed-cotton trench coat, seen full length from the side among daffodils and budding branches',
-        caption: 'Full length.',
-      },
-      {
-        src: '/images/products/field-trench/2-front.jpg',
-        role: 'alternate',
-        alt: 'A woman in the Field Trench from the front, belted at the waist, hands in the pockets',
-        caption: 'From the front.',
-      },
-    ],
+    images: photographs('the-band-collar-linen', 'The Band-Collar Linen Shirt', { collar: 'band collar', sleeve: 'full' }, BAND_COLLAR_COLOURS),
   },
   {
-    slug: 'the-check-overcoat',
-    name: 'The Check Overcoat',
-    fabricLine: 'in Shetland check',
-    side: 'women',
-    category: 'coats-jackets',
-    priceRupees: 54_000,
-    gstRule: APPAREL,
-    hsn: '6202',
-    sizeSystem: 'women-letter',
-    sizes: WOMEN_SIZES,
-    colours: [{ name: 'Brown check', hex: '#7A6650', stock: [2, 4, 3, 0, 1] }],
-    summary: 'A double-breasted overcoat in a small Shetland wool check, with wide lapels and a half belt at the back.',
-    details: {
-      description: [
-        'A double-breasted overcoat in a small brown and cream check woven from Shetland wool. Worn open over a dress or closed to the collar.',
-      ],
-      features: [
-        'Generous fit through the body',
-        'Wide peak lapels',
-        'Half belt at the back and two flapped pockets',
-        'Lined in cupro',
-        WORKSHOP,
-      ],
-      composition: 'Outer: 100% Shetland wool. Lining: 100% cupro.',
-      outer: '100% Shetland wool, woven in a small check',
-      lining: '100% cupro',
-      care: DRY_CLEAN,
-      careNote: WOOL_CARE,
-      countryOfOrigin: 'Portugal',
-      importMonth: IMPORTED,
-      styleCode: '0391-14',
-      fit: 'Generous through the body. Size down for a closer fit.',
-      model: { heightCm: 172, size: 'S' },
-      measurements: coatMeasurements([56, 58, 60, 62, 64], [110, 112, 114, 116, 118], [60, 61, 62, 63, 64]),
-      completeTheLook: ['the-bias-slip', 'the-roll-neck', 'the-driving-gloves'],
-    },
-    rating: 49,
-    reviewCount: 11,
-    images: [
-      {
-        src: '/images/products/check-overcoat/1-full-length.jpg',
-        role: 'main',
-        alt: 'A woman in a long brown and cream check overcoat worn open over a sage slip dress, seen full length among daffodils and budding branches',
-        caption: 'Full length.',
-      },
-      {
-        src: '/images/products/check-overcoat/2-front.jpg',
-        role: 'alternate',
-        alt: 'The Check Overcoat from the front, waist up, showing the wide lapels',
-        caption: 'From the front.',
-      },
-    ],
-  },
-  {
-    slug: 'the-bias-slip',
-    name: 'The Bias Slip',
-    fabricLine: 'in washed silk',
-    side: 'women',
-    category: 'dresses',
-    fabric: 'washed-silk',
-    priceRupees: 19_800,
-    gstRule: APPAREL,
-    hsn: '6204',
-    sizeSystem: 'women-letter',
-    sizes: WOMEN_SIZES,
-    colours: [
-      { name: 'Sage', hex: '#AEB59C', stock: [3, 5, 4, 3, 2] },
-      { name: 'Bone', hex: '#E3DACB', stock: [2, 3, 3, 2, 1] },
-      { name: 'Ink', hex: '#22273A', stock: [2, 2, 3, 2, 2] },
-    ],
-    summary: 'A slip dress cut on the bias in washed silk, with fine straps and covered buttons down the front.',
-    details: {
-      description: [
-        'A slip cut on the bias in washed silk, so it follows the body without clinging. Worn alone in the heat, or under a coat in winter.',
-      ],
-      features: [
-        'Cut on the bias, close at the bust and falling straight from the waist',
-        'Fine adjustable straps',
-        'Covered buttons down the front',
-        'French seams and a hand-rolled hem',
-        WORKSHOP,
-      ],
-      composition: '100% silk crepe de chine, washed.',
-      outer: '100% silk crepe de chine from Como, Italy, washed after dyeing',
-      care: HAND_WASH,
-      careNote: 'Wash by hand in cold water with a mild detergent, roll it in a towel and dry it flat in the shade.',
-      countryOfOrigin: 'Portugal',
-      importMonth: IMPORTED,
-      styleCode: '0277-33',
-      fit: 'Close at the bust, falling straight from the waist. Take your usual size.',
-      model: { heightCm: 172, size: 'S' },
-      completeTheLook: ['the-ecru-trench', 'the-check-overcoat', 'the-driving-gloves'],
-    },
-    label: 'Hand-finished',
-    rating: 46,
-    reviewCount: 24,
-    images: [
-      {
-        src: '/images/products/bias-slip/1-main.jpg',
-        role: 'main',
-        alt: 'A woman in a sage silk slip dress with a beige trench coat slipping from her shoulders',
-        caption: 'In sage, under a trench.',
-      },
-      {
-        src: '/images/products/bias-slip/2-portrait.jpg',
-        role: 'alternate',
-        alt: 'The Bias Slip in sage, seen close from the front, showing the fine straps and covered buttons',
-        caption: 'The neckline and straps.',
-      },
-      {
-        src: '/images/products/bias-slip/3-back.jpg',
-        role: 'gallery',
-        alt: 'A woman in the Bias Slip in sage, seen full length with a beige trench coat held off her shoulders, among daffodils',
-        caption: 'Full length.',
-      },
-    ],
-  },
-  {
-    slug: 'the-ecru-trench',
-    name: 'The Ecru Trench',
-    fabricLine: 'in undyed cotton',
-    side: 'women',
-    category: 'coats-jackets',
-    priceRupees: 44_000,
-    gstRule: APPAREL,
-    hsn: '6202',
-    sizeSystem: 'women-letter',
-    sizes: WOMEN_SIZES,
-    colours: [{ name: 'Ecru', hex: '#E3DACB', stock: [2, 4, 4, 3, 2] }],
-    summary: 'A long trench in undyed cotton gabardine, with a loose belt, ring-buckle cuffs and a storm flap.',
-    details: {
-      description: [
-        'A long trench in undyed cotton gabardine, woven tightly enough to keep off a light shower. Lighter than a wool coat, for milder cities and travel.',
-      ],
-      features: [
-        'Relaxed fit with a loose belt',
-        'Ring-buckle cuff straps',
-        'Storm flap and a collar that can be worn up',
-        'Lined in cotton',
-        WORKSHOP,
-      ],
-      composition: '100% cotton gabardine, undyed. Lining: 100% cotton.',
-      outer: '100% cotton gabardine, undyed',
-      lining: '100% cotton',
-      care: DRY_CLEAN,
-      careNote: 'Hang it to air after wearing. Store it in its cotton bag, never in plastic.',
-      countryOfOrigin: 'Portugal',
-      importMonth: IMPORTED,
-      styleCode: '0386-02',
-      fit: 'Relaxed. Take your usual size.',
-      model: { heightCm: 172, size: 'S' },
-      measurements: coatMeasurements([54, 56, 58, 60, 62], [116, 118, 120, 122, 124], [60, 61, 62, 63, 64]),
-      completeTheLook: ['the-bias-slip', 'the-roll-neck', 'the-driving-gloves'],
-    },
-    rating: 47,
-    reviewCount: 9,
-    images: [
-      {
-        src: '/images/products/ecru-trench/1-full-length.jpg',
-        role: 'main',
-        alt: 'A woman in a long ecru cotton trench coat over a sage slip dress, seen full length among daffodils and budding branches',
-        caption: 'Full length.',
-      },
-      {
-        src: '/images/products/ecru-trench/2-front.jpg',
-        role: 'alternate',
-        alt: 'The Ecru Trench from the front, held open, with a bunch of daffodils',
-        caption: 'From the front.',
-      },
-    ],
-  },
-  {
-    slug: 'the-swing-trench',
-    name: 'The Swing Trench',
-    fabricLine: 'in cotton twill',
-    side: 'women',
-    category: 'coats-jackets',
-    priceRupees: 47_500,
-    gstRule: APPAREL,
-    hsn: '6202',
-    sizeSystem: 'women-letter',
-    sizes: WOMEN_SIZES,
-    colours: [{ name: 'Stone', hex: '#CFC6B5', stock: [2, 1, 3, 2, 1] }],
-    summary: 'A swing-back trench in cotton twill that flares from the yoke, with a deep inverted pleat.',
-    details: {
-      description: [
-        'A trench cut with a swing back that flares from a deep inverted pleat below the yoke.',
-      ],
-      features: [
-        'Full through the back, with a deep inverted pleat',
-        'Raglan sleeves',
-        'A wide collar that can be worn up',
-        'Lined in cupro',
-        WORKSHOP,
-      ],
-      composition: '100% cotton twill. Lining: 100% cupro.',
-      outer: '100% cotton twill',
-      lining: '100% cupro',
-      care: DRY_CLEAN,
-      careNote: 'Hang it to air after wearing. Store it in its cotton bag, never in plastic.',
-      countryOfOrigin: 'Portugal',
-      importMonth: IMPORTED,
-      styleCode: '0394-07',
-      fit: 'Full through the back. Take your usual size.',
-      measurements: coatMeasurements([55, 57, 59, 61, 63], [104, 106, 108, 110, 112], [59, 60, 61, 62, 63]),
-      completeTheLook: ['the-roll-neck', 'the-bias-slip', 'the-driving-gloves'],
-    },
-    rating: 45,
-    reviewCount: 6,
-    images: [
-      {
-        src: '/images/products/swing-trench/1-back.jpg',
-        role: 'main',
-        alt: 'A woman in a stone cotton trench coat, seen full length from behind against a white studio wall',
-        caption: 'From the back. The pleat opens as the coat moves.',
-      },
-    ],
-  },
-  {
-    slug: 'the-roll-neck',
-    name: 'The Roll-neck',
-    fabricLine: 'in fine merino',
-    side: 'women',
-    category: 'knitwear',
-    priceRupees: 22_500,
-    gstRule: APPAREL,
-    hsn: '6110',
-    sizeSystem: 'women-letter',
-    sizes: WOMEN_SIZES,
-    colours: [{ name: 'Ink', hex: '#22273A', stock: [3, 6, 5, 4, 2] }],
-    summary: 'A close roll-neck knitted from extra-fine merino, fine enough to wear under a coat.',
-    details: {
-      description: ['A close-fitting roll-neck in extra-fine merino, knitted on a fine gauge so it sits flat under a coat.'],
-      features: ['Close fit', 'Fine-gauge knit with ribbed cuffs and hem', 'A roll neck that folds once or sits high'],
-      composition: '100% extra-fine merino wool.',
-      outer: '100% extra-fine merino wool',
-      care: HAND_WASH,
-      careNote: 'Wash by hand in cold water, press out the water in a towel and dry it flat.',
-      countryOfOrigin: 'Italy',
-      importMonth: IMPORTED,
-      styleCode: '0612-09',
-      fit: 'Close-fitting. Size up for a looser fit.',
-      completeTheLook: ['the-ink-coat', 'the-check-overcoat', 'the-driving-gloves'],
-    },
-    rating: 48,
-    reviewCount: 41,
-    images: [
-      {
-        src: '/images/products/roll-neck/1-detail.jpg',
-        role: 'main',
-        alt: 'Close view of a black fine-merino roll-neck worn under a black wool coat, a hand holding an ice-cream cone',
-        caption: 'Worn under the Ink Coat.',
-      },
-    ],
-  },
-  {
-    slug: 'the-driving-gloves',
-    name: 'The Driving Gloves',
-    fabricLine: 'in chestnut calf leather',
-    side: 'unisex',
-    category: 'accessories',
-    priceRupees: 8_900,
-    // Leather gloves are not HSN 61/62 apparel. Confirm the rate for HSN 4203 with the accountant.
-    gstRule: { kind: 'fixed', ratePercent: 18 },
-    hsn: '4203',
-    sizeSystem: 'glove',
-    sizes: ['7', '7.5', '8', '8.5', '9'],
-    colours: [{ name: 'Chestnut', hex: '#8A3B2A', stock: [3, 5, 6, 4, 2] }],
-    summary: 'Unlined driving gloves in soft calf leather, with a ribbed knit cuff and a press-stud tab.',
-    details: {
-      description: [
-        'Unlined gloves in soft calf leather, stitched on the outside so the seams sit flat against the hand.',
-      ],
-      features: ['Unlined, for a close fit', 'Ribbed wool knit cuff', 'Press-stud tab at the wrist'],
-      composition: '100% calf leather. Cuff: 100% wool.',
-      outer: '100% calf leather, with a 100% wool knit cuff',
-      care: [{ symbol: 'do-not-wash', label: 'Do not wash; wipe with a soft dry cloth' }],
-      careNote: 'Let them dry naturally if they get wet, away from heat, and feed the leather once a season.',
-      countryOfOrigin: 'Italy',
-      importMonth: IMPORTED,
-      styleCode: '0901-31',
-      fit: 'Measure around the knuckles, excluding the thumb.',
-      completeTheLook: ['the-reading-coat', 'the-ink-coat', 'the-moss-crew'],
-    },
-    rating: 49,
-    reviewCount: 57,
-    images: [
-      {
-        src: '/images/products/driving-gloves/1-still-life.jpg',
-        role: 'main',
-        alt: 'A pair of chestnut calf-leather gloves with ribbed knit cuffs and press-stud tabs, on a pale grey ground',
-        caption: 'The pair.',
-      },
-    ],
-  },
-  {
-    slug: 'the-reading-coat',
-    name: 'The Reading Coat',
-    fabricLine: 'in loden wool',
+    slug: 'the-cuban-collar-shirt',
+    name: 'The Cuban Collar Shirt',
+    fabricLine: 'in cotton poplin',
     side: 'men',
-    category: 'coats-jackets',
-    fabric: 'loden',
-    priceRupees: 59_500,
+    category: 'cuban-collar-shirts',
+    fabric: 'cotton-poplin',
+    priceRupees: 699,
     gstRule: APPAREL,
-    hsn: '6201',
-    sizeSystem: 'men-chest',
-    sizes: MEN_COAT_SIZES,
-    colours: [{ name: 'Loden', hex: '#5B5E45', stock: [2, 1, 4, 3, 0, 2] }],
-    summary: 'A long, relaxed overcoat in Tyrolean loden, cut to wear over a jacket.',
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: CUBAN_COLOURS,
+    summary: 'A relaxed half-sleeved shirt with an open Cuban collar and a straight hem, made to be worn untucked.',
     details: {
       description: [
-        'A long, relaxed overcoat in Tyrolean loden, cut to wear over a jacket. The fulled wool is dense enough to keep off wind and light rain, and it softens with every season of wear.',
+        'A collar that lies open without a top button, half sleeves with a turned-up hem, and a straight hem cut to be worn untucked. The cotton poplin is light and smooth, for long, warm days.',
       ],
-      features: [
-        'Relaxed fit with a dropped shoulder',
-        'Falls below the knee',
-        'Concealed horn-button front',
-        'Two deep side pockets',
-        'Inside seams bound in cotton tape',
-        WORKSHOP,
+      features: ['Cuban collar that lies open', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked', 'Relaxed, boxy cut', WORKSHOP],
+      composition: '100% cotton, 110 g per square metre',
+      outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
+      care: COTTON_CARE,
+      careNote: COTTON_NOTE,
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE,
+      styleCode: 'CB-301',
+      fit: RELAXED,
+      guideNote: RELAXED_EASE,
+      measurements: CUBAN_MEASUREMENTS,
+    },
+    label: 'Bestseller',
+    images: photographs('the-cuban-collar-shirt', 'The Cuban Collar Shirt', { collar: 'Cuban collar', sleeve: 'half' }, CUBAN_COLOURS),
+  },
+  {
+    slug: 'the-striped-cuban',
+    name: 'The Striped Cuban Shirt',
+    fabricLine: 'in striped cotton poplin',
+    side: 'men',
+    category: 'cuban-collar-shirts',
+    fabric: 'cotton-poplin',
+    priceRupees: 799,
+    gstRule: APPAREL,
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: STRIPED_CUBAN_COLOURS,
+    summary: 'The Cuban collar shirt in a wide stripe, with a chest pocket, half sleeves and a straight hem.',
+    details: {
+      description: [
+        'A wide stripe in two tones, an open Cuban collar and a pocket on the chest. Half sleeves and a straight hem make it a shirt for weekends and holidays, worn untucked.',
       ],
-      composition: 'Outer: 100% wool loden. Lining: sleeves and yoke in 100% cupro.',
-      outer: '100% wool loden from Tyrol, Austria, 540 g per metre',
-      lining: 'Sleeves and yoke in 100% cupro',
-      care: DRY_CLEAN,
-      careNote: 'Brush after wearing and hang it to air. Through the monsoon, store it in its cotton bag with cedar, never in plastic.',
-      countryOfOrigin: 'Portugal',
-      importMonth: IMPORTED,
-      styleCode: '0527-31',
-      fit: 'Relaxed fit, cut to wear over a jacket. We recommend your usual size.',
-      model: { heightCm: 185, size: '40' },
-      measurements: coatMeasurements([56, 58, 60, 62, 64, 66], [108, 110, 112, 114, 116, 118], [62, 64, 65, 67, 68, 70], MEN_COAT_SIZES),
-      completeTheLook: ['the-moss-crew', 'the-driving-gloves', 'the-merino-crew'],
+      features: ['Cuban collar that lies open', 'Patch pocket on the left chest', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked', WORKSHOP],
+      composition: '100% cotton, 110 g per square metre',
+      outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
+      care: COTTON_CARE,
+      careNote: COTTON_NOTE,
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE_NEW,
+      styleCode: 'CB-302',
+      fit: RELAXED,
+      guideNote: RELAXED_EASE,
+      measurements: CUBAN_MEASUREMENTS,
     },
     label: 'New season',
     isNew: true,
-    rating: 48,
-    reviewCount: 27,
-    // In the order of the MProduct board's gallery.
-    images: [
-      {
-        src: '/images/products/reading-coat/1-full-length.jpg',
-        role: 'main',
-        alt: 'A man in the Reading Coat, a long loden overcoat, walking past dried grasses in front of a rust wall, seen full length',
-        caption: 'Full length.',
-      },
-      {
-        src: '/images/products/reading-coat/2-front.jpg',
-        role: 'alternate',
-        alt: 'A man in the Reading Coat seen from the front, arms folded across the coat',
-        caption: 'From the front.',
-      },
-      {
-        src: '/images/products/reading-coat/3-turn.jpg',
-        role: 'gallery',
-        alt: 'A man turning away, showing the back and shoulder of the loden coat',
-        caption: 'From the back. The dropped shoulder leaves room for a jacket underneath.',
-      },
-      {
-        src: '/images/products/reading-coat/4-holding.jpg',
-        role: 'gallery',
-        alt: 'A man holding the front of the loden coat closed with one hand',
-        caption: 'Worn closed.',
-      },
-      {
-        src: '/images/products/reading-coat/5-seated.jpg',
-        role: 'gallery',
-        alt: 'A man seated in the loden coat, holding it closed at the chest',
-        caption: 'Seated.',
-      },
-      {
-        src: '/images/products/reading-coat/6-collar.jpg',
-        role: 'gallery',
-        alt: 'A half-length view of the loden coat, showing the collar and shoulder, one arm across the chest',
-        caption: 'The collar and shoulder.',
-      },
-    ],
+    images: photographs('the-striped-cuban', 'The Striped Cuban Shirt', { collar: 'Cuban collar', sleeve: 'half' }, STRIPED_CUBAN_COLOURS),
   },
   {
-    slug: 'the-moss-crew',
-    name: 'The Moss Crew',
-    fabricLine: 'in lambswool',
+    slug: 'the-poplin-shirt',
+    name: 'The Poplin Shirt',
+    fabricLine: 'in cotton poplin',
     side: 'men',
-    category: 'knitwear',
-    fabric: 'lambswool',
-    priceRupees: 14_500,
+    category: 'formal-shirts',
+    fabric: 'cotton-poplin',
+    priceRupees: 849,
     gstRule: APPAREL,
-    hsn: '6110',
-    sizeSystem: 'men-letter',
-    sizes: MEN_KNIT_SIZES,
-    colours: [{ name: 'Moss', hex: '#6B7A4F', stock: [4, 6, 5, 3] }],
-    summary: 'A crew-neck jumper in two-ply lambswool from the Scottish Borders.',
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: POPLIN_COLOURS,
+    summary: 'A crisp poplin shirt with a spread collar and single-button cuffs, for the office and for occasions.',
     details: {
-      description: ['A crew-neck jumper in two-ply lambswool, knitted and linked in the Scottish Borders.'],
-      features: ['Regular fit', 'Ribbed crew neck, cuffs and hem', 'Linked seams, so the neck sits flat'],
-      composition: '100% lambswool.',
-      outer: '100% lambswool, two-ply, from Hawick, Scotland',
-      care: HAND_WASH,
-      careNote: 'Wash by hand in cold water, press out the water in a towel and dry it flat. Fold it; never hang knitwear.',
-      countryOfOrigin: 'United Kingdom',
-      importMonth: IMPORTED,
-      styleCode: '0701-44',
-      fit: 'Regular fit. Take your usual size.',
-      model: { heightCm: 183, size: 'M' },
-      completeTheLook: ['the-reading-coat', 'the-driving-gloves'],
+      description: [
+        'Smooth two-ply poplin with a quiet sheen, a spread collar that sits well with or without a tie, and a plain front. It irons crisp and stays cool through a long working day.',
+      ],
+      features: ['Spread collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem that stays tucked in', WORKSHOP],
+      composition: '100% cotton, 110 g per square metre',
+      outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
+      care: COTTON_CARE,
+      careNote: COTTON_NOTE,
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE,
+      styleCode: 'FM-401',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
     },
-    rating: 47,
-    reviewCount: 35,
-    images: [
-      {
-        src: '/images/products/moss-crew/1-main.jpg',
-        role: 'main',
-        alt: 'A man in a moss-green lambswool crew-neck jumper and khaki chinos, standing against a dusty pink wall',
-        caption: 'Full length.',
-      },
-    ],
+    images: photographs('the-poplin-shirt', 'The Poplin Shirt', { collar: 'spread collar', sleeve: 'full' }, POPLIN_COLOURS),
   },
   {
-    slug: 'the-merino-crew',
-    name: 'The Merino Crew',
-    fabricLine: 'in fine merino',
+    slug: 'the-pinstripe-shirt',
+    name: 'The Pinstripe Shirt',
+    fabricLine: 'in pinstripe cotton poplin',
     side: 'men',
-    category: 'knitwear',
-    priceRupees: 18_500,
+    category: 'formal-shirts',
+    fabric: 'cotton-poplin',
+    priceRupees: 899,
     gstRule: APPAREL,
-    hsn: '6110',
-    sizeSystem: 'men-letter',
-    sizes: MEN_KNIT_SIZES,
-    colours: [{ name: 'Ink', hex: '#22273A', stock: [3, 5, 5, 2] }],
-    summary: 'A fine-gauge crew-neck jumper in extra-fine merino, smooth enough to wear under tailoring.',
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: PINSTRIPE_COLOURS,
+    summary: 'A fine pinstripe on smooth poplin, with a spread collar, for the office and the evening after.',
     details: {
-      description: ['A fine-gauge crew neck in extra-fine merino, smooth enough to wear under a jacket or coat.'],
-      features: ['Regular fit', 'Fine-gauge knit with ribbed cuffs and hem'],
-      composition: '100% extra-fine merino wool.',
-      outer: '100% extra-fine merino wool',
-      care: HAND_WASH,
-      careNote: 'Wash by hand in cold water, press out the water in a towel and dry it flat. Fold it; never hang knitwear.',
-      countryOfOrigin: 'Italy',
-      importMonth: IMPORTED,
-      styleCode: '0705-09',
-      fit: 'Regular fit. Take your usual size.',
-      model: { heightCm: 185, size: 'M' },
-      completeTheLook: ['the-reading-coat', 'the-driving-gloves'],
+      description: [
+        'A fine pinstripe woven into smooth two-ply poplin, with a spread collar and single-button cuffs. Wear it with a tie to the office, and open at the neck afterwards.',
+      ],
+      features: ['Spread collar', 'Fine woven pinstripe', 'Plain front without a pocket', 'Curved hem that stays tucked in', WORKSHOP],
+      composition: '100% cotton, 110 g per square metre',
+      outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
+      care: COTTON_CARE,
+      careNote: COTTON_NOTE,
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE,
+      styleCode: 'FM-402',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
     },
-    rating: 48,
-    reviewCount: 22,
-    images: [
-      {
-        src: '/images/products/merino-crew/1-main.jpg',
-        role: 'main',
-        alt: 'A man in a black fine-merino crew-neck jumper against a pale grey wall',
-        caption: 'From the front.',
-      },
-    ],
+    images: photographs('the-pinstripe-shirt', 'The Pinstripe Shirt', { collar: 'spread collar', sleeve: 'full' }, PINSTRIPE_COLOURS),
+  },
+  {
+    slug: 'the-denim-shirt',
+    name: 'The Denim Shirt',
+    fabricLine: 'in denim',
+    side: 'men',
+    category: 'denim-shirts',
+    fabric: 'denim',
+    priceRupees: 1_149,
+    gstRule: APPAREL,
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: DENIM_COLOURS,
+    summary: 'A light denim shirt with a button-down collar and two flap pockets, that fades its own way with wear.',
+    details: {
+      description: [
+        'Light shirting denim, an indigo warp across a white weft, with two flap pockets and a button-down collar. It fades where you wear it, at the collar, the cuffs and the seams, so no two look alike after a year.',
+      ],
+      features: ['Button-down collar', 'Two chest pockets with buttoned flaps', 'Single-button cuffs', 'Curved hem', WORKSHOP],
+      composition: '100% cotton, 170 g per square metre',
+      outer: '100% cotton denim, woven in Ahmedabad, Gujarat, 170 g per square metre',
+      care: DENIM_CARE,
+      careNote: 'Indigo runs at first: wash it on its own for the first few washes, and inside out to keep the colour even.',
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE,
+      styleCode: 'DN-501',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
+    },
+    images: photographs('the-denim-shirt', 'The Denim Shirt', { collar: 'button-down collar', sleeve: 'full' }, DENIM_COLOURS),
+  },
+  {
+    slug: 'the-chambray-shirt',
+    name: 'The Chambray Shirt',
+    fabricLine: 'in chambray',
+    side: 'men',
+    category: 'denim-shirts',
+    fabric: 'chambray',
+    priceRupees: 899,
+    compareAtRupees: 1_049,
+    gstRule: APPAREL,
+    hsn: HSN_COTTON,
+    sizeSystem: 'shirt',
+    sizes: SHIRT_SIZES,
+    colours: CHAMBRAY_COLOURS,
+    summary: 'A soft chambray shirt with a spread collar and a chest pocket: the look of denim at the weight of a summer shirt.',
+    details: {
+      description: [
+        'Chambray is plain-woven with a coloured warp and a white weft, so it looks like denim and wears like a light cotton shirt. A spread collar, a pocket on the chest and a curved hem, for every day from March to October.',
+      ],
+      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs', 'Curved hem', WORKSHOP],
+      composition: '100% cotton, 120 g per square metre',
+      outer: '100% cotton chambray, woven in Erode, Tamil Nadu, 120 g per square metre',
+      care: COTTON_CARE,
+      careNote: COTTON_NOTE,
+      countryOfOrigin: 'India',
+      manufactureMonth: MADE,
+      styleCode: 'DN-502',
+      fit: REGULAR,
+      guideNote: REGULAR_EASE,
+      measurements: REGULAR_MEASUREMENTS,
+    },
+    images: photographs('the-chambray-shirt', 'The Chambray Shirt', { collar: 'spread collar', sleeve: 'full' }, CHAMBRAY_COLOURS),
   },
 ]

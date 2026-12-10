@@ -17,7 +17,6 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/account/addresses',
     noIndex: true,
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 

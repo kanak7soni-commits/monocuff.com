@@ -10,7 +10,7 @@ import type { CareInstruction } from '@/server/db/schema'
 import { formatINR } from './money'
 import type { SiteSettings } from './site/settings'
 import type { SizeSystem } from './sizes'
-import { BOTH_OPEN, breadcrumbRoot, listedSide, type ShopScope } from './sides'
+import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
 
 /** The woven label on the buy box: "Made in Portugal", "Made in the UK". */
 export function madeInLabel(country: string): string {
@@ -20,9 +20,13 @@ export function madeInLabel(country: string): string {
   return `Made in ${name}`
 }
 
-/** What the garment is called in the size guide ("Coat, laid flat") and in policy sentences. */
+/**
+ * What the garment is called in the size guide ("Shirt, laid flat") and in policy sentences: every
+ * piece sized as a shirt is a shirt, whatever its category's address ("linen-shirts", or a new
+ * "kurta-shirts"); others are named from the address.
+ */
 export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): string {
-  if (sizeSystem === 'glove') return 'Gloves'
+  if (sizeSystem === 'shirt') return 'Shirt'
   if (/coat|jacket/.test(categorySlug)) return 'Coat'
   if (/knit/.test(categorySlug)) return 'Jumper'
   if (/dress/.test(categorySlug)) return 'Dress'
@@ -48,10 +52,11 @@ export interface Crumb {
 }
 
 /**
- * "Women / Coats & jackets / The Ink Coat". Unisex pieces sit under Women, where they are
- * listed first. The collection paths are /women/coats-jackets and so on. A category hidden in
- * Catalogue, Categories (`shown: false`) has no collection on the shop, so its crumb is left out
- * ("Women / The Bias Slip") rather than leading to "not found"; the piece stays on sale.
+ * The product page's breadcrumbs, as on the Product board, with the product last and unlinked:
+ * "Home / Oxford shirts / The Oxford Shirt". The collection paths are /men/oxford-shirts and so on.
+ * A category hidden in Catalogue, Categories (`shown: false`) has no collection on the shop, so its
+ * crumb is left out ("Home / The Oxford Shirt") rather than leading to "not found"; the piece stays
+ * on sale.
  */
 export function productCrumbs(
   product: {
@@ -59,13 +64,11 @@ export function productCrumbs(
     side: 'women' | 'men' | 'unisex'
     category: { slug: string; name: string; shown?: boolean }
   },
-  scope: ShopScope = BOTH_OPEN,
+  scope: ShopScope = MEN_ONLY,
 ): Crumb[] {
-  // A unisex piece is listed under the side open (Women while both are); with one side open the
-  // first crumb is "Home" (spec/SIDES.md §3, §7): a shop of one side has no "Women" level.
   const side = listedSide(product.side, scope)
   return [
-    breadcrumbRoot(side, scope),
+    breadcrumbRoot(),
     ...(product.category.shown === false ? [] : [{ label: product.category.name, href: `/${side}/${product.category.slug}` }]),
     { label: product.name, href: undefined },
   ]
@@ -117,6 +120,30 @@ export function galleryForColour<T extends ColouredImage>(
 }
 
 /**
+ * The photographs that stand for a product in one colour: on a card (no colour: the photographs for
+ * every colour, else the first colour's) and on a bag line (the colour chosen, else as a card).
+ * Product photographs belong to their colour (design/MONOCUFF.md §4.5), so a card never mixes a
+ * main of one colour with the second view of another: the second view is the main's colour's, or
+ * one for every colour. `images` in gallery order; `colourOrder` the product's colours in order.
+ */
+export function leadPhotographs<T extends ColouredImage>(
+  images: readonly T[],
+  colourOrder: readonly number[],
+  colourId?: number | null,
+): { main: T | null; alternate: T | null } {
+  const of = (role: string, colour: number | null) => images.find((image) => image.role === role && (image.colourId ?? null) === colour)
+  const main =
+    (colourId != null ? of('main', colourId) : undefined) ??
+    of('main', null) ??
+    colourOrder.map((id) => of('main', id)).find(Boolean) ??
+    images.find((image) => image.role === 'main') ??
+    null
+  if (!main) return { main: null, alternate: null }
+  const colour = main.colourId ?? null
+  return { main, alternate: of('alternate', colour) ?? (colour != null ? of('alternate', null) : undefined) ?? null }
+}
+
+/**
  * Adds the model's height and size to the first photograph's caption, as the Product board does
  * ("From the front. The model is 5 ft 10 in (177 cm) and wears size S.").
  */
@@ -131,9 +158,9 @@ export function withModelNote<T extends { role?: string | null; caption?: string
   )
 }
 
-/** "1 unit" or "1 pair": the net quantity for "Product details". */
-export function netQuantity(sizeSystem: SizeSystem): string {
-  return sizeSystem === 'glove' ? '1 pair' : '1 unit'
+/** The net quantity for "Product details", as the Legal Metrology rules write a count: "1 N" (one number). */
+export function netQuantity(): string {
+  return '1 N'
 }
 
 /**

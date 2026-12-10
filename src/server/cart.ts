@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { totals, type Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
+import { leadPhotographs } from '@/lib/product-page'
 import { isSideOpen, type ShopScope } from '@/lib/sides'
 import { sizeLabel } from '@/lib/sizes'
 import { sellableWhere } from './catalog'
@@ -111,7 +112,12 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
         .where(and(inArray(productImages.productId, productIds), eq(productImages.role, 'main')))
     : []
   const views = rows.map(({ line, variant, product, colour }): CartLineView => {
-    const img = images.find((i) => i.productId === product.id)
+    // The colour in the bag, photographed in that colour when it has its own photographs.
+    const img = leadPhotographs(
+      images.filter((i) => i.productId === product.id),
+      [],
+      colour.id,
+    ).main
     return {
       id: line.id,
       variantId: variant.id,

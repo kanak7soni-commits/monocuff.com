@@ -16,72 +16,71 @@ import {
 } from '@/lib/size-chart'
 import { arrangeGallery, frameKind } from '@/ui/ProductGallery/layout'
 
-const LETTERS = ['XS', 'S', 'M', 'L', 'XL']
-/** The Ink Coat in Ink on the boards: M is low and L is sold out. */
-const INK_STOCK = { XS: 4, S: 6, M: 2, L: 0, XL: 3 }
+const SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL']
+/** The Oxford Shirt in white as seeded: L is low and 3XL is sold out. */
+const WHITE_STOCK = { S: 4, M: 6, L: 2, XL: 5, XXL: 3, '3XL': 0 }
 
 describe('size recommendation', () => {
   it('takes the usual size for a regular fit, one down for closer and one up for relaxed', () => {
-    expect(recommendSize({ sizes: LETTERS, usual: 'S', fit: 'regular' })).toEqual({ size: 'S', title: 'We recommend size S.' })
-    expect(recommendSize({ sizes: LETTERS, usual: 'S', fit: 'closer' })?.size).toBe('XS')
-    expect(recommendSize({ sizes: LETTERS, usual: 'S', fit: 'relaxed' })?.size).toBe('M')
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'regular' })).toEqual({ size: 'M', title: 'We recommend size M.' })
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'closer' })?.size).toBe('S')
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'relaxed' })?.size).toBe('L')
   })
 
   it('stays within the sizes made', () => {
-    expect(recommendSize({ sizes: LETTERS, usual: 'XS', fit: 'closer' })?.size).toBe('XS')
-    expect(recommendSize({ sizes: LETTERS, usual: 'XL', fit: 'relaxed' })?.size).toBe('XL')
-    expect(recommendSize({ sizes: LETTERS, usual: 'XXL', fit: 'regular' })).toBeNull()
+    expect(recommendSize({ sizes: SIZES, usual: 'S', fit: 'closer' })?.size).toBe('S')
+    expect(recommendSize({ sizes: SIZES, usual: '3XL', fit: 'relaxed' })?.size).toBe('3XL')
+    expect(recommendSize({ sizes: SIZES, usual: '4XL', fit: 'regular' })).toBeNull()
   })
 
   it('says when the size recommended is low', () => {
-    expect(recommendSize({ sizes: LETTERS, usual: 'S', fit: 'relaxed', stock: INK_STOCK })?.title).toBe(
-      'We recommend size M. Only 2 left.',
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'relaxed', stock: WHITE_STOCK })?.title).toBe(
+      'We recommend size L. Only 2 left.',
     )
   })
 
   it('offers the nearest size in stock when the one recommended is sold out, towards the usual size', () => {
-    expect(recommendSize({ sizes: LETTERS, usual: 'M', fit: 'relaxed', stock: INK_STOCK })).toEqual({
-      size: 'M',
-      title: 'Size L is sold out, so we recommend size M. Only 2 left.',
+    expect(recommendSize({ sizes: SIZES, usual: 'XXL', fit: 'relaxed', stock: WHITE_STOCK })).toEqual({
+      size: 'XXL',
+      title: 'Size 3XL is sold out, so we recommend size XXL.',
     })
-    expect(recommendSize({ sizes: LETTERS, usual: 'XL', fit: 'closer', stock: INK_STOCK })).toEqual({
+    // L is the size for a closer fit; M and XL are as near, and XL is the shopper's usual size.
+    expect(recommendSize({ sizes: SIZES, usual: 'XL', fit: 'closer', stock: { ...WHITE_STOCK, L: 0 } })).toEqual({
       size: 'XL',
       title: 'Size L is sold out, so we recommend size XL.',
     })
     // As near either way: the smaller size.
-    expect(recommendSize({ sizes: LETTERS, usual: 'L', fit: 'regular', stock: { ...INK_STOCK, M: 5 } })?.size).toBe('M')
+    expect(recommendSize({ sizes: SIZES, usual: 'L', fit: 'regular', stock: { ...WHITE_STOCK, L: 0 } })?.size).toBe('M')
   })
 
   it('recommends nothing when every size has gone', () => {
-    expect(recommendSize({ sizes: LETTERS, usual: 'S', fit: 'regular', stock: { XS: 0, S: 0, M: 0, L: 0, XL: 0 } })).toBeNull()
+    expect(recommendSize({ sizes: SIZES, usual: 'M', fit: 'regular', stock: { S: 0, M: 0, L: 0, XL: 0, XXL: 0, '3XL': 0 } })).toBeNull()
   })
 
-  it('works along men’s chest sizes too', () => {
-    const chest = ['36', '38', '40', '42', '44', '46']
-    expect(recommendSize({ sizes: chest, usual: '40', fit: 'relaxed' })?.title).toBe('We recommend size 42.')
+  it('works along sizes the office renamed or added too', () => {
+    const own = ['38', '40', '42', '44']
+    expect(recommendSize({ sizes: own, usual: '40', fit: 'relaxed' })?.title).toBe('We recommend size 42.')
   })
 
-  it('offers the finder for sizes on a scale, not for gloves or one size', () => {
-    expect(hasSizeFinder('women-letter', LETTERS)).toBe(true)
-    expect(hasSizeFinder('men-chest', ['38', '40'])).toBe(true)
-    expect(hasSizeFinder('men-letter', ['S', 'M', 'L'])).toBe(true)
-    expect(hasSizeFinder('glove', ['7', '8'])).toBe(false)
+  it('offers the finder for shirt sizes on a scale, not for one size or a single size', () => {
+    expect(hasSizeFinder('shirt', SIZES)).toBe(true)
+    expect(hasSizeFinder('shirt', ['M', 'L'])).toBe(true)
     expect(hasSizeFinder('one-size', ['One size'])).toBe(false)
-    expect(hasSizeFinder('women-letter', ['S'])).toBe(false)
+    expect(hasSizeFinder('shirt', ['M'])).toBe(false)
   })
 
-  it('names each usual size with its equivalent', () => {
-    expect(usualSizeOptions('women-letter', ['XS', 'S'])).toEqual([
-      { size: 'XS', note: 'UK 6' },
-      { size: 'S', note: 'UK 8' },
+  it('names each usual size with its Indian size, and leaves sizes the chart lacks without one', () => {
+    expect(usualSizeOptions('shirt', ['S', 'M'])).toEqual([
+      { size: 'S', note: '38' },
+      { size: 'M', note: '40' },
     ])
-    expect(usualSizeOptions('men-chest', ['40'])).toEqual([{ size: '40', note: 'EU 50' }])
-    expect(usualSizeOptions('men-letter', ['M'])).toEqual([{ size: 'M', note: '38–40 in' }])
+    expect(usualSizeOptions('shirt', ['4XL'])).toEqual([{ size: '4XL', note: null }])
+    expect(usualSizeOptions('one-size', ['One size'])).toEqual([{ size: 'One size', note: null }])
   })
 })
 
 describe('where a long garment falls', () => {
-  it('matches the SizeGuide board for the Ink Coat', () => {
+  it('matches the SizeGuide board for a long coat', () => {
     expect(lengthNote({ lengthCm: 130, heightCm: 167.5, unit: 'cm' })).toBe(
       'It will fall about 35 cm below your knee, just above the ankle.',
     )
@@ -119,9 +118,8 @@ describe('where a long garment falls', () => {
     expect(garmentLength(null)).toBeNull()
   })
 
-  it('starts from a typical height for women’s and men’s sizes', () => {
-    expect(defaultHeightBand('women-letter').label).toBe('5 ft 5 in to 5 ft 7 in (165 to 170 cm)')
-    expect(defaultHeightBand('men-chest').label).toBe('5 ft 9 in to 5 ft 11 in (175 to 180 cm)')
+  it('starts from a typical height for men', () => {
+    expect(defaultHeightBand().label).toBe('5 ft 9 in to 5 ft 11 in (175 to 180 cm)')
     // Feet and inches first, centimetres in brackets, in order.
     for (const band of HEIGHT_BANDS) expect(band.label).toMatch(/^(Under |Over )?\d ft \d+ in( to \d ft \d+ in)? \(\d+( to \d+)? cm\)$/)
   })
@@ -129,11 +127,12 @@ describe('where a long garment falls', () => {
 
 describe('how each point on the drawing is measured', () => {
   it('describes the points the boards name, and leaves others to their own label', () => {
-    expect(measurePointNote('Chest, measured flat')).toEqual({ name: 'Chest', text: 'across the front, from armpit to armpit.' })
+    expect(measurePointNote('Chest, laid flat')).toEqual({ name: 'Chest', text: 'across the front, from armpit to armpit.' })
     expect(measurePointNote('Length, centre back')?.text).toBe('from the centre back of the collar to the hem.')
     expect(measurePointNote('Length from the shoulder')?.text).toBe('from the top of the shoulder, beside the collar, to the hem.')
-    expect(measurePointNote('Sleeve from the shoulder seam')?.text).toBe('from the shoulder seam to the end of the cuff.')
-    expect(measurePointNote('Shoulder width')?.name).toBe('Shoulder')
+    expect(measurePointNote('Sleeve, from the shoulder seam')?.text).toBe('from the shoulder seam to the end of the cuff.')
+    expect(measurePointNote('Sleeve, shoulder seam to hem')?.text).toBe('from the shoulder seam to the hem of the sleeve.')
+    expect(measurePointNote('Shoulder, seam to seam')?.name).toBe('Shoulder')
     expect(measurePointNote('Rise')).toBeNull()
   })
 })

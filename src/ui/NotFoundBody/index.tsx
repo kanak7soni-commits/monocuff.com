@@ -1,6 +1,6 @@
 import Form from 'next/form'
 import Link from 'next/link'
-import { closedSidePage, notFoundLinks, type ShopScope, type Side } from '@/lib/sides'
+import { notFoundLinks, type ShopScope } from '@/lib/sides'
 import { getCategories } from '@/server/catalog'
 import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
@@ -10,24 +10,13 @@ import styles from './NotFoundBody.module.css'
 
 export interface NotFoundBodyProps {
   className?: string
-  /**
-   * The closed-side page (spec/SIDES.md §10.4): an address of the side that is off. It says the side
-   * is not sold at present and offers the side open, Gift cards, Track an order and client services.
-   */
-  closed?: Side | null
   /** The shop's scope; the live one when left out (the office's preview passes another). */
   scope?: ShopScope
-  /**
-   * Holds the place of the words while they are worked out for the request (src/app/not-found.tsx):
-   * the same layout and height, the words not shown, so nothing moves and no wrong words flash.
-   */
-  placeholder?: boolean
 }
 
-/** The ordinary 404's four links (§10.3): with one side open, its New in and first category with items. */
+/** The 404's four links: New in and the first category with items. */
 async function helpfulLinks(scope: ShopScope) {
-  if (!scope.only) return notFoundLinks(scope)
-  const categories = await getCategories(scope.only, scope)
+  const categories = await getCategories(scope.only ?? 'men', scope)
   const first = categories.find((c) => c.count > 0) ?? categories[0] ?? null
   return notFoundLinks(scope, first)
 }
@@ -35,13 +24,11 @@ async function helpfulLinks(scope: ShopScope) {
 /**
  * The body of the 404 page: a pattern piece on pattern paper (illustration only, no text on
  * it), "We can’t find that page", a site search and four helpful links. Self-contained, so it
- * can sit between any header and footer; the page supplies `<main>`. The same layout serves the
- * closed-side page (`closed`), with its own heading, sentence and links: four rows always.
+ * can sit between any header and footer; the page supplies `<main>`.
  */
-export async function NotFoundBody({ className, closed = null, scope: given, placeholder = false }: NotFoundBodyProps) {
+export async function NotFoundBody({ className, scope: given }: NotFoundBodyProps) {
   const scope = given ?? (await getShopScope())
-  const words = closed ? closedSidePage(closed) : null
-  const links = words ? words.links : await helpfulLinks(scope)
+  const links = await helpfulLinks(scope)
   return (
     <div className={className ? `${styles.body} ${className}` : styles.body}>
       <div className={styles.figure} aria-hidden="true">
@@ -50,10 +37,10 @@ export async function NotFoundBody({ className, closed = null, scope: given, pla
         </PatternPaper>
       </div>
 
-      <div className={styles.text} {...(placeholder ? { 'aria-hidden': true, inert: true, style: { visibility: 'hidden' as const } } : {})}>
+      <div className={styles.text}>
         <div className={styles.heading}>
-          <h1 className={styles.title}>{words ? words.title : 'We can’t find that page'}</h1>
-          <p className={styles.lede}>{words ? words.lede : 'The link may be out of date, or the page may have moved.'}</p>
+          <h1 className={styles.title}>We can’t find that page</h1>
+          <p className={styles.lede}>The link may be out of date, or the page may have moved.</p>
         </div>
 
         <Form action="/search" role="search" className={styles.search}>

@@ -1,11 +1,11 @@
 /**
- * The size guide as data: conversion lines under the size buttons, the summary line before a
- * size is chosen, the size guide table in centimetres or inches, how each point is measured, and
- * Find your size (a recommendation from the size usually worn and the fit preferred, and where a
- * long garment falls for a height). Body measurements come from the size charts as edited in the
- * office (Catalogue, Size guide; `getSizeCharts()`, passed down by the product page as
- * `SizeHelp.charts`), the same figures as /help/size-guide; without them, the starting charts of
- * src/content/size-charts.ts. Garment measurements come from each product.
+ * The size guide as data: the line under the size buttons once a size is chosen, the summary line
+ * before, the size guide table in centimetres or inches, how each point is measured, and Find your
+ * size (a recommendation from the size usually worn and the fit preferred). The Indian size and the
+ * chest each size fits come from the shirt chart as edited in the office (Catalogue, Size guide;
+ * `getSizeCharts()`, passed down by the product page as `SizeHelp.charts`), the same figures as
+ * /help/size-guide; without it, the starting chart of src/content/size-charts.ts. The shirt's own
+ * measurements, laid flat, come from each product.
  */
 
 import { sizeCharts as startingCharts } from '@/content/size-charts'
@@ -18,24 +18,30 @@ export interface AddedMeasurement {
   unit: 'cm' | 'in'
 }
 
+/** One size of the shirt chart: the Indian size, the body chest it fits and the shirt's own measurements, in centimetres. */
+export interface ShirtChartRow {
+  size: string
+  chestIn: number
+  fitsChestCm: readonly [number, number]
+  chestCm: number
+  lengthCm: number
+  shoulderCm: number
+  sleeveCm: number
+  more?: readonly number[]
+}
+
 /**
- * The four body-measurement charts (the shape of src/lib/site/size-charts.ts's `SizeCharts`), each
+ * The size charts (the shape of src/lib/site/size-charts.ts's `SizeCharts`): the shirt chart, each
  * row with the numbers of the measurements staff added (`more`, in the order of `extra`).
  */
 export interface BodyCharts {
-  women: readonly { size: string; uk: number; eu: number; bust: number; waist: number; hip: number; more?: readonly number[] }[]
-  menCoats: readonly { size: string; chestIn: number; chestCm: number; eu: number; more?: readonly number[] }[]
-  menKnitwear: readonly { size: string; chestIn: readonly [number, number]; more?: readonly number[] }[]
-  gloves: readonly { size: string; aroundIn: number; aroundCm: number; more?: readonly number[] }[]
-  extra?: Partial<Record<'women' | 'menCoats' | 'menKnitwear' | 'gloves', readonly AddedMeasurement[]>>
+  shirts: readonly ShirtChartRow[]
+  extra?: Partial<Record<'shirts', readonly AddedMeasurement[]>>
 }
 
 /** The chart a size system reads. */
-const CHART_OF: Partial<Record<SizeSystem, 'women' | 'menCoats' | 'menKnitwear' | 'gloves'>> = {
-  'women-letter': 'women',
-  'men-chest': 'menCoats',
-  'men-letter': 'menKnitwear',
-  glove: 'gloves',
+const CHART_OF: Partial<Record<SizeSystem, 'shirts'>> = {
+  shirt: 'shirts',
 }
 
 /** The measurements staff added to a system's chart, with each size's value in centimetres. */
@@ -71,9 +77,9 @@ export interface GarmentMeasurement {
 const CM_PER_INCH = 2.54
 const MISSING = '—'
 
-/** Men's chest sizes and gloves are sold in inches; women's sizes are charted in centimetres. */
+/** Shirts are bought by the chest in inches in India, so the guide opens in inches; centimetres are a tap away. */
 export function defaultUnit(system: SizeSystem): Unit {
-  return system === 'women-letter' ? 'cm' : 'in'
+  return system === 'shirt' ? 'in' : 'cm'
 }
 
 export function inchesToCm(inches: number): number {
@@ -92,81 +98,47 @@ export function formatInches(inches: number): string {
   return `${whole > 0 || !half ? whole : ''}${half ? '½' : ''}`
 }
 
-/** A measurement held in centimetres, written in the chosen unit (no unit name). */
+/**
+ * A measurement held in centimetres, written in the chosen unit (no unit name). Centimetres keep
+ * a half, as the shirt chart and the products' own measurements do (a 44.5 cm shoulder), so the
+ * drawer and the size guide page give the same figure.
+ */
 export function formatMeasure(cm: number, unit: Unit): string {
-  return unit === 'cm' ? String(Math.round(cm)) : formatInches(cmToHalfInch(cm))
+  return unit === 'cm' ? String(Math.round(cm * 2) / 2) : formatInches(cmToHalfInch(cm))
 }
 
-function knitwearRow(size: string, charts: BodyCharts) {
-  return charts.menKnitwear.find((r) => r.size === size)
+function shirtRow(size: string, charts: BodyCharts) {
+  return charts.shirts.find((r) => r.size === size)
 }
+
+/** A body measurement in inches to the nearest half, as a tape measure reads: 103 → "40½". */
+const halfInches = (cm: number) => formatInches(cmToHalfInch(cm))
 
 /**
- * The line under the size buttons once a size is chosen:
- * "S is UK 8 and EU 36.", "Size 40 fits a 40 in (102 cm) chest.",
- * "M fits a 38 to 40 in (97 to 102 cm) chest.",
- * "Size 8 fits a hand measuring 8 in (20 cm) around the knuckles."
+ * The line under the size buttons once a size is chosen, from the shirt chart:
+ * "M (40) fits a 38 to 40 in (97 to 102 cm) chest." Null for a size the chart does not have.
  */
 export function conversionLine(system: SizeSystem, size: string, charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
-  switch (system) {
-    case 'women-letter': {
-      const row = charts.women.find((r) => r.size === size)
-      return row ? `${size} is UK ${row.uk} and EU ${row.eu}.` : null
-    }
-    case 'men-chest': {
-      const row = charts.menCoats.find((r) => r.size === size)
-      if (row) return `Size ${size} fits a ${row.chestIn} in (${row.chestCm} cm) chest.`
-      const inches = Number(size)
-      return Number.isFinite(inches) ? `Size ${size} fits a ${size} in (${inchesToCm(inches)} cm) chest.` : null
-    }
-    case 'men-letter': {
-      const row = knitwearRow(size, charts)
-      if (!row) return null
-      const [a, b] = row.chestIn
-      return `${size} fits a ${a} to ${b} in (${inchesToCm(a)} to ${inchesToCm(b)} cm) chest.`
-    }
-    case 'glove': {
-      const row = charts.gloves.find((r) => r.size === size)
-      if (row) return `Size ${size} fits a hand measuring ${row.aroundIn} in (${row.aroundCm} cm) around the knuckles.`
-      const inches = Number(size)
-      return Number.isFinite(inches)
-        ? `Size ${size} fits a hand measuring ${size} in (${inchesToCm(inches)} cm) around the knuckles.`
-        : null
-    }
-    default:
-      return null
-  }
+  if (system !== 'shirt') return null
+  const row = shirtRow(size, charts)
+  if (!row) return null
+  const [a, b] = row.fitsChestCm
+  return `${size} (${row.chestIn}) fits a ${halfInches(a)} to ${halfInches(b)} in (${a} to ${b} cm) chest.`
 }
 
 /**
- * The line under the size buttons before a size is chosen:
- * "Sizes XS to XL are UK 6 to 14 and EU 34 to 42.", "Sizes are chest measurements, in inches."
+ * The line under the size buttons before a size is chosen: "Sizes S (38) to 3XL (48) fit a 36 to
+ * 49½ in chest." Null when the first or last size is not in the chart.
  */
 export function sizeRangeLine(system: SizeSystem, sizes: readonly string[], charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
   const first = sizes[0]
   const last = sizes.at(-1)
-  if (!first || !last) return null
-  switch (system) {
-    case 'women-letter': {
-      const a = charts.women.find((r) => r.size === first)
-      const b = charts.women.find((r) => r.size === last)
-      if (!a || !b) return null
-      if (a === b) return conversionLine(system, first, charts)
-      return `Sizes ${first} to ${last} are UK ${a.uk} to ${b.uk} and EU ${a.eu} to ${b.eu}.`
-    }
-    case 'men-chest':
-      return 'Sizes are chest measurements, in inches.'
-    case 'men-letter': {
-      const a = knitwearRow(first, charts)
-      const b = knitwearRow(last, charts)
-      if (!a || !b) return null
-      return `Sizes ${first} to ${last} fit a ${a.chestIn[0]} to ${b.chestIn[1]} in chest.`
-    }
-    case 'glove':
-      return 'Sizes are the measurement around the knuckles, in inches.'
-    default:
-      return null
-  }
+  if (!first || !last || system !== 'shirt') return null
+  const a = shirtRow(first, charts)
+  const b = shirtRow(last, charts)
+  if (!a || !b) return null
+  if (a === b) return conversionLine(system, first, charts)
+  return `Sizes ${first} (${a.chestIn}) to ${last} (${b.chestIn}) fit a ${halfInches(a.fitsChestCm[0])} to ${halfInches(b.fitsChestCm[1])} in chest.`
 }
 
 /** "The model is 5 ft 10 in (177 cm) and wears size S." */
@@ -200,7 +172,7 @@ export interface SizeGuideInput {
   sizes?: readonly string[]
   measurements?: readonly GarmentMeasurement[] | null
   unit: Unit
-  /** "Coat": heads the garment group as "Coat, laid flat". */
+  /** "Shirt": heads the garment group as "Shirt, laid flat". */
   garment?: string
   /** The live size charts (Catalogue, Size guide); the starting ones when left out. */
   charts?: BodyCharts
@@ -213,66 +185,20 @@ export function garmentColumnLabel(label: string): string {
 }
 
 function chartSizes(system: SizeSystem, charts: BodyCharts): string[] {
-  switch (system) {
-    case 'women-letter':
-      return charts.women.map((r) => r.size)
-    case 'men-chest':
-      return charts.menCoats.map((r) => r.size)
-    case 'men-letter':
-      return charts.menKnitwear.map((r) => r.size)
-    case 'glove':
-      return charts.gloves.map((r) => r.size)
-    default:
-      return []
-  }
+  return system === 'shirt' ? charts.shirts.map((r) => r.size) : []
 }
 
-/** Leading columns (the size and its equivalents) and body measurements for one size. */
+/** Leading columns (the size and its Indian size) and the body chest it fits, for one size. */
 function bodyPart(system: SizeSystem, size: string, unit: Unit, charts: BodyCharts): { lead: string[]; body: string[] } {
-  switch (system) {
-    case 'women-letter': {
-      const r = charts.women.find((row) => row.size === size)
-      if (!r) return { lead: [size, MISSING, MISSING], body: [MISSING, MISSING, MISSING] }
-      return {
-        lead: [size, String(r.uk), String(r.eu)],
-        body: [r.bust, r.waist, r.hip].map((cm) => formatMeasure(cm, unit)),
-      }
-    }
-    case 'men-chest': {
-      const r = charts.menCoats.find((row) => row.size === size)
-      if (!r) return { lead: [size, MISSING], body: [MISSING] }
-      return { lead: [size, String(r.eu)], body: [unit === 'in' ? String(r.chestIn) : String(r.chestCm)] }
-    }
-    case 'men-letter': {
-      const r = knitwearRow(size, charts)
-      if (!r) return { lead: [size], body: [MISSING] }
-      const [a, b] = r.chestIn
-      return { lead: [size], body: [unit === 'in' ? `${a}–${b}` : `${inchesToCm(a)}–${inchesToCm(b)}`] }
-    }
-    case 'glove': {
-      const r = charts.gloves.find((row) => row.size === size)
-      if (!r) return { lead: [size], body: [MISSING] }
-      // Glove sizes are sold as decimals ("7.5"), so the inch column matches them.
-      return { lead: [size], body: [unit === 'in' ? String(r.aroundIn) : String(r.aroundCm)] }
-    }
-    default:
-      return { lead: [size], body: [] }
-  }
+  if (system !== 'shirt') return { lead: [size], body: [] }
+  const r = shirtRow(size, charts)
+  if (!r) return { lead: [size, MISSING], body: [MISSING] }
+  const [a, b] = r.fitsChestCm
+  return { lead: [size, String(r.chestIn)], body: [`${formatMeasure(a, unit)}–${formatMeasure(b, unit)}`] }
 }
 
 function headings(system: SizeSystem): { lead: string[]; body: string[] } {
-  switch (system) {
-    case 'women-letter':
-      return { lead: ['Size', 'UK and India', 'EU'], body: ['Bust', 'Waist', 'Hip'] }
-    case 'men-chest':
-      return { lead: ['Size', 'EU'], body: ['Your chest'] }
-    case 'men-letter':
-      return { lead: ['Size'], body: ['Your chest'] }
-    case 'glove':
-      return { lead: ['Size'], body: ['Around the knuckles'] }
-    default:
-      return { lead: ['Size'], body: [] }
-  }
+  return system === 'shirt' ? { lead: ['Size', 'Indian size'], body: ['Your chest'] } : { lead: ['Size'], body: [] }
 }
 
 /**
@@ -346,6 +272,7 @@ const POINT_NOTES: Record<string, string> = {
 export function measurePointNote(label: string): MeasureNote | null {
   const name = garmentColumnLabel(label)
   const key = name.toLowerCase()
+  if (key === 'sleeve' && /\bhem\b/i.test(label)) return { name, text: 'from the shoulder seam to the hem of the sleeve.' }
   if (key === 'length') {
     return {
       name,
@@ -358,28 +285,15 @@ export function measurePointNote(label: string): MeasureNote | null {
   return text ? { name, text } : null
 }
 
-/** How to take the body measurements a size system is charted by (wording as /help/size-guide). */
+/** How to take the body measurement a size system is charted by (wording as /help/size-guide). */
 export function bodyMeasureNotes(system: SizeSystem): MeasureNote[] {
-  switch (system) {
-    case 'women-letter':
-      return [
-        { name: 'Bust', text: 'around the fullest part, with the tape level under the arms.' },
-        { name: 'Waist', text: 'around the narrowest part, usually just above the navel.' },
-        { name: 'Hip', text: 'around the fullest part, with your feet together.' },
-      ]
-    case 'men-chest':
-    case 'men-letter':
-      return [
-        {
-          name: 'Chest',
-          text: 'around the fullest part of the chest, under the arms and across the shoulder blades, with the tape level.',
-        },
-      ]
-    case 'glove':
-      return [{ name: 'Hand', text: 'around the knuckles of your writing hand, held flat, without the thumb.' }]
-    default:
-      return []
-  }
+  if (system !== 'shirt') return []
+  return [
+    {
+      name: 'Chest',
+      text: 'around the fullest part of the chest, under the arms and across the shoulder blades, with the tape level.',
+    },
+  ]
 }
 
 /* ───────────────────────── Find your size ───────────────────────── */
@@ -413,36 +327,21 @@ export const HEIGHT_BANDS: HeightBand[] = [
   { id: 'over-190', label: 'Over 6 ft 3 in (190 cm)', cm: 193 },
 ]
 
-/** The band the finder starts on: the middle of the usual range for women's or men's sizes. */
-export function defaultHeightBand(system: SizeSystem): HeightBand {
-  const id = system === 'women-letter' ? '165-170' : '175-180'
-  return HEIGHT_BANDS.find((band) => band.id === id)!
+/** The band the finder starts on: the middle of the usual range for men's sizes. */
+export function defaultHeightBand(): HeightBand {
+  return HEIGHT_BANDS.find((band) => band.id === '175-180')!
 }
 
-/** Whether a size system has a scale to step along: letters and chest sizes do, gloves and one size do not. */
+/** Whether a size system has a scale to step along: shirt sizes do, one size does not. */
 export function hasSizeFinder(system: SizeSystem, sizes: readonly string[]): boolean {
-  return (system === 'women-letter' || system === 'men-chest' || system === 'men-letter') && sizes.length > 1
+  return system === 'shirt' && sizes.length > 1
 }
 
-/** The sizes a shopper can say they usually wear, each with its equivalent beneath ("S", "UK 8"). */
+/** The sizes a shopper can say they usually wear, each with its Indian size beneath ("M", "40"). */
 export function usualSizeOptions(system: SizeSystem, sizes: readonly string[], charts: BodyCharts = STARTING_BODY_CHARTS): { size: string; note: string | null }[] {
   return sizes.map((size) => {
-    switch (system) {
-      case 'women-letter': {
-        const row = charts.women.find((r) => r.size === size)
-        return { size, note: row ? `UK ${row.uk}` : null }
-      }
-      case 'men-chest': {
-        const row = charts.menCoats.find((r) => r.size === size)
-        return { size, note: row ? `EU ${row.eu}` : null }
-      }
-      case 'men-letter': {
-        const row = knitwearRow(size, charts)
-        return { size, note: row ? `${row.chestIn[0]}–${row.chestIn[1]} in` : null }
-      }
-      default:
-        return { size, note: null }
-    }
+    const row = system === 'shirt' ? shirtRow(size, charts) : undefined
+    return { size, note: row ? String(row.chestIn) : null }
   })
 }
 

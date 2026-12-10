@@ -34,8 +34,8 @@ export async function CollectionView({ collection, words, settings, searchParams
   const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
   const look = lookRowFor(collection.side, collection.kind, collection.slug, words)
   const renderLook: RenderLook | null = look ? (copy) => <LookRow look={look} side={collection.side} copy={copy} /> : null
-  // "Home / Coats & jackets" with one side open (spec/SIDES.md §6); "Women / Coats & jackets" with both.
-  const crumbs = [breadcrumbRoot(collection.side, scope), { label: collection.name, href: collection.path }]
+  // "Home / Oxford shirts".
+  const crumbs = [breadcrumbRoot(), { label: collection.name, href: collection.path }]
 
   return (
     <div className={`page-width ${styles.page}`}>

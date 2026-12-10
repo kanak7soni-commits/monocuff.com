@@ -31,47 +31,18 @@ const size: ChartColumn = { key: 'size', label: 'Size', long: 'Size', kind: 'siz
 
 export const CHART_DEFINITIONS: readonly ChartDefinition[] = [
   {
-    key: 'women',
-    title: 'Women’s clothing',
-    note: 'Body measurements in centimetres; the size guide shows them in inches too, to the nearest half inch. India follows UK numbering.',
+    key: 'shirts',
+    title: 'Shirts',
+    note: 'Measurements in centimetres; the size guide shows them in inches too, to the nearest half inch. The Indian size is the chest in inches a size is named for (M is a 40). Fits chest is the body measurement; the others are of the shirt itself.',
     columns: [
       size,
-      { key: 'uk', label: 'UK and India', long: 'UK and India size', kind: 'number' },
-      { key: 'eu', label: 'EU', long: 'EU size', kind: 'number' },
-      { key: 'bust', label: 'Bust (cm)', long: 'Bust in centimetres', kind: 'number' },
-      { key: 'waist', label: 'Waist (cm)', long: 'Waist in centimetres', kind: 'number' },
-      { key: 'hip', label: 'Hip (cm)', long: 'Hip in centimetres', kind: 'number' },
-    ],
-  },
-  {
-    key: 'menCoats',
-    title: 'Men’s coats and tailoring',
-    note: 'The size is the chest measurement in inches.',
-    columns: [
-      size,
-      { key: 'chestIn', label: 'Chest (in)', long: 'Chest in inches', kind: 'number' },
-      { key: 'chestCm', label: 'Chest (cm)', long: 'Chest in centimetres', kind: 'number' },
-      { key: 'eu', label: 'EU', long: 'EU size', kind: 'number' },
-    ],
-  },
-  {
-    key: 'menKnitwear',
-    title: 'Men’s knitwear',
-    note: 'The chest each size fits, from and to, in inches; the size guide works out the centimetres.',
-    columns: [
-      size,
-      { key: 'chestIn.0', label: 'Chest from (in)', long: 'Chest from, in inches', kind: 'number' },
-      { key: 'chestIn.1', label: 'Chest to (in)', long: 'Chest to, in inches', kind: 'number' },
-    ],
-  },
-  {
-    key: 'gloves',
-    title: 'Gloves',
-    note: 'The size is the measurement around the knuckles in inches.',
-    columns: [
-      size,
-      { key: 'aroundIn', label: 'Around the knuckles (in)', long: 'Around the knuckles in inches', kind: 'number' },
-      { key: 'aroundCm', label: 'Around the knuckles (cm)', long: 'Around the knuckles in centimetres', kind: 'number' },
+      { key: 'chestIn', label: 'Indian size', long: 'Indian size, the chest in inches', kind: 'number' },
+      { key: 'fitsChestCm.0', label: 'Fits chest from (cm)', long: 'Fits a chest from, in centimetres', kind: 'number' },
+      { key: 'fitsChestCm.1', label: 'Fits chest to (cm)', long: 'Fits a chest to, in centimetres', kind: 'number' },
+      { key: 'chestCm', label: 'Shirt chest (cm)', long: 'The shirt’s chest all round, in centimetres', kind: 'number' },
+      { key: 'lengthCm', label: 'Length (cm)', long: 'Length in centimetres', kind: 'number' },
+      { key: 'shoulderCm', label: 'Shoulder (cm)', long: 'Shoulder in centimetres', kind: 'number' },
+      { key: 'sleeveCm', label: 'Sleeve (cm)', long: 'Full sleeve in centimetres', kind: 'number' },
     ],
   },
 ]
@@ -90,7 +61,7 @@ export interface ChartsInEditor {
 
 const UNIT_WORDS = { cm: 'centimetres', in: 'inches' } as const
 
-/** A chart's columns in the editor: its own, then the measurements added ("Inside leg (cm)"). */
+/** A chart's columns in the editor: its own, then the measurements added ("Collar (cm)"). */
 export function editorColumns(chart: ChartDefinition, added: readonly ExtraColumn[]): ChartColumn[] {
   return [
     ...chart.columns,

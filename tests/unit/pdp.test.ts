@@ -1,7 +1,7 @@
 /**
  * The rules behind the product page and the wishlist: the woven "Made in" label, garment words,
  * breadcrumbs, the care label, the photographs for a colour, the model's note, the delivery and
- * returns wording, how the gallery names its frames, and where the Ink Coat falls for the size finder.
+ * returns wording, how the gallery names its frames, and the Oxford Shirt in the size finder.
  */
 import { describe, expect, it } from 'vitest'
 import { PRODUCTS } from '@/server/data/catalogue'
@@ -12,6 +12,7 @@ import {
   deliveryParagraphs,
   galleryForColour,
   garmentWord,
+  leadPhotographs,
   madeInLabel,
   netQuantity,
   productCrumbs,
@@ -22,6 +23,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
 
 describe('madeInLabel', () => {
   it('names the country as the woven label does', () => {
+    expect(madeInLabel('India')).toBe('Made in India')
     expect(madeInLabel('Portugal')).toBe('Made in Portugal')
     expect(madeInLabel('Italy')).toBe('Made in Italy')
     expect(madeInLabel('United Kingdom')).toBe('Made in the UK')
@@ -30,46 +32,46 @@ describe('madeInLabel', () => {
 
 describe('garmentWord', () => {
   it('calls each piece what the size guide calls it', () => {
-    expect(garmentWord('coats-jackets', 'women-letter')).toBe('Coat')
-    expect(garmentWord('knitwear', 'men-letter')).toBe('Jumper')
-    expect(garmentWord('dresses', 'women-letter')).toBe('Dress')
-    expect(garmentWord('accessories', 'glove')).toBe('Gloves')
+    expect(garmentWord('oxford-shirts', 'shirt')).toBe('Shirt')
+    expect(garmentWord('new-in', 'shirt')).toBe('Shirt')
+    expect(garmentWord('formal-shirts', 'one-size')).toBe('Shirt')
     expect(garmentWord('accessories', 'one-size')).toBe('Garment')
   })
 })
 
 describe('productCrumbs', () => {
-  it('reads "Women / Coats & jackets / The Ink Coat", the product last and unlinked', () => {
-    expect(productCrumbs({ name: 'The Ink Coat', side: 'women', category: { slug: 'coats-jackets', name: 'Coats & jackets' } })).toEqual([
-      { label: 'Women', href: '/women' },
-      { label: 'Coats & jackets', href: '/women/coats-jackets' },
-      { label: 'The Ink Coat', href: undefined },
+  it('reads "Home / Oxford shirts / The Oxford Shirt", the product last and unlinked', () => {
+    expect(productCrumbs({ name: 'The Oxford Shirt', side: 'men', category: { slug: 'oxford-shirts', name: 'Oxford shirts' } })).toEqual([
+      { label: 'Home', href: '/' },
+      { label: 'Oxford shirts', href: '/men/oxford-shirts' },
+      { label: 'The Oxford Shirt', href: undefined },
     ])
   })
 
-  it('puts a men’s piece under Men and a unisex piece under Women', () => {
-    expect(productCrumbs({ name: 'The Reading Coat', side: 'men', category: { slug: 'coats-jackets', name: 'Coats & jackets' } })[1]).toEqual({
-      label: 'Coats & jackets',
-      href: '/men/coats-jackets',
+  it('leads every piece to its collection under Men, a unisex one too, from the home page at the bare address', () => {
+    expect(productCrumbs({ name: 'The Linen Shirt', side: 'men', category: { slug: 'linen-shirts', name: 'Linen shirts' } })[1]).toEqual({
+      label: 'Linen shirts',
+      href: '/men/linen-shirts',
     })
-    expect(productCrumbs({ name: 'The Driving Gloves', side: 'unisex', category: { slug: 'accessories', name: 'Accessories' } })[0]).toEqual({
-      label: 'Women',
-      href: '/women',
-    })
+    const unisex = productCrumbs({ name: 'The Denim Shirt', side: 'unisex', category: { slug: 'denim-shirts', name: 'Denim shirts' } })
+    expect(unisex[0]).toEqual({ label: 'Home', href: '/' })
+    expect(unisex[1]).toEqual({ label: 'Denim shirts', href: '/men/denim-shirts' })
   })
 })
 
 describe('the care label', () => {
-  const ink = PRODUCTS.find((p) => p.slug === 'the-ink-coat')!.details
+  const oxford = PRODUCTS.find((p) => p.slug === 'the-oxford-shirt')!.details
 
   it('summarises care as the Product board does', () => {
-    expect(careSummary(ink.care)).toBe('Dry clean only')
+    expect(careSummary(oxford.care)).toBe('Machine wash at 30 °C')
+    expect(careSummary([{ symbol: 'machine-wash-30', label: 'Machine wash at 30 °C' }, { symbol: 'dry-clean', label: 'Dry clean only' }])).toBe('Dry clean only')
     expect(careSummary([{ symbol: 'hand-wash', label: 'Hand wash cold' }, { symbol: 'do-not-bleach', label: 'Do not bleach' }])).toBe('Hand wash cold')
     expect(careSummary([])).toBeNull()
   })
 
   it('prints the fibres on the satin label', () => {
-    expect(careLabelLines(ink)).toEqual(['100% virgin wool', 'Lining 100% cupro'])
+    expect(careLabelLines(oxford)).toEqual(['100% cotton Oxford'])
+    expect(careLabelLines({ composition: 'x', outer: '100% virgin wool', lining: '100% cupro' })).toEqual(['100% virgin wool', 'Lining 100% cupro'])
     expect(careLabelLines({ composition: '100% lambswool.' })).toEqual(['100% lambswool'])
     // A lining described in words ("Sleeves and yoke in…") stays off the narrow label.
     expect(careLabelLines({ composition: 'x', outer: '100% wool loden', lining: 'Sleeves and yoke in 100% cupro' })).toEqual(['100% wool loden'])
@@ -104,6 +106,42 @@ describe('galleryForColour', () => {
   })
 })
 
+describe('leadPhotographs', () => {
+  const photos = [
+    { src: 'sky-front', role: 'main', colourId: 2 },
+    { src: 'sky-back', role: 'alternate', colourId: 2 },
+    { src: 'white-front', role: 'main', colourId: 1 },
+    { src: 'white-back', role: 'alternate', colourId: 1 },
+    { src: 'drawing', role: 'flat', colourId: null },
+  ]
+
+  it('leads with the main photograph of the colour asked for, and its own back view on hover', () => {
+    expect(leadPhotographs(photos, [1, 2], 2)).toEqual({ main: photos[0], alternate: photos[1] })
+  })
+
+  it('leads with the first colour of the product when none is asked for', () => {
+    expect(leadPhotographs(photos, [1, 2])).toEqual({ main: photos[2], alternate: photos[3] })
+    expect(leadPhotographs(photos, [], 9).main).toBe(photos[0])
+  })
+
+  it('prefers a photograph for every colour, and never pairs one colour’s front with another’s back', () => {
+    const shared = [
+      { src: 'all-front', role: 'main', colourId: null },
+      { src: 'all-back', role: 'alternate', colourId: null },
+      { src: 'sky-front', role: 'main', colourId: 2 },
+    ]
+    expect(leadPhotographs(shared, [1, 2])).toEqual({ main: shared[0], alternate: shared[1] })
+    // Sky's own front, and the back for every colour.
+    expect(leadPhotographs(shared, [1, 2], 2)).toEqual({ main: shared[2], alternate: shared[1] })
+    const lone = [
+      { src: 'sky-front', role: 'main', colourId: 2 },
+      { src: 'white-back', role: 'alternate', colourId: 1 },
+    ]
+    expect(leadPhotographs(lone, [1, 2], 2)).toEqual({ main: lone[0], alternate: null })
+    expect(leadPhotographs([], [1])).toEqual({ main: null, alternate: null })
+  })
+})
+
 describe('withModelNote', () => {
   it('adds the model to the first photograph’s caption, skipping close-ups and the drawing', () => {
     const images = [
@@ -123,26 +161,24 @@ describe('withModelNote', () => {
 
 describe('deliveryParagraphs', () => {
   it('states delivery, express, returns and cash on delivery for the price', () => {
-    const [delivery, returns, cod] = deliveryParagraphs(68_500_00, 'Coat', startingSettings)
+    const [delivery, returns, cod] = deliveryParagraphs(60_000_00, 'Shirt', startingSettings)
     expect(delivery).toBe(
       'Free delivery across India, in 3 to 5 working days to most PIN codes. Express next-day delivery is available in Mumbai, Delhi NCR and Bengaluru for ₹750 when you order by 1 pm.',
     )
-    expect(returns).toBe('Free returns within 30 days, with doorstep pickup. We refund to your original payment method within 5 to 7 working days of receiving the coat.')
+    expect(returns).toBe('Free returns within 30 days, with doorstep pickup. We refund to your original payment method within 5 to 7 working days of receiving the shirt.')
     expect(cod).toBe('Cash on delivery is not available on orders above ₹50,000.')
-    expect(deliveryParagraphs(8_900_00, 'Gloves', startingSettings)[2]).toBe('Cash on delivery is available on orders up to ₹50,000.')
-    expect(deliveryParagraphs(8_900_00, 'Gloves', startingSettings)[1]).toContain('of receiving the gloves.')
-    expect(deliveryParagraphs(8_900_00, 'Garment', startingSettings)[1]).toContain('of receiving it.')
+    expect(deliveryParagraphs(999_00, 'Shirt', startingSettings)[2]).toBe('Cash on delivery is available on orders up to ₹50,000.')
+    expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('of receiving it.')
   })
 
   it('never uses an exclamation mark or a middot', () => {
-    for (const line of deliveryParagraphs(68_500_00, 'Coat', startingSettings)) expect(line).not.toMatch(/[!·]/)
+    for (const line of deliveryParagraphs(999_00, 'Shirt', startingSettings)) expect(line).not.toMatch(/[!·]/)
   })
 })
 
 describe('netQuantity', () => {
-  it('counts gloves in pairs', () => {
-    expect(netQuantity('glove')).toBe('1 pair')
-    expect(netQuantity('women-letter')).toBe('1 unit')
+  it('writes a count as the Legal Metrology rules do', () => {
+    expect(netQuantity()).toBe('1 N')
   })
 })
 
@@ -156,30 +192,29 @@ describe('the gallery names its frames', () => {
   })
 })
 
-describe('the Ink Coat in the size finder, with the boards’ measurements', () => {
-  const ink = PRODUCTS.find((p) => p.slug === 'the-ink-coat')!
-  const length = (size: string) => ink.details.measurements!.find((m) => m.point === 'B')!.bySize[size]!
+describe('the Oxford Shirt in the size finder, with its own measurements', () => {
+  const oxford = PRODUCTS.find((p) => p.slug === 'the-oxford-shirt')!
+  const length = (size: string) => oxford.details.measurements!.find((m) => m.point === 'B')!.bySize[size]!
+  const stockIn = (colour: string) => {
+    const shade = oxford.colours.find((c) => c.name === colour)!
+    return Object.fromEntries(oxford.sizes.map((size, i) => [size, shade.stock[i]!]))
+  }
 
   it('measures the points the drawing marks, as the size guide explains them', () => {
-    expect(ink.details.measurements!.map((m) => measurePointNote(m.label)?.name)).toEqual(['Chest', 'Length', 'Sleeve'])
-    expect(measurePointNote('Length, centre back')?.text).toBe('from the centre back of the collar to the hem.')
+    expect(oxford.details.measurements!.map((m) => m.point)).toEqual(['A', 'B', 'C', 'D'])
+    expect(oxford.details.measurements!.map((m) => measurePointNote(m.label)?.name)).toEqual(['Chest', 'Length', 'Sleeve', 'Shoulder'])
+    expect(measurePointNote(oxford.details.measurements![1]!.label)?.text).toBe('from the centre back of the collar to the hem.')
   })
 
-  it('falls about 35 cm below the knee for 5 ft 5 in to 5 ft 7 in in size S, as on the SizeGuide board', () => {
-    expect(lengthNote({ lengthCm: length('S'), heightCm: 167.5, unit: 'cm' })).toBe('It will fall about 35 cm below your knee, just above the ankle.')
+  it('finishes well above the knee, so the finder does not ask for height', () => {
+    expect(lengthNote({ lengthCm: length('M'), heightCm: 177.5, unit: 'cm' })).toBeNull()
   })
 
-  it('falls to the model’s lower calf, about 30 cm below the knee', () => {
-    expect(lengthNote({ lengthCm: length('S'), heightCm: 177, unit: 'cm' })).toBe('It will fall about 30 cm below your knee, at the lower calf.')
+  it('recommends a size in stock around 3XL, which is sold out in white', () => {
+    expect(recommendSize({ sizes: oxford.sizes, usual: 'XXL', fit: 'relaxed', stock: stockIn('White') })?.title).toBe('Size 3XL is sold out, so we recommend size XXL.')
   })
 
-  it('suggests shortening for a short wearer, and finishes on the calf for a tall one', () => {
-    expect(lengthNote({ lengthCm: length('XS'), heightCm: 156, unit: 'cm' })).toMatch(/^It will reach your ankle\. We suggest shortening the hem by about \d+ cm\.$/)
-    expect(lengthNote({ lengthCm: length('XL'), heightCm: 193, unit: 'cm' })).toMatch(/below your knee, at (mid-calf|the lower calf|the upper calf)\.$/)
-  })
-
-  it('recommends an available size around L, which is sold out in Ink', () => {
-    const stock = Object.fromEntries(ink.sizes.map((size, i) => [size, ink.colours[0]!.stock[i]!]))
-    expect(recommendSize({ sizes: ink.sizes, usual: 'M', fit: 'relaxed', stock })?.title).toBe('Size L is sold out, so we recommend size M. Only 2 left.')
+  it('says when the size recommended is nearly gone, as L is in sky', () => {
+    expect(recommendSize({ sizes: oxford.sizes, usual: 'M', fit: 'relaxed', stock: stockIn('Sky') })?.title).toBe('We recommend size L. Only 2 left.')
   })
 })

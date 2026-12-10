@@ -5,6 +5,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import {
   cardStockLine,
   fabricOf,
+  nameInSentence,
   runListing,
   slugify,
   SPECIAL_COLLECTIONS,
@@ -13,11 +14,13 @@ import {
   type ListingQuery,
   type ListingResult,
 } from '@/lib/listing'
-import { BOTH_OPEN, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
+import { MEN_ONLY, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
+import { asSizeSystem } from '@/lib/sizes'
 import type { Side } from '@/theme/store'
 import { getCategories, getCategory, listProducts, searchVector, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
+import { getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 
 /**
@@ -45,11 +48,13 @@ export function asSide(value: string): Side | null {
 
 /**
  * Every collection address, for generateStaticParams: each side's categories, New in and Sale.
- * `everySide` lists both sides' whatever the sides open (SIDES.md §2.5, §18.3), so a shell exists
- * for every address and turning a side on needs no rebuild; static params always pass it.
+ * `everySide` lists every side the shop can open whatever the stored setting says, so a shell
+ * exists for every address; static params always pass it. The shop sells men only
+ * (MONOCUFF.md §3), so that is men alone and no women addresses are prerendered as 404 shells;
+ * the list is never empty, since New in and Sale always exist.
  */
 export async function getCollectionParams({ everySide = false }: { everySide?: boolean } = {}): Promise<{ side: Side; category: string }[]> {
-  const scope = everySide ? BOTH_OPEN : await getShopScope()
+  const scope = everySide ? MEN_ONLY : await getShopScope()
   const sides = scope.open
   const lists = await Promise.all(sides.map((side) => getCategories(side, scope)))
   return sides.flatMap((side, index) => [
@@ -137,7 +142,7 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     isNew: r.isNew,
     sort: r.sort,
     createdAt: r.createdAt.getTime(),
-    sizeSystem: r.sizeSystem,
+    sizeSystem: asSizeSystem(r.sizeSystem),
     fabric: fabricOf(r.fabricSlug && r.fabricName ? { slug: r.fabricSlug, name: r.fabricName } : null, r.fabricLine),
     colours: colourRows
       .filter((c) => c.productId === r.id)
@@ -158,8 +163,8 @@ export interface ListingPage extends ListingResult {
 /** One view of a collection: filtered, counted, sorted and paged, with its product cards. */
 export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
   const live = scope ?? (await getShopScope())
-  const items = await getListingItems(collection.side, collection.kind, collection.slug, live)
-  const result = runListing(items, query, collection.kind)
+  const [items, charts] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, live), getSizeCharts()])
+  const result = runListing(items, query, collection.kind, charts.shirts)
   const slugs = result.shown.map((item) => item.slug)
   const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length }, live) : []
   const bySlug = new Map(cards.map((card) => [card.slug, card]))
@@ -221,7 +226,7 @@ export function collectionTitle(collection: Pick<Collection, 'side' | 'kind' | '
   const owner = collection.side === 'men' ? 'Men’s' : 'Women’s'
   if (collection.kind === 'new-in') return `New in for ${collection.side}`
   if (collection.kind === 'sale') return `${owner} sale`
-  return `${owner} ${collection.name.toLowerCase()}`
+  return `${owner} ${nameInSentence(collection.name)}`
 }
 
 

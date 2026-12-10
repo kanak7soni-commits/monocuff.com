@@ -21,7 +21,7 @@ import {
 import type { SizeSystem } from '@/lib/sizes'
 import { Drawer } from '@/ui/Drawer'
 import { PatternPaper } from '@/ui/PatternPaper'
-import { CoatFlat } from './CoatFlat'
+import { ShirtFlat } from './ShirtFlat'
 import { SizeFinder, type SizeFinderState } from './SizeFinder'
 import styles from './SizeGuideDrawer.module.css'
 
@@ -100,7 +100,7 @@ export function SizeGuideDrawer({
 
   // Find your size: the size usually worn starts at the size chosen, else the model's.
   const [finder, setFinder] = useState<SizeFinderState>(() => ({
-    heightBand: defaultHeightBand(system).id,
+    heightBand: defaultHeightBand().id,
     usual: [selected, model?.size].find((size) => size && order.includes(size)) ?? order[Math.floor((order.length - 1) / 2)] ?? '',
     fit: 'regular',
   }))
@@ -119,8 +119,8 @@ export function SizeGuideDrawer({
     return cm == null ? null : lengthNote({ lengthCm: cm, heightCm, unit })
   }
   // Height is asked for only where it changes the advice: a piece long enough for the knee to be a guide.
-  const askHeight = showFinder && lengthFor(middle, defaultHeightBand(system).cm) !== null
-  const band = HEIGHT_BANDS.find((b) => b.id === finder.heightBand) ?? defaultHeightBand(system)
+  const askHeight = showFinder && lengthFor(middle, defaultHeightBand().cm) !== null
+  const band = HEIGHT_BANDS.find((b) => b.id === finder.heightBand) ?? defaultHeightBand()
   const fall = askHeight && recommendation ? lengthFor(recommendation.size, band.cm) : null
   // The row marked in the chart: the size chosen in the buy box, else the one recommended.
   const marked = selected ?? recommendation?.size ?? null
@@ -260,7 +260,7 @@ export function SizeGuideDrawer({
             <div className={points.length ? styles.how : undefined}>
               {points.length ? (
                 <PatternPaper className={styles.paper}>
-                  <CoatFlat points={points.map((p) => p.point)} label={flatLabel} />
+                  <ShirtFlat points={points.map((p) => p.point)} label={flatLabel} />
                 </PatternPaper>
               ) : null}
               <div className={styles.howText}>

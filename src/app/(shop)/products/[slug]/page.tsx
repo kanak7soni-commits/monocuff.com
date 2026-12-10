@@ -78,7 +78,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     path: `/products/${product.slug}`,
     image: main ? { src: main.src, width: main.width, height: main.height, alt: main.alt } : undefined,
     siteName: settings.store.name,
-    sides: settings.sides,
   })
 }
 
@@ -385,7 +384,8 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           </div>
           <div className={styles.fabricText}>
             <dl className={styles.facts}>
-              <dt>Outer</dt>
+              {/* "Outer" only beside a lining; a shirt's cloth is its fabric. */}
+              <dt>{d.lining ? 'Outer' : 'Fabric'}</dt>
               <dd>{d.outer ?? d.composition}</dd>
               {d.lining ? (
                 <>
@@ -461,7 +461,8 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
             <dd>{d.countryOfOrigin}</dd>
           </div>
           <div>
-            <dt>Imported and marketed by</dt>
+            {/* Legal Metrology: goods made in India name their manufacturer, imported goods their importer. */}
+            <dt>{d.importMonth && !d.manufactureMonth ? 'Imported and marketed by' : 'Manufactured and marketed by'}</dt>
             <dd>
               {contact.legalName}, {contact.registeredOffice}
             </dd>
@@ -474,9 +475,14 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           </div>
           <div>
             <dt>Net quantity</dt>
-            <dd>{netQuantity(product.sizeSystem)}</dd>
+            <dd>{netQuantity()}</dd>
           </div>
-          {d.importMonth ? (
+          {d.manufactureMonth ? (
+            <div>
+              <dt>Month and year of manufacture</dt>
+              <dd>{d.manufactureMonth}</dd>
+            </div>
+          ) : d.importMonth ? (
             <div>
               <dt>Month and year of import</dt>
               <dd>{d.importMonth}</dd>
