@@ -53,7 +53,7 @@ test.afterAll(async ({ browser }) => {
   const [fitting] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'what-happens-at-a-fitting'`
   if (fitting && fitting.version > 1) await restoreStarting(browser, `/admin/site/journal/${fitting.id}`, { publish: true })
   await db`delete from content_pages where href like '/help/alterations-%'`
-  await db`delete from journal_stories where slug like 'mending-a-winter-coat-%'`
+  await db`delete from journal_stories where slug like 'mending-a-favourite-shirt-%'`
   const leftover = await db<{ url: string }[]>`select url from media where name like 'E2E %'`
   await db`delete from media where name like 'E2E %'`
   for (const url of [...uploadedFiles, ...leftover.map((r) => r.url)]) await removeUpload(url)
@@ -213,10 +213,10 @@ test('a help page: added and published, opened on the shop, linked from the foot
 
 test('a journal story: written with an uploaded photograph and a product, previewed as a draft, published, then removed', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
-  const slug = `mending-a-winter-coat-${testInfo.project.name}`
-  const title = 'Mending a winter coat'
+  const slug = `mending-a-favourite-shirt-${testInfo.project.name}`
+  const title = 'Mending a favourite shirt'
   const photoName = `E2E mending table ${testInfo.project.name}`
-  const alt = 'A tailor darns the elbow of a grey coat at a wooden table.'
+  const alt = 'A tailor turns the collar of a white shirt at a wooden table.'
   const folder = await mkdtemp(join(tmpdir(), 'monocuff-e2e-story-'))
   const file = join(folder, 'mending-table.jpg')
   await writeFile(file, await sharp({ create: { width: 2400, height: 1600, channels: 3, background: { r: 96, g: 104, b: 110 } } }).jpeg().toBuffer())
@@ -229,8 +229,8 @@ test('a journal story: written with an uploaded photograph and a product, previe
 
     await page.getByLabel('Title', { exact: true }).fill(title)
     await page.getByLabel('Address, after /journal/').fill(slug)
-    await page.getByLabel('Standfirst').fill('A coat worn for twenty winters comes back to the atelier for its elbows.')
-    await page.getByLabel('Description for search engines', { exact: true }).fill('How our tailors mend a wool coat worn for twenty winters: the darn, the patch and the lining.')
+    await page.getByLabel('Standfirst').fill('A shirt worn for ten summers comes back to us for its collar.')
+    await page.getByLabel('Description for search engines', { exact: true }).fill('How we mend a cotton shirt worn for ten summers: the collar turned, the cuffs mended and the buttons sewn on again.')
     await page.getByLabel('Kind of story').selectOption('Care')
     await page.getByLabel('Written by').fill('Meera Iyer')
 
@@ -252,14 +252,14 @@ test('a journal story: written with an uploaded photograph and a product, previe
 
     // The words, and a piece to shop.
     await expect(section(page, 1).getByRole('button', { name: /^Paragraph Not filled in yet/ })).toHaveAttribute('aria-expanded', 'true')
-    await section(page, 1).getByLabel('Words', { exact: true }).fill('The elbows go first. We darn them with yarn from the same mill, then line the sleeve again so the darn is never pulled.')
+    await section(page, 1).getByLabel('Words', { exact: true }).fill('The collar goes first. We unpick it, turn it so the worn edge sits inside, and sew it on again with the same thread.')
     await expect(page.getByText(/^On the journal: 2-minute read, worked out from the words and photographs/)).toBeVisible()
     await page.getByRole('group', { name: 'Shop the story' }).getByRole('button', { name: 'Add a product' }).click()
     const products = page.getByRole('dialog', { name: 'Add a product' })
-    await products.getByLabel('Find a product').fill('Ink')
-    await products.getByRole('button', { name: /The Ink Coat/ }).click()
+    await products.getByLabel('Find a product').fill('Oxford Shirt')
+    await products.getByRole('button', { name: /The Oxford Shirt/ }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('group', { name: 'Shop the story' }).getByRole('listitem').filter({ hasText: 'The Ink Coat' })).toHaveCount(1)
+    await expect(page.getByRole('group', { name: 'Shop the story' }).getByRole('listitem').filter({ hasText: 'The Oxford Shirt' })).toHaveCount(1)
     await expectNoOverflow(page)
 
     await page.getByRole('button', { name: 'Save draft' }).click()
@@ -279,7 +279,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
     await expect(preview.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(preview.getByRole('img', { name: alt })).toBeVisible()
     await expect(preview.getByRole('heading', { name: 'Shop the story' })).toBeVisible()
-    await expect(preview.getByRole('list', { name: 'Shop the story' }).getByRole('link', { name: /The Ink Coat/ }).first()).toBeVisible()
+    await expect(preview.getByRole('list', { name: 'Shop the story' }).getByRole('link', { name: /The Oxford Shirt/ }).first()).toBeVisible()
     await expect(preview.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await preview.close()
 
@@ -293,7 +293,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
     await expect(shop.getByText('Words by Meera Iyer.')).toBeVisible()
     await expect(shop.getByRole('img', { name: alt })).toBeVisible()
     const shopTheStory = shop.getByRole('list', { name: 'Shop the story' })
-    await expect(shopTheStory.getByRole('link', { name: /The Ink Coat/ }).first()).toBeVisible()
+    await expect(shopTheStory.getByRole('link', { name: /The Oxford Shirt/ }).first()).toBeVisible()
     if (isPhone) await expectNoOverflow(shop)
 
     // Taken off the journal (404 at once) and removed.

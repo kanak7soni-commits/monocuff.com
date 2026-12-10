@@ -89,12 +89,12 @@ function shopLine(page: Page, isPhone: boolean, words: { text: string; shortText
 
 test('the announcement: changed in the office, seen on the shop at once, turned off and on, and restored', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
-  const changed = { text: 'Free alterations on every coat this winter, at our Mumbai atelier.', shortText: 'Free alterations on every coat' }
+  const changed = { text: 'Free delivery on every shirt this week, anywhere in India.', shortText: 'Free delivery this week' }
 
   await signIn(page, 'manager', '/admin/site/announcement')
   await expect(page.getByRole('heading', { level: 1, name: 'Announcement' })).toBeVisible()
   await expect(page.getByText('The line above the header on every page of the shop.')).toBeVisible()
-  await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/women')
+  await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/')
 
   await page.getByLabel('Long line').fill(changed.text)
   await page.getByLabel('Short line for phones').fill(changed.shortText)
@@ -104,7 +104,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await expect(page.getByText(/Last changed today at .* by Arjun Shah\./)).toBeVisible()
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shop.goto('/women')
+  await shop.goto('/')
   await expect(shopLine(shop, isPhone, changed)).toBeVisible()
 
   // Off: no line above the header at all.
@@ -131,7 +131,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, /version 1 restored\. It is on the shop now\./)).toBeVisible()
   await expect(page.getByLabel('Long line')).toHaveValue(STARTING.text)
-  await shop.goto('/women')
+  await shop.goto('/')
   await expect(shopLine(shop, isPhone, STARTING)).toBeVisible()
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

@@ -5,7 +5,7 @@ import postgres from 'postgres'
  * The store's settings in the browser, at 1440 px (desktop) and 390 px (phone): a value changed in
  * the office and followed by the shop at once. The cash-on-delivery limit at checkout; client
  * services' telephone in the footer, the contact page and the WhatsApp links; a link added to the
- * Women menu in the header and the phone menu (and the header's static placeholder); the express
+ * menu in the header and the phone menu (and the header's static placeholder); the express
  * fee on the product page and in checkout's order summary; and a manager who can read the settings
  * but not change them. Every test puts back what it changed by restoring the starting version
  * through the office, so the shop's cache follows; afterAll does it again for a test that stopped
@@ -97,29 +97,29 @@ async function addToBag(page: Page, slug: string, size: string) {
   await expect(page.getByRole('dialog', { name: 'Added to your bag' })).toBeVisible()
 }
 
-test('the cash-on-delivery limit: raised in Policies, and checkout offers it on a ₹68,500 coat', async ({ page, browser }) => {
+test('the cash-on-delivery limit: lowered in Policies, and checkout refuses it on a ₹1,199 shirt', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
   const cod = page.getByLabel('Largest order paid in cash on delivery')
   await expect(cod).toHaveValue('50,000')
-  await cod.fill('70,000')
+  await cod.fill('1,000')
   await save(page, 'Policies')
 
   const shopper = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await addToBag(shopper, 'the-ink-coat', 'S')
+  await addToBag(shopper, 'the-linen-shirt', 'M')
   await shopper.goto('/checkout')
   await expect(shopper.getByRole('heading', { level: 1, name: 'Checkout' })).toBeVisible()
-  await expect(shopper.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
-  // The product page states the new limit too.
-  await shopper.goto('/products/the-ink-coat')
-  await expect(shopper.getByText('Cash on delivery is available on orders up to ₹70,000.')).toBeAttached()
+  await expect(shopper.getByRole('radio', { name: 'Cash on delivery' })).toBeDisabled()
+  await expect(shopper.getByRole('main').getByText('Not available on orders above ₹1,000', { exact: true })).toBeVisible()
+  // The product page states the new limit too: this shirt is above it.
+  await shopper.goto('/products/the-linen-shirt')
+  await expect(shopper.getByText('Cash on delivery is not available on orders above ₹1,000.')).toBeAttached()
 
-  // Back to ₹50,000: checkout shows cash on delivery unavailable again, with the reason.
+  // Back to ₹50,000: checkout offers cash on delivery again.
   await restoreStarting(page)
   await expect(cod).toHaveValue('50,000')
   await shopper.goto('/checkout')
-  await expect(shopper.getByRole('radio', { name: 'Cash on delivery' })).toBeDisabled()
-  await expect(shopper.getByRole('main').getByText('Not available on orders above ₹50,000', { exact: true })).toBeVisible()
+  await expect(shopper.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
   await shopper.close()
 })
 
@@ -135,7 +135,7 @@ test('client services’ telephone: changed in Contact and legal, followed by th
   await save(page, 'Contact and legal')
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shop.goto('/women')
+  await shop.goto('/')
   const footer = shop.getByRole('contentinfo')
   if (isPhone) {
     await expect(footer.getByRole('link', { name: 'Call us' })).toHaveAttribute('href', 'tel:+912240001234')
@@ -158,41 +158,35 @@ test('client services’ telephone: changed in Contact and legal, followed by th
   await shop.close()
 })
 
-test('a link added to the Women menu shows in the header and the phone menu at once', async ({ page, browser }, testInfo) => {
+test('a link added to the menu shows in the header and the phone menu at once', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
   // Managers change the menus.
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
-  const women = page.getByRole('group', { name: 'Women menu' })
-  await women.getByRole('button', { name: 'Add a link' }).click()
-  const added = women.getByRole('group', { name: 'Link 11' })
+  const menu = page.getByRole('group', { name: 'Menu', exact: true })
+  await menu.getByRole('button', { name: 'Add a link' }).click()
+  const added = menu.getByRole('group', { name: 'Link 10' })
   await added.getByLabel('Words').fill('Gift cards')
   await added.getByLabel('Address').fill('/gift-cards')
   await save(page, 'Menus and footer')
 
   // The static shell itself has it: the navigation's placeholder, sent before anything streams.
-  const html = await (await page.request.get('/women')).text()
+  const html = await (await page.request.get('/')).text()
   const placeholder = html.slice(html.indexOf('<nav aria-label="Shop"'), html.indexOf('</nav>', html.indexOf('<nav aria-label="Shop"')))
   expect(placeholder).toContain('href="/gift-cards"')
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shop.goto('/women')
-  if (isPhone) {
+  const shopNav = async () => {
+    if (!isPhone) return shop.getByRole('banner').getByRole('navigation', { name: 'Shop', exact: true })
     await shop.getByRole('button', { name: 'Menu' }).click()
-    const menu = shop.getByRole('dialog', { name: 'Menu' })
-    await expect(menu.getByRole('navigation', { name: 'Women’s shop' }).getByRole('link', { name: 'Gift cards' })).toBeVisible()
-  } else {
-    await expect(shop.getByRole('navigation', { name: 'Women’s shop' }).getByRole('link', { name: 'Gift cards' })).toBeVisible()
+    return shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Shop', exact: true })
   }
+  await shop.goto('/')
+  await expect((await shopNav()).getByRole('link', { name: 'Gift cards' })).toBeVisible()
 
   await restoreStarting(page)
-  await shop.goto('/women/coats-jackets')
-  if (isPhone) {
-    await shop.getByRole('button', { name: 'Menu' }).click()
-    await expect(shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Women’s shop' }).getByRole('link', { name: 'Gift cards' })).toHaveCount(0)
-  } else {
-    await expect(shop.getByRole('navigation', { name: 'Women’s shop' }).getByRole('link', { name: 'Gift cards' })).toHaveCount(0)
-  }
+  await shop.goto('/men/oxford-shirts')
+  await expect((await shopNav()).getByRole('link', { name: 'Gift cards' })).toHaveCount(0)
   await shop.close()
 })
 
@@ -204,7 +198,7 @@ test('the express fee: changed in Policies, followed by the product page’s del
   await save(page, 'Policies')
 
   const shopper = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shopper.goto('/products/the-moss-crew')
+  await shopper.goto('/products/the-linen-shirt')
   // The delivery check, with a Mumbai PIN code.
   const check = shopper.getByRole('region', { name: 'Delivery and returns' })
   await check.getByLabel('PIN code').fill('400050')
@@ -214,7 +208,7 @@ test('the express fee: changed in Policies, followed by the product page’s del
   await expect(check.getByText(/^Express (next day for ₹900 if you order by 1 pm|for ₹900 by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+|for ₹900 by Monday if you order by 1 pm)\.$/)).toBeVisible()
   await expect(shopper.getByText(/for ₹900 when you order by 1 pm\./)).toBeAttached()
 
-  await addToBag(shopper, 'the-moss-crew', 'M')
+  await addToBag(shopper, 'the-linen-shirt', 'M')
   await shopper.goto('/checkout')
   const express = shopper.getByRole('radio', { name: /Express/ })
   await expect(async () => {
@@ -223,8 +217,8 @@ test('the express fee: changed in Policies, followed by the product page’s del
   }).toPass({ timeout: 30_000 })
   await expect(shopper.getByRole('main').getByText('₹900').first()).toBeVisible()
   await express.check()
-  // ₹14,500 and the new fee.
-  await expect(shopper.getByRole('button', { name: /^(Pay ₹|Place order)/ })).toHaveText('Pay ₹15,400')
+  // ₹1,199 and the new fee.
+  await expect(shopper.getByRole('button', { name: /^(Pay ₹|Place order)/ })).toHaveText('Pay ₹2,099')
 
   // The fee goes back to ₹750 while the shopper is paying: Pay is refused with the new total, and
   // nothing is ordered until they have seen it.
@@ -241,10 +235,10 @@ test('the express fee: changed in Policies, followed by the product page’s del
   await expect(fee).toHaveValue('750')
   const pay = shopper.getByRole('button', { name: /^Pay ₹/ })
   await pay.click()
-  await expect(shopper.getByRole('alert').filter({ hasText: 'Your total is now ₹15,250. No money has been taken. Please check your order and place it again.' })).toBeVisible()
-  await expect(pay).toHaveText('Pay ₹15,250')
+  await expect(shopper.getByRole('alert').filter({ hasText: 'Your total is now ₹1,949. No money has been taken. Please check your order and place it again.' })).toBeVisible()
+  await expect(pay).toHaveText('Pay ₹1,949')
   expect(Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)).toBe(ordersBefore)
-  await shopper.goto('/products/the-moss-crew')
+  await shopper.goto('/products/the-linen-shirt')
   await expect(shopper.getByText(/for ₹750 when you order by 1 pm\./)).toBeAttached()
   await shopper.close()
 })

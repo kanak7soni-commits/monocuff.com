@@ -13,6 +13,7 @@ import postgres from 'postgres'
  * headline, then the starting appearance restored; the newsletter list downloaded; a manager who
  * reads the appearance but cannot change it. Every test puts back what it changed through the
  * office, so the shop's cache follows; afterAll does it again for a test that stopped half way.
+ * The shop sells men's shirts only: every category is the men's, at /men/<address>.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -42,36 +43,36 @@ test.beforeEach(async () => {
 test.afterAll(async ({ browser }) => {
   for (const [key, path] of Object.entries(SCREENS)) if (await changed(key)) await putBack(browser, path)
   // A category or fabric a test left behind: its product goes back, then it is removed through the office.
-  const [category] = await db<{ id: number }[]>`select id from categories where slug like 'evening-wear-%'`
-  const [fabric] = await db<{ id: number }[]>`select id from fabrics where slug like 'harris-tweed-%'`
+  const [category] = await db<{ id: number }[]>`select id from categories where slug like 'mandarin-collar-%'`
+  const [fabric] = await db<{ id: number }[]>`select id from fabrics where slug like 'seersucker-%'`
   if (category || fabric) {
     const context = await browser.newContext()
     const page = await context.newPage()
     await signIn(page, 'manager', '/admin/categories')
     if (category) {
-      await moveProduct(page, 'the-bias-slip', 'Dresses')
+      await moveProduct(page, 'the-band-collar-linen', 'Linen shirts')
       await removeFrom(page, `/admin/categories/${category.id}`, 'Remove category')
     }
     if (fabric) await removeFrom(page, `/admin/fabrics/${fabric.id}`, 'Remove fabric')
     await context.close()
   }
-  // Loden's "What we make from it" or Trousers & skirts' name, left changed by a test that stopped half way.
-  const [loden] = await db<{ id: number; usedFor: string | null }[]>`select id, used_for as "usedFor" from fabrics where slug = 'loden'`
-  const [trousers] = await db<{ id: number; name: string }[]>`select id, name from categories where side = 'women' and slug = 'trousers-skirts'`
-  if ((loden && loden.usedFor !== 'Coats') || (trousers && trousers.name !== 'Trousers & skirts')) {
+  // Oxford cotton's "What we make from it" or Formal shirts' name, left changed by a test that stopped half way.
+  const [oxford] = await db<{ id: number; usedFor: string | null }[]>`select id, used_for as "usedFor" from fabrics where slug = 'oxford-cotton'`
+  const [formal] = await db<{ id: number; name: string }[]>`select id, name from categories where slug = 'formal-shirts'`
+  if ((oxford && oxford.usedFor !== 'Oxford shirts') || (formal && formal.name !== 'Formal shirts')) {
     const context = await browser.newContext()
     const page = await context.newPage()
     await db`delete from rate_limit_hits where bucket like 'staff-%'`
     await signIn(page, 'manager', '/admin/fabrics')
-    if (loden && loden.usedFor !== 'Coats') {
-      await page.goto(`/admin/fabrics/${loden.id}`)
-      await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Coats')
-      await save(page, 'Loden saved. The shop shows it now.')
+    if (oxford && oxford.usedFor !== 'Oxford shirts') {
+      await page.goto(`/admin/fabrics/${oxford.id}`)
+      await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Oxford shirts')
+      await save(page, 'Oxford cotton saved. The shop shows it now.')
     }
-    if (trousers && trousers.name !== 'Trousers & skirts') {
-      await page.goto(`/admin/categories/${trousers.id}`)
-      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Trousers & skirts')
-      await save(page, 'Trousers & skirts saved. The shop shows it now.')
+    if (formal && formal.name !== 'Formal shirts') {
+      await page.goto(`/admin/categories/${formal.id}`)
+      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Formal shirts')
+      await save(page, 'Formal shirts saved. The shop shows it now.')
     }
     await context.close()
   }
@@ -142,115 +143,116 @@ async function removeFrom(page: Page, path: string, trigger: string) {
   await expect(page).toHaveURL(/\/admin\/(categories|fabrics)$/)
 }
 
-/** The shop's header navigation for a side: in the header from 1080 px, in the Menu drawer below. */
-async function womenNav(shop: Page, isPhone: boolean) {
+/** The shop's header navigation: in the header from 1080 px, in the Menu drawer below. */
+async function shopNav(shop: Page, isPhone: boolean) {
   if (isPhone) {
     await shop.getByRole('button', { name: 'Menu' }).click()
-    return shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Women’s shop' })
+    return shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Shop', exact: true })
   }
-  return shop.getByRole('navigation', { name: 'Women’s shop' })
+  return shop.getByRole('banner').getByRole('navigation', { name: 'Shop', exact: true })
 }
 
 test('a category: added with its menu link, given a product, open on the shop, hidden (404) and removed', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
-  const slug = `evening-wear-${testInfo.project.name}`
-  const name = isPhone ? 'Evening wear' : 'Occasion wear'
+  const slug = `mandarin-collar-${testInfo.project.name}`
+  const name = isPhone ? 'Band collar shirts' : 'Mandarin collar shirts'
   await signIn(page, 'manager', '/admin/categories')
   await page.getByRole('link', { name: 'Add a category' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Add a category' })).toBeVisible()
-  await expect(page.getByRole('radio', { name: /^Women/ })).toBeChecked()
+  // The shop sells men's shirts only: a category is the men's, with no Women or Men to choose.
+  await expect(page.getByRole('radio', { name: /^(Women|Men|Unisex)/ })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
   // New in's address is refused as it is typed.
   const address = page.getByRole('textbox', { name: 'Address' })
   await address.fill('new-in')
-  await expect(page.getByText('/women/new-in is the address of New in, which every side has. Choose another address.')).toBeVisible()
+  await expect(page.getByText('/men/new-in is the address of New in, which the shop always has. Choose another address.')).toBeVisible()
   await address.fill(slug)
-  await page.getByRole('textbox', { name: 'Description' }).fill('Long dresses and wraps for the wedding season.')
-  await expect(page.getByRole('checkbox', { name: /Add to the Women menu/ })).toBeChecked()
+  await page.getByRole('textbox', { name: 'Description' }).fill('Shirts with a short standing collar, for the heat and for weddings.')
+  await expect(page.getByRole('checkbox', { name: /Add to the menu/ })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: /Show it on the shop now/ })).toBeChecked()
   await page.getByRole('button', { name: 'Add category' }).click()
-  await expect(toast(page, `${name} added. Its page is on the shop at /women/${slug}. It is in the Women menu.`)).toBeVisible()
+  await expect(toast(page, `${name} added. Its page is on the shop at /men/${slug}. It is in the menu.`)).toBeVisible()
   await expect(page).toHaveURL(/\/admin\/categories\/\d+$/)
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   const categoryScreen = page.url()
 
-  // The product editor offers it; the Bias Slip moves into it.
-  await moveProduct(page, 'the-bias-slip', name)
+  // The product editor offers it; the Band-Collar Linen Shirt moves into it.
+  await moveProduct(page, 'the-band-collar-linen', name)
 
   // The shop: the collection answers at once, with the piece and the header's link.
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  const opened = await shop.goto(`/women/${slug}`)
+  const opened = await shop.goto(`/men/${slug}`)
   expect(opened?.status()).toBe(200)
   await expect(shop.getByRole('heading', { level: 1, name })).toBeVisible()
-  await expect(shop.getByRole('main').getByRole('link', { name: /The Bias Slip/ }).first()).toBeVisible()
+  await expect(shop.getByRole('main').getByRole('link', { name: /The Band-Collar Linen Shirt/ }).first()).toBeVisible()
   // The phone menu says how many items each category holds after its name.
   const menuLink = new RegExp(`^${name}( \\d+ items?)?$`)
-  await expect((await womenNav(shop, isPhone)).getByRole('link', { name: menuLink })).toBeVisible()
+  await expect((await shopNav(shop, isPhone)).getByRole('link', { name: menuLink })).toBeVisible()
 
   // Hidden: the collection answers 404 at once and the link leaves the header; the piece stays on sale.
   await page.goto(categoryScreen)
   await page.getByRole('button', { name: 'Hide from the shop' }).click()
   await page.getByRole('dialog').getByRole('button', { name: `Hide ${name}` }).click()
   await expect(toast(page, `${name} is hidden. Its page and menu links are off the shop; its products are still on sale.`)).toBeVisible()
-  expect((await shop.goto(`/women/${slug}`))?.status()).toBe(404)
-  await shop.goto('/women/coats-jackets')
-  await expect((await womenNav(shop, isPhone)).getByRole('link', { name: menuLink })).toHaveCount(0)
-  expect((await shop.goto('/products/the-bias-slip'))?.status()).toBe(200)
+  expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
+  await shop.goto('/men/oxford-shirts')
+  await expect((await shopNav(shop, isPhone)).getByRole('link', { name: menuLink })).toHaveCount(0)
+  expect((await shop.goto('/products/the-band-collar-linen'))?.status()).toBe(200)
   // Its breadcrumb leaves the hidden collection out instead of leading to "not found".
   const crumbs = shop.getByRole('navigation', { name: 'Breadcrumb' })
-  await expect(crumbs.getByRole('link', { name: 'Women', exact: true }).first()).toBeAttached()
+  await expect(crumbs.getByRole('link', { name: 'Home', exact: true }).first()).toBeAttached()
   await expect(crumbs.getByRole('link', { name })).toHaveCount(0)
 
-  // Put back: the piece returns to Dresses, and the category is removed with its menu link.
-  await moveProduct(page, 'the-bias-slip', 'Dresses')
+  // Put back: the piece returns to Linen shirts, and the category is removed with its menu link.
+  await moveProduct(page, 'the-band-collar-linen', 'Linen shirts')
   await page.goto(categoryScreen)
   await page.getByRole('button', { name: 'Remove category' }).click()
   await page.getByRole('dialog').getByRole('button', { name: `Remove ${name}` }).click()
   await expect(toast(page, `${name} removed. Its menu links have gone with it.`)).toBeVisible()
   await expect(page).toHaveURL(/\/admin\/categories$/)
-  expect((await shop.goto(`/women/${slug}`))?.status()).toBe(404)
+  expect((await shop.goto(`/men/${slug}`))?.status()).toBe(404)
   await shop.close()
 })
 
 test('a fabric: added with a swatch from the library, on /fabrics and its own page, then removed (404)', async ({ page, browser }, testInfo) => {
-  const slug = `harris-tweed-${testInfo.project.name}`
+  const slug = `seersucker-${testInfo.project.name}`
   await signIn(page, 'manager', '/admin/fabrics')
   await page.getByRole('link', { name: 'Add a fabric' }).click()
-  await page.getByRole('textbox', { name: 'Name' }).fill('Harris tweed')
+  await page.getByRole('textbox', { name: 'Name' }).fill('Seersucker')
   await page.getByRole('textbox', { name: 'Address' }).fill(slug)
-  await page.getByRole('textbox', { name: 'Woven in' }).fill('Outer Hebrides, Scotland')
-  await page.getByRole('textbox', { name: 'Weight' }).fill('480 g per metre')
-  await page.getByRole('textbox', { name: 'Description', exact: true }).fill('A hard-wearing wool tweed, hand-woven by islanders in their own homes and finished at the mill.')
-  await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Jackets')
+  await page.getByRole('textbox', { name: 'Woven in' }).fill('Salem, Tamil Nadu')
+  await page.getByRole('textbox', { name: 'Weight' }).fill('130 g per square metre')
+  await page.getByRole('textbox', { name: 'Description', exact: true }).fill('A cotton woven with puckered stripes, so it stands off the skin and dries quickly in the heat.')
+  await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Summer shirts')
 
   const swatch = page.getByRole('group', { name: 'Swatch photograph' })
   await swatch.getByRole('button', { name: 'Choose a photograph' }).click()
   const drawer = page.getByRole('dialog', { name: 'Choose a photograph' })
-  await drawer.getByLabel('Find a photograph').fill('loden')
-  await drawer.getByRole('button', { name: /loden/i }).first().click()
+  await drawer.getByLabel('Find a photograph').fill('chambray')
+  await drawer.getByRole('button', { name: /chambray/i }).first().click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await swatch.getByRole('textbox', { name: 'Description', exact: true }).fill('Harris tweed in brown and moss, close up.')
+  await swatch.getByRole('textbox', { name: 'Description', exact: true }).fill('Seersucker in blue and white stripes, close up.')
   await page.getByRole('button', { name: 'Add fabric' }).click()
-  await expect(toast(page, `Harris tweed added. Its page is on the shop at /fabrics/${slug}.`)).toBeVisible()
+  await expect(toast(page, `Seersucker added. Its page is on the shop at /fabrics/${slug}.`)).toBeVisible()
   await expect(page).toHaveURL(/\/admin\/fabrics\/\d+$/)
   const fabricScreen = page.url()
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   await shop.goto('/fabrics')
-  await expect(shop.getByRole('heading', { level: 2, name: 'Harris tweed' })).toBeVisible()
-  await expect(shop.getByRole('img', { name: 'Harris tweed in brown and moss, close up.' })).toBeVisible()
+  await expect(shop.getByRole('heading', { level: 2, name: 'Seersucker' })).toBeVisible()
+  await expect(shop.getByRole('img', { name: 'Seersucker in blue and white stripes, close up.' })).toBeVisible()
   const opened = await shop.goto(`/fabrics/${slug}`)
   expect(opened?.status()).toBe(200)
-  await expect(shop.getByRole('heading', { level: 1, name: 'Harris tweed' })).toBeVisible()
-  await expect(shop.getByText('Outer Hebrides, Scotland', { exact: true })).toBeVisible()
+  await expect(shop.getByRole('heading', { level: 1, name: 'Seersucker' })).toBeVisible()
+  await expect(shop.getByText('Salem, Tamil Nadu', { exact: true })).toBeVisible()
 
   await page.goto(fabricScreen)
   await page.getByRole('button', { name: 'Remove fabric' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Remove Harris tweed' }).click()
-  await expect(toast(page, `Harris tweed removed. Its page at /fabrics/${slug} is off the shop.`)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove Seersucker' }).click()
+  await expect(toast(page, `Seersucker removed. Its page at /fabrics/${slug} is off the shop.`)).toBeVisible()
   expect((await shop.goto(`/fabrics/${slug}`))?.status()).toBe(404)
   await shop.goto('/fabrics')
-  await expect(shop.getByRole('heading', { level: 2, name: 'Harris tweed' })).toHaveCount(0)
+  await expect(shop.getByRole('heading', { level: 2, name: 'Seersucker' })).toHaveCount(0)
   await shop.close()
 })
 
@@ -259,95 +261,96 @@ test('a fabric: added with a swatch from the library, on /fabrics and its own pa
  * the server answers (the route's shared shell must carry the content's tag: src/server/site/README.md).
  */
 async function keepOfficeOffShop(page: Page) {
-  await page.route((url) => url.pathname === '/' || /^\/(women|men|journal|products|fabrics|search|help)(\/|$)/.test(url.pathname), (route) => route.abort())
+  await page.route((url) => url.pathname === '/' || /^\/(men|journal|products|fabrics|search|help)(\/|$)/.test(url.pathname), (route) => route.abort())
 }
 
 test('a fabric’s words and a category’s name: changed and seen on the first visit after saving, then put back', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
-  const usedFor = isPhone ? 'Coats and capes' : 'Coats and hats'
-  const renamed = isPhone ? 'Trousers and skirts' : 'Skirts & trousers'
+  const usedFor = isPhone ? 'Oxford and button-down shirts' : 'Oxford shirts and more'
+  const renamed = isPhone ? 'Work shirts' : 'Office shirts'
   // The pages as the shop has them before the changes, so each visit after saving is the first after it.
   const before = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  for (const path of ['/fabrics', '/fabrics/loden', '/women/trousers-skirts']) await before.goto(path)
+  for (const path of ['/fabrics', '/fabrics/oxford-cotton', '/men/formal-shirts']) await before.goto(path)
   await before.close()
 
   await keepOfficeOffShop(page)
   await signIn(page, 'manager', '/admin/fabrics')
-  await page.getByRole('link', { name: 'Loden', exact: true }).first().click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Loden' })).toBeVisible()
+  await page.getByRole('link', { name: 'Oxford cotton', exact: true }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Oxford cotton' })).toBeVisible()
   const fabricScreen = page.url()
   await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill(usedFor)
-  await save(page, 'Loden saved. The shop shows it now.')
+  await save(page, 'Oxford cotton saved. The shop shows it now.')
 
   await page.goto('/admin/categories')
-  await page.getByRole('link', { name: 'Trousers & skirts', exact: true }).first().click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Trousers & skirts' })).toBeVisible()
+  await page.getByRole('link', { name: 'Formal shirts', exact: true }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Formal shirts' })).toBeVisible()
   const categoryScreen = page.url()
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(renamed)
   await save(page, `${renamed} saved. The shop shows it now.`)
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shop.goto('/fabrics/loden')
+  await shop.goto('/fabrics/oxford-cotton')
   await expect(shop.getByText(usedFor, { exact: true }).first()).toBeVisible()
   await shop.goto('/fabrics')
   await expect(shop.getByText(usedFor, { exact: true }).first()).toBeVisible()
-  await shop.goto('/women/trousers-skirts')
+  await shop.goto('/men/formal-shirts')
   await expect(shop.getByRole('heading', { level: 1, name: renamed })).toBeVisible()
-  await expect((await womenNav(shop, isPhone)).getByRole('link', { name: new RegExp(`^${renamed}( \\d+ items?)?$`) })).toBeVisible()
+  await expect((await shopNav(shop, isPhone)).getByRole('link', { name: new RegExp(`^${renamed}( \\d+ items?)?$`) })).toBeVisible()
   await shop.close()
 
   // Put back.
   await page.goto(fabricScreen)
-  await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Coats')
-  await save(page, 'Loden saved. The shop shows it now.')
+  await page.getByRole('textbox', { name: 'What we make from it', exact: true }).fill('Oxford shirts')
+  await save(page, 'Oxford cotton saved. The shop shows it now.')
   await page.goto(categoryScreen)
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Trousers & skirts')
-  await save(page, 'Trousers & skirts saved. The shop shows it now.')
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Formal shirts')
+  await save(page, 'Formal shirts saved. The shop shows it now.')
 })
 
 test('a size chart: a measurement out of order explained, a change and a measurement of the shop’s own saved and seen in the size guide, then restored', async ({ page, browser }) => {
   // The product page as the shop has it before the change, so the visit after saving is the first after it.
   const before = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await before.goto('/products/the-ink-coat')
+  await before.goto('/products/the-oxford-shirt')
   await before.close()
   await keepOfficeOffShop(page)
   await signIn(page, 'manager', '/admin/size-guide')
   await expect(page.getByRole('heading', { level: 1, name: 'Size guide' })).toBeVisible()
-  const bust = page.getByRole('textbox', { name: 'Bust in centimetres, size M' })
-  await expect(bust).toHaveValue('88')
-  await bust.fill('82')
-  await bust.blur()
-  await expect(page.getByText('Bust for size M must be larger than for size S.')).toBeVisible()
-  await bust.fill('90')
-  await bust.blur()
-  await expect(page.getByText('Bust for size M must be larger than for size S.')).toHaveCount(0)
+  const from = page.getByRole('textbox', { name: 'Fits a chest from, in centimetres, size M' })
+  await expect(from).toHaveValue('97')
+  await from.fill('90')
+  await from.blur()
+  await expect(page.getByText('The chest for size M must start higher than for size S.')).toBeVisible()
+  await from.fill('98')
+  await from.blur()
+  await expect(page.getByText('The chest for size M must start higher than for size S.')).toHaveCount(0)
   // A measurement of the shop's own: a column after the chart's, a number for every size.
-  await page.getByRole('button', { name: 'Add a measurement to women’s clothing' }).click()
+  await page.getByRole('button', { name: 'Add a measurement to shirts' }).click()
   await expect(page.getByRole('textbox', { name: 'Measurement 1', exact: true })).toBeFocused()
-  await page.getByRole('textbox', { name: 'Measurement 1', exact: true }).fill('Inside leg')
-  const legs = page.getByRole('textbox', { name: /^Inside leg in centimetres, size / })
-  await expect(legs).toHaveCount(5)
-  for (const [index, value] of ['76', '77', '78', '79', '80'].entries()) await legs.nth(index).fill(value)
+  await page.getByRole('textbox', { name: 'Measurement 1', exact: true }).fill('Collar')
+  const collars = page.getByRole('textbox', { name: /^Collar in centimetres, size / })
+  await expect(collars).toHaveCount(6)
+  for (const [index, value] of ['37', '39', '41', '43', '45', '47'].entries()) await collars.nth(index).fill(value)
   await save(page, 'Size charts: saved and on the shop now.')
 
   // The first visit after saving already draws the new chart in the drawer.
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   // Until the page is interactive, pressing Size guide does nothing (as in pdp.spec.ts).
-  await shop.goto('/products/the-ink-coat', { waitUntil: 'networkidle' })
+  await shop.goto('/products/the-oxford-shirt', { waitUntil: 'networkidle' })
   await shop.getByRole('button', { name: /size guide/i }).first().click()
   const guide = shop.getByRole('dialog', { name: 'Size guide' })
   await expect(guide).toBeVisible()
-  const sizeM = guide.getByRole('row').filter({ has: shop.getByRole('rowheader', { name: 'M', exact: true }) })
-  await expect(sizeM.getByText('90', { exact: true })).toBeVisible()
-  await expect(guide.getByRole('columnheader', { name: 'Inside leg' })).toBeVisible()
-  await expect(sizeM.getByText('78', { exact: true })).toBeVisible()
+  await guide.getByRole('button', { name: 'cm', exact: true }).click()
+  const sizeM = guide.getByRole('table', { name: 'All measurements in centimetres' }).getByRole('row').filter({ has: shop.getByRole('rowheader', { name: 'M', exact: true }) })
+  await expect(sizeM.getByText('98–102', { exact: true })).toBeVisible()
+  await expect(guide.getByRole('columnheader', { name: 'Collar' })).toBeVisible()
+  await expect(sizeM.getByText('39', { exact: true })).toBeVisible()
   // The size guide page draws the same chart.
   await shop.goto('/help/size-guide')
-  await expect(shop.getByRole('columnheader', { name: 'Inside leg' }).first()).toBeAttached()
+  await expect(shop.getByRole('columnheader', { name: 'Collar' }).first()).toBeAttached()
   await shop.close()
 
   await restoreStarting(page)
-  await expect(bust).toHaveValue('88')
+  await expect(from).toHaveValue('97')
 })
 
 test('the appearance: a colour changed and seen on the shop, a pair too faint refused, the house typeface changed, then the starting appearance restored', async ({ page, browser }) => {
@@ -362,7 +365,7 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await save(page, 'Appearance: saved and on the shop now.')
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await shop.goto('/women')
+  await shop.goto('/')
   const style = await shop.evaluate(() => {
     const root = getComputedStyle(document.documentElement)
     return { sale: root.getPropertyValue('--sale').trim(), ground: root.getPropertyValue('--ground').trim(), body: getComputedStyle(document.body).backgroundColor }

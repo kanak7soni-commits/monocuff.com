@@ -2,10 +2,10 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
 
 /*
- * Our services, at the foot of both home pages, in the browser at 1440 px (desktop) and 390 px
+ * Our services, at the foot of the home page, in the browser at 1440 px (desktop) and 390 px
  * (phone), on a production build: every word of it is the bands document's (Site, Home pages,
  * Gifting and atelier bands), so a manager changes the sentence (seen from 768 px), the WhatsApp
- * link's words and the repairs row (seen on phones), publishes, and both home pages show the new
+ * link's words and the repairs row (seen on phones), publishes, and the home page shows the new
  * words at once, the days still following Settings, Policies; an amount in the sentence, set in the
  * house serif, is refused beside it. The starting content is put back through the office.
  */
@@ -41,7 +41,7 @@ function toast(page: Page, text: string | RegExp) {
 
 /** The office page never prefetches the shop, so the shop's visit after Publish is its first. */
 async function keepOfficeOffShop(page: Page) {
-  await page.route((url) => url.pathname === '/' || /^\/(women|men|journal|products|fabrics|search)(\/|$)/.test(url.pathname), (route) => route.abort())
+  await page.route((url) => url.pathname === '/' || /^\/(men|journal|products|fabrics|search)(\/|$)/.test(url.pathname), (route) => route.abort())
 }
 
 /** Restores the bands' first version ("Starting content") through the office and publishes it. */
@@ -66,13 +66,13 @@ function servicesBand(page: Page) {
   return page.getByRole('region', { name: 'Our services', exact: true })
 }
 
-test('Our services: every word changed in the office and on both home pages at once', async ({ page, browser }, testInfo) => {
+test('Our services: every word changed in the office and on the home page at once', async ({ page, browser }, testInfo) => {
   const phone = testInfo.project.name === 'phone'
   await keepOfficeOffShop(page)
   try {
     // The shop as it has always read.
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-    await shop.goto('/women')
+    await shop.goto('/')
     const band = servicesBand(shop)
     if (phone) {
       await expect(band.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
@@ -101,8 +101,8 @@ test('Our services: every word changed in the office and on both home pages at o
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, /Gifting and atelier bands: saved and on the shop now\./)).toBeVisible()
 
-    // Both home pages, at once, with the days filled in from the policies.
-    for (const path of ['/women', '/men']) {
+    // The home page, at once, with the days filled in from the policies.
+    for (const path of ['/']) {
       await shop.goto(path)
       const after = servicesBand(shop)
       if (phone) {
@@ -124,7 +124,7 @@ test('Our services: every word changed in the office and on both home pages at o
     if (row && (row.version > 1 || row.draft)) await restoreStarting(browser)
   }
   const check = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-  await check.goto('/women')
+  await check.goto('/')
   if (phone) await expect(servicesBand(check).getByRole('link', { name: /^Repairs/ })).toContainText('For everything we make, for as long as you own it.')
   else await expect(servicesBand(check)).toContainText('We repair what we make for as long as you wear it.')
   await check.close()
