@@ -105,7 +105,7 @@ const errorsOf = (result: SiteResult<object>): Record<string, string> => (result
 
 const tagsExpired = () => cache.tags.filter((t) => typeof t[1] === 'object').map((t) => t[0])
 
-async function category(side: 'women' | 'men' | 'unisex', slug: string) {
+async function category(side: 'women' | 'men', slug: string) {
   const [row] = await db.select().from(categories).where(and(eq(categories.side, side), eq(categories.slug, slug)))
   return row ?? null
 }
@@ -144,16 +144,16 @@ describe('the screens per role', () => {
 
   it('refuses every change to an assistant, by the action, and the appearance to a manager', async () => {
     const neha = (run: () => Promise<{ ok: boolean; message?: string }>) => as('assistant', run)
-    const knitwear = (await category('women', 'knitwear'))!
-    const loden = (await listOfficeFabrics()).find((f) => f.slug === 'loden')!
+    const oxford = (await category('men', 'oxford-shirts'))!
+    const oxfordCotton = (await listOfficeFabrics()).find((f) => f.slug === 'oxford-cotton')!
     const refusals = [
-      await neha(() => addCategoryAction(null, form({ side: 'women', name: 'Evening wear', slug: 'evening-wear', description: '', shown: 'on' }))),
-      await neha(() => updateCategoryAction(null, form({ id: String(knitwear.id), version: String(knitwear.version), name: 'Knits', description: '' }))),
-      await neha(() => setCategoryHiddenAction(null, form({ id: String(knitwear.id), hidden: 'true' }))),
-      await neha(() => moveCategoryAction(null, form({ id: String(knitwear.id), direction: 'up' }))),
-      await neha(() => removeCategoryAction(null, form({ id: String(knitwear.id), version: String(knitwear.version) }))),
-      await neha(() => moveFabricAction(null, form({ id: String(loden.id), direction: 'down' }))),
-      await neha(() => removeFabricAction(null, form({ id: String(loden.id), version: String(loden.version) }))),
+      await neha(() => addCategoryAction(null, form({ side: 'men', name: 'Resort shirts', slug: 'resort-shirts', description: '', shown: 'on' }))),
+      await neha(() => updateCategoryAction(null, form({ id: String(oxford.id), version: String(oxford.version), name: 'Oxfords', description: '' }))),
+      await neha(() => setCategoryHiddenAction(null, form({ id: String(oxford.id), hidden: 'true' }))),
+      await neha(() => moveCategoryAction(null, form({ id: String(oxford.id), direction: 'down' }))),
+      await neha(() => removeCategoryAction(null, form({ id: String(oxford.id), version: String(oxford.version) }))),
+      await neha(() => moveFabricAction(null, form({ id: String(oxfordCotton.id), direction: 'down' }))),
+      await neha(() => removeFabricAction(null, form({ id: String(oxfordCotton.id), version: String(oxfordCotton.version) }))),
       await neha(() => saveDocumentAction(null, form({ key: 'size-charts', version: '1', value: JSON.stringify(startingCharts) }))),
       await neha(() => removeSubscriberAction(null, form({ email: 'someone@example.in' }))),
     ]
@@ -165,64 +165,62 @@ describe('the screens per role', () => {
     const manager = await as('manager', () => saveDocumentAction(null, form({ key: 'settings.appearance', version: String(appearance.info.version), value: JSON.stringify({ ...appearance.value, houseFace: 'castoro' }) })))
     expect(manager.ok).toBe(false)
     expect((await readDocument('settings.appearance')).info.version).toBe(appearance.info.version)
-    expect((await category('women', 'knitwear'))!).toMatchObject({ name: 'Knitwear', hidden: false })
+    expect((await category('men', 'oxford-shirts'))!).toMatchObject({ name: 'Oxford shirts', hidden: false })
   })
 })
 
 /* ───────────────────────── Categories ───────────────────────── */
 
 describe('categories', () => {
-  it('are added with an address checked for its form, New in and Sale and the side’s own, with a link in the side’s menu, and open at once', async () => {
+  it('are added with an address checked for its form, New in and Sale reserved, with a link in the menu, and open at once', async () => {
     const before = pathsChangedAt('collections')
-    const reserved = await as('manager', () => addCategoryAction(null, form({ side: 'women', name: 'New in', slug: 'new-in', description: '', shown: 'on' })))
-    expect(reserved).toMatchObject({ ok: false, fieldErrors: { slug: '/women/new-in is the address of New in, which every side has. Choose another address.' } })
-    const taken = await as('manager', () => addCategoryAction(null, form({ side: 'women', name: 'Knits', slug: 'knitwear', description: '', shown: 'on' })))
-    expect(errorsOf(taken).slug).toBe('Women already has a category at /women/knitwear.')
-    const badForm = await as('manager', () => addCategoryAction(null, form({ side: 'women', name: 'Evening wear', slug: 'evening wear!', description: '', shown: 'on' })))
+    const reserved = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'New in', slug: 'new-in', description: '', shown: 'on' })))
+    expect(reserved).toMatchObject({ ok: false, fieldErrors: { slug: '/men/new-in is the address of New in, which the shop always has. Choose another address.' } })
+    const taken = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Linen', slug: 'linen-shirts', description: '', shown: 'on' })))
+    expect(errorsOf(taken).slug).toBe('There is already a category at /men/linen-shirts.')
+    const badForm = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Resort shirts', slug: 'resort shirts!', description: '', shown: 'on' })))
     expect(errorsOf(badForm).slug).toMatch(/^Write the address in lower-case letters/)
-    const amount = await as('manager', () => addCategoryAction(null, form({ side: 'women', name: 'Under ₹10,000', slug: 'under-ten', description: '', shown: 'on' })))
+    const amount = await as('manager', () => addCategoryAction(null, form({ side: 'men', name: 'Under ₹1,000', slug: 'under-a-thousand', description: '', shown: 'on' })))
     expect(errorsOf(amount).name).toBeTruthy()
-    expect(await category('women', 'under-ten')).toBeNull()
+    expect(await category('men', 'under-a-thousand')).toBeNull()
 
     const added = await as('manager', () =>
-      addCategoryAction(null, form({ side: 'women', name: 'Evening wear', slug: 'evening-wear', description: 'Long dresses and wraps for the wedding season.', shown: 'on', addToMenu: 'on' })),
+      addCategoryAction(null, form({ side: 'men', name: 'Resort shirts', slug: 'resort-shirts', description: 'Light half-sleeved shirts for the holidays.', shown: 'on', addToMenu: 'on' })),
     )
-    expect(added).toMatchObject({ ok: true, path: '/women/evening-wear' })
-    expect(added.message).toBe('Evening wear added. Its page is on the shop at /women/evening-wear. It is in the Women menu.')
+    expect(added).toMatchObject({ ok: true, path: '/men/resort-shirts' })
+    expect(added.message).toBe('Resort shirts added. Its page is on the shop at /men/resort-shirts. It is in the menu.')
     expect(cache.refreshed).toBe(1)
     expect(tagsExpired()).toEqual(expect.arrayContaining(['catalog', 'site:categories', 'site:settings', 'site:doc:settings.menus']))
     expect(pathsChangedAt('collections')).toBeGreaterThanOrEqual(before)
 
     // The shop: the proxy's list, the collection, Shop by category, the menu; the office: the product form.
-    expect((await readCollectionSlugs()).women).toContain('evening-wear')
-    expect(await getCollection('women', 'evening-wear')).toMatchObject({ name: 'Evening wear', description: 'Long dresses and wraps for the wedding season.' })
-    expect((await getCategories('women')).map((c) => c.slug).at(-1)).toBe('evening-wear')
-    const women = (await getSettings()).menus.nav.women.map((item) => item.href)
-    expect(women.indexOf('/women/evening-wear')).toBe(women.indexOf('/women/accessories') + 1)
-    expect((await productFormOptions()).categories.map((c) => c.slug)).toContain('evening-wear')
+    expect((await readCollectionSlugs()).men).toContain('resort-shirts')
+    expect(await getCollection('men', 'resort-shirts')).toMatchObject({ name: 'Resort shirts', description: 'Light half-sleeved shirts for the holidays.' })
+    expect((await getCategories('men')).map((c) => c.slug).at(-1)).toBe('resort-shirts')
+    const menu = (await getSettings()).menus.nav.men.map((item) => item.href)
+    expect(menu.indexOf('/men/resort-shirts')).toBe(menu.indexOf('/men/denim-shirts') + 1)
+    expect((await productFormOptions()).categories.map((c) => c.slug)).toContain('resort-shirts')
     const id = added.ok ? added.id! : 0
     expect(await audit('category', id)).toEqual(['category.created'])
     expect((await listActions({ entity: 'document', entityId: 'settings.menus' }, { limit: 1 }))[0]?.action).toBe('document.saved')
 
-    // The same address on the other side is a different collection.
-    const men = await as('owner', () => addCategoryAction(null, form({ side: 'men', name: 'Evening wear', slug: 'evening-wear', description: '', shown: 'on' })))
-    expect(men).toMatchObject({ ok: true, path: '/men/evening-wear' })
-    expect((await getSettings()).menus.nav.men.map((item) => item.href)).not.toContain('/men/evening-wear')
-    const hiddenFromStart = await as('owner', () => addCategoryAction(null, form({ side: 'men', name: 'Waistcoats', slug: 'waistcoats', description: '' })))
-    expect(hiddenFromStart.message).toBe('Waistcoats added, hidden from the shop until you show it.')
-    expect((await readCollectionSlugs()).men).not.toContain('waistcoats')
-    expect(await getCategory('men', 'waistcoats')).toBeNull()
+    // Added hidden, and without a menu link: off the shop until it is shown.
+    const hiddenFromStart = await as('owner', () => addCategoryAction(null, form({ side: 'men', name: 'Overshirts', slug: 'overshirts', description: '' })))
+    expect(hiddenFromStart.message).toBe('Overshirts added, hidden from the shop until you show it.')
+    expect((await readCollectionSlugs()).men).not.toContain('overshirts')
+    expect(await getCategory('men', 'overshirts')).toBeNull()
+    expect((await getSettings()).menus.nav.men.map((item) => item.href)).not.toContain('/men/overshirts')
   })
 
   it('are renamed and described, the menu link that read the old name following, and a stale form refused', async () => {
-    const row = (await category('women', 'evening-wear'))!
-    const renamed = await as('manager', () => updateCategoryAction(null, form({ id: String(row.id), version: String(row.version), name: 'Occasion wear', description: 'For weddings and evenings.' })))
+    const row = (await category('men', 'resort-shirts'))!
+    const renamed = await as('manager', () => updateCategoryAction(null, form({ id: String(row.id), version: String(row.version), name: 'Holiday shirts', description: 'For beaches and weddings.' })))
     expect(renamed).toMatchObject({ ok: true, version: row.version + 1 })
-    expect(renamed.message).toBe('Occasion wear saved. The shop shows it now. The Women menu’s link reads “Occasion wear” too.')
-    expect((await getSettings()).menus.nav.women.find((item) => item.href === '/women/evening-wear')?.label).toBe('Occasion wear')
-    expect(await getCollection('women', 'evening-wear')).toMatchObject({ name: 'Occasion wear', description: 'For weddings and evenings.' })
+    expect(renamed.message).toBe('Holiday shirts saved. The shop shows it now. The menu’s link reads “Holiday shirts” too.')
+    expect((await getSettings()).menus.nav.men.find((item) => item.href === '/men/resort-shirts')?.label).toBe('Holiday shirts')
+    expect(await getCollection('men', 'resort-shirts')).toMatchObject({ name: 'Holiday shirts', description: 'For beaches and weddings.' })
 
-    const stale = await as('owner', () => updateCategoryAction(null, form({ id: String(row.id), version: String(row.version), name: 'Evening', description: '' })))
+    const stale = await as('owner', () => updateCategoryAction(null, form({ id: String(row.id), version: String(row.version), name: 'Holiday', description: '' })))
     expect(stale).toMatchObject({ ok: false, conflict: true })
     expect(stale.message).toMatch(/^Arjun .* saved this at .*\. Open the latest version to see their changes\.$/)
     const long = await as('manager', () => updateCategoryAction(null, form({ id: String(row.id), version: String(row.version + 1), name: 'x'.repeat(33), description: '' })))
@@ -268,150 +266,149 @@ describe('categories', () => {
     expect(await audit('category', linen.id)).toEqual(['category.hidden', 'category.shown'])
   })
 
-  it('are reordered within their side, the shop’s lists following', async () => {
+  it('are reordered, the shop’s lists following', async () => {
     const order = async () => (await getCategories('men')).map((c) => c.slug)
     const start = await order()
-    const tailoring = (await category('men', 'tailoring'))!
-    const moved = await as('manager', () => moveCategoryAction(null, form({ id: String(tailoring.id), direction: 'down' })))
-    expect(moved).toMatchObject({ ok: true, message: `Tailoring moved to position 3 of ${(await listOfficeCategories()).filter((c) => c.side === 'men').length}.` })
+    const cuban = (await category('men', 'cuban-collar-shirts'))!
+    const moved = await as('manager', () => moveCategoryAction(null, form({ id: String(cuban.id), direction: 'down' })))
+    expect(moved).toMatchObject({ ok: true, message: `Cuban collar shirts moved to position 4 of ${(await listOfficeCategories()).filter((c) => c.side === 'men').length}.` })
     const after = await order()
-    expect(after.indexOf('tailoring')).toBe(start.indexOf('tailoring') + 1)
-    // Women's order is untouched.
-    expect((await getCategories('women')).map((c) => c.slug).slice(0, 2)).toEqual(['coats-jackets', 'knitwear'])
-    const first = (await category('men', 'coats-jackets'))!
-    expect((await as('manager', () => moveCategoryAction(null, form({ id: String(first.id), direction: 'up' })))).message).toBe('Coats & jackets is already first.')
-    await as('manager', () => moveCategoryAction(null, form({ id: String(tailoring.id), direction: 'up' })))
+    expect(after.indexOf('cuban-collar-shirts')).toBe(start.indexOf('cuban-collar-shirts') + 1)
+    const first = (await category('men', 'oxford-shirts'))!
+    expect((await as('manager', () => moveCategoryAction(null, form({ id: String(first.id), direction: 'up' })))).message).toBe('Oxford shirts is already first.')
+    await as('manager', () => moveCategoryAction(null, form({ id: String(cuban.id), direction: 'up' })))
     expect(await order()).toEqual(start)
-    expect(await audit('category', tailoring.id)).toEqual(['category.moved', 'category.moved'])
+    expect(await audit('category', cuban.id)).toEqual(['category.moved', 'category.moved'])
   })
 
   it('are removed only when no product is in them, saying how many are, and their menu links go with them', async () => {
-    const coats = (await category('women', 'coats-jackets'))!
-    const [{ used } = { used: 0 }] = await db.select({ used: sql<number>`count(*)::int` }).from(products).where(eq(products.categoryId, coats.id))
-    const refused = await as('manager', () => removeCategoryAction(null, form({ id: String(coats.id), version: String(coats.version) })))
-    expect(refused).toMatchObject({ ok: false, message: `Coats & jackets cannot be removed: ${used} products are in it. Move them to another category first, or hide the category instead.` })
-    expect(await category('women', 'coats-jackets')).not.toBeNull()
+    const oxford = (await category('men', 'oxford-shirts'))!
+    const [{ used } = { used: 0 }] = await db.select({ used: sql<number>`count(*)::int` }).from(products).where(eq(products.categoryId, oxford.id))
+    const refused = await as('manager', () => removeCategoryAction(null, form({ id: String(oxford.id), version: String(oxford.version) })))
+    expect(refused).toMatchObject({ ok: false, message: `Oxford shirts cannot be removed: ${used} products are in it. Move them to another category first, or hide the category instead.` })
+    expect(await category('men', 'oxford-shirts')).not.toBeNull()
 
-    const evening = (await category('women', 'evening-wear'))!
-    const removed = await as('manager', () => removeCategoryAction(null, form({ id: String(evening.id), version: String(evening.version) })))
-    expect(removed).toMatchObject({ ok: true, message: 'Occasion wear removed. Its menu links have gone with it.' })
-    expect(await category('women', 'evening-wear')).toBeNull()
-    expect((await readDocument('settings.menus')).value.nav.women.map((item) => item.href)).not.toContain('/women/evening-wear')
-    expect((await readCollectionSlugs()).women).not.toContain('evening-wear')
-    expect(await audit('category', evening.id)).toEqual(['category.created', 'category.updated', 'category.removed'])
+    const holiday = (await category('men', 'resort-shirts'))!
+    const removed = await as('manager', () => removeCategoryAction(null, form({ id: String(holiday.id), version: String(holiday.version) })))
+    expect(removed).toMatchObject({ ok: true, message: 'Holiday shirts removed. Its menu links have gone with it.' })
+    expect(await category('men', 'resort-shirts')).toBeNull()
+    expect((await readDocument('settings.menus')).value.nav.men.map((item) => item.href)).not.toContain('/men/resort-shirts')
+    expect((await readCollectionSlugs()).men).not.toContain('resort-shirts')
+    expect(await audit('category', holiday.id)).toEqual(['category.created', 'category.updated', 'category.removed'])
 
-    for (const slug of ['evening-wear', 'waistcoats']) {
-      const row = (await category('men', slug))!
-      expect((await as('owner', () => removeCategoryAction(null, form({ id: String(row.id), version: String(row.version) })))).ok).toBe(true)
-    }
+    const overshirts = (await category('men', 'overshirts'))!
+    expect((await as('owner', () => removeCategoryAction(null, form({ id: String(overshirts.id), version: String(overshirts.version) })))).ok).toBe(true)
   })
 })
 
 /* ───────────────────────── Fabrics ───────────────────────── */
 
-const harris = {
-  slug: 'harris-tweed',
-  name: 'Harris tweed',
-  origin: 'Outer Hebrides, Scotland',
-  weight: '480 g per metre',
-  description: 'A hard-wearing wool tweed, hand-woven by islanders in their own homes and finished at the mill.',
-  usedFor: 'Jackets',
-  swatch: { src: '/images/fabrics/loden.jpg', width: null, height: null, alt: 'Harris tweed, close up' },
-  oneSide: { usedFor: { men: 'Jackets and caps' } },
+const seersucker = {
+  slug: 'seersucker',
+  name: 'Seersucker',
+  origin: 'Erode, Tamil Nadu',
+  weight: '120 g per square metre',
+  description: 'A cotton woven with puckered stripes, so it stands away from the skin and dries quickly in the heat.',
+  usedFor: 'Summer shirts',
+  swatch: { src: '/images/fabrics/cotton-poplin.jpg', width: null, height: null, alt: 'Seersucker, close up' },
 }
 
 describe('fabrics', () => {
   it('are added at an address checked for its form and use, and /fabrics and their page follow at once', async () => {
     const before = await getFabrics()
-    const taken = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify({ ...harris, slug: 'loden' }) })))
-    expect(taken).toMatchObject({ ok: false, fieldErrors: { slug: 'There is already a fabric at /fabrics/loden.' } })
-    const missing = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify({ ...harris, description: 'Wool.', swatch: { src: '', alt: '' } }) })))
+    const taken = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify({ ...seersucker, slug: 'oxford-cotton' }) })))
+    expect(taken).toMatchObject({ ok: false, fieldErrors: { slug: 'There is already a fabric at /fabrics/oxford-cotton.' } })
+    const missing = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify({ ...seersucker, description: 'Cotton.', swatch: { src: '', alt: '' } }) })))
     expect(missing.ok).toBe(false)
     expect(Object.keys(errorsOf(missing))).toEqual(expect.arrayContaining(['description', 'swatch.src', 'swatch.alt']))
-    const outside = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify({ ...harris, swatch: { ...harris.swatch, src: 'https://example.com/tweed.jpg' } }) })))
+    const outside = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify({ ...seersucker, swatch: { ...seersucker.swatch, src: 'https://example.com/seersucker.jpg' } }) })))
     expect(errorsOf(outside)['swatch.src']).toBeTruthy()
 
-    const added = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify(harris) })))
-    expect(added).toMatchObject({ ok: true, path: '/fabrics/harris-tweed', message: 'Harris tweed added. Its page is on the shop at /fabrics/harris-tweed.' })
+    const added = await as('manager', () => addFabricAction(null, form({ value: JSON.stringify(seersucker) })))
+    expect(added).toMatchObject({ ok: true, path: '/fabrics/seersucker', message: 'Seersucker added. Its page is on the shop at /fabrics/seersucker.' })
     expect(tagsExpired()).toEqual(['catalog'])
-    expect(await readEditorialPaths()).toContain('/fabrics/harris-tweed')
+    expect(await readEditorialPaths()).toContain('/fabrics/seersucker')
     const shop = await getFabrics()
     expect(shop).toHaveLength(before.length + 1)
-    expect(shop.at(-1)).toMatchObject({ slug: 'harris-tweed', name: 'Harris tweed', usedFor: 'Jackets', count: 0, swatchAlt: 'Harris tweed, close up' })
-    expect((await productFormOptions()).fabrics.map((f) => f.name)).toContain('Harris tweed')
-    expect(await audit('fabric', 'harris-tweed')).toEqual(['fabric.created'])
+    expect(shop.at(-1)).toMatchObject({ slug: 'seersucker', name: 'Seersucker', usedFor: 'Summer shirts', count: 0, swatchAlt: 'Seersucker, close up' })
+    expect((await productFormOptions()).fabrics.map((f) => f.name)).toContain('Seersucker')
+    expect(await audit('fabric', 'seersucker')).toEqual(['fabric.created'])
   })
 
-  it('are edited with their wording for one side, a stale form refused, and reordered', async () => {
-    const fabric = (await listOfficeFabrics()).find((f) => f.slug === 'harris-tweed')!
-    expect(fabric.oneSide).toEqual({ usedFor: { men: 'Jackets and caps' } })
-    const value = { ...harris, origin: 'Isle of Harris, Scotland', oneSide: { usedFor: { men: 'Jackets and caps' }, description: { women: 'A hard-wearing wool tweed, woven by hand on the islands, for jackets and skirts.' } } }
+  it('are edited, a stale form refused, and reordered; wording kept for men from an older database is what the shop shows', async () => {
+    const fabric = (await listOfficeFabrics()).find((f) => f.slug === 'seersucker')!
+    expect(fabric.oneSide).toEqual({})
+    const value = { ...seersucker, origin: 'Coimbatore, Tamil Nadu', oneSide: { usedFor: { men: 'Shirts for the summer' } } }
     const saved = await as('manager', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version), value: JSON.stringify(value) })))
-    expect(saved).toMatchObject({ ok: true, version: fabric.version + 1, message: 'Harris tweed saved. The shop shows it now.' })
-    expect((await getFabrics()).find((f) => f.slug === 'harris-tweed')).toMatchObject({ origin: 'Isle of Harris, Scotland', description: harris.description })
-    const stale = await as('owner', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version), value: JSON.stringify(harris) })))
+    expect(saved).toMatchObject({ ok: true, version: fabric.version + 1, message: 'Seersucker saved. The shop shows it now.' })
+    expect((await getFabrics()).find((f) => f.slug === 'seersucker')).toMatchObject({ origin: 'Coimbatore, Tamil Nadu', description: seersucker.description, usedFor: 'Shirts for the summer' })
+    const stale = await as('owner', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version), value: JSON.stringify(seersucker) })))
     expect(stale).toMatchObject({ ok: false, conflict: true })
 
     const order = async () => (await getFabrics()).map((f) => f.slug)
     const start = await order()
     const moved = await as('manager', () => moveFabricAction(null, form({ id: String(fabric.id), direction: 'up' })))
-    expect(moved.message).toBe(`Harris tweed moved to position ${start.length - 1} of ${start.length}.`)
-    expect((await order()).indexOf('harris-tweed')).toBe(start.length - 2)
+    expect(moved.message).toBe(`Seersucker moved to position ${start.length - 1} of ${start.length}.`)
+    expect((await order()).indexOf('seersucker')).toBe(start.length - 2)
     await as('manager', () => moveFabricAction(null, form({ id: String(fabric.id), direction: 'down' })))
     expect(await order()).toEqual(start)
-    const entries = await listActions({ entity: 'fabric', entityId: 'harris-tweed' }, { limit: 10 })
+    const entries = await listActions({ entity: 'fabric', entityId: 'seersucker' }, { limit: 10 })
     expect(entries.map((e) => e.action).sort()).toEqual(['fabric.created', 'fabric.moved', 'fabric.moved', 'fabric.updated'])
   })
 
-  it('carry the side of their products for the proxy (SIDES.md §9): Loden men’s, Irish linen none', async () => {
+  it('carry the side of their products for the proxy: men’s for every cloth on sale, none for one with nothing on sale', async () => {
     const sides = new Map((await readEditorialPathsWithSides()).map((entry) => [entry.path, entry.side]))
-    expect(sides.get('/fabrics/loden')).toBe('men')
-    expect(sides.get('/fabrics/double-faced-wool')).toBe('women')
-    expect(sides.get('/fabrics/irish-linen')).toBeNull()
-    expect(sides.get('/fabrics/harris-tweed')).toBeNull()
+    for (const slug of ['oxford-cotton', 'cotton-poplin', 'cotton-linen', 'denim', 'chambray']) expect(sides.get(`/fabrics/${slug}`), slug).toBe('men')
+    expect(sides.get('/fabrics/seersucker')).toBeNull()
     expect(sides.get('/fabrics')).toBeNull()
   })
 
   it('keep their swatch in the library’s use: a swatch in use cannot be removed from the library', async () => {
     const owner = await actor('owner')
-    const uploaded = await uploadPhotograph(owner, await jpeg(2400, 1600), { name: 'Tweed swatch', alt: 'Harris tweed in brown and moss, close up.', credit: null })
+    const uploaded = await uploadPhotograph(owner, await jpeg(2400, 1600), { name: 'Seersucker swatch', alt: 'Seersucker in blue and white stripes, close up.', credit: null })
     expect(uploaded.ok).toBe(true)
     if (!uploaded.ok) return
-    const fabric = (await listOfficeFabrics()).find((f) => f.slug === 'harris-tweed')!
-    const swatch = { src: uploaded.photo.src, width: uploaded.photo.width, height: uploaded.photo.height, alt: 'Harris tweed in brown and moss, close up.' }
-    const saved = await as('manager', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version), value: JSON.stringify({ ...harris, swatch }) })))
+    const fabric = (await listOfficeFabrics()).find((f) => f.slug === 'seersucker')!
+    const swatch = { src: uploaded.photo.src, width: uploaded.photo.width, height: uploaded.photo.height, alt: 'Seersucker in blue and white stripes, close up.' }
+    const saved = await as('manager', () => updateFabricAction(null, form({ id: String(fabric.id), version: String(fabric.version), value: JSON.stringify({ ...seersucker, swatch }) })))
     expect(saved.ok).toBe(true)
-    expect((await getFabrics()).find((f) => f.slug === 'harris-tweed')).toMatchObject({ swatchImage: uploaded.photo.src, swatchWidth: 2000, swatchHeight: swatch.height, swatchAlt: swatch.alt })
+    expect((await getFabrics()).find((f) => f.slug === 'seersucker')).toMatchObject({ swatchImage: uploaded.photo.src, swatchWidth: 2000, swatchHeight: swatch.height, swatchAlt: swatch.alt })
 
     const inLibrary = (await listLibrary({ kind: 'uploaded' })).find((p) => p.src === uploaded.photo.src)!
-    expect(inLibrary.usedIn).toEqual([{ label: 'Harris tweed (fabric swatch)', officeHref: `/admin/fabrics/${fabric.id}` }])
-    const builtIn = (await listLibrary({ kind: 'built-in' })).find((p) => p.src === '/images/fabrics/loden.jpg')!
-    expect(builtIn.usedIn.map((p) => p.label)).toEqual(expect.arrayContaining(['Loden (fabric swatch)']))
+    expect(inLibrary.usedIn).toEqual([{ label: 'Seersucker (fabric swatch)', officeHref: `/admin/fabrics/${fabric.id}` }])
+    const builtIn = (await listLibrary({ kind: 'built-in' })).find((p) => p.src === '/images/fabrics/oxford-cotton.jpg')!
+    expect(builtIn.usedIn.map((p) => p.label)).toEqual(expect.arrayContaining(['Oxford cotton (fabric swatch)']))
     const refused = await as('manager', () => removePhotographAction(null, form({ id: String(uploaded.photo.id) })))
     expect(refused.ok).toBe(false)
-    expect(refused.message).toMatch(/Harris tweed \(fabric swatch\)/)
+    expect(refused.message).toMatch(/Seersucker \(fabric swatch\)/)
   })
 
   it('are removed only when no product is made in them, naming the products; their page answers 404 at once', async () => {
-    const loden = (await listOfficeFabrics()).find((f) => f.slug === 'loden')!
-    const refused = await as('manager', () => removeFabricAction(null, form({ id: String(loden.id), version: String(loden.version) })))
+    const oxfordCotton = (await listOfficeFabrics()).find((f) => f.slug === 'oxford-cotton')!
+    const refused = await as('manager', () => removeFabricAction(null, form({ id: String(oxfordCotton.id), version: String(oxfordCotton.version) })))
     expect(refused.ok).toBe(false)
-    expect(refused.message).toMatch(/^Loden cannot be removed while (a product is|\d+ products are) made in it: The Reading Coat.*Choose another fabric for (it|them) in Products first\.$/)
+    expect(refused.message).toMatch(/^Oxford cotton cannot be removed while 2 products are made in it: The Oxford Shirt, The Striped Oxford\. Choose another fabric for them in Products first\.$/)
 
-    const tweed = (await listOfficeFabrics()).find((f) => f.slug === 'harris-tweed')!
-    const removed = await as('manager', () => removeFabricAction(null, form({ id: String(tweed.id), version: String(tweed.version) })))
-    expect(removed).toMatchObject({ ok: true, message: 'Harris tweed removed. Its page at /fabrics/harris-tweed is off the shop.' })
-    expect(await readEditorialPaths()).not.toContain('/fabrics/harris-tweed')
-    expect((await getFabrics()).map((f) => f.slug)).not.toContain('harris-tweed')
-    expect(await db.select().from(fabrics).where(eq(fabrics.slug, 'harris-tweed'))).toEqual([])
-    expect((await audit('fabric', 'harris-tweed')).at(-1)).toBe('fabric.removed')
+    const added = (await listOfficeFabrics()).find((f) => f.slug === 'seersucker')!
+    const removed = await as('manager', () => removeFabricAction(null, form({ id: String(added.id), version: String(added.version) })))
+    expect(removed).toMatchObject({ ok: true, message: 'Seersucker removed. Its page at /fabrics/seersucker is off the shop.' })
+    expect(await readEditorialPaths()).not.toContain('/fabrics/seersucker')
+    expect((await getFabrics()).map((f) => f.slug)).not.toContain('seersucker')
+    expect(await db.select().from(fabrics).where(eq(fabrics.slug, 'seersucker'))).toEqual([])
+    expect((await audit('fabric', 'seersucker')).at(-1)).toBe('fabric.removed')
   })
 
-  it('start with Irish linen’s wording for Men only, as SIDES.md §9 gives it', async () => {
-    const linen = (await listOfficeFabrics()).find((f) => f.slug === 'irish-linen')!
-    expect(linen).toMatchObject({ usedFor: 'Shirts and dresses', oneSide: { usedFor: { men: 'Shirts' } }, onSale: 0 })
-    // With both sides open the shop reads it as stored.
-    expect((await getFabrics()).find((f) => f.slug === 'irish-linen')?.usedFor).toBe('Shirts and dresses')
+  it('start with the five shirt cloths, each with its swatch and the shirts made in it, and no wording kept for one side', async () => {
+    const office = await listOfficeFabrics()
+    expect(office.map((f) => [f.slug, f.onSale])).toEqual([
+      ['oxford-cotton', 2],
+      ['cotton-poplin', 4],
+      ['cotton-linen', 2],
+      ['denim', 1],
+      ['chambray', 1],
+    ])
+    for (const fabric of office) expect(fabric.oneSide, fabric.slug).toEqual({})
+    for (const fabric of await getFabrics()) expect(fabric.swatchImage).toBe(`/images/fabrics/${fabric.slug}.jpg`)
   })
 })
 

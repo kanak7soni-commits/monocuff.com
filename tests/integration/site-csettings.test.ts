@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { and, desc, eq, like } from 'drizzle-orm'
+import { and, asc, desc, eq, like } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
@@ -90,12 +90,14 @@ async function saveMenus(role: StaffRole, change: (menus: typeof startingSetting
   return asBrowser(office[role]!, () => saveDocumentAction(null, formOf({ key: 'settings.menus', version: String(document.info.version), value: JSON.stringify(value) })))
 }
 
+/** A size of a product, in its first colour. */
 async function variantOf(slug: string, size: string) {
   const [row] = await db
     .select({ id: variants.id })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .where(and(eq(products.slug, slug), eq(variants.size, size)))
+    .orderBy(asc(variants.id))
   return row!.id
 }
 
@@ -138,11 +140,11 @@ describe('who may change the settings', () => {
   it('lets managers and owners change the menus and footer, never assistants', async () => {
     const refused = await saveMenus('assistant', (m) => ({ ...m, footer: { ...m.footer, regionLine: 'Delivering everywhere.' } }))
     expect(refused).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
-    const saved = await saveMenus('manager', (m) => ({ ...m, nav: { ...m.nav, women: [...m.nav.women.slice(0, -1), { label: 'Gift cards', href: '/gift-cards' }, m.nav.women.at(-1)!] } }))
+    const saved = await saveMenus('manager', (m) => ({ ...m, nav: { ...m.nav, men: [...m.nav.men.slice(0, -1), { label: 'Size guide', href: '/help/size-guide' }, m.nav.men.at(-1)!] } }))
     expect(saved.ok).toBe(true)
     const { menus } = await getSettings()
-    expect(menus.nav.women.map((l) => l.label)).toContain('Gift cards')
-    expect(menus.nav.women.at(-1)).toEqual({ label: 'Sale', href: '/women/sale', emphasis: 'sale' })
+    expect(menus.nav.men.map((l) => l.label)).toContain('Size guide')
+    expect(menus.nav.men.at(-1)).toEqual({ label: 'Sale', href: '/men/sale', emphasis: 'sale' })
     expect(menus.footer.regionLine).toBe(startingSettings.menus.footer.regionLine)
   })
 })
@@ -202,9 +204,9 @@ describe('the checks before saving', () => {
   })
 
   it('checks every link in the menus and refuses an unknown fact', async () => {
-    const dead = await saveMenus('owner', (m) => ({ ...m, nav: { ...m.nav, women: [{ label: 'Kids', href: '/kids-and-babies' }, ...m.nav.women.slice(1)] } }))
+    const dead = await saveMenus('owner', (m) => ({ ...m, nav: { ...m.nav, men: [{ label: 'Kids', href: '/kids-and-babies' }, ...m.nav.men.slice(1)] } }))
     expect(dead.ok).toBe(false)
-    if (!dead.ok) expect(Object.keys(dead.fieldErrors ?? {})).toContain('nav.women.0.href')
+    if (!dead.ok) expect(Object.keys(dead.fieldErrors ?? {})).toContain('nav.men.0.href')
     const fact = await saveMenus('owner', (m) => ({ ...m, footer: { ...m.footer, regionLine: 'Delivering across India in {{standardDay}} days.' } }))
     expect(fact.ok).toBe(false)
     if (!fact.ok) expect(fact.fieldErrors!['footer.regionLine']).toMatch(/standardDay/)
@@ -291,8 +293,8 @@ describe('what checkout showed is what is charged', () => {
   const orderCount = async () => (await db.select({ id: orders.id }).from(orders)).length
 
   it('refuses an express fee changed while checkout was open, reserving nothing, and places it at the total shown again', async () => {
-    await bagWith('the-merino-crew', 'L')
-    const id = await variantOf('the-merino-crew', 'L')
+    await bagWith('the-linen-shirt', 'L')
+    const id = await variantOf('the-linen-shirt', 'L')
     const before = await shown('express')
     expect((await saveSettings('owner', 'policies', { expressFee: '1,500' })).ok).toBe(true)
     const [stock, count] = [await stockOf(id), await orderCount()]
@@ -312,10 +314,10 @@ describe('what checkout showed is what is charged', () => {
   })
 
   it('refuses a price changed in the office while checkout was open', async () => {
-    await bagWith('the-driving-gloves', '8')
-    const id = await variantOf('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
+    const id = await variantOf('the-oxford-shirt', 'L')
     const before = await shown()
-    const [product] = await db.select({ id: products.id, price: products.price }).from(products).where(eq(products.slug, 'the-driving-gloves'))
+    const [product] = await db.select({ id: products.id, price: products.price }).from(products).where(eq(products.slug, 'the-oxford-shirt'))
     await db.update(products).set({ price: product!.price + 1_000_00 }).where(eq(products.id, product!.id))
     try {
       const stock = await stockOf(id)
@@ -328,67 +330,71 @@ describe('what checkout showed is what is charged', () => {
   })
 
   it('refuses a bag changed in another tab, even at the same total', async () => {
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const before = await shown()
     const line = (await getCart()).lines[0]!
     expect((await setLineQuantity(line.id, 2)).ok).toBe(true)
     const refused = await placeOrder(checkout({ method: 'card' }, { expected: before }))
     expect(refused).toMatchObject({ ok: false, message: 'Your bag has changed. Please check it and place your order again.', changed: { lines: true } })
     // The same total with another size: still the bag the page did not show.
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const eight = await shown()
     jar.clear()
-    await addToBag(await variantOf('the-driving-gloves', '7'))
+    await addToBag(await variantOf('the-oxford-shirt', 'S'))
     expect(await placeOrder(checkout({ method: 'card' }, { expected: eight }))).toMatchObject({ ok: false, changed: { lines: true } })
   })
 
   it('refuses cash on delivery once the limit is lowered while checkout was open', async () => {
-    await bagWith('the-merino-crew', 'L')
+    await bagWith('the-linen-shirt', 'L')
     const before = await shown()
-    expect((await saveSettings('owner', 'policies', { codMaxOrder: '5,000' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,000' })).ok).toBe(true)
     const count = await orderCount()
-    expect(await placeOrder(checkout({ method: 'cod' }, { expected: before }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹5,000.' } })
+    expect(await placeOrder(checkout({ method: 'cod' }, { expected: before }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹1,000.' } })
     expect(await orderCount()).toBe(count)
   })
 })
 
 describe('the shop follows the settings at once', () => {
   it('offers cash on delivery up to the limit set, and order placement checks the same limit', async () => {
-    await bagWith('the-ink-coat', 'S')
+    // Cash up to ₹1,000: a ₹1,199 shirt is over it.
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,000' })).ok).toBe(true)
+    await bagWith('the-linen-shirt', 'S')
     expect((await getCart()).totals.codAvailable).toBe(false)
     const refused = await placeOrder(checkout({ method: 'cod' }))
-    expect(refused).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹50,000.' })
+    expect(refused).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹1,000.' })
 
-    expect((await saveSettings('owner', 'policies', { codMaxOrder: '70,000' })).ok).toBe(true)
-    expect((await getShopRules()).codMaxOrder).toBe(70_000_00)
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,500' })).ok).toBe(true)
+    expect((await getShopRules()).codMaxOrder).toBe(1_500_00)
     expect((await getCart()).totals.codAvailable).toBe(true)
     const placed = await placeOrder(checkout({ method: 'cod' }))
     expect(placed.ok).toBe(true)
 
-    // Back to ₹50,000: refused again.
-    expect((await saveSettings('owner', 'policies', { codMaxOrder: '50,000' })).ok).toBe(true)
-    await bagWith('the-ink-coat', 'M')
-    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹50,000.' } })
+    // Back to ₹1,000: refused again.
+    expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,000' })).ok).toBe(true)
+    await bagWith('the-linen-shirt', 'M')
+    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹1,000.' } })
   })
 
   it('follows the UPI and EMI limits and the EMI months', async () => {
-    expect((await saveSettings('owner', 'policies', { upiMaxPerTransaction: '60,000', emiMinOrder: '70,000' })).ok).toBe(true)
-    await bagWith('the-ink-coat', 'S')
+    // A ₹1,199 shirt: over a UPI limit of ₹1,000, and under EMI from ₹1,500.
+    expect((await saveSettings('owner', 'policies', { upiMaxPerTransaction: '1,000', emiMinOrder: '1,500' })).ok).toBe(true)
+    await bagWith('the-linen-shirt', 'S')
     const cart = await getCart()
     expect(cart.totals.upiAvailable).toBe(false)
     expect(cart.totals.emiFrom).toBeNull()
-    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'UPI is available on orders up to ₹60,000.' } })
-    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 6 }))).toMatchObject({ ok: false, message: 'EMI is available on orders from ₹70,000.' })
+    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'UPI is available on orders up to ₹1,000.' } })
+    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 6 }))).toMatchObject({ ok: false, message: 'EMI is available on orders from ₹1,500.' })
 
-    expect((await saveSettings('owner', 'policies', { emiMinOrder: '15,000', emiNoCostMonths: '3', emiInterestMonths: '6,9,12' })).ok).toBe(true)
-    expect((await getCart()).totals.emiFrom).toBe(22_834_00)
+    expect((await saveSettings('owner', 'policies', { emiMinOrder: '1,000', emiNoCostMonths: '3', emiInterestMonths: '6,9,12' })).ok).toBe(true)
+    // ₹1,199 over three months, each rounded up to the rupee.
+    expect((await getCart()).totals.emiFrom).toBe(400_00)
     expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 18 }))).toMatchObject({ ok: false, message: 'Choose an EMI plan.' })
     expect((await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 3 }))).ok).toBe(true)
   })
 
   it('charges the express fee set, and keeps a gift note to the length set', async () => {
     expect((await saveSettings('owner', 'policies', { expressFee: '900', 'promises.giftNoteCharacters': '20' })).ok).toBe(true)
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const note = 'Happy Diwali, with all our love'
     await setGiftOptions(true, note)
     expect((await getCart()).giftNote).toBe(note.slice(0, 20))
@@ -398,11 +404,11 @@ describe('the shop follows the settings at once', () => {
     if (!placed.ok) return
     const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
     expect(order!.deliveryFee).toBe(900_00)
-    expect(order!.total).toBe(8_900_00 + 900_00)
+    expect(order!.total).toBe(999_00 + 900_00)
   })
 
   it('applies a new GSTIN to new orders only, and keeps each order’s seller and return window', async () => {
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const before = await placeOrder(checkout({ method: 'cod' }))
     expect(before.ok).toBe(true)
     if (!before.ok) return
@@ -410,7 +416,7 @@ describe('the shop follows the settings at once', () => {
     // Registered in Karnataka now: an order delivered in Bengaluru is charged CGST and SGST.
     expect((await saveSettings('owner', 'contact', { gstin: '29ABCDE1234F1Z5' })).ok).toBe(true)
     expect((await saveSettings('owner', 'policies', { returnDays: '15' })).ok).toBe(true)
-    await bagWith('the-driving-gloves', '7')
+    await bagWith('the-oxford-shirt', 'S')
     const after = await placeOrder(checkout({ method: 'cod' }))
     expect(after.ok).toBe(true)
     if (!after.ok) return
@@ -427,7 +433,7 @@ describe('the shop follows the settings at once', () => {
   })
 
   it('keeps an order placed before sellers were kept to the starting seller and return window', async () => {
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const placed = await placeOrder(checkout({ method: 'cod' }))
     expect(placed.ok).toBe(true)
     if (!placed.ok) return
@@ -443,7 +449,7 @@ describe('the shop follows the settings at once', () => {
   })
 
   it('holds a gift note kept with the bag to the length set now', async () => {
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const note = 'Happy Diwali, with all our love'
     await setGiftOptions(true, note)
     expect((await getCart()).giftNote).toBe(note)
@@ -456,7 +462,7 @@ describe('the shop follows the settings at once', () => {
     const before = await checkPinAction('380015')
     expect(before).toMatchObject({ ok: true, city: 'Ahmedabad' })
     expect(before.ok && before.express).toBeUndefined()
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const ahmedabad = { fullName: 'Meera Iyer', pin: '380015', line1: '4 Law Garden', line2: 'Ellisbridge', landmark: '', city: 'Ahmedabad', stateCode: '24' }
     expect(await placeOrder(checkout({ method: 'cod' }, { address: ahmedabad, deliveryMethod: 'express' }))).toMatchObject({
       ok: false,
@@ -489,7 +495,7 @@ describe('the shop follows the settings at once', () => {
   it('writes messages with the store’s name and courier as they are now', async () => {
     expect((await saveSettings('owner', 'store', { name: 'Loom & Co' })).ok).toBe(true)
     expect((await saveSettings('owner', 'delivery', { carrier: 'Blue Dart' })).ok).toBe(true)
-    await bagWith('the-driving-gloves', '8')
+    await bagWith('the-oxford-shirt', 'L')
     const placed = await placeOrder(checkout({ method: 'cod' }))
     expect(placed.ok).toBe(true)
     if (!placed.ok) return

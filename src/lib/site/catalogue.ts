@@ -28,7 +28,7 @@ export const CATEGORY_ADDRESS_MAX = 40
 /** Addresses the shop already uses for collections of its own: New in and Sale. */
 export const RESERVED_CATEGORY_ADDRESSES: readonly string[] = SPECIAL_COLLECTIONS
 
-/** The address offered for a new category's name: "Evening wear" → "evening-wear". */
+/** The address offered for a new category's name: "Resort shirts" → "resort-shirts". */
 export function suggestedCategoryAddress(name: string): string {
   return slugify(name).slice(0, CATEGORY_ADDRESS_MAX).replace(/-+$/, '')
 }
@@ -43,7 +43,7 @@ export function categoryAddressProblem(address: string, side: CategorySide, take
   if (!value) return 'Enter the address.'
   if (value.length < 2) return 'Make the address at least 2 characters long.'
   if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the address to ${CATEGORY_ADDRESS_MAX} characters.`
-  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example evening-wear.'
+  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example resort-shirts.'
   const prefix = side === 'unisex' ? '' : `/${side}/`
   if (RESERVED_CATEGORY_ADDRESSES.includes(value)) {
     return `${prefix}${value} is the address of ${value === 'sale' ? 'Sale' : 'New in'}, which the shop always has. Choose another address.`

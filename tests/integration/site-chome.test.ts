@@ -7,7 +7,7 @@ import { removeStoryAction } from '@/app/actions/admin/site/stories'
 import { emptyCollection, lookRowFor } from '@/content/collections'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { resolveFacts, startingFacts } from '@/lib/site/facts'
-import { scopeOf } from '@/lib/sides'
+import { MEN_ONLY } from '@/lib/sides'
 import { signInStaff } from '@/server/admin/auth'
 import type { StaffRole } from '@/server/admin/permissions'
 import { readDocument } from '@/server/admin/site/documents'
@@ -87,35 +87,35 @@ const save = (role: StaffRole, key: string, value: unknown, version: number, int
 
 describe('Site, Home pages: a home page through the actions', () => {
   it('refuses an assistant; keeps a manager’s change as a draft off the shop; publishes it; audits and expires the page', async () => {
-    const start = startingDocument('home.women')
-    const changed: HomeDocument = { ...start, headline: { text: 'Coats for the cold and for travel', chalk: 'cold' }, intro: 'Our {{season}} coats, made in Portugal.' }
-    const v = await versionOf('home.women')
+    const start = startingDocument('home.men')
+    const changed: HomeDocument = { ...start, headline: { text: 'Shirts for the heat and for work', chalk: 'heat' }, intro: 'Our {{season}} shirts, sewn in Bengaluru.' }
+    const v = await versionOf('home.men')
 
-    const refused = await save('assistant', 'home.women', changed, v, 'draft')
+    const refused = await save('assistant', 'home.men', changed, v, 'draft')
     expect(refused).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
 
-    const draft = await save('manager', 'home.women', changed, v, 'draft')
+    const draft = await save('manager', 'home.men', changed, v, 'draft')
     expect(draft).toMatchObject({ ok: true, version: v + 1 })
     expect(draft.message).toMatch(/draft saved/)
     expect(tagsExpired()).toEqual([])
-    expect((await getDocument('home.women')).headline.text).toBe('Coats for winter and travel')
-    expect((await lastAudit('home.women'))?.action).toBe('document.draft_saved')
+    expect((await getDocument('home.men')).headline.text).toBe('Shirts for every day')
+    expect((await lastAudit('home.men'))?.action).toBe('document.draft_saved')
 
-    const published = await as('manager', () => publishDocumentAction(null, form({ key: 'home.women', version: v + 1 })))
+    const published = await as('manager', () => publishDocumentAction(null, form({ key: 'home.men', version: v + 1 })))
     expect(published).toMatchObject({ ok: true, version: v + 2 })
-    expect(tagsExpired()).toContain('site:doc:home.women')
-    const shop = await getDocument('home.women')
-    expect(shop.headline).toEqual({ text: 'Coats for the cold and for travel', chalk: 'cold' })
+    expect(tagsExpired()).toContain('site:doc:home.men')
+    const shop = await getDocument('home.men')
+    expect(shop.headline).toEqual({ text: 'Shirts for the heat and for work', chalk: 'heat' })
     // Facts are filled in on the shop.
-    expect(shop.intro).toBe('Our Winter 2026 coats, made in Portugal.')
-    expect((await lastAudit('home.women'))?.action).toBe('document.published')
+    expect(shop.intro).toBe('Our Winter 2026 shirts, sewn in Bengaluru.')
+    expect((await lastAudit('home.men'))?.action).toBe('document.published')
   })
 
   it('refuses a second save over a newer version, naming who saved', async () => {
     const v = await versionOf('home.men')
     const value = startingDocument('home.men')
-    expect(await save('owner', 'home.men', { ...value, heroTitle: 'The Reading Coat, in loden.' }, v, 'draft')).toMatchObject({ ok: true })
-    const late = await save('manager', 'home.men', { ...value, heroTitle: 'The Reading Coat.' }, v, 'draft')
+    expect(await save('owner', 'home.men', { ...value, heroTitle: 'The Oxford Shirt, in sky.' }, v, 'draft')).toMatchObject({ ok: true })
+    const late = await save('manager', 'home.men', { ...value, heroTitle: 'The Oxford Shirt.' }, v, 'draft')
     expect(late).toMatchObject({ ok: false, conflict: true })
     expect(late.message).toMatch(/^Priya Nair saved this at .+\. Open the latest version to see their changes\.$/)
   })
@@ -126,7 +126,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(discarded).toMatchObject({ ok: true })
     const after = await readDocument('home.men')
     expect(after.info.hasDraft).toBe(false)
-    expect(after.value.heroTitle).toBe('The Reading Coat in loden wool.')
+    expect(after.value.heroTitle).toBe('The Oxford Shirt in sky.')
     const kept = await db.select({ state: contentRevisions.state }).from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.men')))
     expect(kept.map((r) => r.state)).toContain('draft')
   })
@@ -135,32 +135,32 @@ describe('Site, Home pages: a home page through the actions', () => {
     const [first] = await db
       .select({ id: contentRevisions.id })
       .from(contentRevisions)
-      .where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.women'), eq(contentRevisions.version, 1)))
-    const v = await versionOf('home.women')
-    const restored = await as('manager', () => restoreDocumentAction(null, form({ key: 'home.women', version: v, revision: first!.id })))
+      .where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.men'), eq(contentRevisions.version, 1)))
+    const v = await versionOf('home.men')
+    const restored = await as('manager', () => restoreDocumentAction(null, form({ key: 'home.men', version: v, revision: first!.id })))
     expect(restored).toMatchObject({ ok: true, version: v + 1 })
     expect(restored.message).toMatch(/restored as the draft/)
-    const document = await readDocument('home.women')
+    const document = await readDocument('home.men')
     expect(document.info.hasDraft).toBe(true)
-    expect((document.value as HomeDocument).headline.text).toBe('Coats for winter and travel')
+    expect((document.value as HomeDocument).headline.text).toBe('Shirts for every day')
     // Still the published change on the shop until it is published.
-    expect((await getDocument('home.women')).headline.text).toBe('Coats for the cold and for travel')
-    expect(await as('owner', () => publishDocumentAction(null, form({ key: 'home.women', version: v + 1 })))).toMatchObject({ ok: true })
-    expect((await getDocument('home.women')).headline.text).toBe('Coats for winter and travel')
+    expect((await getDocument('home.men')).headline.text).toBe('Shirts for the heat and for work')
+    expect(await as('owner', () => publishDocumentAction(null, form({ key: 'home.men', version: v + 1 })))).toMatchObject({ ok: true })
+    expect((await getDocument('home.men')).headline.text).toBe('Shirts for every day')
   })
 
   it('refuses a product or a story that does not exist, and a chalk word not in the headline, each by its field', async () => {
-    const v = await versionOf('home.women')
-    const start = startingDocument('home.women')
-    const result = await save('manager', 'home.women', { ...start, gifts: ['the-driving-gloves', 'the-tweed-cape'], journal: ['wool-that-lasts', 'no-such-story'], headline: { text: 'Coats for winter', chalk: 'travel' } }, v, 'publish')
+    const v = await versionOf('home.men')
+    const start = startingDocument('home.men')
+    const result = await save('manager', 'home.men', { ...start, gifts: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['wool-that-lasts', 'no-such-story'], headline: { text: 'Shirts for every day', chalk: 'travel' } }, v, 'publish')
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['headline.chalk']).toMatch(/headline’s words/)
-    const again = await save('manager', 'home.women', { ...start, gifts: ['the-driving-gloves', 'the-tweed-cape'], journal: ['wool-that-lasts', 'no-such-story'] }, v, 'publish')
+    const again = await save('manager', 'home.men', { ...start, gifts: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['wool-that-lasts', 'no-such-story'] }, v, 'publish')
     expect(again.ok).toBe(false)
     if (again.ok) return
     expect(again.fieldErrors).toMatchObject({ 'gifts.1': 'That product is not in the shop. Pick a product from the list.', 'journal.1': 'That story is not on the journal. Choose one of the stories listed.' })
-    expect(await versionOf('home.women')).toBe(v)
+    expect(await versionOf('home.men')).toBe(v)
   })
 
   it('keeps a story the band offers from being removed from the journal, saying where it is chosen', async () => {
@@ -169,7 +169,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     const [story] = await db.select({ id: journalStories.id, version: journalStories.version }).from(journalStories).where(eq(journalStories.slug, 'what-happens-at-a-fitting'))
     const removed = await as('manager', () => removeStoryAction(null, form({ id: story!.id, version: story!.version })))
     expect(removed.ok).toBe(false)
-    expect(removed.message).toMatch(/Men’s home page/)
+    expect(removed.message).toMatch(/Home page/)
     expect(await save('manager', 'home.men', startingDocument('home.men'), v + 1, 'publish')).toMatchObject({ ok: true })
   })
 })
@@ -239,63 +239,69 @@ describe('Site, Home pages: the bands both pages share', () => {
   })
 })
 
-describe('the shop’s read of a home page: picks shown, and stand-ins for those that are not (spec/SIDES.md §5.4)', () => {
-  const both = scopeOf({ women: true, men: true })
-
-  it('shows the starting picks as the boards do', async () => {
-    const picks = await homePicks('women', await getDocument('home.women'), both)
-    expect(picks.look).toEqual(['the-ink-coat', 'the-roll-neck'])
-    expect(picks.gifts).toEqual(['the-driving-gloves', 'the-merino-crew'])
-    expect(picks.feature).toEqual({ slug: 'the-ecru-trench', position: '50% 70%', standIn: false })
-    expect(picks.primary).toEqual({ label: 'Shop women’s coats', href: '/women/coats-jackets', standIn: false })
-    expect(picks.secondary).toEqual({ label: 'How a coat is finished', href: '/journal/making-the-reading-coat' })
-    expect(picks.intro).toContain('double-faced wool and loden')
-    expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['packing-for-a-winter-city-break', 'making-the-reading-coat', 'wool-that-lasts', 'what-happens-at-a-fitting'])
+describe('the shop’s read of the home page: picks shown, and stand-ins for those that are not', () => {
+  it('shows the starting picks', async () => {
+    const picks = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
+    expect(picks.look).toEqual(['the-oxford-shirt'])
+    expect(picks.gifts).toEqual(['the-chambray-shirt', 'the-cuban-collar-shirt'])
+    expect(picks.feature).toEqual({ slug: 'the-linen-shirt', position: '50% 30%', standIn: false })
+    expect(picks.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts', standIn: false })
+    expect(picks.secondary).toEqual({ label: 'See what is new', href: '/men/new-in' })
+    expect(picks.intro).toContain('cut and sewn in Bengaluru')
+    // No stories chosen: the newest for men or for everyone leads, then the next three.
+    expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['making-the-reading-coat', 'wool-that-lasts', 'what-happens-at-a-fitting', 'why-we-cut-one-layer-at-a-time'])
   })
 
   it('replaces each pick no longer shown with its stand-in', async () => {
-    await db.update(products).set({ status: 'archived' }).where(inArray(products.slug, ['the-merino-crew', 'the-ecru-trench', 'the-ink-coat']))
+    await db.update(products).set({ status: 'archived' }).where(inArray(products.slug, ['the-chambray-shirt', 'the-linen-shirt', 'the-oxford-shirt']))
     await db.update(journalStories).set({ status: 'draft' }).where(eq(journalStories.slug, 'making-the-reading-coat'))
-    expect(await shownProductSlugs()).not.toContain('the-ink-coat')
-    expect((await shownStories()).map((s) => s.slug)).not.toContain('making-the-reading-coat')
+    try {
+      expect(await shownProductSlugs()).not.toContain('the-oxford-shirt')
+      expect((await shownStories()).map((s) => s.slug)).not.toContain('making-the-reading-coat')
 
-    const home = { ...(await getDocument('home.women')), primary: { label: 'Shop the Ink Coat', href: '/products/the-ink-coat' }, journal: ['making-the-reading-coat', 'wool-that-lasts'] }
-    const picks = await homePicks('women', home, both)
-    // The look leaves out the archived piece; the gifts fill up from the list; the button stands in.
-    expect(picks.look).toEqual(['the-roll-neck'])
-    expect(picks.gifts).toEqual(['the-driving-gloves', 'the-roll-neck'])
-    expect(picks.primary).toEqual({ label: 'Shop new in', href: '/women/new-in', standIn: true })
-    // The second link's story is off the journal: the button stands alone.
-    expect(picks.secondary).toBeNull()
-    // The newest piece shown in the first category with items, cropped at the centre.
-    expect(picks.feature?.standIn).toBe(true)
-    expect(picks.feature?.position).toBeUndefined()
-    expect(['the-field-trench', 'the-check-overcoat', 'the-swing-trench']).toContain(picks.feature?.slug)
-    // A chosen story taken off is skipped; the next one leads and the band is topped up.
-    expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['wool-that-lasts', 'packing-for-a-winter-city-break', 'what-happens-at-a-fitting', 'why-we-cut-one-layer-at-a-time'])
+      const home = {
+        ...(await getDocument('home.men')),
+        look: ['the-oxford-shirt', 'the-pinstripe-shirt'],
+        gifts: ['the-chambray-shirt', 'the-cuban-collar-shirt', 'the-denim-shirt'],
+        primary: { label: 'Shop the Oxford Shirt', href: '/products/the-oxford-shirt' },
+        secondary: { label: 'How a shirt is made', href: '/journal/making-the-reading-coat' },
+        journal: ['making-the-reading-coat', 'wool-that-lasts'],
+      }
+      const picks = await homePicks('men', home, MEN_ONLY)
+      // The look leaves out the archived piece; the gifts fill up from the list; the button stands in.
+      expect(picks.look).toEqual(['the-pinstripe-shirt'])
+      expect(picks.gifts).toEqual(['the-cuban-collar-shirt', 'the-denim-shirt'])
+      expect(picks.primary).toEqual({ label: 'Shop new in', href: '/men/new-in', standIn: true })
+      // The second link's story is off the journal: the button stands alone.
+      expect(picks.secondary).toBeNull()
+      // The newest piece shown in the first category with one, cropped at the centre.
+      expect(picks.feature).toEqual({ slug: 'the-striped-oxford', standIn: true })
+      // A chosen story taken off is skipped; the next one leads and the band is topped up.
+      expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['wool-that-lasts', 'what-happens-at-a-fitting', 'why-we-cut-one-layer-at-a-time'])
 
-    // The office marks what is not shown.
-    const editor = await loadHomeEditor('women')
-    expect(editor.shownProducts).not.toContain('the-merino-crew')
-    expect(editor.stories.map((s) => s.slug)).not.toContain('making-the-reading-coat')
-
-    await db.update(products).set({ status: 'active' })
-    await db.update(journalStories).set({ status: 'published' })
+      // The office marks what is not shown.
+      const editor = await loadHomeEditor('men')
+      expect(editor.shownProducts).not.toContain('the-chambray-shirt')
+      expect(editor.stories.map((s) => s.slug)).not.toContain('making-the-reading-coat')
+    } finally {
+      await db.update(products).set({ status: 'active' })
+      await db.update(journalStories).set({ status: 'published' })
+    }
   })
 
   it('takes the newest piece shown in the first category with one, and leaves the photograph out when no piece at all is shown', async () => {
     try {
-      // Every men's piece taken off: the gloves (for women and men) are the newest piece in the first
-      // category that still holds one, Accessories, so they stand in beside the index.
-      await db.update(products).set({ status: 'archived' }).where(eq(products.side, 'men'))
-      const some = await homePicks('men', await getDocument('home.men'), both)
+      // The Oxford shirts and the Linen Shirt taken off: the Band-Collar Linen Shirt is the newest
+      // piece in the first category that still holds one, Linen shirts, so it stands in beside the index.
+      await db.update(products).set({ status: 'archived' }).where(inArray(products.slug, ['the-oxford-shirt', 'the-striped-oxford', 'the-linen-shirt']))
+      const some = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
       expect(some.look).toEqual([])
-      expect(some.feature).toEqual({ slug: 'the-driving-gloves', standIn: true })
-      expect(some.gifts).toEqual(['the-driving-gloves'])
+      expect(some.feature).toEqual({ slug: 'the-band-collar-linen', standIn: true })
+      expect(some.gifts).toEqual(['the-chambray-shirt', 'the-cuban-collar-shirt'])
 
-      // Nothing at all for men: the index takes the full width and the band shows the gift card alone.
-      await db.update(products).set({ status: 'archived' }).where(inArray(products.side, ['men', 'unisex']))
-      const none = await homePicks('men', await getDocument('home.men'), both)
+      // Nothing at all on sale: the index takes the full width and the band shows the gift card alone.
+      await db.update(products).set({ status: 'archived' })
+      const none = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
       expect(none.feature).toBeNull()
       expect(none.gifts).toEqual([])
     } finally {
@@ -310,24 +316,35 @@ describe('Site, Collections: the collection words through the actions', () => {
     const words = startingDocument('collections')
     const changed: CollectionsDocument = {
       ...words,
-      introductions: { ...words.introductions, 'women/knitwear': 'Merino and cashmere, knitted in Italy for {{season}}.' },
-      lookRows: [...words.lookRows, { side: 'men', slug: 'knitwear', eyebrow: '{{season}}', title: 'Knits for the hills', caption: 'The Moss Crew.', productSlugs: ['the-moss-crew'], image: { src: '/images/editorial/atelier-tools.jpg', alt: 'Hands pinning a paper pattern to black fabric beside tailor’s shears' } }],
+      introductions: { ...words.introductions, 'men/linen-shirts': 'Cotton-linen for the heat of {{season}}.' },
+      lookRows: [
+        ...words.lookRows,
+        {
+          side: 'men',
+          slug: 'cuban-collar-shirts',
+          eyebrow: '{{season}}',
+          title: 'Open collars for the weekend',
+          caption: 'The Cuban Collar Shirt.',
+          productSlugs: ['the-cuban-collar-shirt'],
+          image: { src: '/images/products/the-cuban-collar-shirt/rust-front.jpg', alt: 'The Cuban Collar Shirt in rust, laid flat, seen from the front' },
+        },
+      ],
     }
     expect(await save('assistant', 'collections', changed, v, 'draft')).toMatchObject({ ok: false })
     expect(await save('manager', 'collections', changed, v, 'draft')).toMatchObject({ ok: true })
     const overview = await loadCollectionsOverview()
-    expect(overview.waiting.sort()).toEqual(['men/knitwear', 'women/knitwear'])
-    expect((await getDocument('collections')).introductions['women/knitwear']).toBeUndefined()
+    expect(overview.waiting.sort()).toEqual(['men/cuban-collar-shirts', 'men/linen-shirts'])
+    expect((await getDocument('collections')).introductions['men/linen-shirts']).toBeUndefined()
 
-    const editor = await loadCollectionEditor('men', 'knitwear')
-    expect(editor?.waiting.map((w) => w.label)).toEqual(['Knitwear (Women)'])
+    const editor = await loadCollectionEditor('men', 'cuban-collar-shirts')
+    expect(editor?.waiting.map((w) => w.label)).toEqual(['Linen shirts'])
     expect(await loadCollectionEditor('men', 'no-such-collection')).toBeNull()
 
     expect(await as('manager', () => publishDocumentAction(null, form({ key: 'collections', version: v + 1 })))).toMatchObject({ ok: true })
     expect(tagsExpired()).toContain('site:doc:collections')
     const shop = await getDocument('collections')
-    expect(shop.introductions['women/knitwear']).toBe('Merino and cashmere, knitted in Italy for Winter 2026.')
-    expect(lookRowFor('men', 'category', 'knitwear', shop)?.eyebrow).toBe('Winter 2026')
+    expect(shop.introductions['men/linen-shirts']).toBe('Cotton-linen for the heat of Winter 2026.')
+    expect(lookRowFor('men', 'category', 'cuban-collar-shirts', shop)?.eyebrow).toBe('Winter 2026')
     expect((await lastAudit('collections'))?.action).toBe('document.published')
   })
 
@@ -347,15 +364,14 @@ describe('Site, Collections: the collection words through the actions', () => {
     expect(none.fieldErrors?.['lookRows.0.productSlugs']).toBe('Choose at least one piece.')
   })
 
-  it('changes the empty-collection words, with their one-side version, and restores the starting words', async () => {
+  it('changes the empty-collection words the shop shows, and restores the starting words', async () => {
     const v = await versionOf('collections')
     const words = (await readDocument('collections')).value
-    const empty = { ...words.empty!, category: { ...words.empty!.category, men: { before: 'We are still making', after: 'for men.' } }, categoryOneSide: { ...words.empty!.categoryOneSide, men: { before: 'We are still making', after: '.' } } }
+    const empty = { ...words.empty!, categoryOneSide: { ...words.empty!.categoryOneSide, men: { before: 'We are still making', after: '.' } } }
     expect(await save('manager', 'collections', { ...words, empty }, v, 'publish')).toMatchObject({ ok: true })
     const shop = await getDocument('collections')
-    const tailoring = { side: 'men' as const, kind: 'category' as const, name: 'Tailoring' }
-    expect(emptyCollection(tailoring, shop, scopeOf({ women: true, men: true })).text).toBe('We are still making tailoring for men.')
-    expect(emptyCollection(tailoring, shop, scopeOf({ women: false, men: true })).text).toBe('We are still making tailoring.')
+    const linen = { side: 'men' as const, kind: 'category' as const, name: 'Linen shirts' }
+    expect(emptyCollection(linen, shop, MEN_ONLY).text).toBe('We are still making linen shirts.')
 
     const [first] = await db
       .select({ id: contentRevisions.id })
@@ -364,6 +380,6 @@ describe('Site, Collections: the collection words through the actions', () => {
     const restored = await as('owner', () => restoreDocumentAction(null, form({ key: 'collections', version: v + 1, revision: first!.id })))
     expect(restored).toMatchObject({ ok: true })
     expect(await as('owner', () => publishDocumentAction(null, form({ key: 'collections', version: v + 2 })))).toMatchObject({ ok: true })
-    expect(emptyCollection(tailoring, await getDocument('collections'), scopeOf({ women: true, men: true })).text).toBe('We have no tailoring for men in the shop yet.')
+    expect(emptyCollection(linen, await getDocument('collections'), MEN_ONLY).text).toBe('We have no linen shirts in the shop yet.')
   })
 })

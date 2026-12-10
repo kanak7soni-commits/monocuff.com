@@ -338,7 +338,7 @@ export async function moveCategory(actor: Actor, id: number, direction: 'up' | '
   return result
 }
 
-/** "Coats & jackets cannot be removed: 5 products are in it. Move them to another category first, or hide the category instead." */
+/** "Oxford shirts cannot be removed: 2 products are in it. Move them to another category first, or hide the category instead." */
 function inUse(name: string, used: number): string {
   return `${name} cannot be removed: ${used === 1 ? '1 product is' : `${used} products are`} in it. Move ${used === 1 ? 'it' : 'them'} to another category first, or hide the category instead.`
 }

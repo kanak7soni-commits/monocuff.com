@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { and, eq } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { discardPageDraftAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
 import { removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
-import { plainText, readingMinutes } from '@/content/text'
+import { plainText } from '@/content/text'
 import type { Block, ContentPage } from '@/content/types'
 import { pageDocumentOf } from '@/lib/site/content'
 import { startingFacts } from '@/lib/site/facts'
@@ -52,11 +52,6 @@ beforeAll(async () => {
   }
 }, 180_000)
 
-afterAll(async () => {
-  // Leave the shop selling both sides, as the starting content does.
-  await setSides({ women: true, men: true })
-})
-
 beforeEach(() => {
   cache.tags = []
   cache.refreshed = 0
@@ -69,10 +64,6 @@ function form(fields: Record<string, string | number>): FormData {
   const data = new FormData()
   for (const [name, value] of Object.entries(fields)) data.append(name, String(value))
   return data
-}
-
-async function setSides(sides: { women: boolean; men: boolean }) {
-  await db.update(siteDocuments).set({ published: sides }).where(eq(siteDocuments.key, 'settings.sides'))
 }
 
 async function pageRow(href: string) {
@@ -230,42 +221,33 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
 })
 
 describe('the shop reads the stored pages as the shop sells', () => {
-  it('shows every starting page as it is today with both sides on, and the one-side words and parts with one side off', async () => {
-    const both = await getPage('/help/size-guide')
-    expect(both?.blocks.filter((b) => b.type === 'h2').map((b) => (b as { text: string }).text)).toEqual(expect.arrayContaining(['Women’s clothing', 'Men’s coats and tailoring', 'Men’s knitwear', 'Gloves']))
-    expect(textOf((await getPage('/legal/cookies'))!)).toContain('one to remember Women or Men')
+  it('shows the starting pages as the men-only shop sells, and never a part an older database keeps for women', async () => {
+    const guide = (await getPage('/help/size-guide'))!
+    expect(guide.blocks.filter((b) => b.type === 'h2').map((b) => (b as { text: string }).text)).toEqual(['Shirt sizes', 'How to measure', 'Still unsure?'])
+    expect(textOf(guide)).not.toMatch(/\b(women|bust)\b/i)
+    expect(textOf((await getPage('/legal/cookies'))!)).not.toMatch(/Women or Men/)
 
-    await setSides({ women: true, men: false })
-    try {
-      const women = (await getPage('/help/size-guide'))!
-      const headings = women.blocks.filter((b) => b.type === 'h2').map((b) => (b as { text: string }).text)
-      expect(headings).toContain('Clothing sizes')
-      expect(headings).not.toContain('Men’s coats and tailoring')
-      expect(women.description).toBe('Women’s sizes with UK, India and EU equivalents, glove sizes, and how to measure yourself and a garment.')
-      expect(textOf(women)).not.toContain('Chest: around the fullest part of the chest')
-      const cookies = (await getPage('/legal/cookies'))!
-      expect(textOf(cookies)).not.toMatch(/Women or Men/)
-      expect(cookies.description).toBe(`${startingFacts.name} uses only the cookie the site needs to work, for your bag and sign-in. No advertising or analytics cookies.`)
-      const about = (await getPage('/about'))!
-      expect(about.blocks.filter((b) => b.type === 'image').map((b) => (b as { src: string }).src)).toEqual(['/images/editorial/field-trench-landscape.jpg'])
-      // A story's hidden parts leave its reading time too.
-      const story = (await getStory('why-we-cut-one-layer-at-a-time'))!
-      expect(story.hero.title).toBe('Wool cloth, folded as it comes from the mill.')
-    } finally {
-      await setSides({ women: true, men: true })
+    // The size guide as a database from the two-sided shop may keep it: parts and wording for each side.
+    const row = await pageRow('/help/size-guide')
+    const stored = row.published as ReturnType<typeof pageDocumentOf>
+    const older = {
+      ...stored,
+      descriptionOneSide: { women: 'Women’s sizes and how to measure.', men: 'Shirt sizes from S to 3XL, and how to measure.' },
+      blocks: [
+        { type: 'h2', text: 'Women’s clothing', id: 'women', shownWhen: ['both', 'women'] },
+        { type: 'p', text: 'Bust: around the fullest part.', shownWhen: ['women'] },
+        { type: 'p', text: 'Each shirt also has its own measurements on its page.', shownWhen: ['men'] },
+        ...stored.blocks,
+      ],
     }
-
-    await setSides({ women: false, men: true })
+    await db.update(contentPages).set({ published: older }).where(eq(contentPages.href, '/help/size-guide'))
     try {
-      const men = (await getPage('/help/size-guide'))!
-      expect(men.blocks.filter((b) => b.type === 'h2').map((b) => (b as { text: string }).text)).toEqual(['Coats and tailoring', 'Knitwear', 'Gloves', 'How to measure', 'Still unsure?'])
-      expect(textOf(men)).not.toContain('Bust: around the fullest part')
-      const story = (await getStory('why-we-cut-one-layer-at-a-time'))!
-      expect(story.blocks.some((b) => b.type === 'h2' && b.text === 'Checks that meet')).toBe(false)
-      const full = startingStories().find((s) => s.slug === 'why-we-cut-one-layer-at-a-time')!
-      expect(story.readMinutes).toBeLessThanOrEqual(readingMinutes(full.document.blocks))
+      const shown = (await getPage('/help/size-guide'))!
+      expect(textOf(shown)).not.toMatch(/Women’s clothing|Bust/)
+      expect(textOf(shown)).toContain('Each shirt also has its own measurements on its page.')
+      expect(shown.description).toBe('Shirt sizes from S to 3XL, and how to measure.')
     } finally {
-      await setSides({ women: true, men: true })
+      await db.update(contentPages).set({ published: row.published }).where(eq(contentPages.href, '/help/size-guide'))
     }
   })
 
@@ -283,33 +265,32 @@ describe('the shop reads the stored pages as the shop sells', () => {
 describe('Site, Journal: a story added, published and removed through the actions', () => {
   it('adds a story as a draft, publishes it onto the journal, and lets it go once nothing offers it', async () => {
     const base = startingStories().find((s) => s.slug === 'wool-that-lasts')!.document
-    const value = { ...base, title: 'A coat for the monsoon', date: '2026-10-30', productSlugs: ['the-ink-coat'], readNext: 'wool-that-lasts' }
-    expect((await as('assistant', () => saveStoryAction(null, form({ slug: 'monsoon-coat', version: 0, value: JSON.stringify(value), intent: 'draft' })))).ok).toBe(false)
+    const value = { ...base, title: 'A shirt for the monsoon', date: '2026-10-30', productSlugs: ['the-linen-shirt'], readNext: 'wool-that-lasts' }
+    expect((await as('assistant', () => saveStoryAction(null, form({ slug: 'monsoon-shirt', version: 0, value: JSON.stringify(value), intent: 'draft' })))).ok).toBe(false)
 
-    const added = await as('manager', () => saveStoryAction(null, form({ slug: 'monsoon-coat', version: 0, value: JSON.stringify(value), intent: 'draft' })))
-    expect(added).toMatchObject({ ok: true, slug: 'monsoon-coat', version: 1 })
+    const added = await as('manager', () => saveStoryAction(null, form({ slug: 'monsoon-shirt', version: 0, value: JSON.stringify(value), intent: 'draft' })))
+    expect(added).toMatchObject({ ok: true, slug: 'monsoon-shirt', version: 1 })
     if (!added.ok) return
-    expect(await getStory('monsoon-coat')).toBeNull()
-    expect((await listOfficeStories())[0]).toMatchObject({ slug: 'monsoon-coat', status: 'draft', updatedBy: 'Arjun Shah', category: 'Care', side: 'both' })
+    expect(await getStory('monsoon-shirt')).toBeNull()
+    expect((await listOfficeStories())[0]).toMatchObject({ slug: 'monsoon-shirt', status: 'draft', updatedBy: 'Arjun Shah', category: 'Care', side: 'both' })
 
     const published = await as('manager', () => saveStoryAction(null, form({ id: added.id!, version: 1, value: JSON.stringify(value), intent: 'publish' })))
     expect(published).toMatchObject({ ok: true, message: 'The story is saved and on the journal now.' })
-    expect((await listStories())[0]!.slug).toBe('monsoon-coat')
-    expect((await getStory('monsoon-coat'))?.productSlugs).toEqual(['the-ink-coat'])
+    expect((await listStories())[0]!.slug).toBe('monsoon-shirt')
+    expect((await getStory('monsoon-shirt'))?.productSlugs).toEqual(['the-linen-shirt'])
     const paths = await readEditorialPathsWithSides()
-    expect(paths).toContainEqual({ path: '/journal/monsoon-coat', side: null })
-    expect(paths).toContainEqual({ path: '/journal/packing-for-a-winter-city-break', side: 'women' })
+    expect(paths).toContainEqual({ path: '/journal/monsoon-shirt', side: null })
     expect(paths).toContainEqual({ path: '/journal/making-the-reading-coat', side: 'men' })
 
     const editor = await loadStoryEditor(added.id!)
-    expect(editor?.products['the-ink-coat']?.name).toBe('The Ink Coat')
-    expect(editor?.stories.map((s) => s.slug)).not.toContain('monsoon-coat')
-    expect(editor?.state).toBe('both')
+    expect(editor?.products['the-linen-shirt']?.name).toBe('The Linen Shirt')
+    expect(editor?.stories.map((s) => s.slug)).not.toContain('monsoon-shirt')
+    expect(editor?.state).toBe('men')
 
     expect((await as('manager', () => unpublishStoryAction(null, form({ id: added.id!, version: 2 })))).ok).toBe(true)
-    expect(await getStory('monsoon-coat')).toBeNull()
+    expect(await getStory('monsoon-shirt')).toBeNull()
     expect((await as('manager', () => removeStoryAction(null, form({ id: added.id!, version: 3 })))).ok).toBe(true)
-    expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'monsoon-coat'))).toEqual([])
+    expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'monsoon-shirt'))).toEqual([])
   })
 
   it('refuses a save over a newer version, restores an older version as the draft, and keeps a story offered as Read next on the journal', async () => {
@@ -373,14 +354,12 @@ describe('Site, Journal: a story added, published and removed through the action
   })
 })
 
-describe('the starting content’s side settings (spec/SIDES.md §12.4)', () => {
-  it('stores the conditions and one-side words the shop needs, and the office reads them back unchanged', async () => {
-    const sizeGuide = await pageRow('/help/size-guide')
-    const stored = sizeGuide.published as ReturnType<typeof pageDocumentOf>
-    expect(stored.descriptionOneSide?.men).toBe('Men’s coat, jacket and knitwear sizes, glove sizes, and how to measure yourself and a garment.')
-    expect(stored.blocks.find((b) => b.type === 'h2' && b.id === 'women')?.shownWhen).toEqual(['both', 'women'])
-    const privacy = (await pageRow('/legal/privacy')).published as ReturnType<typeof pageDocumentOf>
-    const items = privacy.blocks.flatMap((b) => (b.type === 'list' ? b.items : []))
-    expect(items).toContainEqual({ text: 'Your wishlist and bag.', shownWhen: ['women', 'men'] })
+describe('the starting content, written for the men-only shop', () => {
+  it('stores no part or wording kept for one side in any page or story', async () => {
+    const pagesStored = await db.select({ href: contentPages.href, published: contentPages.published }).from(contentPages)
+    const storiesStored = await db.select({ slug: journalStories.slug, published: journalStories.published }).from(journalStories)
+    expect(pagesStored.length).toBeGreaterThan(0)
+    for (const { href, published } of pagesStored) expect(JSON.stringify(published), href).not.toMatch(/shownWhen|OneSide|"oneSide"/)
+    for (const { slug, published } of storiesStored) expect(JSON.stringify(published), slug).not.toMatch(/shownWhen|OneSide|"oneSide"/)
   })
 })

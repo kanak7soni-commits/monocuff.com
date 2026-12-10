@@ -216,7 +216,7 @@ describe('a category’s address', () => {
     expect(categoryAddressProblem('flannel-shirts', 'men', ['oxford-shirts'])).toBeNull()
     expect(categoryAddressProblem('', 'men', [])).toBe('Enter the address.')
     expect(categoryAddressProblem('e', 'men', [])).toBe('Make the address at least 2 characters long.')
-    expect(categoryAddressProblem('Evening_Wear', 'men', [])).toBe('Write the address in lower-case letters, numbers and hyphens, for example evening-wear.')
+    expect(categoryAddressProblem('Evening_Wear', 'men', [])).toBe('Write the address in lower-case letters, numbers and hyphens, for example resort-shirts.')
     expect(categoryAddressProblem('-evening', 'men', [])).toMatch(/^Write the address/)
     expect(categoryAddressProblem('x'.repeat(41), 'men', [])).toBe('Keep the address to 40 characters.')
     expect(categoryAddressProblem('new-in', 'men', [])).toBe('/men/new-in is the address of New in, which the shop always has. Choose another address.')
