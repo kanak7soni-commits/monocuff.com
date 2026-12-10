@@ -1,0 +1,6 @@
+# What a render writes beside the script (see README: copy the images into public/images).
+/out/
+/flats/
+/fabrics/
+/sheets/
+/tmp/

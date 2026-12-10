@@ -134,10 +134,14 @@ care). Women's and luxury fabrics go.
 
 ### 4.5 Images (generated stand-ins)
 
-- Product images: generated studio flat-lays (`scripts/images/shirtgen.mjs`), 1600×2000 JPEG,
-  per colourway: front (main), back (alternate), collar (detail), cuff (detail); one technical
-  drawing (`flat.svg`) per product; fabric swatches 1200×1200. Alt text describes the image
-  ("The Oxford Shirt in sky blue, laid flat, seen from the front").
+- Product images: generated studio flat-lays (`scripts/shirtgen/shirtgen.mjs`, from
+  `scripts/shirtgen/catalogue.json`; `scripts/shirtgen/publish.mjs` checks and copies them into
+  `public/images` and records their sizes in `src/data/images.json`; its README says how), 1600×2000
+  JPEG, per colourway: front (main), back (alternate), collar (detail), cuff (detail), at
+  `public/images/products/<slug>/<colour-slug>-<view>.jpg`; one technical drawing per product
+  (`public/images/products/<slug>/flat.svg`, A chest, B length, C sleeve, D shoulder); fabric
+  swatches 1200×1200 at `public/images/fabrics/<fabric-slug>.jpg`. Alt text describes the image
+  ("The Oxford Shirt in sky, laid flat, seen from the front").
 - Product images belong to their colour, so choosing a colour shows that colour's photographs.
 - Editorial images (home, collections, journal, about): free-licence photographs (Pexels) of
   shirts and fabric, without faces where possible, graded to the palette, credited in

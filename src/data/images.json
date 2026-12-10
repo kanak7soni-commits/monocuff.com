@@ -47,6 +47,30 @@
   "pexelsId": 8360775,
   "width": 1600
  },
+ "/images/fabrics/chambray.jpg": {
+  "credit": "monocuff",
+  "height": 1200,
+  "pexelsId": 0,
+  "width": 1200
+ },
+ "/images/fabrics/cotton-linen.jpg": {
+  "credit": "monocuff",
+  "height": 1200,
+  "pexelsId": 0,
+  "width": 1200
+ },
+ "/images/fabrics/cotton-poplin.jpg": {
+  "credit": "monocuff",
+  "height": 1200,
+  "pexelsId": 0,
+  "width": 1200
+ },
+ "/images/fabrics/denim.jpg": {
+  "credit": "monocuff",
+  "height": 1200,
+  "pexelsId": 0,
+  "width": 1200
+ },
  "/images/fabrics/double-faced-wool.jpg": {
   "credit": "Pexels contributor",
   "height": 900,
@@ -75,6 +99,12 @@
   "credit": "Pexels contributor",
   "height": 800,
   "pexelsId": 4863008,
+  "width": 1200
+ },
+ "/images/fabrics/oxford-cotton.jpg": {
+  "credit": "monocuff",
+  "height": 1200,
+  "pexelsId": 0,
   "width": 1200
  },
  "/images/fabrics/washed-silk.jpg": {
@@ -261,6 +291,738 @@
   "credit": "Pexels contributor",
   "height": 2400,
   "pexelsId": 7760027,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/ecru-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/ecru-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/ecru-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/ecru-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-band-collar-linen/indigo-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/indigo-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/indigo-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-band-collar-linen/indigo-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-chambray-shirt/grey-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/grey-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/grey-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/grey-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/light-blue-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/light-blue-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/light-blue-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-chambray-shirt/light-blue-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/black-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/black-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/black-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/black-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/bottle-green-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/bottle-green-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/bottle-green-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/bottle-green-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/ecru-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/ecru-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/ecru-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/ecru-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-cuban-collar-shirt/rust-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/rust-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/rust-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-cuban-collar-shirt/rust-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-denim-shirt/indigo-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/indigo-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/indigo-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/indigo-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/light-wash-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/light-wash-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/light-wash-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-denim-shirt/light-wash-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-linen-shirt/olive-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/olive-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/olive-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/olive-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sand-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sand-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sand-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sand-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sky-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sky-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sky-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/sky-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/white-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/white-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/white-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-linen-shirt/white-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-oxford-shirt/pink-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/pink-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/pink-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/pink-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sage-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sage-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sage-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sage-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sky-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sky-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sky-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/sky-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/white-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/white-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/white-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-oxford-shirt/white-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-pinstripe-shirt/grey-pinstripe-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/grey-pinstripe-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/grey-pinstripe-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/grey-pinstripe-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/navy-pinstripe-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/navy-pinstripe-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/navy-pinstripe-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-pinstripe-shirt/navy-pinstripe-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-poplin-shirt/grey-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/grey-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/grey-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/grey-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/light-blue-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/light-blue-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/light-blue-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/light-blue-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/lilac-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/lilac-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/lilac-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/lilac-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/white-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/white-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/white-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-poplin-shirt/white-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/blue-stripe-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/blue-stripe-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/blue-stripe-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/blue-stripe-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/brown-stripe-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/brown-stripe-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/brown-stripe-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/brown-stripe-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-cuban/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-striped-oxford/blue-stripe-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-oxford/blue-stripe-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-oxford/blue-stripe-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-oxford/blue-stripe-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-oxford/flat.svg": {
+  "credit": "monocuff",
+  "height": 440,
+  "pexelsId": 0,
+  "width": 340
+ },
+ "/images/products/the-striped-oxford/green-stripe-back.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-oxford/green-stripe-collar.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-oxford/green-stripe-cuff.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
+  "width": 1600
+ },
+ "/images/products/the-striped-oxford/green-stripe-front.jpg": {
+  "credit": "monocuff",
+  "height": 2000,
+  "pexelsId": 0,
   "width": 1600
  }
 }

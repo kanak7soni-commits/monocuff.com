@@ -1,0 +1,119 @@
+{
+  "$comment": "Starting catalogue for shirtgen. Colours are the swatch hex (stripes: hex is the ground, stripe is the stripe colour). Optional per colour: buttonColour, stitchColour. Stripe width and spacing are in millimetres.",
+  "settings": {
+    "background": "#E1E5E2",
+    "shadow": 1,
+    "views": ["front", "back", "collar", "cuff"],
+    "width": 1600,
+    "quality": 86,
+    "capKB": 280,
+    "flat": { "ink": "#121816", "accent": "#1A6047", "markerFill": "#FBFCFB" },
+    "fabrics": {
+      "oxford": "#BFD3E6",
+      "poplin": "#CFE0EF",
+      "cotton-linen": "#D9CBB0",
+      "denim": "#2D3E5E",
+      "chambray": "#A9BCD3"
+    }
+  },
+  "products": [
+    {
+      "slug": "the-oxford-shirt",
+      "name": "The Oxford Shirt",
+      "style": { "collar": "button-down", "sleeve": "full", "pocket": "patch", "hem": "curved", "fabric": "oxford", "pattern": "plain" },
+      "colours": [
+        { "name": "White", "hex": "#F7F7F4" },
+        { "name": "Sky", "hex": "#BFD3E6" },
+        { "name": "Pink", "hex": "#EBC9CB" },
+        { "name": "Sage", "hex": "#B7C4AE" }
+      ]
+    },
+    {
+      "slug": "the-striped-oxford",
+      "name": "The Striped Oxford",
+      "style": { "collar": "button-down", "sleeve": "full", "pocket": "none", "hem": "curved", "fabric": "oxford", "pattern": "stripe", "stripe": { "width": 3, "spacing": 6.4 } },
+      "colours": [
+        { "name": "Blue stripe", "hex": "#F6F6F2", "stripe": "#5B7FB2" },
+        { "name": "Green stripe", "hex": "#F6F6F2", "stripe": "#4F7A5C" }
+      ]
+    },
+    {
+      "slug": "the-linen-shirt",
+      "name": "The Linen Shirt",
+      "style": { "collar": "spread", "sleeve": "full", "pocket": "patch", "hem": "curved", "fabric": "cotton-linen", "pattern": "plain" },
+      "colours": [
+        { "name": "White", "hex": "#F5F3EE" },
+        { "name": "Sand", "hex": "#D9CBB0" },
+        { "name": "Olive", "hex": "#7D7B55" },
+        { "name": "Sky", "hex": "#B9CCDD" }
+      ]
+    },
+    {
+      "slug": "the-band-collar-linen",
+      "name": "The Band-Collar Linen Shirt",
+      "style": { "collar": "band", "sleeve": "full", "pocket": "none", "hem": "curved", "fabric": "cotton-linen", "pattern": "plain" },
+      "colours": [
+        { "name": "Ecru", "hex": "#E9E1CF" },
+        { "name": "Indigo", "hex": "#3A4A6B" }
+      ]
+    },
+    {
+      "slug": "the-cuban-collar-shirt",
+      "name": "The Cuban Collar Shirt",
+      "style": { "collar": "cuban", "sleeve": "half", "pocket": "none", "hem": "straight", "fabric": "poplin", "pattern": "plain" },
+      "colours": [
+        { "name": "Black", "hex": "#1E1E1F" },
+        { "name": "Ecru", "hex": "#E8E0CE" },
+        { "name": "Rust", "hex": "#A4532E" },
+        { "name": "Bottle green", "hex": "#2F4A3A" }
+      ]
+    },
+    {
+      "slug": "the-striped-cuban",
+      "name": "The Striped Cuban Shirt",
+      "style": { "collar": "cuban", "sleeve": "half", "pocket": "patch", "hem": "straight", "fabric": "poplin", "pattern": "stripe", "stripe": { "width": 10, "spacing": 22 } },
+      "colours": [
+        { "name": "Brown stripe", "hex": "#EEE6D6", "stripe": "#7A5A3C" },
+        { "name": "Blue stripe", "hex": "#F3F4F2", "stripe": "#2F5D8C" }
+      ]
+    },
+    {
+      "slug": "the-poplin-shirt",
+      "name": "The Poplin Shirt",
+      "style": { "collar": "spread", "sleeve": "full", "pocket": "none", "hem": "curved", "fabric": "poplin", "pattern": "plain" },
+      "colours": [
+        { "name": "White", "hex": "#FAFAF8" },
+        { "name": "Light blue", "hex": "#CFE0EF" },
+        { "name": "Grey", "hex": "#B9BDC2" },
+        { "name": "Lilac", "hex": "#CFC6DE" }
+      ]
+    },
+    {
+      "slug": "the-pinstripe-shirt",
+      "name": "The Pinstripe Shirt",
+      "style": { "collar": "spread", "sleeve": "full", "pocket": "none", "hem": "curved", "fabric": "poplin", "pattern": "pinstripe", "stripe": { "width": 1, "spacing": 8 } },
+      "colours": [
+        { "name": "Navy pinstripe", "hex": "#F4F5F7", "stripe": "#22304D" },
+        { "name": "Grey pinstripe", "hex": "#F7F7F7", "stripe": "#6C7079" }
+      ]
+    },
+    {
+      "slug": "the-denim-shirt",
+      "name": "The Denim Shirt",
+      "style": { "collar": "button-down", "sleeve": "full", "pocket": "two-flap", "hem": "curved", "fabric": "denim", "pattern": "plain" },
+      "colours": [
+        { "name": "Indigo", "hex": "#2D3E5E" },
+        { "name": "Light wash", "hex": "#7F9BBD" }
+      ]
+    },
+    {
+      "slug": "the-chambray-shirt",
+      "name": "The Chambray Shirt",
+      "style": { "collar": "spread", "sleeve": "full", "pocket": "patch", "hem": "curved", "fabric": "chambray", "pattern": "plain" },
+      "colours": [
+        { "name": "Light blue", "hex": "#A9BCD3" },
+        { "name": "Grey", "hex": "#A7A9AC" }
+      ]
+    }
+  ]
+}
