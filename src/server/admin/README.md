@@ -88,7 +88,7 @@ needs content.view.
 | `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
 | `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.edit` | yes | no | no | Store details, contact and legal, policies and promises, delivery, appearance, Women and Men; restoring their versions |
+| `settings.edit` | yes | no | no | Store details, contact and legal, policies and promises, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
 
 Hiding a button is a courtesy; the check is always on the server.
@@ -282,56 +282,37 @@ worked example. Its audit entities are `document` (the key), `page` (the address
 address) and `media` (the photograph's id); `category`, `fabric` and `subscriber` are reserved for the
 catalogue lists and the newsletter.
 
-## Women and Men (/admin/sides; site/sides.ts, src/lib/admin-sides.ts, src/lib/sides-scan.ts)
+## Men only (no Women and Men screen)
 
-Catalogue, Women and Men turns a side of the shop off or on (spec/SIDES.md §18.1, §20). Every role
-reads the screen (`content.view`); only the owner changes it (`settings.edit`, checked in the action
-and again in `setSideOpen`). The rest of the shop's model is in src/server/site/README.md, "Women and
-Men".
+The shop sells men's shirts only (design/MONOCUFF.md §3). The two-sided shop's Catalogue, Women and
+Men screen (`/admin/sides`), its staff preview, its Server Actions, the "Worth reading again" scan,
+the header's "Women is off" line and every Women or Unisex choice in the office (categories,
+products, menus, journal, collections) are gone: nothing in the office can open the women's side.
+`settings.sides` is pinned to `{ women: false, men: true }` by the starting settings, and every
+fallback in code reads men-only (`MEN_ONLY`, src/lib/sides.ts); the shop's side of it is in
+src/server/site/README.md, "Men only". A new category or product is the men's. Documents stored by
+the two-sided shop still parse: their women's parts are kept and never read, and a screen shows a
+one-side field only while one is stored. The marks that remain in src/lib/admin-sides.ts
+(`notOnShopLine`, `hiddenFabricLine`, `waitingForLine`, …) describe a row the shop does not sell,
+such as a women's piece left in an older database.
 
-| What | Where |
-|---|---|
-| Each side's row, the unisex note, the history (`loadSidesScreen`, `sideFacts`, `sidesHistory`) | `site/sides.ts`; words in `src/lib/admin-sides.ts` (`onFacts`, `offFacts`, `lastChangeLine`, `historyLine`) |
-| The dialog's numbers, read when it opens (`sideImpact(side)`: collections, stories, products and the unisex ones, fabrics that leave, what the shop will then sell, bags, wishlists, unpaid orders and until when, open orders, returns, Notify me waiting and to be sent) | `site/sides.ts`; `turnOffWords`, `turnOnWords` |
-| "Worth reading again" (`worthReadingFor(side)`: every page, story, the open side's home page, menus, footer, announcement, collection introductions, the store's words and the fabrics, resolved for the new state, then scanned) | `site/sides.ts`; the scan in `src/lib/sides-scan.ts` |
-| The change (`setSideOpen`): one transaction (the setting and its version, the revision, the audit entry `sides.turned_off` / `sides.turned_on` on entity `site` / `settings.sides` with the numbers agreed to and the note; on turning on, `notifyBackInStock` for that side's sizes with the scope being written), then `expireForSides()` | `site/sides.ts`, `shop-cache.ts` |
-| Server Actions: `sideDialogAction(side, open)`, `turnSideAction(form)` (side, on/off, version, note) | `src/app/actions/admin/site/sides.ts` |
-| The header's state line ("Men is off", on phones the line under the bar), the marks on Products, Product edit, Stock, Categories, Fabrics, Size guide, Home pages, Collections, Menus and footer, Journal and Pages | `src/ui/admin/AdminHeader`, `_shell/StaffHeader.tsx`, each screen; words in `src/lib/admin-sides.ts` |
-| The staff preview of the open side's home page and header in the proposed state | `/admin/preview/sides/[side]?off=men` / `?on=men` |
-
-Refusals: a form older than the setting ("Priya Nair changed this at 3:40 pm. Open the latest
-version to see their change."), the last side open ("Keep Women or Men open: the shop needs at
-least one."), a change to what is already so. Nothing is ever deleted either way.
-
-**The sides and the cache.** Turning a side expires every tag the sides touch at once
-(`SIDE_TAGS`: `site:sides`, `catalog`, `stock`, `site:settings`, `site:categories`, `site:pages`,
-`site:stories` and every document's tag) and the proxy's path lists, so the next request for any page
-waits for the new state (proved on a production build for every route family, both ways, by
-tests/e2e/sides-core.spec.ts). One race remains in Next.js itself, and is guarded:
+**Publishing and the page cache.** A publish expires its tags at once ({ expire: 0 }), so the next
+request for any page that shows the change waits for the new words. One race remains in Next.js
+itself, and is guarded:
 - `'use cache'` entries are dated from the moment their work began
   (node_modules/next/dist/server/use-cache/use-cache-wrapper.js, `timestamp: startTime`), so one
-  that began before the change and was stored after it is still expired by the change. Safe. Each
-  catalogue read also takes the scope's state as part of its key, so an entry worked out in one
-  state never answers for another.
+  that began before the change and was stored after it is still expired by the change. Safe.
 - **A page** in the page cache is dated when it is stored (`FileSystemCache.set`: `lastModified:
-  Date.now()`), not when its render began. A page that began rendering before the change was
-  committed (with the old sides, menus and catalogue) and was stored just after the change expired
-  its tags would have been served as fresh until it next expired: the review's "a page computed
-  before the change stored after it". `src/server/page-cache.cjs` (the `cacheHandler` in
-  next.config.ts) is Next.js's own file-system cache with one guard: it notes when each key was
-  first read since it was last written, and when a tag is expired at once it records that tag's
-  fence (`site:sides` fences every page); a page written afterwards, carrying a fenced tag, whose
-  first read came before the fence is served as missing once more (as an expired tag is), so it is
-  drawn again before anyone sees it. The same race follows every publish, not only the sides: on a
-  cold server, a background render begun by a visit just before a Publish can be stored just after
-  it, with the old words (tests/e2e/site-cpages.spec.ts, the returns page's fact, caught it). Precise
-  whatever a render's length, at most one extra render per page per change; tags revalidated in the
-  background ('max', the stock) set no fence. tests/unit/sides-page-cache.test.ts shows the race
-  with the built-in cache and the guard.
-- `expireForSides()` expires everything once more `SIDES_SETTLE_MS` (10 s) after the change, for a
-  host whose page cache is its own (a platform's ISR cache does not use this `cacheHandler`).
-- Another server behind a load balancer keeps its own tags and proxy lists (a minute at most for the
-  proxy); its pages check for themselves (§18.3) and show at worst the ordinary 404.
+  Date.now()`), not when its render began. On a cold server, a background render begun by a visit
+  just before a Publish can be stored just after it, with the old words, and would be served as
+  fresh until it next expired (tests/e2e/site-cpages.spec.ts, the returns page's fact, caught it).
+  `src/server/page-cache.cjs` (the `cacheHandler` in next.config.ts) is Next.js's own file-system
+  cache with one guard: it notes when each key was first read since it was last written, and when a
+  tag is expired at once it records that tag's fence; a page written afterwards, carrying a fenced
+  tag, whose first read came before the fence is served as missing once more (as an expired tag
+  is), so it is drawn again before anyone sees it. At most one extra render per page per change;
+  tags revalidated in the background ('max', the stock) set no fence.
+  tests/unit/sides-page-cache.test.ts shows the race with the built-in cache and the guard.
 
 ## Overview, customers and staff (overview.ts, customers.ts, staff.ts)
 

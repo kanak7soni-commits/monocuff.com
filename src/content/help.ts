@@ -421,9 +421,9 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
             answer: `Yes. Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery, at our Mumbai atelier or after a video fitting. Other alterations and repairs are quoted before we begin. An altered item cannot be returned, so please try it at home first. [Book a fitting](/services/fittings).`,
           },
           {
-            question: 'How should I care for a wool coat?',
+            question: 'How should I care for a cotton or linen shirt?',
             answer:
-              'Brush it after wearing, air it overnight before putting it away, and have it dry cleaned once a season at most. Through the monsoon, store it in a cotton bag, never in plastic. Our journal has [a full guide to caring for wool](/journal/wool-that-lasts).',
+              'Wash it at 30 °C with similar colours, dry it on a hanger in the shade, and iron it while it is still slightly damp. Each shirt’s care symbols are on its page and on the label inside.',
           },
         ],
       },

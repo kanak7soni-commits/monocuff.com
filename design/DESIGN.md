@@ -6,7 +6,7 @@ https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: 
 **Demo brand:** *Tenter*. Tenter is a stand-in luxury clothing label selling in India, in Indian rupees. Every name, price, policy, address and date in the mockups is placeholder content to replace (see §16). The brand name and logo will be decided later; the wordmark is a typeset placeholder.
 
 **Scope:**
-- A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md).
+- A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md). **monocuff sells men's shirts only** (design/MONOCUFF.md §3): the switch, the closed-side page and every Women choice are gone, and the shop reads as the one-side state below, for good.
 - The same pages can be re-skinned for other kinds of store (see §15).
 
 **What changed in this edition:**
@@ -315,7 +315,8 @@ The Components board on the canvas is the reference; build from it.
   - The navigation row below is opaque. The current section is underlined in madder and carries `aria-current`. Sale is the last item, in madder.
   - **Women nav:** New in, Coats & jackets, Knitwear, Shirts & blouses, Dresses, Trousers & skirts, Accessories, Fabrics, Journal, Sale.
   - **Men nav:** New in, Coats & jackets, Tailoring, Knitwear, Shirts, Trousers, Accessories, Fabrics, Journal, Sale.
-- **Women / Men switch:**
+  - **monocuff's nav (the only one):** New in, Oxford shirts, Linen shirts, Cuban collar shirts, Formal shirts, Denim shirts, Fabrics, Journal, Sale (MONOCUFF.md §4.1).
+- **Women / Men switch** (Tenter only; monocuff has none):
   - Shown only while both sides are open: never as a single segment.
   - A two-segment control (`role=group`, `aria-pressed`). It scopes the menu, home campaign and collections.
   - The choice is remembered.
@@ -417,7 +418,7 @@ The Components board on the canvas is the reference; build from it.
   - Earlier orders with "Download GST invoice". "Return" appears only inside the 30-day window; "Book a repair" appears outside it.
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
 - **404:** "We can't find that page", search, and four routes back.
-- **Closed-side page** (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services.
+- **Closed-side page** (Tenter only; in monocuff every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services.
 - **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 21 px with a drop cap, a pull quote with a chalk bracket, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
   - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
 - **Phone:**
@@ -484,8 +485,9 @@ Everything else:
 - "Download GST invoice" on every order.
 
 **Sizes:**
-- Women XS–XL = UK and India 6–14 = EU 34–42.
-- Men's coats by chest in inches (36–46).
+- Women XS–XL = UK and India 6–14 = EU 34–42 (Tenter).
+- Men's coats by chest in inches (36–46) (Tenter).
+- **monocuff:** one shirt system, S, M, L, XL, XXL, 3XL, each with the chest in inches it is named for: S (38), M (40), L (42), XL (44), XXL (46), 3XL (48); the chart in MONOCUFF.md §4.4, editable in the office.
 - Model heights in feet and inches, with cm in brackets.
 
 **Client services:**
@@ -516,7 +518,7 @@ Everything else:
 - **Spelling and formats:** British-Indian spelling, dates in words ("Thursday 29 October"), times as "10 am".
 - **Literary voice** is allowed only in the home hero paragraph, the atelier band and journal text, and even there it stays factual.
 - **Copy to avoid:** "Elevate", "timeless essentials", "curated", exclamation marks, emoji, discount-led newsletter pitches.
-- **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3).
+- **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3). monocuff names no women anywhere and never pairs "women and men" (MONOCUFF.md §3.7).
 
 **Glossary (one term per concept):**
 

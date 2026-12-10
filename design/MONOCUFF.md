@@ -279,8 +279,8 @@ and code, carrier.
 |---|---|
 | Copy of Tenter, Next.js 16.5.1, test fixes | Done |
 | Brand (section 2) | In progress |
-| Generated shirt images (4.5) | In progress |
-| Men only (3), catalogue and sizes (4) | To do |
+| Generated shirt images (4.5) | Done (scripts/shirtgen) |
+| Men only (3), catalogue and sizes (4) | Done |
 | Copy and content (8) | To do |
 | Money rules (5) | To do |
 | Discounts (6) | To do |

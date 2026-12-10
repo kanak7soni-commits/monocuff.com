@@ -129,14 +129,14 @@ export function atelierWith(f: FactValues) {
       // No pronoun for the tailor (spec/SIDES.md §3, §12.4), as the fitting story describes the same photograph.
       alt: 'A tailor threads a needle at a work table, a tape measure around the neck',
     },
-    caption: 'Threading a needle for a hand-felled hem.',
+    caption: 'Threading a needle to sew on a button.',
     title: 'Finished by hand',
-    intro:
-      'Every coat is cut and sewn by a family workshop in Guimarães, Portugal, that we have worked with since 2014. Three details on each one are finished by hand.',
+    // Stand-in words for a shirt workshop until the content step writes the band in monocuff's voice.
+    intro: 'Every shirt is cut and sewn by a family workshop in Bengaluru that we have worked with since 2014. Three details on each one are finished with care.',
     details: [
-      { term: 'Bound seams', text: 'Inside seams are bound in cotton tape, so the coat is as neat inside as out.' },
-      { term: 'Shanked buttons', text: 'Horn buttons sewn on a thread shank, so they sit neatly on thick wool.' },
-      { term: 'Hand-felled hems', text: 'Turned and stitched by hand, invisible from the outside.' },
+      { term: 'Felled seams', text: 'Side and sleeve seams are felled, so the shirt is as neat inside as out.' },
+      { term: 'Shanked buttons', text: 'Each button is sewn on a thread shank, so it buttons easily and stays on.' },
+      { term: 'Matched stripes', text: 'On a striped shirt the stripes meet across the placket and the pocket.' },
     ],
     services: `Fittings, alterations and repairs take place at our atelier in ${f.atelierArea}. Clients in other cities can book a fitting by video.`,
   }
