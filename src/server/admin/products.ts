@@ -55,7 +55,7 @@ function denied(staff: Staff, permission: Permission) {
 /** Checked here as well as by priceSchema, so no caller can store a price customers could not be charged. */
 function priceRefusal(prices: PriceInput): AdminFailure | null {
   const whole = (paise: Paise) => Number.isSafeInteger(paise) && paise >= 100 && paise <= MAX_PRICE && paise % 100 === 0
-  if (!whole(prices.price)) return { ok: false as const, message: 'Please check the price.', fieldErrors: { price: 'Enter whole rupees in figures, for example 68,500.' } }
+  if (!whole(prices.price)) return { ok: false as const, message: 'Please check the price.', fieldErrors: { price: 'Enter whole rupees in figures, for example 1,199.' } }
   if (prices.salePrice != null && (!whole(prices.salePrice) || prices.salePrice >= prices.price)) {
     return { ok: false as const, message: 'Please check the price.', fieldErrors: { salePrice: 'The sale price must be lower than the price.' } }
   }

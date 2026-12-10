@@ -96,7 +96,7 @@ test('a save keeps focus on the button pressed, and each Restore names its versi
   const longLine = page.getByLabel('Long line')
   const save = page.getByRole('button', { name: 'Save', exact: true })
   try {
-    for (const words of ['Complimentary alterations on every coat this winter.', 'Complimentary gift wrapping on every order this winter.']) {
+    for (const words of ['Complimentary alterations on every shirt this winter.', 'Complimentary gift wrapping on every order this winter.']) {
       await longLine.fill(words)
       await save.focus()
       await page.keyboard.press('Enter')
@@ -166,37 +166,37 @@ test('leaving a screen with changes not saved, by a link in the office, asks fir
   await expect(longLine).toHaveValue(STARTING_ANNOUNCEMENT)
 
   // A product's details (a form of its own, without the save bar) ask the same.
-  await page.goto('/admin/products/the-ink-coat/details')
+  await page.goto('/admin/products/the-pinstripe-shirt/details')
   const details = page.getByRole('form', { name: 'Product details' })
-  await details.getByLabel('Name', { exact: true }).fill('The Ink Coat, renamed')
+  await details.getByLabel('Name', { exact: true }).fill('The Pinstripe Shirt, renamed')
   await office(page).getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(ask).toBeVisible()
   await ask.getByRole('button', { name: 'Stay' }).click()
-  await expect(page).toHaveURL(/\/admin\/products\/the-ink-coat\/details$/)
-  await expect(details.getByLabel('Name', { exact: true })).toHaveValue('The Ink Coat, renamed')
+  await expect(page).toHaveURL(/\/admin\/products\/the-pinstripe-shirt\/details$/)
+  await expect(details.getByLabel('Name', { exact: true })).toHaveValue('The Pinstripe Shirt, renamed')
   await office(page).getByRole('link', { name: 'Stock', exact: true }).click()
   await ask.getByRole('button', { name: 'Leave without saving' }).click()
   await expect(page).toHaveURL(/\/admin\/stock$/)
-  const [product] = await db<{ name: string }[]>`select name from products where slug = 'the-ink-coat'`
-  expect(product!.name).toBe('The Ink Coat')
+  const [product] = await db<{ name: string }[]>`select name from products where slug = 'the-pinstripe-shirt'`
+  expect(product!.name).toBe('The Pinstripe Shirt')
 })
 
 test('a field’s problem clears once the field is changed, and a refused fabric moves focus to the faulty field', async ({ page }) => {
   await signIn(page, 'manager', '/admin/size-guide')
-  const bust = page.getByRole('textbox', { name: 'Bust in centimetres, size M' })
-  await expect(bust).toHaveValue(/^\d+$/)
-  const stored = await bust.inputValue()
+  const chest = page.getByRole('textbox', { name: 'The shirt’s chest all round, in centimetres, size M' })
+  await expect(chest).toHaveValue(/^\d+$/)
+  const stored = await chest.inputValue()
   const [before] = await db<{ version: number }[]>`select version from site_documents where key = 'size-charts'`
-  await bust.fill('eighty')
+  await chest.fill('one hundred')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Enter the bust as a number.')).toBeVisible()
-  await expect(bust).toBeFocused()
-  await expect(bust).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Enter the shirt’s chest as a number.')).toBeVisible()
+  await expect(chest).toBeFocused()
+  await expect(chest).toHaveAttribute('aria-invalid', 'true')
   // Corrected: the problem goes at once, before any save, and the field keeps what was typed.
-  await bust.fill(stored)
-  await expect(bust).toHaveValue(stored)
-  await expect(page.getByText('Enter the bust as a number.')).toHaveCount(0)
-  await expect(bust).not.toHaveAttribute('aria-invalid', 'true')
+  await chest.fill(stored)
+  await expect(chest).toHaveValue(stored)
+  await expect(page.getByText('Enter the shirt’s chest as a number.')).toHaveCount(0)
+  await expect(chest).not.toHaveAttribute('aria-invalid', 'true')
   const [after] = await db<{ version: number }[]>`select version from site_documents where key = 'size-charts'`
   expect(after!.version).toBe(before!.version)
 
@@ -222,18 +222,18 @@ test('a field’s problem clears once the field is changed, and a refused fabric
   // A fabric refused for its empty name: focus goes to Name, as on every other screen, and the
   // refusal is still announced.
   await page.goto('/admin/fabrics')
-  await page.getByRole('link', { name: 'Loden', exact: true }).first().click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Loden' })).toBeVisible()
+  await page.getByRole('link', { name: 'Denim', exact: true }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Denim' })).toBeVisible()
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await name.fill('')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(name).toBeFocused()
   await expect(name).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByRole('alert').first()).toBeVisible()
-  await name.fill('Loden')
+  await name.fill('Denim')
   await expect(name).not.toHaveAttribute('aria-invalid', 'true')
-  const [loden] = await db<{ name: string }[]>`select name from fabrics where slug = 'loden'`
-  expect(loden!.name).toBe('Loden')
+  const [denim] = await db<{ name: string }[]>`select name from fabrics where slug = 'denim'`
+  expect(denim!.name).toBe('Denim')
 })
 
 test('facts and links in the menus read in plain words beside the fields that hold them', async ({ page }) => {
@@ -275,14 +275,14 @@ test('on a phone, filters and a product’s choices read in full, and the small 
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
   expect(await choicesThatDoNotFit(page.getByLabel('Showing'))).toEqual([])
 
-  await page.goto('/admin/products/the-ink-coat/details')
+  await page.goto('/admin/products/the-pinstripe-shirt/details')
   const details = page.getByRole('form', { name: 'Product details' })
   expect(await choicesThatDoNotFit(details.getByLabel('GST', { exact: true }))).toEqual([])
   expect(await choicesThatDoNotFit(details.getByLabel('Size system'))).toEqual([])
   // The rule the shorter choice leaves out is written under it.
   await expect(details.getByLabel('GST', { exact: true })).toHaveAccessibleDescription(/5% on a piece up to ₹2,500 before tax, and 18% above it/)
 
-  await page.goto('/admin/products/the-ink-coat')
+  await page.goto('/admin/products/the-pinstripe-shirt')
   // The stock counts: a figure or two, reached from 18 px above or below and to the left.
   const counts = page.locator('a[href^="/admin/stock/"]')
   // The table streams in: wait until it is shown, not still held back in the page.
@@ -291,7 +291,7 @@ test('on a phone, filters and a product’s choices read in full, and the small 
     for (const [dx, dy] of [[0, -18], [0, 18], [-15, 0]] as const) expect(await missedBy(count, dx, dy), `${await count.textContent()} ${dx},${dy}`).toBe('')
   }
   // The sections' text links (Open in Stock, Edit details) keep their look but are 44 px tall to a finger.
-  for (const link of [page.getByRole('link', { name: 'Open in Stock' }), page.getByRole('link', { name: 'Edit details of The Ink Coat' })]) {
+  for (const link of [page.getByRole('link', { name: 'Open in Stock' }), page.getByRole('link', { name: 'Edit details of The Pinstripe Shirt' })]) {
     await expect(link).toBeVisible()
     for (const [dx, dy] of [[0, -18], [0, 18]] as const) expect(await missedBy(link, dx, dy), `${await link.textContent()} ${dx},${dy}`).toBe('')
   }

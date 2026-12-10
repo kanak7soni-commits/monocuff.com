@@ -1,6 +1,6 @@
 'use client'
 
-import { startTransition as notUrgent, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
+import { startTransition as notUrgent, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
@@ -57,7 +57,9 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   }, [result, edited])
 
   // After a refusal, a field with a problem that is changed (typed in, chosen) drops its problem at once.
-  useEffect(() => {
+  // Listened for before the refusal is painted: a keystroke that comes as soon as the problem shows
+  // (before a passive effect would run) still clears it.
+  useLayoutEffect(() => {
     if (!result || result.ok || !result.fieldErrors) return
     const form = formRef.current
     if (!form) return

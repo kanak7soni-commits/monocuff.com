@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FocusEvent, type FormEvent } from 'react'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
 import {
   addMeasurement,
@@ -72,6 +72,16 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
   const live = useMemo(() => liveProblems(editor), [editor])
   const problemFor = (path: string) => form.errors[path] ?? (touched.has(path) ? live[path] : undefined)
   const touch = (path: string) => setTouched((t) => (t.has(path) ? t : new Set(t).add(path)))
+  /*
+   * A cell's problem shows once staff leave it, except when they leave it for this form's Save:
+   * the problem would push the bar down between the press and the release, and the click would be
+   * lost. The save shows the problem instead, beside the cell, with the focus back in it.
+   */
+  const leave = (path: string) => (event: FocusEvent<HTMLInputElement>) => {
+    const next = event.relatedTarget
+    if (next instanceof HTMLButtonElement && next.type === 'submit' && next.form === event.currentTarget.form) return
+    touch(path)
+  }
 
   const setRows = (chart: ChartDefinition, rows: ChartRows) => setValue((v) => ({ ...v, rows: { ...v.rows, [chart.key]: rows } }))
   const setCell = (chart: ChartDefinition, index: number, key: string, text: string) =>
@@ -180,7 +190,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                                     aria-invalid={problem ? true : undefined}
                                     aria-describedby={problem ? `${cellId}-problem` : undefined}
                                     onChange={(e) => setCell(chart, index, column.key, e.target.value)}
-                                    onBlur={() => touch(path)}
+                                    onBlur={leave(path)}
                                   />
                                   {problem ? (
                                     <span id={`${cellId}-problem`} role="alert" className={styles.problem}>
@@ -234,7 +244,7 @@ export function SizeChartsEditor({ value: stored, version, history, readOnly }: 
                       return (
                         <div key={index} className={styles.measure}>
                           <Field id={`${formId}-${chart.key}-measure-${index}`} label={`Measurement ${index + 1}`} hint="Its name, for example Collar. Up to 24 characters." error={form.errors[`${base}.label`] ?? (touched.has(`${base}.label`) ? live[`${base}.label`] : undefined)}>
-                            {(p) => <TextInput {...p} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={() => touch(`${base}.label`)} />}
+                            {(p) => <TextInput {...p} value={column.label} maxLength={24} autoComplete="off" onChange={(e) => setMeasurement(chart, index, { label: e.target.value })} onBlur={leave(`${base}.label`)} />}
                           </Field>
                           <Field id={`${formId}-${chart.key}-unit-${index}`} label="Measured in" error={form.errors[`${base}.unit`]}>
                             {(p) => (
