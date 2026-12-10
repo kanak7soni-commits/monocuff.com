@@ -291,8 +291,10 @@ function StickyAddBar({
     }
   }, [shown])
 
+  // Hidden, the bar is inert at once: it slides away for a moment while still drawn, and its buttons
+  // must not be reached by Tab (or read as focusable inside aria-hidden) meanwhile.
   return (
-    <div ref={barRef} className={styles.bar} data-shown={shown || undefined} aria-hidden={!shown || undefined}>
+    <div ref={barRef} className={styles.bar} data-shown={shown || undefined} aria-hidden={!shown || undefined} inert={!shown || undefined}>
       <WishlistButton productId={product.id} productName={product.name} initiallySaved={inWishlist} variant="square" image={{ src: product.image }} />
       <Button fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={onAdd} className={styles.barAdd}>
         Add to bag
