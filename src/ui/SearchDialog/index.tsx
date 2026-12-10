@@ -472,7 +472,7 @@ function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCard
     <div className={`${styles.split} ${styles.noResults}`}>
       <div className={styles.aside}>
         <h2 className={styles.noResultsTitle}>No results for “{query}”</h2>
-        <p className={styles.lede}>Check the spelling, or try a broader word such as coat or jacket.</p>
+        <p className={styles.lede}>Check the spelling, or try a broader word such as shirt or linen.</p>
         <PopularSearches onPick={onPick} />
         <Advisor ruled />
       </div>

@@ -2,24 +2,19 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { pageMetadata } from '@/lib/metadata'
 import { fabricIndexForm, fabricIndexSizes } from '@/lib/site/catalogue'
-import { scopeOf, type ShopState } from '@/lib/sides'
 import { getFabrics } from '@/server/catalog'
 import { getSettings } from '@/server/site'
 import { FabricCard } from '@/ui/FabricCard'
 import styles from './fabrics.module.css'
 
-/** The description for search engines, naming only what the fabrics shown are made into (SIDES.md §9). */
-const DESCRIPTIONS: Record<ShopState, string> = {
-  both: 'Where each of our fabrics is woven, what it weighs, and the coats, knitwear and dresses we make from it.',
-  women: 'Where each of our fabrics is woven, what it weighs, and the coats and dresses we make from it.',
-  men: 'Where each of our fabrics is woven, what it weighs, and the coats and knitwear we make from it.',
-}
+/** The description for search engines: the shop sells men's shirts only (design/MONOCUFF.md §3). */
+const DESCRIPTION = 'Where each of our shirt cloths is woven, what it weighs, how it feels and how it ages, and the shirts we make from it.'
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Fabrics',
-    description: DESCRIPTIONS[scopeOf(settings.sides).state],
+    description: DESCRIPTION,
     path: '/fabrics',
     siteName: settings.store.name,
   })
@@ -56,7 +51,7 @@ export default async function FabricsPage() {
           ))}
         </ul>
         <p className={styles.footnote}>
-          Why our coats are cut one layer at a time, so the nap of the fabric runs the same way on every piece:{' '}
+          Why we cut one layer of cloth at a time, so the weave runs the same way on every piece:{' '}
           <Link href="/journal/why-we-cut-one-layer-at-a-time">read the story from the cutting table</Link>.
         </p>
       </div>

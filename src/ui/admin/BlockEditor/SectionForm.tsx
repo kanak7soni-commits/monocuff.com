@@ -645,7 +645,7 @@ function FigureFields({
         id={`${id}-title`}
         name={`${path}.title`}
         label="Title"
-        hint="Set in italic before the caption, for example The Ink Coat."
+        hint="Set in italic before the caption, for example The Oxford Shirt."
         value={figure.title ?? ''}
         onChange={(title) => onChange({ title: title || undefined })}
         error={errors.title}

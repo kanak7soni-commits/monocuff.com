@@ -96,7 +96,7 @@ async function SearchView({ searchParams }: { searchParams: SearchParams }) {
         <SearchForm query={q} />
         <header className={styles.header}>
           <h1 className={styles.title}>No results for “{q}”</h1>
-          <p className={styles.count}>Check the spelling, or try a broader word such as coat or jacket.</p>
+          <p className={styles.count}>Check the spelling, or try a broader word such as shirt or linen.</p>
         </header>
         <Suggestions query={q} scope={scope} />
       </>

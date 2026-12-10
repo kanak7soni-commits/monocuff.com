@@ -198,7 +198,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 id={`${uid}hero-title`}
                 name="heroTitle"
                 label="The line under the photograph"
-                hint="In italic, in the house typeface (no amounts): what the photograph shows, for example The Ink Coat in double-faced wool."
+                hint="In italic, in the house typeface (no amounts): what the photograph shows, for example The Oxford Shirt in sky."
                 value={value.heroTitle}
                 onChange={(heroTitle) => set({ heroTitle })}
                 error={errors.heroTitle}

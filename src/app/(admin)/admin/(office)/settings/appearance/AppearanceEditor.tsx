@@ -178,8 +178,8 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
                   <input type="radio" name="houseFace" value={face.key} checked={value.houseFace === face.key} onChange={() => setValue((v) => ({ ...v, houseFace: face.key as HouseFaceKey }))} className={styles.radio} />
                   <span className={styles.faceName}>{face.label}</span>
                   <span className={styles.specimen} style={{ fontFamily: `var(${houseFaceVariable(face.key)}), Georgia, serif` }} aria-hidden="true">
-                    The Ink Coat
-                    <em> in double-faced wool</em>
+                    The Oxford Shirt
+                    <em> in Oxford cotton</em>
                   </span>
                 </label>
               ))}
@@ -224,16 +224,16 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
             </div>
             <div className={styles.pBody}>
               <p className={styles.pKicker}>New in</p>
-              <p className={styles.pHeading}>Coats for a Delhi December</p>
+              <p className={styles.pHeading}>Linen for a Delhi summer</p>
               <p className={styles.pText}>Cut and sewn in Portugal, and finished by hand.</p>
               <p className={styles.pMuted}>Complimentary delivery and returns.</p>
               <div className={styles.pCard}>
                 <span className={styles.pTag}>New season</span>
                 <p className={styles.pName}>
-                  The Ink Coat <em>in double-faced wool</em>
+                  The Chambray Shirt <em>in chambray</em>
                 </p>
                 <p className={`price ${styles.pPrice}`}>
-                  <span className={styles.pSale}>₹47,950</span> <s className={styles.pWas}>₹68,500</s>
+                  <span className={styles.pSale}>₹899</span> <s className={styles.pWas}>₹1,049</s>
                 </p>
                 <p className={styles.pStock}>In stock</p>
               </div>

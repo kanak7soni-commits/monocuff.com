@@ -114,7 +114,7 @@ const newSlug = z
   .toLowerCase()
   .optional()
   .transform((v) => v || undefined)
-  .refine((v) => v === undefined || (SLUG_PATTERN.test(v) && v.length <= 80), 'Use lower-case letters, figures and single hyphens, for example the-ink-coat.')
+  .refine((v) => v === undefined || (SLUG_PATTERN.test(v) && v.length <= 80), 'Use lower-case letters, figures and single hyphens, for example the-oxford-shirt.')
   .refine((v) => v === undefined || !RESERVED_SLUGS.includes(v), 'This address is used by the office. Choose another, for example the product’s name.')
 
 /** Saves a product's words and settings. Owners and managers (products.edit). Answers with its address, which can change while it is a draft. */
