@@ -27,6 +27,12 @@ export interface StoryCardProps {
    * frame, so a landscape picture in a portrait frame is fetched wider than the frame.
    */
   sizes?: string
+  /**
+   * The frame's shape (width over height) for each entry of `sizes`, where the layout changes it
+   * with the width of the screen (the journal index's tiles, `journalGrid`); the variant's own
+   * shape otherwise.
+   */
+  frames?: readonly number[]
   /** Show the story's italic standfirst under the title. */
   standfirst?: boolean
   className?: string
@@ -77,6 +83,7 @@ export function StoryCard({
   preload = false,
   standfirst = false,
   sizes,
+  frames,
   className,
 }: StoryCardProps) {
   const figure: Figure = story.teaser ?? story.hero
@@ -90,7 +97,7 @@ export function StoryCard({
           width={image.width}
           height={image.height}
           alt={figure.alt}
-          sizes={coverSizes(sizes ?? SIZES[variant], image, FRAME[variant])}
+          sizes={coverSizes(sizes ?? SIZES[variant], image, frames ?? FRAME[variant])}
           className={styles.image}
           preload={preload}
         />

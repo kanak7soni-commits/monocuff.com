@@ -63,6 +63,11 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 48px 24px;
   }
+
+  /* Five fabrics share one row, so none is left a row with an empty column beside it. */
+  .grid.columns5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 1080px) {
@@ -397,8 +402,12 @@
   }
 }
 
-/* "Other fabrics" with four swatches while the shop sells one side: four equal columns from 1080 px, no empty track (SIDES.md §9, decision 30). */
-@media (min-width: 1080px) {
+/*
+ * "Other fabrics" with four swatches while the shop sells one side (each of monocuff's five cloths
+ * has four others): four equal columns from 768 px, so neither the tablet's three columns nor the
+ * desktop's auto-fill row leaves an empty track (SIDES.md §9, decision 30).
+ */
+@media (min-width: 768px) {
   .grid.othersFour {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

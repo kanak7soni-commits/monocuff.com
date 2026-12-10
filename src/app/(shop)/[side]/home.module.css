@@ -446,6 +446,16 @@
   }
 }
 
+/*
+ * Phones: three or five new arrivals would leave the last alone beside an empty column. The rows
+ * of two stay full, and "Shop all new arrivals" in the heading row leads to every one.
+ */
+@media (max-width: 767.98px) {
+  .newOdd .newCards > li:last-child {
+    display: none;
+  }
+}
+
 @media (min-width: 768px) {
   .newCards {
     row-gap: 48px;

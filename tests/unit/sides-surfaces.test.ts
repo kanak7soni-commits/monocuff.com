@@ -162,17 +162,38 @@ describe('the journal index by count (journalGrid, §11.1)', () => {
   })
 
   it('fetches each tile for the columns it fills', () => {
-    expect(journalGrid(3).sizesFor(0)).toBe('(min-width: 1440px) 421px, (min-width: 768px) 30vw, 44vw')
+    expect(journalGrid(3).sizesFor(0)).toBe('(min-width: 1440px) 421px, (min-width: 1080px) 30vw, (min-width: 768px) 30vw, 44vw')
     // The third of three goes across both columns on phones.
-    expect(journalGrid(3).sizesFor(2)).toBe('(min-width: 1440px) 421px, (min-width: 768px) 30vw, 92vw')
+    expect(journalGrid(3).sizesFor(2)).toBe('(min-width: 1440px) 421px, (min-width: 1080px) 30vw, (min-width: 768px) 30vw, 92vw')
     expect(journalGrid(2).sizesFor(1)).toBe('(min-width: 1440px) 644px, (min-width: 1080px) 45vw, 44vw')
     expect(journalGrid(5).sizesFor(4).endsWith('92vw')).toBe(true)
+  })
+
+  it('gives each width of a tile its frame’s shape, one per entry of its sizes', () => {
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      const grid = journalGrid(n)
+      for (let position = 0; position < n; position++) {
+        const frames = grid.framesFor(position)
+        // One shape per entry, or one shape for them all.
+        expect([1, grid.sizesFor(position).split(',').length]).toContain(frames.length)
+      }
+    }
+    // Three: square from 1080 px, portrait on tablets; the third 3 : 2 across a phone, the others portrait.
+    expect(journalGrid(3).framesFor(0)).toEqual([1, 1, 4 / 5, 4 / 5])
+    expect(journalGrid(3).framesFor(2)).toEqual([1, 1, 4 / 5, 3 / 2])
+    expect(journalGrid(2).framesFor(0)).toEqual([3 / 2, 3 / 2, 4 / 5])
+    expect(journalGrid(1).framesFor(0)).toEqual([3 / 2])
+    expect(journalGrid(4).framesFor(3)).toEqual([4 / 5])
+    expect(journalGrid(5).framesFor(4)).toEqual([4 / 5, 4 / 5, 3 / 2, 3 / 2])
+    expect(journalGrid(5).framesFor(0)).toEqual([4 / 5])
   })
 })
 
 describe('the fabric grids by count (§9, decision 30)', () => {
-  it('lays /fabrics out from 1080 px: auto-fill for five or more, that many columns for three or four, beside for one or two', () => {
-    expect(fabricIndexForm(5)).toEqual({ kind: 'auto' })
+  it('lays /fabrics out from 1080 px: auto-fill for six or more, that many columns for three to five, beside for one or two', () => {
+    // Five, the shop's shirt cloths: one row from 768 px (16vw at 834 px, 245 px at 1440 px).
+    expect(fabricIndexForm(5)).toEqual({ kind: 'columns', columns: 5 })
+    expect(fabricIndexSizes(fabricIndexForm(5))).toBe('(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 16vw, 46vw')
     expect(fabricIndexForm(6)).toEqual({ kind: 'auto' })
     expect(fabricIndexForm(4)).toEqual({ kind: 'columns', columns: 4 })
     expect(fabricIndexForm(3)).toEqual({ kind: 'columns', columns: 3 })

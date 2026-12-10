@@ -212,6 +212,8 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
             newShown.length < 4 ? styles.newShort : null,
             newShown.length === 2 ? styles.newTwo : null,
             featureImage ? styles.newOne : null,
+            // Three or five on phones: the last is left to "Shop all new arrivals", so the rows of two stay full.
+            newShown.length > 1 && newShown.length % 2 ? styles.newOdd : null,
           ]
             .filter(Boolean)
             .join(' ')}

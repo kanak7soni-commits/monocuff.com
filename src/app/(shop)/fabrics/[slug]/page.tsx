@@ -65,6 +65,8 @@ function swatchOf(fabric: { swatchImage: string; swatchWidth?: number | null; sw
 
 /** The swatches of "Other fabrics" in the short form: a quarter of the row from 1080 px, a third from 768 px. */
 const SHORT_SIZES = '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-width: 768px) 30vw, 46vw'
+/** Four other fabrics: four columns from 768 px (fabrics.module.css, `.othersFour`). */
+const FOUR_SIZES = '(min-width: 1440px) 310px, (min-width: 768px) 22vw, 46vw'
 
 const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const
 
@@ -188,7 +190,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
           <ul role="list" className={othersForm.kind === 'four' ? `${styles.grid} ${styles.othersFour}` : styles.grid}>
             {others.map((other) => (
               <li key={other.slug}>
-                <FabricCard fabric={other} sizes={othersForm.kind === 'four' ? SHORT_SIZES : undefined} />
+                <FabricCard fabric={other} sizes={othersForm.kind === 'four' ? FOUR_SIZES : undefined} />
               </li>
             ))}
           </ul>

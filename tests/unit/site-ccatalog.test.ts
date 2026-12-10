@@ -317,14 +317,16 @@ describe('a fabric', () => {
     expect(swatchAlt({ name: 'Loden', swatchAlt: 'Loden cloth, its brushed face close up' })).toBe('Loden cloth, its brushed face close up')
   })
 
-  it('lays /fabrics out by count: five or more as built, three or four in equal columns, one or two beside the closing line', () => {
-    expect(fabricIndexForm(5)).toEqual({ kind: 'auto' })
+  it('lays /fabrics out by count: six or more as built, three to five in equal columns, one or two beside the closing line', () => {
+    // The starting five share one row from 768 px.
+    expect(fabricIndexForm(5)).toEqual({ kind: 'columns', columns: 5 })
+    expect(fabricIndexForm(6)).toEqual({ kind: 'auto' })
     expect(fabricIndexForm(8)).toEqual({ kind: 'auto' })
     expect(fabricIndexForm(4)).toEqual({ kind: 'columns', columns: 4 })
     expect(fabricIndexForm(3)).toEqual({ kind: 'columns', columns: 3 })
     expect(fabricIndexForm(2)).toEqual({ kind: 'beside' })
     expect(fabricIndexForm(1)).toEqual({ kind: 'beside' })
-    // The starting five keep today's sizes exactly.
+    // Six or more keep the sizes as built.
     expect(fabricIndexSizes({ kind: 'auto' })).toBe('(min-width: 1440px) 245px, (min-width: 1080px) 21vw, (min-width: 768px) 30vw, 46vw')
     expect(fabricIndexSizes({ kind: 'columns', columns: 3 })).toMatch(/^\(min-width: 1440px\) 421px/)
   })

@@ -54,14 +54,23 @@ const PLAIN_LENGTH = /^(\d+(?:\.\d+)?)(px|vw)$/
  * look soft. Each width is scaled by how much wider the photograph is than the frame
  * (`frameAspect` is the frame's width over its height); a photograph no wider than its frame keeps
  * the widths as given.
+ *
+ * Where the layout changes the frame's shape with the width of the screen (the journal index's
+ * tiles: 4 : 5 in two columns on phones, 3 : 2 across both), `frameAspect` gives one shape per
+ * entry of `sizes`, in the same order; the last shape stands for any entries after it.
  */
-export function coverSizes(sizes: string, image: { width: number; height: number }, frameAspect = 1): string {
-  const factor = image.width / image.height / frameAspect
-  if (!Number.isFinite(factor) || factor <= 1.01) return sizes
-  const scale = Math.round(factor * 1000) / 1000
-  return sizes
-    .split(',')
-    .map((entry) => {
+export function coverSizes(sizes: string, image: { width: number; height: number }, frameAspect: number | readonly number[] = 1): string {
+  const entries = sizes.split(',')
+  const scales = entries.map((_, index) => {
+    const frame = typeof frameAspect === 'number' ? frameAspect : (frameAspect[Math.min(index, frameAspect.length - 1)] ?? 1)
+    const factor = image.width / image.height / frame
+    return Number.isFinite(factor) && factor > 1.01 ? Math.round(factor * 1000) / 1000 : 1
+  })
+  if (scales.every((scale) => scale === 1)) return sizes
+  return entries
+    .map((entry, index) => {
+      const scale = scales[index]!
+      if (scale === 1) return entry.trim()
       const [, media = '', length = ''] = SIZES_ENTRY.exec(entry.trim()) ?? []
       const plain = PLAIN_LENGTH.exec(length.trim())
       const scaled = plain ? `${Math.ceil(Number(plain[1]) * scale)}${plain[2]}` : `calc(${length.trim()} * ${scale})`

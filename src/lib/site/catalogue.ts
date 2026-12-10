@@ -232,14 +232,17 @@ export function fabricWording<F extends { usedFor: string | null; description: s
 /* ───────────────────────── The fabric grids, by count (SIDES.md §9, decision 30) ───────────────────────── */
 
 /**
- * How /fabrics lays out its swatches from 1080 px: five or more in today's auto-fill grid
+ * How /fabrics lays out its swatches from 1080 px: six or more in today's auto-fill grid
  * (`auto`), three or four in that many equal columns (`columns`), one or two in the first columns
- * of a three-column grid with the closing line beside them (`beside`). Phones and tablets keep two
- * and three columns whatever the count.
+ * of a three-column grid with the closing line beside them (`beside`). Five (monocuff's shirt
+ * cloths) share one row from 768 px, where three columns would leave two of them a row with an
+ * empty column (and four columns at 1080 px one alone). Phones keep two columns whatever the
+ * count, and tablets three for every other count.
  */
-export type FabricIndexForm = { kind: 'auto' } | { kind: 'columns'; columns: 3 | 4 } | { kind: 'beside' }
+export type FabricIndexForm = { kind: 'auto' } | { kind: 'columns'; columns: 3 | 4 | 5 } | { kind: 'beside' }
 
 export function fabricIndexForm(count: number): FabricIndexForm {
+  if (count === 5) return { kind: 'columns', columns: 5 }
   if (count >= 5) return { kind: 'auto' }
   if (count >= 3) return { kind: 'columns', columns: count as 3 | 4 }
   return { kind: 'beside' }
@@ -248,7 +251,7 @@ export function fabricIndexForm(count: number): FabricIndexForm {
 /**
  * How a fabric page's "Other fabrics" lays out: one to three in the home band's short form (the
  * heading, a note and "All fabrics (n)" take the columns the swatches leave: two or three of four
- * from 1080 px, one of three from 768 px); four in four equal columns from 1080 px (`four`, so no
+ * from 1080 px, one of three from 768 px); four in four equal columns from 768 px (`four`, so no
  * track of the auto-fill row is left empty, SIDES.md decision 30); five or more in the auto-fill row
  * as built.
  *
@@ -271,6 +274,7 @@ export function fabricIndexSizes(form: FabricIndexForm): string {
     case 'auto':
       return '(min-width: 1440px) 245px, (min-width: 1080px) 21vw, (min-width: 768px) 30vw, 46vw'
     case 'columns':
+      if (form.columns === 5) return '(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 16vw, 46vw'
       return form.columns === 3
         ? '(min-width: 1440px) 421px, (min-width: 1080px) 29vw, (min-width: 768px) 30vw, 46vw'
         : '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, (min-width: 768px) 30vw, 46vw'

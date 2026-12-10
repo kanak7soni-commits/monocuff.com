@@ -21,11 +21,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /*
- * The swatch grid follows how many fabrics there are (SIDES.md §9, decision 30): two columns on
- * phones and three on tablets whatever the count; from 1080 px, five or more in as many 210 px
- * columns as fit (four at 1080 px, five from about 1300 px, 245 px wide at 1440 px), three or four
- * in that many equal columns, and one or two in the first columns of a three-column grid with the
- * closing line beside them in the last.
+ * The swatch grid follows how many fabrics there are (SIDES.md §9, decision 30, and
+ * `fabricIndexForm`): two columns on phones whatever the count; five in one row from 768 px;
+ * otherwise three columns on tablets and, from 1080 px, six or more in as many 210 px columns as
+ * fit, three or four in that many equal columns, and one or two in the first columns of a
+ * three-column grid with the closing line beside them in the last.
  */
 
 /** Shop by fabric: every fabric we use, as photographed swatches, each leading to its story. */

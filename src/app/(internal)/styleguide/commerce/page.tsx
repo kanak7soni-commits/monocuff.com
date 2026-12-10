@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { galleryForColour } from '@/lib/product-page'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { modelNote } from '@/lib/size-chart'
 import type { TrackingEvent } from '@/lib/tracking'
@@ -160,7 +161,7 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.productLayout}>
             <ProductGallery
               productName={ink.name}
-              images={ink.images}
+              images={firstColourGallery(ink)}
               modelNote={modelNote(ink.details.model)}
               className={styles.productGallery}
               flatAside={
@@ -189,7 +190,7 @@ export default async function CommerceStyleguidePage() {
             <div className={styles.galleryOnly}>
               <ProductGallery
                 productName={ink.name}
-                label="Photographs of the Oxford Shirt"
+                label="Photographs of the Oxford Shirt, as on the Product board"
                 images={boardGallery(ink)}
                 modelNote={modelNote(ink.details.model)}
                 flatAside={
@@ -206,7 +207,7 @@ export default async function CommerceStyleguidePage() {
           </Demo>
           <Demo caption="Men's gallery: six photographs, no drawing">
             <div className={styles.galleryOnly}>
-              <ProductGallery productName={reading.name} images={reading.images} modelNote={modelNote(reading.details.model)} />
+              <ProductGallery productName={reading.name} images={firstColourGallery(reading)} modelNote={modelNote(reading.details.model)} />
             </div>
           </Demo>
         </Section>
@@ -473,6 +474,14 @@ async function LiveSizeGuides(products: GuideProducts) {
   return <SizeGuides {...products} stock={stock} />
 }
 
+/**
+ * A product's gallery as its page opens: the first colour's photographs and the drawing
+ * (photographs belong to their colour, design/MONOCUFF.md §4.5).
+ */
+function firstColourGallery(product: ProductData): ProductData['images'] {
+  return galleryForColour(product.images, product.colours[0]?.id ?? 0, product.colours.map((colour) => colour.id)).images
+}
+
 /** The atelier's landscape photograph, for the gallery's full-width cell (the shirts are photographed upright). */
 const LANDSCAPE = '/images/editorial/atelier-threading.jpg'
 
@@ -482,8 +491,9 @@ const LANDSCAPE = '/images/editorial/atelier-threading.jpg'
  * every generated shirt image is upright.
  */
 function boardGallery(product: ProductData): ProductData['images'] {
-  const byRole = (role: string) => product.images.filter((image) => image.role === role)
-  if (product.images.some((image) => image.src === LANDSCAPE)) return product.images
+  const images = firstColourGallery(product)
+  const byRole = (role: string) => images.filter((image) => image.role === role)
+  if (images.some((image) => image.src === LANDSCAPE)) return images
   return [
     ...byRole('main'),
     ...byRole('alternate'),

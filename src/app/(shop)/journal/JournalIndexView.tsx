@@ -49,6 +49,7 @@ export function JournalIndexView({
                 kicker={journalLabel(story, only)}
                 headingLevel={2}
                 sizes={grid.sizesFor(position)}
+                frames={grid.framesFor(position)}
               />
             </li>
           ))}

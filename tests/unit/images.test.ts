@@ -21,6 +21,16 @@ describe('cover sizes', () => {
     expect(coverSizes('92vw', landscape, 3 / 2)).toBe('92vw')
   })
 
+  it('takes a frame shape per width where the layout changes it', () => {
+    // The journal's third tile of three: square from 1080 px, 4 : 5 on tablets, 3 : 2 across a phone.
+    expect(coverSizes('(min-width: 1440px) 421px, (min-width: 1080px) 30vw, (min-width: 768px) 30vw, 92vw', landscape, [1, 1, 4 / 5, 3 / 2])).toBe(
+      '(min-width: 1440px) 632px, (min-width: 1080px) 45vw, (min-width: 768px) 57vw, 92vw',
+    )
+    // The last shape stands for the entries after it; a frame as wide as the photograph changes nothing.
+    expect(coverSizes('(min-width: 1080px) 45vw, 44vw', landscape, [3 / 2])).toBe('(min-width: 1080px) 45vw, 44vw')
+    expect(coverSizes('(min-width: 1080px) 45vw, 44vw', landscape, [3 / 2, 4 / 5])).toBe('(min-width: 1080px) 45vw, 83vw')
+  })
+
   it('wraps other lengths in calc() and keeps every media condition', () => {
     expect(coverSizes('(min-width: 768px) and (max-width: 1079px) calc(50vw - 24px), 100vw', landscape)).toBe(
       '(min-width: 768px) and (max-width: 1079px) calc(calc(50vw - 24px) * 1.5), 150vw',
