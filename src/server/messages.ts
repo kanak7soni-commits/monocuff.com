@@ -440,7 +440,7 @@ export async function messagesReadyToSend(limit = 100): Promise<(typeof outbox.$
   })
 }
 
-/** The product a message links to ("…order it at https://…/products/the-reading-coat."), or null. */
+/** The product a message links to ("…order it at https://…/products/the-oxford-shirt."), or null. */
 function productSlugIn(body: string): string | null {
   return /\/products\/([a-z0-9-]+)/.exec(body)?.[1] ?? null
 }
