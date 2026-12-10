@@ -16,8 +16,8 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 
 /** The documents this spec changes and restores, by their screens. */
 const SCREENS = { 'size-charts': '/admin/size-guide', 'settings.appearance': '/admin/settings/appearance' } as const

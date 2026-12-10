@@ -32,9 +32,9 @@ export interface ConfirmField {
 }
 
 export interface ConfirmDialogProps {
-  /** The dialog's heading, a question: "Cancel order TN-0421?" */
+  /** The dialog's heading, a question: "Cancel order MC-0421?" */
   title: string
-  /** The confirming button names exactly what it does: "Cancel order TN-0421". */
+  /** The confirming button names exactly what it does: "Cancel order MC-0421". */
   confirmLabel: string
   /** Shown on the button and announced while the action runs: "Cancelling the order". */
   pendingLabel?: string
@@ -44,7 +44,7 @@ export interface ConfirmDialogProps {
   children?: ReactNode
   /** Fields to fill in before confirming (a reason, an amount, a note). */
   fields?: readonly ConfirmField[]
-  /** Sent with the form, unseen: { number: 'TN-0421' }. */
+  /** Sent with the form, unseen: { number: 'MC-0421' }. */
   hidden?: Record<string, string>
   action: ConfirmAction
   /**
@@ -69,16 +69,16 @@ export interface ConfirmDialogProps {
  * Asks before anything that cannot be undone (cancelling an order, issuing a refund, deactivating
  * a staff member), in the shop's Drawer: a bottom sheet on phones, a panel on the right from
  * 768 px; focus kept inside, Esc and Go back close it, focus returns to the button that opened it.
- * The confirming button names the action ("Cancel order TN-0421"), shows that it is working,
+ * The confirming button names the action ("Cancel order MC-0421"), shows that it is working,
  * and cannot be pressed twice. A refusal is announced inside the dialog, each field's problem
  * beside the field, and the dialog stays open with what was typed; success closes it.
  *
  *   <ConfirmDialog
  *     trigger={{ label: 'Cancel order', variant: 'secondary' }}
- *     title="Cancel order TN-0421?"
- *     confirmLabel="Cancel order TN-0421"
+ *     title="Cancel order MC-0421?"
+ *     confirmLabel="Cancel order MC-0421"
  *     pendingLabel="Cancelling the order"
- *     hidden={{ number: 'TN-0421' }}
+ *     hidden={{ number: 'MC-0421' }}
  *     fields={[{ name: 'reason', label: 'Reason', kind: 'select', options: REASONS }]}
  *     action={cancelOrderAction}
  *   >

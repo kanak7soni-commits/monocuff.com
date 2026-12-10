@@ -129,11 +129,11 @@ describe('the wishlist (§14)', () => {
     await womenOnly()
     // A first visit: no session yet, and none is started for a save that is refused.
     expect(await toggleWishlistChange(reading.productId)).toEqual({ saved: false, changed: false })
-    expect(jar.has('tenter_session')).toBe(false)
+    expect(jar.has('monocuff_session')).toBe(false)
     // An open side's piece is saved as ever, starting the session.
     const ink = await variant('the-ink-coat', 'M')
     expect(await toggleWishlistChange(ink.productId)).toEqual({ saved: true, changed: true })
-    expect(jar.has('tenter_session')).toBe(true)
+    expect(jar.has('monocuff_session')).toBe(true)
     expect(await toggleWishlistChange(reading.productId)).toEqual({ saved: false, changed: false })
     expect(await toggleWishlistChange(ink.productId)).toEqual({ saved: false, changed: true })
   })
@@ -289,9 +289,9 @@ describe('the side cookie (§17.3)', () => {
   it('is not written while one side is off', async () => {
     await womenOnly()
     await setSideAction('men')
-    expect(jar.has('tenter_side')).toBe(false)
+    expect(jar.has('monocuff_side')).toBe(false)
     await bothOpen()
     await setSideAction('men')
-    expect(jar.get('tenter_side')).toBe('men')
+    expect(jar.get('monocuff_side')).toBe('men')
   })
 })

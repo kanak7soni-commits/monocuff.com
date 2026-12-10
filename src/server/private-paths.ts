@@ -8,7 +8,7 @@ import { orders, sessions } from './db/schema'
 import { SESSION_COOKIE } from './session'
 
 /**
- * Who may open the account and an order's private pages (/account/…, /invoice/TN-0396), decided
+ * Who may open the account and an order's private pages (/account/…, /invoice/MC-0396), decided
  * from the session cookie alone. src/proxy.ts asks before any page renders: once a page has begun
  * streaming its shell the status is already 200, so a signed-out visitor could only be sent on by
  * the browser, and another customer's order could only be answered with the not-found page under
@@ -44,7 +44,7 @@ async function owns(viewer: { id: string; userId: string | null }, number: strin
 }
 
 /**
- * `segments` is the path split on "/" (["account", "orders", "TN-0396"]); `cookies` the request's
+ * `segments` is the path split on "/" (["account", "orders", "MC-0396"]); `cookies` the request's
  * cookies. Paths outside the account and the invoices are always allowed.
  */
 export async function privatePathVerdict(

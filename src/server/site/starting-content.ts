@@ -27,7 +27,7 @@ import { store } from '@/theme/store'
 const copy = <T>(value: T): T => structuredClone(value) as T
 
 /**
- * Menus hold the WhatsApp link and "About Tenter", which follow the telephone and the name: stored
+ * Menus hold the WhatsApp link and "About monocuff", which follow the telephone and the name: stored
  * as the facts {{whatsappHref}} and {{name}}, so they keep following them.
  */
 function menusWithFacts(menus: MenusSettings): MenusSettings {

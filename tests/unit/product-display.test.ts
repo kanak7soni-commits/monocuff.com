@@ -271,7 +271,7 @@ describe('tracking', () => {
   // Monday 26 October 2026, 11 am IST
   const now = new Date('2026-10-26T05:30:00Z')
   const events: TrackingEvent[] = [
-    { at: '2026-10-23T11:35:00Z', label: 'Shipped with Blue Dart', location: 'Mumbai' },
+    { at: '2026-10-23T11:35:00Z', label: 'Shipped with Delhivery', location: 'Mumbai' },
     { at: '2026-10-21T13:10:00Z', label: 'Order placed' },
     { at: '2026-10-26T02:42:00Z', label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
   ]
@@ -286,7 +286,7 @@ describe('tracking', () => {
     const steps = trackingSteps(events, { now })
     expect(steps.map((s) => [s.label, s.state])).toEqual([
       ['Order placed', 'done'],
-      ['Shipped with Blue Dart', 'done'],
+      ['Shipped with Delhivery', 'done'],
       ['Arrived at the Mumbai hub', 'current'],
       ['Out for delivery', 'upcoming'],
       ['Delivered', 'upcoming'],
@@ -306,8 +306,8 @@ describe('tracking', () => {
   it('can mark a named step as current and skips steps already scanned', () => {
     const out = [...events, { at: '2026-10-26T04:00:00Z', label: 'Out for delivery' }]
     const steps = trackingSteps(out, { now })
-    expect(steps.map((s) => s.label)).toEqual(['Order placed', 'Shipped with Blue Dart', 'Arrived at the Mumbai hub', 'Out for delivery', 'Delivered'])
+    expect(steps.map((s) => s.label)).toEqual(['Order placed', 'Shipped with Delhivery', 'Arrived at the Mumbai hub', 'Out for delivery', 'Delivered'])
     expect(steps[3]!.state).toBe('current')
-    expect(trackingSteps(events, { now, current: 'Shipped with Blue Dart' })[1]!.state).toBe('current')
+    expect(trackingSteps(events, { now, current: 'Shipped with Delhivery' })[1]!.state).toBe('current')
   })
 })

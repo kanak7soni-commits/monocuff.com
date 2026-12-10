@@ -12,8 +12,8 @@ import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessa
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const STAFF = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const STAFF = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 const ANANYA = { e164: '+919820041873', typed: '98200 41873' }
 
 /** The orders each test makes for Ananya; they leave her account once the test is over. */
@@ -96,7 +96,7 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
   const { status = 'confirmed', cod = false, slug = 'the-moss-crew', colour = 'Moss', size = 'M' } = options
   const [user] = await db<{ id: string; name: string; email: string; mobile: string }[]>`select id, name, email, mobile from users where mobile = ${ANANYA.e164}`
   const [next] = await db<{ n: number }[]>`select nextval('order_number_seq')::int as n`
-  const number = `TN-${String(next!.n).padStart(4, '0')}`
+  const number = `MC-${String(next!.n).padStart(4, '0')}`
   const [v] = await db<{ id: number; stock: number; product_id: number; name: string; fabric_line: string; price: number; hsn: string; src: string; alt: string }[]>`
     select v.id, v.stock, p.id as product_id, p.name, p.fabric_line, p.price, p.hsn, i.src, i.alt
     from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id
@@ -132,9 +132,9 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
 /** A delivered order of Ananya's with a return booked for a refund. */
 async function makeReturn(): Promise<{ order: Made; number: string }> {
   const order = await makeOrder({ status: 'delivered', slug: 'the-roll-neck', colour: 'Ink', size: 'S' })
-  await db`insert into shipments (order_id, carrier, awb, delivery_code, events) values (${order.id}, 'Blue Dart', ${`7731${String(Date.now()).slice(-7)}`}, '4821',
+  await db`insert into shipments (order_id, carrier, awb, delivery_code, events) values (${order.id}, 'Delhivery', ${`7731${String(Date.now()).slice(-7)}`}, '4821',
     ${db.json([
-      { at: new Date(Date.now() - 3 * 86_400_000).toISOString(), label: 'Shipped with Blue Dart', location: 'Mumbai' },
+      { at: new Date(Date.now() - 3 * 86_400_000).toISOString(), label: 'Shipped with Delhivery', location: 'Mumbai' },
       { at: new Date(Date.now() - 86_400_000).toISOString(), label: 'Delivered', location: 'Mumbai' },
     ])})`
   const [next] = await db<{ n: number }[]>`select nextval('return_number_seq')::int as n`
@@ -176,7 +176,7 @@ test.describe('orders in the office', () => {
     // Mark shipped: the AWB is asked for, and a missing one is said beside the field.
     await main(neha).getByRole('button', { name: 'Mark shipped' }).click()
     const ship = neha.getByRole('dialog', { name: 'Mark shipped' })
-    await expect(ship.getByLabel('Courier')).toHaveValue('Blue Dart')
+    await expect(ship.getByLabel('Courier')).toHaveValue('Delhivery')
     await ship.getByRole('button', { name: `Mark order ${order.number} shipped` }).click()
     await expect(ship.getByLabel('AWB')).toBeFocused()
     await expect(ship.getByRole('alert').first()).toContainText('Enter the AWB')
@@ -195,7 +195,7 @@ test.describe('orders in the office', () => {
     await main(page).getByRole('textbox', { name: 'Order number' }).fill(order.number)
     await main(page).getByRole('textbox', { name: 'Mobile number' }).fill(ANANYA.typed)
     await main(page).getByRole('button', { name: 'Track order' }).click()
-    await expect(main(page).getByText(`Shipped with Blue Dart, AWB ${awb}`)).toBeVisible()
+    await expect(main(page).getByText(`Shipped with Delhivery, AWB ${awb}`)).toBeVisible()
 
     // Out for delivery, then delivered.
     await main(neha).getByRole('button', { name: 'Add tracking update' }).click()

@@ -18,8 +18,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * /admin/orders/TN-0421/invoice: the order's GST tax invoice, exactly as the customer's
- * (/invoice/TN-0421), for staff to view, print or send again. Issued once the order has left.
+ * /admin/orders/MC-0421/invoice: the order's GST tax invoice, exactly as the customer's
+ * (/invoice/MC-0421), for staff to view, print or send again. Issued once the order has left.
  */
 export default function OfficeInvoicePage({ params }: { params: Params }) {
   return (

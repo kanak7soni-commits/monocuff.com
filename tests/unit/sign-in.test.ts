@@ -29,7 +29,7 @@ const { BrandProvider } = await import('@/ui/Brand')
 /** The root layout gives every page the store's name; the form states it when the shop cannot be reached. */
 const inShop = (child: ReturnType<typeof h>) =>
   h(BrandProvider, {
-    brand: { name: 'Tenter', wordmark: 'TENTER' },
+    brand: { name: 'monocuff', wordmark: 'monocuff' },
     contact: { phone: '+91 22 6900 0418', phoneHref: 'tel:+912269000418', whatsappHref: 'https://wa.me/912269000418' },
     children: child,
   })
@@ -41,7 +41,7 @@ describe('safeReturnPath', () => {
     expect(safeReturnPath('/women')).toBe('/women')
     expect(safeReturnPath('/checkout')).toBe('/checkout')
     expect(safeReturnPath('/women/coats-jackets?size=S&sort=new#grid')).toBe('/women/coats-jackets?size=S&sort=new#grid')
-    expect(safeReturnPath('/account/orders/TN-0396')).toBe('/account/orders/TN-0396')
+    expect(safeReturnPath('/account/orders/MC-0396')).toBe('/account/orders/MC-0396')
   })
 
   it('falls back to the account when there is nothing to return to', () => {

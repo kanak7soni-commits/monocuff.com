@@ -16,7 +16,7 @@ export interface ActionButtonProps {
   /** Shown and announced while it runs: "Marking packed". */
   pendingLabel: string
   action: ConfirmAction
-  /** Sent with it, unseen: { number: 'TN-0421' }. */
+  /** Sent with it, unseen: { number: 'MC-0421' }. */
   hidden: Record<string, string>
   variant?: 'primary' | 'secondary'
   fullWidth?: boolean

@@ -100,7 +100,7 @@ test.describe('a collection', () => {
   test('reads well, shows the real count and passes an accessibility check', async ({ page }) => {
     const response = await page.goto('/women/coats-jackets', { waitUntil: 'networkidle' })
     expect(response?.status()).toBe(200)
-    await expect(page).toHaveTitle('Women’s coats & jackets | Tenter')
+    await expect(page).toHaveTitle('Women’s coats & jackets | monocuff')
     await expect(page.getByRole('heading', { level: 1, name: 'Coats & jackets' })).toBeVisible()
     await expectCount(page, '5 items')
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Women' })).toHaveAttribute('href', '/women')

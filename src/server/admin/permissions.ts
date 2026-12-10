@@ -174,7 +174,7 @@ export function sectionsInGroup(group: AdminGroupKey): AdminSection[] {
 }
 
 /**
- * The section an office path belongs to, for `aria-current` ("/admin/orders/TN-0421" → orders).
+ * The section an office path belongs to, for `aria-current` ("/admin/orders/MC-0421" → orders).
  * Null outside the sections (the sign-in page, say).
  */
 export function sectionForPath(pathname: string): AdminSectionKey | null {

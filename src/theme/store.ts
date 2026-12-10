@@ -15,66 +15,66 @@ export interface NavItem {
 }
 
 /** The store's name, as customers read it; the labels below that carry it follow it. */
-const NAME = 'Tenter'
+const NAME = 'monocuff'
 
 /** Client services' telephone; its call and WhatsApp links are worked out from it (`telHref`, `whatsappHref`). */
 const PHONE = '+91 22 6900 0418'
 
 export const store = {
   name: NAME,
-  wordmark: 'TENTER',
+  /** The header's and footer's letters: the name as the brand writes it, set as text until the SVG wordmark (src/ui/Wordmark) arrives. */
+  wordmark: 'monocuff',
   /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
   description:
-    'Coats made in Portugal and finished by hand, with knitwear from Italy and Scotland. Complimentary delivery and returns across India, and fittings in Mumbai.',
+    'Men’s shirts in oxford, linen, poplin and denim, from ₹699. Free delivery on orders of ₹999 or more, easy 15-day returns and cash on delivery.',
   /**
    * The browser tab's title on pages without one of their own is the name, then these words:
-   * "Tenter: coats, knitwear and tailoring".
+   * "monocuff: men’s shirts".
    */
-  titleLine: 'coats, knitwear and tailoring',
+  titleLine: 'men’s shirts',
   /**
    * The description and the title's words while the shop sells only women's or only men's clothing
-   * (spec SIDES.md §12.4); a side left out keeps the words above.
+   * (spec SIDES.md §12.4); a side left out keeps the words above. monocuff sells men's shirts only,
+   * so the words above already are the one side's: both stay empty.
    */
   oneSide: {
-    description: {
-      women: 'Coats made in Portugal and finished by hand, with knitwear from Italy. Complimentary delivery and returns across India, and fittings in Mumbai.',
-    },
-    titleLine: { women: 'coats, knitwear and silk' },
+    description: {} as Partial<Record<Side, string>>,
+    titleLine: {} as Partial<Record<Side, string>>,
   },
   /**
    * The browser's toolbar colour on phones (`<meta name="theme-color">`). Keep it the same as the
    * page ground, `--c-chambray` in tokens.css; tests/unit/theme.test.ts checks that they match.
    */
   themeColor: '#f0f1f3',
-  /** Order numbers read TN-0419 (and invoices TN/2026-27/0419); returns read RT-0120. Capital letters only. */
-  orderPrefix: 'TN',
+  /** Order numbers read MC-0419 (and invoices MC/2026-27/0419); returns read RT-0120. Capital letters only. */
+  orderPrefix: 'MC',
   returnPrefix: 'RT',
   /** Names of the cookies and browser storage the shop keeps (also listed on the cookie policy page). */
   storageKeys: {
-    session: 'tenter_session',
-    side: 'tenter_side',
-    pin: 'tenter_pin',
+    session: 'monocuff_session',
+    side: 'monocuff_side',
+    pin: 'monocuff_pin',
     /** The office's own sign-in (staff only; never set for customers). */
-    staff: 'tenter_staff',
+    staff: 'monocuff_staff',
   },
   /** The staff office at /admin: its name in the header and the browser tab. */
   office: {
-    name: 'Atelier office',
+    name: 'monocuff office',
   },
   /** The UPI ID payments are made to, shown in the UPI QR code (the test gateway's stand-in until a real one is connected). */
-  upiPayee: 'tenteratelier@icici',
-  legalName: 'Tenter Atelier Private Limited',
+  upiPayee: 'monocuff@icici',
+  legalName: 'Monocuff Clothing Private Limited',
   registeredOffice: '14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001',
   /** The seller's GST state (CGST + SGST or IGST) is its first two digits: 27, Maharashtra. */
   gstin: '27ABCDE1234F1Z5',
   grievanceOfficer: {
     name: 'Rohan Desai',
-    email: 'grievance@tenter.in',
+    email: 'grievance@monocuff.com',
     phone: '+91 22 6900 0419',
   },
   clientServices: {
     phone: PHONE,
-    email: 'care@tenter.in',
+    email: 'care@monocuff.com',
     hours: 'Monday to Saturday, 10 am to 7 pm IST',
   },
   atelier: {
@@ -116,7 +116,7 @@ export const store = {
     standardDays: { metro: 3, sameState: 3, rest: 5, remote: 7 },
     /** Prefixes treated as remote for delivery estimates (North East, J&K, Ladakh, islands). */
     remotePrefixes: ['18', '19', '78', '79', '744', '682555'],
-    carrier: 'Blue Dart',
+    carrier: 'Delhivery',
   },
   nav: {
     women: [

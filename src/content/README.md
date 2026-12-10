@@ -54,7 +54,7 @@ sells one side: a block's `text`, a page's `descriptionOneSide` and `introOneSid
 or story as it reads in a state; with both sides open it reads exactly as written. The size guide,
 privacy and cookie policies, About, Fittings and the journal carry the settings SIDES.md §12.4 lists.
 
-Every page has `title` (the H1, and the document title before " | Tenter"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 26 October 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
+Every page has `title` (the H1, and the document title before " | monocuff"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 26 October 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 
 ## Rendering blocks
 
@@ -95,7 +95,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - Alterations are ready within seven working days and returned by courier free; a fitting takes about half an hour; video fittings are on WhatsApp and are not recorded.
 - Couriers make 3 delivery attempts before a parcel returns to the atelier.
 - Email replies within one working day; WhatsApp within the hour during opening times (from the boards); accessibility reports answered within 2 working days.
-- Careers address: careers@tenter.in.
+- Careers address: careers@monocuff.com.
 - Gift messages are up to 200 characters; gift parcels never show prices.
 - Pickup is offered on the next three working days, between 10 am and 6 pm.
 
@@ -105,7 +105,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - Pricing errors: the customer may confirm at the correct price or cancel.
 - Exchanges are for another size of the same item only; when the size is sold out, a refund is given instead. Sale items are returnable on the same terms.
 - The express fee is refunded when an item is faulty or wrong, or the express order arrives late.
-- Refunds for gift-card purchases go back to the gift card or as Tenter credit; gifts can be exchanged or credited, and refunds go to the payer.
+- Refunds for gift-card purchases go back to the gift card or as monocuff credit; gifts can be exchanged or credited, and refunds go to the payer.
 - Repairs are charged at cost (materials and labour) for as long as the customer owns the piece. If we damage a piece during an alteration or repair, compensation is capped at the price paid.
 - Liability limits, events outside our control, website content ownership.
 - Governing law: India, with exclusive jurisdiction for the Mumbai courts, without limiting consumer commissions.
@@ -116,14 +116,14 @@ These are standard terms written so that the site reads as finished. Each one is
 - The accessibility statement says new pages are checked with automated tests, a keyboard alone, screen readers on computers and phones, and at up to 400% zoom. Make sure those checks are actually done before launch, or change the sentence in `legal.ts`.
 - Retention periods: an account is deleted after 3 years without a sign-in or order, with 48 hours' notice; invoices and payment records are kept 8 years; returns and repairs 3 years; fitting measurements 3 years after the last fitting; messages 2 years; security logs 1 year.
 - Name the payment aggregator, email/SMS/WhatsApp providers and hosting provider if the lawyer wants them named. The policy says data may be stored outside India.
-- Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `tenter_session`) 90 days (`src/server/session.ts`), the side cookie (`store.storageKeys.side`, `tenter_side`) 1 year (`src/app/actions/subscriptions.ts`). The cookie page takes their names from `src/theme/store.ts`. Update `legal.ts` if either changes or analytics are added; analytics also need a consent control on the cookie page.
+- Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `monocuff_session`) 90 days (`src/server/session.ts`), the side cookie (`store.storageKeys.side`, `monocuff_side`) 1 year (`src/app/actions/subscriptions.ts`). The cookie page takes their names from `src/theme/store.ts`. Update `legal.ts` if either changes or analytics are added; analytics also need a consent control on the cookie page.
 - WhatsApp updates and the newsletter are consent-based (opt-in, never pre-ticked).
 
 **House and journal**
 - The atelier's opening hours (taken to be the same as client services, closed on Sundays) and that visitors are welcome without an appointment.
 - The making story: the Guimarães workshop since 2014, card patterns, a final check by someone who did not sew the coat, rolls with flaws returned to the mill, horn buttons from one batch. Rui Fernandes, head cutter, is a stand-in name from the Journal board.
 - Sleeves can be lengthened by up to 2 cm where there is turn-up at the cuff ("What happens at a fitting").
-- Dispatch from the Mumbai atelier, packed in tissue in a Tenter box.
+- Dispatch from the Mumbai atelier, packed in tissue in a monocuff box.
 - Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days). The Product board says "2 to 4 working days to most PIN codes" and "Arrives in 3 to 5 working days"; choose one promise and set it in `store.ts`.
 - Credits: photographs other than cottonbro studio's come from Pexels contributors whose names are not recorded in `src/data/images.json`; they are credited as "Pexels" with a link to each photograph. The Irish linen swatch has no Pexels id in `images.json`, so its row has no link; record the id (or replace the photograph). A photograph served at two paths (the double-faced wool close-up is also the Ink Coat's fabric view) is credited once. All photography is a stand-in to be replaced (DESIGN.md §14).
 - The women's body measurements come from the Size Guide board; men's coat EU sizes are chest + 10 (40 = 50); men's knitwear chest ranges and glove sizes are standard. Confirm them against the client's own blocks.

@@ -74,7 +74,7 @@ beforeEach(async () => {
   await db.delete(rateLimitHits)
 })
 
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' }
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
 
 async function actor(role: StaffRole): Promise<Actor> {
   const [row] = await db.select({ id: staff.id, role: staff.role }).from(staff).where(eq(staff.email, EMAIL[role]))
@@ -84,7 +84,7 @@ async function actor(role: StaffRole): Promise<Actor> {
 /** A browser signed in to the office as one of the seeded staff. */
 async function office(role: StaffRole): Promise<Browser> {
   const browser = newBrowser()
-  const signedIn = await asBrowser(browser, () => signInStaff(EMAIL[role], 'atelier-office-2026'))
+  const signedIn = await asBrowser(browser, () => signInStaff(EMAIL[role], 'monocuff-office-2026'))
   if (!signedIn.ok) throw new Error(signedIn.message)
   return browser
 }
@@ -194,7 +194,7 @@ const in3Days = () => istDateValue(addDays(new Date(), 3))
 async function packAndShip(number: string, awb: string, arrives = in3Days()) {
   const neha = await actor('assistant')
   expect(await markPacked(neha, { number })).toMatchObject({ ok: true })
-  const shipped = await shipOrder(neha, { number, carrier: 'Blue Dart', awb, arrives })
+  const shipped = await shipOrder(neha, { number, carrier: 'Delhivery', awb, arrives })
   expect(shipped).toMatchObject({ ok: true })
   const [shipment] = await db.select().from(shipments).where(eq(shipments.orderId, (await orderOf(number)).id))
   return shipment!
@@ -213,13 +213,13 @@ const nextAwb = () => `7731${String(2_000_000 + ++awbs).padStart(7, '0')}`
 
 describe('who may do what', () => {
   const MANAGERS_ONLY = 'Only managers and owners can do this.'
-  const unknownOrder = { number: 'TN-9999' }
+  const unknownOrder = { number: 'MC-9999' }
   const unknownReturn = { number: 'RT-9999' }
 
   it('lets every role pack, send, track, deliver, note and process returns, and only managers and owners cancel or refund', async () => {
     const steps: [string, (a: Actor) => Promise<{ ok: boolean; message?: string }>, StaffRole[]][] = [
       ['pack', (a) => markPacked(a, unknownOrder), ['owner', 'manager', 'assistant']],
-      ['ship', (a) => shipOrder(a, { ...unknownOrder, carrier: 'Blue Dart', awb: '77312045881', arrives: in3Days() }), ['owner', 'manager', 'assistant']],
+      ['ship', (a) => shipOrder(a, { ...unknownOrder, carrier: 'Delhivery', awb: '77312045881', arrives: in3Days() }), ['owner', 'manager', 'assistant']],
       ['track', (a) => addTrackingEvent(a, { ...unknownOrder, kind: 'in_transit', place: 'Bhiwandi' }), ['owner', 'manager', 'assistant']],
       ['deliver', (a) => markDelivered(a, unknownOrder), ['owner', 'manager', 'assistant']],
       ['note', (a) => addOrderNote(a, { ...unknownOrder, body: 'Called the customer.' }), ['owner', 'manager', 'assistant']],
@@ -298,7 +298,7 @@ describe('packing, sending and delivering an order', () => {
     const neha = await actor('assistant')
 
     // Not before it is packed; packed once.
-    expect(await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: '77312045999', arrives: in3Days() })).toEqual({
+    expect(await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '77312045999', arrives: in3Days() })).toEqual({
       ok: false,
       message: `Order ${order.number} has not been packed yet. Mark it packed first.`,
     })
@@ -311,9 +311,9 @@ describe('packing, sending and delivering an order', () => {
     expect(packed.ok && packed.order.upcoming).toEqual(['Shipped', 'Out for delivery', 'Delivered'])
 
     // The AWB and the date are checked, beside their fields.
-    const badAwb = await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: '12 34', arrives: in3Days() })
+    const badAwb = await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '12 34', arrives: in3Days() })
     expect(badAwb).toMatchObject({ ok: false, fieldErrors: { awb: 'Enter the AWB as printed on the label: 8 to 20 letters and digits.' } })
-    const past = await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: '77312045999', arrives: istDateValue(addDays(new Date(), -1)) })
+    const past = await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '77312045999', arrives: istDateValue(addDays(new Date(), -1)) })
     expect(past).toMatchObject({ ok: false, fieldErrors: { arrives: 'The delivery date cannot be in the past.' } })
     expect(await shipOrder(neha, { number: order.number, carrier: 'Pigeon post', awb: '77312045999', arrives: in3Days() })).toMatchObject({
       ok: false,
@@ -321,12 +321,12 @@ describe('packing, sending and delivering an order', () => {
     })
 
     // Shipped: the shipment, a 4-digit delivery code and the first scans.
-    const shipped = await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: '7731 2045 999', arrives: in3Days() })
+    const shipped = await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '7731 2045 999', arrives: in3Days() })
     expect(shipped).toMatchObject({ ok: true })
     const [shipment] = await db.select().from(shipments).where(eq(shipments.orderId, order.id))
-    expect(shipment).toMatchObject({ carrier: 'Blue Dart', awb: '77312045999' })
+    expect(shipment).toMatchObject({ carrier: 'Delhivery', awb: '77312045999' })
     expect(shipment!.deliveryCode).toMatch(/^\d{4}$/)
-    expect(shipment!.events.map((e) => e.label)).toEqual(['Packed at the atelier', 'Shipped with Blue Dart'])
+    expect(shipment!.events.map((e) => e.label)).toEqual(['Packed at the atelier', 'Shipped with Delhivery'])
     expect((await orderOf(order.number)).status).toBe('shipped')
 
     // The customer is sent the AWB, the tracking link and the GST invoice by email, and the code to the mobile only (on WhatsApp, as chosen).
@@ -334,7 +334,7 @@ describe('packing, sending and delivering an order', () => {
     expect(email!.subject).toBe(`Your order ${order.number} is on its way`)
     expect(email!.body).toContain('The tracking number (AWB) is 77312045999.')
     expect(email!.body).toContain('http://localhost:3000/track')
-    expect(email!.body).toMatch(/GST tax invoice TN\/\d{4}-\d{2}\/\d{4}, dated/)
+    expect(email!.body).toMatch(/GST tax invoice MC\/\d{4}-\d{2}\/\d{4}, dated/)
     expect(email!.body).toContain('HSN')
     expect(email!.body).toContain('IGST 18%') // Bengaluru is in another state than the seller.
     expect(email!.body).not.toContain(shipment!.deliveryCode!)
@@ -347,12 +347,12 @@ describe('packing, sending and delivering an order', () => {
 
     // Track an order (the guest's own lookup) shows the carrier, the AWB and the scans.
     const tracked = await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))
-    expect(tracked.ok && tracked.order).toMatchObject({ status: 'shipped', statusName: 'On its way', carrier: 'Blue Dart', awb: '77312045999' })
+    expect(tracked.ok && tracked.order).toMatchObject({ status: 'shipped', statusName: 'On its way', carrier: 'Delhivery', awb: '77312045999' })
 
     // The same AWB cannot go on another order.
     const other = await place([{ id: gloves.id }])
     await markPacked(neha, { number: other.number })
-    expect(await shipOrder(neha, { number: other.number, carrier: 'Blue Dart', awb: '77312045999', arrives: in3Days() })).toMatchObject({
+    expect(await shipOrder(neha, { number: other.number, carrier: 'Delhivery', awb: '77312045999', arrives: in3Days() })).toMatchObject({
       ok: false,
       fieldErrors: { awb: `This AWB is already on order ${order.number}. Check the label.` },
     })
@@ -388,7 +388,7 @@ describe('packing, sending and delivering an order', () => {
     expect(done.ok && done.order.events.map((e) => e.label)).toEqual([
       'Order placed',
       'Packed at the atelier',
-      'Shipped with Blue Dart',
+      'Shipped with Delhivery',
       'In transit',
       'Out for delivery',
       'Delivered',
@@ -483,7 +483,7 @@ describe('cancelling an order', () => {
     expect((await orderOf(order.number)).paymentStatus).toBe('refunded')
     const [refunded] = await sent(order.email, 'refund-issued')
     expect(refunded!.subject).toBe('Your refund is on its way')
-    expect(refunded!.body).toMatch(/We have refunded ₹[\d,]+ for order TN-\d+ to your card ending 1111\. It should reach you by \w+day \d+ \w+, within 5 to 7 working days depending on your bank\./)
+    expect(refunded!.body).toMatch(/We have refunded ₹[\d,]+ for order MC-\d+ to your card ending 1111\. It should reach you by \w+day \d+ \w+, within 5 to 7 working days depending on your bank\./)
     expect(await payRefund(arjun, { refundId: pending!.id })).toEqual({ ok: false, message: 'This refund has already been paid.' })
     expect((await listRefundsOwed()).some((r) => r.orderNumber === order.number)).toBe(false)
     // Newest first; the cancellation and its refund were written in one transaction.
@@ -745,7 +745,7 @@ describe('returns', () => {
 
     expect(await markPickedUp(neha, { number: returnNumber })).toMatchObject({ ok: true })
     const [picked] = await sent(order.email, 'return-picked-up')
-    expect(picked!.body).toMatch(/We have collected your Tenter return RT-\d+\. Once it reaches us, we check it within 2 working days and refund ₹[\d,]+ to your card ending 1111\./)
+    expect(picked!.body).toMatch(/We have collected your monocuff return RT-\d+\. Once it reaches us, we check it within 2 working days and refund ₹[\d,]+ to your card ending 1111\./)
 
     // Received through the action, as the form sends it: restocked, with its condition.
     const officeNeha = await office('assistant')
@@ -776,7 +776,7 @@ describe('returns', () => {
     const [refund] = await db.select().from(refunds).where(eq(refunds.returnId, ret!.id))
     expect(refund).toMatchObject({ amount: 14_500_00, status: 'processed', reason: 'returned' })
     const [message] = await sent(order.email, 'return-refunded')
-    expect(message!.body).toMatch(/We have refunded ₹14,500 for your return RT-\d+ \(order TN-\d+\) to your card ending 1111\. It should reach you by/)
+    expect(message!.body).toMatch(/We have refunded ₹14,500 for your return RT-\d+ \(order MC-\d+\) to your card ending 1111\. It should reach you by/)
     expect(await refundReturn(arjun, { number: returnNumber, amount: '100', method: 'original' })).toEqual({ ok: false, message: `Return ${returnNumber} has already been refunded.` })
     expect(await auditOf(returnNumber, 'return')).toEqual(['return.refunded', 'return.received', 'return.picked_up'])
   })
@@ -800,7 +800,7 @@ describe('returns', () => {
     expect(await stockOf(wanted.id)).toBe(1)
     const [exchange] = await db.select().from(stockMovements).where(and(eq(stockMovements.variantId, wanted.id), eq(stockMovements.reason, 'exchange')))
     expect(exchange).toMatchObject({ delta: -1, staffId: neha.id })
-    expect((await sent(order.email, 'return-picked-up'))[0]!.body).toMatch(/We have collected your Tenter exchange RT-\d+ and handed over size M\./)
+    expect((await sent(order.email, 'return-picked-up'))[0]!.body).toMatch(/We have collected your monocuff exchange RT-\d+ and handed over size M\./)
 
     const [line] = await db.select({ id: returnLines.id }).from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId)).where(eq(returns.number, returnNumber))
     const stockBefore = await stockOf(bought.id)
@@ -887,10 +887,10 @@ describe('notes, lists and the outbox', () => {
   })
 
   it('shows staff what customers were sent, never a sign-in code, and a code cannot be found by searching for it', async () => {
-    await db.insert(outbox).values({ channel: 'sms', recipient: '+919900188888', template: 'sign-in-code', body: '482913 is your Tenter sign-in code. It expires in 10 minutes. Do not share it with anyone.' })
+    await db.insert(outbox).values({ channel: 'sms', recipient: '+919900188888', template: 'sign-in-code', body: '482913 is your monocuff sign-in code. It expires in 10 minutes. Do not share it with anyone.' })
     const listed = await listMessages({ q: '99001 88888' })
     expect(listed.rows).toHaveLength(1)
-    expect(listed.rows[0]!.body).toBe('•••••• is your Tenter sign-in code. It expires in •• minutes. Do not share it with anyone.')
+    expect(listed.rows[0]!.body).toBe('•••••• is your monocuff sign-in code. It expires in •• minutes. Do not share it with anyone.')
     expect((await listMessages({ q: '482913' })).total).toBe(0)
 
     const order = await place([{ id: (await variant('the-driving-gloves', 'Chestnut', '8')).id }])
@@ -899,24 +899,24 @@ describe('notes, lists and the outbox', () => {
   })
 
   it('shows a customer signed in to their account the new state of their order', async () => {
-    // Ananya's order on its way (seeded TN-0396) is delivered from the office.
-    const [ananya] = await db.select({ id: orders.userId }).from(orders).where(eq(orders.number, 'TN-0396'))
-    await addTrackingEvent(await actor('assistant'), { number: 'TN-0396', kind: 'out_for_delivery' })
-    await deliver('TN-0396')
+    // Ananya's order on its way (seeded MC-0396) is delivered from the office.
+    const [ananya] = await db.select({ id: orders.userId }).from(orders).where(eq(orders.number, 'MC-0396'))
+    await addTrackingEvent(await actor('assistant'), { number: 'MC-0396', kind: 'out_for_delivery' })
+    await deliver('MC-0396')
     const { listOrdersForUser } = await import('@/server/orders')
     const mine = await listOrdersForUser(ananya!.id!)
-    const tn0396 = mine.find((o) => o.number === 'TN-0396')!
-    expect(tn0396.status).toBe('delivered')
-    expect(tn0396.shipment!.events.at(-1)).toMatchObject({ label: 'Delivered' })
+    const mc0396 = mine.find((o) => o.number === 'MC-0396')!
+    expect(mc0396.status).toBe('delivered')
+    expect(mc0396.shipment!.events.at(-1)).toMatchObject({ label: 'Delivered' })
     // Ananya chose WhatsApp updates at checkout.
     expect((await sent('+919820041873', 'order-delivered'))[0]!.channel).toBe('whatsapp')
-    expect((await sent('ananya.rao@gmail.com', 'order-delivered'))[0]!.body).toContain('/account/orders/TN-0396')
+    expect((await sent('ananya.rao@gmail.com', 'order-delivered'))[0]!.body).toContain('/account/orders/MC-0396')
   })
 })
 
 describe('messages written with the change', () => {
   it('writes a customer message in the transaction of its change, so a change rolled back sends nothing', async () => {
-    const recipient = { email: 'rolled.back@example.in', mobile: '+919811100001', whatsapp: false, orderNumber: 'TN-9998' }
+    const recipient = { email: 'rolled.back@example.in', mobile: '+919811100001', whatsapp: false, orderNumber: 'MC-9998' }
     await db
       .transaction(async (tx) => {
         await sendOrderCancelled({ ...recipient, reason: 'customer', refund: null }, tx)
@@ -932,13 +932,13 @@ describe('messages written with the change', () => {
     const order = await place([{ id: (await variant('the-driving-gloves', 'Chestnut', '8')).id }])
     const neha = await actor('assistant')
     // Not packed yet: shipping is refused and the customer hears nothing.
-    expect(await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: nextAwb(), arrives: in3Days() })).toMatchObject({ ok: false })
+    expect(await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: nextAwb(), arrives: in3Days() })).toMatchObject({ ok: false })
     expect(await sent(order.email, 'order-dispatched')).toHaveLength(0)
     await packAndShip(order.number, nextAwb())
     expect(await sent(order.email, 'order-dispatched')).toHaveLength(1)
     expect(await sent(order.mobile, 'order-dispatched')).toHaveLength(1)
     // Pressed again: refused, and no second message.
-    expect(await shipOrder(neha, { number: order.number, carrier: 'Blue Dart', awb: nextAwb(), arrives: in3Days() })).toMatchObject({ ok: false })
+    expect(await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: nextAwb(), arrives: in3Days() })).toMatchObject({ ok: false })
     expect(await sent(order.email, 'order-dispatched')).toHaveLength(1)
   })
 })

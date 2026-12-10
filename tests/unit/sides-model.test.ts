@@ -170,7 +170,7 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
     expect(linkIsOpen('/fabrics/loden', women, lists)).toBe(false)
     expect(linkIsOpen('/fabrics/irish-linen', women, lists)).toBe(true)
     // Written pages, the shop's own pages, indexes and other sites are open.
-    for (const href of ['/help/size-guide#men-coats', '/journal', '/fabrics', '/gift-cards', '/', 'https://wa.me/912240001234', 'mailto:care@tenter.in']) {
+    for (const href of ['/help/size-guide#men-coats', '/journal', '/fabrics', '/gift-cards', '/', 'https://wa.me/912240001234', 'mailto:care@monocuff.com']) {
       expect(linkIsOpen(href, women, lists), href).toBe(true)
     }
     // A list left out is not looked up.
@@ -340,14 +340,14 @@ describe('the default share image (§5.3, §17.5)', () => {
       const first = Array.isArray(images) ? images[0] : images
       return typeof first === 'object' && first && 'url' in first ? String(first.url) : String(first)
     }
-    expect(imageOf(siteMetadata({ name: 'Tenter', description: 'd', sides: { women: false, men: true } }))).toContain('reading-coat-wide')
-    expect(imageOf(siteMetadata({ name: 'Tenter', description: 'd', sides: { women: true, men: true } }))).toContain('women-hero-fog')
-    expect(imageOf(pageMetadata({ title: 'Gift cards', description: 'd', path: '/gift-cards', siteName: 'Tenter', sides: { women: false, men: true } }))).toContain('reading-coat-wide')
+    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd', sides: { women: false, men: true } }))).toContain('reading-coat-wide')
+    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd', sides: { women: true, men: true } }))).toContain('women-hero-fog')
+    expect(imageOf(pageMetadata({ title: 'Gift cards', description: 'd', path: '/gift-cards', siteName: 'monocuff', sides: { women: false, men: true } }))).toContain('reading-coat-wide')
     const own = { src: '/images/editorial/layered-for-evening.jpg', width: 1600, height: 1067, alt: 'A photograph' }
-    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'Tenter', image: own, sides: { women: false, men: true } }))).toContain('layered-for-evening')
+    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'monocuff', image: own, sides: { women: false, men: true } }))).toContain('layered-for-evening')
     // Canonical addresses never change with the sides.
-    const a = pageMetadata({ title: 'Coats', description: 'd', path: '/women/coats-jackets', siteName: 'Tenter', sides: { women: true, men: false } })
-    const b = pageMetadata({ title: 'Coats', description: 'd', path: '/women/coats-jackets', siteName: 'Tenter' })
+    const a = pageMetadata({ title: 'Coats', description: 'd', path: '/women/coats-jackets', siteName: 'monocuff', sides: { women: true, men: false } })
+    const b = pageMetadata({ title: 'Coats', description: 'd', path: '/women/coats-jackets', siteName: 'monocuff' })
     expect(a.alternates?.canonical).toEqual(b.alternates?.canonical)
   })
 })

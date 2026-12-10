@@ -6,12 +6,12 @@ import styles from './layout.module.css'
 
 /**
  * Every office page is private: out of search results (the proxy also sends X-Robots-Tag), titled
- * "Orders | Atelier office" with the office's name now (Settings, Store details).
+ * "Orders | monocuff office" with the office's name now (Settings, Store details).
  */
 export async function generateMetadata(): Promise<Metadata> {
   const { store } = await getSettings()
   return {
-    // `absolute`: a page without its own title (the office's 404) is "Atelier office", not "Atelier office | Tenter".
+    // `absolute`: a page without its own title (the office's 404) is "monocuff office", not "monocuff office | monocuff".
     title: { absolute: store.officeName, template: `%s | ${store.officeName}` },
     robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   }

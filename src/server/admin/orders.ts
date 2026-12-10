@@ -343,7 +343,7 @@ async function lockOrder(tx: Tx, number: string): Promise<OrderRow | null> {
   return order ?? null
 }
 
-/** "Order TN-0421 is delivered", for refusals: the status in the office's words. */
+/** "Order MC-0421 is delivered", for refusals: the status in the office's words. */
 function orderIs(order: OrderRow): string {
   return `Order ${order.number} is ${statusChip('order', order.status).label.toLowerCase()}`
 }

@@ -82,7 +82,7 @@ export async function activeOwnerCount(): Promise<number> {
 }
 
 export interface ActivityEntry extends AuditEntry {
-  /** What the entry is about, in words ("Order TN-0421", "The Ink Coat in Ink, size M"), when it is not the staff member themselves. */
+  /** What the entry is about, in words ("Order MC-0421", "The Ink Coat in Ink, size M"), when it is not the staff member themselves. */
   subject: string | null
 }
 

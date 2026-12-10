@@ -208,9 +208,9 @@ describe('search with one side open (§4.6, §8)', () => {
     expect(searchLede(both)).toBe('Search by name, fabric or colour, across women and men.')
     expect(searchLede(women)).toBe('Search by name, fabric or colour.')
     expect(searchLede(men)).toBe('Search by name, fabric or colour.')
-    expect(searchDescription('Tenter', both)).toBe('Search Tenter for coats, knitwear, tailoring and accessories, across women and men.')
-    expect(searchDescription('Tenter', women)).toBe('Search Tenter for women’s coats, knitwear, dresses and accessories.')
-    expect(searchDescription('Tenter', men)).toBe('Search Tenter for men’s coats, knitwear, tailoring and accessories.')
+    expect(searchDescription('monocuff', both)).toBe('Search monocuff for coats, knitwear, tailoring and accessories, across women and men.')
+    expect(searchDescription('monocuff', women)).toBe('Search monocuff for women’s coats, knitwear, dresses and accessories.')
+    expect(searchDescription('monocuff', men)).toBe('Search monocuff for men’s coats, knitwear, tailoring and accessories.')
   })
 })
 

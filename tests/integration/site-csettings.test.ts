@@ -42,8 +42,8 @@ vi.mock('next/cache', () => ({
   refresh: () => {},
 }))
 
-const PASSWORD = 'atelier-office-2026'
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' }
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
 const office: Partial<Record<StaffRole, Browser>> = {}
 const TO_FORM = { store: storeToForm, contact: contactToForm, policies: policiesToForm, delivery: deliveryToForm } as const
 
@@ -117,7 +117,7 @@ describe('who may change the settings', () => {
       store: { season: 'Spring 2027' },
       contact: { 'clientServices.hours': 'Monday to Sunday, 10 am to 8 pm IST' },
       policies: { returnDays: '45' },
-      delivery: { carrier: 'Delhivery' },
+      delivery: { carrier: 'Blue Dart' },
     }
     for (const group of Object.keys(changes) as FormGroup[]) {
       for (const role of ['manager', 'assistant'] as const) {
@@ -132,7 +132,7 @@ describe('who may change the settings', () => {
     expect(settings.store.season).toBe('Spring 2027')
     expect(settings.contact.clientServices.hours).toBe('Monday to Sunday, 10 am to 8 pm IST')
     expect(settings.policies.returnDays).toBe(45)
-    expect(settings.delivery.carrier).toBe('Delhivery')
+    expect(settings.delivery.carrier).toBe('Blue Dart')
   })
 
   it('lets managers and owners change the menus and footer, never assistants', async () => {
@@ -488,7 +488,7 @@ describe('the shop follows the settings at once', () => {
 
   it('writes messages with the store’s name and courier as they are now', async () => {
     expect((await saveSettings('owner', 'store', { name: 'Loom & Co' })).ok).toBe(true)
-    expect((await saveSettings('owner', 'delivery', { carrier: 'Delhivery' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'delivery', { carrier: 'Blue Dart' })).ok).toBe(true)
     await bagWith('the-driving-gloves', '8')
     const placed = await placeOrder(checkout({ method: 'cod' }))
     expect(placed.ok).toBe(true)
@@ -498,7 +498,7 @@ describe('the shop follows the settings at once', () => {
       .from(outbox)
       .where(and(eq(outbox.template, 'order-confirmed'), like(outbox.body, `%${placed.orderNumber}%`)))
       .limit(1)
-    expect(message!.body).toMatch(/^Thank you, Meera\. Your Loom & Co order TN-\d+ is confirmed\./)
-    expect(message!.body).toContain('as soon as Delhivery collects your parcel')
+    expect(message!.body).toMatch(/^Thank you, Meera\. Your Loom & Co order MC-\d+ is confirmed\./)
+    expect(message!.body).toContain('as soon as Blue Dart collects your parcel')
   })
 })

@@ -121,7 +121,7 @@ describe('MobileMenu', () => {
 
   it('lists the side in the path with counts, and marks the current section as the desktop row does', () => {
     pathname = '/fabrics/loden'
-    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Tenter', wordmark: 'TENTER' }, regionLine: 'Delivering across India. Prices in ₹, including GST.' }))
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'monocuff', wordmark: 'monocuff' }, regionLine: 'Delivering across India. Prices in ₹, including GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-label="Women’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)

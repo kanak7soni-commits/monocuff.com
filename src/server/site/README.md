@@ -89,8 +89,8 @@ policies, delivery, appearance, sides) hold no facts; the announcement and menus
 "women", "men") and `{{clothingPhrase}}` ("women’s and men’s clothing", "women’s clothing", "men’s
 clothing") are worked out from `settings.sides` (group Shop in the facts menu). The store-wide
 wording follows the sides too: `storeWording(settings)` (src/lib/site/settings.ts) gives the
-description (search engines, link previews, structured data) and the default title ("Tenter: coats,
-knitwear and tailoring"), each with the one-side version written in Settings, Store details
+description (search engines, link previews, structured data) and the default title ("monocuff: men’s
+shirts"), each with the one-side version written in Settings, Store details
 (`store.oneSide.description.women`, `.titleLine.men`…; empty keeps the main words); the root
 layout's metadata uses it. The region line under the footer and the phone menu is a menus value
 (`menus.footer.regionLine`) that staff write; it may use these facts.
@@ -147,7 +147,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while Read next or a home band offers it), `restoreStory` |
 | Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used), `getUploadedPhotograph(id)`, `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage), `updatePhotograph`, `removePhotograph` (refused while used) |
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `whereStoryChosen(slug)`, `photographUsage()`, `placesSentence(places)` |
-| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Tenter", never "About {{name}}") |
+| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About monocuff", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext()` (facts with values now, site addresses), `loadDocumentEditor(key)` (document, history, context) |
 | Pickers (`products.ts`) | `searchShopProducts(q)`, `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
 | Screens (`overview.ts`) | `lastChange(section)`, `lastChanges(sections)`, `SECTION_SOURCES` |

@@ -62,7 +62,7 @@ export function placedLabel(date: Date, now = new Date()): string {
   return istParts(date).year === istParts(now).year ? formatDayMonth(date) : formatFullDate(date)
 }
 
-/** Where a refund goes: "your card ending 4417", "the UPI account you paid from", "your Tenter credit" (the store's name now). */
+/** Where a refund goes: "your card ending 4417", "the UPI account you paid from", "your monocuff credit" (the store's name now). */
 export function refundDestination(paidWith: PaidWith | null, refundTo: 'original' | 'credit', storeName: string): string {
   if (refundTo === 'credit') return `your ${storeName} credit`
   switch (paidWith?.method) {

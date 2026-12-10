@@ -181,8 +181,8 @@ export function isReturnNumber(value: unknown): value is string {
 }
 
 /**
- * What staff type in an order search, read as an order number when it can be one: "TN-0421",
- * "tn0421", "421" → "TN-0421". Null otherwise.
+ * What staff type in an order search, read as an order number when it can be one: "MC-0421",
+ * "mc0421", "421" → "MC-0421". Null otherwise.
  */
 export function orderNumberFromSearch(raw: string): string | null {
   const match = raw.trim().toUpperCase().replace(/\s+/g, '').match(new RegExp(`^(?:${store.orderPrefix})?-?(\\d{1,6})$`))
@@ -223,7 +223,7 @@ function auditedRoute(method: unknown, payee: unknown): string {
 }
 
 /**
- * A line of detail for an audit entry about an order or a return, in words: "Blue Dart, AWB
+ * A line of detail for an audit entry about an order or a return, in words: "Delhivery, AWB
  * 77312045881. Arrives Saturday 31 October.", "₹12,800 to UPI ID meera@okaxis. A gesture of
  * goodwill." Null when there is nothing to add to the entry's label.
  */

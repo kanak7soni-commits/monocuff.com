@@ -49,7 +49,7 @@ export function adminSignInHref(next?: string | null): string {
 
 /**
  * Whether `pathname` is a section's page or below it, for the navigation's `aria-current`:
- * "/admin/orders/TN-0421" is in Orders; the overview ("/admin") matches only itself.
+ * "/admin/orders/MC-0421" is in Orders; the overview ("/admin") matches only itself.
  */
 export function isInSection(href: string, pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/'

@@ -3,13 +3,13 @@ import { Breadcrumbs, type BreadcrumbItem } from '@/ui/Breadcrumbs'
 import styles from './PageHeader.module.css'
 
 export interface PageHeaderProps {
-  /** The page's h1: "Orders", "Order TN-0421". */
+  /** The page's h1: "Orders", "Order MC-0421". */
   title: ReactNode
   /** A line under the title: "Placed Thursday 29 October, 10:12 am by Ananya Rao". */
   description?: ReactNode
   /** Status chips beside the title (StatusChip). */
   status?: ReactNode
-  /** The way back up: [{ label: 'Orders', href: '/admin/orders' }, { label: 'TN-0421' }]. */
+  /** The way back up: [{ label: 'Orders', href: '/admin/orders' }, { label: 'MC-0421' }]. */
   breadcrumbs?: BreadcrumbItem[]
   /** The page's actions, at the end of the title row on wide screens and under it on phones. One primary button at most. */
   actions?: ReactNode

@@ -106,7 +106,7 @@ const testPanel = (page: Page) => page.getByRole('region', { name: 'Test payment
 
 /** The confirmation page for the order just placed; returns its number. */
 async function expectConfirmation(page: Page, firstName: string): Promise<string> {
-  await page.waitForURL(/\/order\/TN-\d+$/)
+  await page.waitForURL(/\/order\/MC-\d+$/)
   await expect(page.getByRole('heading', { level: 1, name: `Thank you, ${firstName}` })).toBeVisible()
   const number = page.url().split('/').pop()!
   const m = main(page)
@@ -158,7 +158,7 @@ test.describe('checkout', () => {
     await expect(page.getByRole('heading', { name: 'Approve the payment in your UPI app' })).toBeVisible()
     await expect(main(page).getByText('meera@okhdfcbank')).toBeVisible()
     await expect(page.getByRole('timer')).toContainText(/[45]:\d\d left to approve/)
-    await expect(main(page).getByText('Tenter Atelier Private Limited').first()).toBeVisible()
+    await expect(main(page).getByText('Monocuff Clothing Private Limited').first()).toBeVisible()
     await expect(testPanel(page)).toBeVisible()
     await check(page)
     // At 320 px the long "Cancel and choose another way to pay" wraps inside its button instead of running off the screen.
@@ -203,7 +203,7 @@ test.describe('checkout', () => {
       await track.getByRole('button', { name: 'Track order' }).click()
       await expect(track.getByRole('heading', { level: 2, name: /^Arrives / })).toBeVisible({ timeout: 2000 })
     }).toPass({ timeout: 30_000 })
-    await expect(track).toContainText('Confirmed. We send the tracking number as soon as Blue Dart collects your parcel.')
+    await expect(track).toContainText('Confirmed. We send the tracking number as soon as Delhivery collects your parcel.')
     await expect(track).not.toContainText('Confirmed. Arrives')
     await expectProfessionalCopy(page)
   })
@@ -420,7 +420,7 @@ test.describe('checkout', () => {
   test('a remembered PIN code fills in the address; one in another state is shown by the field', async ({ page }) => {
     const drawer = await addToBag(page, 'the-driving-gloves', '7.5')
     // A PIN code checked on a product page is remembered in this browser and fills in the address.
-    await page.evaluate(() => window.localStorage.setItem('tenter_pin', '110017'))
+    await page.evaluate(() => window.localStorage.setItem('monocuff_pin', '110017'))
     await goToCheckout(page, drawer)
     const m = main(page)
     await expect(m.getByLabel('PIN code')).toHaveValue('110017')
@@ -572,7 +572,7 @@ test.describe('checkout', () => {
 
   test('payment, gateway and order pages for unknown payments and orders are the 404 page', async ({ page }) => {
     const id = '00000000-0000-4000-8000-000000000000'
-    for (const path of [`/checkout/pay/${id}`, `/pay/test/${id}`, '/order/TN-9999', '/order/not-an-order']) {
+    for (const path of [`/checkout/pay/${id}`, `/pay/test/${id}`, '/order/MC-9999', '/order/not-an-order']) {
       await page.goto(path)
       await expectNotFound(page)
     }

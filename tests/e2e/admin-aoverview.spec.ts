@@ -12,8 +12,8 @@ import { expectProfessionalCopy } from './helpers'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const STAFF = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const STAFF = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 
 test.beforeEach(async () => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
@@ -63,7 +63,7 @@ const istDate = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().
 /** A guest's paid order waiting to be packed, placed a minute ago (so it counts today). */
 async function orderToPack(): Promise<{ id: string; number: string }> {
   const [next] = await db<{ n: number }[]>`select nextval('order_number_seq')::int as n`
-  const number = `TN-${String(next!.n).padStart(4, '0')}`
+  const number = `MC-${String(next!.n).padStart(4, '0')}`
   // The first moment of today in India, so it is today's oldest order to pack whatever other
   // specs have placed since, and the overview's short, oldest-first list always shows it.
   const placed = new Date(`${istDate(new Date())}T00:00:01+05:30`)
@@ -127,7 +127,7 @@ test.describe('the overview', () => {
     const neha = await office(browser, STAFF.assistant, viewport)
     await neha.goto('/admin')
     await expect(neha.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
-    await expect(neha).toHaveTitle('Overview | Atelier office')
+    await expect(neha).toHaveTitle('Overview | monocuff office')
     await check(neha)
 
     // Today's figures count the order placed a minute ago; their link lists today's orders.
@@ -197,9 +197,9 @@ test.describe('customers', () => {
     await expect(main(arjun).getByRole('region', { name: 'Saved addresses' })).toContainText('Carter Road, Bandra West')
     await check(arjun)
     await expect(main(arjun).getByRole('link', { name: 'RT-0119', exact: true })).toHaveAttribute('href', '/admin/returns/RT-0119')
-    await main(arjun).getByRole('region', { name: 'Orders', exact: true }).getByRole('link', { name: 'TN-0396', exact: true }).click()
-    await expect(arjun).toHaveURL('/admin/orders/TN-0396')
-    await expect(arjun.getByRole('heading', { level: 1, name: 'Order TN-0396' })).toBeVisible()
+    await main(arjun).getByRole('region', { name: 'Orders', exact: true }).getByRole('link', { name: 'MC-0396', exact: true }).click()
+    await expect(arjun).toHaveURL('/admin/orders/MC-0396')
+    await expect(arjun.getByRole('heading', { level: 1, name: 'Order MC-0396' })).toBeVisible()
 
     // Nobody: a way to look among guests' orders instead.
     await arjun.goto('/admin/customers?q=no-such-person')
@@ -258,7 +258,7 @@ test.describe('staff', () => {
     await ravi.getByRole('button', { name: 'Save new password' }).click()
     await ravi.getByRole('link', { name: 'Continue to the office' }).click()
     await expect(ravi.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
-    const nav = ravi.getByRole('navigation', { name: 'Atelier office' })
+    const nav = ravi.getByRole('navigation', { name: 'monocuff office' })
     await expect(nav.getByRole('link', { name: 'Orders' })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0)
 
@@ -316,14 +316,14 @@ test.describe('staff', () => {
 
   test('a manager cannot open Staff', async ({ browser, viewport }) => {
     const arjun = await office(browser, STAFF.manager, viewport)
-    await expect(arjun.getByRole('navigation', { name: 'Atelier office' }).getByRole('link', { name: 'Staff' })).toHaveCount(0)
+    await expect(arjun.getByRole('navigation', { name: 'monocuff office' }).getByRole('link', { name: 'Staff' })).toHaveCount(0)
     await arjun.goto('/admin/staff')
     await expect(arjun).toHaveURL('/admin/no-access?section=staff')
     await expect(main(arjun)).toContainText('Staff is not part of the manager role.')
     const [priya] = await db<{ id: string }[]>`select id from staff where email = ${STAFF.owner}`
     await arjun.goto(`/admin/staff/${priya!.id}`)
     await expect(arjun).toHaveURL('/admin/no-access?section=staff')
-    await expect(main(arjun)).not.toContainText('priya@tenter.in')
+    await expect(main(arjun)).not.toContainText('priya@monocuff.com')
     await arjun.context().close()
   })
 })

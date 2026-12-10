@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { ADMIN_HOME, ADMIN_PASSWORD, ADMIN_SIGN_OUT } from '@/lib/admin-paths'
 import { officeStateLine } from '@/lib/admin-sides'
-import type { Brand } from '@/lib/site/settings'
+import { officeNameUnderWordmark, type Brand } from '@/lib/site/settings'
 import type { Side } from '@/lib/sides'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -13,7 +13,7 @@ export interface AdminHeaderProps {
   children?: ReactNode
   /** The store's name and wordmark (Settings, Store details). */
   brand: Brand
-  /** "Atelier office" (Settings, Store details). */
+  /** "monocuff office" (Settings, Store details). */
   officeName: string
   /**
    * The side that is off, if one is (spec/SIDES.md §20.5): "Men is off" beside the office's name,
@@ -30,15 +30,16 @@ export interface AdminHeaderProps {
  */
 export function AdminHeader({ children, brand, officeName, closedSide = null }: AdminHeaderProps) {
   const state = closedSide ? officeStateLine(closedSide) : null
+  const office = officeNameUnderWordmark(brand, officeName)
   return (
     <header className={styles.header}>
       <Selvedge />
       <div className={styles.bar}>
         <div className={styles.start}>
-          {/* Named with the words it shows ("Tenter Atelier office"), then where it goes. */}
-          <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${officeName}, overview`}>
+          {/* Named with the words it shows ("monocuff office": the wordmark, then "office"), then where it goes. */}
+          <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${office}, overview`}>
             <span className={styles.wordmark}>{brand.wordmark}</span>{' '}
-            <span className={styles.office}>{officeName}</span>
+            <span className={styles.office}>{office}</span>
           </Link>
           {state ? (
             <Link href="/admin/sides" className={styles.state}>

@@ -45,7 +45,7 @@ describe('encodeQr', () => {
 
   it('chooses the smallest version that holds a UPI payment link', () => {
     const link =
-      'upi://pay?pa=tenteratelier%40icici&pn=Tenter+Atelier+Private+Limited&am=88300.00&cu=INR&tn=Order+TN-0418&tr=pay_test_AbCdEfGhIjKl'
+      'upi://pay?pa=monocuff%40icici&pn=Monocuff+Clothing+Private+Limited&am=88300.00&cu=INR&tn=Order+MC-0418&tr=pay_test_AbCdEfGhIjKl'
     const qr = encodeQr(link)
     expect(qr.version).toBe(8)
     expect(qr.size).toBe(49)

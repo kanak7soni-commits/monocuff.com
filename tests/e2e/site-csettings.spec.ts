@@ -13,8 +13,8 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 
 /** The screens this spec changes, by document key. */
 const SCREENS = {
@@ -261,14 +261,14 @@ test('the store’s name and wordmark: changed in Store details, followed by the
   await expect(shop).toHaveTitle('Delivery | Loom')
   // The header's wordmark is in the static shell: it follows at once too.
   await expect(shop.getByRole('link', { name: 'Loom, home' }).first()).toHaveText('LOOM')
-  await expect(shop.getByRole('link', { name: 'Tenter, home' })).toHaveCount(0)
-  await expect(shop.getByRole('contentinfo').getByText('TENTER', { exact: true })).toHaveCount(0)
+  await expect(shop.getByRole('link', { name: 'monocuff, home' })).toHaveCount(0)
+  await expect(shop.getByRole('contentinfo').getByText('monocuff', { exact: true })).toHaveCount(0)
   await expect(shop.getByRole('contentinfo').getByText('LOOM', { exact: true }).first()).toBeAttached()
 
   await restoreStarting(page)
   await shop.goto('/help/delivery')
-  await expect(shop).toHaveTitle('Delivery | Tenter')
-  await expect(shop.getByRole('link', { name: 'Tenter, home' }).first()).toHaveText('TENTER')
+  await expect(shop).toHaveTitle('Delivery | monocuff')
+  await expect(shop.getByRole('link', { name: 'monocuff, home' }).first()).toHaveText('monocuff')
   await shop.close()
 })
 

@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * /admin/orders/TN-0421: one order. The next step is the page's one primary action (Mark packed,
+ * /admin/orders/MC-0421: one order. The next step is the page's one primary action (Mark packed,
  * Mark shipped, Add tracking update, Mark delivered); cancelling and refunding are offered to
  * managers and owners. Below: the items with HSN and GST, the delivery and its tracking as the
  * customer sees it, payments with their events and refunds, returns, the customer and addresses,

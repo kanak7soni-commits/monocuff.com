@@ -43,7 +43,7 @@ export interface LinkFieldProps {
   /**
    * The facts with their values now (editorContext().facts): words or an address holding a fact
    * ("About {{name}}", "{{whatsappHref}}") then say under them what the shop shows ("On the shop:
-   * About Tenter", "WhatsApp address: https://wa.me/…").
+   * About monocuff", "WhatsApp address: https://wa.me/…").
    */
   facts?: readonly FactOption[]
 }

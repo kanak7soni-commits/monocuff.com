@@ -38,7 +38,7 @@ describe('database addresses from the host', () => {
 
 describe('the site address from the host', () => {
   it('uses SITE_URL, else the Vercel production address', () => {
-    expect(hostSiteUrl({ SITE_URL: 'https://www.tenter.in', VERCEL_PROJECT_PRODUCTION_URL: 'e-com.vercel.app' })).toBe('https://www.tenter.in')
+    expect(hostSiteUrl({ SITE_URL: 'https://www.monocuff.com', VERCEL_PROJECT_PRODUCTION_URL: 'e-com.vercel.app' })).toBe('https://www.monocuff.com')
     expect(hostSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: 'e-com.vercel.app' })).toBe('https://e-com.vercel.app')
     expect(hostSiteUrl({})).toBeUndefined()
   })

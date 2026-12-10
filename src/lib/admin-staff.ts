@@ -82,7 +82,7 @@ export function staffAuditDetail(action: string, detail: Record<string, unknown>
   }
 }
 
-/** Where an audit entry's subject is in the office ("/admin/orders/TN-0421"); null when it has no page. */
+/** Where an audit entry's subject is in the office ("/admin/orders/MC-0421"); null when it has no page. */
 export function auditSubjectHref(entity: string, entityId: string): string | null {
   const id = encodeURIComponent(entityId)
   switch (entity) {

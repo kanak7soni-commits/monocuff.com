@@ -130,7 +130,7 @@ export interface ContentPage {
   /** The route the page is served at. */
   href: `/${string}`
   section: ContentSection
-  /** The H1, and the document title before " | Tenter". */
+  /** The H1, and the document title before " | monocuff". */
   title: string
   /** The meta description: one or two plain sentences, under 160 characters. */
   description: string

@@ -62,7 +62,7 @@ async function interactive(control: Locator) {
 }
 
 async function sessionCookie(page: Page, token: string) {
-  await page.context().addCookies([{ name: 'tenter_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
+  await page.context().addCookies([{ name: 'monocuff_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
 }
 
 /** Ananya Rao, signed in (the sign-in journey itself is in signin.spec.ts). */
@@ -126,13 +126,13 @@ const GUEST_PAGES = [
 
 const SIGNED_IN_PAGES = [
   '/account',
-  '/account/orders/TN-0396',
-  '/account/orders/TN-0371',
-  '/account/orders/TN-0371/return',
+  '/account/orders/MC-0396',
+  '/account/orders/MC-0371',
+  '/account/orders/MC-0371/return',
   '/account/details',
   '/account/addresses',
   '/wishlist',
-  '/invoice/TN-0396',
+  '/invoice/MC-0396',
 ]
 
 test.describe('every page passes axe', () => {
@@ -350,7 +350,7 @@ test.describe('every state passes axe', () => {
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByRole('heading', { name: approve })).toBeVisible()
     await page.getByRole('region', { name: 'Test payment' }).getByRole('button', { name: 'Approve payment' }).click()
-    await page.waitForURL(/\/order\/TN-\d+$/)
+    await page.waitForURL(/\/order\/MC-\d+$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Thank you, Meera' })).toBeVisible()
     await axe(page)
     await loadsWithoutShift('Thank you, Meera')
@@ -465,7 +465,7 @@ test.describe('phones', () => {
 
   test('every control in the account is a 44 px target', async ({ page }) => {
     await signInAsAnanya(page)
-    for (const path of ['/account', '/account/orders/TN-0396', '/account/addresses', '/order/TN-0396']) {
+    for (const path of ['/account', '/account/orders/MC-0396', '/account/addresses', '/order/MC-0396']) {
       await page.goto(path)
       await settled(page)
       expect(await smallTargets(page), path).toEqual([])
@@ -618,7 +618,7 @@ test.describe('performance', () => {
 
     await signInAsAnanya(page)
     // Her own order, shipped: the confirmation page as she would find it again.
-    for (const path of ['/account', '/account/orders/TN-0396', '/account/details', '/account/addresses', '/order/TN-0396']) {
+    for (const path of ['/account', '/account/orders/MC-0396', '/account/details', '/account/addresses', '/order/MC-0396']) {
       await page.goto(path)
       await cls(path)
     }

@@ -383,7 +383,7 @@ export function settingsKey(group: SettingsGroup): `settings.${SettingsGroup}` {
 
 /**
  * The store's name and wordmark, as a Client Component receives them from its server parent
- * (`brandOf(await getSettings())`): the header's wordmark, "Tenter, home", "New to Tenter?".
+ * (`brandOf(await getSettings())`): the header's wordmark, "monocuff, home", "New to monocuff?".
  */
 export interface Brand {
   name: string
@@ -392,6 +392,18 @@ export interface Brand {
 
 export function brandOf(settings: Pick<SiteSettings, 'store'>): Brand {
   return { name: settings.store.name, wordmark: settings.store.wordmark }
+}
+
+/**
+ * The office's name as the office header sets it under the wordmark. A name that starts with the
+ * store's ("monocuff office" under the monocuff wordmark) gives only the rest ("office"), so the
+ * header does not say the name twice; any other name ("Back office") stays whole.
+ */
+export function officeNameUnderWordmark(brand: Brand, officeName: string): string {
+  const name = `${brand.name.trim().toLowerCase()} `
+  const office = officeName.trim()
+  const rest = office.toLowerCase().startsWith(name) ? office.slice(name.length).trim() : ''
+  return rest || office
 }
 
 /** Values the shop works out from the settings rather than storing them. */

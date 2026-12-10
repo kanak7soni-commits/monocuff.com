@@ -14,7 +14,7 @@
  *     path: '/women/coats-jackets',
  *   })
  *
- * The root layout's title template adds " | Tenter" to `title`. Next.js replaces `openGraph`
+ * The root layout's title template adds " | monocuff" to `title`. Next.js replaces `openGraph`
  * and `twitter` wholesale when a page sets them, so `pageMetadata` always fills in the site
  * name, locale and a share image. The store's name is a live setting (Settings, Store details):
  * pages pass it as `siteName` from `getSettings()` (in `generateMetadata`), and the root layout's
@@ -28,10 +28,10 @@ import type { SidesSettings } from './site/settings'
 
 export const DEFAULT_SITE_URL = 'http://localhost:3000'
 
-/** The separator between a page title and the store name, as on the boards ("Page not found | Tenter"). */
+/** The separator between a page title and the store name, as on the boards ("Page not found | monocuff"). */
 export const TITLE_SEPARATOR = ' | '
 
-/** For the root layout: `title: { default: …, template: titleTemplate(name) }` ("%s | Tenter"). */
+/** For the root layout: `title: { default: …, template: titleTemplate(name) }` ("%s | monocuff"). */
 export function titleTemplate(storeName: string): string {
   return `%s${TITLE_SEPARATOR}${storeName}`
 }
@@ -41,7 +41,7 @@ export const OG_LOCALE = 'en_IN'
 
 /**
  * The site's origin (and base path, if any) without a trailing slash, from SITE_URL (or, on
- * Vercel, the project's production address): "https://www.tenter.in". Falls back to
+ * Vercel, the project's production address): "https://www.monocuff.com". Falls back to
  * http://localhost:3000 when neither is set or SITE_URL is not an http(s) address.
  */
 export function siteUrl(): string {
@@ -58,7 +58,7 @@ export function siteUrl(): string {
 }
 
 /**
- * An absolute address on this site: "/women/coats-jackets" → "https://www.tenter.in/women/coats-jackets".
+ * An absolute address on this site: "/women/coats-jackets" → "https://www.monocuff.com/women/coats-jackets".
  * Addresses that are already absolute (http, https) are returned unchanged.
  */
 export function absoluteUrl(path = '/'): string {
@@ -84,7 +84,7 @@ export function canonicalUrl(path: string): string {
 }
 
 /**
- * A full document title: "The Ink Coat in double-faced wool | Tenter". Use it where the root
+ * A full document title: "The Ink Coat in double-faced wool | monocuff". Use it where the root
  * layout's template does not apply (`title.absolute`, the global error page). Without a title,
  * or when the title is already the store name, it returns the store name alone.
  */
@@ -136,7 +136,7 @@ export function openGraphImage(image: ShareImage = defaultShareImage()) {
  * Site-wide defaults for the root layout's `metadata`: the title template, description,
  * `metadataBase`, and Open Graph and Twitter defaults including the share image. `name` and
  * `description` are the store's live settings; `title` is the browser tab's title on a page with
- * none of its own ("Tenter: coats, knitwear and tailoring").
+ * none of its own ("monocuff: men’s shirts").
  */
 export function siteMetadata({ name, description, title = name, sides }: { name: string; description: string; title?: string; sides?: SidesSettings }): Metadata {
   const image = openGraphImage(defaultShareImage(sides))
@@ -162,7 +162,7 @@ export function siteMetadata({ name, description, title = name, sides }: { name:
 /* ───────────────────────── Per-page metadata ───────────────────────── */
 
 export interface PageMetadataInput {
-  /** The page title without the store name; the layout template adds " | Tenter". */
+  /** The page title without the store name; the layout template adds " | monocuff". */
   title: string
   /** One or two plain sentences, under 160 characters. */
   description: string

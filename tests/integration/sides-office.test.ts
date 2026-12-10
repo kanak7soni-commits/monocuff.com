@@ -34,8 +34,8 @@ vi.mock('next/cache', () => ({
   refresh: () => void cache.refreshed++,
 }))
 
-const PASSWORD = 'atelier-office-2026'
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' }
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
 const office: Partial<Record<StaffRole, Browser>> = {}
 const shopper = newBrowser()
 

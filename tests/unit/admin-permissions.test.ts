@@ -124,7 +124,7 @@ describe('the navigation', () => {
   it('finds the section of any office page', () => {
     expect(sectionForPath('/admin')).toBe('overview')
     expect(sectionForPath('/admin/orders')).toBe('orders')
-    expect(sectionForPath('/admin/orders/TN-0421')).toBe('orders')
+    expect(sectionForPath('/admin/orders/MC-0421')).toBe('orders')
     expect(sectionForPath('/admin/staff/')).toBe('staff')
     expect(sectionForPath('/admin/ordersx')).toBeNull()
     expect(sectionForPath('/admin/sign-in')).toBeNull()

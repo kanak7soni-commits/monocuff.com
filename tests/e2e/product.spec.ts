@@ -16,7 +16,7 @@ async function open(page: Page) {
 test.describe('commerce components', () => {
   test('read as professional copy and pass an accessibility check', async ({ page }) => {
     await open(page)
-    await expect(page).toHaveTitle('Commerce components | Tenter')
+    await expect(page).toHaveTitle('Commerce components | monocuff')
     await expectProfessionalCopy(page)
     // A title streams in just after a client-side navigation: check the page once it has settled.
     await expect(page).not.toHaveTitle('')
@@ -100,7 +100,7 @@ test.describe('commerce components', () => {
       section.getByText(/^Express (next day for ₹750 if you order by 1 pm|for ₹750 by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+|for ₹750 by Monday if you order by 1 pm)\.$/),
     ).toBeVisible()
     await expect(section.getByRole('button', { name: 'Change the PIN code' })).toBeFocused()
-    expect(await page.evaluate(() => window.localStorage.getItem('tenter_pin'))).toBe('400050')
+    expect(await page.evaluate(() => window.localStorage.getItem('monocuff_pin'))).toBe('400050')
 
     // Next time, the remembered PIN code is checked straight away.
     await page.reload()
@@ -196,7 +196,7 @@ test.describe('commerce components', () => {
     // The email names the piece, its colour (the coat comes in three) and the size, in a sentence.
     const message = await latestMessage('ananya.rao@gmail.com', 'notify-me')
     expect(message.subject).toBe('The Ink Coat in Ink, size L')
-    expect(message.body).toBe('Thank you for asking about the Ink Coat in Ink, size L. Tenter will let you know once, as soon as it is back in stock.')
+    expect(message.body).toBe('Thank you for asking about the Ink Coat in Ink, size L. monocuff will let you know once, as soon as it is back in stock.')
   })
 
   test('the size finder recommends a size in stock and chooses it in the buy box', async ({ page }) => {

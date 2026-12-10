@@ -15,8 +15,8 @@ import sharp from 'sharp'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 const STARTING = {
   text: 'Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.',
   shortText: 'Order by 3 November for delivery before Diwali',
@@ -166,7 +166,7 @@ test('two editors: the second save over a newer version is refused, saying who s
 
 test('photographs: uploaded to the library, chosen in the photograph picker, and removed once unused', async ({ page }, testInfo) => {
   const name = `E2E atelier window ${testInfo.project.name}`
-  const folder = await mkdtemp(join(tmpdir(), 'tenter-e2e-photo-'))
+  const folder = await mkdtemp(join(tmpdir(), 'monocuff-e2e-photo-'))
   const file = join(folder, 'atelier-window.jpg')
   await writeFile(file, await sharp({ create: { width: 2400, height: 1600, channels: 3, background: { r: 120, g: 110, b: 96 } } }).jpeg().toBuffer())
 
@@ -218,7 +218,7 @@ test('the navigation is grouped, and each role sees what it may open', async ({ 
   const isPhone = testInfo.project.name === 'phone'
   await signIn(page, 'assistant', '/admin/site')
   await expect(page.getByRole('heading', { level: 1, name: 'Site' })).toBeVisible()
-  const nav = page.getByRole('navigation', { name: 'Atelier office' })
+  const nav = page.getByRole('navigation', { name: 'monocuff office' })
   if (isPhone) {
     for (const group of ['Shop', 'Catalogue', 'Site', 'Settings']) await expect(nav.getByRole('link', { name: group, exact: true })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Site', exact: true })).toHaveAttribute('aria-current', 'page')
@@ -254,7 +254,7 @@ test('the navigation is grouped, and each role sees what it may open', async ({ 
 test('a manager sees the newsletter but not staff; an owner sees both', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'The desktop column lists every section at once.')
   await signIn(page, 'manager', '/admin/site')
-  const nav = page.getByRole('navigation', { name: 'Atelier office' })
+  const nav = page.getByRole('navigation', { name: 'monocuff office' })
   await expect(nav.getByRole('link', { name: 'Newsletter' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0)
   await page.goto('/admin/settings/store')

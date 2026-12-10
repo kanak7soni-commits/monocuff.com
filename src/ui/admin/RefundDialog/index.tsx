@@ -15,10 +15,10 @@ import styles from './RefundDialog.module.css'
 export interface RefundDialogProps {
   /** The dialog's heading: "Issue a refund". */
   title: string
-  /** The confirming button names what it does: "Refund order TN-0421". */
+  /** The confirming button names what it does: "Refund order MC-0421". */
   confirmLabel: string
   trigger: { label: string; variant?: 'primary' | 'secondary' | 'text' }
-  /** { number: 'TN-0421' }, or with `paymentId` for a payment marked refund due. */
+  /** { number: 'MC-0421' }, or with `paymentId` for a payment marked refund due. */
   hidden: Record<string, string>
   action: ConfirmAction
   /** The amount offered, in paise (what is left to refund, or the return's value). */

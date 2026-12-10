@@ -22,6 +22,6 @@ describe('invoice numbering', () => {
     expect(financialYear(new Date('2026-10-25T06:00:00Z'))).toBe('2026-27')
     expect(financialYear(new Date('2027-03-31T18:00:00Z'))).toBe('2026-27') // 31 March 23:30 IST
     expect(financialYear(new Date('2027-03-31T19:00:00Z'))).toBe('2027-28') // 1 April 00:30 IST
-    expect(invoiceNumber('TN-0419', new Date('2026-10-26T06:00:00Z'))).toBe('TN/2026-27/0419')
+    expect(invoiceNumber('MC-0419', new Date('2026-10-26T06:00:00Z'))).toBe('MC/2026-27/0419')
   })
 })

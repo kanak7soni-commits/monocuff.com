@@ -15,6 +15,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { inclusiveBreakdown, splitTax, type GstRule } from '../src/lib/gst'
 import { sellerSnapshot } from '../src/lib/invoice'
+import { orderNumberFor, returnNumberFor } from '../src/lib/ids'
 import { hashPassword } from '../src/lib/password'
 import { startingSettings } from '../src/lib/site/starting-settings'
 import { rupees } from '../src/lib/money'
@@ -345,7 +346,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
   }
 
   await order({
-    number: 'TN-0287',
+    number: orderNumberFor(287),
     placed: '2026-06-03T11:20:00',
     status: 'delivered',
     method: 'upi',
@@ -353,23 +354,23 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     estimated: '2026-06-06',
   })
   await order({
-    number: 'TN-0322',
+    number: orderNumberFor(322),
     placed: '2026-08-14T16:05:00',
     status: 'delivered',
     method: 'card',
     lines: [lineFromCatalogue('the-check-overcoat', 'Brown check', 'S')],
     estimated: '2026-08-18',
   })
-  const tn0371 = await order({
-    number: 'TN-0371',
+  const mc0371 = await order({
+    number: orderNumberFor(371),
     placed: '2026-10-02T12:40:00',
     status: 'delivered',
     method: 'card',
     lines: [ATELIER_SHIRT, PINAFORE],
     estimated: '2026-10-06',
   })
-  const tn0396 = await order({
-    number: 'TN-0396',
+  const mc0396 = await order({
+    number: orderNumberFor(396),
     placed: '2026-10-21T18:40:00',
     status: 'shipped',
     method: 'upi',
@@ -377,25 +378,27 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     estimated: '2026-10-27',
   })
 
+  // Sent with the store's own courier (Settings, Delivery), as the office offers first.
+  const carrier = startingSettings.delivery.carrier
   await db.insert(s.shipments).values([
     {
-      orderId: tn0371.order.id,
-      carrier: 'Blue Dart',
+      orderId: mc0371.order.id,
+      carrier,
       awb: '77312039114',
       events: [
-        { at: ist('2026-10-03T17:10:00').toISOString(), label: 'Shipped with Blue Dart' },
+        { at: ist('2026-10-03T17:10:00').toISOString(), label: `Shipped with ${carrier}` },
         { at: ist('2026-10-06T13:22:00').toISOString(), label: 'Delivered', location: 'Bandra West, Mumbai' },
       ],
     },
     {
-      orderId: tn0396.order.id,
-      carrier: 'Blue Dart',
+      orderId: mc0396.order.id,
+      carrier,
       awb: '77312045881',
       deliveryCode: '4821',
       events: [
         { at: ist('2026-10-21T18:40:00').toISOString(), label: 'Order placed' },
         { at: ist('2026-10-22T15:30:00').toISOString(), label: 'Packed at the atelier', location: 'Mumbai' },
-        { at: ist('2026-10-23T17:05:00').toISOString(), label: 'Shipped with Blue Dart', location: 'Mumbai' },
+        { at: ist('2026-10-23T17:05:00').toISOString(), label: `Shipped with ${carrier}`, location: 'Mumbai' },
         { at: ist('2026-10-23T22:40:00').toISOString(), label: 'Left the sorting centre', location: 'Bhiwandi' },
         { at: ist('2026-10-26T08:12:00').toISOString(), label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
       ],
@@ -403,12 +406,12 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
   ])
 
   // The Atelier Shirt was returned; its refund is on its way. The Pinafore can still be returned.
-  const shirtLine = tn0371.lines.find((l) => l.name === 'The Atelier Shirt')!
+  const shirtLine = mc0371.lines.find((l) => l.name === 'The Atelier Shirt')!
   const [ret] = await db
     .insert(s.returns)
     .values({
-      number: 'RT-0119',
-      orderId: tn0371.order.id,
+      number: returnNumberFor(119),
+      orderId: mc0371.order.id,
       status: 'refunded',
       resolution: 'refund',
       refundTo: 'original',
@@ -429,11 +432,11 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
  * not when NODE_ENV is production, not in a Vercel build, and not when db:setup runs the seed
  * (SEED_SAMPLE_STAFF=false). Real accounts come from ADMIN_EMAIL or npm run admin:create.
  */
-const SAMPLE_STAFF_PASSWORD = 'atelier-office-2026'
+const SAMPLE_STAFF_PASSWORD = 'monocuff-office-2026'
 const SAMPLE_STAFF = [
-  { email: 'priya@tenter.in', name: 'Priya Nair', role: 'owner' },
-  { email: 'arjun@tenter.in', name: 'Arjun Shah', role: 'manager' },
-  { email: 'neha@tenter.in', name: 'Neha Kulkarni', role: 'assistant' },
+  { email: 'priya@monocuff.com', name: 'Priya Nair', role: 'owner' },
+  { email: 'arjun@monocuff.com', name: 'Arjun Shah', role: 'manager' },
+  { email: 'neha@monocuff.com', name: 'Neha Kulkarni', role: 'assistant' },
 ] as const
 
 async function seedStaff(): Promise<number> {

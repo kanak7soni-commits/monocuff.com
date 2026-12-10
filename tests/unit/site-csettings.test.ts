@@ -14,9 +14,11 @@ import { emiMonthsOffered, longestNoCostMonths, shopRules, STARTING_RULES } from
 import { factValues } from '@/lib/site/facts'
 import { factsFollowing } from '@/lib/site/setting-facts'
 import {
+  brandOf,
   contactSettingsSchema,
   deliverySettingsSchema,
   derivedSettings,
+  officeNameUnderWordmark,
   policiesSettingsSchema,
   sellerStateCode,
   sellerStateName,
@@ -186,16 +188,32 @@ describe('the store’s details everywhere', () => {
     const product = { slug: 'x', name: 'The Coat', fabricLine: 'in wool', summary: 'A coat.', side: 'women', price: 100_00, compareAtPrice: null, rating: null, reviewCount: 0, category: { name: 'Coats' }, fabric: null, colours: [], details: { styleCode: '1', countryOfOrigin: 'India' }, images: [] } as unknown as ProductLdInput
     const offer = (productJsonLd(product, settingsWith({ policies: { returnDays: 15 } })) as Record<string, unknown>).offers as Record<string, Record<string, unknown>>
     expect(offer.hasMerchantReturnPolicy!.merchantReturnDays).toBe(15)
-    expect(carriers('Delhivery')[0]).toBe('Delhivery')
+    expect(carriers('Blue Dart')[0]).toBe('Blue Dart')
   })
 
   it('words the description and the default title for the sides open now (SIDES.md §12.4)', () => {
-    expect(storeWording(startingSettings)).toEqual({ description: startingSettings.store.description, title: 'Tenter: coats, knitwear and tailoring' })
-    const women = storeWording({ ...startingSettings, sides: { women: true, men: false } })
-    expect(women.title).toBe('Tenter: coats, knitwear and silk')
-    expect(women.description).toMatch(/knitwear from Italy\./)
-    // Men only has no wording of its own: the main words stand.
-    expect(storeWording({ ...startingSettings, sides: { women: false, men: true } }).title).toBe('Tenter: coats, knitwear and tailoring')
+    const main = { description: startingSettings.store.description, title: 'monocuff: men’s shirts' }
+    expect(storeWording(startingSettings)).toEqual(main)
+    // monocuff starts with no words for one side: its own words stand while it sells men's shirts alone.
+    expect(storeWording({ ...startingSettings, sides: { women: false, men: true } })).toEqual(main)
+    // Words written for one side (Settings, Store details) replace the main ones while only that side is open.
+    const written = settingsWith({ store: { oneSide: { description: { men: 'Oxford, linen, poplin and denim shirts for men, cut and sewn in India, from ₹699.' }, titleLine: { men: 'shirts for men' } } } })
+    const men = storeWording({ ...written, sides: { women: false, men: true } })
+    expect(men.title).toBe('monocuff: shirts for men')
+    expect(men.description).toMatch(/cut and sewn in India/)
+    // A side without words of its own keeps the main words, as does the shop with both sides open.
+    expect(storeWording({ ...written, sides: { women: true, men: false } })).toEqual(main)
+    expect(storeWording({ ...written, sides: { women: true, men: true } })).toEqual(main)
+  })
+
+  it('names the office under the wordmark without saying the store’s name twice', () => {
+    const brand = brandOf(startingSettings)
+    expect(officeNameUnderWordmark(brand, startingSettings.store.officeName)).toBe('office')
+    expect(officeNameUnderWordmark(brand, '  Monocuff Back Office ')).toBe('Back Office')
+    // Any other name stays whole, and so does a name that is only the store's.
+    expect(officeNameUnderWordmark({ name: 'Loom & Co', wordmark: 'LOOM' }, 'Back office')).toBe('Back office')
+    expect(officeNameUnderWordmark(brand, 'monocuff')).toBe('monocuff')
+    expect(officeNameUnderWordmark(brand, 'monocuffs office')).toBe('monocuffs office')
   })
 
   it('says who the shop sells to in the side facts', () => {

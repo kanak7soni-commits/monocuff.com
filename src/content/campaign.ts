@@ -29,7 +29,7 @@ export interface CampaignLink {
 }
 
 export interface Campaign {
-  /** The browser tab's and search results' title, before " | Tenter": "Women’s clothing". */
+  /** The browser tab's and search results' title, before " | monocuff": "Women’s clothing". */
   title: string
   /** The side's home page in search results and link previews (at most 160 characters). */
   description: string

@@ -155,7 +155,7 @@ describe('copy rules in the code', () => {
       'UPI is available on orders up to ₹1,00,000.',
       'Add the Ink Coat to your wishlist',
       'Shop women’s coats',
-      'Shipped with Blue Dart, AWB X',
+      'Shipped with Delhivery, AWB X',
       'Only X left in X',
       'October 2026',
     ]

@@ -41,7 +41,7 @@ describe('where the office sign-in returns to', () => {
   })
 
   it('writes the sign-in address with next only when it is somewhere else', () => {
-    expect(adminSignInHref('/admin/orders/TN-0421')).toBe('/admin/sign-in?next=%2Fadmin%2Forders%2FTN-0421')
+    expect(adminSignInHref('/admin/orders/MC-0421')).toBe('/admin/sign-in?next=%2Fadmin%2Forders%2FMC-0421')
     expect(adminSignInHref('/admin')).toBe('/admin/sign-in')
     expect(adminSignInHref(null)).toBe('/admin/sign-in')
     expect(adminSignInHref('//evil.example')).toBe('/admin/sign-in')
@@ -53,16 +53,16 @@ describe('where the office sign-in returns to', () => {
     expect(isAdminPath('/administer')).toBe(false)
     expect(isInSection('/admin', '/admin/orders')).toBe(false)
     expect(isInSection('/admin', '/admin/')).toBe(true)
-    expect(isInSection('/admin/orders', '/admin/orders/TN-0421')).toBe(true)
+    expect(isInSection('/admin/orders', '/admin/orders/MC-0421')).toBe(true)
     expect(isInSection('/admin/orders', '/admin/ordersx')).toBe(false)
   })
 })
 
 describe('list state in the address', () => {
-  const params = { q: '  TN-0421 ', status: 'packed', bad: 'nope', dir: 'desc', sort: 'total', page: '3', from: '2026-10-01', to: '2026-02-30' }
+  const params = { q: '  MC-0421 ', status: 'packed', bad: 'nope', dir: 'desc', sort: 'total', page: '3', from: '2026-10-01', to: '2026-02-30' }
 
   it('reads parameters, keeping only allowed values and real days', () => {
-    expect(param(params, 'q')).toBe('TN-0421')
+    expect(param(params, 'q')).toBe('MC-0421')
     expect(param({ q: ['a', 'b'] }, 'q')).toBe('a')
     expect(param({ q: '   ' }, 'q')).toBeUndefined()
     expect(param({ q: 'x'.repeat(500) }, 'q')).toHaveLength(200)
@@ -115,7 +115,7 @@ describe('words', () => {
 
   it('never shows staff a customer’s sign-in code', () => {
     expect(bodyForStaff('sign-in-code', '482913 is your sign-in code. It expires in 10 minutes.')).toBe('•••••• is your sign-in code. It expires in •• minutes.')
-    expect(bodyForStaff('order-confirmation', 'Your order TN-0421 is confirmed.')).toBe('Your order TN-0421 is confirmed.')
+    expect(bodyForStaff('order-confirmation', 'Your order MC-0421 is confirmed.')).toBe('Your order MC-0421 is confirmed.')
   })
 })
 
@@ -158,7 +158,7 @@ describe('staff accounts', () => {
     expect(staffNameSchema.safeParse('P').success).toBe(false)
     expect(staffPasswordSchema.safeParse('short').success).toBe(false)
     expect(staffPasswordSchema.safeParse('            a').success).toBe(false)
-    expect(staffPasswordSchema.safeParse('atelier-office-2026').success).toBe(true)
+    expect(staffPasswordSchema.safeParse('monocuff-office-2026').success).toBe(true)
     expect(staffRoleSchema.safeParse('admin').success).toBe(false)
   })
 
@@ -172,11 +172,11 @@ describe('staff accounts', () => {
   })
 
   it('hashes passwords with scrypt and a salt, and checks them', async () => {
-    const hash = await hashPassword('atelier-office-2026')
+    const hash = await hashPassword('monocuff-office-2026')
     expect(hash).toMatch(/^scrypt\$[\w+/]+=*\$[\w+/]+=*$/)
-    expect(await hashPassword('atelier-office-2026')).not.toBe(hash)
-    expect(await verifyPassword('atelier-office-2026', hash)).toBe(true)
-    expect(await verifyPassword('atelier-office-2025', hash)).toBe(false)
+    expect(await hashPassword('monocuff-office-2026')).not.toBe(hash)
+    expect(await verifyPassword('monocuff-office-2026', hash)).toBe(true)
+    expect(await verifyPassword('monocuff-office-2025', hash)).toBe(false)
     expect(await verifyPassword('anything', 'md5$abc')).toBe(false)
     expect(await decoyPasswordCheck('anything')).toBe(false)
   })
@@ -192,7 +192,7 @@ describe('action results', () => {
       message: 'Please check the details.',
       fieldErrors: { awb: 'Enter the AWB number.', amount: 'Enter an amount.' },
     })
-    expect(refused('Order TN-0421 has already been shipped.')).toEqual({ ok: false, message: 'Order TN-0421 has already been shipped.' })
+    expect(refused('Order MC-0421 has already been shipped.')).toEqual({ ok: false, message: 'Order MC-0421 has already been shipped.' })
   })
 })
 

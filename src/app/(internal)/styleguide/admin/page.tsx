@@ -183,7 +183,7 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
             heading={null}
             events={[
               { at: '2026-10-27T08:20:00Z', label: 'Order placed' },
-              { at: '2026-10-28T06:00:00Z', label: 'Shipped with Blue Dart', location: 'Mumbai' },
+              { at: '2026-10-28T06:00:00Z', label: 'Shipped with Delhivery', location: 'Mumbai' },
               { at: '2026-10-29T03:10:00Z', label: 'Arrived at the Delhi hub', location: 'Okhla' },
             ]}
           />

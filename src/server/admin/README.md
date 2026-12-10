@@ -1,6 +1,6 @@
 # The office (/admin): foundation and how to build on it
 
-The staff office ("Atelier office", `store.office.name`) is specified in ADMIN.md. This page is
+The staff office ("monocuff office", `store.office.name`) is specified in ADMIN.md. This page is
 the contract the section assignments (orders and returns, products and stock, overview,
 customers, messages and staff) build on. Read CLAUDE.md, design/DESIGN.md §13 and
 src/ui/README.md first.
@@ -17,7 +17,7 @@ src/ui/README.md first.
 | Tests | `tests/integration/admin-<key>.test.ts`, `tests/e2e/admin-<key>.spec.ts`, unit tests in `tests/unit/` |
 
 `src/app/(admin)/admin/layout.tsx` gives every office page `ToastRegion`, `robots: noindex` and
-the title template "Orders | Atelier office" (set `export const metadata = { title: 'Orders' }`).
+the title template "Orders | monocuff office" (set `export const metadata = { title: 'Orders' }`).
 `(office)/layout.tsx` adds the header (selvedge, wordmark, office name, who is signed in, Change
 password, Sign out), the navigation for the staff member's role and `<main id="main">`.
 `(office)/error.tsx` and `(office)/not-found.tsx` render inside that frame: call `notFound()` for an
@@ -438,12 +438,12 @@ time or `searchParams` inside `<Suspense>` with a quiet skeleton. Pass `now` to 
 `stockStatus`), `KeyValue`, `Timeline` (+ `TrackingTimeline` re-exported for shipments),
 `ConfirmDialog`, `AdminBare`, `ResetWhenHidden`, `AdminHeader`/`StaffMenu`, `AdminNav`. One filled primary button
 per view; destructive steps go through `ConfirmDialog` with a confirm button that names the
-action ("Cancel order TN-0421").
+action ("Cancel order MC-0421").
 
 ## Accounts
 
 `npm run admin:create -- --email … --name "…" --role owner` (asks for a password, or prints a
 temporary one once); `--reset-password` for an existing account. Outside production `npm run
 db:seed` adds Priya Nair (owner, priya@…), Arjun Shah (manager) and Neha Kulkarni (assistant),
-password `atelier-office-2026`. Expired staff sessions are deleted by the
+password `monocuff-office-2026`. Expired staff sessions are deleted by the
 `/api/cron/expire-orders` job (`pruneStaffSessions`).

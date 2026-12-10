@@ -58,7 +58,7 @@ export function DeliveryEditor({ homeState, ...props }: DeliveryEditorProps) {
       </Section>
 
       <Section id="delivery-courier" title="Courier" description="Named in order confirmations, tracking and messages; staff choose it first when an order ships.">
-        <SettingField name="carrier" label="Courier" hint="For example Blue Dart. Up to 40 characters." maxLength={40} />
+        <SettingField name="carrier" label="Courier" hint="For example Delhivery. Up to 40 characters." maxLength={40} />
       </Section>
     </SettingsForm>
   )

@@ -282,7 +282,7 @@ const linkOneSideSchema = z
  */
 export const homeDocumentSchema = z
   .object({
-    /** The browser tab's and search results' title, before " | Tenter": "Women’s clothing". */
+    /** The browser tab's and search results' title, before " | monocuff": "Women’s clothing". */
     title: line('the title', 60).optional(),
     description: line('the description for search engines', 300, { min: 50 }),
     /** The full-width photograph from 768 px. */

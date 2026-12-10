@@ -189,7 +189,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
   )
 }
 
-/** Another order in progress, in one line: "Order TN-0418, placed 25 October. Confirmed. Arrives Thursday 29 October." */
+/** Another order in progress, in one line: "Order MC-0418, placed 25 October. Confirmed. Arrives Thursday 29 October." */
 function OrderRow({ order }: { order: AccountOrder }) {
   const id = `o-${order.number}`
   return (

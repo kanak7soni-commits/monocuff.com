@@ -121,7 +121,7 @@ describe('the rules for staff accounts', () => {
   })
 
   it('links an audit entry to its page in the office', () => {
-    expect(auditSubjectHref('order', 'TN-0421')).toBe('/admin/orders/TN-0421')
+    expect(auditSubjectHref('order', 'MC-0421')).toBe('/admin/orders/MC-0421')
     expect(auditSubjectHref('return', 'RT-0120')).toBe('/admin/returns/RT-0120')
     expect(auditSubjectHref('product', 'the-ink-coat')).toBe('/admin/products/the-ink-coat')
     expect(auditSubjectHref('variant', '42')).toBe('/admin/stock/42')

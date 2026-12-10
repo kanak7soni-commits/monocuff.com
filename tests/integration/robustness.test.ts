@@ -231,14 +231,14 @@ describe('a double click on Request return', () => {
   it('books one collection and refuses the second request for the same item', async () => {
     const [ananya] = await db.select({ id: users.id }).from(users).where(eq(users.mobile, '+919820041873'))
     const browser = newBrowser()
-    // TN-0371 was delivered recently enough to be returned on 26 October.
+    // MC-0371 was delivered recently enough to be returned on 26 October.
     const now = new Date('2026-10-26T06:00:00Z')
     const results = await asBrowser(browser, async () => {
       await signInAs(ananya!.id)
-      const info = await getReturnable('TN-0371', now)
+      const info = await getReturnable('MC-0371', now)
       const piece = info!.lines.find((l) => l.quantity > 0)!
       const request = {
-        orderNumber: 'TN-0371',
+        orderNumber: 'MC-0371',
         lines: [{ orderLineId: piece.orderLineId, quantity: piece.quantity, reason: 'Too big', resolution: 'refund' }],
         pickupDate: info!.pickupDates[0],
         refundTo: 'original',

@@ -20,7 +20,7 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
+const PASSWORD = 'monocuff-office-2026'
 type Side = 'women' | 'men'
 const NAME: Record<Side, string> = { women: 'Women', men: 'Men' }
 const other = (side: Side): Side => (side === 'men' ? 'women' : 'men')
@@ -68,7 +68,7 @@ async function setSide(browser: Browser, side: Side, open: boolean) {
   await keepOfficeOffShop(page)
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await page.goto('/admin/sides')
-  await page.getByLabel('Email address').fill('priya@tenter.in')
+  await page.getByLabel('Email address').fill('priya@monocuff.com')
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).not.toHaveURL(/\/admin\/sign-in/)
@@ -259,7 +259,7 @@ for (const openSide of ['women', 'men'] as const) {
       for (const width of [1080, 1440]) {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(`/${openSide}/coats-jackets`)
-        wordmarkX[width] = (await page.getByRole('banner').getByRole('link', { name: 'Tenter, home' }).boundingBox())!.x
+        wordmarkX[width] = (await page.getByRole('banner').getByRole('link', { name: 'monocuff, home' }).boundingBox())!.x
       }
       await context.close()
       await setSide(browser, closedSide, false)
@@ -343,7 +343,7 @@ for (const openSide of ['women', 'men'] as const) {
         const field = (await menu.getByRole('search').boundingBox())!
         const first = (await menu.getByRole('navigation', { name: 'Shop', exact: true }).getByRole('listitem').first().boundingBox())!
         expect(Math.round(first.y - (field.y + field.height))).toBe(12)
-        await expect(menu.getByRole('link', { name: 'Tenter, home' })).toHaveAttribute('href', `/${openSide}`)
+        await expect(menu.getByRole('link', { name: 'monocuff, home' })).toHaveAttribute('href', `/${openSide}`)
         await axe(page, 'dialog[open]')
         await page.keyboard.press('Escape')
       } else {
@@ -366,7 +366,7 @@ for (const openSide of ['women', 'men'] as const) {
       await expect(dialog.getByRole('heading', { name: 'Shop by category' })).toBeVisible()
       await expectNothingOfClosedSide(dialog, closed, 'search dialog')
       // The dialog's bar shows the wordmark from 1080 px.
-      if (!phone) await expect(dialog.getByRole('link', { name: 'Tenter, home' })).toHaveAttribute('href', `/${openSide}`)
+      if (!phone) await expect(dialog.getByRole('link', { name: 'monocuff, home' })).toHaveAttribute('href', `/${openSide}`)
       await axe(page, 'dialog[open]')
       await dialog.getByRole('searchbox').fill('zzzz')
       await expect(dialog.getByText('No results for “zzzz”')).toBeVisible()
@@ -385,7 +385,7 @@ for (const openSide of ['women', 'men'] as const) {
         await expect(banner.getByRole('button', { name: 'Search' }), `${width}: one Search control`).toHaveCount(1)
         await expectNoSwitch(page)
         if (width < 1080) continue
-        const link = banner.getByRole('link', { name: 'Tenter, home' })
+        const link = banner.getByRole('link', { name: 'monocuff, home' })
         const wordmark = (await link.boundingBox())!
         // The letters' centre: the wordmark's box ends with the letter spacing after its last letter.
         const trailing = await link.evaluate((el) => parseFloat(getComputedStyle(el).letterSpacing) || 0)
@@ -404,7 +404,7 @@ for (const openSide of ['women', 'men'] as const) {
       }
       // In the server's HTML (no JavaScript) the wordmark leads to the open side, never to "/".
       const { html } = await fetchHtml(request, `/${openSide}/coats-jackets`)
-      const wordmarks = [...html.matchAll(/<a[^>]*aria-label="Tenter, home"[^>]*>/g)].map((m) => m[0])
+      const wordmarks = [...html.matchAll(/<a[^>]*aria-label="monocuff, home"[^>]*>/g)].map((m) => m[0])
       expect(wordmarks.length).toBeGreaterThan(0)
       for (const tag of wordmarks) expect(tag).toContain(`href="/${openSide}"`)
     })

@@ -137,7 +137,7 @@ export async function currentFacts(): Promise<FactValues> {
 }
 
 /**
- * A stored title as staff read it in lists, usage and refusals: its facts filled in ("About Tenter",
+ * A stored title as staff read it in lists, usage and refusals: its facts filled in ("About monocuff",
  * not "About {{name}}"). Null when the value has no title.
  */
 export function readableTitle(value: unknown, facts: FactValues): string | null {

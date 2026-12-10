@@ -19,8 +19,8 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 type Side = 'women' | 'men'
 const NAME: Record<Side, string> = { women: 'Women', men: 'Men' }
 
@@ -250,7 +250,7 @@ test.describe('old links and search engines (§17)', () => {
 
   test('a closed side answers 404 with its own page, / redirects to the side open, and the side cookie goes', async ({ page, request }) => {
     // Both on: / follows the side last browsed, and the cookie is left alone.
-    let home = await fetchPage(request, '/?utm_source=letter', { cookie: 'tenter_side=men' })
+    let home = await fetchPage(request, '/?utm_source=letter', { cookie: 'monocuff_side=men' })
     expect(home.status).toBe(307)
     expect(home.location).toMatch(/\/men\?utm_source=letter$/)
 
@@ -258,16 +258,16 @@ test.describe('old links and search engines (§17)', () => {
     await signIn(page, 'owner', '/admin/sides')
     await turnSide(page, 'men', false)
 
-    home = await fetchPage(request, '/?utm_source=letter', { cookie: 'tenter_side=men' })
+    home = await fetchPage(request, '/?utm_source=letter', { cookie: 'monocuff_side=men' })
     expect(home.status).toBe(307)
     expect(home.location).toMatch(/\/women\?utm_source=letter$/)
-    const withCookie = await request.get('/women/new-in', { maxRedirects: 0, headers: { cookie: 'tenter_side=men' } })
+    const withCookie = await request.get('/women/new-in', { maxRedirects: 0, headers: { cookie: 'monocuff_side=men' } })
     expect(withCookie.status()).toBe(200)
-    expect(withCookie.headers()['set-cookie'] ?? '').toMatch(/tenter_side=;.*Max-Age=0/i)
+    expect(withCookie.headers()['set-cookie'] ?? '').toMatch(/monocuff_side=;.*Max-Age=0/i)
     // A visitor without the cookie is sent nothing about it.
     const fresh = await requests.newContext({ baseURL: test.info().project.use.baseURL })
     const without = await fresh.get('/women/new-in', { maxRedirects: 0 })
-    expect(without.headers()['set-cookie'] ?? '').not.toMatch(/tenter_side/)
+    expect(without.headers()['set-cookie'] ?? '').not.toMatch(/monocuff_side/)
     await fresh.dispose()
 
     // The whole prefix belongs to the side that is off, even a collection that never existed.
@@ -276,7 +276,7 @@ test.describe('old links and search engines (§17)', () => {
     expect(kids.html).toContain(CLOSED_PAGE)
     expect(kids.html).toContain('Shop women’s clothing')
     expect(kids.html).toContain('href="/track"')
-    expect(kids.html).toContain('<title>This page is not available | Tenter</title>')
+    expect(kids.html).toContain('<title>This page is not available | monocuff</title>')
     // An unknown address keeps the ordinary 404, and so does the closed-side page's own address.
     for (const path of ['/products/the-unknown-coat', '/unavailable/men', '/women/kids']) {
       const answer = await fetchPage(request, path)
@@ -425,7 +425,7 @@ test.describe('a bag holding the other side’s piece (§13)', () => {
     await page.getByRole('button', { name: `Pay ${total}` }).click()
     await gateway.getByLabel('One-time password').fill('123456')
     await page.getByRole('button', { name: 'Submit' }).click()
-    await expect(page).toHaveURL(/\/order\/TN-\d+$/, { timeout: 30_000 })
+    await expect(page).toHaveURL(/\/order\/MC-\d+$/, { timeout: 30_000 })
     paid = page.url().split('/').pop()!
     unpaid = null
     await expect(page.getByRole('heading', { level: 1, name: 'Thank you, Meera' })).toBeVisible()

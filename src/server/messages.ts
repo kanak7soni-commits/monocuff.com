@@ -130,7 +130,7 @@ const callUs = (s: SiteSettings) => `If you have any questions, please call clie
 
 /** The GST tax invoice as the dispatch email carries it: the facts of the printed invoice, in plain text. */
 export interface InvoiceForMessage {
-  /** "TN/2026-27/0421" */
+  /** "MC/2026-27/0421" */
   number: string
   /** "29 October 2026" */
   date: string

@@ -13,7 +13,7 @@ export interface TimelineEntry {
   title: ReactNode
   /** Who did it ("Priya Nair"); left out for the shop's own events (a payment, the customer). */
   by?: string | null
-  /** A line of detail: "Blue Dart, AWB 7731 2045 1180", "₹68,500 to the original payment". */
+  /** A line of detail: "Delhivery, AWB 7731 2045 1180", "₹68,500 to the original payment". */
   detail?: ReactNode
 }
 

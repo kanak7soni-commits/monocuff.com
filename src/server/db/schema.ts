@@ -337,7 +337,7 @@ export const notifyRequests = pgTable(
 
 /* ───────────────────────── Orders, payments, delivery, returns ───────────────────────── */
 
-/** Order numbers read TN-0419, TN-0420… (the seeded history ends at TN-0418). */
+/** Order numbers read MC-0419, MC-0420… (the seeded history ends at MC-0418). */
 export const orderNumberSeq = pgSequence('order_number_seq', { startWith: 419 })
 export const returnNumberSeq = pgSequence('return_number_seq', { startWith: 120 })
 

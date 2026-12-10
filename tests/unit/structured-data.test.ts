@@ -26,7 +26,7 @@ import {
 import type { ProductData } from '@/server/catalog'
 import { JsonLd } from '@/ui/JsonLd'
 
-beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.tenter.in'))
+beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.monocuff.com'))
 afterEach(() => vi.unstubAllEnvs())
 
 const inkCoat: ProductLdInput = {
@@ -151,10 +151,10 @@ describe('organisation and website', () => {
     expect(org).toMatchObject({
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      '@id': 'https://www.tenter.in/#organization',
-      name: 'Tenter',
-      legalName: 'Tenter Atelier Private Limited',
-      url: 'https://www.tenter.in/',
+      '@id': 'https://www.monocuff.com/#organization',
+      name: 'monocuff',
+      legalName: 'Monocuff Clothing Private Limited',
+      url: 'https://www.monocuff.com/',
       taxID: '27ABCDE1234F1Z5',
       address: { addressLocality: 'Mumbai', postalCode: '400001', addressCountry: 'IN' },
     })
@@ -171,11 +171,11 @@ describe('organisation and website', () => {
     const site = websiteJsonLd(S)
     expect(site).toMatchObject({
       '@type': 'WebSite',
-      url: 'https://www.tenter.in/',
-      publisher: { '@id': 'https://www.tenter.in/#organization' },
+      url: 'https://www.monocuff.com/',
+      publisher: { '@id': 'https://www.monocuff.com/#organization' },
       potentialAction: {
         '@type': 'SearchAction',
-        target: { '@type': 'EntryPoint', urlTemplate: 'https://www.tenter.in/search?q={search_term_string}' },
+        target: { '@type': 'EntryPoint', urlTemplate: 'https://www.monocuff.com/search?q={search_term_string}' },
         'query-input': 'required name=search_term_string',
       },
     })
@@ -193,21 +193,21 @@ describe('productJsonLd', () => {
       '@context': 'https://schema.org',
       '@type': 'Product',
       name: 'The Ink Coat',
-      url: 'https://www.tenter.in/products/the-ink-coat',
+      url: 'https://www.monocuff.com/products/the-ink-coat',
       sku: '0412-09',
-      brand: { '@type': 'Brand', name: 'Tenter' },
+      brand: { '@type': 'Brand', name: 'monocuff' },
       material: 'Double-faced wool',
       color: 'Ink, Loden, Tobacco',
       countryOfOrigin: { '@type': 'Country', name: 'Portugal' },
       audience: { suggestedGender: 'female' },
       offers: {
         '@type': 'Offer',
-        url: 'https://www.tenter.in/products/the-ink-coat',
+        url: 'https://www.monocuff.com/products/the-ink-coat',
         priceCurrency: 'INR',
         price: '68500.00',
         availability: 'https://schema.org/InStock',
         itemCondition: 'https://schema.org/NewCondition',
-        seller: { '@type': 'Organization', '@id': 'https://www.tenter.in/#organization', name: 'Tenter' },
+        seller: { '@type': 'Organization', '@id': 'https://www.monocuff.com/#organization', name: 'monocuff' },
         hasMerchantReturnPolicy: { merchantReturnDays: 30, returnFees: 'https://schema.org/FreeReturn' },
         shippingDetails: { shippingRate: { value: '0.00', currency: 'INR' } },
       },
@@ -218,8 +218,8 @@ describe('productJsonLd', () => {
   })
   it('lists photographs only, main image first, as absolute URLs', () => {
     expect(get(productJsonLd(inkCoat, S), 'image')).toEqual([
-      'https://www.tenter.in/images/products/ink-coat/1-full-length.jpg',
-      'https://www.tenter.in/images/products/ink-coat/2-front.jpg',
+      'https://www.monocuff.com/images/products/ink-coat/1-full-length.jpg',
+      'https://www.monocuff.com/images/products/ink-coat/2-front.jpg',
     ])
   })
   it('includes the rating out of five when there are reviews', () => {
@@ -265,8 +265,8 @@ describe('breadcrumbJsonLd', () => {
       { label: 'The Ink Coat' },
     ])
     expect(get(doc, 'itemListElement')).toEqual([
-      { '@type': 'ListItem', position: 1, name: 'Women', item: 'https://www.tenter.in/women' },
-      { '@type': 'ListItem', position: 2, name: 'Coats & jackets', item: 'https://www.tenter.in/women/coats-jackets' },
+      { '@type': 'ListItem', position: 1, name: 'Women', item: 'https://www.monocuff.com/women' },
+      { '@type': 'ListItem', position: 2, name: 'Coats & jackets', item: 'https://www.monocuff.com/women/coats-jackets' },
       { '@type': 'ListItem', position: 3, name: 'The Ink Coat', item: undefined },
     ])
   })
@@ -279,13 +279,13 @@ describe('articleJsonLd', () => {
     expect(doc).toMatchObject({
       '@type': 'Article',
       headline: story.title,
-      url: `https://www.tenter.in${story.href}`,
-      mainEntityOfPage: { '@type': 'WebPage', '@id': `https://www.tenter.in${story.href}` },
-      image: [`https://www.tenter.in${story.hero.src}`],
+      url: `https://www.monocuff.com${story.href}`,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': `https://www.monocuff.com${story.href}` },
+      image: [`https://www.monocuff.com${story.hero.src}`],
       datePublished: story.date,
       dateModified: story.date,
       author: [{ '@type': 'Person', name: story.author }],
-      publisher: { '@id': 'https://www.tenter.in/#organization' },
+      publisher: { '@id': 'https://www.monocuff.com/#organization' },
       articleSection: story.category,
     })
   })

@@ -13,34 +13,34 @@ import {
   titleTemplate,
 } from '@/lib/metadata'
 
-beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.tenter.in'))
+beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.monocuff.com'))
 afterEach(() => vi.unstubAllEnvs())
 
 describe('siteUrl', () => {
   it('reads SITE_URL without a trailing slash', () => {
-    vi.stubEnv('SITE_URL', 'https://www.tenter.in/')
-    expect(siteUrl()).toBe('https://www.tenter.in')
+    vi.stubEnv('SITE_URL', 'https://www.monocuff.com/')
+    expect(siteUrl()).toBe('https://www.monocuff.com')
   })
   it('keeps a base path', () => {
-    vi.stubEnv('SITE_URL', 'https://shop.example.in/tenter/')
-    expect(siteUrl()).toBe('https://shop.example.in/tenter')
+    vi.stubEnv('SITE_URL', 'https://shop.example.in/monocuff/')
+    expect(siteUrl()).toBe('https://shop.example.in/monocuff')
   })
   it('falls back to localhost when unset or not a web address', () => {
     vi.stubEnv('SITE_URL', '')
     expect(siteUrl()).toBe(DEFAULT_SITE_URL)
     vi.stubEnv('SITE_URL', 'not a url')
     expect(siteUrl()).toBe(DEFAULT_SITE_URL)
-    vi.stubEnv('SITE_URL', 'ftp://tenter.in')
+    vi.stubEnv('SITE_URL', 'ftp://monocuff.com')
     expect(siteUrl()).toBe(DEFAULT_SITE_URL)
   })
 })
 
 describe('absoluteUrl and canonical URLs', () => {
   it('joins site paths onto the site address', () => {
-    expect(absoluteUrl('/women/coats-jackets')).toBe('https://www.tenter.in/women/coats-jackets')
-    expect(absoluteUrl('fabrics')).toBe('https://www.tenter.in/fabrics')
-    expect(absoluteUrl('/')).toBe('https://www.tenter.in/')
-    expect(absoluteUrl()).toBe('https://www.tenter.in/')
+    expect(absoluteUrl('/women/coats-jackets')).toBe('https://www.monocuff.com/women/coats-jackets')
+    expect(absoluteUrl('fabrics')).toBe('https://www.monocuff.com/fabrics')
+    expect(absoluteUrl('/')).toBe('https://www.monocuff.com/')
+    expect(absoluteUrl()).toBe('https://www.monocuff.com/')
   })
   it('leaves absolute addresses alone', () => {
     expect(absoluteUrl('https://wa.me/912269000418')).toBe('https://wa.me/912269000418')
@@ -50,22 +50,22 @@ describe('absoluteUrl and canonical URLs', () => {
     expect(canonicalPath('//products//the-ink-coat/')).toBe('/products/the-ink-coat')
     expect(canonicalPath('/?side=men')).toBe('/')
     expect(canonicalPath('journal')).toBe('/journal')
-    expect(canonicalUrl('/products/the-ink-coat?colour=loden')).toBe('https://www.tenter.in/products/the-ink-coat')
+    expect(canonicalUrl('/products/the-ink-coat?colour=loden')).toBe('https://www.monocuff.com/products/the-ink-coat')
   })
 })
 
 describe('pageTitle', () => {
   it('adds the store name with the house separator', () => {
-    expect(pageTitle('Page not found', 'Tenter')).toBe('Page not found | Tenter')
-    expect(titleTemplate('Tenter')).toBe('%s | Tenter')
+    expect(pageTitle('Page not found', 'monocuff')).toBe('Page not found | monocuff')
+    expect(titleTemplate('monocuff')).toBe('%s | monocuff')
     // The store's name is a live setting (Settings, Store details).
     expect(pageTitle('Page not found', 'Loom & Co')).toBe('Page not found | Loom & Co')
     expect(titleTemplate('Loom & Co')).toBe('%s | Loom & Co')
   })
   it('returns the store name alone without a title', () => {
-    expect(pageTitle(undefined, 'Tenter')).toBe('Tenter')
-    expect(pageTitle('  ', 'Tenter')).toBe('Tenter')
-    expect(pageTitle('Tenter', 'Tenter')).toBe('Tenter')
+    expect(pageTitle(undefined, 'monocuff')).toBe('monocuff')
+    expect(pageTitle('  ', 'monocuff')).toBe('monocuff')
+    expect(pageTitle('monocuff', 'monocuff')).toBe('monocuff')
   })
 })
 
@@ -76,7 +76,7 @@ describe('share images', () => {
     expect(image.width).toBeGreaterThan(1000)
     expect(image.height).toBeGreaterThan(600)
     expect(image.alt.length).toBeGreaterThan(20)
-    expect(openGraphImage()).toMatchObject({ url: 'https://www.tenter.in/images/editorial/women-hero-fog.jpg' })
+    expect(openGraphImage()).toMatchObject({ url: 'https://www.monocuff.com/images/editorial/women-hero-fog.jpg' })
   })
 })
 
@@ -86,16 +86,16 @@ describe('pageMetadata', () => {
       title: "Women's coats & jackets",
       description: 'Wool, loden and cotton coats, cut and sewn in Portugal and finished by hand.',
       path: '/women/coats-jackets?sort=new',
-      siteName: 'Tenter',
+      siteName: 'monocuff',
     })
     expect(m.title).toBe("Women's coats & jackets")
-    expect(m.alternates?.canonical).toBe('https://www.tenter.in/women/coats-jackets')
+    expect(m.alternates?.canonical).toBe('https://www.monocuff.com/women/coats-jackets')
     expect(m.openGraph).toMatchObject({
       type: 'website',
-      url: 'https://www.tenter.in/women/coats-jackets',
-      siteName: 'Tenter',
+      url: 'https://www.monocuff.com/women/coats-jackets',
+      siteName: 'monocuff',
       locale: 'en_IN',
-      images: [{ url: 'https://www.tenter.in/images/editorial/women-hero-fog.jpg' }],
+      images: [{ url: 'https://www.monocuff.com/images/editorial/women-hero-fog.jpg' }],
     })
     expect(m.twitter).toMatchObject({ card: 'summary_large_image' })
     expect(m.robots).toBeUndefined()
@@ -106,10 +106,10 @@ describe('pageMetadata', () => {
       description: 'A long, single-breasted coat in double-faced wool.',
       path: '/products/the-ink-coat',
       image: { src: '/images/products/ink-coat/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Ink Coat, full length' },
-      siteName: 'Tenter',
+      siteName: 'monocuff',
     })
     expect(m.openGraph).toMatchObject({
-      images: [{ url: 'https://www.tenter.in/images/products/ink-coat/1-full-length.jpg', width: 1200, height: 1800 }],
+      images: [{ url: 'https://www.monocuff.com/images/products/ink-coat/1-full-length.jpg', width: 1200, height: 1800 }],
     })
   })
   it('describes journal stories as articles', () => {
@@ -124,18 +124,18 @@ describe('pageMetadata', () => {
     expect(m.openGraph).toMatchObject({ type: 'article', publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making', siteName: 'Loom & Co' })
   })
   it('keeps private pages out of search results', () => {
-    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true, siteName: 'Tenter' })
+    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true, siteName: 'monocuff' })
     expect(m.robots).toEqual({ index: false, follow: true })
   })
 })
 
 describe('siteMetadata', () => {
   it('gives the layout a title template, base URL and share image', () => {
-    const m = siteMetadata({ name: 'Tenter', description: 'Coats, knitwear and tailoring.', title: 'Tenter: coats, knitwear and tailoring' })
-    expect(m.metadataBase?.toString()).toBe('https://www.tenter.in/')
-    expect(m.title).toEqual({ default: 'Tenter: coats, knitwear and tailoring', template: '%s | Tenter' })
-    expect(m.openGraph).toMatchObject({ siteName: 'Tenter', locale: 'en_IN', images: [{ width: expect.any(Number) }] })
-    expect(m.description).toBe('Coats, knitwear and tailoring.')
+    const m = siteMetadata({ name: 'monocuff', description: 'Men’s shirts in oxford, linen, poplin and denim.', title: 'monocuff: men’s shirts' })
+    expect(m.metadataBase?.toString()).toBe('https://www.monocuff.com/')
+    expect(m.title).toEqual({ default: 'monocuff: men’s shirts', template: '%s | monocuff' })
+    expect(m.openGraph).toMatchObject({ siteName: 'monocuff', locale: 'en_IN', images: [{ width: expect.any(Number) }] })
+    expect(m.description).toBe('Men’s shirts in oxford, linen, poplin and denim.')
   })
   it('follows the store’s name, and titles a page without its own with the name alone by default', () => {
     const m = siteMetadata({ name: 'Loom & Co', description: 'Shirts made in Kerala, finished by hand.' })

@@ -43,7 +43,7 @@ vi.mock('@/server/site/sides', () => ({
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
 
-const BASE = 'https://www.tenter.in'
+const BASE = 'https://www.monocuff.com'
 const paths = async () => (await sitemap()).map((e) => e.url.slice(BASE.length))
 
 beforeEach(() => {

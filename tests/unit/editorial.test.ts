@@ -154,11 +154,11 @@ describe('content pages', () => {
 
 describe('content blocks', () => {
   it('renders links: site paths as links, phone numbers and addresses as plain anchors', () => {
-    const blocks: Block[] = [{ type: 'p', text: 'See [returns](/help/returns), call [+91 22 6900 0418](tel:+912269000418) or [write](mailto:care@tenter.in).' }]
+    const blocks: Block[] = [{ type: 'p', text: 'See [returns](/help/returns), call [+91 22 6900 0418](tel:+912269000418) or [write](mailto:care@monocuff.com).' }]
     const html = render(h(ContentBlocks, { blocks }))
     expect(html).toContain('href="/help/returns"')
     expect(html).toContain('href="tel:+912269000418"')
-    expect(html).toContain('href="mailto:care@tenter.in"')
+    expect(html).toContain('href="mailto:care@monocuff.com"')
     expect(html).not.toContain('](')
   })
 

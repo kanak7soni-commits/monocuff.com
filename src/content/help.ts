@@ -372,7 +372,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'About an order', id: 'orders' },
       {
         type: 'p',
-        text: 'To track an order or return an item, sign in and open [Orders & returns](/account). When you contact us, please have your order number to hand. It begins with TN and is in your confirmation email.',
+        text: 'To track an order or return an item, sign in and open [Orders & returns](/account). When you contact us, please have your order number to hand. It begins with MC and is in your confirmation email.',
       },
 
       { type: 'h2', text: 'Complaints', id: 'complaints' },

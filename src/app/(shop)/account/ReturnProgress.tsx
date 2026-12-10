@@ -7,7 +7,7 @@ import styles from './overview.module.css'
 
 type Step = { label: string; when: string | null; state: 'done' | 'current' | 'upcoming' }
 
-/** What the store promises about returns now (Settings, Policies), and its name for "your Tenter credit". */
+/** What the store promises about returns now (Settings, Policies), and its name for "your monocuff credit". */
 interface Promised {
   /** "between 10 am and 6 pm" */
   pickupHours: string

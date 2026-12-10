@@ -54,7 +54,7 @@ describe('customer messages', () => {
     await sendSignInCode('+919820041873', '123456')
     const sms = await latest('+919820041873', 'sign-in-code')
     expect(sms.channel).toBe('sms')
-    expect(sms.body).toBe('123456 is your Tenter sign-in code. It expires in 10 minutes. Do not share it with anyone.')
+    expect(sms.body).toBe('123456 is your monocuff sign-in code. It expires in 10 minutes. Do not share it with anyone.')
     expectHouseStyle(sms.body)
   })
 
@@ -64,15 +64,15 @@ describe('customer messages', () => {
       mobile: '+919820041873',
       whatsapp: true,
       name: 'Ananya Rao',
-      orderNumber: 'TN-0418',
+      orderNumber: 'MC-0418',
       total: 88_300_00,
       arrives: 'Thursday 29 October',
     })
     const email = await latest('ananya.rao@gmail.com', 'order-confirmed')
     const whatsapp = await latest('+919820041873', 'order-confirmed')
-    expect(email.subject).toBe('Your order TN-0418 is confirmed')
+    expect(email.subject).toBe('Your order MC-0418 is confirmed')
     expect(email.body).toBe(
-      'Thank you, Ananya. Your Tenter order TN-0418 is confirmed (₹88,300). It arrives Thursday 29 October. We will send the tracking number as soon as Blue Dart collects your parcel.',
+      'Thank you, Ananya. Your monocuff order MC-0418 is confirmed (₹88,300). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.',
     )
     expect(whatsapp.channel).toBe('whatsapp')
     expect(whatsapp.body).toBe(email.body)
@@ -83,7 +83,7 @@ describe('customer messages', () => {
     await sendReturnScheduled({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', returnNumber: 'RT-0120', pickup: 'Friday 30 October' })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your Tenter return RT-0120 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with the tags attached.',
+      'Your monocuff return RT-0120 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with the tags attached.',
     )
     expectHouseStyle(sms.body)
   })
@@ -94,7 +94,7 @@ describe('customer messages', () => {
       mobile: '+919900012345',
       whatsapp: false,
       name: 'Meera Iyer',
-      orderNumber: 'TN-0419',
+      orderNumber: 'MC-0419',
       total: 15_250_00,
       arrives: 'Friday 30 October',
       cashOnDelivery: true,
@@ -102,7 +102,7 @@ describe('customer messages', () => {
     const sms = await latest('+919900012345', 'order-confirmed')
     expect(sms.channel).toBe('sms')
     expect(sms.body).toBe(
-      'Thank you, Meera. Your Tenter order TN-0419 is confirmed. It arrives Friday 30 October; please keep ₹15,250 ready in cash for the courier. We will send the tracking number as soon as Blue Dart collects your parcel.',
+      'Thank you, Meera. Your monocuff order MC-0419 is confirmed. It arrives Friday 30 October; please keep ₹15,250 ready in cash for the courier. We will send the tracking number as soon as Delhivery collects your parcel.',
     )
     expectHouseStyle(sms.body)
   })
@@ -119,7 +119,7 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
     expect(email.subject).toBe('Your exchange RT-0121 is booked')
     expect(email.body).toBe(
-      'Your Tenter exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.',
+      'Your monocuff exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.',
     )
     expectHouseStyle(email.body)
 
@@ -134,7 +134,7 @@ describe('customer messages', () => {
     })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your Tenter return RT-0122 is booked. A courier will collect it on Saturday 31 October, between 10 am and 6 pm, and hand over the new sizes at the same visit. Please pack each item in its original bag with the tags attached.',
+      'Your monocuff return RT-0122 is booked. A courier will collect it on Saturday 31 October, between 10 am and 6 pm, and hand over the new sizes at the same visit. Please pack each item in its original bag with the tags attached.',
     )
   })
 
@@ -144,7 +144,7 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'notify-me')
     expect(email.channel).toBe('email')
     expect(email.subject).toBe('The Ink Coat in Tobacco, size L')
-    expect(email.body).toBe('Thank you for asking about the Ink Coat in Tobacco, size L. Tenter will let you know once, as soon as it is back in stock.')
+    expect(email.body).toBe('Thank you for asking about the Ink Coat in Tobacco, size L. monocuff will let you know once, as soon as it is back in stock.')
     expectHouseStyle(email.body)
 
     // One colour only: the colour would add nothing. A mobile number gets an SMS.
@@ -153,7 +153,7 @@ describe('customer messages', () => {
     const sms = await latest('+919820041873', 'notify-me')
     expect(sms.channel).toBe('sms')
     expect(sms.subject).toBeNull()
-    expect(sms.body).toBe('Thank you for asking about the Moss Crew, size M. Tenter will let you know once, as soon as it is back in stock.')
+    expect(sms.body).toBe('Thank you for asking about the Moss Crew, size M. monocuff will let you know once, as soon as it is back in stock.')
   })
 
   it('asks for a contact it can use', async () => {

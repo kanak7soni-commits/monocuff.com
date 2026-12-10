@@ -11,8 +11,8 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com' } as const
 const PATH = '/admin/site/home/bands'
 
 test.beforeEach(async () => {

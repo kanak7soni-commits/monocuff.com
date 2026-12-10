@@ -62,8 +62,8 @@ describe('the order of an order’s steps', () => {
 
   it('offers the store’s own courier first', () => {
     // The store's own courier (Settings, Delivery) comes first and is the default; none is listed twice.
-    expect(carriers('Blue Dart')[0]).toBe('Blue Dart')
-    expect(new Set(carriers('Blue Dart')).size).toBe(carriers('Blue Dart').length)
+    expect(carriers('Delhivery')[0]).toBe('Delhivery')
+    expect(new Set(carriers('Delhivery')).size).toBe(carriers('Delhivery').length)
     expect(carriers('Shree Maruti')).toEqual(['Shree Maruti', 'Blue Dart', 'Delhivery', 'DTDC', 'India Post'])
   })
 })
@@ -88,9 +88,9 @@ describe('what staff type', () => {
   })
 
   it('reads order and return numbers from a search', () => {
-    expect(orderNumberFromSearch('tn 421')).toBe('TN-0421')
-    expect(orderNumberFromSearch('TN-0421')).toBe('TN-0421')
-    expect(orderNumberFromSearch('421')).toBe('TN-0421')
+    expect(orderNumberFromSearch('mc 421')).toBe('MC-0421')
+    expect(orderNumberFromSearch('MC-0421')).toBe('MC-0421')
+    expect(orderNumberFromSearch('421')).toBe('MC-0421')
     expect(orderNumberFromSearch('ananya')).toBeNull()
     expect(returnNumberFromSearch('rt120')).toBe('RT-0120')
     expect(isReturnNumber('RT-0120')).toBe(true)
@@ -162,7 +162,7 @@ describe('refunds', () => {
 
 describe('the office’s words', () => {
   it('writes the audit trail in words', () => {
-    expect(auditDetail('order.shipped', { carrier: 'Blue Dart', awb: '77312045881', arrives: '2026-10-31' })).toBe('Blue Dart, AWB 77312045881. Arrives Saturday 31 October.')
+    expect(auditDetail('order.shipped', { carrier: 'Delhivery', awb: '77312045881', arrives: '2026-10-31' })).toBe('Delhivery, AWB 77312045881. Arrives Saturday 31 October.')
     expect(auditDetail('order.cancelled', { reason: 'customer', restocked: 2, refund: 68_500_00 })).toBe('The customer asked. 2 items back in stock. ₹68,500 to refund.')
     expect(auditDetail('refund.issued', { amount: 12_800_00, method: 'bank', payee: { account: '•••• 9012', ifsc: 'HDFC0000123' }, reason: 'goodwill' })).toBe(
       '₹12,800 to bank account •••• 9012, HDFC0000123. A gesture of goodwill.',

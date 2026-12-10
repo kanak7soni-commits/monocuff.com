@@ -514,11 +514,11 @@ describe('the editors’ helpers', () => {
 
 describe('the credit under a photograph', () => {
   it('names a credited photographer, and nothing for generic stock or the store’s own photographs', () => {
-    expect(photographCreditLine('Studio Kala', ['Tenter'])).toBe('Photograph by Studio Kala.')
-    expect(photographCreditLine('  A. Rao.  ', ['Tenter'])).toBe('Photograph by A. Rao.')
-    expect(photographCreditLine(null, ['Tenter'])).toBeNull()
-    expect(photographCreditLine(' ', ['Tenter'])).toBeNull()
-    expect(photographCreditLine('Pexels', ['Tenter'])).toBeNull()
-    expect(photographCreditLine('tenter', ['Loom', 'Tenter'])).toBeNull()
+    expect(photographCreditLine('Studio Kala', ['monocuff'])).toBe('Photograph by Studio Kala.')
+    expect(photographCreditLine('  A. Rao.  ', ['monocuff'])).toBe('Photograph by A. Rao.')
+    expect(photographCreditLine(null, ['monocuff'])).toBeNull()
+    expect(photographCreditLine(' ', ['monocuff'])).toBeNull()
+    expect(photographCreditLine('Pexels', ['monocuff'])).toBeNull()
+    expect(photographCreditLine('Monocuff', ['Loom', 'monocuff'])).toBeNull()
   })
 })

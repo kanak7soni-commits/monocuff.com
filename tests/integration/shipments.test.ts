@@ -11,7 +11,7 @@ beforeAll(() => {
 describe('shipments', () => {
   it('refuse a second parcel with the same carrier and AWB', async () => {
     const [shipped] = await db.select().from(shipments).limit(1)
-    const [other] = await db.select({ id: orders.id }).from(orders).where(eq(orders.number, 'TN-0371'))
+    const [other] = await db.select({ id: orders.id }).from(orders).where(eq(orders.number, 'MC-0371'))
     expect(shipped).toBeDefined()
     await expect(
       db.insert(shipments).values({ orderId: other!.id, carrier: shipped!.carrier, awb: shipped!.awb, events: [] }),

@@ -24,7 +24,7 @@ interface NoteProps {
   className?: string
 }
 
-/** "New to Tenter?": how an account is created, and what it is for. `storeName` is the store's name now (Settings, Store details). */
+/** "New to monocuff?": how an account is created, and what it is for. `storeName` is the store's name now (Settings, Store details). */
 export function NewCustomerNote({ headingLevel = 3, className, storeName }: NoteProps & { storeName: string }) {
   const id = useId()
   const Heading = headingLevel === 2 ? 'h2' : 'h3'

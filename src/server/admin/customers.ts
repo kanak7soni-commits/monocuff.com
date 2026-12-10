@@ -60,7 +60,7 @@ function conditions(filter: CustomerFilter): SQL | undefined {
   // A mobile number however it is typed ("98200 41873", "+91 98200 41873"), from four digits.
   const digits = q.replace(/\D/g, '')
   if (digits.length >= 4 && /^[\d\s+()-]+$/.test(q)) match.push(like(users.mobile, likePattern(digits.length > 10 ? digits.slice(-10) : digits)))
-  // One of their order numbers ("TN-0418", "tn418").
+  // One of their order numbers ("MC-0418", "mc418").
   const number = /[a-z]/i.test(q) || q.includes('-') ? orderNumberFromSearch(q) : null
   if (number) match.push(sql`exists (select 1 from ${orders} where ${orders.userId} = ${userId} and ${orders.number} = ${number})`)
   return or(...match)

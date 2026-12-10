@@ -409,7 +409,7 @@ describe('photographs', () => {
 
   it('credits every photograph once, with a distinct label', () => {
     const entries = Object.entries(images as Record<string, { pexelsId: number; credit: string }>)
-    const photographs = entries.filter(([, v]) => v.credit !== 'Tenter')
+    const photographs = entries.filter(([, v]) => v.credit !== 'monocuff')
     const pexelsIds = new Set(photographs.map(([, v]) => v.pexelsId).filter((id) => id > 0))
     const unrecorded = photographs.filter(([, v]) => v.pexelsId === 0).map(([k]) => k)
 

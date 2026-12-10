@@ -1,8 +1,8 @@
 {
-  "name": "tenter-storefront",
+  "name": "monocuff-storefront",
   "version": "0.1.0",
   "private": true,
-  "description": "Tenter storefront, built on the Selvedge design system",
+  "description": "monocuff storefront, built on the Selvedge design system",
   "engines": {
     "node": "22.x"
   },

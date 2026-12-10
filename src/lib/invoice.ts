@@ -93,7 +93,7 @@ export function financialYear(date: Date): string {
   return `${start}-${String((start + 1) % 100).padStart(2, '0')}`
 }
 
-/** Invoice number derived from the order number: TN-0419 placed in 2026-27 → "TN/2026-27/0419". */
+/** Invoice number derived from the order number: MC-0419 placed in 2026-27 → "MC/2026-27/0419". */
 export function invoiceNumber(orderNumber: string, placedAt: Date): string {
   return `${store.orderPrefix}/${financialYear(placedAt)}/${orderNumber.slice(store.orderPrefix.length + 1)}`
 }

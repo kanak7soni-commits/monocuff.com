@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { ORDER_PREFIX } from '@/lib/ids'
 import { pageMetadata } from '@/lib/metadata'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
@@ -55,7 +56,7 @@ export default async function TrackPage() {
               Cannot find your order number?
             </h2>
             <p className={styles.noteText}>
-              It begins with TN and is in your order confirmation email. A client advisor can also find it for you, {cs.hours}.
+              It begins with {ORDER_PREFIX} and is in your order confirmation email. A client advisor can also find it for you, {cs.hours}.
             </p>
             <p className={styles.noteText}>
               <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a> or call{' '}

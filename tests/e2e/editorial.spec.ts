@@ -75,7 +75,7 @@ for (const side of ['women', 'men'] as const) {
     await page.goto(`/${side}`, { waitUntil: 'networkidle' })
     const main = page.locator('main')
     await expect(main.getByRole('heading', { level: 1 })).toHaveText(side === 'women' ? 'Coats for winter and travel' : 'The loden coat')
-    await expect(page).toHaveTitle(side === 'women' ? 'Women’s clothing | Tenter' : 'Men’s clothing | Tenter')
+    await expect(page).toHaveTitle(side === 'women' ? 'Women’s clothing | monocuff' : 'Men’s clothing | monocuff')
     for (const name of ['Shop by category', 'New in', 'Diwali gifts', 'Finished by hand', 'Shop by fabric', 'From the journal']) {
       await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
     }
@@ -207,7 +207,7 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   for (const path of stories) {
     await page.goto(path, { waitUntil: 'domcontentloaded' })
     const title = (await page.getByRole('heading', { level: 1 }).textContent())!.trim()
-    await expect(page).toHaveTitle(`${title} | Tenter`)
+    await expect(page).toHaveTitle(`${title} | monocuff`)
     await expect(page.getByRole('heading', { level: 2, name: 'Shop the story' })).toBeVisible()
   }
 })
@@ -247,7 +247,7 @@ test('every help, legal and house page loads with its title', async ({ page }) =
     await expect(heading, path).toHaveCount(1)
     const title = (await heading.textContent())!.trim()
     expect(title.length, path).toBeGreaterThan(2)
-    await expect(page).toHaveTitle(`${title} | Tenter`)
+    await expect(page).toHaveTitle(`${title} | monocuff`)
     if (path.startsWith('/legal/')) await expect(page.getByText(/^Last updated \d{1,2} \w+ \d{4}$/), path).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)

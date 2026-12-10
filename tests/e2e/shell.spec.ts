@@ -40,7 +40,7 @@ async function sessionWithBag(page: Page) {
        or (p.slug = 'the-bias-slip' and c.name = 'Sage' and v.size = 'S')
     order by p.price desc`
   for (const v of variants) await db`insert into cart_lines (cart_id, variant_id, quantity) values (${cart!.id}, ${v.id}, 1)`
-  await page.context().addCookies([{ name: 'tenter_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
+  await page.context().addCookies([{ name: 'monocuff_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
 }
 
 test.describe('header', () => {
@@ -60,7 +60,7 @@ test.describe('header', () => {
     await expect(page).toHaveURL(/\/men$/)
     await expect(page.getByRole('group', { name: 'Shop for' }).getByRole('button', men)).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('group', { name: 'Shop for' }).getByRole('button', women)).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByRole('link', { name: 'Tenter, home' }).first()).toHaveAttribute('href', '/men')
+    await expect(page.getByRole('link', { name: 'monocuff, home' }).first()).toHaveAttribute('href', '/men')
 
     if (!isPhone(page)) {
       const nav = page.getByRole('navigation', { name: 'Men’s shop' })
@@ -218,7 +218,7 @@ test.describe('phone menu', () => {
     // A link to the page already shown closes the menu too.
     await menuButton.click()
     await expect(menu).toBeVisible()
-    await menu.getByRole('link', { name: 'Tenter, home' }).click()
+    await menu.getByRole('link', { name: 'monocuff, home' }).click()
     await expect(menu).toBeHidden()
     await expect(page).toHaveURL(/\/women$/)
   })
@@ -336,7 +336,7 @@ test.describe('footer', () => {
     await expect(footer.getByRole('status')).toHaveText('Thank you. The next letter will reach you at the start of the month.')
     await expect(field).toHaveValue('')
     await expect(footer.getByText('GSTIN 27ABCDE1234F1Z5', { exact: false })).toBeVisible()
-    await expect(footer.getByRole('link', { name: 'grievance@tenter.in' })).toHaveAttribute('href', 'mailto:grievance@tenter.in')
+    await expect(footer.getByRole('link', { name: 'grievance@monocuff.com' })).toHaveAttribute('href', 'mailto:grievance@monocuff.com')
   })
 })
 

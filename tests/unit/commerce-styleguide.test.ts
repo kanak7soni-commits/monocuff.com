@@ -17,7 +17,7 @@ describe('commerce style guide', () => {
   })
 
   it('is not found on a deployed store', () => {
-    expect(commerceStyleguideAvailable({ NODE_ENV: 'production', PAYMENT_PROVIDER: 'test', SITE_URL: 'https://www.tenter.in' })).toBe(false)
+    expect(commerceStyleguideAvailable({ NODE_ENV: 'production', PAYMENT_PROVIDER: 'test', SITE_URL: 'https://www.monocuff.com' })).toBe(false)
     expect(commerceStyleguideAvailable({ NODE_ENV: 'production', PAYMENT_PROVIDER: 'razorpay', SITE_URL: 'http://localhost:3000' })).toBe(false)
     expect(commerceStyleguideAvailable({ NODE_ENV: 'production', PAYMENT_PROVIDER: 'test', SITE_URL: 'http://localhost.example.com' })).toBe(false)
     expect(commerceStyleguideAvailable({ NODE_ENV: 'production' })).toBe(false)

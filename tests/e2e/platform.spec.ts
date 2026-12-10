@@ -6,7 +6,7 @@ test.describe('page not found', () => {
   test('explains, offers search and four routes back, with a 404 status', async ({ page }) => {
     const response = await page.goto('/the-old-autumn-lookbook')
     expect(response?.status()).toBe(404)
-    await expect(page).toHaveTitle('Page not found | Tenter')
+    await expect(page).toHaveTitle('Page not found | monocuff')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
     await expect(page.getByText('The link may be out of date, or the page may have moved.')).toBeVisible()
 

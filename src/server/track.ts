@@ -34,10 +34,10 @@ const WINDOW_SECONDS = 60 * 60
 export const NOT_FOUND_MESSAGE =
   'We could not find an order with that order number and mobile number. Please check both and try again.'
 
-/** As typed: the store's prefix (TN, fixed in code: src/server/site/README.md), then the number, with or without the hyphen. */
+/** As typed: the store's prefix (MC, fixed in code: src/server/site/README.md), then the number, with or without the hyphen. */
 const TYPED_ORDER_NUMBER = new RegExp(`^(?:${ORDER_PREFIX})?-?(\\d{1,6})$`)
 
-/** "TN-0396", "tn0396", "TN 396" or "396" → "TN-0396"; anything else → null. */
+/** "MC-0396", "mc0396", "MC 396" or "396" → "MC-0396"; anything else → null. */
 export function normaliseOrderNumber(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const match = raw.trim().toUpperCase().replace(/\s+/g, '').match(TYPED_ORDER_NUMBER)

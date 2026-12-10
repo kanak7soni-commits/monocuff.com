@@ -29,8 +29,19 @@ const PAIRED = /women and men|women['’]s and men['’]s|women or men/i
 
 const closedWords: Record<Side, RegExp> = { men: MEN_WORDS, women: WOMEN_WORDS }
 
+/**
+ * The store's own words for one side, as an owner writes them in Settings, Store details ("While the
+ * shop sells one side"). monocuff's starting words are for men's shirts and store.ts keeps no
+ * version for one side, so the women-only state reads these.
+ */
+const WOMEN_ONLY_WORDS = {
+  description: { women: 'Coats made in Portugal and finished by hand, with knitwear from Italy. Free delivery and returns across India.' },
+  titleLine: { women: 'coats, knitwear and silk' },
+}
+
 function settingsIn(state: ShopState): SiteSettings {
-  return { ...startingSettings, sides: { women: state !== 'men', men: state !== 'women' } }
+  const store = { ...startingSettings.store, oneSide: WOMEN_ONLY_WORDS }
+  return { ...startingSettings, store, sides: { women: state !== 'men', men: state !== 'women' } }
 }
 
 /** What a side that is off hides (src/server/site/index.ts `closedSideOf`), from the seeded catalogue. */
@@ -204,11 +215,12 @@ describe('the starting content with one side open (§12.4, §23.1)', () => {
 
   it('gives the default title and the store’s description their one-side words', () => {
     const titleOf = (state: ShopState) => states[state].other.find((o) => o.where === 'default title')!.text
-    expect(titleOf('both')).toBe('Tenter: coats, knitwear and tailoring')
-    expect(titleOf('men')).toBe('Tenter: coats, knitwear and tailoring')
-    expect(titleOf('women')).toBe('Tenter: coats, knitwear and silk')
+    expect(titleOf('both')).toBe('monocuff: men’s shirts')
+    expect(titleOf('men')).toBe('monocuff: men’s shirts')
+    expect(titleOf('women')).toBe('monocuff: coats, knitwear and silk')
     const descriptionOf = (state: ShopState) => states[state].other.find((o) => o.where === 'store description')!.text
-    expect(descriptionOf('women')).toBe('Coats made in Portugal and finished by hand, with knitwear from Italy. Complimentary delivery and returns across India, and fittings in Mumbai.')
+    expect(descriptionOf('both')).toBe(startingSettings.store.description)
+    expect(descriptionOf('women')).toBe(WOMEN_ONLY_WORDS.description.women)
     expect(descriptionOf('men')).toBe(descriptionOf('both'))
   })
 

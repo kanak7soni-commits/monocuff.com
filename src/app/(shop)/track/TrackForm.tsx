@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { trackOrderAction, type TrackedOrder } from '@/app/actions/track'
-import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX } from '@/lib/ids'
+import { EXAMPLE_ORDER_NUMBER, looksLikeOrderNumber, ORDER_PREFIX } from '@/lib/ids'
 import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -50,7 +50,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
     if (pending) return
     setFormError(null)
     const local: typeof errors = {}
-    if (!/^\s*(tn)?[\s-]*\d{1,6}\s*$/i.test(number)) local.number = NUMBER_ERROR
+    if (!looksLikeOrderNumber(number)) local.number = NUMBER_ERROR
     if (!mobileDigits(mobile)) local.mobile = MOBILE_ERROR
     setErrors(local)
     if (local.number || local.mobile) {

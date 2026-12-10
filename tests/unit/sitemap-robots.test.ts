@@ -35,7 +35,7 @@ import { contentPages, journalStories } from '@/content'
 import { startingSettings } from '@/lib/site/starting-settings'
 
 beforeEach(() => {
-  vi.stubEnv('SITE_URL', 'https://www.tenter.in')
+  vi.stubEnv('SITE_URL', 'https://www.monocuff.com')
   catalog.getCategories.mockImplementation(async (side: 'women' | 'men') => categories[side])
   site.listPages.mockImplementation(async () => contentPages)
   site.listStories.mockImplementation(async () => journalStories)
@@ -44,7 +44,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 
-const BASE = 'https://www.tenter.in'
+const BASE = 'https://www.monocuff.com'
 
 describe('sitemap', () => {
   it('lists the shop, products, fabrics, journal and written pages with absolute URLs', async () => {

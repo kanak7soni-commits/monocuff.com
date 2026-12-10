@@ -279,7 +279,7 @@ describe('“Worth reading again” (§20.3, src/lib/sides-scan.ts)', () => {
 
   it('lists links to hidden addresses, the hidden names and the open side’s empty categories', () => {
     const page = item({
-      where: 'About Tenter',
+      where: 'About monocuff',
       texts: ['Our knitwear is made in Italy, and the Reading Coat is cut in Portugal.'],
       links: [
         { label: 'Notes from the cutting table', href: '/journal/making-the-reading-coat' },
@@ -289,8 +289,8 @@ describe('“Worth reading again” (§20.3, src/lib/sides-scan.ts)', () => {
     })
     const entries = worthReadingAgain([page], context)
     expect(entries.map((w) => w.text)).toEqual([
-      'About Tenter: “Notes from the cutting table” links to a page that will be hidden, so it shows as words without a link, or is left out of a menu.',
-      'About Tenter: “…knitwear is made in Italy, and the Reading Coat is cut in Portugal.” reads oddly with Men off.',
+      'About monocuff: “Notes from the cutting table” links to a page that will be hidden, so it shows as words without a link, or is left out of a menu.',
+      'About monocuff: “…knitwear is made in Italy, and the Reading Coat is cut in Portugal.” reads oddly with Men off.',
       'Shirts & blouses and Trousers & skirts have no items, so two of the six links in the women’s menu lead to an empty page. You can hide them in Categories until they have something in them.',
     ])
     expect(entries.at(-1)!.href).toBe('/admin/categories')

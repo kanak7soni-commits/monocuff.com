@@ -161,7 +161,7 @@ describe('getPaymentPage', () => {
       qr: null,
       hostedPageUrl: null,
       methodDetail: 'UPI, meera@okhdfcbank',
-      payee: 'Tenter Atelier Private Limited',
+      payee: 'Monocuff Clothing Private Limited',
       order: { number: placed.orderNumber, payable: true, city: 'Bengaluru', pin: '560001', itemCount: 1 },
     })
     expect(new Date(view!.expiresAt!).getTime()).toBeGreaterThan(Date.now())
@@ -226,7 +226,7 @@ describe('setOrderWhatsappUpdates', () => {
       .where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'sms')))
       .orderBy(desc(outbox.createdAt))
       .limit(1)
-    expect(sms!.body).toContain(`Your Tenter order ${placed.orderNumber} is confirmed.`)
+    expect(sms!.body).toContain(`Your monocuff order ${placed.orderNumber} is confirmed.`)
     expect(sms!.body).toContain('please keep ₹8,900 ready in cash for the courier.')
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({

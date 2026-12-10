@@ -60,9 +60,9 @@ vi.mock('next/cache', () => ({
   refresh: () => void cache.refreshed++,
 }))
 
-const PASSWORD = 'atelier-office-2026'
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' }
-const uploads = mkdtempSync(join(tmpdir(), 'tenter-uploads-'))
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
+const uploads = mkdtempSync(join(tmpdir(), 'monocuff-uploads-'))
 const office: Partial<Record<StaffRole, Browser>> = {}
 
 beforeAll(async () => {
@@ -678,7 +678,7 @@ describe('stock adjustments', () => {
       ['email', 'meera.iyer@example.in', 'The Check Overcoat, size L, is back in stock'],
     ])
     expect(messages[0]!.body).toBe(
-      'The Check Overcoat, size L, is back in stock at Tenter. You can order it at http://localhost:3000/products/the-check-overcoat. As promised, this is the only message we will send about it.',
+      'The Check Overcoat, size L, is back in stock at monocuff. You can order it at http://localhost:3000/products/the-check-overcoat. As promised, this is the only message we will send about it.',
     )
     expect(await db.select().from(notifyRequests).where(and(eq(notifyRequests.variantId, l.id), isNull(notifyRequests.notifiedAt)))).toHaveLength(0)
     expect((await listStock({ state: 'waiting' })).rows.map((r) => r.variantId)).not.toContain(l.id)

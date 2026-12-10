@@ -17,8 +17,8 @@ import sharp from 'sharp'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'atelier-office-2026'
-const EMAIL = { owner: 'priya@tenter.in', manager: 'arjun@tenter.in', assistant: 'neha@tenter.in' } as const
+const PASSWORD = 'monocuff-office-2026'
+const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 const uploadedFiles: string[] = []
 
 /**
@@ -217,7 +217,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
   const title = 'Mending a winter coat'
   const photoName = `E2E mending table ${testInfo.project.name}`
   const alt = 'A tailor darns the elbow of a grey coat at a wooden table.'
-  const folder = await mkdtemp(join(tmpdir(), 'tenter-e2e-story-'))
+  const folder = await mkdtemp(join(tmpdir(), 'monocuff-e2e-story-'))
   const file = join(folder, 'mending-table.jpg')
   await writeFile(file, await sharp({ create: { width: 2400, height: 1600, channels: 3, background: { r: 96, g: 104, b: 110 } } }).jpeg().toBuffer())
 

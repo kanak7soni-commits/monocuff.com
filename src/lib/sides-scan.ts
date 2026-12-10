@@ -56,7 +56,7 @@ export function excerpt(text: string, match: RegExpExecArray, around = 28): stri
 
 /** Something that still shows in the new state, with its words and links, for the scan. */
 export interface ScanItem {
-  /** "Wool that lasts", "About Tenter", "Menus and footer". */
+  /** "Wool that lasts", "About monocuff", "Menus and footer". */
   where: string
   /** Its editor in the office. */
   href: string | null

@@ -38,10 +38,10 @@ import { moveStock, restockReturned } from '@/server/stock-movements'
  */
 
 const env = { ...process.env }
-const PASSWORD = 'atelier-office-2026'
-const PRIYA = 'priya@tenter.in'
-const ARJUN = 'arjun@tenter.in'
-const NEHA = 'neha@tenter.in'
+const PASSWORD = 'monocuff-office-2026'
+const PRIYA = 'priya@monocuff.com'
+const ARJUN = 'arjun@monocuff.com'
+const NEHA = 'neha@monocuff.com'
 const EMAIL_FOR: Record<StaffRole, string> = { owner: PRIYA, manager: ARJUN, assistant: NEHA }
 
 beforeAll(() => {
@@ -139,7 +139,7 @@ describe('signing in', () => {
   })
 
   it('accepts the email address in any case and with spaces around it', async () => {
-    expect((await signInStaff('  Priya@Tenter.IN ', PASSWORD)).ok).toBe(true)
+    expect((await signInStaff('  Priya@Monocuff.COM ', PASSWORD)).ok).toBe(true)
   })
 
   it('gives one message for an unknown address, a wrong password and a deactivated account, and no cookie', async () => {
@@ -147,7 +147,7 @@ describe('signing in', () => {
     await db.update(staff).set({ active: false }).where(eq(staff.id, gone.id))
     for (const [email, password] of [
       ['nobody@example.in', PASSWORD],
-      [PRIYA, 'atelier-office-2025'],
+      [PRIYA, 'monocuff-office-2025'],
       [gone.email, PASSWORD],
     ]) {
       expect(await signInStaff(email, password)).toEqual({ ok: false, message: STAFF_SIGN_IN_FAILED })
@@ -352,7 +352,7 @@ describe('what each role may do', () => {
   })
 
   it('sends a signed-out visitor to sign in and back, and refuses their actions', async () => {
-    expect(await redirectOf(requireStaff('orders.view', '/admin/orders/TN-0421'))).toBe('/admin/sign-in?next=%2Fadmin%2Forders%2FTN-0421')
+    expect(await redirectOf(requireStaff('orders.view', '/admin/orders/MC-0421'))).toBe('/admin/sign-in?next=%2Fadmin%2Forders%2FMC-0421')
     expect(await redirectOf(requireStaff('orders.view', '//evil.example'))).toBe('/admin/sign-in')
     expect(await authorizeStaff('orders.view')).toEqual({ ok: false, message: 'You have been signed out. Please sign in again.' })
   })
@@ -428,7 +428,7 @@ describe('changing a password', () => {
 describe('the audit log', () => {
   it('is written with the change, or not at all, and reads back in words with who did it', async () => {
     const priya = { id: await staffId(PRIYA) }
-    const [order] = await db.select().from(orders).where(eq(orders.number, 'TN-0396'))
+    const [order] = await db.select().from(orders).where(eq(orders.number, 'MC-0396'))
     await db.transaction(async (tx) => {
       await recordAction(tx, priya, 'order.note_added', 'order', order!.number, { length: 12 })
     })
@@ -438,7 +438,7 @@ describe('the audit log', () => {
         throw new Error('the change failed')
       }),
     ).rejects.toThrow('the change failed')
-    const trail = await listActions({ entity: 'order', entityId: 'TN-0396' })
+    const trail = await listActions({ entity: 'order', entityId: 'MC-0396' })
     expect(trail).toEqual([
       expect.objectContaining({ action: 'order.note_added', label: 'Note added', detail: { length: 12 }, staff: { id: priya.id, name: 'Priya Nair' } }),
     ])
@@ -446,8 +446,8 @@ describe('the audit log', () => {
 
   it('names actions as entity.past_tense', async () => {
     const priya = { id: await staffId(PRIYA) }
-    await expect(recordAction(db, priya, 'Shipped', 'order', 'TN-0396')).rejects.toThrow(/entity\.past_tense/)
-    await expect(recordAction(db, priya, 'order.Shipped', 'order', 'TN-0396')).rejects.toThrow()
+    await expect(recordAction(db, priya, 'Shipped', 'order', 'MC-0396')).rejects.toThrow(/entity\.past_tense/)
+    await expect(recordAction(db, priya, 'order.Shipped', 'order', 'MC-0396')).rejects.toThrow()
   })
 })
 
@@ -560,10 +560,10 @@ describe('the stock ledger', () => {
     const before = (await db.select({ n: count() }).from(stockMovements))[0]!.n
     const requested = await asBrowser(newBrowser(), async () => {
       await signInAs(customer!.id)
-      const info = await getReturnable('TN-0371', now)
+      const info = await getReturnable('MC-0371', now)
       const piece = info!.lines.find((l) => l.quantity > 0)!
       return requestReturn(
-        { orderNumber: 'TN-0371', lines: [{ orderLineId: piece.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
+        { orderNumber: 'MC-0371', lines: [{ orderLineId: piece.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
         now,
       )
     })
@@ -571,7 +571,7 @@ describe('the stock ledger', () => {
     const after = (await db.select({ n: count() }).from(stockMovements))[0]!.n
     expect(after).toBe(before)
 
-    // TN-0371's pieces are no longer in the catalogue: receiving them puts nothing back, and says so.
+    // MC-0371's pieces are no longer in the catalogue: receiving them puts nothing back, and says so.
     const [ret] = await db.select().from(returns).where(eq(returns.number, requested.returnNumber))
     const [line] = await db.select().from(returnLines).where(eq(returnLines.returnId, ret!.id))
     const restocked = await db.transaction((tx) => restockReturned(tx, ret!.id, [{ returnLineId: line!.id }], null))

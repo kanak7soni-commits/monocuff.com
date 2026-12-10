@@ -24,7 +24,7 @@ import styles from './SiteScreen.module.css'
 
 export interface SiteScreenHeaderProps {
   section: AdminSectionKey
-  /** The h1, when it is not the section's label (an item inside it: "About Tenter"). */
+  /** The h1, when it is not the section's label (an item inside it: "About monocuff"). */
   title?: ReactNode
   /** Breadcrumbs after the group's ("Pages" then the page's title); the section's own label by default. */
   trail?: { label: string; href?: string }[]

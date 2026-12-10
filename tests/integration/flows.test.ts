@@ -181,7 +181,7 @@ describe('returns', () => {
     await signInAs(ananya!.id)
 
     const now = new Date('2026-10-26T06:00:00Z')
-    const info = await getReturnable('TN-0371', now)
+    const info = await getReturnable('MC-0371', now)
     expect(info!.open).toBe(true)
     const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
     const shirt = info!.lines.find((l) => l.name === 'The Atelier Shirt')!
@@ -190,13 +190,13 @@ describe('returns', () => {
     expect(shirt.inReturn?.number).toBe('RT-0119')
 
     const done = await requestReturn(
-      { orderNumber: 'TN-0371', lines: [{ orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
+      { orderNumber: 'MC-0371', lines: [{ orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
       now,
     )
     expect(done.ok).toBe(true)
     if (done.ok) expect(done.returnNumber).toBe('RT-0120')
 
-    const old = await getReturnable('TN-0322', now)
+    const old = await getReturnable('MC-0322', now)
     expect(old!.open).toBe(false)
   })
 })

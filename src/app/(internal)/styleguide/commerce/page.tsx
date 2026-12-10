@@ -38,11 +38,11 @@ export async function generateMetadata(): Promise<Metadata> {
   })
 }
 
-/** The shipment of order TN-0396 in the seeded data, as the account page shows it. */
+/** The shipment of order MC-0396 in the seeded data, as the account page shows it. */
 const SHIPMENT: TrackingEvent[] = [
   { at: '2026-10-21T13:10:00Z', label: 'Order placed' },
   { at: '2026-10-22T10:00:00Z', label: 'Packed at the atelier', location: 'Mumbai' },
-  { at: '2026-10-23T11:35:00Z', label: 'Shipped with Blue Dart', location: 'Mumbai' },
+  { at: '2026-10-23T11:35:00Z', label: 'Shipped with Delhivery', location: 'Mumbai' },
   { at: '2026-10-23T17:10:00Z', label: 'Left the sorting centre', location: 'Bhiwandi' },
   { at: '2026-10-26T02:42:00Z', label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
 ]
@@ -307,7 +307,7 @@ export default async function CommerceStyleguidePage() {
           lede="Every scan from the carrier, oldest first: done in loden with its date, the latest update in a heavier weight with its time, and the steps to come muted along a dotted line."
         >
           <div className={styles.grid2}>
-            <Demo caption="On its way: order TN-0396, on Monday 26 October">
+            <Demo caption="On its way: order MC-0396, on Monday 26 October">
               <div className={styles.panel}>
                 <TrackingTimeline events={SHIPMENT} now={BOARD_DAY} />
               </div>
@@ -316,7 +316,7 @@ export default async function CommerceStyleguidePage() {
               <div className={styles.panel}>
                 <TrackingTimeline
                   events={[
-                    { at: '2026-10-03T11:40:00Z', label: 'Shipped with Blue Dart', location: 'Mumbai' },
+                    { at: '2026-10-03T11:40:00Z', label: 'Shipped with Delhivery', location: 'Mumbai' },
                     { at: '2026-10-06T07:52:00Z', label: 'Delivered', location: 'Bandra West, Mumbai' },
                   ]}
                   now={BOARD_DAY}

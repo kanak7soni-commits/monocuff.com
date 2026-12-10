@@ -31,8 +31,8 @@ async function signInAsOwner(page: Page) {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
   await page.goto('/admin/sides')
   await expect(page).toHaveURL(/\/admin\/sign-in/)
-  await page.getByLabel('Email address').fill('priya@tenter.in')
-  await page.getByLabel('Password', { exact: true }).fill('atelier-office-2026')
+  await page.getByLabel('Email address').fill('priya@monocuff.com')
+  await page.getByLabel('Password', { exact: true }).fill('monocuff-office-2026')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/sides/)
 }
@@ -64,7 +64,7 @@ test('a build made with Men off serves the men’s pages as soon as Men is turne
   expect(home.status()).toBe(200)
   const homeHtml = await home.text()
   expect(homeHtml).not.toContain(CLOSED_PAGE)
-  expect(homeHtml).toContain('<title>Men’s clothing | Tenter</title>')
+  expect(homeHtml).toContain('<title>Men’s clothing | monocuff</title>')
   const collection = await request.get('/men/coats-jackets', { maxRedirects: 0 })
   expect(collection.status()).toBe(200)
   const collectionHtml = await collection.text()

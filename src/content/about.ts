@@ -115,12 +115,12 @@ export function photographLabel(src: string): string {
 }
 
 /**
- * Every photograph in images.json not made by Tenter (the technical drawings are), one row per
+ * Every photograph in images.json not made by monocuff (the technical drawings are), one row per
  * photograph: the same Pexels photograph served at two paths is credited once. `url` is null
  * when images.json does not record the Pexels id.
  */
 export const creditedPhotographs = Object.entries(images as Record<string, ImageEntry>)
-  .filter(([, v]) => v.credit !== 'Tenter')
+  .filter(([, v]) => v.credit !== 'monocuff')
   .filter(([, v], i, all) => v.pexelsId === 0 || all.findIndex(([, w]) => w.pexelsId === v.pexelsId) === i)
   .map(([src, v]) => ({
     src,

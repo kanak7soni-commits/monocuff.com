@@ -44,7 +44,7 @@ async function saveToWishlist(page: Page, name: string) {
 test.describe('product page', () => {
   test('reads as the Product board, with structured data and an accessibility check', async ({ page }) => {
     await openInk(page)
-    await expect(page).toHaveTitle('The Ink Coat in double-faced wool | Tenter')
+    await expect(page).toHaveTitle('The Ink Coat in double-faced wool | monocuff')
     const main = page.getByRole('main')
     await expect(main.getByText('Made in Portugal').first()).toBeVisible()
     await expect(main.getByText('in double-faced wool', { exact: true })).toBeVisible()
@@ -63,7 +63,7 @@ test.describe('product page', () => {
     await expect(main.getByText('Throat tab to fasten the collar when it is turned up')).toBeVisible()
     await main.getByText('Product details', { exact: true }).click()
     await expect(main.getByText('Imported and marketed by')).toBeVisible()
-    await expect(main.getByText('Tenter Atelier Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001')).toBeVisible()
+    await expect(main.getByText('Monocuff Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001')).toBeVisible()
     await expect(main.getByText('The model is 5 ft 10 in (177 cm) and wears size S. The coat falls to her lower calf, about 30 cm below the knee.')).toBeAttached()
 
     // Rails: the pieces chosen to wear with it, then the rest of the category with its real count.

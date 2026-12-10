@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EXAMPLE_ORDER_NUMBER, isOrderNumber, orderNumberFor, returnNumberFor } from '@/lib/ids'
+import { EXAMPLE_ORDER_NUMBER, isOrderNumber, looksLikeOrderNumber, orderNumberFor, returnNumberFor } from '@/lib/ids'
 import { CONTRAST_PAIRS, contrastFailures, contrastMessage, roleColours } from '@/lib/site/contrast'
 import { invoiceNumber } from '@/lib/invoice'
 import { store } from '@/theme/store'
@@ -125,5 +125,12 @@ describe('the store’s name and order numbers', () => {
     expect(isOrderNumber(`${store.orderPrefix}-12`)).toBe(false)
     expect(isOrderNumber('XX-0419')).toBe(false)
     expect(invoiceNumber(orderNumberFor(419), new Date('2026-10-26T06:00:00Z'))).toBe(`${store.orderPrefix}/2026-27/0419`)
+    // The track form's check in the browser takes the number as customers type it, with this prefix.
+    for (const typed of [EXAMPLE_ORDER_NUMBER, ` ${store.orderPrefix.toLowerCase()} 0396 `, `${store.orderPrefix}0396`, '396']) {
+      expect(looksLikeOrderNumber(typed), typed).toBe(true)
+    }
+    for (const typed of ['XX-0396', `${store.orderPrefix}-`, `${store.orderPrefix}-1234567`, '']) {
+      expect(looksLikeOrderNumber(typed), typed).toBe(false)
+    }
   })
 })

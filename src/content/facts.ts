@@ -111,7 +111,7 @@ export const standIn = {
   alterationTurnaround: 'seven working days',
   fittingLength: 'about half an hour',
   deliveryAttempts: 3,
-  careersEmail: 'careers@tenter.in',
+  careersEmail: 'careers@monocuff.com',
   accessibilityReplyDays: 2,
   /** Inactive accounts are deleted after this many years, with 48 hours' notice. */
   inactiveAccountYears: 3,
