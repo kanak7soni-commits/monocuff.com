@@ -148,13 +148,13 @@ async function readCollections(): Promise<EditableDocument<'collections'>> {
 
 /* ───────────────────────── Collections ───────────────────────── */
 
-/** A collection as the office lists it: each side's categories (hidden ones too, marked), New in and Sale. */
+/** A collection as the office lists it: the categories (hidden ones too, marked), New in and Sale. */
 export interface OfficeCollection {
   side: Side
   kind: CollectionKind
   /** The address part: a category's, new-in or sale. */
   slug: string
-  /** The words' key: "women/coats-jackets". */
+  /** The words' key: "men/oxford-shirts". */
   key: string
   name: string
   path: string
@@ -166,14 +166,18 @@ export interface OfficeCollection {
 
 const SPECIAL_NAMES: Record<(typeof SPECIAL_COLLECTIONS)[number], string> = { 'new-in': 'New in', sale: 'Sale' }
 
-/** Every collection of each side, in the order the menus show them: its categories, then New in and Sale. */
+/**
+ * Every collection of the shop, in the order the menu shows them: its categories, then New in and
+ * Sale. The shop sells men only, so these are the collections under /men/; words stored for a
+ * women's collection stay in the document, never shown and not offered.
+ */
 export async function officeCollections(): Promise<OfficeCollection[]> {
   const rows = await db
     .select({ side: categories.side, slug: categories.slug, name: categories.name, description: categories.description, hidden: categories.hidden })
     .from(categories)
-    .where(inArray(categories.side, ['women', 'men']))
+    .where(inArray(categories.side, ['men']))
     .orderBy(asc(categories.sort), asc(categories.id))
-  return (['women', 'men'] as const).flatMap((side): OfficeCollection[] => [
+  return (['men'] as const).flatMap((side): OfficeCollection[] => [
     ...rows
       .filter((row) => row.side === side)
       .map((row) => ({ side, kind: 'category' as const, slug: row.slug, key: collectionKey(side, 'category', row.slug), name: row.name, path: `/${side}/${row.slug}`, description: row.description, hidden: row.hidden })),
@@ -220,14 +224,12 @@ export interface CollectionEditorData {
   waiting: { key: string; label: string }[]
 }
 
-const sideLabel = (side: Side) => (side === 'men' ? 'Men' : 'Women')
-
 /** Names the collections whose changes wait in the draft, as staff read them. */
 function waitingLabels(keys: readonly string[], collections: readonly OfficeCollection[]): { key: string; label: string }[] {
   return keys.map((key) => {
     if (key === 'shared') return { key, label: 'The fittings tile and empty collections' }
     const found = collections.find((c) => c.key === key)
-    return { key, label: found ? `${found.name} (${sideLabel(found.side)})` : key }
+    return { key, label: found ? found.name : key }
   })
 }
 

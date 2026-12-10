@@ -33,6 +33,25 @@ function stringsIn(value: unknown, where: string, out: Found[] = []): Found[] {
   return out
 }
 
+/**
+ * Every condition (`shownWhen`) or one-side version (`oneSide`, `introOneSide`…) in a value that says
+ * something, with where it is. An empty version says nothing (the shop keeps the main words) and is
+ * left out. The empty-category sentence's one-side version is a required part of its document and
+ * is checked on its own.
+ */
+function sideWordingIn(value: unknown, where: string, out: string[] = []): string[] {
+  if (Array.isArray(value)) value.forEach((item, index) => sideWordingIn(item, `${where}[${index}]`, out))
+  else if (value && typeof value === 'object' && !(value instanceof Date)) {
+    for (const [key, item] of Object.entries(value)) {
+      const here = `${where}.${key}`
+      if (key === 'categoryOneSide') continue
+      if ((key === 'shownWhen' || key === 'oneSide' || key.endsWith('OneSide')) && stringsIn(item, here).some(({ text }) => text.trim())) out.push(here)
+      else sideWordingIn(item, here, out)
+    }
+  }
+  return out
+}
+
 const settings = startingSiteSettings()
 const facts = factValues(settings)
 
@@ -78,6 +97,23 @@ describe('the starting content of a men-only shop (MONOCUFF.md §3)', () => {
     expect(settings.sides).toEqual({ women: false, men: true })
     expect(new Set(PRODUCTS.map((product) => product.side))).toEqual(new Set(['men']))
     expect(new Set(CATEGORIES.map((category) => category.side))).toEqual(new Set(['men']))
+  })
+
+  it('carries no condition and no one-side words, so what the office edits is what the shop shows', () => {
+    // With one side open the shop shows a one-side version in place of the main words, and leaves
+    // out what a condition does not show in it. The office offers neither for new content, so the
+    // starting content must have none (src/ui/admin/BlockEditor/parts.tsx, SideOptions).
+    const found = [
+      ...sideWordingIn(settings, 'settings'),
+      ...startingDocuments().flatMap(({ key, value }) => sideWordingIn(value, key)),
+      ...startingPages().flatMap((page) => sideWordingIn(page.document, page.href)),
+      ...startingStories().flatMap((story) => sideWordingIn(story.document, `/journal/${story.slug}`)),
+      ...sideWordingIn(FABRICS, 'fabrics'),
+    ]
+    expect(found).toEqual([])
+    // An empty category's sentence: the shop reads its one-side version; it starts as the main one (the office writes both).
+    const collections = startingDocuments().find(({ key }) => key === 'collections')!.value as { empty: { category: { men: unknown }; categoryOneSide: { men: unknown } } }
+    expect(collections.empty.categoryOneSide.men).toEqual(collections.empty.category.men)
   })
 
   it('keeps the dormant women’s home page and menu neutral: the same words as the men’s, and no menu', () => {

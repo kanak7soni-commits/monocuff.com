@@ -9,9 +9,9 @@ import type { OfficeCollection } from '@/server/admin/site/home-editors'
  * and is listed with where to change it.
  */
 
-/** "Coats & jackets (Women)". */
+/** "Linen shirts": the shop sells men only, so a collection is named alone (one stored for women, never shown, says so). */
 export function collectionLabel(collection: Pick<OfficeCollection, 'name' | 'side'>): string {
-  return `${collection.name} (${collection.side === 'men' ? 'Men' : 'Women'})`
+  return collection.side === 'men' ? collection.name : `${collection.name} (not on the shop)`
 }
 
 function labelForKey(key: string, collections: readonly OfficeCollection[]): string {

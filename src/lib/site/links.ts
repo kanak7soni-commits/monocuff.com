@@ -9,14 +9,17 @@ import { addressFactsProblem } from './facts'
 import { HREF_PROBLEM, linkKind } from './fields'
 
 export interface SitePathIndex {
-  /** Every address that answers, without a trailing slash ("/help/returns", "/women/coats-jackets"). */
+  /** Every address that answers, without a trailing slash ("/help/returns", "/men/oxford-shirts"). */
   paths: readonly string[]
 }
 
-/** Addresses of the shop itself that need no page in the office. */
+/**
+ * Addresses of the shop itself that need no page in the office. /men answers with the home page's
+ * address (a permanent redirect to /), so a link to it still goes somewhere; /women answers not
+ * found, as the shop sells men only.
+ */
 export const FIXED_SHOP_PATHS = [
   '/',
-  '/women',
   '/men',
   '/search',
   '/bag',

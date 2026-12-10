@@ -16,9 +16,10 @@ type Params = Promise<{ side: string }>
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 /**
- * /admin/preview/home/women (and /men): the real home page (the shop's HomeView) with the drafts of
- * the side's home page and of the bands both pages share, where they have one, facts filled in from
- * the settings now and shown as the shop sells now. `?from=bands` returns to the bands' editor.
+ * /admin/preview/home/men: the real home page (the shop's HomeView) with the drafts of the home page
+ * and of its bands, where they have one, facts filled in from the settings now and shown as the
+ * shop sells now. `?from=bands` returns to the bands' editor. The shop sells men only, so the
+ * women's home page (dormant) has no preview.
  */
 export default function HomePreview({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (
@@ -31,16 +32,16 @@ export default function HomePreview({ params, searchParams }: { params: Params; 
 async function Preview({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { side: raw } = await params
   await requireStaff('content.view', `/admin/preview/home/${encodeURIComponent(raw)}`)
-  if (raw !== 'women' && raw !== 'men') notFound()
+  if (raw !== 'men') notFound()
   const side = raw
   const fromBands = (await searchParams).from === 'bands'
   const [home, bands, stored] = await Promise.all([readDocument(homeKey(side)), readDocument('home.bands'), readStoredSettings()])
   const facts = factValues(stored)
   const current = !home.info.hasDraft && !bands.info.hasDraft
-  const page = side === 'men' ? 'the Men home page' : 'the Women home page'
+  const page = 'the home page'
   const what = current ? page : home.info.hasDraft && bands.info.hasDraft ? `the drafts of ${page} and of the gifting and atelier bands` : home.info.hasDraft ? `the draft of ${page}` : `${page} with the draft of the gifting and atelier bands`
   return (
-    <PreviewFrame what={what} current={current} backHref={fromBands ? '/admin/site/home/bands' : `/admin/site/home/${side}`} shopHref={`/${side}`}>
+    <PreviewFrame what={what} current={current} backHref={fromBands ? '/admin/site/home/bands' : `/admin/site/home/${side}`} shopHref="/">
       <HomeView side={side} home={resolveFacts(home.value, facts)} bands={resolveFacts(bands.value, facts)} settings={settingsWithFacts(stored, facts)} />
     </PreviewFrame>
   )

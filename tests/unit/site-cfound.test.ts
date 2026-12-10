@@ -72,7 +72,9 @@ describe('the schemas', () => {
       expect(d.label.length).toBeGreaterThan(3)
       expect(d.changes).toMatch(/\.$/)
       expect(d.shopHref).toMatch(/^\//)
-      expect(d.officeHref).toMatch(/^\/admin\//)
+      // The shop side is fixed (the shop sells men's shirts only): no office screen changes it, so it
+      // points at the overview; every other document has a screen of its own.
+      expect(d.officeHref).toMatch(key === 'settings.sides' ? /^\/admin$/ : /^\/admin\//)
     }
   })
 

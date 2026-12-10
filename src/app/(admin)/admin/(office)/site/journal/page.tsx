@@ -24,8 +24,6 @@ export const metadata: Metadata = { title: 'Journal' }
 
 const PATH = '/admin/site/journal'
 
-const JOURNALS = { women: 'Women’s journal', men: 'Men’s journal', both: 'Women and men' } as const
-
 function storyState(row: OfficeStoryRow): { label: string; tone: 'positive' | 'attention' | 'neutral' } {
   if (row.status === 'published') return row.hasDraft ? { label: 'On the journal, draft waiting', tone: 'attention' } : { label: 'On the journal', tone: 'positive' }
   return { label: 'Not on the journal', tone: 'neutral' }
@@ -56,7 +54,7 @@ async function Stories() {
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          The journal shows its stories newest first, by their date. The home pages show the newest four for their side unless chosen in Home pages.
+          The journal shows its stories newest first, by their date. The home page shows the newest four unless chosen in Home pages.
           {canEdit ? null : ' You can see the journal but not change it. Managers and owners can.'}
         </p>
         {canEdit ? (
@@ -86,13 +84,13 @@ async function Stories() {
               ),
             },
             { key: 'date', header: 'Date', cell: (row) => contentDate(row.date) },
-            { key: 'journal', header: 'Journal', cell: (row) => [row.side ? JOURNALS[row.side] : null, row.category].filter(Boolean).join(', ') },
+            { key: 'journal', header: 'Kind of story', cell: (row) => row.category ?? '' },
             {
               key: 'state',
               header: 'On the journal',
               cell: (row) => {
                 const state = storyState(row)
-                // A story for the side that is off stays editable, off the journal (spec/SIDES.md §20.7).
+                // A story stored for women stays editable, off the journal: the shop sells men only.
                 if (row.status === 'published' && scope.closed && row.side === scope.closed) return <span className={styles.note}>{OFF_FOR_CUSTOMERS}</span>
                 return <Chip tone={state.tone}>{state.label}</Chip>
               },

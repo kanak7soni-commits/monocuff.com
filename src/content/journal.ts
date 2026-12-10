@@ -313,7 +313,6 @@ const woolBlocks: Block[] = [
         alt: 'Close-up of a grey-brown lambswool knit',
         title: 'Lambswool.',
         caption: 'Fold knitwear and store it in tissue, never on a hanger.',
-        shownWhen: ['both', 'men'],
       },
       {
         src: '/images/products/driving-gloves/1-still-life.jpg',

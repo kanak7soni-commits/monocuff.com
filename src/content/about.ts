@@ -116,10 +116,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     blocks: [
       {
         type: 'p',
-        text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well: double-faced wool from Biella, loden from the Tyrol, Shetland wool for our check, and tightly woven cotton for the trenches. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
-        oneSide: {
-          men: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well, such as the loden from the Tyrol that our overcoats are cut from. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
-        },
+        text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well, such as the loden from the Tyrol that our overcoats are cut from. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
       },
       {
         type: 'image',
@@ -128,16 +125,12 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         alt: 'A man in a long loden overcoat sits on a rock among dried grasses, in front of a rust-coloured wall',
         title: 'The Reading Coat in loden wool.',
         caption: 'Cut and sewn in Guimarães, Portugal.',
-        shownWhen: ['both', 'men'],
       },
 
       { type: 'h2', text: 'What we make', id: 'range' },
       {
         type: 'p',
-        text: 'Coats are the centre of the range: long wool and loden coats for a Delhi December or a winter abroad, and cotton trenches for milder cities and the monsoon. Around them are the pieces we wear with them: fine merino and lambswool knits, washed-silk slips, cotton and linen shirts, and leather gloves.',
-        oneSide: {
-          men: 'Coats are the centre of the range: long loden and wool coats for a Delhi December or a winter abroad. Around them are the pieces we wear with them: fine merino and lambswool knits, cotton and linen shirts, and leather gloves.',
-        },
+        text: 'Coats are the centre of the range: long loden and wool coats for a Delhi December or a winter abroad. Around them are the pieces we wear with them: fine merino and lambswool knits, cotton and linen shirts, and leather gloves.',
       },
       {
         type: 'p',

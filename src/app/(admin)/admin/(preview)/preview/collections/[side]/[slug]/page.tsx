@@ -37,7 +37,7 @@ async function Preview({ params, searchParams }: { params: Params; searchParams:
   const [document, stored] = await Promise.all([readDocument('collections'), readStoredSettings()])
   const words = resolveFacts(document.value, factValues(stored))
   const current = !document.info.hasDraft
-  const name = `${collection.name} (${collection.side === 'men' ? 'Men' : 'Women'})`
+  const name = collection.name
   return (
     <PreviewFrame
       what={current ? name : `${name} with the draft of the collection words`}

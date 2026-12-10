@@ -212,25 +212,27 @@ describe('a category’s address', () => {
     expect(suggestedCategoryAddress('A'.repeat(60)).length).toBeLessThanOrEqual(40)
   })
 
-  it('is refused in plain words: its form, New in and Sale, and an address the side already has', () => {
-    expect(categoryAddressProblem('evening-wear', 'women', ['coats-jackets'])).toBeNull()
-    expect(categoryAddressProblem('', 'women', [])).toBe('Enter the address.')
-    expect(categoryAddressProblem('e', 'women', [])).toBe('Make the address at least 2 characters long.')
-    expect(categoryAddressProblem('Evening_Wear', 'women', [])).toBe('Write the address in lower-case letters, numbers and hyphens, for example evening-wear.')
-    expect(categoryAddressProblem('-evening', 'women', [])).toMatch(/^Write the address/)
-    expect(categoryAddressProblem('x'.repeat(41), 'women', [])).toBe('Keep the address to 40 characters.')
-    expect(categoryAddressProblem('new-in', 'women', [])).toBe('/women/new-in is the address of New in, which every side has. Choose another address.')
-    expect(categoryAddressProblem('sale', 'men', [])).toBe('/men/sale is the address of Sale, which every side has. Choose another address.')
-    expect(categoryAddressProblem('knitwear', 'men', ['knitwear'])).toBe('Men already has a category at /men/knitwear.')
-    // The same address on the other side is free: /women/knitwear and /men/knitwear are two collections.
-    expect(categoryAddressProblem('knitwear', 'women', [])).toBeNull()
-    expect(categoryPath('women', 'knitwear')).toBe('/women/knitwear')
+  it('is refused in plain words: its form, New in and Sale, and an address a category already has', () => {
+    expect(categoryAddressProblem('flannel-shirts', 'men', ['oxford-shirts'])).toBeNull()
+    expect(categoryAddressProblem('', 'men', [])).toBe('Enter the address.')
+    expect(categoryAddressProblem('e', 'men', [])).toBe('Make the address at least 2 characters long.')
+    expect(categoryAddressProblem('Evening_Wear', 'men', [])).toBe('Write the address in lower-case letters, numbers and hyphens, for example evening-wear.')
+    expect(categoryAddressProblem('-evening', 'men', [])).toMatch(/^Write the address/)
+    expect(categoryAddressProblem('x'.repeat(41), 'men', [])).toBe('Keep the address to 40 characters.')
+    expect(categoryAddressProblem('new-in', 'men', [])).toBe('/men/new-in is the address of New in, which the shop always has. Choose another address.')
+    expect(categoryAddressProblem('sale', 'men', [])).toBe('/men/sale is the address of Sale, which the shop always has. Choose another address.')
+    expect(categoryAddressProblem('linen-shirts', 'men', ['linen-shirts'])).toBe('There is already a category at /men/linen-shirts.')
+    expect(categoryPath('men', 'linen-shirts')).toBe('/men/linen-shirts')
+    // A category stored as 'unisex' (none is made now) has no page of its own.
     expect(categoryPath('unisex', 'accessories')).toBeNull()
   })
 
   it('and its words are checked: a name of 32 characters at most, a description on one line', () => {
-    expect(newCategorySchema.safeParse({ side: 'women', name: 'Evening wear', slug: ' Evening-Wear ', description: '', addToMenu: true, hidden: false }).data).toMatchObject({ slug: 'evening-wear', description: null })
-    expect(newCategorySchema.safeParse({ side: 'kids', name: 'Kids', slug: 'kids', description: '', addToMenu: false, hidden: false }).error?.issues[0]?.message).toBe('Choose Women or Men.')
+    expect(newCategorySchema.safeParse({ side: 'men', name: 'Evening wear', slug: ' Evening-Wear ', description: '', addToMenu: true, hidden: false }).data).toMatchObject({ slug: 'evening-wear', description: null })
+    // The shop sells men's shirts only: a category for any other side is refused, whatever is sent.
+    for (const side of ['women', 'unisex', 'kids']) {
+      expect(newCategorySchema.safeParse({ side, name: 'Kids', slug: 'kids', description: '', addToMenu: false, hidden: false }).error?.issues[0]?.message).toBe('The shop sells men’s shirts only, so a new category is for men.')
+    }
     expect(categoryDetailsSchema.safeParse({ name: '', description: '' }).success).toBe(false)
     expect(categoryDetailsSchema.safeParse({ name: 'Evening wear', description: 'One line.\nTwo lines.' }).error?.issues[0]?.message).toBe('Keep the description on one line.')
     // An amount in the house serif (the collection's heading) is refused.

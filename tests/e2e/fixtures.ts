@@ -47,23 +47,8 @@ export async function addListingFixtures(db: postgres.Sql) {
   }
 }
 
-/**
- * The second Playwright job of spec/SIDES.md §23.3 (tests/e2e/sides-build.spec.ts): with
- * E2E_SIDES_STORED=women the shop is stored with Men off before the build and before the tests, so
- * the build is made with Men off; the spec then turns Men on in the office. Unset, nothing changes.
- */
-export async function storeSidesForBuild(db: postgres.Sql) {
-  const stored = process.env.E2E_SIDES_STORED
-  if (stored !== 'women' && stored !== 'men') return
-  const sides = { women: stored === 'women', men: stored === 'men' }
-  await db`
-    insert into site_documents (key, published) values ('settings.sides', ${db.json(sides)})
-    on conflict (key) do update set published = excluded.published`
-}
-
 if (import.meta.url === `file://${process.argv[1]}`) {
   const db = postgres(process.env.DATABASE_URL!, { max: 1 })
   await addListingFixtures(db)
-  await storeSidesForBuild(db)
   await db.end()
 }

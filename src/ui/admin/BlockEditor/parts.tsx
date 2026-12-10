@@ -252,6 +252,13 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
     option.onChange(next.women || next.men ? next : undefined)
   }
 
+  // The shop sells men's shirts only (MONOCUFF.md §3) and its starting content carries no
+  // condition and no one-side words, so new content has no use for them. The disclosure is
+  // offered only where content stored before has one (or a problem), to read, change or clear it:
+  // with one side open, a condition or a one-side version decides what the shop shows.
+  const stored = when !== undefined || wordings.some((w) => w.value?.women || w.value?.men)
+  if (!stored && !hasProblem) return null
+
   return (
     <div className={styles.sides}>
       <button type="button" className={styles.disclosure} aria-expanded={open} aria-controls={`${id}-sides`} onClick={() => setOpen(!open)}>
@@ -265,7 +272,7 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
             <fieldset className={styles.states} aria-describedby={none || whenError ? `${id}-when-error` : `${id}-when-hint`}>
               <legend className={styles.statesLegend}>Show {what} when the shop sells</legend>
               <p id={`${id}-when-hint`} className={styles.hint}>
-                The shop sells women and men today. Untick a state to leave {what} out while the shop sells only one side.
+                The shop sells men only, so {what} shows while Men only is ticked.
               </p>
               {SHOP_STATES.map((state) => (
                 <Checkbox
@@ -291,13 +298,14 @@ export function SideOptions({ id, when, onWhen, whenError, wordings = [], what }
                 Wording for one side
                 {wordings.length > 1 ? `: ${option.label}` : ''}
               </legend>
-              <p className={styles.hint}>Words shown instead of {option.label} while the shop sells only one side. Leave empty to keep the main words.</p>
-              {(['women', 'men'] as const).map((side) => (
+              <p className={styles.hint}>Words the shop shows in place of {option.label}. Leave empty to keep the main words.</p>
+              {/* The shop sells men only: the men's version is the one it shows (a women's one, if stored, never is). */}
+              {(['men'] as const).map((side) => (
                 <WordsField
                   key={side}
                   id={`${id}-wording-${index}-${side}`}
                   name={`${option.path}.${side}`}
-                  label={side === 'women' ? 'When the shop sells women only' : 'When the shop sells men only'}
+                  label="Shown instead"
                   value={option.value?.[side] ?? ''}
                   onChange={(text) => setWording(option, side, text)}
                   error={option.errors?.[side]}

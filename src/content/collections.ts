@@ -42,7 +42,7 @@ export interface FittingsTileWords {
   image: { src: string; alt: string; width?: number; height?: number }
 }
 
-/** The words of an empty category, around its name in lower case: "We have no" tailoring "for men in the shop yet." */
+/** The words of an empty category, around its name in lower case: "We have no" linen shirts "in the shop yet." */
 export interface EmptySentence {
   before: string
   after: string
@@ -106,10 +106,12 @@ export function collectionWordsWith(f: FactValues) {
     /** What an empty collection says. */
     empty: {
       title: 'Nothing here at the moment',
-      // The women's words are dormant and neutral: the shop sells men only (MONOCUFF.md §3).
+      // The shop sells men only (MONOCUFF.md §3) and, with one side open, reads categoryOneSide;
+      // the office writes the men's sentence to both, so they start the same. The women's words
+      // are dormant and neutral.
       category: {
         women: { before: 'We have no', after: 'in the shop yet.' },
-        men: { before: 'We have no', after: 'for men in the shop yet.' },
+        men: { before: 'We have no', after: 'in the shop yet.' },
       },
       categoryOneSide: {
         women: { before: 'We have no', after: 'in the shop yet.' },
@@ -169,7 +171,7 @@ export function withEmptyWords<T extends CollectionWords>(from: T): T & { empty:
   return { ...from, empty: emptyWordsOf(from) }
 }
 
-/** An empty category's sentence for its name: "We have no tailoring for men in the shop yet."; "&" reads "or". */
+/** An empty category's sentence for its name: "We have no linen shirts in the shop yet."; "&" reads "or". */
 export function emptySentence(sentence: EmptySentence, name: string): string {
   const noun = name.toLowerCase().replace(' & ', ' or ')
   // Words after the name that start with a full stop or comma follow it without a space ("tailoring.").

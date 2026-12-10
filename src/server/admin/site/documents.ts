@@ -111,9 +111,8 @@ function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
 function permitted(actor: Actor, key: DocumentKey): string | null {
   const needed = DOCUMENTS[key].edit
   if (!can(actor.role, needed)) return refusalFor(needed)
-  // Turning a side on or off reads its numbers first and answers waiting customers: it is done in
-  // Catalogue, Women and Men (src/server/admin/site/sides.ts), never as a plain save or restore.
-  if (key === 'settings.sides') return 'Women and Men are turned on and off in Catalogue, Women and Men, which says first what the change does. Nothing has been saved.'
+  // The shop sells men only (MONOCUFF.md §3): the sides are pinned, never saved or restored here.
+  if (key === 'settings.sides') return 'The shop sells men’s shirts only, so this setting is fixed. Nothing has been saved.'
   return null
 }
 

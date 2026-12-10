@@ -21,11 +21,6 @@ import { getShopScope } from '@/server/site/sides'
 export const metadata: Metadata = { title: 'Stock' }
 
 const PATH = '/admin/stock'
-const SIDES = [
-  { value: 'women', label: 'Women' },
-  { value: 'men', label: 'Men' },
-  { value: 'unisex', label: 'Women and men' },
-] as const
 const VIEWS: { state: StockState | null; label: string }[] = [
   { state: null, label: 'All sizes' },
   { state: 'low', label: 'Low stock' },
@@ -54,14 +49,13 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
   const staff = await requireStaff('stock.view', hrefWith(PATH, params, {}))
   const state = oneOf(params, 'state', STOCK_STATES)
   const q = param(params, 'q')
-  const side = oneOf(params, 'side', ['women', 'men', 'unisex'] as const)
   const product = param(params, 'product')
   const all = param(params, 'all') === '1'
   const sort = sortParam(params, STOCK_SORTS, { key: 'product', dir: 'asc' })
   const page = pageParam(params)
-  const [{ rows, total }, counts, scope] = await Promise.all([listStock({ q, state, side, product, all, sort, page }), stockCounts(), getShopScope()])
+  const [{ rows, total }, counts, scope] = await Promise.all([listStock({ q, state, product, all, sort, page }), stockCounts(), getShopScope()])
   const mayAdjust = can(staff.role, 'stock.adjust')
-  const active = [q, side, all ? 'all' : null].filter(Boolean).length
+  const active = [q, all ? 'all' : null].filter(Boolean).length
   const count = (view: StockState | null) => (view ? ` (${counts[view].toLocaleString('en-IN')})` : '')
 
   return (
@@ -84,7 +78,6 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
 
       <FiltersBar action={PATH} label="Filter stock" keep={{ state, sort: param(params, 'sort'), dir: param(params, 'dir'), product }} active={active}>
         <FilterSearch name="q" label="Search" hint="Product, colour or SKU" defaultValue={q} />
-        <FilterSelect name="side" label="Side" options={SIDES} defaultValue={side} allLabel="Any side" />
         <FilterSelect name="all" label="Products" options={[{ value: '1', label: 'Also drafts and archived' }]} defaultValue={all ? '1' : undefined} allLabel="In the shop" />
       </FiltersBar>
 

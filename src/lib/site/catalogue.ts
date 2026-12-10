@@ -15,15 +15,17 @@ import type { MenusSettings } from './settings'
 
 /* ───────────────────────── Categories ───────────────────────── */
 
-/** The sides a category belongs to. Categories "for women and men" hold pieces sold on both sides (the gloves); they have no page of their own. */
+/**
+ * The side a category is stored under. The shop sells men's shirts only, so the office adds
+ * categories for men alone (`newCategorySchema`) and lists only those; 'women' and 'unisex' stay in
+ * the type because the column and the shop's side machinery still name them.
+ */
 export type CategorySide = 'women' | 'men' | 'unisex'
 
-export const CATEGORY_SIDE_NAMES: Record<CategorySide, string> = { women: 'Women', men: 'Men', unisex: 'For women and men' }
-
-/** The longest address a category can have ("/women/" and up to 40 characters). */
+/** The longest address a category can have ("/men/" and up to 40 characters). */
 export const CATEGORY_ADDRESS_MAX = 40
 
-/** Addresses every side already uses for its own collections: New in and Sale. */
+/** Addresses the shop already uses for collections of its own: New in and Sale. */
 export const RESERVED_CATEGORY_ADDRESSES: readonly string[] = SPECIAL_COLLECTIONS
 
 /** The address offered for a new category's name: "Evening wear" → "evening-wear". */
@@ -33,8 +35,8 @@ export function suggestedCategoryAddress(name: string): string {
 
 /**
  * Why an address cannot be a new category's, in words, or null when it can: the form it must take,
- * New in and Sale (every side has them), and an address the side already has. `taken` lists the
- * side's addresses in use, hidden categories included.
+ * New in and Sale (the shop always has them), and an address a category already has. `taken` lists
+ * the addresses in use, hidden categories included.
  */
 export function categoryAddressProblem(address: string, side: CategorySide, taken: readonly string[]): string | null {
   const value = address.trim()
@@ -44,15 +46,13 @@ export function categoryAddressProblem(address: string, side: CategorySide, take
   if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example evening-wear.'
   const prefix = side === 'unisex' ? '' : `/${side}/`
   if (RESERVED_CATEGORY_ADDRESSES.includes(value)) {
-    return `${prefix}${value} is the address of ${value === 'sale' ? 'Sale' : 'New in'}, which every side has. Choose another address.`
+    return `${prefix}${value} is the address of ${value === 'sale' ? 'Sale' : 'New in'}, which the shop always has. Choose another address.`
   }
-  if (taken.includes(value)) {
-    return side === 'unisex' ? `There is already a category for women and men at ${value}.` : `${CATEGORY_SIDE_NAMES[side]} already has a category at ${prefix}${value}.`
-  }
+  if (taken.includes(value)) return `There is already a category at ${prefix}${value}.`
   return null
 }
 
-/** The shop address of a side's category: "/women/coats-jackets" (null for the categories for women and men, which have none). */
+/** The shop address of a category: "/men/oxford-shirts" (null for a category stored as 'unisex', which has no page of its own). */
 export function categoryPath(side: CategorySide, slug: string): string | null {
   return side === 'unisex' ? null : `/${side}/${slug}`
 }
@@ -72,9 +72,10 @@ export const categoryDetailsSchema = z.object({
 export type CategoryDetails = z.output<typeof categoryDetailsSchema>
 
 export const newCategorySchema = categoryDetailsSchema.extend({
-  side: z.enum(['women', 'men'], { error: 'Choose Women or Men.' }),
+  /** Always 'men': the shop sells men's shirts only, so nothing can add a category to another side. */
+  side: z.literal('men', { error: 'The shop sells men’s shirts only, so a new category is for men.' }),
   slug: z.string({ error: 'Enter the address.' }).trim().toLowerCase(),
-  /** Add a link to the side's menu (Site, Menus and footer) as it is added. */
+  /** Add a link to the menu (Site, Menus and footer) as it is added. */
   addToMenu: z.boolean(),
   /** Show it on the shop at once, or keep it hidden while it is prepared. */
   hidden: z.boolean(),
@@ -89,8 +90,8 @@ export function categoryFields(value: { name: string; description: string | null
   ]
 }
 
-/** Where a new category's link goes in its side's menu: after the side's last category link, else before Sale and the journal, else at the end. */
-export function menuWithCategory(items: MenusSettings['nav']['women'], link: { label: string; href: string }, categoryPaths: readonly string[]): MenusSettings['nav']['women'] {
+/** Where a new category's link goes in the menu: after the last category link, else before Sale and the journal, else at the end. */
+export function menuWithCategory(items: MenusSettings['nav']['men'], link: { label: string; href: string }, categoryPaths: readonly string[]): MenusSettings['nav']['men'] {
   if (items.some((item) => item.href === link.href)) return items
   const lastCategory = items.reduce((at, item, index) => (categoryPaths.includes(item.href) ? index : at), -1)
   const beforeSale = items.findIndex((item) => item.emphasis === 'sale' || item.href === '/journal' || /\/sale$/.test(item.href))
@@ -100,8 +101,8 @@ export function menuWithCategory(items: MenusSettings['nav']['women'], link: { l
 
 /**
  * The menus as the shop shows them while some categories are hidden: every link to a hidden
- * category's collection is left out (the Women and Men menus, the services column, the phone menu
- * and the footer's columns). The stored menus keep the links, so showing the category again brings
+ * category's collection is left out (the menu, the services column, the phone menu and the
+ * footer's columns; the dormant second menu too, so it never brings one back). The stored menus keep the links, so showing the category again brings
  * them back. A footer column left with no link is left out too.
  */
 export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<string>): MenusSettings {

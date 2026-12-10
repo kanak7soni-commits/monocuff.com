@@ -39,7 +39,6 @@ const LABELS: Record<string, string> = {
   'headline.text': 'Headline',
   'headline.chalk': 'The word with the chalk mark',
   intro: 'Paragraph',
-  'introOneSide.women': 'Paragraph while the shop sells women only',
   'introOneSide.men': 'Paragraph while the shop sells men only',
   'primary.label': 'The button’s words',
   'primary.href': 'The button’s address',
@@ -150,7 +149,7 @@ export function HomeEditor(props: HomeEditorProps) {
         <input type="hidden" name="value" value={JSON.stringify(sent)} />
         <ToolsContext.Provider value={tools}>
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-            <legend className="visually-hidden">The {sideName}’s home page</legend>
+            <legend className="visually-hidden">The home page</legend>
 
             <Part id={`${uid}hero`} title="The photograph at the top" hint="Across the page on tablets and computers, with a taller frame on phones. The line under it, the model’s height and size and the photographer’s name follow.">
               <PhotoPicker
@@ -242,7 +241,7 @@ export function HomeEditor(props: HomeEditorProps) {
                   optional
                 />
               </OneSideDisclosure>
-              <LinkField legend="The button" value={value.primary} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint={`The page’s one filled button, for example Shop ${sideName}’s coats. Should its page leave the shop, it reads Shop new in.`} />
+              <LinkField legend="The button" value={value.primary} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint="The page’s one filled button, for example Shop Oxford shirts. Should its page leave the shop, it reads Shop new in." />
               <LinkField legend="The second link" value={value.secondary} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors('secondary')} labelHint="Beside the button: the story behind the season. Should its page leave the shop, the button stands alone." />
               <OneSideDisclosure side={side} what="second link" written={Boolean(value.secondaryOneSide?.[side])} problem={Boolean(errors[`secondaryOneSide.${side}.label`] || errors[`secondaryOneSide.${side}.href`])}>
                 <LinkField
@@ -292,7 +291,7 @@ export function HomeEditor(props: HomeEditorProps) {
               ) : null}
             </Part>
 
-            <Between name="New in">shows the newest pieces for {sideName} as they arrive, from the catalogue.</Between>
+            <Between name="New in">shows the newest shirts as they arrive, from the catalogue.</Between>
 
             <Part id={`${uid}gifts`} title="Gifts" hint="The gifting band shows two gifts and the gift card; its row under Shop by category leads to it.">
               <ProductPicker
@@ -318,7 +317,7 @@ export function HomeEditor(props: HomeEditorProps) {
               </p>
             </Part>
 
-            <Between name="The atelier band">is shared by both home pages: change it in <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>.</Between>
+            <Between name="The atelier band">is changed in <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>.</Between>
             <Between name="Shop by fabric">shows the fabrics with pieces in the shop, from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>.</Between>
 
             <Part id={`${uid}journal`} title="From the journal" hint="A story leads the band, with up to three beside it.">
@@ -336,7 +335,7 @@ export function HomeEditor(props: HomeEditorProps) {
             </Part>
 
             <Between name="Our services">
-              is shared by both home pages: change its words in <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>. The days it states follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
+              has its words changed in <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>. The days it states follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
             </Between>
 
             <Part id={`${uid}search`} title="In search results and link previews" hint="Not on the page itself: the browser tab’s title, and what search engines and shared links show.">

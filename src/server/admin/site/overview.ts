@@ -23,10 +23,9 @@ interface Source {
 export const SECTION_SOURCES: Partial<Record<AdminSectionKey, readonly Source[]>> = {
   newsletter: [{ entity: 'subscriber' }],
   categories: [{ entity: 'category' }],
-  sides: [{ entity: 'site', ids: ['settings.sides'] }],
   fabrics: [{ entity: 'fabric' }],
   'size-guide': [{ entity: 'document', ids: ['size-charts'] }],
-  'site-home': [{ entity: 'document', ids: ['home.women', 'home.men', 'home.bands'] }],
+  'site-home': [{ entity: 'document', ids: ['home.men', 'home.bands'] }],
   'site-collections': [{ entity: 'document', ids: ['collections'] }],
   'site-pages': [{ entity: 'page' }],
   'site-journal': [{ entity: 'story' }, { entity: 'document', ids: ['journal.index'] }],

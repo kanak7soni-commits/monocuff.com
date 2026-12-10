@@ -16,9 +16,14 @@ export interface StoreEditorProps {
 
 /**
  * Settings, Store details: the store's name and wordmark, the office's name, what search engines and
- * the browser tab show, the season, and the wording used while the shop sells one side.
+ * the browser tab show, and the season.
+ *
+ * The shop sells men's shirts only, and with one side open it shows the men's "one side" words in
+ * place of the description and tab words when they are written. The store starts with none, so
+ * that section is offered only where words stored before are there, to read, change or clear them.
  */
 export function StoreEditor(props: StoreEditorProps) {
+  const oneSideStored = Boolean(props.fields['oneSide.description.men']?.trim() || props.fields['oneSide.titleLine.men']?.trim())
   return (
     <SettingsForm group="store" documentKey="settings.store" toForm={storeToForm} {...props}>
       <Section id="store-name" title="Name" description="How customers and staff read the store’s name: in the header, the browser tab, messages and the office.">
@@ -36,16 +41,12 @@ export function StoreEditor(props: StoreEditorProps) {
         <SettingField name="season" label="Season" hint="For example Winter 2026. Up to 30 characters." maxLength={30} />
       </Section>
 
-      <Section
-        id="store-one-side"
-        title="While the shop sells one side"
-        description="Shown instead of the words above while Women or Men is closed (Catalogue, Women and Men). Leave a box empty to keep the words above."
-      >
-        <SettingField name="oneSide.description.women" label="Description while only women’s clothing is sold" kind="lines" maxLength={160} optional />
-        <SettingField name="oneSide.titleLine.women" label="Words after the name, women’s clothing only" maxLength={80} optional wide />
-        <SettingField name="oneSide.description.men" label="Description while only men’s clothing is sold" kind="lines" maxLength={160} optional />
-        <SettingField name="oneSide.titleLine.men" label="Words after the name, men’s clothing only" maxLength={80} optional wide />
-      </Section>
+      {oneSideStored ? (
+        <Section id="store-one-side" title="Words shown instead" description="The shop shows these in place of the description and tab words above. Empty both boxes to use the words above.">
+          <SettingField name="oneSide.description.men" label="Description shown instead" kind="lines" maxLength={160} optional />
+          <SettingField name="oneSide.titleLine.men" label="Tab words shown instead" maxLength={80} optional wide />
+        </Section>
+      ) : null}
     </SettingsForm>
   )
 }

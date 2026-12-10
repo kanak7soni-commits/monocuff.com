@@ -10,8 +10,9 @@ import { readEditorialPaths } from '../../editorial-paths'
 /**
  * Every address that answers on the shop today, for the office's link checks (a link to
  * "/help/retruns" is refused) and the address suggestions of LinkField: the written pages,
- * journal stories and fabrics on the shop (as src/proxy.ts knows them), each side's collections
- * (its categories, New in and Sale) and the products in the shop. A hidden category's address
+ * journal stories and fabrics on the shop (as src/proxy.ts knows them), the collections under /men/
+ * (the categories, New in and Sale: the shop sells men only, and /women answers not found) and the
+ * products in the shop. A hidden category's address
  * counts: it is kept for when the category is shown again, and the shop leaves its menu links out
  * meanwhile (getSettings()), so saving the menus is never refused over it. The shop's own
  * pages (/bag, /account…) are FIXED_SHOP_PATHS in src/lib/site/links.ts. Read fresh: the office is
@@ -23,10 +24,7 @@ export async function sitePathIndex(): Promise<SitePathIndex> {
     db.select({ side: categories.side, slug: categories.slug }).from(categories),
     db.select({ slug: products.slug }).from(products).where(eq(products.status, 'active')),
   ])
-  const collections = (['women', 'men'] as const).flatMap((side) => [
-    ...categoryRows.filter((c) => c.side === side).map((c) => `/${side}/${c.slug}`),
-    ...SPECIAL_COLLECTIONS.map((slug) => `/${side}/${slug}`),
-  ])
+  const collections = [...categoryRows.filter((c) => c.side === 'men').map((c) => `/men/${c.slug}`), ...SPECIAL_COLLECTIONS.map((slug) => `/men/${slug}`)]
   return { paths: [...editorial, ...collections, ...productRows.map((p) => `/products/${p.slug}`)] }
 }
 

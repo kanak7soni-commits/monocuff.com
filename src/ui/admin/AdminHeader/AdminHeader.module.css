@@ -12,27 +12,11 @@
   border-bottom: 1px solid var(--hairline);
 }
 
-/* The brand and, while a side is off, the state beside it (from 768 px). */
+/* The brand. */
 .start {
   display: flex;
   align-items: center;
   min-width: 0;
-}
-
-/* "Men is off" (spec/SIDES.md §20.5): beside the office's name from 768 px, after a hairline. */
-.state {
-  display: none;
-}
-
-/* Below 768 px the state is a line under the bar. */
-.stateLine {
-  padding: 10px var(--s-4);
-  border-bottom: 1px solid var(--hairline);
-  font-size: var(--fs-small);
-}
-
-.stateLine a {
-  color: var(--ink);
 }
 
 /* The wordmark over the office's name on phones; side by side, with a hairline between, from 768 px. */
@@ -168,24 +152,6 @@
 
   .name {
     max-width: 22ch;
-  }
-
-  .state {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--target-min);
-    margin-left: var(--s-4);
-    padding-left: var(--s-4);
-    border-left: 1px solid var(--hairline);
-    color: var(--ink-muted);
-    font-size: var(--fs-ui);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    white-space: nowrap;
-  }
-
-  .stateLine {
-    display: none;
   }
 }
 

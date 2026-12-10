@@ -91,7 +91,6 @@ The staff office ("monocuff office") is at <http://localhost:3000/admin>. Staff 
 | `npm test` | Unit tests |
 | `npm run test:integration` | Database tests (uses a `tenter_test` database owned by `tenter`) |
 | `npm run test:e2e` | Browser tests with Playwright on a production build |
-| `npm run test:e2e:sides-build` | The second browser job: a build made with Men off, then Men turned on in the office (port 3210). Run it as well as `npm run test:e2e` before merging |
 | `npm run db:migrate` / `npm run db:seed` | Create tables / reset the sample data |
 | `npm run db:setup` | Apply migrations, load the sample data into a brand-new database only, and add any missing starting content (what a Vercel build runs first; it never deletes anything) |
 | `npm run admin:create -- --email … --name … --role …` | Create a staff account for the office (`--reset-password` for an existing one) |

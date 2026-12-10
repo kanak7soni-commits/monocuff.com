@@ -276,9 +276,13 @@ describe('the collection words', () => {
   const words = collectionWordsWith(startingFacts)
 
   it('say what an empty collection says, with the one-side words while the shop sells only its side (§6)', () => {
-    const tailoring = { side: 'men' as const, kind: 'category' as const, name: 'Tailoring' }
-    expect(emptyCollection(tailoring, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'We have no tailoring for men in the shop yet.' })
-    expect(emptyCollection(tailoring, words, menOnly)).toEqual({ title: 'Nothing here at the moment', text: 'We have no tailoring in the shop yet.' })
+    const linen = { side: 'men' as const, kind: 'category' as const, name: 'Linen shirts' }
+    // The shop sells men only, so the men's sentence and its one-side version start the same.
+    expect(emptyCollection(linen, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'We have no linen shirts in the shop yet.' })
+    expect(emptyCollection(linen, words, menOnly)).toEqual({ title: 'Nothing here at the moment', text: 'We have no linen shirts in the shop yet.' })
+    // While one side is open the shop reads that side's one-side sentence, not the main one.
+    const edited = { ...words, empty: { ...words.empty!, categoryOneSide: { ...words.empty!.categoryOneSide, men: { before: 'No', after: 'yet.' } } } }
+    expect(emptyCollection(linen, edited, menOnly).text).toBe('No linen shirts yet.')
     expect(emptyCollection({ side: 'women', kind: 'category', name: 'Shirts & blouses' }, words, womenOnly).text).toBe('We have no shirts or blouses in the shop yet.')
     expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'New pieces appear here as they arrive.' })
     expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'The sale is not on at the moment', text: 'Sale items appear here when a sale begins.' })

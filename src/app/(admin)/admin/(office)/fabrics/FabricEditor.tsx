@@ -29,10 +29,8 @@ const LABELS: Record<string, string> = {
   usedFor: 'What we make from it',
   'swatch.src': 'Swatch photograph',
   'swatch.alt': 'Swatch description',
-  'oneSide.usedFor.women': 'What we make from it, women only',
-  'oneSide.usedFor.men': 'What we make from it, men only',
-  'oneSide.description.women': 'Description, women only',
-  'oneSide.description.men': 'Description, men only',
+  'oneSide.usedFor.men': 'What we make from it, shown instead',
+  'oneSide.description.men': 'Description, shown instead',
 }
 
 export interface FabricEditorProps {
@@ -78,8 +76,11 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
   const setOneSide = (field: 'usedFor' | 'description', side: 'women' | 'men', text: string) =>
     setValue((v) => ({ ...v, oneSide: { ...v.oneSide, [field]: { ...v.oneSide[field], [side]: text } } }))
   const sent = adding ? { ...value, slug: address } : value
-  // Open when the fabric has wording for one side or a problem in it; after that it stays as staff leave it (emptying the boxes does not close it while they type).
-  const [oneSideOpen, setOneSideOpen] = useState(() => Boolean(value.oneSide.usedFor?.women || value.oneSide.usedFor?.men || value.oneSide.description?.women || value.oneSide.description?.men))
+  // The shop sells men only and, with one side open, shows a fabric's men's "one side" words in
+  // place of the main ones. Fabrics start with none, so the boxes are offered only for a fabric
+  // stored with them (or a problem in them), to change or clear them; once offered they stay while
+  // staff type (emptying them does not take them away).
+  const [oneSideOpen, setOneSideOpen] = useState(() => Boolean(value.oneSide.usedFor?.men || value.oneSide.description?.men))
   if (!oneSideOpen && Object.keys(errors).some((path) => path.startsWith('oneSide.'))) setOneSideOpen(true)
 
   return (
@@ -92,7 +93,7 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
           <legend className="visually-hidden">The fabric</legend>
 
           <div className={styles.pair}>
-            <Field id={`${formId}-name`} label="Name" hint="As customers read it: Double-faced wool, Irish linen. Up to 40 characters." error={errors.name}>
+            <Field id={`${formId}-name`} label="Name" hint="As customers read it: Oxford cotton, Cotton linen. Up to 40 characters." error={errors.name}>
               {(p) => <TextInput {...p} name="name" value={value.name} maxLength={40} autoComplete="off" onChange={(e) => set('name', e.target.value)} />}
             </Field>
             {adding ? (
@@ -157,26 +158,18 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
             <p className={styles.groupText}>Shown square, close up, on /fabrics, the fabric’s page, Shop by fabric and search, and behind each colour on its products’ pages.</p>
           </div>
 
-          <details className={styles.disclosure} open={oneSideOpen} onToggle={(event) => setOneSideOpen(event.currentTarget.open)}>
-            <summary>Wording for one side</summary>
-            <div className={styles.disclosureBody}>
-              <p className={styles.groupText}>Words used instead while the shop sells only women’s or only men’s clothing. Leave a box empty to keep the words above.</p>
-              <div className={styles.pair}>
-                <Field id={`${formId}-uf-women`} label="What we make from it, women only" optional error={errors['oneSide.usedFor.women']}>
-                  {(p) => <TextInput {...p} name="oneSide.usedFor.women" value={value.oneSide.usedFor?.women ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'women', e.target.value)} />}
-                </Field>
-                <Field id={`${formId}-uf-men`} label="What we make from it, men only" optional error={errors['oneSide.usedFor.men']}>
-                  {(p) => <TextInput {...p} name="oneSide.usedFor.men" value={value.oneSide.usedFor?.men ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'men', e.target.value)} />}
-                </Field>
-              </div>
-              <Field id={`${formId}-d-women`} label="Description, women only" optional error={errors['oneSide.description.women']}>
-                {(p) => <Textarea {...p} name="oneSide.description.women" value={value.oneSide.description?.women ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'women', e.target.value)} />}
+          {oneSideOpen ? (
+            <div className={styles.group}>
+              <h2 className={styles.groupTitle}>Words shown instead</h2>
+              <p className={styles.groupText}>The shop shows these in place of the words above. Empty both boxes to use the words above.</p>
+              <Field id={`${formId}-uf-men`} label="What we make from it, shown instead" optional error={errors['oneSide.usedFor.men']}>
+                {(p) => <TextInput {...p} name="oneSide.usedFor.men" value={value.oneSide.usedFor?.men ?? ''} maxLength={60} onChange={(e) => setOneSide('usedFor', 'men', e.target.value)} />}
               </Field>
-              <Field id={`${formId}-d-men`} label="Description, men only" optional error={errors['oneSide.description.men']}>
+              <Field id={`${formId}-d-men`} label="Description, shown instead" optional error={errors['oneSide.description.men']}>
                 {(p) => <Textarea {...p} name="oneSide.description.men" value={value.oneSide.description?.men ?? ''} maxLength={400} rows={3} onChange={(e) => setOneSide('description', 'men', e.target.value)} />}
               </Field>
             </div>
-          </details>
+          ) : null}
         </fieldset>
         {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
         <CopyNotes notes={notes} labelFor={(path) => LABELS[path] ?? path} />

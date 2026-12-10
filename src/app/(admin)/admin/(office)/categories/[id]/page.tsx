@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { setCategoryHiddenAction } from '@/app/actions/admin/site/categories'
 import { countLabel } from '@/lib/admin-format'
-import { CATEGORY_SIDE_NAMES } from '@/lib/site/catalogue'
 import { listActions } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -45,8 +44,7 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
   if (!category) notFound()
   const canEdit = can(staff.role, 'content.edit')
   const [links, menus, history] = await Promise.all([categoryLinks(category), category.path ? menuLinksTo(category.path) : Promise.resolve([]), listActions({ entity: 'category', entityId: id }, { limit: 30 })])
-  const side = CATEGORY_SIDE_NAMES[category.side]
-  const onShop = category.side !== 'unisex' && !category.hidden
+  const onShop = !category.hidden
   const productsHref = `/admin/products?category=${category.id}`
 
   return (
@@ -54,16 +52,16 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
       <SiteScreenHeader
         section="categories"
         title={category.name}
-        trail={[{ label: 'Categories', href: '/admin/categories' }, { label: `${category.name} (${side.toLowerCase()})` }]}
+        trail={[{ label: 'Categories', href: '/admin/categories' }, { label: category.name }]}
         shopHref={onShop ? category.path : null}
-        status={category.side === 'unisex' ? <Chip tone="neutral">For women and men</Chip> : category.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">On the shop</Chip>}
+        status={category.hidden ? <Chip tone="neutral">Hidden</Chip> : <Chip tone="positive">On the shop</Chip>}
         noLastChange
       />
 
       <AdminSection title="Name and description">
         <div className={styles.addressLine}>
           <span className={styles.muted}>Address</span>
-          <span className={styles.address}>{category.path ?? 'No page of its own: its pieces show in the Women and Men collections at the same address.'}</span>
+          <span className={styles.address}>{category.path}</span>
         </div>
         <p className={`${styles.note} ${styles.addressNote}`}>
           The address stays as it is: menus, pages and search engines link to it. The words beside the collection’s heading, and its shop-the-look row, are written in{' '}
@@ -72,58 +70,55 @@ async function Screen({ params }: { params: Promise<{ id: string }> }) {
         <CategoryDetailsForm
           key={category.id}
           id={category.id}
-          side={category.side}
           value={{ name: category.name, description: category.description }}
           version={category.version}
           readOnly={canEdit ? null : 'You can see this category but not change it. Managers and owners can.'}
         />
       </AdminSection>
 
-      {category.side === 'unisex' ? null : (
-        <AdminSection title="On the shop">
-          <div className={styles.stack}>
-            {category.hidden ? (
-              <>
-                <p className={styles.note}>
-                  Hidden. Its page at {category.path} answers “not found”, and it is left out of the {side} menu, Shop by category, search and the sitemap. Its products are still on sale on their own pages, in New
-                  in, Sale and search.
-                </p>
-                {links.length ? (
-                  <p className={styles.note} data-testid="hidden-category-links">
-                    {links.length === 1 ? 'A link' : 'Links'} to it in the words of <PlaceLinks places={links} /> {links.length === 1 ? 'leads' : 'lead'} to “not found” while it is hidden. Change{' '}
-                    {links.length === 1 ? 'that link' : 'those links'}, or show the category again.
-                  </p>
-                ) : null}
-              </>
-            ) : (
+      <AdminSection title="On the shop">
+        <div className={styles.stack}>
+          {category.hidden ? (
+            <>
               <p className={styles.note}>
-                On the shop at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
-                {menus.length ? `, linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
+                Hidden. Its page at {category.path} answers “not found”, and it is left out of the menu, Shop by category, search and the sitemap. Its products are still on sale on their own pages, in New
+                in, Sale and search.
               </p>
-            )}
-            {canEdit ? (
-              category.hidden ? (
-                <ActionButton label="Show on the shop" pendingLabel="Showing it on the shop" action={setCategoryHiddenAction} hidden={{ id: String(category.id), hidden: 'false' }} variant="secondary" />
-              ) : (
-                <ConfirmDialog
-                  title={`Hide ${category.name}?`}
-                  confirmLabel={`Hide ${category.name}`}
-                  pendingLabel="Hiding the category"
-                  trigger={{ label: 'Hide from the shop', variant: 'secondary' }}
-                  hidden={{ id: String(category.id), hidden: 'true' }}
-                  action={setCategoryHiddenAction}
-                >
-                  <p>
-                    Its page at {category.path} will answer “not found” at once, and it leaves the {side} menu, Shop by category, search and the sitemap. Its {countLabel(category.onSale, 'item')} stay on sale on
-                    their own pages, in New in, Sale and search. Nothing is deleted: show it again at any time and everything comes back as it was.
-                  </p>
-                  {links.length ? <p>{placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it in the words of the page; those links will lead to “not found” while it is hidden.</p> : null}
-                </ConfirmDialog>
-              )
-            ) : null}
-          </div>
-        </AdminSection>
-      )}
+              {links.length ? (
+                <p className={styles.note} data-testid="hidden-category-links">
+                  {links.length === 1 ? 'A link' : 'Links'} to it in the words of <PlaceLinks places={links} /> {links.length === 1 ? 'leads' : 'lead'} to “not found” while it is hidden. Change{' '}
+                  {links.length === 1 ? 'that link' : 'those links'}, or show the category again.
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p className={styles.note}>
+              On the shop at <a href={category.path!} target="_blank" rel="noopener" className={styles.inlineLink}>{category.path}<span className="visually-hidden"> (opens in a new tab)</span></a>
+              {menus.length ? `, linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ', not linked from the menus'}.
+            </p>
+          )}
+          {canEdit ? (
+            category.hidden ? (
+              <ActionButton label="Show on the shop" pendingLabel="Showing it on the shop" action={setCategoryHiddenAction} hidden={{ id: String(category.id), hidden: 'false' }} variant="secondary" />
+            ) : (
+              <ConfirmDialog
+                title={`Hide ${category.name}?`}
+                confirmLabel={`Hide ${category.name}`}
+                pendingLabel="Hiding the category"
+                trigger={{ label: 'Hide from the shop', variant: 'secondary' }}
+                hidden={{ id: String(category.id), hidden: 'true' }}
+                action={setCategoryHiddenAction}
+              >
+                <p>
+                  Its page at {category.path} will answer “not found” at once, and it leaves the menu, Shop by category, search and the sitemap. Its {countLabel(category.onSale, 'item')} stay on sale on
+                  their own pages, in New in, Sale and search. Nothing is deleted: show it again at any time and everything comes back as it was.
+                </p>
+                {links.length ? <p>{placesSentence(links)} {links.length === 1 ? 'links' : 'link'} to it in the words of the page; those links will lead to “not found” while it is hidden.</p> : null}
+              </ConfirmDialog>
+            )
+          ) : null}
+        </div>
+      </AdminSection>
 
       <AdminSection title="Products">
         <p className={styles.note}>

@@ -7,7 +7,6 @@ import type { CollectionsDocument } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { collectionsFields } from '@/lib/site/copy-fields'
 import type { FactOption, FactValues } from '@/lib/site/facts'
-import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { OfficeCollection } from '@/server/admin/site/home-editors'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -21,7 +20,7 @@ import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
-import { markEdited, OneSideDisclosure, Part } from '../home/parts'
+import { markEdited, Part } from '../home/parts'
 import { useShiftingErrors } from '../pages/editor-parts'
 import { collectionLabel, problemsElsewhere } from './labels'
 import styles from '../home/editor.module.css'
@@ -45,8 +44,8 @@ const LABELS: Record<string, string> = {
 const labelFor = (path: string) => LABELS[path] ?? (path.startsWith('empty.category') ? 'An empty category’s sentence' : path)
 
 /**
- * A sentence around a category's name ("We have no" knitwear "for women in the shop yet."): the
- * words before and after the name, the name shown between them, and the sentence as it reads.
+ * A sentence around a category's name ("We have no" linen shirts "in the shop yet."): the words
+ * before and after the name, the name shown between them, and the sentence as it reads.
  */
 function SentenceField({ legend, sample, value, onChange, errors }: { legend: string; sample: string; value: EmptySentence; onChange: (next: EmptySentence) => void; errors: { before?: string; after?: string } }) {
   const id = useId()
@@ -90,9 +89,12 @@ export interface SharedEditorProps {
 /**
  * The words every collection shares (Site, Collections, The fittings tile and empty collections):
  * the fittings tile (its small line, title, line, link and photograph; where it shows is chosen in
- * each collection) and what a collection says when it has nothing in it: the heading, each side's
- * sentence around a category's name with its words while the shop sells that side only (spec/
- * SIDES.md §6), New in's line and the Sale's heading and line between sales.
+ * each collection) and what a collection says when it has nothing in it: the heading, the sentence
+ * around a category's name, New in's line and the Sale's heading and line between sales.
+ *
+ * The shop sells men only, and while one side is open it reads that side's "one side" sentence
+ * (`categoryOneSide.men`), not the main one. So the one sentence offered here is written to both:
+ * what is typed is what the shop says, and nothing stored apart from it can stand in its place.
  */
 export function SharedEditor(props: SharedEditorProps) {
   const { collections, facts, paths, readOnly, canUpload } = props
@@ -119,14 +121,14 @@ export function SharedEditor(props: SharedEditorProps) {
   }
   const setTile = (next: Partial<CollectionsDocument['fittingsTile']>) => edit((current) => ({ ...current, fittingsTile: { ...current.fittingsTile, ...next } }))
   const setEmpty = (next: Partial<Empty>) => edit((current) => ({ ...current, empty: { ...current.empty!, ...next } }))
-  // An example category to show the sentence with: knitwear where there is one.
-  const sample = (side: Side) => {
-    const own = collections.filter((c) => c.side === side && c.kind === 'category')
-    return (own.find((c) => c.slug === 'knitwear') ?? own[0])?.name ?? 'Knitwear'
-  }
+  // An example category to show the sentence with: linen shirts where there are some.
+  const sample = (() => {
+    const own = collections.filter((c) => c.side === 'men' && c.kind === 'category')
+    return (own.find((c) => c.slug === 'linen-shirts') ?? own[0])?.name ?? 'Linen shirts'
+  })()
   const notShown = collections.filter((c) => !showsFittingsTile(c.kind, c.slug, c.side, value)).map(collectionLabel)
   // Problems these fields cannot show (in a collection's own words) are listed with where they are.
-  const placeholder: OfficeCollection = { side: 'women', kind: 'category', slug: '', key: '', name: '', path: '', description: null, hidden: false }
+  const placeholder: OfficeCollection = { side: 'men', kind: 'category', slug: '', key: '', name: '', path: '', description: null, hidden: false }
   const elsewhere = problemsElsewhere(errors, placeholder, -1, collections, value).filter((p) => p.path !== 'The fittings tile and empty collections')
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -167,26 +169,18 @@ export function SharedEditor(props: SharedEditorProps) {
 
             <Part id={`${uid}empty`} title="When a collection has nothing in it" hint="A new category before its pieces arrive, New in between arrivals, the Sale between sales. The page shows these words, then the other categories.">
               <WordsField id={`${uid}empty-title`} name="empty.title" label="Heading" hint="For a category or New in. In the house typeface: no amounts." value={empty.title} onChange={(title) => setEmpty({ title })} error={errors['empty.title']} max={60} serif />
-              {(['women', 'men'] as const).map((side) => (
-                <div key={side} className={styles.group}>
-                  <SentenceField
-                    legend={side === 'men' ? 'An empty men’s category' : 'An empty women’s category'}
-                    sample={sample(side)}
-                    value={empty.category[side]}
-                    onChange={(next) => setEmpty({ category: { ...empty.category, [side]: next } })}
-                    errors={{ before: errors[`empty.category.${side}.before`], after: errors[`empty.category.${side}.after`] }}
-                  />
-                  <OneSideDisclosure side={side} what="sentence" written={empty.categoryOneSide[side].before !== empty.category[side].before || empty.categoryOneSide[side].after !== empty.category[side].after} problem={Boolean(errors[`empty.categoryOneSide.${side}.before`] || errors[`empty.categoryOneSide.${side}.after`])}>
-                    <SentenceField
-                      legend={`While the shop sells ${side === 'men' ? 'men' : 'women'} only`}
-                      sample={sample(side)}
-                      value={empty.categoryOneSide[side]}
-                      onChange={(next) => setEmpty({ categoryOneSide: { ...empty.categoryOneSide, [side]: next } })}
-                      errors={{ before: errors[`empty.categoryOneSide.${side}.before`], after: errors[`empty.categoryOneSide.${side}.after`] }}
-                    />
-                  </OneSideDisclosure>
-                </div>
-              ))}
+              <div className={styles.group}>
+                <SentenceField
+                  legend="An empty category"
+                  sample={sample}
+                  value={empty.categoryOneSide.men}
+                  onChange={(next) => setEmpty({ category: { ...empty.category, men: next }, categoryOneSide: { ...empty.categoryOneSide, men: next } })}
+                  errors={{
+                    before: errors['empty.categoryOneSide.men.before'] ?? errors['empty.category.men.before'],
+                    after: errors['empty.categoryOneSide.men.after'] ?? errors['empty.category.men.after'],
+                  }}
+                />
+              </div>
               <WordsField id={`${uid}empty-new`} name="empty.newIn" label="New in, when it is empty" value={empty.newIn} onChange={(newIn) => setEmpty({ newIn })} error={errors['empty.newIn']} max={160} />
               <div className={styles.pair}>
                 <WordsField id={`${uid}empty-sale-title`} name="empty.saleTitle" label="The Sale’s heading between sales" hint="In the house typeface: no amounts." value={empty.saleTitle} onChange={(saleTitle) => setEmpty({ saleTitle })} error={errors['empty.saleTitle']} max={60} serif />

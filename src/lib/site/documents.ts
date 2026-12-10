@@ -93,7 +93,7 @@ export const DOCUMENTS = {
   'settings.menus': {
     ...settings('menus', {
       label: 'Menus and footer',
-      changes: 'The Women and Men menus, the phone menu, popular searches and the footer’s columns and lines.',
+      changes: 'The menu, the phone menu, popular searches and the footer’s columns and lines.',
       shopHref: '/',
       edit: 'content.edit',
       officeHref: '/admin/site/menus',
@@ -108,17 +108,20 @@ export const DOCUMENTS = {
     edit: 'settings.edit',
     officeHref: '/admin/settings/appearance',
   }),
+  // Pinned to men (MONOCUFF.md §3): kept because every read of the shop's scope reads it, with no
+  // screen of its own; nothing in the office saves or restores it.
   'settings.sides': settings('sides', {
-    label: 'Women and Men',
-    changes: 'Whether the Women and the Men sides of the shop are open.',
+    label: 'Shop side',
+    changes: 'The side of the shop that is open: men, as the shop sells men’s shirts only.',
     shopHref: '/',
     edit: 'settings.edit',
-    officeHref: '/admin/sides',
+    officeHref: '/admin',
   }),
+  // Dormant (MONOCUFF.md §3): kept, neutral, so stored content still parses; the shop never shows it.
   'home.women': {
-    label: 'Women’s home page',
-    changes: 'The photograph, headline, paragraph, look and gifts at the top of the Women home page.',
-    shopHref: '/women',
+    label: 'Second home page (not shown)',
+    changes: 'Kept from before the shop sold men only. The shop does not show it.',
+    shopHref: '/',
     drafts: true,
     facts: true,
     edit: 'content.edit',
@@ -127,9 +130,9 @@ export const DOCUMENTS = {
     officeHref: '/admin/site/home',
   },
   'home.men': {
-    label: 'Men’s home page',
-    changes: 'The photograph, headline, paragraph, look and gifts at the top of the Men home page.',
-    shopHref: '/men',
+    label: 'Home page',
+    changes: 'The photograph, headline, paragraph, look and gifts at the top of the home page.',
+    shopHref: '/',
     drafts: true,
     facts: true,
     edit: 'content.edit',
@@ -139,8 +142,8 @@ export const DOCUMENTS = {
   },
   'home.bands': {
     label: 'Gifting and atelier bands',
-    changes: 'The gifting band, the atelier band and Our services on both home pages.',
-    shopHref: '/women',
+    changes: 'The gifting band, the atelier band and Our services on the home page.',
+    shopHref: '/',
     drafts: true,
     facts: true,
     edit: 'content.edit',
@@ -151,7 +154,7 @@ export const DOCUMENTS = {
   collections: {
     label: 'Collections',
     changes: 'The introductions beside collection headings, the shop-the-look rows and the fittings tile.',
-    shopHref: '/women/coats-jackets',
+    shopHref: '/men/oxford-shirts',
     drafts: true,
     facts: true,
     edit: 'content.edit',
@@ -218,8 +221,7 @@ export const MEDIA_TAG = 'site:media'
  */
 export const CATEGORIES_TAG = 'site:categories'
 /**
- * Which sides of the shop are open (Catalogue, Women and Men; spec/SIDES.md §18): `getShopScope()`
- * and every read that depends on the scope carry it, and turning a side on or off expires it with
- * the catalogue's, the stock's and every content tag at once.
+ * Which sides of the shop are open (`settings.sides`, pinned to men: MONOCUFF.md §3):
+ * `getShopScope()` and every read that depends on the scope carry it.
  */
 export const SIDES_TAG = 'site:sides'

@@ -33,7 +33,6 @@ const LABELS: Record<string, string> = {
   description: 'Description for search engines',
   standfirst: 'Standfirst',
   category: 'Kind of story',
-  side: 'Journal',
   author: 'Written by',
   photographer: 'Photographs by',
   date: 'Date',
@@ -41,10 +40,8 @@ const LABELS: Record<string, string> = {
   'hero.alt': 'Description of the photograph at the top',
   'hero.title': 'Title of the photograph at the top',
   'hero.caption': 'Caption of the photograph at the top',
-  'hero.titleOneSide.women': 'Title of the photograph at the top, women only',
-  'hero.titleOneSide.men': 'Title of the photograph at the top, men only',
-  'hero.captionOneSide.women': 'Caption of the photograph at the top, women only',
-  'hero.captionOneSide.men': 'Caption of the photograph at the top, men only',
+  'hero.titleOneSide.men': 'Title of the photograph at the top, shown instead',
+  'hero.captionOneSide.men': 'Caption of the photograph at the top, shown instead',
   'teaser.src': 'Photograph on the journal’s cards',
   'teaser.alt': 'Description of the card’s photograph',
   readNext: 'Read next',
@@ -58,8 +55,6 @@ const THEME_LABELS: Record<(typeof JOURNAL_THEMES)[number], string> = {
   sage: 'Sage: a soft green',
   rust: 'Rust: a warm brown',
 }
-
-const SIDE_LABELS = { both: 'Women and men', women: 'Women’s journal', men: 'Men’s journal' } as const
 
 /** The story as sent: the card's photograph left out when none is chosen. */
 function cleaned(value: StoryDocument): StoryDocument {
@@ -224,17 +219,6 @@ export function StoryEditor(props: StoryEditorProps) {
                       {JOURNAL_CATEGORIES.map((c) => (
                         <option key={c} value={c}>
                           {c}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
-                <Field id={`${uid}side`} label="Journal" hint="Women’s or Men’s journal, or both. While the shop sells one side, a story for the other is hidden." error={errors.side}>
-                  {(p) => (
-                    <Select {...p} name="side" value={value.side} onChange={(e) => set({ side: e.target.value as StoryDocument['side'] })}>
-                      {(['both', 'women', 'men'] as const).map((s) => (
-                        <option key={s} value={s}>
-                          {SIDE_LABELS[s]}
                         </option>
                       ))}
                     </Select>

@@ -173,57 +173,6 @@
   margin-top: var(--s-8);
 }
 
-/* The one-side wording disclosure. */
-.disclosure {
-  border-top: 1px solid var(--hairline);
-  padding-top: var(--s-3);
-}
-
-.disclosure > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: var(--target-min);
-  list-style: none;
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* A chevron, so the closed disclosure reads as something to open (down when closed, up when open). */
-.disclosure > summary::after {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-right: 1.3px solid currentColor;
-  border-bottom: 1.3px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-}
-
-.disclosure[open] > summary::after {
-  transform: translateY(2px) rotate(-135deg);
-}
-
-.disclosure > summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.disclosure > summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.disclosureBody {
-  display: grid;
-  gap: var(--s-4);
-  padding: var(--s-3) 0 var(--s-2);
-}
-
 @media (min-width: 768px) {
   .control span {
     display: inline;

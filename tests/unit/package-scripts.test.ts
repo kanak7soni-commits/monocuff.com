@@ -26,7 +26,10 @@ describe('package scripts', () => {
     }
   })
 
-  it('give the second e2e job (a build made with Men off) a command of its own', () => {
-    expect(pkg.scripts['test:e2e:sides-build']).toMatch(/^E2E_SIDES_STORED=women .*playwright test tests\/e2e\/sides-build\.spec\.ts/)
+  it('build the shop for its browser tests as it sells: men only, with no side stored for the build', () => {
+    // The shop sells men's shirts only (MONOCUFF.md §3), so the second job that built it with a side
+    // turned off is gone, and no script may bring that state back.
+    expect(pkg.scripts['test:e2e:sides-build']).toBeUndefined()
+    expect(Object.values(pkg.scripts).join('\n')).not.toMatch(/E2E_SIDES_STORED/)
   })
 })

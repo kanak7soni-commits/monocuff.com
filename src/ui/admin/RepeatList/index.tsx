@@ -32,7 +32,7 @@ export interface RepeatListProps<T> {
   max?: number
   /** Said when the list is empty: "No searches are offered." */
   empty?: string
-  /** A problem with the list as a whole ("Keep the Women menu to 12 links."). */
+  /** A problem with the list as a whole ("Keep the menu to 12 links."). */
   error?: string
   /** Rows can be moved (true by default). */
   movable?: boolean

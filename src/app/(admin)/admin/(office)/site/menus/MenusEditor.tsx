@@ -40,18 +40,16 @@ export interface MenusEditorProps {
   history: readonly HistoryRow[]
   /** Why this person cannot change it (assistants), or null. */
   readOnly: string | null
-  /** The side that is off, if one is: its menu stays editable, and customers do not see it (spec/SIDES.md §20.7). */
-  closedSide?: 'women' | 'men' | null
   /** Popular searches that find nothing in the shop as it is: not offered (§4.6). */
   notOffered?: readonly string[]
 }
 
-/** What staff call each part of the form, for the house-style notes ("Women menu, link 3: words"). */
+/** What staff call each part of the form, for the house-style notes ("Menu, link 3: words"). */
 function labelFor(path: string): string {
   const parts = path.split('.')
   const n = (i: number) => Number(parts[i]) + 1
   const what = parts.at(-1) === 'href' ? 'address' : parts.at(-1) === 'label' ? 'words' : ''
-  if (parts[0] === 'nav') return `${parts[1] === 'men' ? 'Men' : 'Women'} menu, link ${n(2)}${what ? `: ${what}` : ''}`
+  if (parts[0] === 'nav') return `Menu, link ${n(2)}${what ? `: ${what}` : ''}`
   if (parts[0] === 'services') return `Services column, link ${n(1)}${what ? `: ${what}` : ''}`
   if (parts[0] === 'menuLinks') return `Phone menu, link ${n(1)}${what ? `: ${what}` : ''}`
   if (parts[0] === 'popularSearches') return `Popular search ${n(1)}`
@@ -64,13 +62,13 @@ function labelFor(path: string): string {
 }
 
 /**
- * Site, Menus and footer: the Women and Men navigation (with the Sale colour and the order), the
+ * Site, Menus and footer: the menu (with the Sale colour and the order), the
  * services column of the desktop menu, the phone menu's links, popular searches, and the footer's
  * newsletter, columns, payment marks and lines. Every link is checked as it is typed (LinkField) and
  * again on saving; words may hold facts ({{name}}). Saved as a whole with saveDocumentAction, on the
  * shop at once (the header's navigation and its placeholder included).
  */
-export function MenusEditor({ value: stored, version, state, facts, paths, history, readOnly, closedSide = null, notOffered = [] }: MenusEditorProps) {
+export function MenusEditor({ value: stored, version, state, facts, paths, history, readOnly, notOffered = [] }: MenusEditorProps) {
   const doc = useDocumentState(stored, version)
   const { value, setValue } = doc
   const form = useAdminForm<SiteResult>(saveDocumentAction, {
@@ -93,10 +91,12 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
   const update = (next: (current: MenusSettings) => MenusSettings) => setValue(next)
   const disabled = Boolean(readOnly)
 
-  const navList = (side: 'women' | 'men') => (
+  // The shop sells men only, so the menu is the men's (nav.men); the women's list is dormant and
+  // empty, kept as stored, and not offered.
+  const navList = (side: 'men') => (
     <RepeatList<SiteNavItem>
-      legend={side === 'women' ? 'Women menu' : 'Men menu'}
-      hint={`${side === closedSide ? 'Off: customers do not see this. ' : ''}The row under the header on computers, and the ${side === 'women' ? 'Women' : 'Men'} list of the phone menu (Journal is left out there). Up to 12 links, each up to 32 characters.`}
+      legend="Menu"
+      hint="The row under the header on computers, and the list of the phone menu (Journal is left out there). Up to 12 links, each up to 32 characters."
       items={value.nav[side]}
       onChange={(items, order) => {
         update((v) => ({ ...v, nav: { ...v.nav, [side]: items } }))
@@ -184,10 +184,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             <p className={styles.text}>
               The order here is the order on the shop. Links to a collection show its number of items in the phone menu. {ADDRESSES}
             </p>
-            <div className={styles.columns}>
-              {navList('women')}
-              {navList('men')}
-            </div>
+            <div className={styles.columns}>{navList('men')}</div>
           </section>
 
           <section aria-labelledby="menus-services" className={styles.section}>

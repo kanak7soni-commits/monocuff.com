@@ -18,13 +18,13 @@ const text = (form: FormData, name: string) => {
 }
 const ticked = (form: FormData, name: string) => form.get(name) === 'on' || form.get(name) === 'true'
 
-/** Adds a category: `side`, `name`, `slug` (its address), `description`, `addToMenu`, `hidden`. The result carries its `id` and `path`. */
+/** Adds a category: `name`, `slug` (its address), `description`, `addToMenu`, `hidden`. Always for men (the shop sells men's shirts only). The result carries its `id` and `path`. */
 export async function addCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult<{ id?: number; path?: string }>> {
   const access = await authorizeStaff('content.edit')
   if (!access.ok) return refused(access.message)
   return done(
     await addCategory(access.staff, {
-      side: text(form, 'side'),
+      side: 'men',
       name: text(form, 'name'),
       slug: text(form, 'slug'),
       description: text(form, 'description'),
@@ -54,7 +54,7 @@ export async function setCategoryHiddenAction(_previous: unknown, form: FormData
   return done(await setCategoryHidden(access.staff, id.data, hidden === 'true'))
 }
 
-/** Moves a category one place `up` or `down` its side's list. */
+/** Moves a category one place `up` or `down` the list. */
 export async function moveCategoryAction(_previous: unknown, form: FormData): Promise<SiteResult> {
   const id = idField.safeParse(form.get('id'))
   const direction = form.get('direction')

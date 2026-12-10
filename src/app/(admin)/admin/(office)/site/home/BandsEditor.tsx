@@ -71,11 +71,11 @@ export interface BandsEditorProps {
 }
 
 /**
- * The bands both home pages share (Site, Home pages, Gifting and atelier bands): the gifting band
+ * The bands of the home page (Site, Home pages, Gifting and atelier bands): the gifting band
  * (whether it shows, its title, first line, note and its row under Shop by category), the atelier
  * band (photograph and crop, caption, title, paragraph, the three details, the services line) and
  * Our services (title, sentence, the two links' words, the three rows). Kept as a draft until
- * published; Preview shows the Women home page with the draft.
+ * published; Preview shows the home page with the draft.
  */
 export function BandsEditor({ value: stored, version, state, hasDraft, facts, paths, history, readOnly, canUpload }: BandsEditorProps) {
   const uid = useId()
@@ -132,7 +132,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
               title="The gifting band"
               hint={
                 <>
-                  After New in on both home pages: two gifts and the gift card. Each page chooses its own gifts: <EditorLink href="/admin/site/home/women">Women’s home page</EditorLink>, <EditorLink href="/admin/site/home/men">Men’s home page</EditorLink>.
+                  After New in on the home page: two gifts and the gift card. The gifts are chosen in <EditorLink href="/admin/site/home/men">Home page</EditorLink>.
                 </>
               }
             >
@@ -140,7 +140,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
                 checked={giftingOn}
                 onChange={(on) => gifting({ on })}
                 label="Show the gifting band"
-                description={giftingOn ? 'On both home pages, with its row under Shop by category.' : 'Not shown: turn it on again for the next gifting season. Its words are kept.'}
+                description={giftingOn ? 'On the home page, with its row under Shop by category.' : 'Not shown: turn it on again for the next gifting season. Its words are kept.'}
                 disabled={Boolean(readOnly)}
               />
               <WordsField id={`${uid}gift-title`} name="gifting.title" label="Title" hint="In the house typeface: no amounts." value={value.gifting.title} onChange={(title) => gifting({ title })} error={errors['gifting.title']} max={40} serif />
@@ -159,7 +159,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
               />
             </Part>
 
-            <Part id={`${uid}atelier`} title="The atelier band" hint="The dark band after the gifts on both home pages, with Inside the atelier and Book a fitting.">
+            <Part id={`${uid}atelier`} title="The atelier band" hint="The dark band after the gifts on the home page, with Inside the atelier and Book a fitting.">
               <PhotoPicker
                 legend="Photograph"
                 value={value.atelier.image.src ? value.atelier.image : null}
@@ -219,7 +219,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
               <Part
                 id={`${uid}services-band`}
                 title="Our services"
-                hint="At the foot of both home pages. From 768 px the sentence and its two links; on phones the title and the three rows. Write the days as facts, so they follow Settings, Policies."
+                hint="At the foot of the home page. From 768 px the sentence and its two links; on phones the title and the three rows. Write the days as facts, so they follow Settings, Policies."
               >
                 <WordsField id={`${uid}services-title`} name="services.title" label="Title" hint="On phones, above the rows. In the house typeface: no amounts." value={band.title} onChange={(title) => services({ title })} error={errors['services.title']} max={40} serif />
                 <WordsField
@@ -262,7 +262,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
         state={state}
         drafts
         hasDraft={hasDraft}
-        previewHref="/admin/preview/home/women?from=bands"
+        previewHref="/admin/preview/home/men?from=bands"
         pending={form.pending}
         intent={intent}
         discard={{ action: discardDocumentDraftAction, hidden: { key: KEY, version: String(doc.version) } }}

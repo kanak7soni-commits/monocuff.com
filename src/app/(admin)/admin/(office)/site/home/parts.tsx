@@ -15,7 +15,7 @@ import styles from './editor.module.css'
 /*
  * The pieces the home pages' and collections' editors share (Site, Home pages; Site, Collections):
  * a part of the page with its heading, the quiet line for a band edited elsewhere, the
- * "While the shop sells women only" disclosure, the chalk-marked word, the journal band's stories
+ * "While the shop sells men only" disclosure, the chalk-marked word, the journal band's stories
  * and a search result's likeness.
  */
 
@@ -55,14 +55,16 @@ export function Between({ name, children }: { name: string; children: ReactNode 
 }
 
 /**
- * "While the shop sells women only": words or a link used instead of the main ones while the shop
- * sells only this side (spec/SIDES.md §5). A home page shows only while its own side is open, so
- * only that side's version is offered. Opens itself when it holds words or a problem.
+ * "While the shop sells men only": words or a link used instead of the main ones while the shop
+ * sells only this side. The shop sells men's shirts only and starts with no such words, so it is
+ * offered only where words stored before are there (or a problem), to read, change or clear them:
+ * with one side open, they are what the shop shows. Opens itself when shown.
  */
 export function OneSideDisclosure({ side, what, written, problem, children }: { side: Side; what: string; written: boolean; problem?: boolean; children: ReactNode }) {
   const id = useId()
   const [open, setOpen] = useState(written || Boolean(problem))
   if (problem && !open) setOpen(true)
+  if (!written && !problem) return null
   const only = side === 'men' ? 'men only' : 'women only'
   return (
     <div className={styles.oneSide}>
@@ -171,7 +173,7 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
           <input type="radio" name={`${id}-mode`} checked={!choosing} disabled={disabled} onChange={() => choose(false)} />
           <span className={styles.choiceText}>
             <span>The newest four</span>
-            <span className={styles.choiceHint}>The newest story for {side === 'men' ? 'men' : 'women'} or for both leads, then the next three. New stories take their place as they are published.</span>
+            <span className={styles.choiceHint}>The newest story leads, then the next three. New stories take their place as they are published.</span>
           </span>
         </label>
         <label className={styles.choice}>
@@ -201,7 +203,6 @@ export function JournalPicks({ side, value, onChange, stories, errors, disabled 
                   {stories.map((s) => (
                     <option key={s.slug} value={s.slug} disabled={s.slug !== slug && value.includes(s.slug)}>
                       {s.title}
-                      {s.side === 'both' ? '' : s.side === 'men' ? ' (Men’s journal)' : ' (Women’s journal)'}
                     </option>
                   ))}
                 </Select>

@@ -106,7 +106,7 @@ describe('the navigation', () => {
     const shape = (role: StaffRole) => groupsFor(role).map((g) => `${g.label}: ${g.sections.map((s) => s.label).join(', ')}`)
     expect(shape('owner')).toEqual([
       'Shop: Overview, Orders, Returns, Customers, Newsletter, Messages',
-      'Catalogue: Products, Stock, Categories, Women and Men, Fabrics, Size guide',
+      'Catalogue: Products, Stock, Categories, Fabrics, Size guide',
       'Site: Home pages, Collections, Pages, Journal, Menus and footer, Announcement, Photographs',
       'Settings: Store details, Contact and legal, Policies, Delivery, Appearance, Staff',
     ])

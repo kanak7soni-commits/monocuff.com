@@ -20,7 +20,6 @@
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "admin:create": "tsx --env-file-if-exists=.env.local scripts/admin-create.ts",
     "test:integration": "vitest run --config vitest.integration.config.mts",
-    "test:e2e:sides-build": "E2E_SIDES_STORED=women E2E_PORT=3210 E2E_DIST_DIR=.next-e2e-sides-build playwright test tests/e2e/sides-build.spec.ts --project=desktop",
     "db:setup": "tsx --env-file-if-exists=.env.local scripts/setup-db.ts"
   },
   "dependencies": {

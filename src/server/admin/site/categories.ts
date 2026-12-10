@@ -3,7 +3,6 @@ import 'server-only'
 import { asc, count, eq, sql } from 'drizzle-orm'
 import { refused } from '@/lib/admin-result'
 import {
-  CATEGORY_SIDE_NAMES,
   categoryAddressProblem,
   categoryDetailsSchema,
   categoryFields,
@@ -29,15 +28,17 @@ import { staffNames, type Actor, type SiteFailure, type SiteResult } from './eng
 import { placesSentence, whereLinked, type Place } from './usage'
 
 /*
- * Catalogue, Categories: each side's categories, as the office adds, renames, describes, reorders,
- * shows or hides and removes them (content.edit; everyone on staff reads them). The address is
- * fixed once a category exists: collections, menus, pages and search engines link to it.
+ * Catalogue, Categories: the shop's categories (the shirt types under /men/), as the office adds,
+ * renames, describes, reorders, shows or hides and removes them (content.edit; everyone on staff
+ * reads them). The address is fixed once a category exists: collections, menus, pages and search
+ * engines link to it. The shop sells men's shirts only, so the office lists and adds men's
+ * categories alone.
  *
  * - A hidden category leaves the shop at once: its collection answers 404 (the proxy's collections
  *   list and getCategory()), and it leaves the menus (getSettings()), Shop by category, search's
  *   category columns and the sitemap (getCategories()). Its products stay on sale through their
  *   own pages, New in, Sale and search.
- * - "Add to the menu" adds a link to the side's menu through the engine (settings.menus), so the
+ * - "Add to the menu" adds a link to the menu through the engine (settings.menus), so the
  *   change is versioned and audited like any menu change.
  * - Removing is refused while any product uses it; its menu links go with it; a link in a page,
  *   story or home page holds it back (said where, as for pages).
@@ -56,7 +57,7 @@ export interface OfficeCategory {
   hidden: boolean
   sort: number
   version: number
-  /** "/women/knitwear"; null for the categories for women and men, which have no page. */
+  /** "/men/oxford-shirts". */
   path: string | null
   /** Products assigned to it, whatever their status (a product in it holds it back from removal). */
   products: number
@@ -66,9 +67,7 @@ export interface OfficeCategory {
   updatedBy: string | null
 }
 
-const SIDE_ORDER: Record<CategorySide, number> = { women: 0, men: 1, unisex: 2 }
-
-/** Every category, by side and in each side's order, with its products. */
+/** Every category of the shop (the men's), in order, with its products. */
 export async function listOfficeCategories(): Promise<OfficeCategory[]> {
   const rows = await db
     .select({
@@ -86,11 +85,10 @@ export async function listOfficeCategories(): Promise<OfficeCategory[]> {
       onSale: sql<number>`(select count(*)::int from ${products} p join ${categories} c2 on c2.id = p.category_id where c2.slug = ${categories}.${sql.identifier('slug')} and p.status = 'active' and (${categories}.${sql.identifier('side')} = 'unisex' or p.side = ${categories}.${sql.identifier('side')} or p.side = 'unisex'))`,
     })
     .from(categories)
+    .where(eq(categories.side, 'men'))
     .orderBy(asc(categories.sort), asc(categories.id))
   const names = await staffNames(rows.map((r) => r.updatedBy))
-  return rows
-    .map((row) => ({ ...row, path: categoryPath(row.side, row.slug), updatedBy: row.updatedBy ? (names.get(row.updatedBy) ?? null) : null }))
-    .sort((a, b) => SIDE_ORDER[a.side] - SIDE_ORDER[b.side] || a.sort - b.sort || a.id - b.id)
+  return rows.map((row) => ({ ...row, path: categoryPath(row.side, row.slug), updatedBy: row.updatedBy ? (names.get(row.updatedBy) ?? null) : null }))
 }
 
 /** One category, or null. */
@@ -109,8 +107,7 @@ export async function categoryLinks(category: Pick<OfficeCategory, 'side' | 'slu
 export async function menuLinksTo(path: string): Promise<string[]> {
   const { value } = await readDocument('settings.menus')
   const where: string[] = []
-  if (value.nav.women.some((l) => l.href === path)) where.push('the Women menu')
-  if (value.nav.men.some((l) => l.href === path)) where.push('the Men menu')
+  if (value.nav.men.some((l) => l.href === path)) where.push('the menu')
   if (value.services.some((l) => l.href === path)) where.push('the services column')
   if (value.menuLinks.some((l) => l.href === path)) where.push('the phone menu')
   if (value.footer.columns.some((c) => c.links.some((l) => l.href === path))) where.push('the footer')
@@ -181,9 +178,9 @@ function menusWithoutLink(menus: MenusSettings, path: string): MenusSettings {
 }
 
 /**
- * Adds a category to a side: its name, address (checked: the form, New in and Sale, an address the
- * side has, hidden ones included) and description; shown on the shop at once or kept hidden; with
- * "Add to the menu", a link in the side's menu. Its collection answers at once.
+ * Adds a category (always for men): its name, address (checked: the form, New in and Sale, an
+ * address a category has, hidden ones included) and description; shown on the shop at once or kept
+ * hidden; with "Add to the menu", a link in the menu. Its collection answers at once.
  */
 export async function addCategory(actor: Actor, input: unknown): Promise<SiteResult<{ id?: number; path?: string }>> {
   const denied = permitted(actor)
@@ -226,20 +223,19 @@ export async function addCategory(actor: Actor, input: unknown): Promise<SiteRes
       const items = menuWithCategory(menus.nav[value.side], { label: value.name, href: path }, shown)
       return items === menus.nav[value.side] ? null : { ...menus, nav: { ...menus.nav, [value.side]: items } }
     })
-    const side = CATEGORY_SIDE_NAMES[value.side]
     return {
       ...result,
       message: menu.ok
-        ? `${result.message} It is in the ${side} menu${value.hidden ? ', where it shows once the category is shown' : ''}.`
-        : `${result.message} It could not be added to the ${side} menu: ${menu.message} Add it in Site, Menus and footer.`,
+        ? `${result.message} It is in the menu${value.hidden ? ', where it shows once the category is shown' : ''}.`
+        : `${result.message} It could not be added to the menu: ${menu.message} Add it in Site, Menus and footer.`,
     }
   }
   return result
 }
 
 /**
- * Renames or describes a category. A menu link that read the old name follows the new one (the
- * Women and Men menus); links staff worded differently keep their words.
+ * Renames or describes a category. A menu link that read the old name follows the new one; links
+ * staff worded differently keep their words.
  */
 export async function updateCategory(actor: Actor, id: number, input: unknown, version: number): Promise<SiteResult> {
   const denied = permitted(actor)
@@ -275,8 +271,8 @@ export async function updateCategory(actor: Actor, id: number, input: unknown, v
     const menu = await changeMenus(actor, (menus) =>
       menus.nav[side].some(follows) ? { ...menus, nav: { ...menus.nav, [side]: menus.nav[side].map((l) => (follows(l) ? { ...l, label: value.name } : l)) } } : null,
     )
-    if (menu.ok && menu.changed) return { ...done, message: `${done.message} The ${CATEGORY_SIDE_NAMES[side]} menu’s link reads “${value.name}” too.` }
-    if (!menu.ok) return { ...done, message: `${done.message} The ${CATEGORY_SIDE_NAMES[side]} menu still reads “${before.name}”: ${menu.message}` }
+    if (menu.ok && menu.changed) return { ...done, message: `${done.message} The menu’s link reads “${value.name}” too.` }
+    if (!menu.ok) return { ...done, message: `${done.message} The menu still reads “${before.name}”: ${menu.message}` }
   }
   return done
 }
@@ -309,7 +305,7 @@ export async function setCategoryHidden(actor: Actor, id: number, hidden: boolea
   return result
 }
 
-/** Moves a category up or down its side's list (Shop by category, the menus' category panels and search follow this order). */
+/** Moves a category up or down the list (Shop by category, the menu's category panel and search follow this order). */
 export async function moveCategory(actor: Actor, id: number, direction: 'up' | 'down'): Promise<SiteResult> {
   const denied = permitted(actor)
   if (denied) return denied

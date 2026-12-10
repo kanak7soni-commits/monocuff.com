@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
 import { addCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
-import { CATEGORY_ADDRESS_MAX, categoryAddressProblem, categoryFields, suggestedCategoryAddress, type CategorySide } from '@/lib/site/catalogue'
+import { CATEGORY_ADDRESS_MAX, categoryAddressProblem, categoryFields, suggestedCategoryAddress } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
 import type { FactValues } from '@/lib/site/facts'
 import type { SiteResult } from '@/server/admin/site/engine'
@@ -13,7 +13,6 @@ import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
-import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import styles from '../_catalogue/catalogue.module.css'
@@ -23,21 +22,21 @@ const LABELS: Record<string, string> = { name: 'Name', description: 'Description
 const NO_FACTS = {} as FactValues
 
 export interface NewCategoryFormProps {
-  /** Each side's addresses in use, hidden categories included. */
-  taken: Record<'women' | 'men', readonly string[]>
-  /** The side to start on (?side=men). */
-  side: 'women' | 'men'
+  /** The addresses in use, hidden categories included. */
+  taken: readonly string[]
 }
 
+/** Every category is for men (the shop sells men's shirts only): its collection is at /men/ and its address. */
+const SIDE = 'men'
+
 /**
- * Add a category: Women or Men, its name, its address (worked out from the name until it is typed
- * over, checked as it is typed: the form, New in and Sale, an address the side has), a sentence
- * about it, Add to the menu, and whether it shows on the shop at once. Adding opens its screen.
+ * Add a category: its name, its address (worked out from the name until it is typed over, checked
+ * as it is typed: the form, New in and Sale, an address a category has), a sentence about it, Add
+ * to the menu, and whether it shows on the shop at once. Adding opens its screen.
  */
-export function NewCategoryForm({ taken, side: startSide }: NewCategoryFormProps) {
+export function NewCategoryForm({ taken }: NewCategoryFormProps) {
   const router = useRouter()
   const id = useId()
-  const [side, setSide] = useState<'women' | 'men'>(startSide)
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [slugTyped, setSlugTyped] = useState(false)
@@ -50,29 +49,15 @@ export function NewCategoryForm({ taken, side: startSide }: NewCategoryFormProps
     },
   })
   const address = slugTyped ? slug : suggestedCategoryAddress(name)
-  const liveProblem = (left || slugTyped) && address ? categoryAddressProblem(address, side, taken[side]) : null
+  const liveProblem = (left || slugTyped) && address ? categoryAddressProblem(address, SIDE, taken) : null
   const notes = useMemo(() => checkCopy(categoryFields({ name, description }), { facts: NO_FACTS }).notes, [name, description])
 
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.form}>
       <fieldset className={styles.fields}>
         <legend className="visually-hidden">The new category</legend>
-        <RadioCardGroup legend="Side" error={form.errors.side}>
-          {(['women', 'men'] as const).map((value) => (
-            <RadioCard
-              key={value}
-              name="side"
-              value={value}
-              checked={side === value}
-              onChange={() => setSide(value)}
-              title={value === 'women' ? 'Women' : 'Men'}
-              description={`In the ${value === 'women' ? 'Women' : 'Men'} menu and Shop by category, at /${value}/ and its address.`}
-            />
-          ))}
-        </RadioCardGroup>
-
         <div className={styles.group}>
-          <Field id={`${id}-name`} label="Name" hint="In the menus and as the collection’s heading, for example Evening wear. Up to 32 characters." error={form.errors.name}>
+          <Field id={`${id}-name`} label="Name" hint="In the menu, Shop by category and as the collection’s heading, for example Flannel shirts. Up to 32 characters." error={form.errors.name}>
             {(p) => <TextInput {...p} name="name" value={name} maxLength={32} autoComplete="off" onChange={(e) => setName(e.target.value)} />}
           </Field>
           <Field
@@ -85,7 +70,7 @@ export function NewCategoryForm({ taken, side: startSide }: NewCategoryFormProps
               <TextInput
                 {...p}
                 name="slug"
-                prefix={`/${side}/`}
+                prefix={`/${SIDE}/`}
                 value={address}
                 maxLength={CATEGORY_ADDRESS_MAX}
                 autoComplete="off"
@@ -106,7 +91,7 @@ export function NewCategoryForm({ taken, side: startSide }: NewCategoryFormProps
         <div className={styles.group}>
           <h2 className={styles.groupTitle}>On the shop</h2>
           <Checkbox name="shown" defaultChecked label="Show it on the shop now" hint="Leave this clear to prepare it first: its page and menu link stay off the shop until you show it." />
-          <Checkbox name="addToMenu" defaultChecked label={`Add to the ${side === 'women' ? 'Women' : 'Men'} menu`} hint="A link with its name, after the other categories. You can move or reword it in Menus and footer." />
+          <Checkbox name="addToMenu" defaultChecked label="Add to the menu" hint="A link with its name, after the other categories. You can move or reword it in Menus and footer." />
         </div>
       </fieldset>
       <FormAlert form={form} summary />
@@ -122,7 +107,6 @@ export function NewCategoryForm({ taken, side: startSide }: NewCategoryFormProps
 
 export interface CategoryDetailsFormProps {
   id: number
-  side: CategorySide
   value: { name: string; description: string | null }
   version: number
   readOnly: string | null
