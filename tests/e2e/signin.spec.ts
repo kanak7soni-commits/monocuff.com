@@ -58,7 +58,7 @@ async function sendCode(scope: Page | Locator, mobile: { typed: string }) {
 test.describe('the sign-in page', () => {
   test('signs in with a code by SMS and returns to the page asked for', async ({ page }) => {
     await clearCodes(ANANYA.e164)
-    await page.goto('/sign-in?next=/women')
+    await page.goto('/sign-in?next=/men/oxford-shirts')
     await expect(page).toHaveTitle('Sign in | monocuff')
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in or create an account' })).toBeVisible()
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
@@ -69,7 +69,7 @@ test.describe('the sign-in page', () => {
     await expect(main.getByRole('link', { name: 'Terms of sale' })).toHaveAttribute('href', '/legal/terms')
     await expect(main.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/legal/privacy')
     // Continue as a guest goes back where the visitor was heading.
-    await expect(main.getByRole('link', { name: 'Continue as a guest' })).toHaveAttribute('href', '/women')
+    await expect(main.getByRole('link', { name: 'Continue as a guest' })).toHaveAttribute('href', '/men/oxford-shirts')
     await expectProfessionalCopy(page)
     await axe(page, 'main')
 
@@ -85,7 +85,7 @@ test.describe('the sign-in page', () => {
 
     await code.fill(await latestCode(ANANYA.e164))
     await page.getByRole('button', { name: 'Verify and sign in' }).click()
-    await expect(page).toHaveURL(/\/women$/)
+    await expect(page).toHaveURL(/\/men\/oxford-shirts$/)
     if (!isPhone(page)) {
       await expect(page.getByRole('banner').getByRole('link', { name: 'Account, signed in as Ananya' })).toHaveAttribute('href', '/account')
     }
@@ -95,8 +95,8 @@ test.describe('the sign-in page', () => {
     // the address before the page it leads to has loaded, and a visit made meantime is cut short.
     const account = /^http:\/\/localhost:\d+\/account$/
     const visits: [string, RegExp][] = [
-      ['/men', /^http:\/\/localhost:\d+\/men$/],
-      ...['//evil.example/women', 'https://evil.example', '/\\evil.example', '/.//evil.example', '/women/..//evil.example'].map(
+      ['/men/linen-shirts', /^http:\/\/localhost:\d+\/men\/linen-shirts$/],
+      ...['//evil.example/men', 'https://evil.example', '/\\evil.example', '/.//evil.example', '/men/..//evil.example'].map(
         (next): [string, RegExp] => [next, account],
       ),
     ]
@@ -189,7 +189,7 @@ test.describe('the sign-in page', () => {
   test('the resend button counts down, then sends a new code', async ({ page }) => {
     const mobile = freshMobile()
     await page.clock.install()
-    await page.goto('/sign-in?next=/men')
+    await page.goto('/sign-in?next=/men/new-in')
     await sendCode(page, mobile)
     await expect(page.getByLabel('6-digit code')).toBeFocused()
 
@@ -213,7 +213,7 @@ test.describe('the sign-in page', () => {
     await expect.poll(async () => (second = await latestCode(mobile.e164))).not.toBe(first)
     await page.getByLabel('6-digit code').fill(second)
     await page.getByRole('button', { name: 'Verify and sign in' }).click()
-    await expect(page).toHaveURL(/\/men$/)
+    await expect(page).toHaveURL(/\/men\/new-in$/)
   })
 
   test('email and password: missing details and a wrong password are explained', async ({ page }) => {
@@ -274,7 +274,7 @@ test.describe('the sign-in drawer', () => {
   })
 
   test('opens from the header Account button and closes on Esc', async ({ page }) => {
-    await page.goto('/women')
+    await page.goto('/')
     const account = page.getByRole('banner').getByRole('button', { name: 'Account' })
     await expect(account).toHaveAttribute('aria-haspopup', 'dialog')
     await account.click()
@@ -310,7 +310,7 @@ test.describe('the sign-in drawer', () => {
 
   test('signs in inside the drawer, which then says so', async ({ page }) => {
     await clearCodes(KABIR.e164)
-    await page.goto('/women')
+    await page.goto('/')
     await page.getByRole('banner').getByRole('button', { name: 'Account' }).click()
     const drawer = page.getByRole('dialog', { name: 'Sign in or create an account' })
     await sendCode(drawer, KABIR)
@@ -340,7 +340,7 @@ test.describe('the sign-in drawer', () => {
 
   test('a returning customer sees their latest order under the welcome (SignIn board)', async ({ page }) => {
     await clearCodes(ANANYA.e164)
-    await page.goto('/women')
+    await page.goto('/')
     await page.getByRole('banner').getByRole('button', { name: 'Account' }).click()
     const drawer = page.getByRole('dialog', { name: 'Sign in or create an account' })
     await sendCode(drawer, ANANYA)
@@ -350,7 +350,7 @@ test.describe('the sign-in drawer', () => {
     const done = page.getByRole('dialog', { name: 'You are signed in' })
     const latest = done.getByRole('region', { name: 'Your latest order' })
     await expect(latest).toBeVisible()
-    await expect(latest.getByText('The Field Trench in Loden, size S (UK 8)', { exact: true })).toBeVisible()
+    await expect(latest.getByText('The Denim Shirt in Indigo, size L (42)', { exact: true })).toBeVisible()
     await expect(latest.getByText(/^Order MC-0396, placed 21 October\. /)).toBeVisible()
     await expect(latest.getByRole('link', { name: 'Track this order' })).toHaveAttribute('href', '/account/orders/MC-0396')
     await expectProfessionalCopy(page)

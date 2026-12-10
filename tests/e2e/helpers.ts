@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import postgres from 'postgres'
 
 const sql = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -34,8 +34,11 @@ export async function latestMessage(recipient: string, template: string): Promis
   throw new Error(`No ${template} message for ${recipient}`)
 }
 
-export async function stockOf(productSlug: string, size: string): Promise<number> {
-  const rows = await sql<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id where p.slug = ${productSlug} and v.size = ${size} order by v.colour_id limit 1`
+/** The stock of a size, in the colour named or the product's first colour. */
+export async function stockOf(productSlug: string, size: string, colour?: string): Promise<number> {
+  const rows = colour
+    ? await sql<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id where p.slug = ${productSlug} and v.size = ${size} and c.name = ${colour} limit 1`
+    : await sql<{ stock: number }[]>`select v.stock from variants v join products p on p.id = v.product_id where p.slug = ${productSlug} and v.size = ${size} order by v.colour_id limit 1`
   return rows[0]?.stock ?? 0
 }
 
@@ -91,4 +94,54 @@ export async function closeDb() {
 /** Waits until React has hydrated a control, so a click is not lost before the page is interactive (a long page on a phone hydrates late). */
 export async function interactive(control: Locator) {
   await expect.poll(() => control.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')))).toBe(true)
+}
+
+/** The office's stand-in owner (scripts/seed.ts). */
+const OWNER = { email: 'priya@monocuff.com', password: 'monocuff-office-2026' }
+
+/** Opens an office screen in a fresh browser, signed in as the owner. */
+async function asOwner(browser: Browser, path: string): Promise<Page> {
+  await sql`delete from rate_limit_hits where bucket like 'staff-%'`
+  const page = await (await browser.newContext()).newPage()
+  await page.goto(path)
+  await page.getByLabel('Email address').fill(OWNER.email)
+  await page.getByLabel('Password', { exact: true }).fill(OWNER.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/admin\/sign-in/)
+  return page
+}
+
+/**
+ * Changes amounts on the office's Policies screen, by their labels ("Largest payment by UPI":
+ * "2,000"), as the owner would. A shirt sits far below the starting limits (UPI to ₹1,00,000, cash
+ * on delivery to ₹50,000, EMI from ₹15,000), so the specs that test a limit lower it first and put
+ * the starting version back afterwards with `restorePolicies`, through the office so the shop's
+ * cache follows.
+ */
+export async function setPolicies(browser: Browser, amounts: Record<string, string>) {
+  const page = await asOwner(browser, '/admin/settings/policies')
+  await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
+  for (const [label, value] of Object.entries(amounts)) await page.getByLabel(label, { exact: true }).fill(value)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Policies: saved and on the shop now.')).toBeVisible()
+  await page.context().close()
+}
+
+/** Restores the starting version of the Policies screen, if it has changed. */
+export async function restorePolicies(browser: Browser) {
+  const [row] = await sql<{ same: boolean }[]>`
+    select d.published = r.snapshot as same from site_documents d
+    join content_revisions r on r.kind = 'document' and r.ref = d.key and r.version = 1
+    where d.key = 'settings.policies'`
+  if (!row || row.same) return
+  const page = await asOwner(browser, '/admin/settings/policies')
+  // The history lists the latest ten versions first; the starting version may be among the older ones.
+  const starting = page.getByRole('listitem').filter({ hasText: 'Starting content' })
+  const showAll = page.getByRole('button', { name: /^Show all \d+ versions$/ })
+  await expect(starting.or(showAll).first()).toBeVisible()
+  if (!(await starting.count())) await showAll.click()
+  await starting.getByRole('button', { name: 'Restore' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText(/version 1 restored/)).toBeVisible()
+  await page.context().close()
 }

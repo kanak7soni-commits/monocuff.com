@@ -5,8 +5,8 @@ import postgres from 'postgres'
 import { expectProfessionalCopy } from './helpers'
 
 /*
- * The editorial pages: the Women and Men home pages, the journal, the fabrics and the help, legal
- * and house pages. Runs in both projects (desktop 1440 px and phone 390 px). Counts and prices are
+ * The editorial pages: the home page, the journal, the fabrics and the help, legal and house
+ * pages. Runs in both projects (desktop 1440 px and phone 390 px). Counts and prices are
  * read from the test database, so the pages are checked against the real catalogue rather than the
  * boards' sample numbers.
  */
@@ -38,14 +38,13 @@ async function axe(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
-/** Categories with something in them, and their counts, as the home page should show them. */
-async function categoryCounts(side: 'women' | 'men') {
+/** Categories with something in them, and their counts, as the home page should show them (the shop sells men's shirts only). */
+async function categoryCounts() {
   return db<{ name: string; slug: string; count: number }[]>`
     select c.name, c.slug, count(p.id)::int as count
     from categories c
-    join products p on p.category_id in (select id from categories where slug = c.slug)
-      and p.status = 'active' and (p.side = ${side} or p.side = 'unisex')
-    where c.side = ${side}
+    join products p on p.category_id = c.id and p.status = 'active'
+    where c.side = 'men' and not c.hidden
     group by c.name, c.slug, c.sort
     having count(p.id) > 0
     order by c.sort`
@@ -70,85 +69,86 @@ async function expectInternalLinksResolve(page: Page) {
   expect(failures).toEqual([])
 }
 
-for (const side of ['women', 'men'] as const) {
-  test(`the ${side} home page shows the real catalogue, and every link in it resolves`, async ({ page }) => {
-    await page.goto(`/${side}`, { waitUntil: 'networkidle' })
-    const main = page.locator('main')
-    await expect(main.getByRole('heading', { level: 1 })).toHaveText(side === 'women' ? 'Coats for winter and travel' : 'The loden coat')
-    await expect(page).toHaveTitle(side === 'women' ? 'Women’s clothing | monocuff' : 'Men’s clothing | monocuff')
-    for (const name of ['Shop by category', 'New in', 'Diwali gifts', 'Finished by hand', 'Shop by fabric', 'From the journal']) {
-      await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
-    }
+test('the home page shows the real catalogue, and every link in it resolves', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'networkidle' })
+  const main = page.locator('main')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Shirts for every day')
+  await expect(page).toHaveTitle('Men’s shirts | monocuff')
+  for (const name of ['Shop by category', 'New in', 'Diwali gifts', 'Finished by hand', 'Shop by fabric', 'From the journal']) {
+    await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
+  }
 
-    // Shop by category: each category with its real count, linking to its collection.
-    const categories = main.getByRole('region', { name: 'Shop by category' })
-    for (const c of await categoryCounts(side)) {
-      const link = categories.getByRole('link', { name: new RegExp(`^${escape(c.name)}\\s+${items(c.count)}$`) })
-      await expect(link).toHaveAttribute('href', `/${side}/${c.slug}`)
-    }
-    await expect(categories.getByRole('link', { name: /^Diwali gifts & gift cards\s+From ₹5,000$/ })).toHaveAttribute('href', '#home-gifts')
-    // One index is shown: after New in on phones (MHome), before it from 768 px (Home).
-    await expect(main.getByRole('region', { name: 'Shop by category' })).toHaveCount(1)
-    const categoriesTop = (await categories.boundingBox())!.y
-    const newInTop = (await main.getByRole('region', { name: 'New in' }).boundingBox())!.y
-    if (isPhone(page)) expect(categoriesTop).toBeGreaterThan(newInTop)
-    else expect(categoriesTop).toBeLessThan(newInTop)
+  // Shop by category: each category with its real count, linking to its collection.
+  const categories = main.getByRole('region', { name: 'Shop by category' })
+  for (const c of await categoryCounts()) {
+    const link = categories.getByRole('link', { name: new RegExp(`^${escape(c.name)}\\s+${items(c.count)}$`) })
+    await expect(link).toHaveAttribute('href', `/men/${c.slug}`)
+  }
+  // From the lowest price among the gifts shown (the Cuban Collar Shirt).
+  await expect(categories.getByRole('link', { name: /^Diwali gifts & gift cards\s+From ₹699$/ })).toHaveAttribute('href', '#home-gifts')
+  // One index is shown: after New in on phones (MHome), before it from 768 px (Home).
+  await expect(main.getByRole('region', { name: 'Shop by category' })).toHaveCount(1)
+  const categoriesTop = (await categories.boundingBox())!.y
+  const newInTop = (await main.getByRole('region', { name: 'New in' }).boundingBox())!.y
+  if (isPhone(page)) expect(categoriesTop).toBeGreaterThan(newInTop)
+  else expect(categoriesTop).toBeLessThan(newInTop)
 
-    // New in: the side's new arrivals, and the count of all of them.
-    const [newRow] = await db<{ count: number }[]>`
-      select count(*)::int as count from products where is_new and status = 'active' and (side = ${side} or side = 'unisex')`
-    const newCount = newRow!.count
-    await expect(main.getByRole('link', { name: `Shop all new arrivals (${newCount})` })).toHaveAttribute('href', `/${side}/new-in`)
-    const newIn = main.getByRole('list', { name: 'New in' })
-    await expect(newIn.getByRole('listitem')).toHaveCount(Math.min(newCount, 4))
+  // New in: the new arrivals, and the count of all of them. Phones keep to full rows of two, so an
+  // odd last one is left to "Shop all new arrivals".
+  const [newRow] = await db<{ count: number }[]>`select count(*)::int as count from products where is_new and status = 'active' and side = 'men'`
+  const newCount = newRow!.count
+  await expect(main.getByRole('link', { name: `Shop all new arrivals (${newCount})` })).toHaveAttribute('href', '/men/new-in')
+  const newIn = main.getByRole('list', { name: 'New in' })
+  const newShown = Math.min(newCount, 4)
+  await expect(newIn.getByRole('listitem')).toHaveCount(isPhone(page) && newShown > 1 && newShown % 2 ? newShown - 1 : newShown)
 
-    // Shop by fabric: every fabric with something made in it, and the number of fabrics.
-    const fabrics = await db<{ name: string; count: number }[]>`
-      select f.name, count(p.id)::int as count from fabrics f left join products p on p.fabric_id = f.id and p.status = 'active'
-      group by f.name, f.sort order by f.sort`
-    await expect(main.getByRole('link', { name: `All fabrics (${fabrics.length})` })).toHaveAttribute('href', '/fabrics')
-    const fabricSection = main.getByRole('region', { name: 'Shop by fabric' })
-    for (const f of fabrics) {
-      const card = fabricSection.getByRole('link', { name: f.name, exact: true })
-      if (f.count > 0) await expect(card).toBeVisible()
-      else await expect(card).toHaveCount(0)
-    }
+  // Shop by fabric: every fabric with something made in it, and the number of fabrics; on phones an
+  // odd last swatch is left to "All fabrics", as the rows of two stay full.
+  const fabrics = await db<{ name: string; count: number }[]>`
+    select f.name, count(p.id)::int as count from fabrics f left join products p on p.fabric_id = f.id and p.status = 'active'
+    group by f.name, f.sort order by f.sort`
+  await expect(main.getByRole('link', { name: `All fabrics (${fabrics.length})` })).toHaveAttribute('href', '/fabrics')
+  const fabricSection = main.getByRole('region', { name: 'Shop by fabric' })
+  const withPieces = fabrics.filter((f) => f.count > 0)
+  for (const f of fabrics) {
+    const card = fabricSection.getByRole('link', { name: f.name, exact: true })
+    const leftOut = isPhone(page) && withPieces.length % 2 === 1 && f === withPieces.at(-1)
+    if (f.count > 0 && !leftOut) await expect(card).toBeVisible()
+    else if (f.count > 0) await expect(card).toBeHidden()
+    else await expect(card).toHaveCount(0)
+  }
 
-    // The campaign: the look in the photograph, and the season's story.
-    if (side === 'women') await expect(main.getByRole('button', { name: 'Shop the look (2 items)' })).toBeVisible()
-    else await expect(main.getByRole('link', { name: 'Shop the Reading Coat' }).first()).toHaveAttribute('href', '/products/the-reading-coat')
-    await expect(main.getByRole('link', { name: side === 'women' ? 'Shop women’s coats' : 'Shop men’s coats' })).toHaveAttribute(
-      'href',
-      `/${side}/coats-jackets`,
-    )
+  // The campaign: the shirt in the photograph, and the season's shirts.
+  await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' }).first()).toHaveAttribute('href', '/products/the-oxford-shirt')
+  await expect(main.getByRole('link', { name: 'Shop Oxford shirts' })).toHaveAttribute('href', '/men/oxford-shirts')
 
-    // Services: a list of three rows on phones (MHome), one sentence with two links from 768 px (Home).
-    if (isPhone(page)) {
-      await expect(main.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
-      await expect(main.getByRole('link', { name: /^Repairs/ })).toHaveAttribute('href', '/services/fittings#repairs')
-    } else {
-      await expect(main.getByText(/^Delivery and returns are complimentary across India/)).toBeVisible()
-      await expect(main.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
-    }
+  // Services: a list of three rows on phones (MHome), one sentence with two links from 768 px (Home).
+  if (isPhone(page)) {
+    await expect(main.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
+    await expect(main.getByRole('link', { name: /^Repairs/ })).toHaveAttribute('href', '/services/fittings#repairs')
+  } else {
+    await expect(main.getByText(/^Delivery and returns are complimentary across India/)).toBeVisible()
+    await expect(main.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
+  }
 
-    // Structured data for the site.
-    const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents()
-    expect(jsonLd.join(' ')).toContain('"Organization"')
-    expect(jsonLd.join(' ')).toContain('"WebSite"')
+  // Structured data for the site.
+  const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents()
+  expect(jsonLd.join(' ')).toContain('"Organization"')
+  expect(jsonLd.join(' ')).toContain('"WebSite"')
 
-    await expectProfessionalCopy(page)
-    await axe(page)
-    await expectInternalLinksResolve(page)
-  })
-}
+  await expectProfessionalCopy(page)
+  await axe(page)
+  await expectInternalLinksResolve(page)
+})
 
 test('Shop the look asks for a size for each piece, then puts the whole look in the bag', async ({ page }) => {
-  await page.goto('/women', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Shop the look (2 items)' }).click()
+  // The Denim shirts collection's look: the Denim Shirt and the Chambray Shirt.
+  await page.goto('/men/denim-shirts', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: /^Shop the look \(2 items\)/ }).first().click()
   const panel = page.getByRole('dialog', { name: 'Shop the look' })
   await expect(panel).toBeVisible()
-  await expect(panel.getByRole('heading', { name: 'The Ink Coat' })).toBeVisible()
-  await expect(panel.getByRole('heading', { name: 'The Roll-neck' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'The Denim Shirt' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'The Chambray Shirt' })).toBeVisible()
   const sizes = panel.getByRole('group', { name: /^Size/ })
   await expect(sizes).toHaveCount(2)
 
@@ -162,8 +162,8 @@ test('Shop the look asks for a size for each piece, then puts the whole look in 
   await panel.getByRole('button', { name: 'Add both to bag' }).click()
   const bag = page.getByRole('dialog', { name: /Added to your bag/ })
   await expect(bag).toBeVisible()
-  await expect(bag.getByRole('link', { name: /^The Ink Coat/ })).toBeVisible()
-  await expect(bag.getByRole('link', { name: /^The Roll-neck/ })).toBeVisible()
+  await expect(bag.getByRole('link', { name: /^The Denim Shirt/ })).toBeVisible()
+  await expect(bag.getByRole('link', { name: /^The Chambray Shirt/ })).toBeVisible()
   await expect(panel).toBeHidden()
 })
 
@@ -171,14 +171,15 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   await page.goto('/journal/making-the-reading-coat', { waitUntil: 'networkidle' })
   const main = page.locator('main')
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Notes from the cutting table: making the Reading Coat')
-  await expect(main.getByRole('link', { name: 'Men’s journal' })).toHaveAttribute('href', '/journal')
+  // The kicker is the story's category: the shop sells men only, so no story is the other side's.
+  await expect(main.getByRole('link', { name: 'Making', exact: true })).toHaveAttribute('href', '/journal')
   await expect(main.getByText('Words by Meera Iyer. Photographs by cottonbro studio.')).toBeVisible()
   await expect(main.getByText('8-minute read').first()).toBeVisible()
   await expect(main.locator('blockquote')).toContainText('That is why we bind every seam.')
-  await expect(main.getByRole('link', { name: 'Shop the Reading Coat' })).toHaveAttribute('href', '/products/the-reading-coat')
+  await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' })).toHaveAttribute('href', '/products/the-oxford-shirt')
 
   const shop = main.getByRole('region', { name: 'Shop the story' })
-  const productSlugs = ['the-reading-coat', 'the-moss-crew', 'the-driving-gloves']
+  const productSlugs = ['the-oxford-shirt', 'the-linen-shirt', 'the-denim-shirt']
   const rows = await db<{ slug: string; price: number }[]>`select slug, price from products where slug in ${db(productSlugs)}`
   await expect(shop.getByRole('list', { name: 'Shop the story' }).getByRole('listitem')).toHaveCount(productSlugs.length)
   const total = rows.reduce((sum, r) => sum + r.price, 0)
@@ -195,7 +196,8 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   await axe(page)
 
   const stories = (await sitemapPaths(page)).filter((path) => path.startsWith('/journal/'))
-  expect(stories.length).toBeGreaterThanOrEqual(5)
+  const [published] = await db<{ count: number }[]>`select count(*)::int as count from journal_stories where published is not null`
+  expect(stories.length).toBe(published!.count)
   await page.goto('/journal', { waitUntil: 'networkidle' })
   await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible()
   const listed = await page.locator('main a[href^="/journal/"]').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
@@ -220,13 +222,13 @@ test('the fabrics show where each is woven and the pieces made in it', async ({ 
   await expectProfessionalCopy(page)
   await axe(page)
 
-  await page.locator('main').getByRole('link', { name: 'Loden', exact: true }).click()
-  await expect(page).toHaveURL(/\/fabrics\/loden$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Loden' })).toBeVisible()
-  await expect(page.getByText('Tyrol, Austria', { exact: true })).toBeVisible()
+  await page.locator('main').getByRole('link', { name: 'Cotton-linen', exact: true }).click()
+  await expect(page).toHaveURL(/\/fabrics\/cotton-linen$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Cotton-linen' })).toBeVisible()
+  await expect(page.getByText('Bhilwara, Rajasthan', { exact: true })).toBeVisible()
   const made = await db<{ name: string }[]>`
-    select p.name from products p join fabrics f on f.id = p.fabric_id where f.slug = 'loden' and p.status = 'active' order by p.sort`
-  const list = page.getByRole('list', { name: 'Made in loden' })
+    select p.name from products p join fabrics f on f.id = p.fabric_id where f.slug = 'cotton-linen' and p.status = 'active' order by p.sort`
+  const list = page.getByRole('list', { name: 'Made in cotton-linen' })
   await expect(list.getByRole('listitem')).toHaveCount(made.length)
   for (const p of made) await expect(list.getByRole('link', { name: new RegExp(`${escape(p.name)} in`) })).toBeVisible()
   await expectProfessionalCopy(page)
@@ -274,7 +276,7 @@ test('help pages list the other help pages, and an unknown page is a 404', async
     `/services/${fresh}`,
     `/gift-cards/${fresh}`,
     '/help',
-    '/fabrics/LODEN',
+    '/fabrics/OXFORD-COTTON',
   ]) {
     const response = await page.goto(href)
     expect(response?.status(), href).toBe(404)
@@ -309,7 +311,7 @@ async function smallTouchTargets(page: Page): Promise<string[]> {
 
 test('links and buttons are at least 44 px tall on a touch screen', async ({ page }) => {
   test.skip(!isPhone(page), 'The phone project is the touch screen.')
-  for (const path of ['/women', '/men', '/journal/making-the-reading-coat', '/fabrics/loden', '/about/atelier', '/help/contact', '/credits']) {
+  for (const path of ['/', '/men/oxford-shirts', '/journal/making-the-reading-coat', '/fabrics/cotton-linen', '/about/atelier', '/help/contact', '/credits']) {
     await page.goto(path, { waitUntil: 'networkidle' })
     expect(await smallTouchTargets(page), path).toEqual([])
   }
@@ -366,8 +368,8 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
   expect(await page.locator('main p').filter({ hasText: '540 grams' }).evaluate((p) => getComputedStyle(p).fontVariantNumeric)).not.toContain('lining')
   expect(await page.locator('main .price').first().evaluate((p) => getComputedStyle(p).fontVariantNumeric)).toContain('lining-nums')
 
-  // A fabric swatch fetches a file wide enough for the photograph it crops (3 : 2 in a square or 4 : 3 frame).
-  await page.goto('/fabrics/loden', { waitUntil: 'networkidle' })
+  // A fabric swatch fetches a file wide enough for the photograph it crops (a 3 : 2 photograph in a square or 4 : 3 frame is drawn wider than its frame).
+  await page.goto('/fabrics/cotton-linen', { waitUntil: 'networkidle' })
   const swatch = page.locator('main article img').first()
   await expect.poll(() => swatch.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
   const drawn = await swatch.evaluate((img: HTMLImageElement) => {
@@ -404,7 +406,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
   }
 
   // On the atelier band (an inverse ground) the focus ring of its button is weld, not ink.
-  await page.goto('/women', { waitUntil: 'networkidle' })
+  await page.goto('/', { waitUntil: 'networkidle' })
   const atelierButton = page.getByRole('link', { name: 'Inside the atelier' })
   await atelierButton.focus()
   expect(await atelierButton.evaluate((a) => getComputedStyle(a).outlineColor)).toBe('rgb(201, 161, 59)')
@@ -413,7 +415,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
 test('the shop frame and the editorial pages reflow at 320 px without scrolling sideways', async ({ page }) => {
   test.skip(isPhone(page), 'Run once, at a 320 px viewport.')
   await page.setViewportSize({ width: 320, height: 700 })
-  for (const path of ['/women', '/journal/making-the-reading-coat', '/fabrics/loden', '/help/contact', '/legal/terms']) {
+  for (const path of ['/', '/journal/making-the-reading-coat', '/fabrics/cotton-linen', '/help/contact', '/legal/terms']) {
     await page.goto(path, { waitUntil: 'networkidle' })
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }))
     expect(widths.page, path).toBeLessThanOrEqual(widths.viewport)
