@@ -126,16 +126,16 @@ export function SwitchDemo() {
 const PER_LINE = 5
 
 export function StepperDemo() {
-  const [coat, setCoat] = useState(1)
-  const [slip, setSlip] = useState(2)
+  const [oxford, setOxford] = useState(1)
+  const [linen, setLinen] = useState(2)
   return (
     <div className={styles.stepperRow}>
       <div className={styles.demo}>
-        <QuantityStepper value={coat} max={PER_LINE} onChange={setCoat} label="Quantity of the Ink Coat" />
+        <QuantityStepper value={oxford} max={PER_LINE} onChange={setOxford} label="Quantity of the Oxford Shirt" />
         <span className={styles.cap}>At the lowest quantity the minus is muted but stays in the tab order.</span>
       </div>
       <div className={styles.demo}>
-        <QuantityStepper value={slip} max={2} onChange={setSlip} label="Quantity of the Bias Slip" />
+        <QuantityStepper value={linen} max={2} onChange={setLinen} label="Quantity of the Linen Shirt" />
         <span className={styles.cap}>Only 2 left in Ink, size S, so the plus stops at 2.</span>
       </div>
       <div className={styles.demo}>
@@ -156,8 +156,8 @@ export function ToastDemo() {
       setAdding(false)
       toast({
         message: 'Added to your bag',
-        detail: 'The Ink Coat, Ink, size S (UK 8)',
-        image: { src: '/images/products/ink-coat/1-full-length.jpg' },
+        detail: 'The Oxford Shirt, Sky, size M (40)',
+        image: { src: '/images/products/the-oxford-shirt/sky-front.jpg' },
         action: { label: 'View bag', href: '#drawers' },
       })
     }, 900)
@@ -170,7 +170,7 @@ export function ToastDemo() {
       </Button>
       <Button
         variant="secondary"
-        onClick={() => toast({ message: 'Moved to your wishlist', detail: 'The Bias Slip, Sage, size S (UK 8)', tone: 'info' })}
+        onClick={() => toast({ message: 'Moved to your wishlist', detail: 'The Linen Shirt, Sand, size L (42)', tone: 'info' })}
       >
         Move to wishlist
       </Button>
@@ -181,7 +181,7 @@ export function ToastDemo() {
 export function DrawerDemo() {
   const [bagOpen, setBagOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
-  const [quantities, setQuantities] = useState({ coat: 1, slip: 1 })
+  const [quantities, setQuantities] = useState({ oxford: 1, linen: 1 })
   const [sort, setSort] = useState('recommended')
   const [saleOnly, setSaleOnly] = useState(false)
 
@@ -218,33 +218,33 @@ export function DrawerDemo() {
         <section aria-labelledby="sg-summary" className={styles.summary}>
           <div className={styles.summaryHead}>
             <h3 id="sg-summary">Order summary</h3>
-            <span>{quantities.coat + quantities.slip} items</span>
+            <span>{quantities.oxford + quantities.linen} items</span>
           </div>
           <BagLineDemo
-            image="/images/products/ink-coat/1-full-length.jpg"
-            name="The Ink Coat"
-            fabric="in double-faced wool"
-            variant="Ink, size S (UK 8)"
-            amount={rupees(68_500)}
-            quantity={quantities.coat}
+            image="/images/products/the-oxford-shirt/sky-front.jpg"
+            name="The Oxford Shirt"
+            fabric="in Oxford cotton"
+            variant="Sky, size M (40)"
+            amount={rupees(999)}
+            quantity={quantities.oxford}
             max={PER_LINE}
-            onQuantity={(coat) => setQuantities((q) => ({ ...q, coat }))}
+            onQuantity={(oxford) => setQuantities((q) => ({ ...q, oxford }))}
           />
           <BagLineDemo
-            image="/images/products/bias-slip/1-main.jpg"
-            name="The Bias Slip"
-            fabric="in washed silk"
-            variant="Sage, size S (UK 8)"
-            amount={rupees(19_800)}
-            quantity={quantities.slip}
+            image="/images/products/the-linen-shirt/sand-front.jpg"
+            name="The Linen Shirt"
+            fabric="in cotton-linen"
+            variant="Sand, size L (42)"
+            amount={rupees(1_199)}
+            quantity={quantities.linen}
             max={PER_LINE}
-            onQuantity={(slip) => setQuantities((q) => ({ ...q, slip }))}
+            onQuantity={(linen) => setQuantities((q) => ({ ...q, linen }))}
           />
           <dl className={styles.totals}>
             <div>
               <dt>Subtotal</dt>
               <dd>
-                <Price amount={rupees(68_500) * quantities.coat + rupees(19_800) * quantities.slip} size="sm" />
+                <Price amount={rupees(999) * quantities.oxford + rupees(1_199) * quantities.linen} size="sm" />
               </dd>
             </div>
             <div className={styles.muted}>
@@ -345,7 +345,7 @@ export function TapeDemo() {
     <div className={styles.tapeDemo}>
       <TapeMeasure shown={shown} total={total} label={`Showing ${shown} of ${total} items`} />
       {done ? (
-        <Notice tone="success">You have seen all 18 coats and jackets.</Notice>
+        <Notice tone="success">You have seen all 10 shirts.</Notice>
       ) : (
         <Button variant="secondary" onClick={() => setShown((value) => Math.min(total, value + 6))} className={styles.loadMore}>
           Load more

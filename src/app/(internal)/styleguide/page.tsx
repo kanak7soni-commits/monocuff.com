@@ -209,10 +209,10 @@ export default function StyleguidePage() {
           >
             <div className={styles.tagRow}>
               <SwingTag>
-                <span className={styles.tagName}>The Ink Coat</span>
-                <span className={styles.muted}>Ink, size S</span>
-                <Price amount={rupees(47_950)} was={rupees(68_500)} className={styles.tagPrice} />
-                <span className={styles.sale}>30% off</span>
+                <span className={styles.tagName}>The Chambray Shirt</span>
+                <span className={styles.muted}>Light blue, size M</span>
+                <Price amount={rupees(899)} was={rupees(1_049)} className={styles.tagPrice} />
+                <span className={styles.sale}>14% off</span>
               </SwingTag>
               <SwingTag>
                 <span className={styles.tagName}>Gift card</span>
@@ -455,7 +455,7 @@ export default function StyleguidePage() {
               <Demo caption="On a collection page. The current page is not a link.">
                 <Breadcrumbs items={[{ label: 'Women', href: '#breadcrumbs-messages' }, { label: 'Coats & jackets' }]} />
               </Demo>
-              <Notice tone="success">Thank you. We will email you when the Ink Coat is back in stock in size L.</Notice>
+              <Notice tone="success">Thank you. We will email you when the Oxford Shirt is back in stock in size 3XL.</Notice>
               <Notice tone="info">
                 Express delivery is not available to PIN code 403001. Standard delivery arrives Thursday 29 October.
               </Notice>
@@ -476,8 +476,8 @@ export default function StyleguidePage() {
             <ToastCard
               className={styles.toastStill}
               message="Added to your bag"
-              detail="The Ink Coat, Ink, size S (UK 8)"
-              image={{ src: '/images/products/ink-coat/1-full-length.jpg' }}
+              detail="The Oxford Shirt, Sky, size M (40)"
+              image={{ src: '/images/products/the-oxford-shirt/sky-front.jpg' }}
               action={{ label: 'View bag', href: '#drawers' }}
             />
             <ToastDemo />

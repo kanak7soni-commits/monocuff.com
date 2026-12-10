@@ -20,65 +20,28 @@ interface ImageEntry {
   height: number
 }
 
-const PRODUCT_NAMES: Record<string, string> = {
-  'ink-coat': 'The Ink Coat',
-  'field-trench': 'The Field Trench',
-  'check-overcoat': 'The Check Overcoat',
-  'bias-slip': 'The Bias Slip',
-  'ecru-trench': 'The Ecru Trench',
-  'swing-trench': 'The Swing Trench',
-  'roll-neck': 'The Roll-neck',
-  'driving-gloves': 'The Driving Gloves',
-  'reading-coat': 'The Reading Coat',
-  'moss-crew': 'The Moss Crew',
-  'merino-crew': 'The Merino Crew',
-}
-
-const VIEWS: Record<string, string> = {
-  'full-length': 'full length',
-  front: 'from the front',
-  back: 'from the back',
-  fabric: 'the fabric, up close',
-  fog: 'arms folded, in fog',
-  'fog-full-length': 'full length, in fog',
-  main: '',
-  portrait: 'portrait',
-  detail: 'worn under a coat',
-  'still-life': '',
-  turn: 'from the side',
-  holding: 'worn open',
-  seated: 'seated',
-  collar: 'the collar',
-  'arms-folded': 'arms folded',
-}
-
+/**
+ * The credited photographs' labels on /credits. They are editorial stand-ins (design/DESIGN.md §16)
+ * until the shop's own photographs arrive; the product photographs are the generated flat-lays,
+ * made by monocuff and so not credited.
+ */
 const NAMED: Record<string, string> = {
   '/images/editorial/atelier-cutting.jpg': 'Cutting wool with shears',
   '/images/editorial/atelier-threading.jpg': 'Threading a needle',
   '/images/editorial/atelier-tools.jpg': 'A pattern laid out with tailor’s tools',
-  '/images/editorial/field-trench-landscape.jpg': 'The Field Trench, among branches',
-  '/images/editorial/layered-for-evening.jpg': 'The Bias Slip, with a trench',
-  '/images/editorial/reading-coat-newspaper.jpg': 'The Reading Coat, with a newspaper',
-  '/images/editorial/reading-coat-wide.jpg': 'The Reading Coat, seated among dried grasses',
-  '/images/editorial/women-hero-fog.jpg': 'The Ink Coat, in fog, seen from a distance',
-  '/images/fabrics/double-faced-wool.jpg': 'Double-faced wool, up close',
-  '/images/fabrics/irish-linen.jpg': 'Irish linen, up close',
-  '/images/fabrics/lambswool.jpg': 'Lambswool, up close',
-  '/images/fabrics/loden.jpg': 'Loden, folded',
-  '/images/fabrics/melton.jpg': 'Melton wool, up close',
-  '/images/fabrics/washed-silk.jpg': 'Washed silk, up close',
-  '/images/fabrics/wool-flannel.jpg': 'Wool flannel, up close',
+  '/images/editorial/driving-gloves-still-life.jpg': 'Leather gloves, still life',
+  '/images/editorial/lambswool-knit.jpg': 'Lambswool, up close',
+  '/images/editorial/loden-folded.jpg': 'Loden, folded',
+  '/images/editorial/reading-coat-collar.jpg': 'A loden coat, the collar',
+  '/images/editorial/reading-coat-newspaper.jpg': 'A loden coat, with a newspaper',
+  '/images/editorial/reading-coat-seated.jpg': 'A loden coat, seated',
+  '/images/editorial/reading-coat-wide.jpg': 'A loden coat, seated among dried grasses',
+  '/images/editorial/wool-flannel.jpg': 'Wool flannel, up close',
 }
 
-/** "The Ink Coat, full length" from "/images/products/ink-coat/1-full-length.jpg". */
+/** "Threading a needle" for "/images/editorial/atelier-threading.jpg"; the address itself for a photograph not named here. */
 export function photographLabel(src: string): string {
-  const named = NAMED[src]
-  if (named) return named
-  const m = src.match(/^\/images\/products\/([^/]+)\/\d+-([^/.]+)\.jpg$/)
-  const name = m && PRODUCT_NAMES[m[1]!]
-  if (!m || !name) return src
-  const view = VIEWS[m[2]!]
-  return view ? `${name}, ${view}` : name
+  return NAMED[src] ?? src
 }
 
 /**

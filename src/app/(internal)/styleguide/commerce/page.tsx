@@ -48,29 +48,30 @@ const SHIPMENT: TrackingEvent[] = [
 /** 11 am IST on Monday 26 October 2026, the day the boards are set. */
 const BOARD_DAY = new Date('2026-10-26T05:30:00Z')
 
-const SLUGS = ['the-ink-coat', 'the-reading-coat', 'the-moss-crew', 'the-driving-gloves', 'the-bias-slip', 'the-swing-trench'] as const
+/** The shirts the demos show, the Oxford Shirt first. */
+const SLUGS = ['the-oxford-shirt', 'the-linen-shirt', 'the-cuban-collar-shirt', 'the-denim-shirt', 'the-poplin-shirt', 'the-chambray-shirt'] as const
 
 /** Internal reference: every wave-two commerce component, with catalogue data, in each state. */
 export default async function CommerceStyleguidePage() {
   if (!commerceStyleguideAvailable()) notFound()
 
-  const [products, women, men, cards] = await Promise.all([
+  const [products, six, four, cards] = await Promise.all([
     Promise.all(SLUGS.map((slug) => getProduct(slug))),
-    listProducts({ side: 'women', limit: 6 }),
+    listProducts({ side: 'men', limit: 6 }),
     listProducts({ side: 'men', limit: 4 }),
-    listProducts({ slugs: ['the-field-trench', 'the-ink-coat', 'the-check-overcoat', 'the-swing-trench', 'the-reading-coat', 'the-moss-crew'] }),
+    listProducts({ slugs: ['the-striped-oxford', 'the-oxford-shirt', 'the-pinstripe-shirt', 'the-chambray-shirt', 'the-linen-shirt', 'the-cuban-collar-shirt'] }),
   ])
   const [ink, reading, moss, gloves, slip, swing] = products
   if (!ink || !reading || !moss || !gloves || !slip || !swing) notFound()
   const card = (slug: string) => cards.find((c) => c.slug === slug)
-  const field = card('the-field-trench')
-  const inkCard = card('the-ink-coat')
-  const check = card('the-check-overcoat')
-  const swingCard = card('the-swing-trench')
-  const readingCard = card('the-reading-coat')
-  const mossCard = card('the-moss-crew')
-  // A sale state for the board's example; no product in the stand-in catalogue is reduced yet.
-  const onSale: ProductCardData | undefined = check && { ...check, price: 37_800_00, compareAtPrice: check.price, label: 'Sale' }
+  const field = card('the-striped-oxford')
+  const inkCard = card('the-oxford-shirt')
+  const check = card('the-pinstripe-shirt')
+  const swingCard = card('the-chambray-shirt')
+  const readingCard = card('the-linen-shirt')
+  const mossCard = card('the-cuban-collar-shirt')
+  // A sale state for the board's example, on a shirt the stand-in catalogue sells at full price.
+  const onSale: ProductCardData | undefined = check && { ...check, price: 749_00, compareAtPrice: check.price, label: 'Sale' }
   const inkFlat = ink.details.measurements ?? []
 
   return (
@@ -135,16 +136,16 @@ export default async function CommerceStyleguidePage() {
           title="Product grid"
           lede="A list of cards: two columns on phones, three on tablets and three or four on desktops, with 24 px gutters and 40 px between rows (12 and 28 px on phones)."
         >
-          <Demo caption="Women, three columns">
-            <ProductGrid label="Women">
-              {women.map((product) => (
+          <Demo caption="Shirts, three columns">
+            <ProductGrid label="Shirts">
+              {six.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
             </ProductGrid>
           </Demo>
-          <Demo caption="Men, four columns, as in You may also like">
-            <ProductGrid columns={{ desktop: 4 }} label="Men">
-              {men.map((product) => (
+          <Demo caption="Shirts, four columns, as in You may also like">
+            <ProductGrid columns={{ desktop: 4 }} label="You may also like">
+              {four.map((product) => (
                 <ProductCard key={product.id} product={product} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
               ))}
             </ProductGrid>
@@ -188,7 +189,7 @@ export default async function CommerceStyleguidePage() {
             <div className={styles.galleryOnly}>
               <ProductGallery
                 productName={ink.name}
-                label="Photographs of the Ink Coat, worn closed"
+                label="Photographs of the Oxford Shirt"
                 images={boardGallery(ink)}
                 modelNote={modelNote(ink.details.model)}
                 flatAside={
@@ -426,7 +427,7 @@ async function SizeStates({ ink, reading, moss, gloves }: { ink: ProductData; re
       <Demo caption="A sold-out size is chosen: Notify me opens beneath">
         <SizePickerState sizes={inkSizes} system={ink.sizeSystem} initial={inkSizes.find((s) => s.stock <= 0)?.size ?? null} />
       </Demo>
-      <Demo caption="Men's coats, sized by chest in inches">
+      <Demo caption="A linen shirt, with the Indian size in inches">
         <SizePickerState
           sizes={options(reading, readingStock)}
           system={reading.sizeSystem}
@@ -434,7 +435,7 @@ async function SizeStates({ ink, reading, moss, gloves }: { ink: ProductData; re
           fitNote={modelNote(reading.details.model)}
         />
       </Demo>
-      <Demo caption="Men's knitwear and gloves">
+      <Demo caption="A Cuban collar shirt and a denim shirt">
         <div className={styles.stack}>
           <SizePickerState sizes={options(moss, mossStock)} system={moss.sizeSystem} initial="M" guide={false} />
           <SizePickerState sizes={options(gloves, glovesStock)} system={gloves.sizeSystem} guide={false} />
@@ -456,11 +457,11 @@ function SizeGuides({ ink, reading, moss, gloves, stock = {} }: GuideProducts & 
   }
   return (
     <div className={styles.buttons}>
-      <SizeGuideDemo product={demoProduct(ink, {})} label="Women's coat, size S marked" selected="S" stock={bySize(ink)} />
-      <SizeGuideDemo product={demoProduct(ink, {})} label="Women's coat, before a size is chosen" stock={bySize(ink)} />
-      <SizeGuideDemo product={demoProduct(reading, {})} label="Men's coat, by chest" stock={bySize(reading)} />
-      <SizeGuideDemo product={demoProduct(moss, {})} label="Men's knitwear" stock={bySize(moss)} />
-      <SizeGuideDemo product={demoProduct(gloves, {})} label="Gloves" stock={bySize(gloves)} />
+      <SizeGuideDemo product={demoProduct(ink, {})} label="Oxford shirt, size S marked" selected="S" stock={bySize(ink)} />
+      <SizeGuideDemo product={demoProduct(ink, {})} label="Oxford shirt, before a size is chosen" stock={bySize(ink)} />
+      <SizeGuideDemo product={demoProduct(reading, {})} label="Linen shirt" stock={bySize(reading)} />
+      <SizeGuideDemo product={demoProduct(moss, {})} label="Cuban collar shirt" stock={bySize(moss)} />
+      <SizeGuideDemo product={demoProduct(gloves, {})} label="Denim shirt" stock={bySize(gloves)} />
     </div>
   )
 }
@@ -472,26 +473,28 @@ async function LiveSizeGuides(products: GuideProducts) {
   return <SizeGuides {...products} stock={stock} />
 }
 
+/** The atelier's landscape photograph, for the gallery's full-width cell (the shirts are photographed upright). */
+const LANDSCAPE = '/images/editorial/atelier-threading.jpg'
+
 /**
- * The Ink Coat as the Product board lays it out: front, full length, back and the fabric in
- * cells, then the coat worn closed in landscape across both columns, then the drawing. The
- * landscape photograph is from the Ink Coat's own set.
+ * A product's gallery as the Product board lays it out: the photographs in cells, then a landscape
+ * photograph across both columns, then the drawing. The landscape is an editorial stand-in, since
+ * every generated shirt image is upright.
  */
 function boardGallery(product: ProductData): ProductData['images'] {
   const byRole = (role: string) => product.images.filter((image) => image.role === role)
-  // The catalogue now holds the board's gallery, landscape photograph included.
-  if (product.images.some((image) => image.src.endsWith('/5-fog.jpg'))) return product.images
+  if (product.images.some((image) => image.src === LANDSCAPE)) return product.images
   return [
-    ...byRole('gallery').slice(0, 1),
     ...byRole('main'),
-    ...byRole('gallery').slice(1),
+    ...byRole('alternate'),
+    ...byRole('gallery'),
     ...byRole('detail'),
     {
-      src: '/images/products/ink-coat/5-fog.jpg',
+      src: LANDSCAPE,
       width: 1600,
-      height: 1067,
-      alt: 'A woman in the Ink Coat over a black roll-neck, arms wrapped around herself, among dried stems in mist',
-      caption: 'Worn closed.',
+      height: 1068,
+      alt: 'A tailor threads a needle at a work table, a tape measure around the neck',
+      caption: 'Finished by hand.',
       role: 'gallery',
     },
     ...byRole('flat'),

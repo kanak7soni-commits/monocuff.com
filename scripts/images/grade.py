@@ -7,7 +7,9 @@ Usage:
   python3 scripts/images/grade.py               # download sources and grade into public/images
   python3 scripts/images/grade.py --local DIR [DIR ...]   # grade from downloaded <id>.jpg files
 
-Writes public/images/<out> and src/data/images.json (dimensions for next/image).
+Writes public/images/<out> and records each photograph's size and credit in src/data/images.json
+(dimensions for next/image), keeping the entries other scripts record there: the generated shirt
+images and drawings (scripts/shirtgen/publish.mjs, credit "monocuff").
 """
 import io
 import json
@@ -59,7 +61,7 @@ def source(photo_id: int, width: int, local_dirs: list[str]) -> Image.Image:
 def main() -> None:
     local_dirs = sys.argv[2:] if len(sys.argv) > 2 and sys.argv[1] == '--local' else []
     manifest = json.load(open(MANIFEST))
-    dims = {}
+    dims = json.load(open(DIMENSIONS)) if os.path.exists(DIMENSIONS) else {}
     for item in manifest['images']:
         width = item.get('width', 2880 if item.get('landscape') else 2000)
         out_path = os.path.join(PUBLIC, item['out'])

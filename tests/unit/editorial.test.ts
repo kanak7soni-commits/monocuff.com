@@ -79,8 +79,8 @@ describe('journal labels', () => {
 
 describe('fabric facts', () => {
   it('reads as on the Home board', () => {
-    expect(fabricFacts({ origin: 'Biella, Italy', weight: '620 g per metre' })).toBe('Biella, Italy. 620 g per metre')
-    expect(fabricFacts({ origin: 'Northern Ireland', weight: null })).toBe('Northern Ireland')
+    expect(fabricFacts({ origin: 'Ahmedabad, Gujarat', weight: '140 g per square metre' })).toBe('Ahmedabad, Gujarat. 140 g per square metre')
+    expect(fabricFacts({ origin: 'Erode, Tamil Nadu', weight: null })).toBe('Erode, Tamil Nadu')
     expect(itemCount(1)).toBe('1 item')
     expect(itemCount(6)).toBe('6 items')
   })
@@ -88,21 +88,21 @@ describe('fabric facts', () => {
   it('says what is made in a fabric only while something made in it is for sale', async () => {
     const { FabricCard } = await import('@/ui/FabricCard')
     const linen = {
-      slug: 'irish-linen',
-      name: 'Irish linen',
-      origin: 'Northern Ireland',
-      weight: '190 g per metre',
-      swatchImage: '/images/fabrics/irish-linen.jpg',
-      usedFor: 'Shirts and dresses',
+      slug: 'cotton-linen',
+      name: 'Cotton-linen',
+      origin: 'Bhilwara, Rajasthan',
+      weight: '150 g per square metre',
+      swatchImage: '/images/fabrics/cotton-linen.jpg',
+      usedFor: 'Linen shirts',
     }
     const inStock = render(h(FabricCard, { fabric: { ...linen, count: 3 } }))
     expect(inStock).toContain('3 items')
-    expect(inStock).toContain('Shirts and dresses')
-    expect(inStock).toContain('href="/fabrics/irish-linen"')
+    expect(inStock).toContain('Linen shirts')
+    expect(inStock).toContain('href="/fabrics/cotton-linen"')
     const none = render(h(FabricCard, { fabric: { ...linen, count: 0 } }))
-    expect(none).not.toContain('Shirts and dresses')
+    expect(none).not.toContain('Linen shirts')
     expect(none).not.toContain('items')
-    expect(none).toContain('Northern Ireland. 190 g per metre')
+    expect(none).toContain('Bhilwara, Rajasthan. 150 g per square metre')
   })
 })
 

@@ -1,7 +1,8 @@
 // Technical drawing (line only, viewBox 0 0 340 440) drawn from the same garment model as the
 // photographs, in the drawing pose (sleeves held out from the body), with hidden lines removed.
-// Conventions follow public/images/products/ink-coat/flat.svg: one outline stroke, dashed
-// top-stitching (2 3), measure lines dashed (4 4) in the accent colour, lettered markers.
+// Conventions follow the technical drawings of the shop this one was built from: one outline
+// stroke, dashed top-stitching (2 3), measure lines dashed (4 4) in the accent colour, lettered
+// markers.
 
 import { buildScene, resolveStyle } from './garment.mjs';
 import { resample, polyLength, bboxOf } from './geom.mjs';

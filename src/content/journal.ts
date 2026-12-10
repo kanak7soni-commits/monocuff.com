@@ -133,7 +133,7 @@ const readingCoatBlocks: Block[] = [
     type: 'gallery',
     images: [
       {
-        src: '/images/products/reading-coat/5-seated.jpg',
+        src: '/images/editorial/reading-coat-seated.jpg',
         alt: 'A man seated in the loden Reading Coat, one arm across his chest, the fabric falling in heavy folds',
         title: 'Worn in.',
         caption: 'Loden softens and takes the shape of the wearer over a season.',
@@ -237,7 +237,7 @@ const oneLayer: JournalStory = {
   author: AUTHOR,
   date: '2026-09-18',
   hero: {
-    src: '/images/fabrics/loden.jpg',
+    src: '/images/editorial/loden-folded.jpg',
     alt: 'Lengths of olive-green wool cloth, folded and stacked one on another',
     title: 'Loden, folded as it comes from the mill.',
     caption: 'Each length has a nap, and the nap decides how every piece is laid.',
@@ -265,7 +265,7 @@ const woolBlocks: Block[] = [
   {
     type: 'image',
     layout: 'aside',
-    src: '/images/products/reading-coat/6-collar.jpg',
+    src: '/images/editorial/reading-coat-collar.jpg',
     alt: 'A man in the loden Reading Coat holding the front closed, the collar standing up behind his neck',
     title: 'Start at the collar.',
     caption: 'Dust and skin collect where the cloth meets the neck.',
@@ -309,13 +309,13 @@ const woolBlocks: Block[] = [
     type: 'gallery',
     images: [
       {
-        src: '/images/fabrics/lambswool.jpg',
+        src: '/images/editorial/lambswool-knit.jpg',
         alt: 'Close-up of a grey-brown lambswool knit',
         title: 'Lambswool.',
         caption: 'Fold knitwear and store it in tissue, never on a hanger.',
       },
       {
-        src: '/images/products/driving-gloves/1-still-life.jpg',
+        src: '/images/editorial/driving-gloves-still-life.jpg',
         alt: 'A pair of chestnut calf-leather gloves with ribbed knit cuffs and press-stud tabs, on a pale grey ground',
         title: 'The Driving Gloves in chestnut calf leather.',
         caption: 'Wipe leather with a soft, dry cloth and keep it in cotton, not plastic.',
@@ -343,7 +343,7 @@ const wool: JournalStory = {
   author: AUTHOR,
   date: '2026-10-09',
   hero: {
-    src: '/images/fabrics/wool-flannel.jpg',
+    src: '/images/editorial/wool-flannel.jpg',
     alt: 'Close-up of grey woven wool flannel, gathered in soft folds',
     title: 'Wool flannel, up close.',
     caption: 'Brushing with the nap lifts dust out of the weave before it settles.',

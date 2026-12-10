@@ -9,10 +9,10 @@ import { BlockEditor } from '@/ui/admin/BlockEditor'
 import type { PickedProduct } from '@/ui/admin/ProductPicker'
 
 const FACTS = factOptions(startingFacts)
-const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/legal/cookies', '/services/fittings', '/products/the-ink-coat']
+const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/legal/cookies', '/services/fittings', '/products/the-oxford-shirt']
 
 const PRODUCTS: Record<string, PickedProduct> = {
-  'the-ink-coat': { slug: 'the-ink-coat', name: 'The Ink Coat', fabricLine: 'Double-faced wool', price: 68_500_00 as PickedProduct['price'], side: 'women', image: { src: '/images/products/ink-coat/2-front.jpg', width: 1600, height: 2400, alt: '' }, inShop: true },
+  'the-oxford-shirt': { slug: 'the-oxford-shirt', name: 'The Oxford Shirt', fabricLine: 'in Oxford cotton', price: 999_00 as PickedProduct['price'], side: 'men', image: { src: '/images/products/the-oxford-shirt/white-front.jpg', width: 1600, height: 2000, alt: '' }, inShop: true },
 }
 
 /** A page's sections in each state: conditions, one-side wording, a table, questions, a photograph and a product, with a problem and house-style notes. */

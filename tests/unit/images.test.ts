@@ -35,7 +35,9 @@ describe('cover sizes', () => {
   })
 
   it('reads the dimensions of a graded photograph', () => {
-    expect(staticImage('/images/fabrics/loden.jpg')).toEqual({ src: '/images/fabrics/loden.jpg', width: 1200, height: 800 })
+    expect(staticImage('/images/editorial/loden-folded.jpg')).toEqual({ src: '/images/editorial/loden-folded.jpg', width: 1200, height: 800 })
+    expect(staticImage('/images/fabrics/oxford-cotton.jpg')).toEqual({ src: '/images/fabrics/oxford-cotton.jpg', width: 1200, height: 1200 })
+    expect(staticImage('/images/products/the-oxford-shirt/sky-front.jpg')).toEqual({ src: '/images/products/the-oxford-shirt/sky-front.jpg', width: 1600, height: 2000 })
     expect(() => staticImage('/images/missing.jpg')).toThrow(/Unknown image/)
   })
 })
