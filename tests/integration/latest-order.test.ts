@@ -36,7 +36,7 @@ describe('the latest order after signing in', () => {
     await signIn('+919820041873')
     expect(await getLatestOrderNote(monday)).toEqual({
       number: 'MC-0396',
-      item: 'The Field Trench in Loden, size S (UK 8)',
+      item: 'The Denim Shirt in Indigo, size L (42)',
       meta: 'Order MC-0396, placed 21 October. Arrives Tuesday 27 October.',
       href: '/account/orders/MC-0396',
       linkLabel: 'Track this order',

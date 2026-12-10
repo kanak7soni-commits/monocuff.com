@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { getProduct, getStock, listProducts } from '@/server/catalog'
@@ -25,111 +25,120 @@ async function productId(slug: string): Promise<number> {
   return row.id
 }
 
-describe('the catalogue agrees with the Product, MProduct and SizeGuide boards', () => {
-  it('measures every garment at the three points on its drawing, with the boards’ labels', () => {
+/** Sets the pieces staff chose to wear with a product (Catalogue, Products: Complete the look). */
+async function setLook(slug: string, look: string[] | undefined) {
+  const [row] = await db.select({ details: products.details }).from(products).where(eq(products.slug, slug))
+  await db.update(products).set({ details: { ...row!.details, completeTheLook: look } }).where(eq(products.slug, slug))
+}
+
+async function setStatus(slugs: string[], status: 'active' | 'archived') {
+  await db.update(products).set({ status }).where(inArray(products.slug, slugs))
+}
+
+describe('the catalogue agrees with the size guide and the product page', () => {
+  it('measures every shirt at the four points on its drawing, with the size guide’s labels', () => {
+    const labels: Record<string, string> = { A: 'Chest, laid flat', B: 'Length, centre back', C: 'Sleeve, from the shoulder seam', D: 'Shoulder, seam to seam' }
     for (const product of PRODUCTS) {
-      for (const m of product.details.measurements ?? []) {
-        expect(['A', 'B', 'C']).toContain(m.point)
-        expect({ A: 'Chest, laid flat', B: 'Length, centre back', C: 'Sleeve, shoulder to cuff' }[m.point]).toBe(m.label)
+      const measurements = product.details.measurements ?? []
+      expect(measurements.map((m) => m.point), product.slug).toEqual(['A', 'B', 'C', 'D'])
+      for (const m of measurements) {
+        expect(labels[m.point!]).toBe(m.label)
         expect(Object.keys(m.bySize)).toEqual(product.sizes)
       }
     }
   })
 
-  it('gives the Ink Coat the SizeGuide board’s figures and the Reading Coat the MProduct board’s size 40', async () => {
-    const ink = await getProduct('the-ink-coat')
-    const figures = (label: string) => ink!.details.measurements!.find((m) => m.label === label)!.bySize
-    expect(figures('Chest, laid flat')).toEqual({ XS: 56, S: 58, M: 60, L: 62, XL: 64 })
-    expect(figures('Length, centre back')).toEqual({ XS: 128, S: 130, M: 132, L: 134, XL: 136 })
-    expect(figures('Sleeve, shoulder to cuff')).toEqual({ XS: 60, S: 61, M: 62, L: 63, XL: 64 })
+  it('gives the regular shirts the size chart’s garment, and the Cuban collar shirts their boxier cut', async () => {
+    const oxford = await getProduct('the-oxford-shirt')
+    const figures = (label: string) => oxford!.details.measurements!.find((m) => m.label === label)!.bySize
+    // Half the size chart's shirt chest (102 to 127 cm), laid flat.
+    expect(figures('Chest, laid flat')).toEqual({ S: 51, M: 53.5, L: 56, XL: 58.5, XXL: 61, '3XL': 63.5 })
+    expect(figures('Length, centre back')).toEqual({ S: 72, M: 74, L: 76, XL: 78, XXL: 79, '3XL': 80 })
+    expect(figures('Sleeve, from the shoulder seam')).toEqual({ S: 62, M: 63.5, L: 65, XL: 65.5, XXL: 66, '3XL': 66.5 })
+    expect(figures('Shoulder, seam to seam')).toEqual({ S: 43, M: 44.5, L: 46, XL: 47.5, XXL: 49, '3XL': 50.5 })
 
-    const reading = await getProduct('the-reading-coat')
-    expect(reading!.details.measurements!.map((m) => [m.point, m.bySize['40']])).toEqual([
-      ['A', 60],
-      ['B', 112],
-      ['C', 65],
+    const cuban = await getProduct('the-cuban-collar-shirt')
+    expect(cuban!.details.measurements!.map((m) => [m.point, m.bySize['L']])).toEqual([
+      ['A', 58],
+      ['B', 73],
+      ['C', 24],
+      ['D', 47.5],
     ])
   })
 
-  it('shows the Ink Coat as on the Product board: four photographs, the coat worn closed across both columns, then the drawing', async () => {
-    const ink = await getProduct('the-ink-coat')
-    expect(ink!.images.map((i) => i.src.split('/').pop())).toEqual([
-      '2-front.jpg',
-      '1-full-length.jpg',
-      '3-back.jpg',
-      '4-fabric.jpg',
-      '5-fog.jpg',
+  it('shows each colour’s photographs, front, back, collar and cuff, then the drawing', async () => {
+    const oxford = await getProduct('the-oxford-shirt')
+    expect(oxford!.images.map((i) => i.src.split('/').pop())).toEqual([
+      ...['white', 'sky', 'pink', 'sage'].flatMap((colour) => [`${colour}-front.jpg`, `${colour}-back.jpg`, `${colour}-collar.jpg`, `${colour}-cuff.jpg`]),
       'flat.svg',
     ])
-    const fog = ink!.images.find((i) => i.src.endsWith('5-fog.jpg'))!
-    expect([fog.width, fog.height]).toEqual([1600, 1067])
-    const flat = ink!.images.find((i) => i.role === 'flat')!
-    expect(flat.alt).toContain('A for chest, B for length and C for sleeve')
-    expect(flat.caption).toBe('A for chest, B for length and C for sleeve.')
-    // The card still leads with the full-length photograph.
-    const [card] = await listProducts({ slugs: ['the-ink-coat'] })
-    expect(card!.image.src).toBe('/images/products/ink-coat/1-full-length.jpg')
+    for (const photograph of oxford!.images.filter((i) => i.role !== 'flat')) expect([photograph.width, photograph.height]).toEqual([1600, 2000])
+    expect(oxford!.images.find((i) => i.src.endsWith('sky-front.jpg'))!.alt).toBe('The Oxford Shirt in sky, laid flat, seen from the front')
+    const flat = oxford!.images.find((i) => i.role === 'flat')!
+    expect(flat.alt).toContain('A for chest, B for length, C for sleeve and D for shoulder')
+    expect(flat.caption).toBe('A for chest, B for length, C for sleeve and D for shoulder.')
+    // The card leads with the first colour's front.
+    const [card] = await listProducts({ slugs: ['the-oxford-shirt'] })
+    expect(card!.image.src).toBe('/images/products/the-oxford-shirt/white-front.jpg')
   })
 })
 
 describe('getCompleteTheLook', () => {
-  it('returns the Ink Coat’s pieces in the order chosen, as on the Product board', async () => {
-    const look = await getCompleteTheLook('the-ink-coat')
-    expect(look.map((c) => c.name)).toEqual(['The Roll-neck', 'The Driving Gloves', 'The Bias Slip'])
-  })
-
-  it('names only real, different products for every piece in the range', async () => {
-    const slugs = new Set(PRODUCTS.map((p) => p.slug))
+  it('is empty for every starting shirt, so the section hides', async () => {
     for (const product of PRODUCTS) {
-      const chosen = product.details.completeTheLook ?? []
-      expect(chosen.length, product.slug).toBeGreaterThan(0)
-      expect(chosen).not.toContain(product.slug)
-      for (const slug of chosen) expect(slugs.has(slug), `${product.slug} → ${slug}`).toBe(true)
-      expect((await getCompleteTheLook(product.slug)).length).toBe(chosen.length)
+      expect(product.details.completeTheLook ?? [], product.slug).toEqual([])
+      expect(await getCompleteTheLook(product.slug)).toEqual([])
     }
   })
 
-  it('leaves out a piece that is no longer sold, and returns nothing for an unknown product', async () => {
-    await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-bias-slip'))
+  it('returns the pieces staff choose in their order, leaving out one no longer sold, and nothing for an unknown product', async () => {
+    await setLook('the-oxford-shirt', ['the-denim-shirt', 'the-linen-shirt', 'the-chambray-shirt', 'the-oxford-shirt'])
     try {
-      expect((await getCompleteTheLook('the-ink-coat')).map((c) => c.slug)).toEqual(['the-roll-neck', 'the-driving-gloves'])
+      expect((await getCompleteTheLook('the-oxford-shirt')).map((c) => c.name)).toEqual(['The Denim Shirt', 'The Linen Shirt', 'The Chambray Shirt'])
+      await setStatus(['the-chambray-shirt'], 'archived')
+      expect((await getCompleteTheLook('the-oxford-shirt')).map((c) => c.slug)).toEqual(['the-denim-shirt', 'the-linen-shirt'])
+      // One piece left is no look: it leads You may also like instead.
+      await setStatus(['the-linen-shirt'], 'archived')
+      expect(await getCompleteTheLook('the-oxford-shirt')).toEqual([])
+      expect((await getYouMayAlsoLike('the-oxford-shirt')).items[0]!.slug).toBe('the-denim-shirt')
     } finally {
-      await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-bias-slip'))
+      await setStatus(['the-chambray-shirt', 'the-linen-shirt'], 'active')
+      await setLook('the-oxford-shirt', undefined)
     }
-    expect(await getCompleteTheLook('the-velvet-cape')).toEqual([])
+    expect(await getCompleteTheLook('the-velvet-shirt')).toEqual([])
   })
 })
 
 describe('getYouMayAlsoLike', () => {
-  it('offers the rest of the category with its real count, without this piece or its look', async () => {
-    const { items, category } = await getYouMayAlsoLike('the-ink-coat')
+  it('offers the rest of the category first, with its real count, then the newest shirts, never this one', async () => {
+    const { items, category } = await getYouMayAlsoLike('the-oxford-shirt')
     const [{ count }] = (await db.execute(
       sql`select count(*)::int as count from products p join categories c on c.id = p.category_id
-          where c.slug = 'coats-jackets' and p.status = 'active' and p.side in ('women', 'unisex')`,
+          where c.slug = 'oxford-shirts' and p.status = 'active' and p.side = 'men'`,
     )) as unknown as [{ count: number }]
-    expect(category).toEqual({ label: `All coats & jackets (${count})`, href: '/women/coats-jackets', count })
-    expect(items.length).toBe(Math.min(4, count - 1))
-    expect(items.map((c) => c.slug)).not.toContain('the-ink-coat')
-    for (const card of items) {
-      const product = await getProduct(card.slug)
-      expect(product!.category.slug).toBe('coats-jackets')
-      expect(product!.side).not.toBe('men')
-    }
+    expect(category).toEqual({ label: `All oxford shirts (${count})`, href: '/men/oxford-shirts', count })
+    expect(items).toHaveLength(4)
+    expect(items.map((c) => c.slug)).not.toContain('the-oxford-shirt')
+    for (const card of items.slice(0, count - 1)) expect((await getProduct(card.slug))!.category.slug).toBe('oxford-shirts')
+    expect(new Set(items.map((c) => c.slug)).size).toBe(items.length)
   })
 
-  it('keeps to the man’s side for a men’s coat, and lists a unisex piece under Women', async () => {
-    const reading = await getYouMayAlsoLike('the-reading-coat')
-    expect(reading.category?.href).toBe('/men/coats-jackets')
-    expect(reading.items.every((c) => c.side !== 'women')).toBe(true)
-
-    const gloves = await getYouMayAlsoLike('the-driving-gloves')
-    expect(sideOf('unisex')).toBe('women')
-    expect(gloves.category?.href).toBe('/women/accessories')
-    expect(gloves.items.map((c) => c.slug)).not.toContain('the-driving-gloves')
+  it('links the category only while it holds another shirt, and lists every piece under Men', async () => {
+    expect(sideOf('unisex')).toBe('men')
+    await setStatus(['the-chambray-shirt'], 'archived')
+    try {
+      const alone = await getYouMayAlsoLike('the-denim-shirt')
+      expect(alone.category).toBeNull()
+      expect(alone.items).toHaveLength(4)
+      expect(alone.items.map((c) => c.slug)).not.toContain('the-denim-shirt')
+    } finally {
+      await setStatus(['the-chambray-shirt'], 'active')
+    }
+    expect((await getYouMayAlsoLike('the-denim-shirt')).category?.href).toBe('/men/denim-shirts')
   })
 
   it('returns nothing for an unknown product', async () => {
-    expect(await getYouMayAlsoLike('the-velvet-cape')).toEqual({ items: [], category: null })
+    expect(await getYouMayAlsoLike('the-velvet-shirt')).toEqual({ items: [], category: null })
   })
 })
 
@@ -137,24 +146,31 @@ describe('readProductSlugs', () => {
   it('lists every product on sale, for the proxy to answer any other address with a 404', async () => {
     const slugs = await readProductSlugs()
     expect(new Set(slugs)).toEqual(new Set(PRODUCTS.map((p) => p.slug)))
-    await db.update(products).set({ status: 'archived' }).where(eq(products.slug, 'the-bias-slip'))
+    await setStatus(['the-pinstripe-shirt'], 'archived')
     try {
       const after = await readProductSlugs()
-      expect(after).not.toContain('the-bias-slip')
-      expect(after).toContain('the-ink-coat')
+      expect(after).not.toContain('the-pinstripe-shirt')
+      expect(after).toContain('the-oxford-shirt')
     } finally {
-      await db.update(products).set({ status: 'active' }).where(eq(products.slug, 'the-bias-slip'))
+      await setStatus(['the-pinstripe-shirt'], 'active')
     }
   })
 })
 
 describe('getImageColours', () => {
-  it('ties each photograph to the colour it shows', async () => {
-    const ink = await getProduct('the-ink-coat')
-    const colours = await getImageColours(ink!.id)
-    const inkColour = ink!.colours[0]!.id
-    expect(Object.keys(colours).sort()).toEqual(ink!.images.map((i) => i.src).sort())
-    expect(new Set(Object.values(colours))).toEqual(new Set([inkColour]))
+  it('ties each photograph to the colour it shows, and the drawing to none', async () => {
+    const oxford = await getProduct('the-oxford-shirt')
+    const colours = await getImageColours(oxford!.id)
+    expect(Object.keys(colours).sort()).toEqual(oxford!.images.map((i) => i.src).sort())
+    for (const colour of oxford!.colours) {
+      const own = Object.entries(colours)
+        .filter(([, id]) => id === colour.id)
+        .map(([src]) => src.split('/').pop())
+        .sort()
+      const name = colour.name.toLowerCase()
+      expect(own).toEqual([`${name}-back.jpg`, `${name}-collar.jpg`, `${name}-cuff.jpg`, `${name}-front.jpg`])
+    }
+    expect(colours['/images/products/the-oxford-shirt/flat.svg']).toBeNull()
   })
 })
 
@@ -179,94 +195,95 @@ describe('getWishlistView', () => {
   })
 
   it('shows each saved piece with live stock by size, the size chosen and the newest first', async () => {
-    const ink = await productId('the-ink-coat')
-    const gloves = await productId('the-driving-gloves')
-    await toggleWishlist(ink)
+    const oxford = await productId('the-oxford-shirt')
+    const denim = await productId('the-denim-shirt')
+    await toggleWishlist(oxford)
     await new Promise((r) => setTimeout(r, 5))
-    await toggleWishlist(gloves)
-    await setWishlistSize(ink, 'M')
+    await toggleWishlist(denim)
+    await setWishlistSize(oxford, 'M')
 
     const view = await getWishlistView()
     expect(view.signedIn).toBe(false)
-    expect(view.pieces.map((p) => p.name)).toEqual(['The Driving Gloves', 'The Ink Coat'])
+    expect(view.pieces.map((p) => p.name)).toEqual(['The Denim Shirt', 'The Oxford Shirt'])
 
-    const coat = view.pieces[1]!
-    expect(coat.href).toBe('/products/the-ink-coat')
-    expect(coat.colour.name).toBe('Ink')
-    expect(coat.size).toBe('M')
-    expect(coat.image.src).toBe('/images/products/ink-coat/1-full-length.jpg')
-    const live = await getStock(ink)
-    expect(coat.sizes.map((s) => [s.size, s.stock])).toEqual(
-      ['XS', 'S', 'M', 'L', 'XL'].map((size) => {
-        const variant = coat.sizes.find((s) => s.size === size)!
+    const shirt = view.pieces[1]!
+    expect(shirt.href).toBe('/products/the-oxford-shirt')
+    expect(shirt.colour.name).toBe('White')
+    expect(shirt.size).toBe('M')
+    expect(shirt.image.src).toBe('/images/products/the-oxford-shirt/white-front.jpg')
+    const live = await getStock(oxford)
+    expect(shirt.sizes.map((s) => [s.size, s.stock])).toEqual(
+      ['S', 'M', 'L', 'XL', 'XXL', '3XL'].map((size) => {
+        const variant = shirt.sizes.find((s) => s.size === size)!
         return [size, live[variant.variantId]]
       }),
     )
-    // As seeded: two left in M and none in L, in Ink.
-    expect(coat.sizes.find((s) => s.size === 'M')?.stock).toBe(2)
-    expect(coat.sizes.find((s) => s.size === 'L')?.stock).toBe(0)
+    // As seeded: fourteen in M and none in 3XL, in white.
+    expect(shirt.sizes.find((s) => s.size === 'M')?.stock).toBe(14)
+    expect(shirt.sizes.find((s) => s.size === '3XL')?.stock).toBe(0)
     // Every size offered is the colour shown.
-    const [inkColour] = await db
+    const [white] = await db
       .select({ id: productColours.id })
       .from(productColours)
-      .where(and(eq(productColours.productId, ink), eq(productColours.name, 'Ink')))
-    const rows = await db.select({ id: variants.id, colourId: variants.colourId }).from(variants).where(eq(variants.productId, ink))
-    for (const size of coat.sizes) expect(rows.find((r) => r.id === size.variantId)?.colourId).toBe(inkColour!.id)
+      .where(and(eq(productColours.productId, oxford), eq(productColours.name, 'White')))
+    const rows = await db.select({ id: variants.id, colourId: variants.colourId }).from(variants).where(eq(variants.productId, oxford))
+    for (const size of shirt.sizes) expect(rows.find((r) => r.id === size.variantId)?.colourId).toBe(white!.id)
 
     // A piece no longer sold drops out; a size no longer made is forgotten.
-    await setWishlistSize(gloves, '12')
-    await db.update(products).set({ status: 'archived' }).where(eq(products.id, ink))
+    await setWishlistSize(denim, '5XL')
+    await db.update(products).set({ status: 'archived' }).where(eq(products.id, oxford))
     try {
       const after = await getWishlistView()
-      expect(after.pieces.map((p) => p.name)).toEqual(['The Driving Gloves'])
+      expect(after.pieces.map((p) => p.name)).toEqual(['The Denim Shirt'])
       expect(after.pieces[0]!.size).toBeNull()
     } finally {
-      await db.update(products).set({ status: 'active' }).where(eq(products.id, ink))
+      await db.update(products).set({ status: 'active' }).where(eq(products.id, oxford))
     }
   })
 
   it('puts a removed piece back with its colour and size in one step (Undo)', async () => {
-    const ink = await productId('the-ink-coat')
-    const [loden] = await db
+    const oxford = await productId('the-oxford-shirt')
+    const [sky] = await db
       .select({ id: productColours.id })
       .from(productColours)
-      .where(and(eq(productColours.productId, ink), eq(productColours.name, 'Loden')))
-    expect(await toggleWishlist(ink)).toBe(true)
-    expect(await toggleWishlist(ink)).toBe(false)
+      .where(and(eq(productColours.productId, oxford), eq(productColours.name, 'Sky')))
+    expect(await toggleWishlist(oxford)).toBe(true)
+    expect(await toggleWishlist(oxford)).toBe(false)
     expect((await getWishlistView()).pieces).toEqual([])
 
-    expect(await restoreWishlistAction(ink, { colourId: loden!.id, size: 'M' })).toBe(true)
-    const [coat] = (await getWishlistView()).pieces
-    expect(coat?.colour.name).toBe('Loden')
-    expect(coat?.size).toBe('M')
-    // Its sizes are the colour saved.
-    const lodenVariants = await db.select({ id: variants.id }).from(variants).where(eq(variants.colourId, loden!.id))
-    expect(coat!.sizes.every((s) => lodenVariants.some((v) => v.id === s.variantId))).toBe(true)
+    expect(await restoreWishlistAction(oxford, { colourId: sky!.id, size: 'M' })).toBe(true)
+    const [shirt] = (await getWishlistView()).pieces
+    expect(shirt?.colour.name).toBe('Sky')
+    expect(shirt?.size).toBe('M')
+    // Its sizes and its photograph are the colour saved.
+    const skyVariants = await db.select({ id: variants.id }).from(variants).where(eq(variants.colourId, sky!.id))
+    expect(shirt!.sizes.every((s) => skyVariants.some((v) => v.id === s.variantId))).toBe(true)
+    expect(shirt!.image.src).toBe('/images/products/the-oxford-shirt/sky-front.jpg')
 
     // Already there: nothing changes. Nonsense is refused.
-    expect(await restoreWishlistAction(ink, { size: 'XL' })).toBe(true)
-    expect((await getWishlistView()).pieces.map((p) => [p.name, p.size])).toEqual([['The Ink Coat', 'M']])
+    expect(await restoreWishlistAction(oxford, { size: 'XL' })).toBe(true)
+    expect((await getWishlistView()).pieces.map((p) => [p.name, p.size])).toEqual([['The Oxford Shirt', 'M']])
     expect(await restoreWishlistAction(-4)).toBe(false)
     expect(await restoreWishlistAction(1.5)).toBe(false)
   })
 
   it('keeps each visitor’s wishlist to themselves', async () => {
-    const ink = await productId('the-ink-coat')
-    expect(await toggleWishlist(ink)).toBe(true)
+    const oxford = await productId('the-oxford-shirt')
+    expect(await toggleWishlist(oxford)).toBe(true)
     const first = new Map(jar)
 
     // Another browser sees nothing of it and cannot change it.
     jar.clear()
     expect((await getWishlistView()).pieces).toEqual([])
-    await toggleWishlist(await productId('the-driving-gloves'))
-    await setWishlistSize(ink, 'S')
-    expect((await getWishlistView()).pieces.map((p) => p.name)).toEqual(['The Driving Gloves'])
+    await toggleWishlist(await productId('the-denim-shirt'))
+    await setWishlistSize(oxford, 'S')
+    expect((await getWishlistView()).pieces.map((p) => p.name)).toEqual(['The Denim Shirt'])
 
     jar.clear()
     for (const [name, value] of first) jar.set(name, value)
-    const [coat] = (await getWishlistView()).pieces
-    expect(coat?.name).toBe('The Ink Coat')
-    expect(coat?.size).toBeNull()
+    const [shirt] = (await getWishlistView()).pieces
+    expect(shirt?.name).toBe('The Oxford Shirt')
+    expect(shirt?.size).toBeNull()
   })
 
   it('says when the shopper is signed in', async () => {

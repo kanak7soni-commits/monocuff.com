@@ -2,7 +2,7 @@ import 'server-only'
 
 import { eq } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
-import { listedSide, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
+import { listedSide, MEN_ONLY, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { getCategories, getProduct, listProducts, type ProductCardData } from './catalog'
 import { db } from './db/client'
@@ -30,11 +30,11 @@ export const ALSO_LIKE_LIMIT = 4
 export const LOOK_MINIMUM = 2
 
 /**
- * The side whose collections a product belongs to: its own, and for a unisex piece the side open
- * (listed under Women while both are).
+ * The side whose collections a product belongs to: its own, and for a unisex piece (an older row;
+ * the office writes men only) the side open, which is men (design/MONOCUFF.md §3).
  */
 export function sideOf(side: ProductSide, scope?: ShopScope): Side {
-  return listedSide(side, scope ?? scopeForState('both'))
+  return listedSide(side, scope ?? MEN_ONLY)
 }
 
 /**

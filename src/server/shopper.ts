@@ -3,6 +3,7 @@ import 'server-only'
 import { asc, desc, eq, inArray } from 'drizzle-orm'
 import { cache } from 'react'
 import type { Paise } from '@/lib/money'
+import { leadPhotographs } from '@/lib/product-page'
 import type { SizeSystem } from '@/lib/sizes'
 import { getProduct, type ImageData } from './catalog'
 import { db } from './db/client'
@@ -86,13 +87,14 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
   if (entries.length === 0) return { signedIn, pieces: [], unavailable }
 
   const ids = entries.map((e) => e.productId)
-  const [slugRows, stockRows] = await Promise.all([
+  const [slugRows, stockRows, imageRows] = await Promise.all([
     db.select({ id: products.id, slug: products.slug }).from(products).where(inArray(products.id, ids)),
     db
       .select({ id: variants.id, stock: variants.stock })
       .from(variants)
       .where(inArray(variants.productId, ids))
       .orderBy(asc(variants.id)),
+    db.select().from(productImages).where(inArray(productImages.productId, ids)).orderBy(asc(productImages.sort)),
   ])
   const stock = new Map(stockRows.map((r) => [r.id, Math.max(0, r.stock)]))
   const slugs = new Map(slugRows.map((r) => [r.id, r.slug]))
@@ -103,7 +105,13 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       const product = slug ? await getProduct(slug) : null
       if (!product) return null
       const colour = product.colours.find((c) => c.id === entry.colourId) ?? product.colours[0]
-      const image = product.images.find((i) => i.role === 'main') ?? product.images[0]
+      // The colour saved, in its own photograph: photographs belong to their colour (MONOCUFF.md §4.5).
+      const image =
+        leadPhotographs(
+          imageRows.filter((i) => i.productId === product.id),
+          product.colours.map((c) => c.id),
+          colour?.id,
+        ).main ?? product.images[0]
       if (!colour || !image) return null
       const sizes = product.sizes.flatMap((size): WishlistSize[] => {
         const variant = product.variants.find((v) => v.colourId === colour.id && v.size === size)
@@ -143,7 +151,9 @@ async function unavailablePieces(entries: readonly { productId: number; colourId
   ])
   return entries.flatMap((entry): UnavailablePiece[] => {
     const product = rows.find((r) => r.id === entry.productId)
-    const image = images.find((i) => i.productId === entry.productId && i.role === 'main') ?? images.find((i) => i.productId === entry.productId)
+    const own = images.filter((i) => i.productId === entry.productId)
+    const order = colours.filter((c) => c.productId === entry.productId).map((c) => c.id)
+    const image = leadPhotographs(own, order, entry.colourId).main ?? own[0]
     if (!product || !image) return []
     return [
       {

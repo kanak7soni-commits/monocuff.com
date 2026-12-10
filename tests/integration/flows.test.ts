@@ -1,9 +1,9 @@
 import { execSync } from 'node:child_process'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
-import { orders, outbox, products, variants, carts, users } from '@/server/db/schema'
+import { orders, outbox, productColours, products, siteDocuments, variants, carts, users } from '@/server/db/schema'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { applyPaymentOutcome, expireStaleOrders, getOrderForViewer, placeOrder, retryPayment } from '@/server/orders'
 import { sendCode, verifyCode } from '@/server/auth'
@@ -19,13 +19,16 @@ beforeAll(() => {
 
 beforeEach(() => jar.clear())
 
+/** A size of a product, in `colour` or else its first colour. */
 async function variantId(slug: string, size: string, colour?: string) {
   const rows = await db
-    .select({ id: variants.id, colourId: variants.colourId, stock: variants.stock })
+    .select({ id: variants.id, colourId: variants.colourId, stock: variants.stock, colour: productColours.name })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
+    .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(and(eq(products.slug, slug), eq(variants.size, size)))
-  const row = colour ? rows.find(() => true) : rows[0]
+    .orderBy(asc(variants.id))
+  const row = colour ? rows.find((r) => r.colour === colour) : rows[0]
   if (!row) throw new Error(`no variant ${slug} ${size}`)
   return row
 }
@@ -56,17 +59,19 @@ function checkout(payment: unknown, overrides: Record<string, unknown> = {}) {
 
 describe('bag', () => {
   it('adds items, prices them with GST included and caps at stock', async () => {
-    const coat = await variantId('the-ink-coat', 'S')
-    const slip = await variantId('the-bias-slip', 'S')
-    expect((await addToBag(coat.id)).ok).toBe(true)
-    const res = await addToBag(slip.id)
+    const oxford = await variantId('the-oxford-shirt', 'S')
+    const cuban = await variantId('the-cuban-collar-shirt', 'S')
+    expect((await addToBag(oxford.id)).ok).toBe(true)
+    const res = await addToBag(cuban.id)
     expect(res.ok).toBe(true)
     const cart = await getCart()
-    expect(cart.totals.total).toBe(88_300_00)
-    expect(Math.round(cart.totals.tax / 100)).toBe(13_469)
-    expect(cart.lines[0]!.sizeLabel).toBe('Size S (UK 8)')
+    expect(cart.totals.total).toBe(1_698_00)
+    // 5% GST on a shirt of ₹2,500 or less, inside the price: ₹47.57 and ₹33.29.
+    expect(Math.round(cart.totals.tax / 100)).toBe(81)
+    expect(cart.lines[0]!.sizeLabel).toBe('Size S (38)')
 
-    const m = await variantId('the-ink-coat', 'M') // 2 in stock
+    const m = await variantId('the-oxford-shirt', 'L', 'Sky') // 2 in stock
+    expect(m.stock).toBe(2)
     expect((await addToBag(m.id, 2)).ok).toBe(true)
     const tooMany = await addToBag(m.id, 1)
     expect(tooMany.ok).toBe(false)
@@ -76,28 +81,28 @@ describe('bag', () => {
   })
 
   it('refuses sold-out sizes', async () => {
-    const l = await variantId('the-ink-coat', 'L')
-    const res = await addToBag(l.id)
-    expect(res).toEqual({ ok: false, message: 'Size L is sold out.' })
+    const sold = await variantId('the-oxford-shirt', '3XL', 'White')
+    const res = await addToBag(sold.id)
+    expect(res).toEqual({ ok: false, message: 'Size 3XL is sold out.' })
   })
 })
 
 describe('checkout and payment', () => {
   it('places a UPI order, holds stock, and confirms on approval', async () => {
-    const gloves = await variantId('the-driving-gloves', '8')
-    await addToBag(gloves.id)
+    const shirt = await variantId('the-oxford-shirt', 'L')
+    await addToBag(shirt.id)
     const result = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'ananyarao@okicici' }))
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.next.kind).toBe('approve_in_upi_app')
-    const [after] = await db.select().from(variants).where(eq(variants.id, gloves.id))
-    expect(after!.stock).toBe(gloves.stock - 1)
+    const [after] = await db.select().from(variants).where(eq(variants.id, shirt.id))
+    expect(after!.stock).toBe(shirt.stock - 1)
 
     await applyPaymentOutcome(result.paymentId!, { kind: 'captured' })
     const order = await getOrderForViewer(result.orderNumber)
     expect(order!.status).toBe('confirmed')
     expect(order!.paymentStatus).toBe('paid')
-    expect(order!.total).toBe(8_900_00)
+    expect(order!.total).toBe(999_00)
     expect(order!.cgst + order!.sgst).toBe(order!.taxTotal)
     expect((await getCart()).lines).toHaveLength(0)
     const [msg] = await db.select().from(outbox).where(eq(outbox.template, 'order-confirmed')).orderBy(desc(outbox.createdAt)).limit(1)
@@ -108,8 +113,8 @@ describe('checkout and payment', () => {
   })
 
   it('lets the shopper retry after a failed payment, and releases stock when time runs out', async () => {
-    const crew = await variantId('the-moss-crew', 'M')
-    await addToBag(crew.id)
+    const linen = await variantId('the-linen-shirt', 'M')
+    await addToBag(linen.id)
     const first = await placeOrder(checkout({ method: 'card' }, { address: { ...address, pin: '110017', city: 'New Delhi', stateCode: '07' } }))
     expect(first.ok).toBe(true)
     if (!first.ok) return
@@ -123,26 +128,34 @@ describe('checkout and payment', () => {
 
     await db.update(orders).set({ paymentDueBy: new Date(Date.now() - 1000) }).where(eq(orders.number, first.orderNumber))
     expect(await expireStaleOrders()).toBeGreaterThanOrEqual(1)
-    const [restored] = await db.select().from(variants).where(eq(variants.id, crew.id))
-    expect(restored!.stock).toBe(crew.stock)
+    const [restored] = await db.select().from(variants).where(eq(variants.id, linen.id))
+    expect(restored!.stock).toBe(linen.stock)
     expect((await getOrderForViewer(first.orderNumber))!.status).toBe('cancelled')
   })
 
   it('applies the UPI and cash-on-delivery limits and validates the address', async () => {
-    const coat = await variantId('the-ink-coat', 'XS')
-    await addToBag(coat.id, 2) // ₹1,37,000
-    const upi = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
-    expect(upi.ok).toBe(false)
-    const cod = await placeOrder(checkout({ method: 'cod' }))
-    expect(cod.ok).toBe(false)
+    // The limits are the store's settings (Settings, Policies): set low here, so two shirts go over both.
+    const [policies] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.policies'))
+    const lowered = { ...(policies!.published as Record<string, unknown>), upiMaxPerTransaction: 2_000_00, codMaxOrder: 2_000_00 }
+    await db.update(siteDocuments).set({ published: lowered }).where(eq(siteDocuments.key, 'settings.policies'))
+    try {
+      const linen = await variantId('the-linen-shirt', 'S')
+      await addToBag(linen.id, 2) // ₹2,398
+      const upi = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
+      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹2,000. Please choose another way to pay.' })
+      const cod = await placeOrder(checkout({ method: 'cod' }))
+      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹2,000.' })
+    } finally {
+      await db.update(siteDocuments).set({ published: policies!.published }).where(eq(siteDocuments.key, 'settings.policies'))
+    }
     const badPin = await placeOrder(checkout({ method: 'card' }, { address: { ...address, pin: '400050', stateCode: '07' } }))
     expect(badPin.ok).toBe(false)
     if (!badPin.ok) expect(badPin.fieldErrors?.['address.stateCode']).toContain('Maharashtra')
   })
 
-  it('confirms cash on delivery at once for orders up to ₹50,000', async () => {
-    const gloves = await variantId('the-driving-gloves', '7')
-    await addToBag(gloves.id)
+  it('confirms cash on delivery at once for an order within the cash limit', async () => {
+    const shirt = await variantId('the-cuban-collar-shirt', 'M')
+    await addToBag(shirt.id)
     const r = await placeOrder(checkout({ method: 'cod' }))
     expect(r.ok).toBe(true)
     if (!r.ok) return
@@ -154,9 +167,9 @@ describe('checkout and payment', () => {
 
 describe('sign in with a one-time code', () => {
   it('sends a code, rejects a wrong one, signs in and keeps the anonymous bag', async () => {
-    const crew = await variantId('the-merino-crew', 'L')
-    await addToBag(crew.id)
-    await toggleWishlist((await db.select().from(products).where(eq(products.slug, 'the-roll-neck')))[0]!.id)
+    const linen = await variantId('the-band-collar-linen', 'L')
+    await addToBag(linen.id)
+    await toggleWishlist((await db.select().from(products).where(eq(products.slug, 'the-pinstripe-shirt')))[0]!.id)
     const sent = await sendCode('98200 41873')
     expect(sent.ok).toBe(true)
     const [msg] = await db.select().from(outbox).where(eq(outbox.recipient, '+919820041873')).orderBy(desc(outbox.createdAt)).limit(1)
@@ -168,7 +181,7 @@ describe('sign in with a one-time code', () => {
     expect(right).toEqual({ ok: true, isNewCustomer: false })
     const user = await getSignedInUser()
     expect(user!.name).toBe('Ananya Rao')
-    expect((await getCart()).lines.some((l) => l.variantId === crew.id)).toBe(true)
+    expect((await getCart()).lines.some((l) => l.variantId === linen.id)).toBe(true)
     expect((await getWishlist()).length).toBe(1)
     const [cart] = await db.select().from(carts).where(eq(carts.userId, user!.id))
     expect(cart).toBeTruthy()
@@ -176,21 +189,21 @@ describe('sign in with a one-time code', () => {
 })
 
 describe('returns', () => {
-  it('opens a return for the Pinafore within 30 days and keeps the window closed for older orders', async () => {
+  it('opens a return for the Seersucker Shirt within 30 days and keeps the window closed for older orders', async () => {
     const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
     await signInAs(ananya!.id)
 
     const now = new Date('2026-10-26T06:00:00Z')
     const info = await getReturnable('MC-0371', now)
     expect(info!.open).toBe(true)
-    const pinafore = info!.lines.find((l) => l.name === 'The Pinafore')!
-    const shirt = info!.lines.find((l) => l.name === 'The Atelier Shirt')!
-    expect(pinafore.quantity).toBe(1)
-    expect(shirt.quantity).toBe(0)
-    expect(shirt.inReturn?.number).toBe('RT-0119')
+    const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!
+    const returned = info!.lines.find((l) => l.name === 'The Madras Check Shirt')!
+    expect(kept.quantity).toBe(1)
+    expect(returned.quantity).toBe(0)
+    expect(returned.inReturn?.number).toBe('RT-0119')
 
     const done = await requestReturn(
-      { orderNumber: 'MC-0371', lines: [{ orderLineId: pinafore.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
+      { orderNumber: 'MC-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
       now,
     )
     expect(done.ok).toBe(true)

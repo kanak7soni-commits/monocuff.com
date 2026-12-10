@@ -105,20 +105,20 @@ describe('the bag belongs to its browser', () => {
     const ananya = newBrowser()
     const line = await asBrowser(ananya, async () => {
       await signInAs(await userId(ANANYA))
-      const added = await addToBag(await variantId('the-merino-crew', 'M'))
+      const added = await addToBag(await variantId('the-band-collar-linen', 'M'))
       if (!added.ok) throw new Error(added.message)
       return added.cart.lines[0]!
     })
 
     const stranger = newBrowser()
     await asBrowser(stranger, async () => {
-      await addToBag(await variantId('the-driving-gloves', '8'))
+      await addToBag(await variantId('the-poplin-shirt', 'L'))
       const gone = { ok: false, message: 'That item is no longer in your bag.' }
       expect(await setLineQuantity(line.id, 3)).toEqual(gone)
       expect(await removeLine(line.id)).toEqual(gone)
       expect(await moveLineToWishlist(line.id)).toEqual(gone)
       // The stranger's own bag holds only what they added.
-      expect((await getCart()).lines.map((l) => l.name)).toEqual(['The Driving Gloves'])
+      expect((await getCart()).lines.map((l) => l.name)).toEqual(['The Poplin Shirt'])
     })
 
     const [kept] = await db.select().from(cartLines).where(eq(cartLines.id, line.id))
@@ -145,7 +145,7 @@ describe('a piece not yet on the shop (a draft)', () => {
 
   it('takes no Notify me request and sends no message naming it, answering as an id that does not exist', async () => {
     const { notifyMeAction } = await import('@/app/actions/subscriptions')
-    await asDraft('the-bias-slip', async ({ variantId }) => {
+    await asDraft('the-striped-oxford', async ({ variantId }) => {
       const refused = { ok: false, message: 'This item is no longer available.' }
       await asBrowser(newBrowser(), async () => {
         expect(await notifyMeAction(variantId, 'curious@example.in')).toEqual(refused)
@@ -156,7 +156,7 @@ describe('a piece not yet on the shop (a draft)', () => {
     })
     // Once it is on sale, the same request is taken and confirmed.
     await asBrowser(newBrowser(), async () => {
-      const [row] = await db.select({ id: variants.id }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(eq(products.slug, 'the-bias-slip')).limit(1)
+      const [row] = await db.select({ id: variants.id }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(eq(products.slug, 'the-striped-oxford')).limit(1)
       expect((await notifyMeAction(row!.id, 'curious@example.in')).ok).toBe(true)
     })
     expect(await db.select().from(outbox).where(eq(outbox.recipient, 'curious@example.in'))).toHaveLength(1)
@@ -165,7 +165,7 @@ describe('a piece not yet on the shop (a draft)', () => {
   it('cannot be saved to a wishlist, so a heart never confirms it exists', async () => {
     const { toggleWishlistAction } = await import('@/app/actions/wishlist')
     const { getWishlist } = await import('@/server/wishlist')
-    await asDraft('the-bias-slip', async ({ productId }) => {
+    await asDraft('the-striped-oxford', async ({ productId }) => {
       await asBrowser(newBrowser(), async () => {
         expect(await toggleWishlistAction(productId)).toBe(false)
         expect(await getWishlist()).toEqual([])
@@ -176,10 +176,10 @@ describe('a piece not yet on the shop (a draft)', () => {
 
   it('stays in the bag when Move to wishlist cannot save it', async () => {
     await asBrowser(newBrowser(), async () => {
-      const added = await addToBag(await variantId('the-bias-slip', 'S'))
+      const added = await addToBag(await variantId('the-striped-oxford', 'S'))
       if (!added.ok) throw new Error(added.message)
       const line = added.cart.lines[0]!
-      await asDraft('the-bias-slip', async () => {
+      await asDraft('the-striped-oxford', async () => {
         expect(await moveLineToWishlist(line.id)).toEqual({ ok: false, message: 'This item is no longer available.' })
       })
       expect((await getCart()).lines.map((l) => l.id)).toEqual([line.id])
@@ -189,7 +189,7 @@ describe('a piece not yet on the shop (a draft)', () => {
 
 describe('the test payment controls', () => {
   async function unpaidOrder() {
-    await addToBag(await variantId('the-merino-crew', 'L'))
+    await addToBag(await variantId('the-band-collar-linen', 'L'))
     const placed = await placeOrder({
       mobile: '99000 12345',
       email: 'meera.iyer@example.in',

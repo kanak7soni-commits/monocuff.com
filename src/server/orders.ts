@@ -344,7 +344,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       if (!ok) {
         const [left] = await tx.select({ stock: variants.stock }).from(variants).where(eq(variants.id, line.variantId))
         const stock = left?.stock ?? 0
-        // "Size S (UK 8)" and "One size" read in lower case inside the sentence.
+        // "Size M (40)" and "One size" read in lower case inside the sentence.
         const size = line.sizeLabel.replace(/^Size /, 'size ').replace(/^One size$/, 'one size')
         throw new StockShortage(
           stock === 0

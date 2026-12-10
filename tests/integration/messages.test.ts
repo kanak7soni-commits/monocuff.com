@@ -5,7 +5,7 @@ import { jar } from './setup'
 import { notifyMeAction } from '@/app/actions/subscriptions'
 import { addToBag } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { outbox, productColours, products, variants } from '@/server/db/schema'
+import { outbox, productColours, products, siteDocuments, variants } from '@/server/db/schema'
 import { sendOrderConfirmation, sendReturnScheduled, sendSignInCode } from '@/server/messages'
 import { placeOrder } from '@/server/orders'
 
@@ -40,6 +40,35 @@ async function variantOf(slug: string, colour: string, size: string) {
     .innerJoin(productColours, eq(productColours.id, variants.colourId))
     .where(and(eq(products.slug, slug), eq(productColours.name, colour), eq(variants.size, size)))
   return row!.id
+}
+
+/**
+ * A shirt in one colour only (every starting shirt comes in several): the Poplin Shirt under another
+ * address, in white, with size M sold out. Returns the size's variant id.
+ */
+async function oneColourShirt(): Promise<number> {
+  const [source] = await db.select().from(products).where(eq(products.slug, 'the-poplin-shirt'))
+  const [product] = await db
+    .insert(products)
+    .values({ ...source!, id: undefined, slug: 'the-white-poplin-shirt', name: 'The White Poplin Shirt' })
+    .returning({ id: products.id })
+  const [colour] = await db.insert(productColours).values({ productId: product!.id, name: 'White', hex: '#FAFAF8' }).returning({ id: productColours.id })
+  const [variant] = await db.insert(variants).values({ productId: product!.id, colourId: colour!.id, size: 'M', sku: 'FM-499-01-M', stock: 0 }).returning({ id: variants.id })
+  return variant!.id
+}
+
+/** Sets the store's payment limits (Settings, Policies) for `run`, then puts them back. */
+async function withLimits(limits: { upiMaxPerTransaction: number; codMaxOrder: number }, run: () => Promise<void>) {
+  const [policies] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.policies'))
+  await db
+    .update(siteDocuments)
+    .set({ published: { ...(policies!.published as Record<string, unknown>), ...limits } })
+    .where(eq(siteDocuments.key, 'settings.policies'))
+  try {
+    await run()
+  } finally {
+    await db.update(siteDocuments).set({ published: policies!.published }).where(eq(siteDocuments.key, 'settings.policies'))
+  }
 }
 
 /** Rules every message follows (design/DESIGN.md §12–13). */
@@ -139,26 +168,26 @@ describe('customer messages', () => {
   })
 
   it('confirms Notify me with the piece, its colour when it comes in several, and the size', async () => {
-    const ink = await variantOf('the-ink-coat', 'Tobacco', 'L')
-    expect(await notifyMeAction(ink, 'ananya.rao@gmail.com')).toMatchObject({ ok: true })
+    const sky = await variantOf('the-oxford-shirt', 'Sky', 'L')
+    expect(await notifyMeAction(sky, 'ananya.rao@gmail.com')).toMatchObject({ ok: true })
     const email = await latest('ananya.rao@gmail.com', 'notify-me')
     expect(email.channel).toBe('email')
-    expect(email.subject).toBe('The Ink Coat in Tobacco, size L')
-    expect(email.body).toBe('Thank you for asking about the Ink Coat in Tobacco, size L. monocuff will let you know once, as soon as it is back in stock.')
+    expect(email.subject).toBe('The Oxford Shirt in Sky, size L')
+    expect(email.body).toBe('Thank you for asking about the Oxford Shirt in Sky, size L. monocuff will let you know once, as soon as it is back in stock.')
     expectHouseStyle(email.body)
 
     // One colour only: the colour would add nothing. A mobile number gets an SMS.
-    const crew = await variantOf('the-moss-crew', 'Moss', 'M')
-    expect(await notifyMeAction(crew, '98200 41873')).toMatchObject({ ok: true })
+    const white = await oneColourShirt()
+    expect(await notifyMeAction(white, '98200 41873')).toMatchObject({ ok: true })
     const sms = await latest('+919820041873', 'notify-me')
     expect(sms.channel).toBe('sms')
     expect(sms.subject).toBeNull()
-    expect(sms.body).toBe('Thank you for asking about the Moss Crew, size M. monocuff will let you know once, as soon as it is back in stock.')
+    expect(sms.body).toBe('Thank you for asking about the White Poplin Shirt, size M. monocuff will let you know once, as soon as it is back in stock.')
   })
 
   it('asks for a contact it can use', async () => {
-    const crew = await variantOf('the-moss-crew', 'Moss', 'M')
-    expect(await notifyMeAction(crew, 'ananya.rao')).toEqual({ ok: false, message: 'Enter an email address or a 10-digit mobile number.' })
+    const shirt = await variantOf('the-oxford-shirt', 'Sky', 'M')
+    expect(await notifyMeAction(shirt, 'ananya.rao')).toEqual({ ok: false, message: 'Enter an email address or a 10-digit mobile number.' })
   })
 })
 
@@ -183,29 +212,28 @@ describe('checkout messages', () => {
   })
 
   it('states the payment limits from the store’s policies, in rupees', async () => {
-    const crew = await variantOf('the-moss-crew', 'Moss', 'M')
-    expect((await addToBag(crew)).ok).toBe(true)
-    // ₹14,500: below the EMI minimum.
+    const shirt = await variantOf('the-linen-shirt', 'Sand', 'M')
+    expect((await addToBag(shirt)).ok).toBe(true)
+    // ₹1,199: below the EMI minimum.
     const emi = await placeOrder(order({ method: 'emi', bank: 'HDFC Bank', months: 3 }))
     expect(emi).toMatchObject({ ok: false, message: 'EMI is available on orders from ₹15,000.', fieldErrors: { payment: 'Available on orders from ₹15,000.' } })
     expectHouseStyle(emi.ok ? '' : emi.message)
 
-    // Four coats: above the cash on delivery and UPI limits.
-    const coat = await variantOf('the-reading-coat', 'Loden', '42')
-    expect((await addToBag(coat, 2)).ok).toBe(true)
-    const coat2 = await variantOf('the-reading-coat', 'Loden', '38')
-    expect((await addToBag(coat2, 1)).ok).toBe(true)
-    const cod = await placeOrder(order({ method: 'cod' }))
-    expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹50,000.' })
-    const upi = await placeOrder(order({ method: 'upi', flow: 'qr' }))
-    expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹1,00,000. Please choose another way to pay.' })
+    // Three shirts, ₹3,597: above the cash on delivery and UPI limits the store has set.
+    expect((await addToBag(shirt, 2)).ok).toBe(true)
+    await withLimits({ upiMaxPerTransaction: 2_500_00, codMaxOrder: 2_000_00 }, async () => {
+      const cod = await placeOrder(order({ method: 'cod' }))
+      expect(cod).toMatchObject({ ok: false, message: 'Cash on delivery is not available on orders above ₹2,000.' })
+      const upi = await placeOrder(order({ method: 'upi', flow: 'qr' }))
+      expect(upi).toMatchObject({ ok: false, message: 'UPI is available on orders up to ₹2,500. Please choose another way to pay.' })
+    })
   })
 
   it('names the piece in the sentence when stock runs out at checkout', async () => {
-    const crew = await variantOf('the-moss-crew', 'Moss', 'L')
-    expect((await addToBag(crew, 2)).ok).toBe(true)
-    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, crew))
+    const shirt = await variantOf('the-poplin-shirt', 'Grey', 'L')
+    expect((await addToBag(shirt, 2)).ok).toBe(true)
+    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, shirt))
     const result = await placeOrder(order({ method: 'card' }))
-    expect(result).toEqual({ ok: false, message: 'Only 1 left of the Moss Crew in size L. Please change the quantity in your bag.' })
+    expect(result).toEqual({ ok: false, message: 'Only 1 left of the Poplin Shirt in size L (42). Please change the quantity in your bag.' })
   })
 })

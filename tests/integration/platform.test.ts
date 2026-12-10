@@ -38,7 +38,7 @@ async function placeUnpaidOrder(): Promise<string> {
     .select({ id: variants.id })
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(and(eq(products.slug, 'the-merino-crew'), eq(variants.size, 'M')))
+    .where(and(eq(products.slug, 'the-striped-cuban'), eq(variants.size, 'M')))
   await addToBag(variant!.id)
   const result = await placeOrder({
     mobile: '98200 41873',

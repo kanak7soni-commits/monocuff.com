@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { and, count, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { db } from '@/server/db/client'
@@ -28,6 +28,7 @@ async function variantOf(slug: string, size: string) {
     .from(variants)
     .innerJoin(products, eq(products.id, variants.productId))
     .where(and(eq(products.slug, slug), eq(variants.size, size)))
+    .orderBy(asc(variants.id))
     .limit(1)
   if (!row) throw new Error(`no variant ${slug} ${size}`)
   return row
@@ -63,9 +64,9 @@ async function shopperWith(variantId: number, quantity = 1): Promise<Browser> {
 
 describe('the last piece', () => {
   it('goes to one of two shoppers who place their orders at the same moment, and stock never goes below zero', async () => {
-    const coat = await variantOf('the-ink-coat', 'M')
-    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, coat.id))
-    const [first, second] = [await shopperWith(coat.id), await shopperWith(coat.id)]
+    const oxford = await variantOf('the-oxford-shirt', 'M')
+    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, oxford.id))
+    const [first, second] = [await shopperWith(oxford.id), await shopperWith(oxford.id)]
 
     const results = await Promise.all([
       asBrowser(first, () => placeOrder(checkout('Meera Iyer', '99000 12345'))),
@@ -74,40 +75,40 @@ describe('the last piece', () => {
     const placed = results.filter((r): r is Extract<PlaceOrderResult, { ok: true }> => r.ok)
     const refused = results.filter((r) => !r.ok)
     expect(placed).toHaveLength(1)
-    expect(refused).toEqual([{ ok: false, message: 'The Ink Coat in size M (UK 10) has just sold out. Please remove it from your bag.' }])
-    expect(await stockOf(coat.id)).toBe(0)
+    expect(refused).toEqual([{ ok: false, message: 'The Oxford Shirt in size M (40) has just sold out. Please remove it from your bag.' }])
+    expect(await stockOf(oxford.id)).toBe(0)
     // The shopper who missed out keeps the piece in the bag to see it is sold out; no order was made for them.
     const [made] = await db.select({ n: count() }).from(orders).where(sql`${orders.shippingAddress}->>'fullName' in ('Meera Iyer', 'Rhea Kapoor')`)
     expect(made!.n).toBe(1)
   })
 
   it('goes to exactly as many shoppers as there are pieces when many check out at once', async () => {
-    const crew = await variantOf('the-merino-crew', 'S')
-    await db.update(variants).set({ stock: 3 }).where(eq(variants.id, crew.id))
-    const browsers = await Promise.all(Array.from({ length: 8 }, () => shopperWith(crew.id)))
+    const linen = await variantOf('the-band-collar-linen', 'S')
+    await db.update(variants).set({ stock: 3 }).where(eq(variants.id, linen.id))
+    const browsers = await Promise.all(Array.from({ length: 8 }, () => shopperWith(linen.id)))
     const results = await Promise.all(
       browsers.map((browser, i) => asBrowser(browser, () => placeOrder(checkout(`Shopper ${i}`, `9900077${String(i).padStart(3, '0')}`)))),
     )
     expect(results.filter((r) => r.ok)).toHaveLength(3)
     expect(results.filter((r) => !r.ok)).toHaveLength(5)
-    expect(await stockOf(crew.id)).toBe(0)
+    expect(await stockOf(linen.id)).toBe(0)
   })
 })
 
 describe('a piece held by an order whose time to pay has run out', () => {
   it('is released when another shopper checks out with it, even before the scheduled job runs', async () => {
-    const slip = await variantOf('the-bias-slip', 'M')
-    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, slip.id))
+    const cuban = await variantOf('the-striped-cuban', 'M')
+    await db.update(variants).set({ stock: 1 }).where(eq(variants.id, cuban.id))
     // The second shopper put the last one in the bag while it was still free.
-    const [first, second] = [await shopperWith(slip.id), await shopperWith(slip.id)]
+    const [first, second] = [await shopperWith(cuban.id), await shopperWith(cuban.id)]
     const held = await asBrowser(first, () => placeOrder(checkout('Meera Iyer', '99000 12345', { method: 'upi', flow: 'qr' })))
     if (!held.ok) throw new Error(held.message)
-    expect(await stockOf(slip.id)).toBe(0)
+    expect(await stockOf(cuban.id)).toBe(0)
     await db.update(orders).set({ paymentDueBy: new Date(Date.now() - 60_000) }).where(eq(orders.number, held.orderNumber))
 
     const result = await asBrowser(second, () => placeOrder(checkout('Rhea Kapoor', '99000 54321')))
     expect(result.ok).toBe(true)
-    expect(await stockOf(slip.id)).toBe(0)
+    expect(await stockOf(cuban.id)).toBe(0)
     const [expired] = await db.select({ status: orders.status }).from(orders).where(eq(orders.number, held.orderNumber))
     expect(expired!.status).toBe('cancelled')
   })
@@ -115,8 +116,8 @@ describe('a piece held by an order whose time to pay has run out', () => {
 
 describe('a double click on Place order', () => {
   it('leaves one order waiting for payment and holds the pieces once', async () => {
-    const gloves = await variantOf('the-driving-gloves', '8')
-    const browser = await shopperWith(gloves.id)
+    const poplin = await variantOf('the-poplin-shirt', 'L')
+    const browser = await shopperWith(poplin.id)
     const results = await Promise.all([
       asBrowser(browser, () => placeOrder(checkout('Meera Iyer', '99000 12345', { method: 'upi', flow: 'qr' }))),
       asBrowser(browser, () => placeOrder(checkout('Meera Iyer', '99000 12345', { method: 'upi', flow: 'qr' }))),
@@ -125,7 +126,7 @@ describe('a double click on Place order', () => {
     const numbers = results.flatMap((r) => (r.ok ? [r.orderNumber] : []))
     const states = await db.select({ status: orders.status }).from(orders).where(inArray(orders.number, numbers))
     expect(states.filter((s) => s.status === 'pending_payment')).toHaveLength(1)
-    expect(await stockOf(gloves.id)).toBe(gloves.stock - 1)
+    expect(await stockOf(poplin.id)).toBe(poplin.stock - 1)
   })
 })
 
@@ -147,7 +148,7 @@ describe('payment outcomes', () => {
   }
 
   it('confirms the order once when the gateway reports the same payment twice at once', async () => {
-    const { browser, orderNumber, paymentId } = await unpaid('the-bias-slip', 'S')
+    const { browser, orderNumber, paymentId } = await unpaid('the-striped-cuban', 'S')
     await Promise.all([applyPaymentOutcome(paymentId, { kind: 'captured' }), applyPaymentOutcome(paymentId, { kind: 'captured' })])
     const order = await asBrowser(browser, () => getOrderForViewer(orderNumber))
     expect(order).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' })
@@ -157,7 +158,7 @@ describe('payment outcomes', () => {
   })
 
   it('either confirms the order or releases it when the money arrives as its time runs out, never both', async () => {
-    const { piece, browser, orderNumber, paymentId } = await unpaid('the-moss-crew', 'L')
+    const { piece, browser, orderNumber, paymentId } = await unpaid('the-linen-shirt', 'L')
     await db.update(orders).set({ paymentDueBy: new Date(Date.now() - 1000) }).where(eq(orders.number, orderNumber))
     await Promise.all([expireStaleOrders(), applyPaymentOutcome(paymentId, { kind: 'captured' })])
 
@@ -179,9 +180,9 @@ describe('payment outcomes', () => {
 
 describe('a double click on Add to bag', () => {
   it('never fails, even on a new visitor’s first click, which also makes the session and the bag', async () => {
-    const gloves = await variantOf('the-driving-gloves', '9')
+    const poplin = await variantOf('the-poplin-shirt', 'XL')
     const browser = newBrowser()
-    const results = await asBrowser(browser, () => Promise.all([addToBag(gloves.id), addToBag(gloves.id)]))
+    const results = await asBrowser(browser, () => Promise.all([addToBag(poplin.id), addToBag(poplin.id)]))
     expect(results.every((r) => r.ok)).toBe(true)
     const viewer = await asBrowser(browser, getViewer)
     const [bags] = await db.select({ n: count() }).from(carts).where(eq(carts.sessionId, viewer!.sessionId))
@@ -190,15 +191,15 @@ describe('a double click on Add to bag', () => {
   })
 
   it('adds both clicks to the line, and never takes it past the limit', async () => {
-    const gloves = await variantOf('the-driving-gloves', '7.5')
-    const browser = await shopperWith((await variantOf('the-merino-crew', 'M')).id)
-    const results = await asBrowser(browser, () => Promise.all([addToBag(gloves.id), addToBag(gloves.id)]))
+    const poplin = await variantOf('the-poplin-shirt', 'M')
+    const browser = await shopperWith((await variantOf('the-band-collar-linen', 'M')).id)
+    const results = await asBrowser(browser, () => Promise.all([addToBag(poplin.id), addToBag(poplin.id)]))
     expect(results.every((r) => r.ok)).toBe(true)
-    const line = () => asBrowser(browser, getCart).then((cart) => cart.lines.find((l) => l.variantId === gloves.id))
+    const line = () => asBrowser(browser, getCart).then((cart) => cart.lines.find((l) => l.variantId === poplin.id))
     expect((await line())!.quantity).toBe(2)
 
     // Five at most: two more twice at once, and only one of them fits.
-    const more = await asBrowser(browser, () => Promise.all([addToBag(gloves.id, 2), addToBag(gloves.id, 2)]))
+    const more = await asBrowser(browser, () => Promise.all([addToBag(poplin.id, 2), addToBag(poplin.id, 2)]))
     expect(more.filter((r) => r.ok)).toHaveLength(1)
     expect(more.find((r) => !r.ok)).toMatchObject({ ok: false, message: expect.stringMatching(/^(You can add up to 5 of each item|Only \d+ left)/) })
     expect((await line())!.quantity).toBe(4)
@@ -213,7 +214,7 @@ describe('checking out with another account’s details', () => {
     const browser = newBrowser()
     const result = await asBrowser(browser, async () => {
       await signInAs(kabir!.id)
-      const added = await addToBag((await variantOf('the-driving-gloves', '8')).id)
+      const added = await addToBag((await variantOf('the-poplin-shirt', 'L')).id)
       if (!added.ok) throw new Error(added.message)
       return placeOrder(checkout('Kabir Mehta', '98110 27364', { method: 'card' }, 'ananya.rao@gmail.com'))
     })
