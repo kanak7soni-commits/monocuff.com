@@ -166,7 +166,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                   src={line.image.src}
                   alt={line.image.alt}
                   width={64}
-                  height={96}
+                  height={80}
                   sizes="64px"
                   quality={75}
                   className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}
@@ -333,7 +333,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                       src={line.image.src}
                       alt={line.image.alt}
                       width={64}
-                      height={96}
+                      height={80}
                       sizes="64px"
                       quality={75}
                       className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}
@@ -564,7 +564,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                     src={line.image.src}
                     alt=""
                     width={64}
-                    height={96}
+                    height={80}
                     sizes="64px"
                     quality={75}
                     className={line.image.swatch ? `${styles.itemImage} ${styles.pinked}` : styles.itemImage}

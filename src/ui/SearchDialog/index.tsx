@@ -623,7 +623,7 @@ function ResultCard({ product, words }: { product: ProductCardData; words: strin
 function ResultRow({ product, words }: { product: ProductCardData; words: string[] }) {
   return (
     <Link href={product.href} className={styles.resultRow}>
-      <Image src={product.image.src} alt="" width={64} height={96} sizes="64px" className={styles.rowImage} />
+      <Image src={product.image.src} alt="" width={64} height={80} sizes="64px" className={styles.rowImage} />
       <span className={styles.rowText}>
         <span className={styles.rowName}>{product.name}</span>
         <span className={styles.cardFabric}>{highlight(product.fabricLine, words)}</span>

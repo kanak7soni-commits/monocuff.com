@@ -6,7 +6,7 @@ import { coverSizes } from '@/lib/images'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { inSentence } from '@/ui/ShopTheLook/words'
-import { arrangeGallery, CELL_SIZES, cellSizes, frameKind, frameNames, photoPosition } from './layout'
+import { arrangeGallery, CELL_FRAME, CELL_SIZES, cellSizes, frameKind, frameNames, photoPosition } from './layout'
 import { Lightbox } from './Lightbox'
 import styles from './ProductGallery.module.css'
 
@@ -254,7 +254,7 @@ export function ProductGallery({
                     width={image.width}
                     height={image.height}
                     alt=""
-                    sizes={coverSizes('44px', image, 2 / 3)}
+                    sizes={coverSizes('44px', image, CELL_FRAME)}
                     loading="lazy"
                     unoptimized={isSvg(image.src)}
                     className={image.role === 'flat' ? `${styles.thumbImage} ${styles.thumbFlat}` : styles.thumbImage}

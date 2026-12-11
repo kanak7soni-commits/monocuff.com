@@ -119,7 +119,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
                     src={line.image.src}
                     alt={line.image.alt}
                     width={64}
-                    height={96}
+                    height={80}
                     sizes="64px"
                     quality={75}
                     className={swatch(line.image.src) ? `${styles.lineImage} ${styles.pinked}` : styles.lineImage}

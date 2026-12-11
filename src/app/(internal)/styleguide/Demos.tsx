@@ -315,7 +315,7 @@ function BagLineDemo(props: {
 }) {
   return (
     <div className={styles.line}>
-      <Image src={props.image} alt="" width={64} height={96} sizes="64px" className={styles.lineImage} />
+      <Image src={props.image} alt="" width={64} height={80} sizes="64px" className={styles.lineImage} />
       <div className={styles.lineText}>
         <span className={styles.lineName}>{props.name}</span>
         <span className={styles.lineFabric}>{props.fabric}</span>

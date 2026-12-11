@@ -161,7 +161,7 @@ function SummaryRow({ line }: { line: SummaryLine }) {
   const name = <span className={styles.name}>{line.name}</span>
   return (
     <div className={styles.line}>
-      <Image src={line.image.src} alt={line.image.alt} width={64} height={96} sizes="64px" className={styles.image} />
+      <Image src={line.image.src} alt={line.image.alt} width={64} height={80} sizes="64px" className={styles.image} />
       <div className={styles.text}>
         {line.href ? (
           <Link href={line.href} className={styles.nameLink}>

@@ -1,8 +1,8 @@
 /*
- * Phones (MProduct board): the gallery runs to the left edge; one photograph at a time (3:4) is
- * swiped sideways, with a 44 px column of thumbnails on the right and the position over the
- * photograph. Tablets keep the swipe, beside the buy box. From 1080 px (Product board): a
- * two-column grid of 2:3 photographs with captions.
+ * Phones (MProduct board): the gallery runs to the left edge; one photograph at a time is swiped
+ * sideways, with a 44 px column of thumbnails on the right and the position over the photograph.
+ * Tablets keep the swipe, beside the buy box. From 1080 px (Product board): a two-column grid with
+ * captions. Every frame is 4:5, the shape of the product images (MONOCUFF.md §2.7).
  */
 .gallery {
   position: relative;
@@ -44,7 +44,7 @@
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 4 / 5;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -126,14 +126,14 @@
 
 /*
  * Beside the photograph and no taller (MProduct board). 100cqw is the stage's content width, so
- * the photograph is 100cqw less the 44 px column and the 8 px gap, at 3:4. Five or six
+ * the photograph is 100cqw less the 44 px column and the 8 px gap, at 4:5. Five or six
  * thumbnails share its height evenly; more scroll.
  */
 .thumbs {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: calc((100cqw - 52px) * 4 / 3);
+  max-height: calc((100cqw - 52px) * 5 / 4);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -141,7 +141,7 @@
 
 .thumbs[data-fill] {
   justify-content: space-between;
-  height: calc((100cqw - 52px) * 4 / 3);
+  height: calc((100cqw - 52px) * 5 / 4);
 }
 
 .thumbs::-webkit-scrollbar {
@@ -151,7 +151,7 @@
 .thumb {
   flex: none;
   width: 44px;
-  height: 66px;
+  height: 55px;
   margin: 0;
   padding: 2px;
   border: 1px solid var(--hairline);
@@ -186,7 +186,7 @@
 
 /*
  * A single photograph: the whole width, with no empty thumbnail column beside it. A landscape
- * one keeps its own shape rather than sitting small in a 3:4 frame.
+ * one keeps its own shape rather than sitting small in a 4:5 frame.
  */
 .single .stage {
   grid-template-columns: minmax(0, 1fr);
@@ -236,7 +236,7 @@
   }
 
   .frame {
-    aspect-ratio: 2 / 3;
+    aspect-ratio: 4 / 5;
   }
 
   .wide {
@@ -257,7 +257,7 @@
   }
 
   .single .frame {
-    aspect-ratio: var(--frame-ratio, 2 / 3);
+    aspect-ratio: var(--frame-ratio, 4 / 5);
   }
 
   .caption {

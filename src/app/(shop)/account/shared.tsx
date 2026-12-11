@@ -105,11 +105,11 @@ export interface LineItemData {
 }
 
 /**
- * An item in an order, as on the Account board: the photograph (72 × 108), the name in the house
- * serif with the fabric in italic, colour and size, quantity, and the price.
+ * An item in an order, as on the Account board: the photograph (72 × 90, the images' 4:5), the name
+ * in the house face with the fabric in italic, colour and size, quantity, and the price.
  */
 export function LineItem({ line, size = 'md', children }: { line: LineItemData; size?: 'md' | 'sm'; children?: ReactNode }) {
-  const [w, h] = size === 'md' ? [72, 108] : [64, 96]
+  const [w, h] = size === 'md' ? [72, 90] : [64, 80]
   const name = <span className={styles.lineName}>{line.name}</span>
   return (
     <div className={size === 'md' ? styles.line : `${styles.line} ${styles.lineSmall}`}>

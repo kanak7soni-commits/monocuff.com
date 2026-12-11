@@ -93,17 +93,20 @@ export function photoPosition(images: readonly Pick<GalleryFrame, 'role'>[], ind
   return { number: images.slice(0, index + 1).filter((i) => i.role !== 'flat').length, of: photos.length }
 }
 
-/** A cell's `sizes` on the product page: a 2 : 3 frame from 1080 px, a 3 : 4 frame (one photograph at a time) below. */
+/** A cell's `sizes` on the product page: a 4 : 5 frame, two to a row from 1080 px and one at a time below (MONOCUFF.md §2.7). */
 export const CELL_SIZES_DESKTOP = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw'
 export const CELL_SIZES_SMALL = '(min-width: 768px) 48vw, calc(100vw - 68px)'
 export const CELL_SIZES = `${CELL_SIZES_DESKTOP}, ${CELL_SIZES_SMALL}`
 
+/** The gallery's frame: 4 : 5, the shape of the product images (1600 × 2000). */
+export const CELL_FRAME = 4 / 5
+
 /**
  * The `sizes` for a photograph in a cell. The frame crops it (`object-fit: cover`), so a
  * photograph wider than the frame, such as a landscape close-up of the fabric, is drawn wider
- * than the cell and is fetched wider to stay sharp. Other `sizes` are taken as 2 : 3 frames.
+ * than the cell and is fetched wider to stay sharp. A 4 : 5 image fills its frame exactly.
  */
 export function cellSizes(image: { width: number; height: number }, sizes: string = CELL_SIZES): string {
-  if (sizes !== CELL_SIZES) return coverSizes(sizes, image, 2 / 3)
-  return `${coverSizes(CELL_SIZES_DESKTOP, image, 2 / 3)}, ${coverSizes(CELL_SIZES_SMALL, image, 3 / 4)}`
+  if (sizes !== CELL_SIZES) return coverSizes(sizes, image, CELL_FRAME)
+  return `${coverSizes(CELL_SIZES_DESKTOP, image, CELL_FRAME)}, ${coverSizes(CELL_SIZES_SMALL, image, CELL_FRAME)}`
 }

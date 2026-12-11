@@ -221,7 +221,7 @@ function BagSkeleton() {
         <Skeleton width="40%" height={14} />
         {[0, 1].map((row) => (
           <div key={row} className={styles.skeletonRow}>
-            <Skeleton width={64} height={96} />
+            <Skeleton width={64} height={80} />
             <Skeleton lines={3} height={12} />
           </div>
         ))}

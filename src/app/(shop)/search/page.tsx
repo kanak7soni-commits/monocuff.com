@@ -326,7 +326,7 @@ function CategoryRow({ side, slug, label, count }: { side: Side; slug: string; l
 function NewRow({ product }: { product: ProductCardData }) {
   return (
     <Link href={product.href} className={styles.newRow}>
-      <Image src={product.image.src} alt="" width={64} height={96} sizes="64px" loading="eager" className={styles.newRowImage} />
+      <Image src={product.image.src} alt="" width={64} height={80} sizes="64px" loading="eager" className={styles.newRowImage} />
       <span className={styles.newRowText}>
         <span className={styles.newRowName}>{product.name}</span>
         <span className={styles.newRowFabric}>{product.fabricLine}</span>

@@ -100,7 +100,7 @@ async function ProductsList({ searchParams }: { searchParams: Promise<SearchPara
             cell: (p) => (
               <span className={styles.productCell}>
                 <span className={styles.thumb}>
-                  {p.image ? <Image src={p.image.src} alt="" width={40} height={60} sizes="40px" className={styles.thumbImage} /> : null}
+                  {p.image ? <Image src={p.image.src} alt="" width={40} height={50} sizes="40px" className={styles.thumbImage} /> : null}
                 </span>
                 <span className={styles.names}>
                   <Link href={`/admin/products/${p.slug}`} className={styles.name}>

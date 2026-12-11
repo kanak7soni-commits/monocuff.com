@@ -231,7 +231,7 @@ export async function ItemsSection({ detail }: { detail: OrderDetail }) {
             phone: 'title',
             cell: (l) => (
               <span className={styles.item}>
-                <Image src={l.imageSrc} alt={l.imageAlt} width={48} height={72} sizes="48px" quality={60} className={styles.thumb} />
+                <Image src={l.imageSrc} alt={l.imageAlt} width={48} height={60} sizes="48px" quality={60} className={styles.thumb} />
                 <span className={styles.itemText}>
                   <span className={styles.itemName}>{l.name}</span>
                   <span className={styles.muted}>

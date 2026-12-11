@@ -42,7 +42,7 @@
 .thumb {
   flex: none;
   width: 48px;
-  height: 72px;
+  height: 60px;
   object-fit: cover;
   background: var(--surface-sunk);
 }

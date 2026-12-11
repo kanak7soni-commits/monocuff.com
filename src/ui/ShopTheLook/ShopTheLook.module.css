@@ -33,7 +33,7 @@
 .thumb {
   display: block;
   width: 64px;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   background: var(--surface-sunk);
 }

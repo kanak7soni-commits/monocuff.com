@@ -61,7 +61,8 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
         ? `Only ${line.stock} left in ${line.size}. Please reduce the quantity.`
         : null
 
-  const imageSize = variant === 'page' ? { width: 96, height: 144, sizes: '96px' } : { width: 64, height: 96, sizes: '64px' }
+  // 4:5, as the product images are; on the bag page the photograph is 120 px wide from 768 px.
+  const imageSize = variant === 'page' ? { width: 96, height: 120, sizes: '(min-width: 768px) 120px, 96px' } : { width: 64, height: 80, sizes: '64px' }
 
   return (
     <div className={`${styles.line} ${styles[variant]}`} aria-busy={pending || undefined} data-pending={pending || undefined}>

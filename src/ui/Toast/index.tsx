@@ -200,7 +200,7 @@ export function ToastCard({ className, ...options }: ToastCardProps) {
 function ToastContent({ message, detail, image, action, tone, onDone }: ToastOptions & { onDone?: () => void }) {
   return (
     <>
-      {image ? <Image src={image.src} alt="" width={44} height={66} sizes="44px" className={styles.thumb} /> : null}
+      {image ? <Image src={image.src} alt="" width={44} height={55} sizes="44px" className={styles.thumb} /> : null}
       <div className={styles.text}>
         <p className={styles.message}>
           <Icon name={tone === 'info' ? 'info' : 'check-circle'} size={16} strokeWidth={1.4} className={styles.mark} />

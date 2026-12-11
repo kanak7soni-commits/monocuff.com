@@ -23,7 +23,7 @@
 .image {
   display: block;
   width: 64px;
-  height: 96px;
+  height: 80px;
   object-fit: cover;
   background: var(--surface-sunk);
 }
@@ -176,7 +176,7 @@
 
 .page .image {
   width: 96px;
-  height: 144px;
+  height: 120px;
 }
 
 .page .stepper.stepper {
@@ -201,11 +201,11 @@
 
   .page .image {
     width: 120px;
-    height: 180px;
+    height: 150px;
   }
 
   .page .name {
-    font-size: 21px;
+    font-size: 19px;
   }
 
   .page .fabric {

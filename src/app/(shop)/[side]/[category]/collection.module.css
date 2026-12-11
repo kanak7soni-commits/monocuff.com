@@ -259,7 +259,7 @@
 
 .tileMedia {
   position: relative;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   background: var(--inverse);
 }
@@ -523,7 +523,7 @@
 .skeletonImage {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   height: auto;
 }
 

@@ -50,10 +50,11 @@
   outline-offset: 4px;
 }
 
+/* A 4:5 frame, the shape of the product images: a shirt is about as wide as it is tall. */
 .media {
   position: relative;
   display: block;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   background: var(--surface-sunk);
 }

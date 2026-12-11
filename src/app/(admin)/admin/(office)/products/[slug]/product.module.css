@@ -319,7 +319,7 @@
 }
 
 .photoFrame {
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   background: var(--surface-sunk);
 }
 

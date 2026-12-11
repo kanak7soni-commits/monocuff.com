@@ -171,7 +171,7 @@
 .lineImage {
   display: block;
   width: 64px;
-  height: 96px;
+  height: 80px;
   object-fit: cover;
   background: var(--surface-sunk);
 }

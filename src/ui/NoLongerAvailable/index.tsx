@@ -96,7 +96,7 @@ function Row({ row, onRemove }: { row: UnavailableRow; onRemove: NoLongerAvailab
 
   return (
     <div className={styles.row} aria-busy={pending || undefined}>
-      <Image src={row.image.src} alt="" width={48} height={72} sizes="48px" className={styles.image} />
+      <Image src={row.image.src} alt="" width={48} height={60} sizes="48px" className={styles.image} />
       <div className={styles.text}>
         <span className={styles.name}>{row.name}</span>
         <span className={styles.fabric}>{row.fabricLine}</span>

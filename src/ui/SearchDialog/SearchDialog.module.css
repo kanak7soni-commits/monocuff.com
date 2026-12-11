@@ -577,7 +577,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   object-fit: cover;
   background: var(--surface-sunk);
 }
@@ -659,7 +659,7 @@
 
 .rowImage {
   width: 64px;
-  height: 96px;
+  height: 80px;
   object-fit: cover;
   background: var(--surface-sunk);
 }
@@ -704,7 +704,7 @@
 
 .skeletonImage.skeletonImage {
   height: auto;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
 }
 
 @keyframes scrim-in {

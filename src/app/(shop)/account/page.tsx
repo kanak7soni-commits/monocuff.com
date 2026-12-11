@@ -200,7 +200,7 @@ function OrderRow({ order }: { order: AccountOrder }) {
             src={line.image.src}
             alt=""
             width={40}
-            height={60}
+            height={50}
             sizes="40px"
             quality={60}
             className={isSwatchImage(line.image.src) ? `${styles.thumb} ${shared.pinked}` : styles.thumb}

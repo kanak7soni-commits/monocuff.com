@@ -53,21 +53,22 @@ describe('cover sizes', () => {
 })
 
 describe('product photographs', () => {
-  it('fetches a landscape photograph on a 2 : 3 product card wide enough to stay sharp', () => {
-    // The Driving Gloves are a 3 : 2 still life: in a 2 : 3 card they are drawn 2.25 times its width.
-    expect(coverSizes('(min-width: 1440px) 310px, (min-width: 1080px) 23vw, (min-width: 768px) 31vw, 46vw', { width: 1600, height: 1067 }, 2 / 3)).toBe(
-      '(min-width: 1440px) 698px, (min-width: 1080px) 52vw, (min-width: 768px) 70vw, 104vw',
+  it('fetches a landscape photograph on a 4 : 5 product card wide enough to stay sharp', () => {
+    // A 3 : 2 still life in the 4 : 5 card is drawn about 1.87 times the card's width.
+    expect(coverSizes('(min-width: 1440px) 310px, (min-width: 1080px) 23vw, (min-width: 768px) 31vw, 46vw', { width: 1600, height: 1067 }, 4 / 5)).toBe(
+      '(min-width: 1440px) 581px, (min-width: 1080px) 44vw, (min-width: 768px) 59vw, 87vw',
     )
   })
 
   it('sizes a close-up of the fabric for the gallery cell it fills, at each width', () => {
-    // A 4 : 3 close-up: twice the cell's width in the 2 : 3 cells from 1080 px, 1.78 times in the 3 : 4 frame below.
+    // A 4 : 3 close-up: 1.67 times the cell's width in the gallery's 4 : 5 frames, at every width.
     expect(cellSizes({ width: 1600, height: 1200 })).toBe(
-      '(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 86vw, calc(calc(100vw - 68px) * 1.778)',
+      '(min-width: 1440px) 634px, (min-width: 1080px) 46vw, (min-width: 768px) 81vw, calc(calc(100vw - 68px) * 1.667)',
     )
   })
 
-  it('leaves a portrait photograph’s cell as it is', () => {
+  it('leaves a portrait photograph’s cell as it is: a 4 : 5 product image fills its frame exactly', () => {
+    expect(cellSizes({ width: 1600, height: 2000 })).toBe(CELL_SIZES)
     expect(cellSizes({ width: 1067, height: 1600 })).toBe(CELL_SIZES)
     expect(cellSizes({ width: 1067, height: 1600 }, '(min-width: 1080px) 300px, 50vw')).toBe('(min-width: 1080px) 300px, 50vw')
   })

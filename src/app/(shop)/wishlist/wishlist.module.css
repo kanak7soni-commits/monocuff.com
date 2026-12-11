@@ -169,7 +169,7 @@
 
 .ghostImage {
   display: block;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   height: auto;
 }
 
@@ -183,7 +183,7 @@
 
 .media {
   position: relative;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   background: var(--surface-sunk);
 }

@@ -284,7 +284,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 4 / 5;
 }
 
 @media (min-width: 768px) {
@@ -333,7 +333,7 @@
 
 .newRowImage {
   width: 64px;
-  height: 96px;
+  height: 80px;
   object-fit: cover;
   background: var(--surface-sunk);
 }

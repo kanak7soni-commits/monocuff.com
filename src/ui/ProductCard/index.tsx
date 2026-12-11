@@ -42,7 +42,8 @@ export interface ProductCardProps {
 }
 
 const COMPACT_SIZES = '(min-width: 768px) 25vw, 46vw'
-const CARD_FRAME = 2 / 3
+/** The card's frame: 4 : 5, the shape of the product images (MONOCUFF.md §2.7). */
+const CARD_FRAME = 4 / 5
 
 /**
  * The one product card. The whole card is one link to the product: the link holds the words and
