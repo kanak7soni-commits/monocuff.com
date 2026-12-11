@@ -279,8 +279,8 @@ and code, carrier.
 |---|---|
 | Copy of Tenter, Next.js 16.5.1, test fixes | Done |
 | Brand (section 2) | In progress |
-| Generated shirt images (4.5) | Done (scripts/shirtgen) |
-| Men only (3), catalogue and sizes (4) | Done |
+| Generated shirt images (4.5) | Done (scripts/shirtgen); the about page's and journal's stand-in photographs stay in public/images/editorial until section 8 |
+| Men only (3), catalogue and sizes (4) | Done: 10 shirts in 28 colourways, five fabrics, the shirt chart, shirt orders for the sample customers; a men-only guard replaces the toggle tests. Page words beyond the catalogue wait for section 8 |
 | Copy and content (8) | To do |
 | Money rules (5) | To do |
 | Discounts (6) | To do |
