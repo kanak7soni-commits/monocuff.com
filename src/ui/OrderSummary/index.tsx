@@ -40,6 +40,11 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
    */
   editable?: boolean
   renderLine?: (line: L) => ReactNode
+  /**
+   * Says how much more makes standard delivery free ("Add ₹150 more for free delivery.") while the
+   * goods are below the threshold, in a polite live region (the bag, its drawer and checkout).
+   */
+  freeDeliveryProgress?: boolean
   /** Under the totals, inside the panel. */
   footer?: ReactNode
   /** One more line under "Includes GST of ₹…", such as "Paid in full by UPI" on the confirmation. */
@@ -65,8 +70,9 @@ export function itemCountLabel(count: number): string {
 }
 
 /**
- * The order summary (internally "the docket"): item rows, a perforation, then Subtotal,
- * Delivery, the Total and "Includes GST of ₹…". Poplin,
+ * The order summary (internally "the docket"): item rows, a perforation, then Subtotal, Delivery
+ * (Free, or its fee), the cash on delivery fee when there is one, the Total and "Includes GST of
+ * ₹…" (the fees' GST included). Poplin,
  * no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
  * it can take `renderLine` for editable bag rows.
  */
@@ -78,6 +84,7 @@ export function OrderSummary<L extends SummaryLine>({
   deliveryLabel = 'Delivery',
   editable = false,
   renderLine,
+  freeDeliveryProgress = false,
   footer,
   note,
   id,
@@ -117,9 +124,18 @@ export function OrderSummary<L extends SummaryLine>({
         <div className={`${styles.row} ${styles.muted}`}>
           <dt>{deliveryLabel}</dt>
           <dd>
+            {/* Free when it costs nothing (DESIGN.md §13). */}
             <Price amount={totals.deliveryFee} size="sm" className={styles.amount} />
           </dd>
         </div>
+        {totals.codFee > 0 ? (
+          <div className={`${styles.row} ${styles.muted}`}>
+            <dt>Cash on delivery fee</dt>
+            <dd>
+              <Price amount={totals.codFee} size="sm" className={styles.amount} />
+            </dd>
+          </div>
+        ) : null}
 
         <div className={`${styles.row} ${styles.total}`}>
           <dt>Total</dt>
@@ -128,6 +144,16 @@ export function OrderSummary<L extends SummaryLine>({
           </dd>
         </div>
       </dl>
+      {freeDeliveryProgress ? (
+        // Always in the page, so a change of quantity that crosses the threshold is read out.
+        <p className={styles.progress} aria-live="polite">
+          {totals.freeDeliveryShortfall > 0 ? (
+            <>
+              Add <Price amount={totals.freeDeliveryShortfall} size="sm" className={styles.inline} /> more for free delivery.
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <p className={styles.notes}>
         <span>
           Includes GST of <Price amount={wholeRupees(totals.tax)} size="sm" className={styles.inline} />

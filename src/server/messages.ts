@@ -8,8 +8,9 @@ import type { CancelReason } from '@/lib/admin-orders'
 import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
+import { feesPhrase } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
-import { DELIVERY_SAC, formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
+import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
 import type { SiteSettings } from '@/lib/site/settings'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { getSettings } from './site'
@@ -51,7 +52,10 @@ export async function sendOrderConfirmation(input: {
   whatsapp: boolean
   name: string
   orderNumber: string
+  /** The order's total and the fees inside it, as stored when it was placed. */
   total: Paise
+  deliveryFee: Paise
+  codFee: Paise
   arrives: string
   /** Cash on delivery: the message asks for the amount in cash instead of confirming a payment. */
   cashOnDelivery?: boolean
@@ -59,9 +63,10 @@ export async function sendOrderConfirmation(input: {
   const s = await getSettings()
   const first = input.name.split(' ')[0] ?? input.name
   const amount = formatINR(input.total)
+  const fees = feesPhrase(input)
   const confirmed = input.cashOnDelivery
-    ? `Your ${s.store.name} order ${input.orderNumber} is confirmed. It arrives ${input.arrives}; please keep ${amount} ready in cash for the courier.`
-    : `Your ${s.store.name} order ${input.orderNumber} is confirmed (${amount}). It arrives ${input.arrives}.`
+    ? `Your ${s.store.name} order ${input.orderNumber} is confirmed. It arrives ${input.arrives}; please keep ${amount} ready in cash for the courier (${fees}).`
+    : `Your ${s.store.name} order ${input.orderNumber} is confirmed (${amount}, ${fees}). It arrives ${input.arrives}.`
   const text = `Thank you, ${first}. ${confirmed} We will send the tracking number as soon as ${s.delivery.carrier} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', text, `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
@@ -159,7 +164,7 @@ function rowTax(row: InvoiceRow, interState: boolean): string {
 export function invoiceText(invoice: InvoiceForMessage): string {
   const rows = invoice.rows.map(
     (row) =>
-      `${row.description}${row.detail ? `, ${row.detail}` : ''}. ${row.code === DELIVERY_SAC ? 'SAC' : 'HSN'} ${row.code}, quantity ${row.quantity}. Taxable value ${formatInvoiceAmount(row.taxable)}; ${rowTax(row, invoice.interState)}; total ${formatInvoiceAmount(row.total)}.`,
+      `${row.description}${row.detail ? `, ${row.detail}` : ''}. ${row.codeKind} ${row.code}, quantity ${row.quantity}. Taxable value ${formatInvoiceAmount(row.taxable)}; ${rowTax(row, invoice.interState)}; total ${formatInvoiceAmount(row.total)}.`,
   )
   const tax = invoice.interState
     ? `IGST ${formatInvoiceAmount(invoice.totals.igst)}`

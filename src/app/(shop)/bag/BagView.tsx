@@ -77,7 +77,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
 
       {hasItems ? (
         <div className={styles.secondary}>
-          <OrderSummary id="bag-page-summary" lines={[]} totals={cart.totals} deliveryLabel={deliveryLabel} />
+          <OrderSummary id="bag-page-summary" lines={[]} totals={cart.totals} deliveryLabel={deliveryLabel} freeDeliveryProgress />
           <div className={styles.checkout}>
             <CheckoutActions totals={cart.totals} />
           </div>

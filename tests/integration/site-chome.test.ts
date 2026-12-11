@@ -219,7 +219,7 @@ describe('Site, Home pages: the bands both pages share', () => {
       sentence: 'Delivery and returns cost you nothing across India, and sleeve and hem alterations are complimentary within 30 days.',
       whatsappLink: 'Write to a client advisor on WhatsApp',
       repairs: { name: 'Repairs for life', text: 'We mend what we make, for as long as it lasts.' },
-      delivery: { text: 'Complimentary across India. Free returns within 30 days, with doorstep pickup.' },
+      delivery: { text: 'Free delivery on orders of ₹999 or more. Free returns within 15 days, with doorstep pickup.' },
     })
     expect(await save('manager', 'home.bands', bands, v + 1, 'publish')).toMatchObject({ ok: true })
     expect((await getDocument('home.bands')).services).toStrictEqual(resolveFacts(bands.services, startingFacts))

@@ -5,7 +5,7 @@
  */
 
 import { formatWeekdayDate } from './dates'
-import type { Paise } from './money'
+import { formatINR, type Paise } from './money'
 import type { Totals } from './pricing'
 import type { ShopRules } from './shop-rules'
 
@@ -52,29 +52,54 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
 }
 
 /**
- * The order's stored totals in the shape OrderSummary reads. Which ways to pay its total still
- * allows (a payment tried again) follow the store's limits now.
+ * The order's stored totals in the shape OrderSummary reads: the goods, the fees and the GST inside
+ * them as totals() gave them when the order was placed (never worked out again). Which ways to pay
+ * its total still allows (a payment tried again) follow the store's limits now.
  */
 export function orderTotals(
   order: {
     subtotal: Paise
+    deliveryMethod: 'standard' | 'express'
     deliveryFee: Paise
+    codFee: Paise
+    feeGstRate: number
+    deliveryFeeTax: Paise
+    codFeeTax: Paise
     taxTotal: Paise
     total: Paise
     lines: readonly { quantity: number }[]
   },
   rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>,
 ): Totals {
+  // Paid any way but cash on delivery, the order carries no cash on delivery fee.
+  const beforeCodFee = order.total - order.codFee
   return {
     itemCount: order.lines.reduce((n, l) => n + l.quantity, 0),
     subtotal: order.subtotal,
+    discount: 0,
+    goods: order.subtotal,
+    delivery: order.deliveryMethod,
     deliveryFee: order.deliveryFee,
+    codFee: order.codFee,
+    feeGstRate: order.feeGstRate,
+    deliveryFeeTax: order.deliveryFeeTax,
+    codFeeTax: order.codFeeTax,
+    freeDeliveryShortfall: 0,
     tax: order.taxTotal,
     total: order.total,
     split: null,
-    upiAvailable: order.total <= rules.upiMaxPerTransaction,
-    codAvailable: order.total <= rules.codMaxOrder,
+    upiAvailable: beforeCodFee <= rules.upiMaxPerTransaction,
+    codAvailable: beforeCodFee <= rules.codMaxOrder,
   }
+}
+
+/**
+ * The fees inside an order's total, for its messages: "with ₹79 for delivery", "with free delivery",
+ * "with free delivery and ₹49 for cash on delivery".
+ */
+export function feesPhrase(order: { deliveryFee: Paise; codFee: Paise }): string {
+  const delivery = order.deliveryFee > 0 ? `${formatINR(order.deliveryFee)} for delivery` : 'free delivery'
+  return order.codFee > 0 ? `with ${delivery} and ${formatINR(order.codFee)} for cash on delivery` : `with ${delivery}`
 }
 
 /** The stored delivery estimate ("2026-10-29") as a date at noon in India. */

@@ -65,20 +65,27 @@ const mondayTen = new Date('2026-10-26T04:30:00Z')
 const mondayNoon = new Date('2026-10-26T06:30:00Z')
 
 describe('delivery follows the Delivery and Policies settings', () => {
-  it('offers express where the prefixes say, at the fee set', () => {
-    const rules = shopRules(settingsWith({ delivery: { ...startingSettings.delivery, expressPrefixes: ['380', '400'], remotePrefixes: ['18'] }, policies: { expressFee: 900_00 } }))
+  it('offers express where the prefixes say, at the fee set, only while it is switched on', () => {
+    const delivery = { ...startingSettings.delivery, expressPrefixes: ['380', '400'], remotePrefixes: ['18'] }
+    const rules = shopRules(settingsWith({ delivery, policies: { expressOn: true, expressFee: 900_00 } }))
     expect(isExpressEligible('380015', rules)).toBe(true)
     expect(isExpressEligible('560001', rules)).toBe(false)
     const [, express] = deliveryOptions('380015', '24', mondayTen, rules)
-    expect(express).toMatchObject({ method: 'express', fee: 900_00 })
+    expect(express).toMatchObject({ method: 'express' })
+    expect(totals([{ unitPrice: 699_00, quantity: 1, gstRule: apparel }], rules, { delivery: 'express' }).deliveryFee).toBe(900_00)
     expect(deliveryOptions('560001', '29', mondayTen, rules)).toHaveLength(1)
+    // Switched off (as it starts): no express anywhere, the prefixes notwithstanding.
+    const off = shopRules(settingsWith({ delivery, policies: { expressOn: false, expressFee: 900_00 } }))
+    expect(deliveryOptions('380015', '24', mondayTen, off)).toEqual([expect.objectContaining({ method: 'standard' })])
+    expect(STARTING_RULES.expressOn).toBe(false)
   })
 
-  it('dispatches by the cut-off hour set', () => {
-    const elevenAm = shopRules(settingsWith({ policies: { expressCutoffHour: 11 } }))
-    expect(formatWeekdayDate(dispatchDate(mondayTen, elevenAm))).toBe('Monday 26 October')
-    expect(formatWeekdayDate(dispatchDate(mondayNoon, elevenAm))).toBe('Tuesday 27 October')
-    expect(formatWeekdayDate(dispatchDate(mondayNoon, STARTING_RULES))).toBe('Monday 26 October')
+  it('sends express orders the same day before the cut-off hour set, and standard ones the next working day', () => {
+    const elevenAm = shopRules(settingsWith({ policies: { expressOn: true, expressCutoffHour: 11 } }))
+    expect(formatWeekdayDate(dispatchDate(mondayTen, elevenAm, 'express'))).toBe('Monday 26 October')
+    expect(formatWeekdayDate(dispatchDate(mondayNoon, elevenAm, 'express'))).toBe('Tuesday 27 October')
+    expect(formatWeekdayDate(dispatchDate(mondayNoon, STARTING_RULES, 'express'))).toBe('Monday 26 October')
+    for (const rules of [elevenAm, STARTING_RULES]) expect(formatWeekdayDate(dispatchDate(mondayTen, rules))).toBe('Tuesday 27 October')
   })
 
   it('works out the zone from the prefixes and the seller’s state, with the days set for it', () => {
@@ -92,8 +99,9 @@ describe('delivery follows the Delivery and Policies settings', () => {
     expect(zoneFor('570001', '29', rules)).toBe('sameState')
     // Maharashtra is no longer the home state.
     expect(zoneFor('411001', '27', rules)).toBe('rest')
+    // Out on Tuesday, the next working day, and four working days to the rest of Karnataka.
     const [standard] = deliveryOptions('570001', '29', mondayTen, rules)
-    expect(formatWeekdayDate(standard!.arrives)).toBe('Friday 30 October')
+    expect(formatWeekdayDate(standard!.arrives)).toBe('Saturday 31 October')
   })
 })
 
@@ -102,9 +110,18 @@ describe('the payment limits and totals follow the Policies settings', () => {
     const rules = shopRules(settingsWith({ policies: { upiMaxPerTransaction: 60_000_00, codMaxOrder: 70_000_00 } }))
     const t = totals([{ unitPrice: 68_500_00, quantity: 1, gstRule: apparel }], rules)
     expect(t).toMatchObject({ upiAvailable: false, codAvailable: true })
-    expect(methodAvailability(68_500_00, true, rules)).toEqual({ upi: false, card: true, netbanking: true, cod: true })
-    expect(methodAvailability(68_500_00, false, rules).cod).toBe(false)
-    expect(orderTotals({ subtotal: 68_500_00, deliveryFee: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }, rules)).toMatchObject({ upiAvailable: false, codAvailable: true })
+    expect(methodAvailability(t, true)).toEqual({ upi: false, card: true, netbanking: true, cod: true })
+    expect(methodAvailability(t, false).cod).toBe(false)
+    const stored = { subtotal: 68_500_00, deliveryMethod: 'standard' as const, deliveryFee: 0, codFee: 0, feeGstRate: 18, deliveryFeeTax: 0, codFeeTax: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }
+    expect(orderTotals(stored, rules)).toMatchObject({ upiAvailable: false, codAvailable: true })
+  })
+
+  it('charges the delivery and cash on delivery fees set, free from the amount set', () => {
+    const rules = shopRules(settingsWith({ policies: { freeDeliveryFrom: 1_499_00, standardFee: 99_00, codFee: 39_00, codMaxOrder: 1_200_00 } }))
+    const one = [{ unitPrice: 1_149_00, quantity: 1, gstRule: apparel }]
+    expect(totals(one, rules)).toMatchObject({ deliveryFee: 99_00, freeDeliveryShortfall: 350_00, total: 1_248_00, codAvailable: false })
+    expect(totals(one, rules, { payment: 'cod' })).toMatchObject({ codFee: 39_00, total: 1_287_00 })
+    expect(totals([{ ...one[0]!, quantity: 2 }], rules)).toMatchObject({ deliveryFee: 0, total: 2_298_00 })
   })
 })
 
@@ -152,13 +169,29 @@ describe('refunds and the product page follow the promises', () => {
 
   it('states the delivery, returns and cash-on-delivery words with the values set', () => {
     const settings = settingsWith({
-      policies: { returnDays: 15, expressFee: 900_00, expressCutoffHour: 11, codMaxOrder: 70_000_00, promises: { ...startingSettings.policies.promises, refundWindow: '2 to 4 working days' } },
+      policies: {
+        returnDays: 21,
+        freeDeliveryFrom: 1_499_00,
+        standardFee: 99_00,
+        expressOn: true,
+        expressFee: 900_00,
+        expressCutoffHour: 11,
+        codMaxOrder: 70_000_00,
+        codFee: 59_00,
+        promises: { ...startingSettings.policies.promises, refundWindow: '2 to 4 working days' },
+      },
       delivery: { ...startingSettings.delivery, expressCities: 'Mumbai and Pune', standardDays: { metro: 2, sameState: 3, rest: 6, remote: 9 } },
     })
     const [delivery, returns, cod] = deliveryParagraphs(68_500_00, 'Coat', settings)
-    expect(delivery).toBe('Free delivery across India, in 2 to 6 working days to most PIN codes. Express next-day delivery is available in Mumbai and Pune for ₹900 when you order by 11 am.')
-    expect(returns).toBe('Free returns within 15 days, with doorstep pickup. We refund to your original payment method within 2 to 4 working days of receiving the coat.')
-    expect(cod).toBe('Cash on delivery is available on orders up to ₹70,000.')
+    expect(delivery).toBe(
+      'Free delivery on orders of ₹1,499 or more, and ₹99 on smaller orders. We deliver in 2 to 6 working days from dispatch to most PIN codes. Express next-day delivery is available in Mumbai and Pune for ₹900 when you order by 11 am.',
+    )
+    expect(returns).toBe('Free returns within 21 days, with doorstep pickup. We refund to your original payment method within 2 to 4 working days of receiving the coat.')
+    expect(cod).toBe('Cash on delivery is available on orders up to ₹70,000, for a fee of ₹59.')
+    // Standard delivery free whatever the order, express off and no fee for cash: nothing said of them.
+    const plain = settingsWith({ policies: { freeDeliveryFrom: 0, expressOn: false, codFee: 0 } })
+    expect(deliveryParagraphs(699_00, 'Shirt', plain)[0]).toBe('Free delivery across India. We deliver in 3 to 5 working days from dispatch to most PIN codes.')
+    expect(deliveryParagraphs(699_00, 'Shirt', plain)[2]).toBe('Cash on delivery is available on orders up to ₹3,000.')
   })
 })
 
@@ -254,7 +287,8 @@ describe('a Policies document stored before EMI, gift notes and gift cards were 
     const parsed = policiesSettingsSchema.parse(older)
     for (const key of REMOVED) expect(parsed).not.toHaveProperty(key)
     for (const key of REMOVED_PROMISES) expect(parsed.promises).not.toHaveProperty(key)
-    expect(parsed).toEqual({ ...omit(older, REMOVED), promises: omit(older.promises, REMOVED_PROMISES) })
+    // Saved before the fees and the express switch too: they take the starting values (MONOCUFF.md §5).
+    expect(parsed).toEqual({ ...omit(older, REMOVED), ...STARTING_FEES, promises: omit(older.promises, REMOVED_PROMISES) })
   })
 
   it('gives the shop its rules from the values it keeps, with nothing for EMI', () => {
@@ -267,6 +301,36 @@ describe('a Policies document stored before EMI, gift notes and gift cards were 
     // EMI lengths both no-cost and with interest were refused before; they are no longer read.
     expect(policiesSettingsSchema.safeParse({ ...older, emiInterestMonths: [3, 6] }).success).toBe(true)
     expect(policiesSettingsSchema.safeParse({ ...older, returnDays: 2 }).success).toBe(false)
+  })
+})
+
+/** The money rules a Policies document saved before them starts with (src/theme/store.ts). */
+const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn: false, codFee: 49_00 }
+
+describe('the money rules in a Policies document (MONOCUFF.md §5)', () => {
+  const current = startingSettings.policies
+
+  it('start at free delivery from ₹999, ₹79 below it, express off, cash on delivery to ₹3,000 for ₹49, and 15-day returns', () => {
+    expect(current).toMatchObject({ ...STARTING_FEES, expressFee: 149_00, codMaxOrder: 3_000_00, upiMaxPerTransaction: 1_00_000_00, returnDays: 15 })
+    expect(STARTING_RULES).toMatchObject({ ...STARTING_FEES, expressFee: 149_00, codMaxOrder: 3_000_00 })
+  })
+
+  it('fill in the starting fees for a document saved without them, and keep a document’s own', () => {
+    const { freeDeliveryFrom, standardFee, expressOn, codFee, ...before } = current
+    expect(policiesSettingsSchema.parse(before)).toEqual(current)
+    void [freeDeliveryFrom, standardFee, expressOn, codFee]
+    const own = { ...current, freeDeliveryFrom: 1_499_00, standardFee: 99_00, expressOn: true, codFee: 0 }
+    expect(policiesSettingsSchema.parse(own)).toEqual(own)
+  })
+
+  it('refuse a fee or threshold out of range, in plain words', () => {
+    const problem = (change: Record<string, unknown>) => policiesSettingsSchema.safeParse({ ...current, ...change }).error?.issues[0]?.message
+    expect(problem({ standardFee: 1_001_00 })).toBe('Enter the standard delivery fee of ₹1,000 at most.')
+    expect(problem({ codFee: -1 })).toBe('Enter the cash on delivery fee of ₹0 or more.')
+    expect(problem({ freeDeliveryFrom: 1_00_001_00 })).toBe('Enter the order value for free delivery of ₹1,00,000 at most.')
+    expect(problem({ expressOn: 'yes' })).toBe('Choose whether express delivery is offered.')
+    expect(problem({ codMaxOrder: 5_00_001_00 })).toBe('Enter the cash on delivery limit of ₹5,00,000 at most.')
+    expect(problem({ returnDays: 6 })).toBe('Enter the days to return of at least 7.')
   })
 })
 
@@ -290,8 +354,20 @@ describe('the settings forms', () => {
     expect(contactSettingsSchema.parse(contactFromForm(contactToForm(startingSettings.contact)))).toEqual(startingSettings.contact)
     expect(policiesSettingsSchema.parse(policiesFromForm(policiesToForm(startingSettings.policies)))).toEqual(startingSettings.policies)
     expect(deliverySettingsSchema.parse(deliveryFromForm(deliveryToForm(startingSettings.delivery)))).toEqual(startingSettings.delivery)
-    // Amounts in rupees; nothing for EMI, which is not offered (MONOCUFF.md §5).
-    expect(policiesToForm(startingSettings.policies)).toMatchObject({ expressFee: '750', upiMaxPerTransaction: '1,00,000' })
+    // Amounts in rupees, the express switch as on or off; nothing for EMI, which is not offered (MONOCUFF.md §5).
+    expect(policiesToForm(startingSettings.policies)).toMatchObject({
+      freeDeliveryFrom: '999',
+      standardFee: '79',
+      expressOn: 'off',
+      expressFee: '149',
+      codMaxOrder: '3,000',
+      codFee: '49',
+      upiMaxPerTransaction: '1,00,000',
+    })
+    const form = policiesToForm(startingSettings.policies)
+    expect(policiesSettingsSchema.parse(policiesFromForm({ ...form, expressOn: 'on' })).expressOn).toBe(true)
+    // A switch left unanswered is refused rather than read as off.
+    expect(policiesSettingsSchema.safeParse(policiesFromForm({ ...form, expressOn: '' })).error?.issues[0]).toMatchObject({ path: ['expressOn'], message: 'Choose whether express delivery is offered.' })
     expect(Object.keys(policiesToForm(startingSettings.policies)).filter((name) => /emi/i.test(name))).toEqual([])
   })
 
@@ -307,6 +383,10 @@ describe('which facts follow a setting (Pages that state this)', () => {
   it('finds the facts a value changes, phrases included', () => {
     expect(factsFollowing('policies', 'returnDays')).toEqual(['returnDays'])
     expect(factsFollowing('policies', 'expressCutoffHour')).toEqual(['expressCutoff'])
+    expect(factsFollowing('policies', 'freeDeliveryFrom')).toEqual(['freeDeliveryFrom'])
+    expect(factsFollowing('policies', 'standardFee')).toEqual(['deliveryFee'])
+    expect(factsFollowing('policies', 'codFee')).toEqual(['codFee'])
+    expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['codMax'])
     expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
     expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressCities')).toEqual(['expressCities', 'standardTimes'])

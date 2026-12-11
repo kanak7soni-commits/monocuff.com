@@ -42,22 +42,24 @@ export const startingSettings: SiteSettings = {
   policies: {
     returnDays: p.returnDays,
     alterationDays: p.alterationDays,
+    freeDeliveryFrom: p.freeDeliveryFrom,
+    standardFee: p.standardFee,
+    expressOn: p.expressOn,
     expressFee: p.expressFee,
     expressCutoffHour: p.expressCutoffHour,
     upiMaxPerTransaction: p.upiMaxPerTransaction,
     codMaxOrder: p.codMaxOrder,
+    codFee: p.codFee,
     promises: {
       returnCheckDays: standIn.returnCheckDays,
       refundWindow: standIn.refundWindow,
       fastRefundWindow: standIn.fastRefundWindow,
       whatsappReply: standIn.whatsappReply,
-
       pickupHours: standIn.pickupHours,
       emailReply: standIn.emailReply,
       selfShipCap: STAND_IN_AMOUNTS.selfShipCap,
       damageReportHours: standIn.damageReportHours,
       faultMonths: standIn.faultMonths,
-
       alterationTurnaround: standIn.alterationTurnaround,
       fittingLength: standIn.fittingLength,
       deliveryAttempts: standIn.deliveryAttempts,

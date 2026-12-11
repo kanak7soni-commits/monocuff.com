@@ -208,9 +208,15 @@ describe('productJsonLd', () => {
         availability: 'https://schema.org/InStock',
         itemCondition: 'https://schema.org/NewCondition',
         seller: { '@type': 'Organization', '@id': 'https://www.monocuff.com/#organization', name: 'monocuff' },
-        hasMerchantReturnPolicy: { merchantReturnDays: 30, returnFees: 'https://schema.org/FreeReturn' },
+        hasMerchantReturnPolicy: { merchantReturnDays: 15, returnFees: 'https://schema.org/FreeReturn' },
+        // Free standard delivery at ₹999 or more (MONOCUFF.md §5).
         shippingDetails: { shippingRate: { value: '0.00', currency: 'INR' } },
       },
+    })
+    // One shirt below the threshold carries the standard fee.
+    expect(get(productJsonLd({ ...inkCoat, price: 699_00, compareAtPrice: null }, S), 'offers', 'shippingDetails')).toMatchObject({
+      shippingRate: { value: '79.00', currency: 'INR' },
+      deliveryTime: { handlingTime: { minValue: 1, maxValue: 1 } },
     })
     expect(get(doc, 'offers', 'priceSpecification')).toEqual([
       { '@type': 'UnitPriceSpecification', price: '68500.00', priceCurrency: 'INR', valueAddedTaxIncluded: true },

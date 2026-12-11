@@ -69,7 +69,7 @@ export function FactsMenu({ facts, target, serif = false, links = false, onInser
   const [q, setQ] = useState('')
   const range = useRef<{ start: number; end: number } | null>(null)
 
-  const offered = useMemo(() => facts.filter((f) => (!serif || !f.amount) && (links || !f.link)), [facts, serif, links])
+  const offered = useMemo(() => facts.filter((f) => f.offered && (!serif || !f.amount) && (links || !f.link)), [facts, serif, links])
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
     return offered.filter((f) => words.every((w) => `${f.label} ${f.description} ${f.value}`.toLowerCase().includes(w)))

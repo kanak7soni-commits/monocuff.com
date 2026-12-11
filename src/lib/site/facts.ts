@@ -30,6 +30,11 @@ export interface FactDefinition {
   /** Written as a link ([label](address)): use it where a link may go. */
   link?: boolean
   /**
+   * About express delivery, which the shop offers only while it is switched on (Settings, Policies):
+   * the facts menu offers it only then, so no new words promise express while it is off.
+   */
+  express?: boolean
+  /**
    * May be written inside a link's address (`addressFactsProblem`): `href`, an address of its own
    * worked out from a checked setting ({{phoneHref}}, {{whatsappHref}}); `mailto`, a checked email
    * address, straight after "mailto:" only. No other fact may: a later change to it would move a
@@ -96,13 +101,16 @@ export const FACTS = [
   { name: 'sessionCookie', label: 'Bag and sign-in cookie', description: 'The name of the cookie that keeps the bag and sign-in (fixed by the site).', group: 'Contact', compute: () => store.storageKeys.session },
   { name: 'sideCookie', label: 'Side cookie', description: 'The name of the cookie that remembers the side last browsed (fixed by the site). The shop sells men only, so it is not set.', group: 'Contact', compute: () => store.storageKeys.side },
 
-  // Policies
-  { name: 'returnDays', label: 'Days to return', description: 'How many days after delivery an item can be returned.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
+  // Policies: the money rules (MONOCUFF.md §5) and the return window
+  { name: 'returnDays', label: 'Days to return', description: 'How many days after delivery an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
   { name: 'alterationDays', label: 'Days for free alterations', description: 'How many days after delivery sleeve and hem alterations are complimentary.', group: 'Policies', compute: (s) => String(s.policies.alterationDays) },
-  { name: 'expressFee', label: 'Express delivery fee', description: 'The price of next-day express delivery.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.expressFee) },
-  { name: 'expressCutoff', label: 'Express cut-off time', description: 'Orders placed before this time go out the same day by express, for example 1 pm.', group: 'Policies', compute: (s) => hourLabel(s.policies.expressCutoffHour) },
+  { name: 'freeDeliveryFrom', label: 'Free delivery from', description: 'Standard delivery is free on orders of this much or more (the shirts after any discount), for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
+  { name: 'deliveryFee', label: 'Standard delivery fee', description: 'What standard delivery costs on a smaller order, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },
+  { name: 'expressFee', label: 'Express delivery fee', description: 'The price of next-day express delivery, while it is offered.', group: 'Policies', amount: true, express: true, compute: (s) => formatINR(s.policies.expressFee) },
+  { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time go out the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
   { name: 'upiMax', label: 'UPI limit', description: 'The largest payment by UPI.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
-  { name: 'codMax', label: 'Cash on delivery limit', description: 'The largest order paid in cash on delivery.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
+  { name: 'codMax', label: 'Cash on delivery limit', description: 'The largest order paid in cash on delivery: the shirts and the delivery, without the fee for paying in cash.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
+  { name: 'codFee', label: 'Cash on delivery fee', description: 'What paying in cash on delivery adds to an order, for example ₹49.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codFee) },
 
 
   // Service promises
@@ -126,7 +134,7 @@ export const FACTS = [
 
   // Delivery
   { name: 'carrier', label: 'Courier', description: 'The courier that delivers and collects returns.', group: 'Delivery', compute: (s) => s.delivery.carrier },
-  { name: 'expressCities', label: 'Express cities', description: 'The cities with next-day express delivery, for example Mumbai, Delhi NCR and Bengaluru.', group: 'Delivery', compute: (s) => s.delivery.expressCities },
+  { name: 'expressCities', label: 'Express cities', description: 'The cities the express PIN codes cover, for example Mumbai, Delhi NCR and Bengaluru: standard delivery reaches them soonest, and express goes there while it is offered.', group: 'Delivery', compute: (s) => s.delivery.expressCities },
   { name: 'standardDaysMetro', label: 'Days to the express cities', description: 'Working days for standard delivery to the express cities.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.metro) },
   { name: 'standardDaysSameState', label: 'Days within the home state', description: 'Working days for standard delivery within the home state.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.sameState) },
   { name: 'standardDaysRest', label: 'Days to the rest of India', description: 'Working days for standard delivery to the rest of India.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.rest) },
@@ -252,10 +260,15 @@ export interface FactOption {
   amount: boolean
   /** Written as a link. */
   link: boolean
+  /**
+   * Offered in the facts menu. An express fact is not while express delivery is switched off; it
+   * keeps its value all the same, so words already written with it still read.
+   */
+  offered: boolean
 }
 
-/** The facts menu's list, with each fact's value from `values`. */
-export function factOptions(values: FactValues): FactOption[] {
+/** The facts menu's list, with each fact's value from `values`; the express facts are offered only while express is on. */
+export function factOptions(values: FactValues, { expressOn = true }: { expressOn?: boolean } = {}): FactOption[] {
   return (FACTS as readonly FactDefinition[]).map((f) => ({
     name: f.name as FactName,
     label: f.label,
@@ -264,5 +277,6 @@ export function factOptions(values: FactValues): FactOption[] {
     value: values[f.name as FactName],
     amount: Boolean(f.amount),
     link: Boolean(f.link),
+    offered: expressOn || !f.express,
   }))
 }

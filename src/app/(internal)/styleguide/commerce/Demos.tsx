@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import { formatINR, type Paise } from '@/lib/money'
 
+import { pinCheckDelivery } from '@/lib/product-display'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { whatsappHref } from '@/lib/site/settings'
 import type { GarmentMeasurement } from '@/lib/size-chart'
@@ -18,7 +19,7 @@ import { WishlistButton } from '@/ui/WishlistButton'
 import styles from './commerce.module.css'
 
 /** The styleguide shows the starting content's promises (the shop reads the live settings). */
-const EXPRESS = { cities: startingSettings.delivery.expressCities, cutoffHour: startingSettings.policies.expressCutoffHour }
+const DELIVERY = pinCheckDelivery(startingSettings)
 const HELP = { whatsappHref: whatsappHref(startingSettings.contact.clientServices.phone), alterationDays: startingSettings.policies.alterationDays }
 
 export interface DemoProduct {
@@ -131,7 +132,7 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
         <WishlistButton productId={product.id} productName={product.name} initiallySaved={false} variant="button" image={{ src: product.image }} />
       </div>
       <div className={styles.rows}>
-        <PinCheck express={EXPRESS} />
+        <PinCheck delivery={DELIVERY} />
       </div>
       <SizeGuideDrawer
         help={HELP}

@@ -5,7 +5,7 @@ import { checkPinAction, type PinCheckResult } from '@/app/actions/checkout'
 import { hourLabel } from '@/content/facts'
 import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { expressDeliveryLine, standardDeliveryLine } from '@/lib/product-display'
+import { expressDeliveryLine, freeDeliveryLine, standardDeliveryLine, type PinCheckDelivery } from '@/lib/product-display'
 import { store } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -48,19 +48,13 @@ function expressText(result: PinCheckResult, now: Date, cutoffHour: number): str
   })
 }
 
-/** What the check says of express delivery before and after a PIN code (Settings, Policies and Delivery). */
-export interface PinCheckExpress {
-  /** "Mumbai, Delhi NCR and Bengaluru" */
-  cities: string
-  /** Orders placed before this hour (IST) go out the same day: 13 for 1 pm. */
-  cutoffHour: number
-}
+export type { PinCheckDelivery }
 
 export interface PinCheckProps {
   /** A PIN code known for this shopper (a saved address). Otherwise the remembered one is used. */
   initialPin?: string | null
-  /** The store's express delivery now, from its server parent (`getSettings()`). */
-  express: PinCheckExpress
+  /** The store's delivery now, from its server parent (`getSettings()`). */
+  delivery: PinCheckDelivery
   className?: string
 }
 
@@ -73,10 +67,11 @@ function subscribeStorage(onChange: () => void) {
 
 /**
  * The delivery check on the product page: "Delivering to 400050, Mumbai" with Change, the dated
- * promise and whether express is offered. The PIN code is checked with `checkPinAction` and
- * remembered in this browser (localStorage, under store.storageKeys.pin) so checkout can fill it in.
+ * promise, and then whether express is offered (while it is switched on) or the free-delivery
+ * rule. The PIN code is checked with `checkPinAction` and remembered in this browser (localStorage,
+ * under store.storageKeys.pin) so checkout can fill it in.
  */
-export function PinCheck({ initialPin, express, className }: PinCheckProps) {
+export function PinCheck({ initialPin, delivery, className }: PinCheckProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const changeRef = useRef<HTMLButtonElement>(null)
@@ -92,6 +87,8 @@ export function PinCheck({ initialPin, express, className }: PinCheckProps) {
   const [spoken, setSpoken] = useState('')
   /** Where focus goes after the next render, when the control that had it has gone. */
   const focusNext = useRef<'input' | 'change' | null>(null)
+  /** The promise's last line: express while it is switched on, otherwise what makes delivery free. */
+  const lastLine = (found: PinCheckResult) => (delivery.express ? expressText(found, new Date(), delivery.express.cutoffHour) : freeDeliveryLine(delivery))
 
   const phase: Phase =
     editing || (!result && (startPin === null || lookupFailed)) ? 'editing' : result ? 'showing' : 'starting'
@@ -144,7 +141,7 @@ export function PinCheck({ initialPin, express, className }: PinCheckProps) {
         [
           `Delivering to ${place(found)}.`,
           found.standardArrives ? standardDeliveryLine(found.standardArrives) : '',
-          expressText(found, new Date(), express.cutoffHour),
+          lastLine(found),
         ]
           .filter(Boolean)
           .join(' '),
@@ -185,7 +182,7 @@ export function PinCheck({ initialPin, express, className }: PinCheckProps) {
       <Icon name="parcel" size={20} className={styles.icon} />
       <div className={styles.body} aria-busy={phase === 'starting' || undefined}>
         {phase === 'starting' ? (
-          // The three lines of the promise it becomes ("Delivering to…", "Arrives…", express), at
+          // The three lines of the promise it becomes ("Delivering to…", "Arrives…", express or free delivery), at
           // their height, so nothing below moves when a remembered or saved PIN code is checked.
           <span className={styles.loading}>
             <Skeleton width="62%" height={14} />
@@ -236,13 +233,14 @@ export function PinCheck({ initialPin, express, className }: PinCheckProps) {
         {result && phase !== 'starting' ? (
           <>
             {result.standardArrives ? <span>{standardDeliveryLine(result.standardArrives)}</span> : null}
-            <span className={styles.muted}>{expressText(result, new Date(), express.cutoffHour)}</span>
+            <span className={styles.muted}>{lastLine(result)}</span>
           </>
         ) : null}
 
         {!result && phase === 'editing' ? (
           <span className={styles.muted}>
-            Free delivery across India. Express next day in {express.cities}.
+            {freeDeliveryLine(delivery)}
+            {delivery.express ? ` Express next day in ${delivery.express.cities}.` : null}
           </span>
         ) : null}
       </div>

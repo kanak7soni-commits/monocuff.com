@@ -46,7 +46,7 @@ export interface PaymentPageView {
   hostedPageUrl: string | null
   payee: string
   /** The store's payment limits now (Settings, Policies), for choosing another way to pay. */
-  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>
+  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codFee'>
   /** Client services on WhatsApp ("Need help? Chat on WhatsApp"). */
   whatsappHref: string
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
@@ -110,6 +110,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     rules: {
       upiMaxPerTransaction: rules.upiMaxPerTransaction,
       codMaxOrder: rules.codMaxOrder,
+      codFee: rules.codFee,
     },
     whatsappHref: whatsappHref(settings.contact.clientServices.phone),
     refundWindow: settings.policies.promises.refundWindow,

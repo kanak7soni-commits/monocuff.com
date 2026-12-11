@@ -135,12 +135,25 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
   }
 }
 
+/** The bag priced one way: paid online (UPI, card or net banking) or in cash on delivery, which adds its fee. */
+export interface PaymentTotals {
+  online: Totals
+  cod: Totals
+}
+
+/** The bag's totals at checkout, for each delivery method offered and each way to pay. */
+export interface CheckoutTotals {
+  standard: PaymentTotals
+  /** Null while express delivery is switched off (Settings, Policies). */
+  express: PaymentTotals | null
+}
+
 /**
- * The bag's totals for each delivery method, worked out by `totals()` exactly as the order will
- * be, so the checkout shows the real figure (express adds its fee, and the GST inside it) and the
- * payment choices that figure allows (UPI, cash on delivery).
+ * The bag's totals for each delivery method and way to pay, worked out by `totals()` exactly as the
+ * order will be, so checkout shows the real figure (the delivery fee, or free delivery; the cash on
+ * delivery fee once it is chosen; the GST inside them) and the payment choices that figure allows.
  */
-export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: ShopRules): Promise<{ standard: Totals; express: Totals }> {
+export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: ShopRules): Promise<CheckoutTotals> {
   const ids = [...new Set(cart.lines.map((l) => l.productId))]
   const gstRules = ids.length
     ? await db.select({ id: products.id, gstRule: products.gstRule }).from(products).where(inArray(products.id, ids))
@@ -151,8 +164,9 @@ export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: Sh
     quantity: l.quantity,
     gstRule: ruleById.get(l.productId) ?? ({ kind: 'apparel' } as const),
   }))
-  return {
-    standard: totals(priced, rules, { deliveryFee: 0 }),
-    express: totals(priced, rules, { deliveryFee: rules.expressFee }),
-  }
+  const both = (delivery: 'standard' | 'express'): PaymentTotals => ({
+    online: totals(priced, rules, { delivery }),
+    cod: totals(priced, rules, { delivery, payment: 'cod' }),
+  })
+  return { standard: both('standard'), express: rules.expressOn ? both('express') : null }
 }

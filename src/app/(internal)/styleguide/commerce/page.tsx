@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { pageMetadata } from '@/lib/metadata'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { cardImageSizes, pinCheckDelivery, stockLine } from '@/lib/product-display'
 import { galleryForColour } from '@/lib/product-page'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { modelNote } from '@/lib/size-chart'
@@ -26,7 +26,7 @@ import { BuyBoxDemo, ColourPickerState, SizeGuideDemo, SizePickerState, type Dem
 import styles from './commerce.module.css'
 
 /** The delivery check shows the starting content's express promise here (the shop reads the live settings). */
-const EXPRESS = { cities: startingSettings.delivery.expressCities, cutoffHour: startingSettings.policies.expressCutoffHour }
+const DELIVERY = pinCheckDelivery(startingSettings)
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
@@ -281,12 +281,12 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.grid2}>
             <Demo caption="Delivery check. Try 400050, then 403001, then 12345.">
               <div className={styles.rows} id="pin-check">
-                <PinCheck express={EXPRESS} />
+                <PinCheck delivery={DELIVERY} />
               </div>
             </Demo>
             <Demo caption="A PIN code from a saved address, checked as the page opens">
               <div className={styles.rows} id="pin-known">
-                <PinCheck initialPin="110017" express={EXPRESS} />
+                <PinCheck initialPin="110017" delivery={DELIVERY} />
               </div>
             </Demo>
             <Demo caption="Notify me for a sold-out size, on its own">

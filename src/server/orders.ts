@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
-import { deliveryOptions, isExpressEligible } from '@/lib/delivery'
+import { deliveryOptions, expressOffered } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { inclusiveBreakdown } from '@/lib/gst'
 import { orderNumberFor } from '@/lib/ids'
@@ -229,7 +229,11 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       fieldErrors: { 'address.stateCode': `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` },
     }
   }
-  if (input.deliveryMethod === 'express' && !isExpressEligible(pinInfo.pin, rules)) {
+  // Express is offered only while it is switched on (Settings, Policies), and only to its cities.
+  if (input.deliveryMethod === 'express' && !rules.expressOn) {
+    return { ok: false, message: 'Express delivery is not offered at the moment.', fieldErrors: { deliveryMethod: 'Choose standard delivery.' } }
+  }
+  if (input.deliveryMethod === 'express' && !expressOffered(pinInfo.pin, rules)) {
     return { ok: false, message: 'Express delivery is not available at this PIN code.', fieldErrors: { deliveryMethod: `Express delivery is available in ${settings.delivery.expressCities}.` } }
   }
 
@@ -254,7 +258,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     .where(inArray(products.id, cart.lines.map((l) => l.productId)))
   const productById = new Map(productRows.map((p) => [p.id, p]))
   const pricedInput = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: productById.get(l.productId)!.gstRule }))
-  const t = totals(pricedInput, rules, { deliveryFee: chosen.fee, placeOfSupplyStateCode: pinInfo.state.code })
+  // The fees and their GST are fixed here, with the order (MONOCUFF.md §5): cash on delivery adds its fee.
+  const t = totals(pricedInput, rules, { delivery: chosen.method, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code })
 
   // What the page showed, compared with the bag now (§13.3): a piece shown that has become
   // unavailable since (a side turned off while the shopper was paying) leaves the order, and the
@@ -360,7 +365,11 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         paymentStatus: isCod ? 'cash_on_delivery' : 'pending',
         paymentMethod: choice.method,
         deliveryMethod: chosen.method,
-        deliveryFee: chosen.fee,
+        deliveryFee: t.deliveryFee,
+        codFee: t.codFee,
+        feeGstRate: t.feeGstRate,
+        deliveryFeeTax: t.deliveryFeeTax,
+        codFeeTax: t.codFeeTax,
         subtotal: t.subtotal,
         taxTotal: t.tax,
         cgst: t.split!.cgst,
@@ -475,7 +484,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           return gstRule ? [{ unitPrice: l.unitPrice, quantity: l.quantity, gstRule }] : []
         }),
         rules,
-        { deliveryFee: chosen.fee, placeOfSupplyStateCode: pinInfo.state.code },
+        { delivery: chosen.method, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code },
       )
       return unavailableResult(names, repriced.total)
     }
@@ -492,6 +501,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       name: input.address.fullName,
       orderNumber: result.order.number,
       total: t.total,
+      deliveryFee: t.deliveryFee,
+      codFee: t.codFee,
       arrives: formatWeekdayDate(chosen.arrives),
       cashOnDelivery: true,
     })
@@ -603,6 +614,8 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     name: confirmed.shippingAddress.fullName,
     orderNumber: confirmed.number,
     total: confirmed.total,
+    deliveryFee: confirmed.deliveryFee,
+    codFee: confirmed.codFee,
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
   })
 }

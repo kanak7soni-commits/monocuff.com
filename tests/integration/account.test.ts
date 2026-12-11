@@ -237,7 +237,9 @@ describe('returns and payments for the account pages', () => {
   it('works out the return window from an order in the account list', async () => {
     const list = await listOrdersForUser(await userId(ANANYA))
     const mc0371 = list.find((o) => o.number === 'MC-0371')!
-    expect(returnsCloseOn(mc0371)?.toISOString()).toBe(new Date('2026-11-05T13:22:00+05:30').toISOString())
+    // Delivered at 1.22 pm on 6 October, with the 15-day window it was sold with.
+    expect(mc0371.returnDays).toBe(15)
+    expect(returnsCloseOn(mc0371)?.toISOString()).toBe(new Date('2026-10-21T13:22:00+05:30').toISOString())
     expect(returnsCloseOn(list.find((o) => o.number === 'MC-0396')!)).toBeNull()
   })
 })
@@ -378,7 +380,8 @@ describe('private pages, before they render (src/proxy.ts)', () => {
 })
 
 describe('return requests', () => {
-  const mc0371Open = new Date('2026-10-26T06:00:00Z')
+  // MC-0371 was delivered on 6 October: ten days later its 15-day window is open (MONOCUFF.md §5).
+  const mc0371Open = new Date('2026-10-16T06:00:00Z')
 
   it('refuses another customer’s order and the same item twice in one request', async () => {
     await signIn(ANANYA)

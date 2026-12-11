@@ -7,10 +7,9 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type Keyboa
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
 import { deliveryRowLabel } from '@/lib/order-summary'
-import type { Totals } from '@/lib/pricing'
 import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
-import type { CheckoutDefaults } from '@/server/checkout-defaults'
+import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
 import { hourLabel } from '@/content/facts'
 import type { ShopRules } from '@/lib/shop-rules'
 import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
@@ -45,8 +44,11 @@ export type { PaymentMethodKey }
 
 export interface CheckoutFormProps {
   cart: CartView
-  /** The bag priced for each delivery method (express adds its fee). */
-  totalsByMethod: { standard: Totals; express: Totals }
+  /**
+   * The bag priced for each delivery method offered (express only while it is switched on) and each
+   * way to pay (cash on delivery adds its fee), by totals() as the order will be.
+   */
+  totalsByMethod: CheckoutTotals
   defaults: CheckoutDefaults
   /** The lookup for the saved address's PIN code, done on the server. */
   initialPin: PinCheckResult | null
@@ -55,7 +57,7 @@ export interface CheckoutFormProps {
   netbankingBanks: string[]
   /** The server's clock (ISO), for "Arrives tomorrow" and the express cut-off. */
   now: string
-  /** The store's rules now (Settings, Policies and Delivery): the payment limits and the express cut-off. */
+  /** The store's rules now (Settings, Policies and Delivery): the payment limits, the cash on delivery fee and the express cut-off. */
   rules: ShopRules
   /** What the page states from the store's settings. */
   words: CheckoutWords
@@ -192,11 +194,14 @@ export function CheckoutForm({
   }, [focusTarget])
 
   const pinInfo = delivery.info && delivery.pin === address.pin ? delivery.info : null
-  const expressOffered = Boolean(pinInfo?.express)
-  const deliveryMethod = deliveryChoice === 'express' && expressOffered ? 'express' : 'standard'
-  const totals = totalsByMethod[deliveryMethod]
-  const available = methodAvailability(totals.total, true, rules)
+  // Express only while it is switched on (the server priced it) and offered at this PIN code.
+  const expressTotals = pinInfo?.express ? totalsByMethod.express : null
+  const deliveryMethod = deliveryChoice === 'express' && expressTotals ? 'express' : 'standard'
+  const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : totalsByMethod.standard
+  const available = methodAvailability(priced.online, true)
   const method = effectiveMethod(payment, available)
+  // Cash on delivery adds its fee; every other way to pay is the order without it.
+  const totals = method === 'cod' ? priced.cod : priced.online
   const arrives = deliveryMethod === 'express' ? pinInfo?.express?.arrives : pinInfo?.standardArrives
   const deliveryLabel = arrives ? deliveryRowLabel(deliveryMethod, arrives) : deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'
 
@@ -345,7 +350,7 @@ export function CheckoutForm({
     )
 
   const summary = (id: string) => (
-    <OrderSummary id={id} lines={cart.lines} totals={totals} deliveryLabel={deliveryLabel} />
+    <OrderSummary id={id} lines={cart.lines} totals={totals} deliveryLabel={deliveryLabel} freeDeliveryProgress />
   )
 
   // Pieces in the bag whose side is turned off are left out of the order and the summary; a quiet note
@@ -551,9 +556,9 @@ export function CheckoutForm({
                   onChange={() => setDeliveryChoice('standard')}
                   title="Standard delivery"
                   description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : 'Enter your PIN code to see the delivery date'}
-                  aside={<Price amount={totalsByMethod.standard.deliveryFee} />}
+                  aside={<Price amount={totalsByMethod.standard.online.deliveryFee} />}
                 />
-                {pinInfo?.express ? (
+                {pinInfo?.express && expressTotals ? (
                   <RadioCard
                     id="co-dm-express"
                     name="co-delivery"
@@ -562,7 +567,7 @@ export function CheckoutForm({
                     onChange={() => setDeliveryChoice('express')}
                     title="Express delivery"
                     description={expressDescription(pinInfo.express.arrives, now, rules.expressCutoffHour)}
-                    aside={<Price amount={pinInfo.express.fee} />}
+                    aside={<Price amount={expressTotals.online.deliveryFee} />}
                   />
                 ) : null}
               </RadioCardGroup>
@@ -582,7 +587,8 @@ export function CheckoutForm({
                   setPayment(next)
                   clearError('payment', 'payment.upiId', 'payment.bank', 'payment.method')
                 }}
-                total={totals.total}
+                totals={priced.online}
+                codTotals={priced.cod}
                 allowCod
                 netbankingBanks={netbankingBanks}
                 errors={errors}

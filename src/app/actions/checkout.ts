@@ -16,7 +16,7 @@ export interface PinCheckResult {
   stateName?: string
   /** "Thursday 29 October" */
   standardArrives?: string
-  /** Present when next-day express delivery is offered at this PIN code. */
+  /** Present when next-day express delivery is offered at this PIN code (switched on, and an express city). */
   express?: { arrives: string; fee: number }
   message?: string
 }
@@ -26,7 +26,8 @@ export async function checkPinAction(pin: string): Promise<PinCheckResult> {
   if (typeof pin !== 'string' || pin.length > 12) return { ok: false, pin: '', message: 'We could not find that PIN code. Please check it.' }
   const info = lookupPinCode(pin)
   if (!info) return { ok: false, pin, message: 'We could not find that PIN code. Please check it.' }
-  const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date(), await getShopRules())
+  const rules = await getShopRules()
+  const [standard, express] = deliveryOptions(info.pin, info.state.code, new Date(), rules)
   return {
     ok: true,
     pin: info.pin,
@@ -34,7 +35,7 @@ export async function checkPinAction(pin: string): Promise<PinCheckResult> {
     stateCode: info.state.code,
     stateName: info.state.name,
     standardArrives: standard ? formatWeekdayDate(standard.arrives) : undefined,
-    express: express ? { arrives: formatWeekdayDate(express.arrives), fee: express.fee } : undefined,
+    express: express ? { arrives: formatWeekdayDate(express.arrives), fee: rules.expressFee } : undefined,
   }
 }
 

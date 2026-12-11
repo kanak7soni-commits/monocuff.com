@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rupees } from '@/lib/money'
-import { deliveryOptions, dispatchDate, isExpressEligible } from '@/lib/delivery'
+import { deliveryOptions, dispatchDate, expressOffered, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
 import { asSizeSystem, heightLabel, sizeLabel } from '@/lib/sizes'
 import { STARTING_RULES as R } from '@/lib/shop-rules'
@@ -12,25 +11,34 @@ describe('delivery', () => {
   const mondayBeforeCutoff = new Date('2026-10-26T04:30:00Z')
   const mondayAfterCutoff = new Date('2026-10-26T08:30:00Z')
 
+  // Express switched on, as the office can (it starts off: MONOCUFF.md §5).
+  const withExpress = { ...R, expressOn: true }
+
   it('does not dispatch on Sunday', () => {
     expect(formatWeekdayDate(dispatchDate(sundayMorning, R))).toBe('Monday 26 October')
+    expect(formatWeekdayDate(dispatchDate(sundayMorning, withExpress, 'express'))).toBe('Monday 26 October')
   })
-  it('dispatches the same day before 1 pm and the next working day after', () => {
-    expect(formatWeekdayDate(dispatchDate(mondayBeforeCutoff, R))).toBe('Monday 26 October')
+  it('sends standard orders the next working day, and express ones the same day before 1 pm', () => {
+    expect(formatWeekdayDate(dispatchDate(mondayBeforeCutoff, R))).toBe('Tuesday 27 October')
     expect(formatWeekdayDate(dispatchDate(mondayAfterCutoff, R))).toBe('Tuesday 27 October')
+    expect(formatWeekdayDate(dispatchDate(mondayBeforeCutoff, withExpress, 'express'))).toBe('Monday 26 October')
+    expect(formatWeekdayDate(dispatchDate(mondayAfterCutoff, withExpress, 'express'))).toBe('Tuesday 27 October')
   })
-  it('offers express only in Mumbai, Delhi NCR and Bengaluru', () => {
+  it('offers express only while it is switched on, and only in Mumbai, Delhi NCR and Bengaluru', () => {
     expect(isExpressEligible('400050', R)).toBe(true)
     expect(isExpressEligible('110017', R)).toBe(true)
     expect(isExpressEligible('560001', R)).toBe(true)
     expect(isExpressEligible('380015', R)).toBe(false)
-    expect(deliveryOptions('380015', '24', mondayBeforeCutoff, R)).toHaveLength(1)
+    expect(expressOffered('400050', R)).toBe(false)
+    expect(expressOffered('400050', withExpress)).toBe(true)
+    expect(deliveryOptions('400050', '27', mondayBeforeCutoff, R)).toHaveLength(1)
+    expect(deliveryOptions('380015', '24', mondayBeforeCutoff, withExpress)).toHaveLength(1)
   })
-  it('promises Mumbai standard delivery in three working days', () => {
-    const [standard, express] = deliveryOptions('400050', '27', mondayBeforeCutoff, R)
-    expect(formatWeekdayDate(standard!.arrives)).toBe('Thursday 29 October')
+  it('promises Mumbai standard delivery three working days after dispatch, and express the next day', () => {
+    const [standard, express] = deliveryOptions('400050', '27', mondayBeforeCutoff, withExpress)
+    expect(formatWeekdayDate(standard!.arrives)).toBe('Friday 30 October')
     expect(formatWeekdayDate(express!.arrives)).toBe('Tuesday 27 October')
-    expect(express!.fee).toBe(rupees(750))
+    expect(express!.method).toBe('express')
   })
   it('formats times in the house style', () => {
     expect(formatTime(new Date('2026-10-25T02:42:00Z'))).toBe('8:12 am')

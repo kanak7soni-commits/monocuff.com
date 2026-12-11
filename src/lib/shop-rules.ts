@@ -1,10 +1,11 @@
 /**
- * The store's rules that the shop's sums and promises follow: delivery (express PIN codes, its fee
- * and cut-off, standard days, remote areas), the payment limits (UPI, cash on delivery) and the
- * seller's GST state (CGST + SGST within it, IGST elsewhere). They are live settings, edited in the
- * office (Settings, Policies and Delivery; Contact and legal for the GSTIN), so the pure functions
- * that use them (src/lib/delivery, pricing, order-summary) take them as an argument rather than
- * reading src/theme/store.ts.
+ * The store's rules that the shop's sums and promises follow: delivery (its fees and the free
+ * delivery threshold, express when it is switched on, its PIN codes, fee and cut-off, standard days,
+ * remote areas), the payment limits and the cash on delivery fee, and the seller's GST state (CGST +
+ * SGST within it, IGST elsewhere). They are live settings, edited in the office (Settings, Policies
+ * and Delivery; Contact and legal for the GSTIN), so the pure functions that use them
+ * (src/lib/delivery, pricing, order-summary) take them as an argument rather than reading
+ * src/theme/store.ts.
  *
  * Server code gets them with `shopRules(await getSettings())`; a Client Component receives them as a
  * prop from its server parent. Plain data, safe to send to the browser.
@@ -19,7 +20,14 @@ export type DeliveryZone = 'metro' | 'sameState' | 'rest' | 'remote'
 export interface ShopRules {
   /** The seller's GST state code, from the GSTIN's first two digits ("27" for Maharashtra). */
   sellerStateCode: string
-  /** Next-day express delivery: its price (GST inclusive), the hour orders must be placed by (IST) and its PIN code prefixes. */
+  /** Standard delivery is free when the goods, after any discount, come to this or more; below it, it costs `standardFee` (GST inclusive). */
+  freeDeliveryFrom: Paise
+  standardFee: Paise
+  /**
+   * Next-day express delivery, offered only while `expressOn`: its price (GST inclusive), the hour
+   * express orders must be placed by to go out the same day (IST) and its PIN code prefixes.
+   */
+  expressOn: boolean
   expressFee: Paise
   expressCutoffHour: number
   expressPrefixes: readonly string[]
@@ -27,9 +35,11 @@ export interface ShopRules {
   remotePrefixes: readonly string[]
   /** Working days from dispatch for standard delivery, by zone. */
   standardDays: Readonly<Record<DeliveryZone, number>>
-  /** The largest payment by UPI and the largest order paid in cash on delivery. */
+  /** The largest payment by UPI and the largest order paid in cash on delivery (before its fee). */
   upiMaxPerTransaction: Paise
   codMaxOrder: Paise
+  /** Added to an order paid in cash on delivery (GST inclusive). */
+  codFee: Paise
 }
 
 /** The rules from the store's settings. */
@@ -37,6 +47,9 @@ export function shopRules(settings: Pick<SiteSettings, 'contact' | 'policies' | 
   const { policies: p, delivery: d } = settings
   return {
     sellerStateCode: sellerStateCode(settings.contact.gstin),
+    freeDeliveryFrom: p.freeDeliveryFrom,
+    standardFee: p.standardFee,
+    expressOn: p.expressOn,
     expressFee: p.expressFee,
     expressCutoffHour: p.expressCutoffHour,
     expressPrefixes: [...d.expressPrefixes],
@@ -44,6 +57,7 @@ export function shopRules(settings: Pick<SiteSettings, 'contact' | 'policies' | 
     standardDays: { ...d.standardDays },
     upiMaxPerTransaction: p.upiMaxPerTransaction,
     codMaxOrder: p.codMaxOrder,
+    codFee: p.codFee,
   }
 }
 

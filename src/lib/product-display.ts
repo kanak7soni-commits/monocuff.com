@@ -4,6 +4,10 @@
  * components, so the wording is tested once and every page says the same thing.
  */
 
+import { store } from '@/theme/store'
+import { formatINR } from './money'
+import type { SiteSettings } from './site/settings'
+
 /** A size counts as low when this many or fewer are left ("Only 2 left"). */
 export const LOW_SIZE_STOCK = 2
 
@@ -132,9 +136,43 @@ export function cardImageSizes(columns: GridColumns = DEFAULT_GRID_COLUMNS): str
 
 /* ───────────────────────── Delivery promise ───────────────────────── */
 
-/** "Arrives Thursday 29 October. Free delivery." */
+/** "Arrives Thursday 29 October." What it costs is the next line's, or the bag's (free from the threshold). */
 export function standardDeliveryLine(arrives: string): string {
-  return `Arrives ${arrives}. Free delivery.`
+  return `Arrives ${arrives}.`
+}
+
+/** What the product page's delivery check says of delivery before and after a PIN code (src/ui/PinCheck). */
+export interface PinCheckDelivery {
+  /** Standard delivery is free from this much in goods, and costs `standardFee` below it (paise). */
+  freeDeliveryFrom: number
+  standardFee: number
+  /** Express delivery while it is switched on; null while it is off, when nothing promises it. */
+  express: {
+    /** "Mumbai, Delhi NCR and Bengaluru" */
+    cities: string
+    /** Express orders placed before this hour (IST) go out the same day: 13 for 1 pm. */
+    cutoffHour: number
+  } | null
+}
+
+/** The delivery check's rules from the store's settings (Settings, Policies and Delivery). */
+export function pinCheckDelivery(settings: Pick<SiteSettings, 'policies' | 'delivery'>): PinCheckDelivery {
+  const { policies } = settings
+  return {
+    freeDeliveryFrom: policies.freeDeliveryFrom,
+    standardFee: policies.standardFee,
+    express: policies.expressOn ? { cities: settings.delivery.expressCities, cutoffHour: policies.expressCutoffHour } : null,
+  }
+}
+
+/**
+ * The free-delivery rule as the delivery check states it (MONOCUFF.md §8): "Free delivery on orders
+ * of ₹999 or more.", or "Free delivery across India." while standard delivery costs nothing at all.
+ * One line of the buy box on a 390 px phone, like the express line it stands in for while express
+ * is off.
+ */
+export function freeDeliveryLine(rules: { freeDeliveryFrom: number; standardFee: number }): string {
+  return rules.freeDeliveryFrom > 0 && rules.standardFee > 0 ? `Free delivery on orders of ${formatINR(rules.freeDeliveryFrom)} or more.` : 'Free delivery across India.'
 }
 
 /**
@@ -161,15 +199,17 @@ export function expressDeliveryLine(
 }
 
 /**
- * Every form the express line takes with the starting express fee and cut-off, at its longest
- * (the longest weekday and month it can name): the sentences tests/e2e/product.spec.ts sets in the
- * promise at 390 px to prove it keeps its placeholder's height at any hour. Before the cut-off the
- * day is named only on a Saturday, so it is always Monday (src/lib/delivery.ts: no Sunday
- * dispatch or delivery).
+ * Every form the promise's last line takes with the starting fees and cut-off, at its longest (the
+ * longest weekday and month it can name): the express line while express is on, the free-delivery
+ * line while it is off. tests/e2e/product.spec.ts sets each in the promise at 390 px to prove it
+ * keeps its placeholder's height at any hour. Before the cut-off the day is named only on a
+ * Saturday, so it is always Monday (src/lib/delivery.ts: no Sunday dispatch or delivery).
  */
+const STARTING_EXPRESS_FEE = formatINR(store.policies.expressFee)
 export const EXPRESS_LINE_SAMPLES: readonly string[] = [
-  expressDeliveryLine({ arrives: 'Wednesday 30 September', fee: '₹750' }, { tomorrow: 'Wednesday 30 September', beforeCutoff: true, cutoff: '1 pm' }),
-  expressDeliveryLine({ arrives: 'Wednesday 30 September', fee: '₹750' }, { tomorrow: 'Tuesday 29 September', beforeCutoff: false, cutoff: '1 pm' }),
-  expressDeliveryLine({ arrives: 'Monday 30 September', fee: '₹750' }, { tomorrow: 'Sunday 29 September', beforeCutoff: true, cutoff: '1 pm' }),
+  expressDeliveryLine({ arrives: 'Wednesday 30 September', fee: STARTING_EXPRESS_FEE }, { tomorrow: 'Wednesday 30 September', beforeCutoff: true, cutoff: '1 pm' }),
+  expressDeliveryLine({ arrives: 'Wednesday 30 September', fee: STARTING_EXPRESS_FEE }, { tomorrow: 'Tuesday 29 September', beforeCutoff: false, cutoff: '1 pm' }),
+  expressDeliveryLine({ arrives: 'Monday 30 September', fee: STARTING_EXPRESS_FEE }, { tomorrow: 'Sunday 29 September', beforeCutoff: true, cutoff: '1 pm' }),
   expressDeliveryLine(null, { tomorrow: 'Tuesday 29 September', beforeCutoff: true, cutoff: '1 pm' }),
+  freeDeliveryLine(store.policies),
 ]

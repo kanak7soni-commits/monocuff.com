@@ -3,6 +3,7 @@
  * summaries, stock lines, delivery promises, size conversions, the size guide table and tracking.
  */
 import { describe, expect, it } from 'vitest'
+import { startingSettings } from '@/lib/site/starting-settings'
 import {
   cardImageSizes,
   cardLabel,
@@ -11,6 +12,8 @@ import {
   EXPRESS_LINE_SAMPLES,
   sizeStockNote,
   standardDeliveryLine,
+  freeDeliveryLine,
+  pinCheckDelivery,
   stockBySize,
   stockLine,
 } from '@/lib/product-display'
@@ -123,8 +126,16 @@ describe('card image sizes', () => {
 
 describe('delivery promise', () => {
   const options = { tomorrow: 'Tuesday 27 October', cutoff: '1 pm' }
-  it('dates standard delivery', () => {
-    expect(standardDeliveryLine('Thursday 29 October')).toBe('Arrives Thursday 29 October. Free delivery.')
+  it('dates standard delivery, and states what makes it free', () => {
+    expect(standardDeliveryLine('Thursday 29 October')).toBe('Arrives Thursday 29 October.')
+    expect(freeDeliveryLine({ freeDeliveryFrom: 999_00, standardFee: 79_00 })).toBe('Free delivery on orders of ₹999 or more.')
+    expect(freeDeliveryLine({ freeDeliveryFrom: 0, standardFee: 79_00 })).toBe('Free delivery across India.')
+    expect(freeDeliveryLine({ freeDeliveryFrom: 999_00, standardFee: 0 })).toBe('Free delivery across India.')
+  })
+  it('gives the delivery check its rules: express only while it is switched on', () => {
+    expect(pinCheckDelivery(startingSettings)).toEqual({ freeDeliveryFrom: 999_00, standardFee: 79_00, express: null })
+    const on = { ...startingSettings, policies: { ...startingSettings.policies, expressOn: true } }
+    expect(pinCheckDelivery(on).express).toEqual({ cities: 'Mumbai, Delhi NCR and Bengaluru', cutoffHour: 13 })
   })
   it('offers express next day by the cut-off, and dates it when the next working day is further off', () => {
     const express = { arrives: 'Tuesday 27 October', fee: '₹750' }
@@ -146,10 +157,11 @@ describe('delivery promise', () => {
   })
   it('gives the samples the phone layout test sets in the promise, each form at its longest', () => {
     expect(EXPRESS_LINE_SAMPLES).toEqual([
-      'Express next day for ₹750 if you order by 1 pm.',
-      'Express for ₹750 by Wednesday 30 September.',
-      'Express for ₹750 by Monday if you order by 1 pm.',
+      'Express next day for ₹149 if you order by 1 pm.',
+      'Express for ₹149 by Wednesday 30 September.',
+      'Express for ₹149 by Monday if you order by 1 pm.',
       'Express delivery is not available to this PIN code.',
+      'Free delivery on orders of ₹999 or more.',
     ])
   })
 })

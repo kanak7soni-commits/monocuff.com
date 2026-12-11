@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { STARTING_RULES } from '@/lib/shop-rules'
 import {
   arrivalLabel,
+  feesPhrase,
   deliveryRowLabel,
   itemNames,
   orderSummaryRows,
@@ -41,11 +42,26 @@ describe('order summary helpers', () => {
   })
 
   it('uses the stored totals as they are', () => {
-    const t = orderTotals({ subtotal: 137_000_00, deliveryFee: 750_00, taxTotal: 20_898_00, total: 137_750_00, lines: [line] }, STARTING_RULES)
-    expect(t).toMatchObject({ itemCount: 2, subtotal: 137_000_00, deliveryFee: 750_00, tax: 20_898_00, total: 137_750_00 })
+    const t = orderTotals(
+      { subtotal: 137_000_00, deliveryMethod: 'express', deliveryFee: 750_00, codFee: 0, feeGstRate: 18, deliveryFeeTax: 114_41, codFeeTax: 0, taxTotal: 20_898_00, total: 137_750_00, lines: [line] },
+      STARTING_RULES,
+    )
+    expect(t).toMatchObject({ itemCount: 2, subtotal: 137_000_00, delivery: 'express', deliveryFee: 750_00, deliveryFeeTax: 114_41, tax: 20_898_00, total: 137_750_00, freeDeliveryShortfall: 0 })
     expect(t).not.toHaveProperty('emiFrom')
     expect(t.upiAvailable).toBe(false)
     expect(t.codAvailable).toBe(false)
+  })
+
+  it('reads a cash on delivery order’s fees as stored, and judges the ways to pay without the cash fee', () => {
+    const one = { ...line, quantity: 1 }
+    const t = orderTotals(
+      { subtotal: 699_00, deliveryMethod: 'standard', deliveryFee: 79_00, codFee: 49_00, feeGstRate: 5, deliveryFeeTax: 3_76, codFeeTax: 2_33, taxTotal: 39_38, total: 827_00, lines: [one] },
+      { ...STARTING_RULES, upiMaxPerTransaction: 778_00, codMaxOrder: 778_00 },
+    )
+    expect(t).toMatchObject({ deliveryFee: 79_00, codFee: 49_00, codFeeTax: 2_33, total: 827_00, upiAvailable: true, codAvailable: true })
+    expect(feesPhrase(t)).toBe('with ₹79 for delivery and ₹49 for cash on delivery')
+    expect(feesPhrase({ deliveryFee: 0, codFee: 0 })).toBe('with free delivery')
+    expect(feesPhrase({ deliveryFee: 0, codFee: 49_00 })).toBe('with free delivery and ₹49 for cash on delivery')
   })
 
   it('writes dates and delivery rows in words', () => {

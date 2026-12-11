@@ -95,14 +95,25 @@ export const store = {
     shortText: 'Order by 3 November for delivery before Diwali',
     link: { label: 'Book a fitting', href: '/services/fittings' },
   },
+  /**
+   * The money rules a new store starts with (MONOCUFF.md §5); the office changes them (Settings,
+   * Policies). Amounts are in paise and include GST.
+   */
   policies: {
-    returnDays: 30,
+    /** Days from delivery to return or exchange a piece. */
+    returnDays: 15,
     alterationDays: 30,
-    /** Amounts are in paise. */
-    expressFee: 75_000,
+    /** Standard delivery: free when the goods (after any discount) come to this or more; the fee below it. */
+    freeDeliveryFrom: 999_00,
+    standardFee: 79_00,
+    /** Next-day express delivery: off to start with; its fee and cut-off hour apply only once it is switched on. */
+    expressOn: false,
+    expressFee: 149_00,
     expressCutoffHour: 13,
     upiMaxPerTransaction: 1_00_000_00,
-    codMaxOrder: 50_000_00,
+    /** Cash on delivery: for orders up to this (goods and delivery, not the fee itself), and its fee. */
+    codMaxOrder: 3_000_00,
+    codFee: 49_00,
   },
   delivery: {
     /** PIN code prefixes where express next-day delivery is offered (Mumbai, Delhi NCR, Bengaluru). */

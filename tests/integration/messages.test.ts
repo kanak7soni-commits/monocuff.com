@@ -94,14 +94,17 @@ describe('customer messages', () => {
       whatsapp: true,
       name: 'Ananya Rao',
       orderNumber: 'MC-0418',
-      total: 88_300_00,
+      total: 778_00,
+      deliveryFee: 79_00,
+      codFee: 0,
       arrives: 'Thursday 29 October',
     })
     const email = await latest('ananya.rao@gmail.com', 'order-confirmed')
     const whatsapp = await latest('+919820041873', 'order-confirmed')
     expect(email.subject).toBe('Your order MC-0418 is confirmed')
+    // The total and the fees in it (MONOCUFF.md §5).
     expect(email.body).toBe(
-      'Thank you, Ananya. Your monocuff order MC-0418 is confirmed (₹88,300). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.',
+      'Thank you, Ananya. Your monocuff order MC-0418 is confirmed (₹778, with ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.',
     )
     expect(whatsapp.channel).toBe('whatsapp')
     expect(whatsapp.body).toBe(email.body)
@@ -124,14 +127,16 @@ describe('customer messages', () => {
       whatsapp: false,
       name: 'Meera Iyer',
       orderNumber: 'MC-0419',
-      total: 15_250_00,
+      total: 1_198_00,
+      deliveryFee: 0,
+      codFee: 49_00,
       arrives: 'Friday 30 October',
       cashOnDelivery: true,
     })
     const sms = await latest('+919900012345', 'order-confirmed')
     expect(sms.channel).toBe('sms')
     expect(sms.body).toBe(
-      'Thank you, Meera. Your monocuff order MC-0419 is confirmed. It arrives Friday 30 October; please keep ₹15,250 ready in cash for the courier. We will send the tracking number as soon as Delhivery collects your parcel.',
+      'Thank you, Meera. Your monocuff order MC-0419 is confirmed. It arrives Friday 30 October; please keep ₹1,198 ready in cash for the courier (with free delivery and ₹49 for cash on delivery). We will send the tracking number as soon as Delhivery collects your parcel.',
     )
     expectHouseStyle(sms.body)
   })

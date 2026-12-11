@@ -136,6 +136,8 @@ async function insertOrder(input: {
       paymentMethod: 'card',
       deliveryMethod: 'standard',
       deliveryFee: 0,
+      feeGstRate: 5,
+      deliveryFeeTax: 0,
       subtotal: input.total,
       taxTotal: tax,
       igst: tax,

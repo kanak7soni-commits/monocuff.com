@@ -78,6 +78,13 @@
       "when": 1797007836925,
       "tag": "0010_remove_gift_cards_page",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797022685637,
+      "tag": "0011_order_fees",
+      "breakpoints": true
     }
   ]
 }

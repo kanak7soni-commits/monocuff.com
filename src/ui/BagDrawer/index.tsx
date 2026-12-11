@@ -195,6 +195,7 @@ function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCar
             lines={cart.lines}
             totals={cart.totals}
             deliveryLabel={deliveryLabel}
+            freeDeliveryProgress
             editable
             renderLine={(line) => <BagLine line={line} onChange={editor.onLineChange} />}
           />

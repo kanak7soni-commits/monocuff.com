@@ -20,7 +20,7 @@ import { contrastFailures, contrastMessage, roleColours } from '@/lib/site/contr
 import { checkCopy, problemsByField, type CopyField } from '@/lib/site/copy-checks'
 import { pageFields, storyFields } from '@/lib/site/copy-fields'
 import { DOCUMENT_KEYS, DOCUMENTS, documentDefinition } from '@/lib/site/documents'
-import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces } from '@/lib/site/facts'
+import { FACTS, factValues, resolveFacts, startingFacts, tokenFacts, unknownFacts, withFacts, strayBraces, factOptions } from '@/lib/site/facts'
 import { errorsAfterReorder, errorsUnder, getIn, insertItem, moveItem, removeItem, rowsMoved, setIn } from '@/lib/site/edit'
 import { hrefShapeAllowed, isPhotoAddress, linkKind } from '@/lib/site/fields'
 import { builtInPhotos, photographCreditLine } from '@/lib/site/media'
@@ -235,8 +235,13 @@ describe('facts', () => {
       expect(fact.description).toMatch(/\.$/)
       expect(startingFacts[fact.name], fact.name).not.toBe('')
     }
-    expect(startingFacts.returnDays).toBe('30')
-    expect(startingFacts.expressFee).toBe('₹750')
+    expect(startingFacts.returnDays).toBe('15')
+    expect(startingFacts.expressFee).toBe('₹149')
+    // The money rules (MONOCUFF.md §5).
+    expect(startingFacts.freeDeliveryFrom).toBe('₹999')
+    expect(startingFacts.deliveryFee).toBe('₹79')
+    expect(startingFacts.codFee).toBe('₹49')
+    expect(startingFacts.codMax).toBe('₹3,000')
     expect(startingFacts.season).toBe(store.season)
     // The telephone is written once in store.ts; its call and WhatsApp links follow it.
     expect(startingFacts.phoneLink).toBe(`[${store.clientServices.phone}](tel:+912269000418)`)
@@ -265,8 +270,17 @@ describe('facts', () => {
     expect(values.expressCutoff).toBe('3 pm')
   })
 
+  it('offer the express facts only while express delivery is switched on, and keep their values all the same', () => {
+    const off = factOptions(startingFacts, { expressOn: false })
+    expect(off.filter((f) => !f.offered).map((f) => f.name)).toEqual(['expressFee', 'expressCutoff'])
+    expect(off.find((f) => f.name === 'expressFee')!.value).toBe('₹149')
+    expect(factOptions(startingFacts, { expressOn: true }).every((f) => f.offered)).toBe(true)
+    // The money rules are offered whatever express does.
+    for (const name of ['freeDeliveryFrom', 'deliveryFee', 'codFee', 'codMax', 'returnDays']) expect(off.find((f) => f.name === name), name).toMatchObject({ offered: true })
+  })
+
   it('are filled in, and anything that is not one is found', () => {
-    expect(withFacts('Returns within {{returnDays}} days, or {{ returnDays }}.', startingFacts)).toBe('Returns within 30 days, or 30.')
+    expect(withFacts('Returns within {{returnDays}} days, or {{ returnDays }}.', startingFacts)).toBe('Returns within 15 days, or 15.')
     expect(withFacts('{{returnDay}} days', startingFacts)).toBe('{{returnDay}} days')
     expect(unknownFacts('{{returnDay}} and {{returnDays}} and {{season}}')).toEqual(['returnDay'])
     expect(strayBraces('{{return days}}')).toBe(true)

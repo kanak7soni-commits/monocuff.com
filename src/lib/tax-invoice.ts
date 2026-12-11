@@ -1,16 +1,20 @@
 /**
- * The rows of a GST tax invoice, from an order's stored lines. Each line's tax was fixed when the
- * order was placed; here it is split into CGST and SGST (supply within the seller's state) or
- * shown as IGST (supply to another state), and the express delivery charge, a service taxed at
- * 18%, becomes a row of its own. The split is rounded line by line so the columns add up to the
- * order's own CGST and SGST.
+ * The rows of a GST tax invoice, from an order's stored lines and fees. Each line's tax was fixed
+ * when the order was placed, and so were the fees' (src/lib/pricing.ts): the delivery fee and the
+ * cash on delivery fee are rows of their own, each with its taxable value, rate and GST, taxed at the
+ * goods' rate (MONOCUFF.md §5; orders placed before then: an express charge at 18%). Here the tax is
+ * split into CGST and SGST (supply within the seller's state) or shown as IGST (supply to another
+ * state). The split is rounded row by row so the columns add up to the order's own CGST and SGST,
+ * and the rows add up to the order's total.
  */
 
 import type { Paise } from './money'
 
-/** SAC for courier services, the express delivery charge. */
+/**
+ * SAC for courier services, written on the fee rows. The fees are taxed with the goods, at their
+ * rate; which code an accountant wants on them is to be confirmed (DESIGN.md §16).
+ */
 export const DELIVERY_SAC = '996812'
-export const DELIVERY_GST_RATE = 18
 
 export interface InvoiceLineInput {
   description: string
@@ -29,8 +33,9 @@ export interface InvoiceLineInput {
 export interface InvoiceRow {
   description: string
   detail?: string
-  /** HSN for goods, SAC for the delivery service. */
+  /** HSN for goods, SAC for a fee. */
   code: string
+  codeKind: 'HSN' | 'SAC'
   quantity: number
   /** Value before tax of one piece. */
   unitTaxable: Paise
@@ -52,38 +57,74 @@ export interface InvoiceTotals {
   total: Paise
 }
 
+/** A fee as the order keeps it: what was charged (GST inclusive), its value before tax, its GST and rate. */
+export interface InvoiceFee {
+  /** "Delivery", "Express delivery", "Cash on delivery fee" */
+  description: string
+  amount: Paise
+  taxable: Paise
+  tax: Paise
+  rate: number
+}
+
 export interface InvoiceInput {
   lines: readonly InvoiceLineInput[]
-  /** GST-inclusive delivery charge (0 for standard delivery). */
-  deliveryFee: Paise
+  /** The order's fees (`orderFees`): none when delivery was free and it was paid online. */
+  fees: readonly InvoiceFee[]
   /** True when the place of supply is another state than the seller's. */
   interState: boolean
   /** The order's stored CGST, so the rows add up to it exactly. */
   cgst?: Paise
 }
 
-export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: InvoiceTotals } {
-  const items = input.lines.map((l) => ({
-    description: l.description,
-    detail: l.detail,
-    code: l.hsn,
-    quantity: l.quantity,
-    taxable: l.taxable,
-    tax: l.tax,
-    rate: l.gstRate,
-  }))
-  if (input.deliveryFee > 0) {
-    const taxable = Math.round((input.deliveryFee * 100) / (100 + DELIVERY_GST_RATE))
-    items.push({
-      description: 'Express delivery',
-      detail: undefined,
-      code: DELIVERY_SAC,
-      quantity: 1,
-      taxable,
-      tax: input.deliveryFee - taxable,
-      rate: DELIVERY_GST_RATE,
+/** The fees an order was charged, as stored when it was placed: each fee above zero, delivery first. */
+export function orderFees(order: {
+  deliveryMethod: 'standard' | 'express'
+  deliveryFee: Paise
+  deliveryFeeTax: Paise
+  codFee: Paise
+  codFeeTax: Paise
+  feeGstRate: number
+}): InvoiceFee[] {
+  const fees: InvoiceFee[] = []
+  if (order.deliveryFee > 0) {
+    fees.push({
+      description: order.deliveryMethod === 'express' ? 'Express delivery' : 'Delivery',
+      amount: order.deliveryFee,
+      taxable: order.deliveryFee - order.deliveryFeeTax,
+      tax: order.deliveryFeeTax,
+      rate: order.feeGstRate,
     })
   }
+  if (order.codFee > 0) {
+    fees.push({ description: 'Cash on delivery fee', amount: order.codFee, taxable: order.codFee - order.codFeeTax, tax: order.codFeeTax, rate: order.feeGstRate })
+  }
+  return fees
+}
+
+export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: InvoiceTotals } {
+  const items = [
+    ...input.lines.map((l) => ({
+      description: l.description,
+      detail: l.detail,
+      code: l.hsn,
+      codeKind: 'HSN' as const,
+      quantity: l.quantity,
+      taxable: l.taxable,
+      tax: l.tax,
+      rate: l.gstRate,
+    })),
+    ...input.fees.map((f) => ({
+      description: f.description,
+      detail: undefined,
+      code: DELIVERY_SAC,
+      codeKind: 'SAC' as const,
+      quantity: 1,
+      taxable: f.taxable,
+      tax: f.tax,
+      rate: f.rate,
+    })),
+  ]
 
   const halves = items.map((i) => Math.floor(i.tax / 2))
   if (!input.interState && input.cgst !== undefined) {
@@ -106,6 +147,7 @@ export function invoiceRows(input: InvoiceInput): { rows: InvoiceRow[]; totals: 
       description: i.description,
       ...(i.detail ? { detail: i.detail } : {}),
       code: i.code,
+      codeKind: i.codeKind,
       quantity: i.quantity,
       unitTaxable: Math.round(i.taxable / i.quantity),
       taxable: i.taxable,

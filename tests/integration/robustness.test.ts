@@ -232,8 +232,8 @@ describe('a double click on Request return', () => {
   it('books one collection and refuses the second request for the same item', async () => {
     const [ananya] = await db.select({ id: users.id }).from(users).where(eq(users.mobile, '+919820041873'))
     const browser = newBrowser()
-    // MC-0371 was delivered recently enough to be returned on 26 October.
-    const now = new Date('2026-10-26T06:00:00Z')
+    // MC-0371 was delivered recently enough to be returned on 16 October (within its 15 days).
+    const now = new Date('2026-10-16T06:00:00Z')
     const results = await asBrowser(browser, async () => {
       await signInAs(ananya!.id)
       const info = await getReturnable('MC-0371', now)

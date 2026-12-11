@@ -169,6 +169,19 @@
   font-weight: 600;
 }
 
+/* "Add ₹150 more for free delivery.": a hint in the thread's colour, nothing while delivery is free. */
+.progress {
+  margin: 0;
+  padding: 10px 18px 0;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--thread-text);
+}
+
+.progress:empty {
+  padding: 0;
+}
+
 .notes {
   display: flex;
   flex-direction: column;

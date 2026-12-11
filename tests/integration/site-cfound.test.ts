@@ -188,7 +188,7 @@ describe('the announcement (the worked example)', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.notes?.map((n) => n.message).join(' ')).toMatch(/exclamation/)
-    expect((await getSettings()).announcement.text).toBe('Free returns within 30 days, click here!')
+    expect((await getSettings()).announcement.text).toBe('Free returns within 15 days, click here!')
     expect((await readStoredDocument('settings.announcement')).text).toBe('Free returns within {{returnDays}} days, click here!')
   })
 

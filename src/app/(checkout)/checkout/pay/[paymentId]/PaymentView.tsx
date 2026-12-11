@@ -551,7 +551,7 @@ function ChooseAnother({
     bank: netbankingBanks[0] ?? '',
   })
   const [upiError, setUpiError] = useState<string | null>(null)
-  const method = effectiveMethod(state, methodAvailability(view.amount, false, view.rules))
+  const method = effectiveMethod(state, methodAvailability(view.order.totals, false))
 
   function pay() {
     if (method === 'upi' && state.upiFlow === 'collect' && !looksLikeUpiId(state.upiId)) {
@@ -575,7 +575,7 @@ function ChooseAnother({
           setState(next)
           setUpiError(null)
         }}
-        total={view.amount}
+        totals={view.order.totals}
         allowCod={false}
         netbankingBanks={netbankingBanks}
         errors={errors}

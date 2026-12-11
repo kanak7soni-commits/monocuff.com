@@ -127,30 +127,47 @@ describe('getCheckoutDefaults', () => {
 })
 
 describe('getDeliveryTotals', () => {
-  it('prices the bag for standard and express delivery as the order will be priced', async () => {
+  it('prices the bag for each delivery method and way to pay as the order will be priced', async () => {
+    // The Linen Shirt, ₹1,199: free standard delivery (₹999 or more).
     const linen = await variantId('the-linen-shirt', 'M')
     await addToBag(linen.id)
     const cart = await getCart()
     const { standard, express } = await getDeliveryTotals(cart, STARTING_RULES)
-    expect(standard.total).toBe(cart.totals.total)
-    expect(standard.deliveryFee).toBe(0)
-    expect(express.deliveryFee).toBe(750_00)
-    expect(express.total).toBe(cart.totals.total + 750_00)
-    // The express fee carries 18% GST inside it.
-    expect(express.tax - standard.tax).toBe(750_00 - Math.round((750_00 * 100) / 118))
+    expect(standard.online.total).toBe(cart.totals.total)
+    expect(standard.online).toMatchObject({ deliveryFee: 0, codFee: 0, total: 1_199_00 })
+    // Cash on delivery adds its ₹49 fee, with 5% GST inside it (the shirt's rate).
+    expect(standard.cod).toMatchObject({ deliveryFee: 0, codFee: 49_00, codFeeTax: 2_33, total: 1_248_00 })
+    expect(standard.cod.tax - standard.online.tax).toBe(2_33)
+    // Express is switched off to start with (MONOCUFF.md §5): nothing priced for it.
+    expect(express).toBeNull()
+    const on = await getDeliveryTotals(cart, { ...STARTING_RULES, expressOn: true })
+    expect(on.express!.online).toMatchObject({ delivery: 'express', deliveryFee: 149_00, deliveryFeeTax: 7_10, total: 1_348_00 })
+    expect(on.express!.cod.total).toBe(1_397_00)
     // A shirt is well within the cash-on-delivery and UPI limits.
-    expect(standard.codAvailable).toBe(true)
-    expect(standard.upiAvailable).toBe(true)
+    expect(standard.online.codAvailable).toBe(true)
+    expect(standard.online.upiAvailable).toBe(true)
     // Over the limit for cash, the totals say so.
     const strict = await getDeliveryTotals(cart, { ...STARTING_RULES, codMaxOrder: 1_000_00 })
-    expect(strict.standard.codAvailable).toBe(false)
+    expect(strict.standard.online.codAvailable).toBe(false)
     // EMI is not offered (MONOCUFF.md §5): no figure for it, whatever the total.
-    expect(standard).not.toHaveProperty('emiFrom')
+    expect(standard.online).not.toHaveProperty('emiFrom')
+  })
+
+  it('charges ₹79 for delivery below ₹999 of goods, and says how much more makes it free', async () => {
+    jar.clear()
+    const cuban = await variantId('the-cuban-collar-shirt', 'L')
+    await addToBag(cuban.id)
+    const cart = await getCart()
+    expect(cart.totals).toMatchObject({ subtotal: 699_00, deliveryFee: 79_00, deliveryFeeTax: 3_76, freeDeliveryShortfall: 300_00, total: 778_00 })
+    const { standard } = await getDeliveryTotals(cart, STARTING_RULES)
+    expect(standard.online.total).toBe(778_00)
+    expect(standard.cod.total).toBe(827_00)
   })
 
   it('is zero for an empty bag', async () => {
     const { standard } = await getDeliveryTotals({ lines: [] }, STARTING_RULES)
-    expect(standard.total).toBe(0)
+    expect(standard.online.total).toBe(0)
+    expect(standard.cod.total).toBe(0)
   })
 })
 
@@ -297,7 +314,8 @@ describe('setOrderWhatsappUpdates', () => {
       .orderBy(desc(outbox.createdAt))
       .limit(1)
     expect(sms!.body).toContain(`Your monocuff order ${placed.orderNumber} is confirmed.`)
-    expect(sms!.body).toContain('please keep ₹999 ready in cash for the courier.')
+    // The Oxford Shirt at ₹999 travels free; paying in cash adds the ₹49 fee (MONOCUFF.md §5).
+    expect(sms!.body).toContain('please keep ₹1,048 ready in cash for the courier (with free delivery and ₹49 for cash on delivery).')
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
       ok: false,

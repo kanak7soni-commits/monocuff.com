@@ -189,11 +189,12 @@ describe('sign in with a one-time code', () => {
 })
 
 describe('returns', () => {
-  it('opens a return for the Seersucker Shirt within 30 days and keeps the window closed for older orders', async () => {
+  it('opens a return for the Seersucker Shirt within 15 days and keeps the window closed for older orders', async () => {
     const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
     await signInAs(ananya!.id)
 
-    const now = new Date('2026-10-26T06:00:00Z')
+    // Ten days after MC-0371 was delivered on 6 October: inside the 15-day window (MONOCUFF.md §5).
+    const now = new Date('2026-10-16T06:00:00Z')
     const info = await getReturnable('MC-0371', now)
     expect(info!.open).toBe(true)
     const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!

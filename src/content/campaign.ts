@@ -153,15 +153,16 @@ export const atelier = atelierWith(startingFacts)
 /**
  * The services band at the foot of both home pages (Our services), with each fact's value from
  * `f`. The days stay with their number, and "it" with "wear", on a no-break space, as the band has
- * always set them.
+ * always set them. Delivery is free from the free-delivery threshold (MONOCUFF.md §5): the amount is
+ * stated in the delivery row, in the shop face, never in the sentence, which is set in the house face.
  */
 export function servicesWith(f: FactValues) {
   return {
     title: 'Our services',
-    sentence: `Delivery and returns are complimentary across India, as are sleeve and hem alterations within ${f.alterationDays}\u00a0days. We repair what we make for as long as you wear\u00a0it.`,
+    sentence: `Returns are complimentary across India, as are sleeve and hem alterations within ${f.alterationDays}\u00a0days. We repair what we make for as long as you wear\u00a0it.`,
     fittingLink: 'Book a fitting',
     whatsappLink: 'Chat with a client advisor on WhatsApp',
-    delivery: { name: 'Delivery and returns', text: `Complimentary across India. Free returns within ${f.returnDays}\u00a0days, with doorstep pickup.` },
+    delivery: { name: 'Delivery and returns', text: `Free delivery on orders of ${f.freeDeliveryFrom} or more. Free returns within ${f.returnDays}\u00a0days, with doorstep pickup.` },
     alterations: { name: 'Alterations', text: `Complimentary sleeve and hem alterations within ${f.alterationDays}\u00a0days.` },
     repairs: { name: 'Repairs', text: 'For everything we make, for as long as you own it.' },
   }

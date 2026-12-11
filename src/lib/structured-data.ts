@@ -17,6 +17,7 @@
 import { store } from '@/theme/store'
 import { absoluteUrl, canonicalUrl } from './metadata'
 import { assertPaise, type Paise } from './money'
+import { deliveryFeeFor } from './pricing'
 import type { SiteSettings } from './site/settings'
 
 /** The settings the organisation and website nodes describe. */
@@ -263,16 +264,20 @@ export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>): Json
   }
 }
 
-/** Free standard delivery across India: dispatched within a day, then the standard transit times. */
-export function shippingDetailsNode(settings: Pick<SiteSettings, 'delivery'>): JsonLdNode {
+/**
+ * Standard delivery across India for one piece at this price: free from the free-delivery threshold,
+ * the standard fee below it (src/lib/pricing.ts); dispatched the next working day, then the standard
+ * transit times.
+ */
+export function shippingDetailsNode(settings: Pick<SiteSettings, 'delivery' | 'policies'>, price: Paise): JsonLdNode {
   const days = Object.values(settings.delivery.standardDays)
   return {
     '@type': 'OfferShippingDetails',
-    shippingRate: { '@type': 'MonetaryAmount', value: '0.00', currency: CURRENCY },
+    shippingRate: { '@type': 'MonetaryAmount', value: paiseToDecimal(deliveryFeeFor('standard', price, settings.policies)), currency: CURRENCY },
     shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
     deliveryTime: {
       '@type': 'ShippingDeliveryTime',
-      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 1, unitCode: 'DAY' },
       transitTime: { '@type': 'QuantitativeValue', minValue: Math.min(...days), maxValue: Math.max(...days), unitCode: 'DAY' },
     },
   }
@@ -309,7 +314,7 @@ export function productJsonLd(product: ProductLdInput, settings: OfferSettings, 
     itemCondition: `${SCHEMA}/NewCondition`,
     seller: organizationRef(settings.store.name),
     hasMerchantReturnPolicy: returnPolicyNode(settings),
-    shippingDetails: shippingDetailsNode(settings),
+    shippingDetails: shippingDetailsNode(settings, product.price),
   }
 
   const rated = product.rating != null && product.rating > 0 && product.reviewCount > 0

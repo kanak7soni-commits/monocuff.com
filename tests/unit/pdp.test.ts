@@ -200,15 +200,20 @@ describe('withIllustrationNotes', () => {
 })
 
 describe('deliveryParagraphs', () => {
-  it('states delivery, express, returns and cash on delivery for the price', () => {
-    const [delivery, returns, cod] = deliveryParagraphs(60_000_00, 'Shirt', startingSettings)
-    expect(delivery).toBe(
-      'Free delivery across India, in 3 to 5 working days to most PIN codes. Express next-day delivery is available in Mumbai, Delhi NCR and Bengaluru for ₹750 when you order by 1 pm.',
-    )
-    expect(returns).toBe('Free returns within 30 days, with doorstep pickup. We refund to your original payment method within 5 to 7 working days of receiving the shirt.')
-    expect(cod).toBe('Cash on delivery is not available on orders above ₹50,000.')
-    expect(deliveryParagraphs(999_00, 'Shirt', startingSettings)[2]).toBe('Cash on delivery is available on orders up to ₹50,000.')
+  it('states what delivery costs, returns and cash on delivery for the price, and no express while it is off', () => {
+    const [delivery, returns, cod] = deliveryParagraphs(699_00, 'Shirt', startingSettings)
+    expect(delivery).toBe('Free delivery on orders of ₹999 or more, and ₹79 on smaller orders. We deliver in 3 to 5 working days from dispatch to most PIN codes.')
+    expect(delivery).not.toMatch(/express|next-day/i)
+    expect(returns).toBe('Free returns within 15 days, with doorstep pickup. We refund to your original payment method within 5 to 7 working days of receiving the shirt.')
+    expect(cod).toBe('Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49.')
+    // One piece whose price and delivery come to more than the limit cannot be paid in cash.
+    expect(deliveryParagraphs(3_001_00, 'Shirt', startingSettings)[2]).toBe('Cash on delivery is not available on orders above ₹3,000.')
     expect(deliveryParagraphs(999_00, 'Garment', startingSettings)[1]).toContain('of receiving it.')
+  })
+
+  it('states express while it is switched on', () => {
+    const on = { ...startingSettings, policies: { ...startingSettings.policies, expressOn: true } }
+    expect(deliveryParagraphs(699_00, 'Shirt', on)[0]).toContain('Express next-day delivery is available in Mumbai, Delhi NCR and Bengaluru for ₹149 when you order by 1 pm.')
   })
 
   it('never uses an exclamation mark or a middot', () => {

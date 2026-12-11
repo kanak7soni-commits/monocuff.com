@@ -420,7 +420,18 @@ export const orders = pgTable(
     paymentStatus: paymentStatusEnum('payment_status').notNull().default('unpaid'),
     paymentMethod: paymentMethodEnum('payment_method').$type<PaymentMethod>(),
     deliveryMethod: deliveryMethodEnum('delivery_method').notNull(),
+    /*
+     * The fees, as totals() gave them when the order was placed (src/lib/pricing.ts; MONOCUFF.md §5):
+     * a fee changed later in the office applies to new orders only. Each includes its GST, taxed at
+     * `fee_gst_rate`, the highest GST rate among the order's lines (orders placed before these
+     * columns: an express charge taxed at 18%). `tax_total` includes the fees' GST.
+     */
     deliveryFee: integer('delivery_fee').notNull(),
+    /** Only on an order paid in cash on delivery. */
+    codFee: integer('cod_fee').notNull().default(0),
+    feeGstRate: integer('fee_gst_rate').notNull(),
+    deliveryFeeTax: integer('delivery_fee_tax').notNull(),
+    codFeeTax: integer('cod_fee_tax').notNull().default(0),
     subtotal: integer('subtotal').notNull(),
     taxTotal: integer('tax_total').notNull(),
     cgst: integer('cgst').notNull().default(0),

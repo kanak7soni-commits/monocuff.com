@@ -177,14 +177,29 @@ export const promisesSchema = z.object({
 })
 export type Promises = z.output<typeof promisesSchema>
 
+/*
+ * The money rules (MONOCUFF.md §5). Every amount is in paise and includes GST. The fees, the
+ * free-delivery threshold and the express switch came after the first stored documents, so each has
+ * a default (the starting value, src/theme/store.ts): a document saved before them still parses,
+ * with the starting rules, and is saved again with them.
+ */
 export const policiesSettingsSchema = z.object({
   returnDays: count('the days to return', 7, 365),
   alterationDays: count('the days for complimentary alterations', 0, 365),
+  /** Standard delivery is free when the goods, after any discount, come to this or more (₹0: always free). */
+  freeDeliveryFrom: paise('the order value for free delivery', 1_00_000).default(store.policies.freeDeliveryFrom),
+  /** Standard delivery below that amount. */
+  standardFee: paise('the standard delivery fee', 1_000).default(store.policies.standardFee),
+  /** Next-day express delivery is offered (to the PIN codes of Settings, Delivery) only while this is on. */
+  expressOn: z.boolean({ error: 'Choose whether express delivery is offered.' }).default(store.policies.expressOn),
   expressFee: paise('the express delivery fee', 10_000),
-  /** Orders placed before this hour (24-hour clock, IST) go out the same day by express. */
+  /** Express orders placed before this hour (24-hour clock, IST) go out the same day. */
   expressCutoffHour: count('the express cut-off hour', 8, 20),
   upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
+  /** Cash on delivery for orders up to this: the goods after any discount and the delivery, not its own fee. */
   codMaxOrder: paise('the cash on delivery limit', 5_00_000),
+  /** Added to an order paid in cash on delivery. */
+  codFee: paise('the cash on delivery fee', 1_000).default(store.policies.codFee),
   promises: promisesSchema,
 })
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>

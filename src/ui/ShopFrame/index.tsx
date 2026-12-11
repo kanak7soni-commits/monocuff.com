@@ -37,7 +37,7 @@ async function Frame({ children, scope: given }: { children: ReactNode; scope?: 
   const scope = given ?? live
   return (
     <ShopScopeProvider scope={scope}>
-    <BagProvider promises={{ returnDays: policies.returnDays, upiMaxPerTransaction: policies.upiMaxPerTransaction }}>
+    <BagProvider promises={{ returnDays: policies.returnDays, upiMaxPerTransaction: policies.upiMaxPerTransaction, freeDeliveryFrom: policies.freeDeliveryFrom }}>
       <div className={styles.frame}>
         <a href="#main" className="skip-link">
           Skip to content

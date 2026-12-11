@@ -281,10 +281,10 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     estimated: string
   }) {
     // Priced as the shop prices an order (src/lib/pricing.ts), under the starting rules: standard
-    // delivery, so no delivery fee.
+    // delivery, free from ₹999 of goods and ₹79 below (MC-0287, one ₹699 shirt), paid online.
     const priced = input.lines.map((l) => ({ unitPrice: rupees(l.priceRupees), quantity: 1, gstRule: l.gstRule }))
     const lines = input.lines.map((l, i) => ({ l, price: priced[i]!.unitPrice, b: priceLine(priced[i]!) }))
-    const sum = totals(priced, STARTING_RULES, { deliveryFee: 0, placeOfSupplyStateCode: snapshot.stateCode })
+    const sum = totals(priced, STARTING_RULES, { delivery: 'standard', payment: input.method, placeOfSupplyStateCode: snapshot.stateCode })
     const placedAt = ist(input.placed)
     const [o] = await db
       .insert(s.orders)
@@ -298,6 +298,10 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         paymentMethod: input.method,
         deliveryMethod: 'standard',
         deliveryFee: sum.deliveryFee,
+        codFee: sum.codFee,
+        feeGstRate: sum.feeGstRate,
+        deliveryFeeTax: sum.deliveryFeeTax,
+        codFeeTax: sum.codFeeTax,
         subtotal: sum.subtotal,
         taxTotal: sum.tax,
         ...sum.split!,

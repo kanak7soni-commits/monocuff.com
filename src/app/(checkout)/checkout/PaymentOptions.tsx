@@ -1,7 +1,8 @@
 'use client'
 
 import { type ReactNode } from 'react'
-import { formatINR, type Paise } from '@/lib/money'
+import { formatINR } from '@/lib/money'
+import type { Totals } from '@/lib/pricing'
 import type { ShopRules } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
@@ -23,19 +24,20 @@ export interface PaymentState {
   bank: string
 }
 
-/** The store's payment limits (Settings, Policies), as the server gives them (`shopRules`). */
-export type PaymentRules = Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>
+/** The store's payment limits and the cash on delivery fee (Settings, Policies), as the server gives them (`shopRules`). */
+export type PaymentRules = Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codFee'>
 
 /**
- * Which methods this amount allows under the store's limits (to start with: UPI up to ₹1,00,000,
- * cash on delivery up to ₹50,000). Order placement checks the same limits.
+ * Which methods the order allows, as its totals say (src/lib/pricing.ts: UPI up to ₹1,00,000 a
+ * payment; cash on delivery while the goods and delivery come to ₹3,000 or less, to start with).
+ * Order placement checks the same.
  */
-export function methodAvailability(total: Paise, allowCod: boolean, rules: PaymentRules): Record<PaymentMethodKey, boolean> {
+export function methodAvailability(totals: Pick<Totals, 'upiAvailable' | 'codAvailable'>, allowCod: boolean): Record<PaymentMethodKey, boolean> {
   return {
-    upi: total <= rules.upiMaxPerTransaction,
+    upi: totals.upiAvailable,
     card: true,
     netbanking: true,
-    cod: allowCod && total <= rules.codMaxOrder,
+    cod: allowCod && totals.codAvailable,
   }
 }
 
@@ -67,8 +69,10 @@ export function paymentInput(state: PaymentState, method: PaymentMethodKey) {
 export interface PaymentOptionsProps {
   value: PaymentState
   onChange: (next: PaymentState) => void
-  /** The amount to pay, which decides what is offered. */
-  total: Paise
+  /** The order paid online (UPI, card or net banking): what it allows, and the amount a QR code asks for. */
+  totals: Totals
+  /** The order paid in cash on delivery, with its fee: the amount to keep ready. */
+  codTotals?: Totals
   /** Cash on delivery is offered at checkout, not once an order has been placed. */
   allowCod: boolean
   netbankingBanks: readonly string[]
@@ -77,7 +81,7 @@ export interface PaymentOptionsProps {
   idPrefix: string
   /** Names the group for assistive technology; the page heading says "Payment". */
   legend: ReactNode
-  /** The store's payment limits now, from the server parent. */
+  /** The store's payment limits and cash on delivery fee now, from the server parent. */
   rules: PaymentRules
 }
 
@@ -90,7 +94,8 @@ export interface PaymentOptionsProps {
 export function PaymentOptions({
   value,
   onChange,
-  total,
+  totals,
+  codTotals,
   allowCod,
   netbankingBanks,
   errors = {},
@@ -98,7 +103,7 @@ export function PaymentOptions({
   legend,
   rules,
 }: PaymentOptionsProps) {
-  const available = methodAvailability(total, allowCod, rules)
+  const available = methodAvailability(totals, allowCod)
   const method = effectiveMethod(value, available)
   const set = (patch: Partial<PaymentState>) => onChange({ ...value, ...patch })
   const radio = (key: PaymentMethodKey) => ({
@@ -147,7 +152,7 @@ export function PaymentOptions({
             </Field>
           ) : (
             <p className={styles.note}>
-              Once you place your order, we will show a QR code for <Price amount={total} size="sm" className={styles.inlinePrice} /> to
+              Once you place your order, we will show a QR code for <Price amount={totals.total} size="sm" className={styles.inlinePrice} /> to
               scan with any UPI app.
             </p>
           )}
@@ -211,12 +216,20 @@ export function PaymentOptions({
         <RadioCard
           {...radio('cod')}
           title={<span className={styles.method}>Cash on delivery</span>}
-          description="Pay in cash when your order arrives"
+          description={
+            rules.codFee > 0 ? (
+              <>
+                Pay in cash when your order arrives, for a fee of <span className="price">{formatINR(rules.codFee)}</span>
+              </>
+            ) : (
+              'Pay in cash when your order arrives'
+            )
+          }
           disabledReason={`Not available on orders above ${formatINR(rules.codMaxOrder)}`}
         >
           <p className={styles.note}>
-            Please keep <Price amount={total} size="sm" className={styles.inlinePrice} /> ready for the courier. We confirm your
-            order at once.
+            Please keep <Price amount={(codTotals ?? totals).total} size="sm" className={styles.inlinePrice} /> ready for the courier. We
+            confirm your order at once.
           </p>
         </RadioCard>
       ) : null}

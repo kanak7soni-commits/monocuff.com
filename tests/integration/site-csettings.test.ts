@@ -14,6 +14,7 @@ import { documentHistory, readDocument } from '@/server/admin/site/documents'
 import { whereSettingsStated } from '@/server/admin/site/settings'
 import { factUsage } from '@/server/admin/site/usage'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
+import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
 import { contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staffActions, variants } from '@/server/db/schema'
 import { checkPinAction } from '@/app/actions/checkout'
@@ -317,10 +318,12 @@ describe('Pages that state this', () => {
 
 describe('what checkout showed is what is charged', () => {
   /** What the checkout page showed for this bag and delivery: its lines and total, as the form posts them. */
-  async function shown(deliveryMethod: 'standard' | 'express' = 'standard') {
+  /** What checkout shows for the bag: its lines, and the total for the delivery method and way to pay (cash on delivery adds its fee). */
+  async function shown(deliveryMethod: 'standard' | 'express' = 'standard', payment: 'online' | 'cod' = 'online') {
     const [cart, rules] = await Promise.all([getCart(), getShopRules()])
-    const fee = deliveryMethod === 'express' ? rules.expressFee : 0
-    return { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), total: cart.totals.total + fee }
+    const priced = await getDeliveryTotals(cart, rules)
+    const byMethod = deliveryMethod === 'express' ? priced.express! : priced.standard
+    return { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), total: byMethod[payment].total }
   }
   async function stockOf(variantId: number) {
     const [row] = await db.select({ stock: variants.stock }).from(variants).where(eq(variants.id, variantId))
@@ -329,24 +332,26 @@ describe('what checkout showed is what is charged', () => {
   const orderCount = async () => (await db.select({ id: orders.id }).from(orders)).length
 
   it('refuses an express fee changed while checkout was open, reserving nothing, and places it at the total shown again', async () => {
+    // Express is offered once it is switched on (it starts off: MONOCUFF.md §5).
+    expect((await saveSettings('owner', 'policies', { expressOn: 'on' })).ok).toBe(true)
     await bagWith('the-linen-shirt', 'L')
     const id = await variantOf('the-linen-shirt', 'L')
-    const before = await shown('express')
+    const before = await shown('express', 'cod')
     expect((await saveSettings('owner', 'policies', { expressFee: '1,500' })).ok).toBe(true)
     const [stock, count] = [await stockOf(id), await orderCount()]
     const refused = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: before }))
-    const now = before.total - 750_00 + 1_500_00
+    const now = before.total - 149_00 + 1_500_00
     expect(refused).toEqual({ ok: false, message: `Your total is now ${formatINR(now)}. No money has been taken. Please check your order and place it again.`, changed: { total: now } })
     expect(await stockOf(id)).toBe(stock)
     expect(await orderCount()).toBe(count)
 
-    // Pressed again with what the page now shows: placed at that total.
-    const placed = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: await shown('express') }))
+    // Pressed again with what the page now shows: placed at that total, the cash on delivery fee in it.
+    const placed = await placeOrder(checkout({ method: 'cod' }, { deliveryMethod: 'express', expected: await shown('express', 'cod') }))
     expect(placed.ok).toBe(true)
     if (!placed.ok) return
     const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
     expect(order!.total).toBe(now)
-    expect(order!.deliveryFee).toBe(1_500_00)
+    expect(order!).toMatchObject({ deliveryFee: 1_500_00, codFee: 49_00, total: 1_199_00 + 1_500_00 + 49_00 })
   })
 
   it('refuses a price changed in the office while checkout was open', async () => {
@@ -382,7 +387,7 @@ describe('what checkout showed is what is charged', () => {
 
   it('refuses cash on delivery once the limit is lowered while checkout was open', async () => {
     await bagWith('the-linen-shirt', 'L')
-    const before = await shown()
+    const before = await shown('standard', 'cod')
     expect((await saveSettings('owner', 'policies', { codMaxOrder: '1,000' })).ok).toBe(true)
     const count = await orderCount()
     expect(await placeOrder(checkout({ method: 'cod' }, { expected: before }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹1,000.' } })
@@ -428,15 +433,48 @@ describe('the shop follows the settings at once', () => {
     expect((await placeOrder(checkout({ method: 'card' }))).ok).toBe(true)
   })
 
-  it('charges the express fee set', async () => {
-    expect((await saveSettings('owner', 'policies', { expressFee: '900' })).ok).toBe(true)
+  it('refuses express while it is switched off, and charges the express fee set once it is on', async () => {
     await bagWith('the-oxford-shirt', 'L')
+    const count = (await db.select({ id: orders.id }).from(orders)).length
+    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { deliveryMethod: 'express' }))).toEqual({
+      ok: false,
+      message: 'Express delivery is not offered at the moment.',
+      fieldErrors: { deliveryMethod: 'Choose standard delivery.' },
+    })
+    expect(await db.select({ id: orders.id }).from(orders)).toHaveLength(count)
+    // Neither the PIN check nor checkout offers it.
+    expect((await checkPinAction('560001')).express).toBeUndefined()
+    expect((await getDeliveryTotals(await getCart(), await getShopRules())).express).toBeNull()
+
+    expect((await saveSettings('owner', 'policies', { expressOn: 'on', expressFee: '900' })).ok).toBe(true)
+    expect((await checkPinAction('560001')).express).toMatchObject({ fee: 900_00 })
     const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { deliveryMethod: 'express' }))
     expect(placed.ok).toBe(true)
     if (!placed.ok) return
     const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
     expect(order!.deliveryFee).toBe(900_00)
+    // The fee's GST at the shirt's 5%, inside the total.
+    expect(order!.deliveryFeeTax).toBe(900_00 - Math.round((900_00 * 100) / 105))
     expect(order!.total).toBe(999_00 + 900_00)
+  })
+
+  it('charges the standard delivery and cash on delivery fees set, free from the amount set, for new orders only', async () => {
+    await bagWith('the-poplin-shirt', 'L')
+    const before = await placeOrder(checkout({ method: 'cod' }))
+    expect(before.ok).toBe(true)
+    if (!before.ok) return
+    expect((await saveSettings('owner', 'policies', { freeDeliveryFrom: '1,499', standardFee: '99', codFee: '59' })).ok).toBe(true)
+    await bagWith('the-poplin-shirt', 'M')
+    const cart = await getCart()
+    expect(cart.totals).toMatchObject({ deliveryFee: 99_00, freeDeliveryShortfall: 650_00 })
+    const after = await placeOrder(checkout({ method: 'cod' }))
+    expect(after.ok).toBe(true)
+    if (!after.ok) return
+    const [first] = await db.select().from(orders).where(eq(orders.number, before.orderNumber))
+    const [second] = await db.select().from(orders).where(eq(orders.number, after.orderNumber))
+    // The Poplin Shirt, ₹849: placed under the starting rules (₹79 and ₹49), then under the new ones.
+    expect(first!).toMatchObject({ deliveryFee: 79_00, codFee: 49_00, total: 977_00 })
+    expect(second!).toMatchObject({ deliveryFee: 99_00, codFee: 59_00, total: 1_007_00 })
   })
 
   it('applies a new GSTIN to new orders only, and keeps each order’s seller and return window', async () => {
@@ -447,7 +485,7 @@ describe('the shop follows the settings at once', () => {
 
     // Registered in Karnataka now: an order delivered in Bengaluru is charged CGST and SGST.
     expect((await saveSettings('owner', 'contact', { gstin: '29ABCDE1234F1Z5' })).ok).toBe(true)
-    expect((await saveSettings('owner', 'policies', { returnDays: '15' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'policies', { returnDays: '21' })).ok).toBe(true)
     await bagWith('the-oxford-shirt', 'S')
     const after = await placeOrder(checkout({ method: 'cod' }))
     expect(after.ok).toBe(true)
@@ -457,11 +495,11 @@ describe('the shop follows the settings at once', () => {
     const [second] = await db.select().from(orders).where(eq(orders.number, after.orderNumber))
     expect(first!.seller).toMatchObject({ gstin: '27ABCDE1234F1Z5', stateCode: '27' })
     expect(first!.igst).toBeGreaterThan(0)
-    expect(first!.returnDays).toBe(30)
+    expect(first!.returnDays).toBe(15)
     expect(second!.seller).toMatchObject({ gstin: '29ABCDE1234F1Z5', stateCode: '29' })
     expect(second!.igst).toBe(0)
     expect(second!.cgst + second!.sgst).toBe(second!.taxTotal)
-    expect(second!.returnDays).toBe(15)
+    expect(second!.returnDays).toBe(21)
   })
 
   it('keeps an order placed before sellers were kept to the starting seller and return window', async () => {
@@ -482,6 +520,7 @@ describe('the shop follows the settings at once', () => {
 
 
   it('offers express delivery where the prefixes set say, and dates standard delivery by the days set', async () => {
+    expect((await saveSettings('owner', 'policies', { expressOn: 'on' })).ok).toBe(true)
     const before = await checkPinAction('380015')
     expect(before).toMatchObject({ ok: true, city: 'Ahmedabad' })
     expect(before.ok && before.express).toBeUndefined()
@@ -504,7 +543,7 @@ describe('the shop follows the settings at once', () => {
     ).toBe(true)
     // The product page's PIN check and checkout's delivery choices follow at once.
     const after = await checkPinAction('380015')
-    expect(after.ok && after.express).toMatchObject({ fee: 750_00 })
+    expect(after.ok && after.express).toMatchObject({ fee: 149_00 })
     const placed = await placeOrder(checkout({ method: 'cod' }, { address: ahmedabad, deliveryMethod: 'express' }))
     expect(placed.ok).toBe(true)
     if (!placed.ok) return

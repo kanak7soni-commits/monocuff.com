@@ -57,6 +57,9 @@ export const facts = {
 
   returnDays: store.policies.returnDays,
   alterationDays: store.policies.alterationDays,
+  freeDeliveryFrom: formatINR(store.policies.freeDeliveryFrom),
+  deliveryFee: formatINR(store.policies.standardFee),
+  codFee: formatINR(store.policies.codFee),
   expressFee: formatINR(store.policies.expressFee),
   /** "1 pm" */
   expressCutoff: hourLabel(store.policies.expressCutoffHour),

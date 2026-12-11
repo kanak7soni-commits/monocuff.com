@@ -556,7 +556,8 @@ describe('the stock ledger', () => {
 
   it('moves no stock when a customer asks to return something', async () => {
     const [customer] = await db.select({ id: users.id }).from(users).where(eq(users.mobile, '+919820041873'))
-    const now = new Date('2026-10-26T06:00:00Z')
+    // Within MC-0371's 15 days from its delivery on 6 October.
+    const now = new Date('2026-10-16T06:00:00Z')
     const before = (await db.select({ n: count() }).from(stockMovements))[0]!.n
     const requested = await asBrowser(newBrowser(), async () => {
       await signInAs(customer!.id)

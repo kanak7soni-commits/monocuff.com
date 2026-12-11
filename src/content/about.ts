@@ -109,7 +109,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'After you buy', id: 'service' },
       {
         type: 'p',
-        text: `Delivery and returns are complimentary across India, as are sleeve and hem alterations within ${f.alterationDays} days. We repair what we make for as long as you wear it, at [our atelier](/about/atelier) or by courier from anywhere in India.`,
+        text: `Delivery is free on orders of ${f.freeDeliveryFrom} or more. Returns are complimentary across India, as are sleeve and hem alterations within ${f.alterationDays} days. We repair what we make for as long as you wear it, at [our atelier](/about/atelier) or by courier from anywhere in India.`,
       },
 
       { type: 'h2', text: 'What the label tells you', id: 'labels' },

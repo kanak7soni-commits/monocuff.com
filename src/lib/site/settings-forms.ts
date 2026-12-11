@@ -140,9 +140,21 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
 /* ───────────────────────── Policies and service promises ───────────────────────── */
 
 /** The policies kept as amounts of money (entered in rupees). */
-export const POLICY_AMOUNTS = ['expressFee', 'upiMaxPerTransaction', 'codMaxOrder'] as const
+export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMaxOrder', 'codFee'] as const
 /** The policies kept as whole numbers (days, an hour). */
 export const POLICY_COUNTS = ['returnDays', 'alterationDays', 'expressCutoffHour'] as const
+/** The policies kept as a choice of on or off. */
+export const POLICY_SWITCHES = ['expressOn'] as const
+
+/** A switch as its field holds it: "on" or "off". */
+export function switchText(on: boolean): 'on' | 'off' {
+  return on ? 'on' : 'off'
+}
+
+/** "on" → true, "off" → false; anything else is left for the schema to refuse ("Choose whether …"). */
+export function switchFrom(value: string): unknown {
+  return value === 'on' ? true : value === 'off' ? false : value
+}
 /** The promises kept as whole numbers. */
 export const PROMISE_COUNTS = ['returnCheckDays', 'damageReportHours', 'faultMonths', 'deliveryAttempts', 'accessibilityReplyDays', 'inactiveAccountYears'] as const
 /** The promises kept as words. */
@@ -154,6 +166,7 @@ export function policiesToForm(p: PoliciesSettings): FlatForm {
   }
   for (const name of POLICY_AMOUNTS) form[name] = rupeesText(p[name])
   for (const name of POLICY_COUNTS) form[name] = String(p[name])
+  for (const name of POLICY_SWITCHES) form[name] = switchText(p[name])
   for (const name of PROMISE_COUNTS) form[`promises.${name}`] = String(p.promises[name])
   for (const name of PROMISE_WORDS) form[`promises.${name}`] = p.promises[name]
   return form
@@ -167,6 +180,7 @@ export function policiesFromForm(form: Readonly<Record<string, unknown>>): unkno
   const value: Record<string, unknown> = { promises }
   for (const name of POLICY_AMOUNTS) value[name] = paiseFrom(t(name))
   for (const name of POLICY_COUNTS) value[name] = wholeNumber(t(name))
+  for (const name of POLICY_SWITCHES) value[name] = switchFrom(t(name))
   return value
 }
 

@@ -76,17 +76,21 @@ describe('the stored home pages and collection words', () => {
     // The approved shop (main) wrote these in HomeView; the days follow Settings, Policies as facts.
     expect(services).toStrictEqual({
       title: 'Our services',
-      sentence: 'Delivery and returns are complimentary across India, as are sleeve and hem alterations within 30\u00a0days. We repair what we make for as long as you wear\u00a0it.',
+      sentence: 'Returns are complimentary across India, as are sleeve and hem alterations within 30\u00a0days. We repair what we make for as long as you wear\u00a0it.',
       fittingLink: 'Book a fitting',
       whatsappLink: 'Chat with a client advisor on WhatsApp',
-      delivery: { name: 'Delivery and returns', text: 'Complimentary across India. Free returns within 30\u00a0days, with doorstep pickup.' },
+      // Delivery is free from ₹999 (MONOCUFF.md §5), said in the row, in the shop face.
+      delivery: { name: 'Delivery and returns', text: 'Free delivery on orders of ₹999 or more. Free returns within 15\u00a0days, with doorstep pickup.' },
       alterations: { name: 'Alterations', text: 'Complimentary sleeve and hem alterations within 30\u00a0days.' },
       repairs: { name: 'Repairs', text: 'For everything we make, for as long as you own it.' },
     })
     const stored = startingDocument('home.bands').services!
     expect(stored.sentence).toContain('within {{alterationDays}}\u00a0days')
     expect(stored.delivery.text).toContain('within {{returnDays}}\u00a0days')
-    expect(resolveFacts(stored, { ...startingFacts, returnDays: '15', alterationDays: '7' }).delivery.text).toBe('Complimentary across India. Free returns within 15\u00a0days, with doorstep pickup.')
+    expect(stored.delivery.text).toContain('{{freeDeliveryFrom}}')
+    expect(resolveFacts(stored, { ...startingFacts, returnDays: '21', alterationDays: '7', freeDeliveryFrom: '₹1,499' }).delivery.text).toBe(
+      'Free delivery on orders of ₹1,499 or more. Free returns within 21\u00a0days, with doorstep pickup.',
+    )
     // Every word of it is checked before saving: the title and sentence are in the house serif.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('services.'))
     expect(fields.map((f) => f.path)).toEqual([

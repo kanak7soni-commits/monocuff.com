@@ -8,6 +8,8 @@
 import { hourLabel } from '@/content/facts'
 import type { CareInstruction } from '@/server/db/schema'
 import { formatINR } from './money'
+import { totals } from './pricing'
+import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
 import type { SizeSystem } from './sizes'
 import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
@@ -180,19 +182,29 @@ export function netQuantity(): string {
 }
 
 /**
- * "Delivery & returns", as on the Product board: delivery times and express, free returns with
- * the refund window, and whether cash on delivery is offered at this price. Every figure is the
- * store's live settings (Settings, Policies and Delivery).
+ * "Delivery & returns", as on the Product board: what delivery costs (free from the threshold, the
+ * standard fee below it) and how long it takes, express while it is offered, free returns with the
+ * refund window, and whether cash on delivery is offered at this price, with its fee. Every figure is
+ * the store's live settings (Settings, Policies and Delivery); whether one piece can be paid in cash
+ * is worked out by totals(), as checkout does.
  */
-export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery'>): string[] {
+export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>): string[] {
   const { policies, delivery } = settings
   const days = delivery.standardDays
   const piece = garment === 'Garment' ? 'it' : `the ${garment.toLowerCase()}`
   const codMax = formatINR(policies.codMaxOrder)
+  const one = totals([{ unitPrice: price, quantity: 1, gstRule: { kind: 'apparel' } }], shopRules(settings))
+  const cost =
+    policies.standardFee > 0 && policies.freeDeliveryFrom > 0
+      ? `Free delivery on orders of ${formatINR(policies.freeDeliveryFrom)} or more, and ${formatINR(policies.standardFee)} on smaller orders.`
+      : 'Free delivery across India.'
+  const express = policies.expressOn
+    ? ` Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
+    : ''
+  const fee = policies.codFee > 0 ? `, for a fee of ${formatINR(policies.codFee)}` : ''
   return [
-    `Free delivery across India, in ${days.metro} to ${days.rest} working days to most PIN codes. Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`,
+    `${cost} We deliver in ${days.metro} to ${days.rest} working days from dispatch to most PIN codes.${express}`,
     `Free returns within ${policies.returnDays} days, with doorstep pickup. We refund to your original payment method within ${policies.promises.refundWindow} of receiving ${piece}.`,
-    price > policies.codMaxOrder ? `Cash on delivery is not available on orders above ${codMax}.` : `Cash on delivery is available on orders up to ${codMax}.`,
+    one.codAvailable ? `Cash on delivery is available on orders up to ${codMax}${fee}.` : `Cash on delivery is not available on orders above ${codMax}.`,
   ]
 }
-

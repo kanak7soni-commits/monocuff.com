@@ -30,7 +30,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import { arrivalLabel } from '@/lib/order-summary'
 import { refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
-import { invoiceRows } from '@/lib/tax-invoice'
+import { invoiceRows, orderFees } from '@/lib/tax-invoice'
 import { statusChip } from '@/ui/admin/StatusChip'
 import { db, type Tx } from '../db/client'
 import {
@@ -448,7 +448,7 @@ function invoiceFor(order: OrderRow, lines: readonly (typeof orderLines.$inferSe
       tax: l.tax,
       gstRate: l.gstRate,
     })),
-    deliveryFee: order.deliveryFee,
+    fees: orderFees(order),
     interState,
     cgst: order.cgst,
   })

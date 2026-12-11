@@ -7,7 +7,7 @@ import { Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR } from '@/lib/money'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { cardImageSizes, pinCheckDelivery, stockLine, type PinCheckDelivery } from '@/lib/product-display'
 import {
   careLabelLines,
   careSummary,
@@ -37,7 +37,7 @@ import { BuyBox, ProductChoiceProvider, SizeGuideLink, type BuyBoxProduct } from
 import { CareSymbol } from '@/ui/CareSymbol'
 import { Icon } from '@/ui/Icon'
 import { JsonLd } from '@/ui/JsonLd'
-import { PinCheck, type PinCheckExpress } from '@/ui/PinCheck'
+import { PinCheck } from '@/ui/PinCheck'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
@@ -98,7 +98,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   const { policies } = settings
   const { whatsappHref } = derivedSettings(settings)
   const help: SizeHelp = { whatsappHref, alterationDays: policies.alterationDays, charts }
-  const express: PinCheckExpress = { cities: settings.delivery.expressCities, cutoffHour: policies.expressCutoffHour }
+  const delivery = pinCheckDelivery(settings)
 
   const [look, alsoLike, imageColours] = await Promise.all([
     getCompleteTheLook(product.slug),
@@ -199,8 +199,8 @@ export default async function ProductPage({ params }: { params: Params }) {
 
             <section aria-label="Delivery and returns" className={styles.service}>
               <div className={styles.serviceRow}>
-                <Suspense fallback={<PinCheck express={express} />}>
-                  <SavedPinCheck express={express} />
+                <Suspense fallback={<PinCheck delivery={delivery} />}>
+                  <SavedPinCheck delivery={delivery} />
                 </Suspense>
               </div>
               <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
@@ -329,12 +329,12 @@ async function LiveBuyBox({ product, box, help, settings }: { product: ProductDa
 }
 
 /** Request-time: the delivery check starts from a signed-in customer's saved PIN code (or none, if it cannot be read). */
-async function SavedPinCheck({ express }: { express: PinCheckExpress }) {
+async function SavedPinCheck({ delivery }: { delivery: PinCheckDelivery }) {
   const pin = await getSavedPin().catch((error: unknown) => {
     unstable_rethrow(error)
     return null
   })
-  return <PinCheck initialPin={pin} express={express} />
+  return <PinCheck initialPin={pin} delivery={delivery} />
 }
 
 /** Description, Fabric & care, Size & fit, Delivery & returns and Product details (Product board). */

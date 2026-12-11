@@ -3,7 +3,7 @@ import { formatFullDate } from '@/lib/dates'
 import { amountInWords, invoiceNumber, isInterState, orderSeller } from '@/lib/invoice'
 import { paymentMethodName } from '@/lib/order-summary'
 import { stateByCode } from '@/lib/states'
-import { formatInvoiceAmount, halfRate, invoiceRows } from '@/lib/tax-invoice'
+import { formatInvoiceAmount, halfRate, invoiceRows, orderFees } from '@/lib/tax-invoice'
 import { formatMobile } from '@/server/auth'
 import type { AddressSnapshot } from '@/server/db/schema'
 import type { OrderView } from '@/server/orders'
@@ -55,7 +55,12 @@ export type InvoiceOrder = Pick<
   | 'mobile'
   | 'email'
   | 'paymentMethod'
+  | 'deliveryMethod'
   | 'deliveryFee'
+  | 'deliveryFeeTax'
+  | 'codFee'
+  | 'codFeeTax'
+  | 'feeGstRate'
   | 'cgst'
   | 'sgst'
   | 'igst'
@@ -97,7 +102,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
       tax: l.tax,
       gstRate: l.gstRate,
     })),
-    deliveryFee: order.deliveryFee,
+    fees: orderFees(order),
     interState,
     cgst: order.cgst,
   })

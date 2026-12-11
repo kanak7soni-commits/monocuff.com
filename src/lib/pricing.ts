@@ -1,14 +1,38 @@
 /**
- * The one place totals are worked out, so the bag, checkout, payment page, confirmation and
- * invoice always agree. Prices are GST-inclusive; tax is the GST already inside them.
+ * The one place totals are worked out, so the bag, checkout, payment page, confirmation, invoice and
+ * the office always agree (MONOCUFF.md §5). Prices and fees include GST; tax is the GST already
+ * inside them. Nothing else works out a total, a fee or the GST inside one: an order keeps the
+ * figures this gave when it was placed (src/lib/order-summary.ts reads them back).
+ *
+ * The order of the sum:
+ *   goods (the lines at their prices) less the discount = the goods after discount;
+ *   delivery: standard is free when the goods after discount reach the free-delivery threshold and
+ *     costs the standard fee below it; express costs the express fee;
+ *   the cash on delivery fee, only when the payment method is cash on delivery;
+ *   total = goods after discount + delivery fee + cash on delivery fee.
+ *
+ * The fees are charged by the seller with the goods, so they are part of the value of the supply
+ * (CGST Act s.15(2)(c)) and taxed at the goods' rate: the highest GST rate among the order's lines
+ * (5% for shirts), not as a separate service. To be confirmed with the owner's accountant (DESIGN.md
+ * §16).
+ *
+ * The payment choices follow the money after the discount: cash on delivery while the goods after
+ * discount and the delivery come to at most its limit (its own fee does not count towards it); UPI
+ * while the total paid by UPI (which never carries the cash on delivery fee) is at most its limit.
  */
 
 import { inclusiveBreakdown, splitTax, type GstRule, type TaxSplit } from './gst'
 import type { Paise } from './money'
+import type { PaymentMethod } from './order-summary'
 import type { ShopRules } from './shop-rules'
 
-/** What totals follow: the payment limits and the seller's GST state (live settings). */
-export type PricingRules = Pick<ShopRules, 'sellerStateCode' | 'upiMaxPerTransaction' | 'codMaxOrder'>
+/** What totals follow: the delivery fees and threshold, the cash on delivery fee, the payment limits and the seller's GST state (live settings). */
+export type PricingRules = Pick<
+  ShopRules,
+  'sellerStateCode' | 'freeDeliveryFrom' | 'standardFee' | 'expressFee' | 'codFee' | 'upiMaxPerTransaction' | 'codMaxOrder'
+>
+
+export type DeliveryMethod = 'standard' | 'express'
 
 export interface PricedLineInput {
   unitPrice: Paise
@@ -25,16 +49,53 @@ export interface PricedLine {
   tax: Paise
 }
 
+/** A GST-inclusive fee: what is charged, its value before tax and the GST inside it. */
+export interface FeeBreakdown {
+  amount: Paise
+  taxable: Paise
+  tax: Paise
+}
+
 export interface Totals {
   itemCount: number
+  /** The goods at their prices (GST inclusive), before any discount. */
   subtotal: Paise
+  /** Taken off the goods. Always 0 until discounts are built (MONOCUFF.md §6). */
+  discount: Paise
+  /** The goods after the discount: what free delivery and the payment limits compare. */
+  goods: Paise
+  delivery: DeliveryMethod
+  /** GST inclusive: 0 when standard delivery is free. */
   deliveryFee: Paise
-  /** GST included in the subtotal (delivery is free or GST-inclusive). */
+  /** GST inclusive: only when the payment method is cash on delivery. */
+  codFee: Paise
+  /** The GST rate of both fees: the highest among the lines (0 with no lines). */
+  feeGstRate: number
+  /** The GST inside the delivery fee and inside the cash on delivery fee. */
+  deliveryFeeTax: Paise
+  codFeeTax: Paise
+  /**
+   * How much more in goods makes standard delivery free ("Add ₹150 more for free delivery."): 0 once
+   * it is free, for express, and for an order already placed.
+   */
+  freeDeliveryShortfall: Paise
+  /** All the GST inside the total: the goods' and the fees'. */
   tax: Paise
   total: Paise
   split: TaxSplit | null
+  /** UPI can pay this order: its total without a cash on delivery fee is within the UPI limit. */
   upiAvailable: boolean
+  /** Cash on delivery is offered: the goods after discount and the delivery are within its limit. */
   codAvailable: boolean
+}
+
+export interface TotalsOptions {
+  /** Standard unless express is chosen (checkout offers express only while it is switched on). */
+  delivery?: DeliveryMethod
+  /** The way to pay, once chosen: cash on delivery adds its fee. */
+  payment?: PaymentMethod | null
+  /** The state the goods go to: CGST + SGST within the seller's state, IGST elsewhere. */
+  placeOfSupplyStateCode?: string
 }
 
 export function priceLine(input: PricedLineInput): PricedLine {
@@ -49,30 +110,62 @@ export function priceLine(input: PricedLineInput): PricedLine {
   }
 }
 
+/** The GST rate of the fees: the highest rate among the lines (5% for shirts; 18% once a line is taxed at 18%). */
+export function feeGstRate(lines: readonly { gstRate: number }[]): number {
+  return lines.reduce((rate, l) => Math.max(rate, l.gstRate), 0)
+}
+
+/** A GST-inclusive fee split into its value before tax and the GST inside it, to the paisa. */
+export function feeBreakdown(amount: Paise, ratePercent: number): FeeBreakdown {
+  const taxable = Math.round((amount * 100) / (100 + ratePercent))
+  return { amount, taxable, tax: amount - taxable }
+}
+
+/** The delivery fee for goods worth `goods` after discount: express its fee; standard free from the threshold, the standard fee below it. */
+export function deliveryFeeFor(method: DeliveryMethod, goods: Paise, rules: Pick<PricingRules, 'freeDeliveryFrom' | 'standardFee' | 'expressFee'>): Paise {
+  if (method === 'express') return rules.expressFee
+  return goods >= rules.freeDeliveryFrom ? 0 : rules.standardFee
+}
+
 /**
- * The totals of some lines under the store's rules: the payment choices this total allows (UPI,
- * cash on delivery) follow the live limits, and the GST split the seller's state.
+ * The totals of some lines under the store's rules, for a delivery method and (once chosen) a way to
+ * pay. With no lines there is nothing to deliver, so no fee either.
  */
-export function totals(
-  lines: readonly PricedLineInput[],
-  rules: PricingRules,
-  options: { deliveryFee?: Paise; placeOfSupplyStateCode?: string } = {},
-): Totals {
+export function totals(lines: readonly PricedLineInput[], rules: PricingRules, options: TotalsOptions = {}): Totals {
   const priced = lines.map(priceLine)
+  const itemCount = lines.reduce((n, l) => n + l.quantity, 0)
   const subtotal = priced.reduce((t, l) => t + l.lineTotal, 0)
-  const deliveryFee = options.deliveryFee ?? 0
-  // Express delivery is a service charged at 18% GST, included in the fee.
-  const deliveryTax = deliveryFee ? deliveryFee - Math.round((deliveryFee * 100) / 118) : 0
-  const tax = priced.reduce((t, l) => t + l.tax, 0) + deliveryTax
-  const total = subtotal + deliveryFee
+  // Discounts (MONOCUFF.md §6) come in here: allocated down to the lines in whole paise, each line's
+  // GST worked out on its discounted value. Free delivery and the payment limits already compare
+  // the goods after it.
+  const discount: Paise = 0
+  const goods = subtotal - discount
+  const delivery = options.delivery ?? 'standard'
+  const deliveryFee = itemCount > 0 ? deliveryFeeFor(delivery, goods, rules) : 0
+  const codFee = itemCount > 0 && options.payment === 'cod' ? rules.codFee : 0
+  const rate = feeGstRate(priced)
+  const deliveryFeeTax = feeBreakdown(deliveryFee, rate).tax
+  const codFeeTax = feeBreakdown(codFee, rate).tax
+  const tax = priced.reduce((t, l) => t + l.tax, 0) + deliveryFeeTax + codFeeTax
+  // What any way to pay but cash on delivery is asked for, and what the cash on delivery limit compares.
+  const beforeCodFee = goods + deliveryFee
+  const total = beforeCodFee + codFee
   return {
-    itemCount: lines.reduce((n, l) => n + l.quantity, 0),
+    itemCount,
     subtotal,
+    discount,
+    goods,
+    delivery,
     deliveryFee,
+    codFee,
+    feeGstRate: rate,
+    deliveryFeeTax,
+    codFeeTax,
+    freeDeliveryShortfall: delivery === 'standard' && deliveryFee > 0 ? Math.max(0, rules.freeDeliveryFrom - goods) : 0,
     tax,
     total,
     split: options.placeOfSupplyStateCode ? splitTax(tax, rules.sellerStateCode, options.placeOfSupplyStateCode) : null,
-    upiAvailable: total <= rules.upiMaxPerTransaction,
-    codAvailable: total <= rules.codMaxOrder,
+    upiAvailable: beforeCodFee <= rules.upiMaxPerTransaction,
+    codAvailable: beforeCodFee <= rules.codMaxOrder,
   }
 }

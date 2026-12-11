@@ -23,10 +23,12 @@ import styles from './BagDrawer.module.css'
  * checkout buttons, the empty state and the "No longer available" group.
  */
 
-/** What the bag promises, from the store's live settings (Settings, Policies): the return window and the UPI limit. */
+/** What the bag promises, from the store's live settings (Settings, Policies): the return window, the UPI limit and free delivery. */
 export interface BagPromises {
   returnDays: number
   upiMaxPerTransaction: Paise
+  /** Standard delivery is free from this much in goods. */
+  freeDeliveryFrom: Paise
 }
 
 /** Given by BagProvider (its server parent, ShopFrame, reads the settings). */
@@ -235,7 +237,7 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
 }
 
 export function EmptyBag({ side, compact = false }: { side: Side; compact?: boolean }) {
-  const { returnDays } = useBagPromises()
+  const { returnDays, freeDeliveryFrom } = useBagPromises()
   // "Shop new in" while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §13.1).
   const only = useOnlySide()
   return (
@@ -243,8 +245,14 @@ export function EmptyBag({ side, compact = false }: { side: Side; compact?: bool
       <div className={styles.emptyPanel}>
         <p className={styles.emptyTitle}>Your bag is empty.</p>
         <p className={styles.emptyText}>
-          Standard delivery across India is free, and returns are free within {returnDays} days, with doorstep
-          pickup.
+          {freeDeliveryFrom > 0 ? (
+            <>
+              Free delivery on orders of <span className="price">{formatINR(freeDeliveryFrom)}</span> or more
+            </>
+          ) : (
+            'Free delivery across India'
+          )}
+          , and free returns within {returnDays} days, with doorstep pickup.
         </p>
       </div>
       <Button href={`/${side}/new-in`} size="lg" fullWidth>
