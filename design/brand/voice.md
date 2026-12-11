@@ -23,7 +23,7 @@ monocuff talks like the best assistant in a good shirt shop: someone who knows t
 - Name the shirt by what it is, then the cloth: "Oxford button-down" over "in two-ply cotton Oxford"; "Cuban collar" over "in cotton-linen, half sleeve". No invented model names.
 - Sizes: collar size first, letter second where both exist ("40, or M"). Fit advice is a sentence, not an adjective: "If you are between sizes, take the larger one."
 - Money: ₹ before the figure, Indian grouping, no paise, set in the shop face. A sale price reads "₹799, was ₹999". Totals say "Includes GST of ₹…".
-- "Free" in price cells and in short policy lines (as Selvedge does: "Free returns within 30 days, with doorstep pickup"); "complimentary" only for extras such as gift wrapping.
+- "Free" in price cells and in short policy lines (as Selvedge does: "Free returns within 30 days, with doorstep pickup"), and in prose too (MONOCUFF.md §8). Not "complimentary": monocuff offers no extras such as gift wrapping (MONOCUFF.md §5).
 - Low stock is a fact, not a nudge: "Only 2 left in M". Never "selling fast" or a timer.
 - Write for people arriving from an Instagram ad: the first screen they see says what the shirt is, what it costs and when it arrives.
 
