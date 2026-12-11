@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { expectProfessionalCopy, interactive, latestMessage } from './helpers'
+import { expectProfessionalCopy, forgetNotifyRequests, interactive, latestMessage } from './helpers'
 
 /**
  * The product and commerce components, on their style guide page (/styleguide/commerce), which
@@ -176,6 +176,8 @@ test.describe('commerce components', () => {
   })
 
   test('Notify me takes an email address and confirms in place', async ({ page }) => {
+    // A first request for this address, which is confirmed by email (the other project asks too).
+    await forgetNotifyRequests('ananya.rao@gmail.com')
     await open(page)
     const section = page.locator('#delivery')
     const field = section.getByRole('textbox', { name: 'Email address or mobile number' })

@@ -352,7 +352,11 @@ test('the returns page’s words take a fact from the facts menu, and the shop s
   await page.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
   await expect(toast(page, 'Version 1 restored as the draft. Publish it to put it on the shop.')).toBeVisible()
   await expect(page.getByText(/Couriers collect returns/)).toHaveCount(0)
+  await expect(page.getByText('On the shop, draft waiting')).toBeVisible()
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  // The first Publish's toast can still be showing, with the same words: the shop is visited once no
+  // draft is left waiting, so after this Publish, not while it is still being saved.
+  await expect(page.getByText('On the shop, draft waiting')).toHaveCount(0)
   await expect(toast(page, '/help/returns is saved and on the shop now.')).toBeVisible()
   await shop.goto('/help/returns')
   await expect(shop.getByText(/Couriers collect returns/)).toHaveCount(0)

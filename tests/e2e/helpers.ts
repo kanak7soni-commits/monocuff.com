@@ -24,6 +24,16 @@ export async function forgetSignInCodeLimits() {
   await sql`delete from rate_limit_hits where bucket like 'sign-in-code:%'`
 }
 
+/**
+ * Forgets the Notify me requests still waiting for a contact, so the next request is a new one and
+ * is confirmed by a message (a repeated request is answered in place but not confirmed again). Both
+ * projects ask with the same address in one database, and a restock between them can leave one
+ * request answered and another waiting.
+ */
+export async function forgetNotifyRequests(contact: string) {
+  await sql`delete from notify_requests where contact = ${contact} and notified_at is null`
+}
+
 /** The newest message of one kind sent to a mobile number (E.164) or an email address. */
 export async function latestMessage(recipient: string, template: string): Promise<{ subject: string | null; body: string }> {
   for (let i = 0; i < 20; i++) {
