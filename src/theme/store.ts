@@ -103,7 +103,6 @@ export const store = {
     expressCutoffHour: 13,
     upiMaxPerTransaction: 1_00_000_00,
     codMaxOrder: 50_000_00,
-    giftCardFrom: 5_000_00,
   },
   delivery: {
     /** PIN code prefixes where express next-day delivery is offered (Mumbai, Delhi NCR, Bengaluru). */
@@ -139,7 +138,6 @@ export const store = {
   /** The phone menu's links under the categories (the sign-in, wishlist and Track an order rows come first). */
   menuLinks: [
     { label: 'Journal', href: '/journal' },
-    { label: 'Gift cards', href: '/gift-cards' },
     { label: 'Book a fitting', href: '/services/fittings#book' },
     { label: 'Chat on WhatsApp', href: `https://wa.me/${PHONE.replace(/\D/g, '')}` },
     { label: 'Contact us', href: '/help/contact' },
@@ -167,7 +165,6 @@ export const store = {
           { label: 'Returns & exchanges', href: '/help/returns' },
           { label: 'Track an order', href: '/track' },
           { label: 'Size guide', href: '/help/size-guide' },
-          { label: 'Gift cards', href: '/gift-cards' },
           { label: 'FAQs', href: '/help/faqs' },
         ],
       },

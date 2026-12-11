@@ -103,12 +103,12 @@ export const FACTS = [
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Orders placed before this time go out the same day by express, for example 1 pm.', group: 'Policies', compute: (s) => hourLabel(s.policies.expressCutoffHour) },
   { name: 'upiMax', label: 'UPI limit', description: 'The largest payment by UPI.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
   { name: 'codMax', label: 'Cash on delivery limit', description: 'The largest order paid in cash on delivery.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
-  { name: 'giftCardFrom', label: 'Smallest gift card', description: 'The smallest gift card on sale.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.giftCardFrom) },
+
 
   // Service promises
   { name: 'returnCheckDays', label: 'Days to check a return', description: 'Working days to check a returned item once it reaches us.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
   { name: 'refundWindow', label: 'Refund time', description: 'How long a refund to a card or bank takes, for example 5 to 7 working days.', group: 'Service promises', compute: (s) => s.policies.promises.refundWindow },
-  { name: 'fastRefundWindow', label: 'Refund time to UPI and gift cards', description: 'How long a refund to UPI or a gift card takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
+  { name: 'fastRefundWindow', label: 'Refund time to UPI', description: 'How long a refund to UPI takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
   { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within the hour during opening times.', group: 'Service promises', compute: (s) => s.policies.promises.whatsappReply },
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to an email, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
 
@@ -116,7 +116,7 @@ export const FACTS = [
   { name: 'selfShipCap', label: 'Courier charge we repay', description: 'The most we repay for sending a return yourself.', group: 'Service promises', amount: true, compute: (s) => formatINR(s.policies.promises.selfShipCap) },
   { name: 'damageReportHours', label: 'Hours to report damage', description: 'How many hours after delivery damage or a wrong item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },
   { name: 'faultMonths', label: 'Months faults are covered', description: 'How many months after delivery a fault in the making is repaired, replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
-  { name: 'giftCardValidityMonths', label: 'Months a gift card lasts', description: 'How many months a gift card can be spent.', group: 'Service promises', compute: (s) => String(s.policies.promises.giftCardValidityMonths) },
+
   { name: 'alterationTurnaround', label: 'Alteration time', description: 'How long an alteration takes, for example seven working days.', group: 'Service promises', compute: (s) => s.policies.promises.alterationTurnaround },
   { name: 'fittingLength', label: 'Length of a fitting', description: 'How long a fitting takes, for example about half an hour.', group: 'Service promises', compute: (s) => s.policies.promises.fittingLength },
   { name: 'deliveryAttempts', label: 'Delivery attempts', description: 'How many times the courier tries to deliver.', group: 'Service promises', compute: (s) => String(s.policies.promises.deliveryAttempts) },

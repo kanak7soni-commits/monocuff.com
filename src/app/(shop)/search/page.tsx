@@ -207,6 +207,8 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
   // Product searches offered when nothing matches, as in the search dialog (Site, Menus and footer).
   // With one side open, only those that find something in the shop as it is (§4.6).
   const popular = scope.only ? await searchesThatFind(settings.menus.popularSearches, scope) : settings.menus.popularSearches
+  // The search just made is not offered again; with nothing left to offer, the heading goes too.
+  const offered = popular.filter((p) => p.query !== query?.toLowerCase())
   const { hours } = settings.contact.clientServices
   const { whatsappHref } = derivedSettings(settings)
   const oneList = scope.only ? (lists[0] ?? []).filter((c) => c.count > 0) : null
@@ -214,25 +216,22 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
   return (
     <div className={styles.suggestions}>
       <div className={styles.aside}>
-        <section aria-labelledby="search-page-popular">
-          <h2 id="search-page-popular" className={styles.label}>
-            Popular searches
-          </h2>
-          <ul className={styles.pills}>
-            {popular.filter((p) => p.query !== query?.toLowerCase()).map((p, index) => (
-              <li key={`${index}-${p.query}`}>
-                <Link href={`/search?q=${encodeURIComponent(p.query)}`} className={styles.pill}>
-                  {p.label}
-                </Link>
-              </li>
-            ))}
-            <li>
-              <Link href="/gift-cards" className={styles.pill}>
-                Gift cards
-              </Link>
-            </li>
-          </ul>
-        </section>
+        {offered.length ? (
+          <section aria-labelledby="search-page-popular">
+            <h2 id="search-page-popular" className={styles.label}>
+              Popular searches
+            </h2>
+            <ul className={styles.pills}>
+              {offered.map((p, index) => (
+                <li key={`${index}-${p.query}`}>
+                  <Link href={`/search?q=${encodeURIComponent(p.query)}`} className={styles.pill}>
+                    {p.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section aria-labelledby="search-page-shop-by-category" className={styles.shopBy}>
           <h2 id="search-page-shop-by-category" className={styles.label}>

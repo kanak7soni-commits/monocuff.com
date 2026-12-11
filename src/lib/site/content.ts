@@ -166,7 +166,7 @@ export const SECTION_PATHS: Record<ContentSection, { prefix: string; label: stri
 }
 
 /** Pages whose address is their own (not /about/…): editable, never removed or moved. */
-export const FIXED_PAGES = ['/about', '/services/fittings', '/gift-cards', '/credits'] as const
+export const FIXED_PAGES = ['/about', '/services/fittings', '/credits'] as const
 
 /** A written page as stored: its words and sections. Its address, section and order are the row's. */
 export const pageDocumentSchema = z.object({

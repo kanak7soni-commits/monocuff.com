@@ -27,7 +27,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     section: 'legal',
     title: 'Terms of sale',
     description:
-      `The terms on which ${f.name} sells to you: prices and GST, payment, delivery, returns, refunds, alterations, gift cards and how disputes are resolved.`,
+      `The terms on which ${f.name} sells to you: prices and GST, payment, delivery, returns, refunds, alterations and how disputes are resolved.`,
     intro: `These terms apply to every order you place with ${f.legalName} on this website, by phone or on WhatsApp. Please read them before you order. Nothing in them affects your rights under the Consumer Protection Act, 2019.`,
     updated: UPDATED,
     blocks: [
@@ -90,7 +90,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Credit and debit cards: RuPay, Visa, Mastercard and American Express',
           'Net banking with all major Indian banks',
           `Cash on delivery, on orders up to ${f.codMax}`,
-          `${f.name} gift cards and ${f.name} credit`,
+          `${f.name} credit`,
         ],
       },
       {
@@ -116,7 +116,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Returns and exchanges', id: 'returns' },
       {
         type: 'p',
-        text: `You can return any item within ${f.returnDays} days of delivery, with free doorstep pickup where it is available, if it is unworn, unwashed and unaltered, with its tags attached and in its original bag. You can exchange an item for another size of the same piece at no charge. Items that have been altered, worn or washed, and gift cards, cannot be returned unless they are faulty. Our [Returns & exchanges](/help/returns) page sets out the full policy, which forms part of these terms.`,
+        text: `You can return any item within ${f.returnDays} days of delivery, with free doorstep pickup where it is available, if it is unworn, unwashed and unaltered, with its tags attached and in its original bag. You can exchange an item for another size of the same piece at no charge. Items that have been altered, worn or washed cannot be returned unless they are faulty. Our [Returns & exchanges](/help/returns) page sets out the full policy, which forms part of these terms.`,
       },
       {
         type: 'p',
@@ -126,11 +126,11 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Refunds', id: 'refunds' },
       {
         type: 'p',
-        text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. Counted from the day the item reaches us, a refund reaches you within ${s.fastRefundWindow} for UPI and gift cards, and within ${s.refundWindow} for cards and net banking, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name. Refunds for items bought with a gift card go back to that gift card, or as ${f.name} credit.`,
+        text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. Counted from the day the item reaches us, a refund reaches you within ${s.fastRefundWindow} for UPI, and within ${s.refundWindow} for cards and net banking, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name.`,
       },
       {
         type: 'p',
-        text: `If you ask for ${f.name} credit instead of a refund, it is issued as soon as the courier collects the item, and can be spent as you would a gift card, on orders placed with our client advisors or at our atelier.`,
+        text: `If you ask for ${f.name} credit instead of a refund, it is issued as soon as the courier collects the item, and can be spent on orders placed with our client advisors or at our atelier.`,
       },
       {
         type: 'p',
@@ -153,11 +153,6 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         text: `We repair ${f.name} pieces for as long as you own them, charging only for materials and labour. We send a quote before any repair and begin only when you approve it. If we damage a piece while altering or repairing it, we will put it right at our cost or, if that is not possible, compensate you up to the price you paid for it.`,
       },
 
-      { type: 'h2', text: 'Gift cards', id: 'gift-cards' },
-      {
-        type: 'p',
-        text: `Gift cards are sold from ${f.giftCardFrom} and are valid for ${s.giftCardValidityMonths} months from the date of issue. They can be used online and at our atelier, across several orders, until the balance is spent. They cannot be exchanged for cash or used to buy another gift card. If a gift card is lost, we can block the remaining balance and issue a replacement if you give us the order number it was bought with.`,
-      },
 
       { type: 'h2', text: 'Product information', id: 'products' },
       {

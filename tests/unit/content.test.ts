@@ -30,7 +30,6 @@ const ROUTES: RegExp[] = [
   /^\/help\/[a-z-]+$/,
   /^\/about(\/[a-z-]+)?$/,
   /^\/services\/fittings$/,
-  /^\/gift-cards$/,
   /^\/credits$/,
   /^\/journal(\/[a-z0-9-]+)?$/,
   /^\/(women|men)(\/[a-z-]+)?$/,
@@ -40,7 +39,7 @@ const ROUTES: RegExp[] = [
 ]
 
 /** Paths served from this content model, so links to them must resolve to a real page. */
-const CONTENT_ROUTE = /^\/(legal|help|about|services|gift-cards|credits)(\/|$)/
+const CONTENT_ROUTE = /^\/(legal|help|about|services|credits)(\/|$)/
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
 

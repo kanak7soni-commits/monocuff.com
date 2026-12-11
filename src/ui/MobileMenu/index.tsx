@@ -24,7 +24,7 @@ export interface MobileMenuEntry {
 export interface MobileMenuProps {
   /** Each open side's sections, in navigation order (one side only while the shop sells one). */
   sections: Partial<Record<Side, MobileMenuEntry[]>>
-  /** Smaller links under the sections (Journal, Gift cards, Book a fitting, WhatsApp, help). */
+  /** Smaller links under the sections (Journal, Book a fitting, WhatsApp, help). */
   links: MobileMenuEntry[]
   /** The Bag (n) control for the menu bar. Request-time: render it on the server inside <Suspense>. */
   bag: ReactNode

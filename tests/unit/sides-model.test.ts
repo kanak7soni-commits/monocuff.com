@@ -172,7 +172,7 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
     expect(linkIsOpen('/fabrics/loden', women, lists)).toBe(false)
     expect(linkIsOpen('/fabrics/irish-linen', women, lists)).toBe(true)
     // Written pages, the shop's own pages, indexes and other sites are open.
-    for (const href of ['/help/size-guide#men-coats', '/journal', '/fabrics', '/gift-cards', '/', 'https://wa.me/912240001234', 'mailto:care@monocuff.com']) {
+    for (const href of ['/help/size-guide#men-coats', '/journal', '/fabrics', '/credits', '/', 'https://wa.me/912240001234', 'mailto:care@monocuff.com']) {
       expect(linkIsOpen(href, women, lists), href).toBe(true)
     }
     // A list left out is not looked up.

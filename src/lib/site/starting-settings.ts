@@ -46,7 +46,6 @@ export const startingSettings: SiteSettings = {
     expressCutoffHour: p.expressCutoffHour,
     upiMaxPerTransaction: p.upiMaxPerTransaction,
     codMaxOrder: p.codMaxOrder,
-    giftCardFrom: p.giftCardFrom,
     promises: {
       returnCheckDays: standIn.returnCheckDays,
       refundWindow: standIn.refundWindow,
@@ -58,7 +57,7 @@ export const startingSettings: SiteSettings = {
       selfShipCap: STAND_IN_AMOUNTS.selfShipCap,
       damageReportHours: standIn.damageReportHours,
       faultMonths: standIn.faultMonths,
-      giftCardValidityMonths: standIn.giftCardValidityMonths,
+
       alterationTurnaround: standIn.alterationTurnaround,
       fittingLength: standIn.fittingLength,
       deliveryAttempts: standIn.deliveryAttempts,

@@ -28,7 +28,7 @@ export function contentPagesWith(f: FactValues): ContentPage[] {
   return [...helpPagesWith(f), ...legalPagesWith(f), ...housePagesWith(f)]
 }
 
-/** The page served at a path such as "/legal/terms" or "/gift-cards". */
+/** The page served at a path such as "/legal/terms" or "/credits". */
 export function getContentPage(href: string): ContentPage | undefined {
   return contentPages.find((p) => p.href === href)
 }

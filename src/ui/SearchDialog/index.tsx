@@ -48,7 +48,7 @@ export interface SearchDialogProps {
 /** What the dialog says that the office changes: the wordmark, the popular searches and the client advisor line. */
 export interface SearchWords {
   brand: Brand
-  /** Product searches offered before typing and when nothing matches (Site, Menus and footer); Gift cards follows them. */
+  /** Product searches offered before typing and when nothing matches (Site, Menus and footer). */
   popularSearches: readonly { label: string; query: string }[]
   /** "Monday to Saturday, 10 am to 7 pm IST" */
   hours: string
@@ -524,8 +524,10 @@ function ResultsSkeleton() {
 
 /* ───────────────────────── Pieces ───────────────────────── */
 
+/** The popular searches, as buttons that search; nothing when the office lists none. */
 function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
-  const popular: { label: string; query?: string; href?: string }[] = [...useWords().popularSearches, { label: 'Gift cards', href: '/gift-cards' }]
+  const popular = useWords().popularSearches
+  if (popular.length === 0) return null
   return (
     <section aria-labelledby="search-popular" className={styles.section}>
       <h2 id="search-popular" className={styles.sectionTitle}>
@@ -534,15 +536,9 @@ function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
       <ul className={styles.pills}>
         {popular.map((item, index) => (
           <li key={`${index}-${item.label}`}>
-            {item.href ? (
-              <Link href={item.href} className={styles.pill}>
-                {item.label}
-              </Link>
-            ) : (
-              <button type="button" className={styles.pill} onClick={() => onPick(item.query ?? item.label)}>
-                {item.label}
-              </button>
-            )}
+            <button type="button" className={styles.pill} onClick={() => onPick(item.query)}>
+              {item.label}
+            </button>
           </li>
         ))}
       </ul>

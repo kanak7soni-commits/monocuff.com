@@ -307,7 +307,7 @@ describe('documents with drafts', () => {
 
   it('refuses an amount in the house typeface and a chalk mark that is not a word of the headline', async () => {
     const home = startingDocument('home.women')
-    const result = await saveDocument(await actor('owner'), 'home.women', { ...home, heroTitle: 'Coats from {{giftCardFrom}}', headline: { ...home.headline, chalk: 'nowhere' } }, await versionOf('home.women'), { publish: false })
+    const result = await saveDocument(await actor('owner'), 'home.women', { ...home, heroTitle: 'Express from {{expressFee}}', headline: { ...home.headline, chalk: 'nowhere' } }, await versionOf('home.women'), { publish: false })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['headline.chalk']).toMatch(/word of the headline/)

@@ -40,7 +40,7 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
    */
   editable?: boolean
   renderLine?: (line: L) => ReactNode
-  /** Under the totals, inside the panel (for example "Redeem a gift card" on the checkout). */
+  /** Under the totals, inside the panel. */
   footer?: ReactNode
   /** One more line under "Includes GST of ₹…", such as "Paid in full by UPI" on the confirmation. */
   note?: ReactNode

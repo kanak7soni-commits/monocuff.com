@@ -1,12 +1,13 @@
 import { execSync } from 'node:child_process'
-import { eq } from 'drizzle-orm'
+import { readFileSync } from 'node:fs'
+import { and, eq, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { lookStockAction } from '@/app/actions/editorial'
 import { stockLine } from '@/lib/product-display'
 import { getProduct, getStock } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
-import { fabrics, products, variants } from '@/server/db/schema'
+import { contentPages, contentRevisions, fabrics, products, siteDocuments, variants } from '@/server/db/schema'
 import { countNewArrivals, getCardStock, getLookPieces, getVariantStock, MAX_PRODUCTS_PER_READ } from '@/server/editorial'
 import { readEditorialPaths } from '@/server/editorial-paths'
 
@@ -142,16 +143,52 @@ describe('readEditorialPaths', () => {
       '/about',
       '/about/atelier',
       '/services/fittings',
-      '/gift-cards',
       '/credits',
     ]) {
       expect(paths).toContain(path)
     }
+    // Gift cards are not offered (MONOCUFF.md §5): no page for them.
+    expect(paths).not.toContain('/gift-cards')
     const rows = await db.select({ slug: fabrics.slug }).from(fabrics)
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) expect(paths).toContain(`/fabrics/${row.slug}`)
     for (const missing of ['/help', '/legal', '/services', '/journal/', '/about/']) expect(paths).not.toContain(missing)
     expect(new Set(paths).size).toBe(paths.length)
+  })
+})
+
+describe('a database loaded before gift cards were taken out (MONOCUFF.md §5)', () => {
+  it('loses the fixed /gift-cards page, its versions and the menus’ links to it with migration 0010', async () => {
+    type Menus = { menuLinks: { label: string; href: string }[]; footer: { columns: { title: string; links: { label: string; href: string }[] }[] } }
+    // As the earlier starting content stored them: a fixed page with a version, and links to it in the phone menu and the footer.
+    const [credits] = await db.select().from(contentPages).where(eq(contentPages.href, '/credits'))
+    const [page] = await db
+      .insert(contentPages)
+      .values({ href: '/gift-cards', section: 'house', slug: 'gift-cards', fixed: true, sort: 99, published: credits!.published, status: 'published' })
+      .returning({ id: contentPages.id })
+    await db.insert(contentRevisions).values({ kind: 'page', ref: String(page!.id), version: 1, snapshot: credits!.published, state: 'published', note: 'Starting content' })
+    const menus = async () => (await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.menus')))[0]!.published as Menus
+    const before = await menus()
+    const link = { label: 'Gift cards', href: '/gift-cards' }
+    const older: Menus = {
+      ...before,
+      menuLinks: [before.menuLinks[0]!, link, ...before.menuLinks.slice(1)],
+      footer: { ...before.footer, columns: before.footer.columns.map((c, i) => (i === 0 ? { ...c, links: [...c.links.slice(0, 2), link, ...c.links.slice(2)] } : c)) },
+    }
+    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.menus'))
+    expect(await readEditorialPaths()).toContain('/gift-cards')
+
+    // The migration's statements, as scripts/migrate.ts runs them; a second run changes nothing.
+    const statements = readFileSync('drizzle/0010_remove_gift_cards_page.sql', 'utf8').split('--> statement-breakpoint')
+    for (const run of [1, 2]) {
+      for (const statement of statements) await db.execute(sql.raw(statement))
+      expect(await db.select().from(contentPages).where(eq(contentPages.href, '/gift-cards')), `run ${run}`).toEqual([])
+      expect(await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'page'), eq(contentRevisions.ref, String(page!.id))))).toEqual([])
+      // Every other link stays where it was.
+      expect(await menus()).toEqual(before)
+    }
+    expect(await readEditorialPaths()).not.toContain('/gift-cards')
+    expect(await db.select().from(contentPages).where(eq(contentPages.href, '/credits'))).toHaveLength(1)
   })
 })
 

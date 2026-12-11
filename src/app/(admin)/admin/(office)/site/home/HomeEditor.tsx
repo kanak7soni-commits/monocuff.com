@@ -293,7 +293,7 @@ export function HomeEditor(props: HomeEditorProps) {
 
             <Between name="New in">shows the newest shirts as they arrive, from the catalogue.</Between>
 
-            <Part id={`${uid}gifts`} title="Gifts" hint="The gifting band shows two gifts and the gift card; its row under Shop by category leads to it.">
+            <Part id={`${uid}gifts`} title="Gifts" hint="The gifting band shows two gifts; its row under Shop by category leads to it.">
               <ProductPicker
                 legend="Gifts, in order"
                 hint="Add more than two, so a gift that sells out or leaves the shop has another to take its place."
@@ -309,7 +309,7 @@ export function HomeEditor(props: HomeEditorProps) {
               />
               <p className={styles.note}>The band shows the first two on sale.</p>
               <p className={styles.shows} aria-live="polite">
-                {giftsShown.length ? `On the shop now: ${pieceList(giftsShown)}, then the gift card.` : 'On the shop now: the gift card alone, beside the band’s words.'}
+                {giftsShown.length ? `On the shop now: ${pieceList(giftsShown)}.` : 'On the shop now: nothing, so the band and its row are left out.'}
               </p>
               <p className={styles.note}>
                 The band’s title, first line and note, and whether it shows, are shared with the other home page: <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>

@@ -64,7 +64,6 @@ export const facts = {
   expressCities: STAND_IN_AMOUNTS.expressCities,
   upiMax: formatINR(store.policies.upiMaxPerTransaction),
   codMax: formatINR(store.policies.codMaxOrder),
-  giftCardFrom: formatINR(store.policies.giftCardFrom),
 
   carrier: store.delivery.carrier,
   standardDays: store.delivery.standardDays,
@@ -79,7 +78,7 @@ export const standIn = {
   returnCheckDays: 2,
   /** Board (ReturnRequest, PaymentStates): refunds and failed-payment reversals. */
   refundWindow: '5 to 7 working days',
-  /** Refunds to UPI and to gift cards, counted from the day a return reaches us. */
+  /** Refunds to UPI, counted from the day a return reaches us. */
   fastRefundWindow: '3 working days',
   /** Board (footer): WhatsApp reply time. */
   whatsappReply: 'within the hour during opening times',
@@ -94,7 +93,6 @@ export const standIn = {
   damageReportHours: 48,
   /** Manufacturing faults repaired, replaced or refunded within this many months of delivery. */
   faultMonths: 12,
-  giftCardValidityMonths: 12,
   alterationTurnaround: 'seven working days',
   fittingLength: 'about half an hour',
   deliveryAttempts: 3,

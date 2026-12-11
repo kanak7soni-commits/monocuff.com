@@ -1,7 +1,7 @@
 /**
- * The house pages: /about, /about/atelier, /about/careers, /services/fittings, /gift-cards and
- * /credits. The making story (a family workshop in Guimarães since 2014) and the Mumbai atelier
- * are stand-ins from design/DESIGN.md §16.
+ * The house pages: /about, /about/atelier, /about/careers, /services/fittings and /credits. The
+ * making story (a family workshop in Guimarães since 2014) and the Mumbai atelier are stand-ins
+ * from design/DESIGN.md §16.
  */
 
 import images from '@/data/images.json'
@@ -273,58 +273,6 @@ export function housePagesWith(f: FactValues): ContentPage[] {
 
   /* ------------------------------------------------------------------------------------------ */
 
-  const giftCardsPage: ContentPage = {
-    slug: 'gift-cards',
-    href: '/gift-cards',
-    section: 'house',
-    title: 'Gift cards',
-    description: `A ${f.name} gift card from ${f.giftCardFrom}, sent by email or in a gift box, to spend with our client advisors or at our Mumbai atelier within ${s.giftCardValidityMonths} months.`,
-    intro: `A ${f.name} gift card, from ${f.giftCardFrom}, sent by email or in a gift box. Our client advisors arrange gift cards by phone and on WhatsApp, and they can be spent on orders placed with them or at our atelier in Mumbai.`,
-    // Gift cards are not yet sold or redeemed in the online checkout, so the page sends shoppers to
-    // client services, which can do both (the terms cover orders by phone and WhatsApp).
-    actions: [
-      { label: 'Order a gift card on WhatsApp', href: f.whatsappHref },
-      { label: `Call ${f.phone}`, href: f.phoneHref },
-    ],
-    blocks: [
-      { type: 'h2', text: 'Sending a gift card', id: 'sending' },
-      {
-        type: 'p',
-        text: `Tell a client advisor the amount, from ${f.giftCardFrom}, who the card is for and your message, and pay by UPI, card or net banking. An e-gift card is emailed to the person you choose, with your message, as soon as you have paid. A gift box holds a printed card and your message, written by hand, and is delivered free with standard delivery, or by express delivery for ${f.expressFee} in ${f.expressCities}.`,
-      },
-      {
-        type: 'p',
-        text: 'There is no GST on a gift card itself. GST is included in the price of whatever it is spent on, and shown on that order’s invoice.',
-      },
-
-      { type: 'h2', text: 'Using a gift card', id: 'using' },
-      {
-        type: 'p',
-        text: `To pay with a gift card, place your order with a client advisor on ${f.phoneLink} or on ${whatsapp('WhatsApp')} and give them the 16-digit number from the back of the card, or from the email. The balance is taken off your order, and you can pay the rest by UPI, card, net banking or EMI. Anything left on the card stays there for your next order.`,
-      },
-      {
-        type: 'p',
-        text: 'At the atelier, show the card or the email to a client advisor. To check a balance, ask a client advisor.',
-      },
-
-      { type: 'h2', text: 'Good to know', id: 'terms' },
-      {
-        type: 'list',
-        items: [
-          `Gift cards are valid for ${s.giftCardValidityMonths} months from the date they are issued.`,
-          'A gift card can be used across several orders until the balance is spent.',
-          'Gift cards cannot be exchanged for cash or used to buy another gift card.',
-          `If you return something bought with a gift card, the refund goes back to the gift card, or you can take it as ${f.name} credit.`,
-          'Keep a gift card as safely as cash. If one is lost, contact us with the order number it was bought with, and we will block the balance and issue a new card.',
-        ],
-      },
-      {
-        type: 'p',
-        text: 'Gift cards are sold under our [Terms of sale](/legal/terms#gift-cards).',
-      },
-    ],
-  }
-
   const creditsPage: ContentPage = {
     slug: 'credits',
     href: '/credits',
@@ -364,7 +312,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     ],
   }
 
-  return [aboutPage, atelierPage, careersPage, fittingsPage, giftCardsPage, creditsPage]
+  return [aboutPage, atelierPage, careersPage, fittingsPage, creditsPage]
 }
 
 export const housePages: ContentPage[] = housePagesWith(startingFacts)

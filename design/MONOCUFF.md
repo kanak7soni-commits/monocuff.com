@@ -395,7 +395,7 @@ and code, carrier.
 | Generated shirt images (4.5) | Done (scripts/shirtgen); the about page's and journal's stand-in photographs stay in public/images/editorial until section 8 |
 | Men only (3), catalogue and sizes (4) | Done: 10 shirts in 28 colourways, five fabrics, the shirt chart, shirt orders for the sample customers; a men-only guard replaces the toggle tests. Page words beyond the catalogue wait for section 8 |
 | Copy and content (8) | To do |
-| Money rules (5) | To do |
+| Money rules (5) | In progress: EMI, gift wrap and gift notes, and gift cards are taken out (pages, links, settings, payment code; migrations 0008 to 0010). The fees, free-delivery threshold, limits and 15-day returns are to do |
 | Discounts (6) | To do |
 | Reviews (7) | To do |
 | Verification and docs | To do |

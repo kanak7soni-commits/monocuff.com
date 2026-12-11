@@ -19,8 +19,8 @@ const STATED = [
 ]
 
 /**
- * /admin/settings/policies: the return and alteration windows, express delivery, the payment limits,
- * gift cards and every service promise the site states. Under each value, the pages whose
+ * /admin/settings/policies: the return and alteration windows, express delivery, the payment limits
+ * and every service promise the site states. Under each value, the pages whose
  * words state it. Owners change it; everyone in the office can see it. Saved, the shop states and
  * follows the new values at once (checkout and order placement included).
  */

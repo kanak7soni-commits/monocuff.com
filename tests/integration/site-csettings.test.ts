@@ -250,19 +250,20 @@ describe('two people, versions and the history', () => {
     expect((await getSettings()).contact.clientServices.phone).toBe(startingSettings.contact.clientServices.phone)
   })
 
-  it('reads, saves and restores a Policies document stored before EMI and gift notes were taken out, keeping its other values', async () => {
-    // As the office stored it then (MONOCUFF.md §5): the EMI terms and the gift note's length beside an owner's own return window.
+  it('reads, saves and restores a Policies document stored before EMI, gift notes and gift cards were taken out, keeping its other values', async () => {
+    // As the office stored it then (MONOCUFF.md §5): the EMI terms, the gift note's length and the gift cards' values beside an owner's own return window.
     const current = await readDocument('settings.policies')
     const older = {
       ...current.value,
       returnDays: 21,
+      giftCardFrom: 5_000_00,
       emiMinOrder: 15_000_00,
       emiNoCostMonths: [3, 6],
       emiInterestMonths: [9, 12],
       emiAnnualInterestRate: 0.15,
-      promises: { ...current.value.promises, noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI', giftNoteCharacters: 200 },
+      promises: { ...current.value.promises, noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI', giftNoteCharacters: 200, giftCardValidityMonths: 12 },
     }
-    const removedKeys = (value: object) => Object.keys(value).filter((key) => /emi|giftNote/i.test(key))
+    const removedKeys = (value: object) => Object.keys(value).filter((key) => /emi|gift/i.test(key))
     await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.policies'))
     // The shop reads it as stored (not the starting content in its place), without the values taken out.
     const { policies } = await getSettings()
@@ -280,7 +281,7 @@ describe('two people, versions and the history', () => {
     // A version saved back then restores the same way.
     const [revision] = await db
       .insert(contentRevisions)
-      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: { ...older, returnDays: 18 }, state: 'published', note: 'Saved before EMI and gift notes were taken out' })
+      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: { ...older, returnDays: 18 }, state: 'published', note: 'Saved before EMI, gift notes and gift cards were taken out' })
       .returning({ id: contentRevisions.id })
     const latest = await readDocument('settings.policies')
     const restored = await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.policies', version: String(latest.info.version), revision: String(revision!.id) })))

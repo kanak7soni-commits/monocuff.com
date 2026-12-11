@@ -23,7 +23,7 @@ const HOURS = CUTOFF_HOURS.map((hour) => ({ value: String(hour), label: hourWord
 
 /**
  * Settings, Policies: every limit and every service promise the shop states and follows, grouped as
- * customers meet them (returns, delivery, paying, gifts, client services, fittings). Amounts are in
+ * customers meet them (returns, delivery, paying, client services, fittings). Amounts are in
  * rupees. Under each value, the pages whose words state it.
  */
 export function PoliciesEditor(props: PoliciesEditorProps) {
@@ -38,7 +38,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="alterationDays" label="Days for complimentary alterations" kind="number" unit="days" hint="Sleeve and hem, from delivery." />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="Ending with working days, for example 5 to 7 working days. Refunds are dated by its last number." maxLength={40} />
-        <SettingField name="promises.fastRefundWindow" label="Refund time to UPI and gift cards" hint="For example 3 working days." maxLength={40} />
+        <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
         <SettingField name="promises.pickupHours" label="Pickup hours" hint="As a phrase: between 10 am and 6 pm." maxLength={60} />
         <SettingField name="promises.selfShipCap" label="Courier charge repaid" kind="rupees" hint="At most, for a return sent by the customer where doorstep pickup is not available." />
         <SettingField name="promises.damageReportHours" label="Hours to report damage" kind="number" unit="hours" hint="From delivery." />
@@ -60,10 +60,6 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="codMaxOrder" label="Largest order paid in cash on delivery" kind="rupees" />
       </Section>
 
-      <Section id="policies-gifts" title="Gift cards" description="The home pages and the gift card page state these.">
-        <SettingField name="giftCardFrom" label="Smallest gift card" kind="rupees" />
-        <SettingField name="promises.giftCardValidityMonths" label="Months a gift card lasts" kind="number" unit="months" />
-      </Section>
 
       <Section id="policies-service" title="Client services" description="The footer, the contact and help pages state these.">
         <SettingField name="promises.whatsappReply" label="WhatsApp reply time" hint="As a phrase: within the hour during opening times." maxLength={80} wide />

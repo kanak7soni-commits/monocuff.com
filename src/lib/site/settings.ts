@@ -146,15 +146,16 @@ const workingDays = (what: string, example: string) =>
 
 /*
  * The policies and promises are plain objects: a key they no longer have is dropped when a stored
- * document is read, so a document saved before a setting was taken out (the EMI terms and the gift
- * note's length, MONOCUFF.md §5) still parses, keeps its other values and is saved again without it.
+ * document is read, so a document saved before a setting was taken out (the EMI terms, the gift
+ * note's length, the smallest gift card and how long one lasts: MONOCUFF.md §5) still parses, keeps
+ * its other values and is saved again without it.
  */
 export const promisesSchema = z.object({
   returnCheckDays: count('the days to check a return', 1, 30),
   /** "5 to 7 working days": refunds are dated by its last number (src/lib/refunds.ts windowDays). */
   refundWindow: workingDays('the refund time', '5 to 7 working days'),
   /** "3 working days" */
-  fastRefundWindow: workingDays('the refund time for UPI and gift cards', '3 working days'),
+  fastRefundWindow: workingDays('the refund time for UPI', '3 working days'),
   /** "within the hour during opening times" */
   whatsappReply: line('the WhatsApp reply time', 80),
   /** "between 10 am and 6 pm" */
@@ -165,7 +166,6 @@ export const promisesSchema = z.object({
   selfShipCap: paise('the courier charge reimbursed', 10_000),
   damageReportHours: count('the hours to report damage', 1, 720),
   faultMonths: count('the months faults are covered', 1, 120),
-  giftCardValidityMonths: count('the months a gift card is valid', 1, 120),
   /** "seven working days" */
   alterationTurnaround: line('the alteration time', 40),
   /** "about half an hour" */
@@ -185,7 +185,6 @@ export const policiesSettingsSchema = z.object({
   expressCutoffHour: count('the express cut-off hour', 8, 20),
   upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
   codMaxOrder: paise('the cash on delivery limit', 5_00_000),
-  giftCardFrom: paise('the smallest gift card', 1_00_000),
   promises: promisesSchema,
 })
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>

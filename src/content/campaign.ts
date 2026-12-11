@@ -113,8 +113,8 @@ export function firstSentence(text: string): string {
 }
 
 /**
- * The gifting band on both home pages and its row under "Shop by category": the season's gifts,
- * then the gift card. Its first line starts as the announcement's first sentence.
+ * The gifting band on both home pages and its row under "Shop by category": the season's gifts.
+ * Its first line starts as the announcement's first sentence.
  */
 export const gifting = {
   /** Whether the band (and its row under Shop by category) shows, on both home pages. */
@@ -123,7 +123,7 @@ export const gifting = {
   /** The band's first line, under its title. */
   line: firstSentence(store.announcement.text),
   /** The row in the category index that leads to the band. */
-  categoryLabel: 'Diwali gifts & gift cards',
+  categoryLabel: 'Diwali gifts',
   note: 'If a gift does not fit, it can be exchanged for another size at no charge.',
 }
 

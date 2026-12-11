@@ -166,14 +166,14 @@ test('a link added to the menu shows in the header and the phone menu at once', 
   const menu = page.getByRole('group', { name: 'Menu', exact: true })
   await menu.getByRole('button', { name: 'Add a link' }).click()
   const added = menu.getByRole('group', { name: 'Link 10' })
-  await added.getByLabel('Words').fill('Gift cards')
-  await added.getByLabel('Address').fill('/gift-cards')
+  await added.getByLabel('Words').fill('Credits')
+  await added.getByLabel('Address').fill('/credits')
   await save(page, 'Menus and footer')
 
   // The static shell itself has it: the navigation's placeholder, sent before anything streams.
   const html = await (await page.request.get('/')).text()
   const placeholder = html.slice(html.indexOf('<nav aria-label="Shop"'), html.indexOf('</nav>', html.indexOf('<nav aria-label="Shop"')))
-  expect(placeholder).toContain('href="/gift-cards"')
+  expect(placeholder).toContain('href="/credits"')
 
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   const shopNav = async () => {
@@ -182,11 +182,11 @@ test('a link added to the menu shows in the header and the phone menu at once', 
     return shop.getByRole('dialog', { name: 'Menu' }).getByRole('navigation', { name: 'Shop', exact: true })
   }
   await shop.goto('/')
-  await expect((await shopNav()).getByRole('link', { name: 'Gift cards' })).toBeVisible()
+  await expect((await shopNav()).getByRole('link', { name: 'Credits' })).toBeVisible()
 
   await restoreStarting(page)
   await shop.goto('/men/oxford-shirts')
-  await expect((await shopNav()).getByRole('link', { name: 'Gift cards' })).toHaveCount(0)
+  await expect((await shopNav()).getByRole('link', { name: 'Credits' })).toHaveCount(0)
   await shop.close()
 })
 

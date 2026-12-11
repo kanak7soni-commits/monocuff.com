@@ -16,7 +16,7 @@ export interface EditorialPath {
  * Every address of the journal, the fabrics and the written pages, each with its side: /journal
  * and each story on the shop (a story for Women or Men only carries its side; one for both, null),
  * /fabrics and each fabric, and every help, legal and house page on the shop (/help/delivery,
- * /about, /services/fittings, /gift-cards…), from the database (src/server/site/stored.ts; the
+ * /about, /services/fittings, /credits…), from the database (src/server/site/stored.ts; the
  * starting content until it has been loaded). The side lets the proxy tell an address of a side
  * that is closed from an unknown one (spec/SIDES.md §2.5, §18.2). A fabric carries the side of all
  * its active products when they are all on one side (Loden: men), and null otherwise (both sides,

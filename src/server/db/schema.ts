@@ -886,7 +886,7 @@ export const siteDocuments = pgTable('site_documents', {
 
 /**
  * The help, legal and house pages (/help/delivery, /legal/terms, /about/atelier, and the fixed
- * pages /about, /services/fittings, /gift-cards, /credits). `href` is the page's address and never
+ * pages /about, /services/fittings, /credits). `href` is the page's address and never
  * changes; `status` is whether it is on the shop (`published`) or not yet, or no longer (`draft`).
  */
 export const contentPages = pgTable(
@@ -896,7 +896,7 @@ export const contentPages = pgTable(
     href: text('href').notNull().unique(),
     section: contentSectionEnum('section').notNull(),
     slug: text('slug').notNull(),
-    /** /about, /services/fittings, /gift-cards and /credits: editable, never removed or moved. */
+    /** /about, /services/fittings and /credits: editable, never removed or moved. */
     fixed: boolean('fixed').notNull().default(false),
     sort: integer('sort').notNull().default(0),
     published: jsonb('published').$type<unknown>(),

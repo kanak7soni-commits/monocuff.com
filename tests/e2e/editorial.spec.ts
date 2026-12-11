@@ -28,7 +28,7 @@ async function sitemapPaths(page: Page): Promise<string[]> {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]!).pathname)
 }
 
-const isContentPage = (path: string) => /^\/(help|legal|about|services)(\/|$)|^\/(gift-cards|credits)$/.test(path)
+const isContentPage = (path: string) => /^\/(help|legal|about|services)(\/|$)|^\/credits$/.test(path)
 
 async function axe(page: Page) {
   // A title streams in just after a client-side navigation: check the page once it has settled.
@@ -85,7 +85,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
     await expect(link).toHaveAttribute('href', `/men/${c.slug}`)
   }
   // From the lowest price among the gifts shown (the Cuban Collar Shirt).
-  await expect(categories.getByRole('link', { name: /^Diwali gifts & gift cards\s+From ₹699$/ })).toHaveAttribute('href', '#home-gifts')
+  await expect(categories.getByRole('link', { name: /^Diwali gifts\s+From ₹699$/ })).toHaveAttribute('href', '#home-gifts')
   // One index is shown: after New in on phones (MHome), before it from 768 px (Home).
   await expect(main.getByRole('region', { name: 'Shop by category' })).toHaveCount(1)
   const categoriesTop = (await categories.boundingBox())!.y
@@ -241,9 +241,11 @@ test('every help, legal and house page loads with its title', async ({ page }) =
   test.setTimeout(240_000)
   const paths = (await sitemapPaths(page)).filter(isContentPage)
   // Every page the footer links to (other than order tracking) is among them.
-  for (const path of ['/help/contact', '/help/delivery', '/help/returns', '/help/size-guide', '/help/faqs', '/gift-cards', '/about', '/about/atelier', '/about/careers', '/services/fittings', '/legal/terms', '/legal/privacy', '/legal/cookies', '/legal/accessibility', '/legal/grievance', '/credits']) {
+  for (const path of ['/help/contact', '/help/delivery', '/help/returns', '/help/size-guide', '/help/faqs', '/about', '/about/atelier', '/about/careers', '/services/fittings', '/legal/terms', '/legal/privacy', '/legal/cookies', '/legal/accessibility', '/legal/grievance', '/credits']) {
     expect(paths).toContain(path)
   }
+  // Gift cards are not offered (MONOCUFF.md §5): no page for them in the sitemap.
+  expect(paths).not.toContain('/gift-cards')
   for (const path of paths) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
     expect(response?.status(), path).toBe(200)
@@ -276,6 +278,8 @@ test('help pages list the other help pages, and an unknown page is a 404', async
     `/fabrics/${fresh}`,
     `/about/${fresh}`,
     `/services/${fresh}`,
+    // The gift cards page went with gift cards (MONOCUFF.md §5).
+    '/gift-cards',
     `/gift-cards/${fresh}`,
     '/help',
     '/fabrics/OXFORD-COTTON',

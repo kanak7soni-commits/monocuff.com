@@ -189,7 +189,6 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           'Items that have been altered, including complimentary sleeve and hem alterations. If you are unsure of the size, exchange it before it is altered.',
           'Items that have been worn or washed, or marked with make-up or perfume.',
           'Items returned without their tags.',
-          'Gift cards.',
         ],
       },
       { type: 'p', text: 'None of this affects your rights if an item is faulty.' },
@@ -222,12 +221,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
             'A UPI ID or bank account in your name, which you give us when you request the return',
             `Within ${s.fastRefundWindow} to a UPI ID, or ${s.refundWindow} to a bank account`,
           ],
-          ['Gift card', `The same gift card, or ${f.name} credit`, `Within ${s.fastRefundWindow}`],
         ],
       },
       {
         type: 'p',
-        text: `You can have ${f.name} credit instead of a refund: ask a client advisor when you book the return. The credit is issued as soon as the courier collects the parcel, and you spend it as you would a gift card, on orders placed with our client advisors or at the atelier.`,
+        text: `You can have ${f.name} credit instead of a refund: ask a client advisor when you book the return. The credit is issued as soon as the courier collects the parcel, and you spend it on orders placed with our client advisors or at the atelier.`,
       },
       {
         type: 'p',

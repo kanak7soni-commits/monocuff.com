@@ -299,7 +299,7 @@ describe('the shop’s read of the home page: picks shown, and stand-ins for tho
       expect(some.feature).toEqual({ slug: 'the-band-collar-linen', standIn: true })
       expect(some.gifts).toEqual(['the-chambray-shirt', 'the-cuban-collar-shirt'])
 
-      // Nothing at all on sale: the index takes the full width and the band shows the gift card alone.
+      // Nothing at all on sale: the index takes the full width, and the gifting band and its row are left out.
       await db.update(products).set({ status: 'archived' })
       const none = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
       expect(none.feature).toBeNull()

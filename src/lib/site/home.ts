@@ -168,13 +168,13 @@ export function lookModelLine(models: readonly (ModelFacts | null | undefined)[]
 
 /* ───────────────────────── Layouts by count ───────────────────────── */
 
-/** The gifts band shows the first two gifts on sale, then the gift card (SIDES.md §5.1). */
+/** The gifts band shows the first two gifts on sale (SIDES.md §5.1); there is no gift card (MONOCUFF.md §5). */
 export const GIFTS_SHOWN = 2
 
 /**
- * The gifts band's form for the number of gifts shown (SIDES.md §5.1): `two` as built (the first
- * across two columns, then one column each, then the gift card); `one`, two equal halves (each card
- * full width on phones); `none`, the heading and its lines beside the gift card.
+ * The gifts band's form for the number of gifts shown (SIDES.md §5.1): `two`, two equal halves of
+ * the row (each full width on phones); `one`, the heading and its lines beside the gift from 768 px;
+ * `none`, no band at all, and no row for it under Shop by category, as nothing is left to show.
  */
 export type GiftsForm = 'two' | 'one' | 'none'
 export function giftsForm(count: number): GiftsForm {

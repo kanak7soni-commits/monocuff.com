@@ -124,7 +124,7 @@ export type BlockType = Block['type']
 
 export type ContentSection = 'help' | 'legal' | 'house'
 
-/** A page of written content: help, legal, about, services, gift cards, credits. */
+/** A page of written content: help, legal, about, services, credits. */
 export interface ContentPage {
   slug: string
   /** The route the page is served at. */

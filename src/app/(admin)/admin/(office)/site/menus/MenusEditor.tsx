@@ -202,7 +202,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             </h2>
             <RepeatList<{ label: string; query: string }>
               legend="Popular searches"
-              hint="Offered in the search dialog before anything is typed, and when a search finds nothing. Gift cards always follows them. Up to 8."
+              hint="Offered in the search dialog before anything is typed, and when a search finds nothing. Up to 8."
               items={value.popularSearches}
               onChange={(items, order) => {
                 update((v) => ({ ...v, popularSearches: items }))

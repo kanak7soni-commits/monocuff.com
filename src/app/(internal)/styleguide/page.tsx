@@ -196,7 +196,7 @@ export default function StyleguidePage() {
               </dt>
               <dd>On product pages, for coats finished by hand</dd>
               <dt>
-                <WovenLabel size="sm">Gift card</WovenLabel>
+                <WovenLabel size="sm">New season</WovenLabel>
               </dt>
               <dd>Small, on compact cards and tiles</dd>
             </dl>
@@ -205,7 +205,7 @@ export default function StyleguidePage() {
           <Section
             id="swing-tag"
             title="The swing tag"
-            lede="Clipped corners and a punched hole. It carries a price only where the price itself is the news: the Sale, gift cards, a price change in the bag."
+            lede="Clipped corners and a punched hole. It carries a price only where the price itself is the news: the Sale, a price change in the bag."
             bare
           >
             <div className={styles.tagRow}>
@@ -215,11 +215,7 @@ export default function StyleguidePage() {
                 <Price amount={rupees(899)} was={rupees(1_049)} className={styles.tagPrice} />
                 <span className={styles.sale}>14% off</span>
               </SwingTag>
-              <SwingTag>
-                <span className={styles.tagName}>Gift card</span>
-                <span className={styles.muted}>Sent by email, valid for a year</span>
-                <Price amount={rupees(25_000)} className={styles.tagPrice} />
-              </SwingTag>
+
             </div>
           </Section>
         </div>

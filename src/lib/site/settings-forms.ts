@@ -140,11 +140,11 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
 /* ───────────────────────── Policies and service promises ───────────────────────── */
 
 /** The policies kept as amounts of money (entered in rupees). */
-export const POLICY_AMOUNTS = ['expressFee', 'upiMaxPerTransaction', 'codMaxOrder', 'giftCardFrom'] as const
+export const POLICY_AMOUNTS = ['expressFee', 'upiMaxPerTransaction', 'codMaxOrder'] as const
 /** The policies kept as whole numbers (days, an hour). */
 export const POLICY_COUNTS = ['returnDays', 'alterationDays', 'expressCutoffHour'] as const
 /** The promises kept as whole numbers. */
-export const PROMISE_COUNTS = ['returnCheckDays', 'damageReportHours', 'faultMonths', 'giftCardValidityMonths', 'deliveryAttempts', 'accessibilityReplyDays', 'inactiveAccountYears'] as const
+export const PROMISE_COUNTS = ['returnCheckDays', 'damageReportHours', 'faultMonths', 'deliveryAttempts', 'accessibilityReplyDays', 'inactiveAccountYears'] as const
 /** The promises kept as words. */
 export const PROMISE_WORDS = ['refundWindow', 'fastRefundWindow', 'whatsappReply', 'pickupHours', 'emailReply', 'alterationTurnaround', 'fittingLength', 'careersEmail'] as const satisfies readonly (keyof Promises)[]
 

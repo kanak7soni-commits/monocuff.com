@@ -9,7 +9,7 @@ import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues } from '@/lib/site/facts'
 import { FABRICS_NOTE, fabricsForm, giftKicker, giftsForm, heroModelLine, splitHeadline } from '@/lib/site/home'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
-import { scopeOf, type ShopScope } from '@/lib/sides'
+import { scopeOf } from '@/lib/sides'
 import { siteJsonLd } from '@/lib/structured-data'
 import { getCategories, getFabrics, getProduct, listProducts, type ProductCardData } from '@/server/catalog'
 import { countNewArrivals, getCardStock, getLookPieces } from '@/server/editorial'
@@ -27,7 +27,6 @@ import { Selvedge } from '@/ui/Selvedge'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { StoryCard } from '@/ui/StoryCard'
-import { Wordmark } from '@/ui/Wordmark'
 import { WovenLabel } from '@/ui/WovenLabel'
 import styles from './home.module.css'
 
@@ -66,7 +65,6 @@ export interface HomeViewProps {
 
 export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   const scope = scopeOf(settings.sides)
-  const { policies } = settings
   const { whatsappHref } = derivedSettings(settings)
   const picks = await homePicks(side, home, scope)
   const giftsOn = bands.gifting.on !== false
@@ -99,7 +97,9 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   const shownFabrics = fabrics.filter((f) => f.count > 0)
   const fabricForm = fabricsForm(shownFabrics.length)
   const giftForm = giftsForm(gifts.length)
-  const giftFrom = Math.min(policies.giftCardFrom, ...gifts.map((g) => g.price)) as Paise
+  // No gift cards (MONOCUFF.md §5): with no gift on sale the band has nothing to show, and its row goes with it.
+  const giftsShown = giftsOn && giftForm !== 'none'
+  const giftFrom = Math.min(...gifts.map((g) => g.price)) as Paise
   const giftLine = bands.gifting.line ?? firstSentence(settings.announcement.text)
   // A bands value stored before Our services was editable reads as the starting words.
   const services = bands.services ?? servicesWith(factValues(settings))
@@ -123,7 +123,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           </Link>
         </li>
       ))}
-      {giftsOn ? (
+      {giftsShown ? (
         <li>
           <a href="#home-gifts" className={styles.categoryRow}>
             <span className={styles.categoryName}>{bands.gifting.categoryLabel}</span>
@@ -195,7 +195,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         </h2>
         <div
           className={feature ? styles.categories : `${styles.categories} ${styles.categoriesAlone}`}
-          style={{ '--category-rows': shownCategories.length + (giftsOn ? 1 : 0) } as CSSProperties}
+          style={{ '--category-rows': shownCategories.length + (giftsShown ? 1 : 0) } as CSSProperties}
         >
           {categoryIndex}
           {feature ? <CategoryFeature product={feature} position={picks.feature?.position} /> : null}
@@ -266,12 +266,12 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         {categoryIndex}
       </section>
 
-      {/* ───────── Gifts: the first two on sale, then the gift card (SIDES.md §5.1) ───────── */}
-      {giftsOn ? (
+      {/* ───────── Gifts: the first two on sale (SIDES.md §5.1), and no gift card (MONOCUFF.md §5) ───────── */}
+      {giftsShown ? (
         <section
           aria-labelledby="home-gifts-title"
           id="home-gifts"
-          className={['page-width', styles.section, styles.gifts, giftForm === 'none' ? styles.giftsAlone : null].filter(Boolean).join(' ')}
+          className={['page-width', styles.section, styles.gifts, giftForm === 'one' ? styles.giftsAlone : null].filter(Boolean).join(' ')}
         >
           <div className={styles.sectionHead}>
             <div className={styles.giftsHead}>
@@ -284,22 +284,20 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
               </p>
             </div>
           </div>
-          <ul role="list" className={[styles.giftGrid, giftForm === 'one' ? styles.giftsOne : null].filter(Boolean).join(' ')} aria-label={bands.gifting.title}>
-            {gifts.map((product, index) => (
-              <li key={product.id} className={index === 0 ? styles.giftWide : undefined}>
+          <ul role="list" className={styles.giftGrid} aria-label={bands.gifting.title}>
+            {gifts.map((product) => (
+              <li key={product.id}>
                 <ProductCard
                   product={product}
                   kicker={giftKicker(product.side, scope)}
                   stockLine={lineFor(product)}
-                  className={index === 0 ? styles.wideCard : undefined}
-                  frameAspect={index === 0 ? 3 / 2 : undefined}
-                  sizes={giftSizes(giftForm, index)}
+                  className={styles.wideCard}
+                  frameAspect={3 / 2}
+                  // Half the row from 768 px (two halves, or one beside the band's words), the full width before.
+                  sizes="(min-width: 1440px) 644px, (min-width: 768px) 45vw, 92vw"
                 />
               </li>
             ))}
-            <li className={giftForm === 'two' ? undefined : styles.giftCardWide}>
-              <GiftCardTile from={policies.giftCardFrom as Paise} wordmark={settings.store.wordmark} scope={scope} />
-            </li>
           </ul>
         </section>
       ) : null}
@@ -446,14 +444,6 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   )
 }
 
-/** The gifts' image `sizes` in each form (SIDES.md §5.1): the frame each card fills. */
-function giftSizes(form: ReturnType<typeof giftsForm>, index: number): string {
-  if (form === 'two') {
-    return index === 0 ? '(min-width: 1440px) 644px, (min-width: 1080px) 45vw, 92vw' : '(min-width: 1440px) 310px, (min-width: 1080px) 22vw, 46vw'
-  }
-  // One gift: half the row from 768 px, the full width before.
-  return '(min-width: 1440px) 644px, (min-width: 768px) 45vw, 92vw'
-}
 
 /** The swatches' image `sizes`: as built for four or more (they share the row); one column of the three- or four-column grid otherwise (SIDES.md §5.2). */
 function fabricSizes(count: number, form: ReturnType<typeof fabricsForm>): string {
@@ -575,30 +565,3 @@ function AtelierImage({ image }: { image: HomeBandsDocument['atelier']['image'] 
   )
 }
 
-/** The gift card, drawn as the card itself: the dark ground, the wordmark and the inverse edge. */
-function GiftCardTile({ from, wordmark, scope }: { from: Paise; wordmark: string; scope: ShopScope }) {
-  return (
-    <article className={styles.giftCard}>
-      <div className={styles.giftCardMedia} aria-hidden="true">
-        <span className={styles.giftCardFace}>
-          <WovenLabel size="sm" className={styles.giftCardLabel}>
-            Gift card
-          </WovenLabel>
-          <Wordmark wordmark={wordmark} className={styles.giftCardMark} />
-          <Selvedge inverse className={styles.giftCardEdge} />
-        </span>
-      </div>
-      <div className={styles.giftCardWords}>
-        {/* Who it is for only told the sides apart: none while the shop sells one side (SIDES.md §5.1). */}
-        {scope.only ? null : <span className={styles.giftCardKicker}>Women and men</span>}
-        <h3 className={styles.giftCardName}>
-          <Link href="/gift-cards" className={styles.giftCardLink}>
-            Gift cards
-          </Link>
-        </h3>
-        <span className={styles.giftCardFabric}>by email or in a gift box</span>
-        <span className={`price ${styles.giftCardPrice}`}>From {formatINR(from)}</span>
-      </div>
-    </article>
-  )
-}

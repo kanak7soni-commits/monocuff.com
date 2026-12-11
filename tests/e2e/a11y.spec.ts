@@ -114,7 +114,6 @@ const GUEST_PAGES = [
   '/about',
   '/about/atelier',
   '/services/fittings',
-  '/gift-cards',
   '/help/faqs',
   '/help/delivery',
   '/help/returns',

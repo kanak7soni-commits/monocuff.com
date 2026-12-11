@@ -34,7 +34,7 @@ export interface ProductCardProps {
   kicker?: string | null
   /**
    * The photograph frame's width over its height: 2 : 3 unless the page gives the card another
-   * shape (the home page's wide gift card is 3 : 2). A photograph wider than its frame is drawn
+   * shape (the home page's gifts are 3 : 2). A photograph wider than its frame is drawn
    * wider than the card, so it is fetched wider to stay sharp.
    */
   frameAspect?: number

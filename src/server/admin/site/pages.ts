@@ -23,7 +23,7 @@ import { placesSentence, whereLinked } from './usage'
  * audit entries and cache tags, with what pages add:
  *
  * - a page lives at `href` (/help/<slug>, /legal/<slug>, /about/<slug>), fixed once created; the
- *   fixed pages (/about, /services/fittings, /gift-cards, /credits) are editable but cannot be
+ *   fixed pages (/about, /services/fittings, /credits) are editable but cannot be
  *   unpublished, removed or moved out of their section;
  * - a new page starts as a draft, not on the shop; publishing it opens its address at once (the
  *   proxy's list of addresses is read again), unpublishing or removing it closes it (404);

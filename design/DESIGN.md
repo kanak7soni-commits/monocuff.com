@@ -11,7 +11,7 @@ https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: 
 
 **What changed in this edition:**
 - Rupee pricing with GST-inclusive display.
-- An India checkout: PIN code, UPI first, EMI and net banking.
+- An India checkout: PIN code, UPI first, cards, net banking and cash on delivery (the boards add EMI; monocuff offers none, MONOCUFF.md §5).
 - One glossary of retail terms.
 - Professional customer copy throughout.
 - One header, footer and product card on every page.
@@ -322,7 +322,7 @@ monocuff keeps every slot, its component and its rules, and re-cuts each from sh
 | **The neck label** (woven label) | Sky twill (135° hairline weave), folded ends (3 px inset shade), 11 px ink caps, like the label inside a collar. Labels in use: New season, Bestseller, Low stock, Sale (red text), Made in India. | Product cards (one at most), the product page, the bag | Slogans, buttons, offers |
 | **Shirting swatch** | A *photographed* cut of the cloth with a pinked (zigzag) lower edge, named beneath, as in a shirting book; at true scale, so a stripe shows its real width | Colour choice, "Shop by fabric" | Unnamed colour dots on the product page |
 | **The fit and fabric card** (care label) | Narrow poplin label: composition, origin, ISO care symbols (each with a text name), style code, the wordmark | Once, in the product page's "Fabric & care" section | Anywhere else |
-| **The cuff ticket** (swing tag) | Sky, clipped top corners, punched hole, a string up to the cuff button | Sale prices, gift cards, a price change in the bag | Ordinary product cards |
+| **The cuff ticket** (swing tag) | Sky, clipped top corners, punched hole, a string up to the cuff button | Sale prices, a price change in the bag (the boards add gift cards; monocuff sells none) | Ordinary product cards |
 | **The running stitch** (hand mark) | A short hand-sewn line under one word: 2 px dashes, 6 on and 4 off, with a slight wander; madras green on light grounds, sprig on dark. A stitch is the shirt-maker's mark, as chalk is the tailor's. | One per screen at most, editorial moments only: the home headline, a pull quote, the making band | Product, bag or checkout pages; anywhere it could be taken for a link |
 | **Marker paper** (working paper) | The cutting room's lay plan: a dot every centimetre, in rule grey on marker paper | Drawings: the size guide, technical flats, empty states, 404 | Behind any text |
 | **Technical flat** | Line drawing of the shirt with A chest, B length, C sleeve, D shoulder | Product gallery (last frame), size guide | Decoration |
@@ -346,7 +346,7 @@ The Components board on the canvas is the reference; build from it.
 
 - **Header:**
   - Selvedge edge.
-  - A single static announcement line (no carousel). Currently: "Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.", followed by "Book a fitting".
+  - A single static announcement line (no carousel). Currently: "Order by Tuesday 3 November for delivery before Diwali.", followed by "Book a fitting" (the boards add "Gift wrapping is complimentary."; monocuff does not wrap gifts).
   - Header row: the Women / Men switch on the left, the wordmark in the centre. On the right: a Search button with a visible label, Account, Wishlist and a filled "Bag (2)".
   - The wordmark is the drawing (src/ui/Wordmark): 27 px tall from 1080 px, 21 px below (18 px on the narrowest phones), in a 44 px target; inside the link home, which is named "monocuff, home". The footer, the office header, the checkout header, the invoice and the care label draw it too (never under 18 px).
   - With one side open, Search takes the switch's place at the start of the header row, 200 px wide, and Account, Wishlist and Bag stay at the end. The wordmark does not move.
@@ -411,7 +411,7 @@ The Components board on the canvas is the reference; build from it.
   - "New this week".
   - One inverse atelier band (bound seams, shanked buttons, hand-felled hems).
   - "Shop by fabric", as photographed swatches.
-  - "Diwali gifts", with still lifes, the gift card, and the gifting cut-off.
+  - "Diwali gifts", with still lifes and the gifting cut-off (the boards add the gift card; monocuff sells none, so two gifts share the row).
   - Journal teasers.
   - Services as one plain sentence with inline links.
   - With one side open there is no switch under the phone header; Diwali gifts and Shop by fabric have designed forms for short rows (SIDES.md §5).
@@ -426,7 +426,7 @@ The Components board on the canvas is the reference; build from it.
   - Gallery: front, full length, back, "The fabric, up close", a film tile, and the technical flat.
   - Sticky buy box:
     - name and fabric;
-    - price, "Inclusive of all taxes", and no-cost EMI from ₹11,417 a month;
+    - price and "Inclusive of all taxes" (the board adds "No-cost EMI from ₹11,417 a month"; monocuff offers no EMI);
     - rating;
     - named colours;
     - size buttons with the conversion line and the guide;
@@ -438,16 +438,16 @@ The Components board on the canvas is the reference; build from it.
   - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing and keeps the fittings tile.
 - **Size guide drawer:** cm / in switch, chart with UK/India and EU sizes, garment measurements linked to the flat drawing, a size finder, how to measure, and links to WhatsApp and a video fitting.
 - **Bag drawer:**
-  - "Added to your bag", then the order summary with quantity controls, gift wrap, delivery date, total and GST.
-  - "Go to checkout", plus "Pay with UPI" when the total is within the UPI limit; EMI from the monthly figure.
+  - "Added to your bag", then the order summary with quantity controls, delivery date, total and GST (the board's gift wrap option is not offered in monocuff).
+  - "Go to checkout", plus "Pay with UPI" when the total is within the UPI limit.
   - "Free returns within 30 days, with doorstep pickup".
 - **Checkout** (one page, three numbered sections):
   1. Contact: mobile first, email, unticked WhatsApp and newsletter consent, "Sign in".
   2. Delivery: Indian address with PIN autofill, GSTIN option, Standard (free) or Express (₹750).
-  3. Payment: UPI, card, net banking, EMI, cash on delivery (shown disabled above ₹50,000).
+  3. Payment: UPI, card, net banking, cash on delivery (shown disabled above its limit). The board's EMI option is not offered in monocuff.
 
   The button reads "Pay ₹88,300". The order summary sits alongside.
-- **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan, confirming your payment, and payment failed (with "No money has been taken").
+- **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: monocuff offers no EMI), confirming your payment, and payment failed (with "No money has been taken").
 - **Order confirmation:** "Thank you, Ananya", the order number, delivery date, address, payment, order summary, what happens next, "Track your order", and the GST invoice.
 - **Sign in:** mobile number and a 6-digit one-time code; email and password as the alternative; "Continue as a guest".
 - **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist" (not built yet; when it is, it shares the pieces on sale only), then "You may also like". Pieces that can no longer be ordered sit below the cards in a quiet "No longer available" group (SIDES.md §14).
@@ -505,7 +505,7 @@ Everything else:
 - UPI first (Google Pay, PhonePe, Paytm or a UPI ID; QR on desktop).
 - Credit and debit cards (RuPay, Visa, Mastercard, American Express) with OTP and tokenised saved cards.
 - Net banking.
-- No-cost EMI on select credit cards.
+- No EMI in monocuff (MONOCUFF.md §5); the boards show no-cost EMI on select credit cards.
 - UPI is capped at ₹1,00,000 per transaction, so the bag shows "Pay with UPI" only within that limit.
 - Cash on delivery is shown but disabled above ₹50,000. The exact policy is the client's decision.
 - Never Apple Pay or PayPal.
@@ -672,4 +672,4 @@ Example prices on the canvas, in rupees:
 - Cash on delivery: offered, capped, or not offered.
 - Whether international orders are accepted. The footer currently says "Delivering across India".
 - Whether the Mumbai atelier exists. Fittings, alterations and repairs assume one; remove or rename those if not.
-- The payment gateway, which decides the exact UPI, EMI and card screens.
+- The payment gateway, which decides the exact UPI and card screens.

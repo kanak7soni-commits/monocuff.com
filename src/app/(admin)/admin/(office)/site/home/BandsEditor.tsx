@@ -132,7 +132,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
               title="The gifting band"
               hint={
                 <>
-                  After New in on the home page: two gifts and the gift card. The gifts are chosen in <EditorLink href="/admin/site/home/men">Home page</EditorLink>.
+                  After New in on the home page: two gifts. The gifts are chosen in <EditorLink href="/admin/site/home/men">Home page</EditorLink>.
                 </>
               }
             >
@@ -150,7 +150,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
                 id={`${uid}gift-row`}
                 name="gifting.categoryLabel"
                 label="Its row under Shop by category"
-                hint="Leads to the band. The lowest price of the gifts and the gift card follows it. In the house typeface: no amounts."
+                hint="Leads to the band. The lowest price of the gifts follows it. In the house typeface: no amounts."
                 value={value.gifting.categoryLabel}
                 onChange={(categoryLabel) => gifting({ categoryLabel })}
                 error={errors['gifting.categoryLabel']}

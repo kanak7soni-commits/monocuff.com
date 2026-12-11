@@ -29,7 +29,7 @@ Visual reference: `design/boards/Components.dc.html` (and `Details.dc.html`) plu
 | `CareSymbol` | `{ symbol: CareInstruction['symbol']; label: string }` | Drawn ISO 3758 symbol plus the visible label. |
 | `ChalkUnderline` | `{ children: ReactNode }` | The hand mark: a running stitch under a word (2 px dashes, 6 on, 4 off, a slight wander), madras green (sprig on dark); editorial use only. |
 | `TapeMeasure` | `{ shown: number; total: number; label: string }` | Progress for "Showing 6 of 18 items": a tape scale with ticks every 10 % and a filled length. |
-| `SwingTag` | `{ children }` | The cuff ticket: a sky tag with clipped corners and punched hole; for sale prices and gift cards. |
+| `SwingTag` | `{ children }` | The cuff ticket: a sky tag with clipped corners and punched hole; for sale prices and price changes. |
 | `PatternPaper` | `{ children?; className? }` | Marker paper (a dot every centimetre) behind drawings only. |
 | `Skeleton` | `{ width?; height?; lines? }` | Quiet chambray-deep blocks, no shimmer when reduced motion. |
 | `Notice` | `{ tone: 'info' \| 'success' \| 'error'; title?: string; children }` | Hairline panel with an icon; success in madras green, error in bengal red. |

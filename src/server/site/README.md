@@ -33,8 +33,9 @@ src/ui/README.md ("Site editors") first.
 - `site_documents` (key, published, draft, version, updated_at/by, published_at/by): one row per
   `DOCUMENTS` key. Settings and lists keep `draft` null (they publish on save).
 - `content_pages` (href unique, section `help | legal | house`, slug, fixed, sort, published, draft,
-  status `draft | published`, version, created/updated/published at and by). The four fixed pages
-  (`FIXED_PAGES`: /about, /services/fittings, /gift-cards, /credits) can be edited, never removed or moved.
+  status `draft | published`, version, created/updated/published at and by). The three fixed pages
+  (`FIXED_PAGES`: /about, /services/fittings, /credits) can be edited, never removed or moved. The
+  gift cards page went with gift cards (MONOCUFF.md §5): migration 0010 removes a stored copy of it.
 - `journal_stories` (slug unique, published, draft, status, version, story_date for ordering, …).
 - `content_revisions` (kind `document | page | story`, ref = key or id, version, snapshot, state,
   staff_id, created_at, note): every version saved, newest last. Index `(kind, ref, created_at)`.
@@ -260,7 +261,7 @@ frame (`current` when nothing is waiting to be published, so the band does not c
 | Route | Reads | Notes |
 |---|---|---|
 | `/help/[slug]`, `/legal/[slug]`, `/about/[slug]` | `getPage(href)`; `generateStaticParams` from `listPages(section)` | A page published later renders on its first visit (dynamic params, no rebuild); `notFound()` when there is none. `instant = false`, as the side home. |
-| `/about`, `/services/fittings`, `/gift-cards`, `/credits` | `getPage(href)` | The four fixed pages (`FIXED_PAGES`): never removed or moved. |
+| `/about`, `/services/fittings`, `/credits` | `getPage(href)` | The three fixed pages (`FIXED_PAGES`): never removed or moved. |
 | `/journal` | `getDocument('journal.index')`, `listStories()` | `JournalIndexView` (shared with the journal page's preview) |
 | `/journal/[slug]` | `getStory(slug)`, `listStories()` for Read next; `generateStaticParams` from `listStories()` | `StoryArticle` (shared with the story preview); Read next is `readNextFor(story, stories)` (read-next.ts): the story chosen, or the newest other story on the journal when it has gone |
 | home page journal band (`[side]/HomeView.tsx`) | `shownStories()` through `homePicks()`: the stories chosen in Site, Home pages, or this side's newest leading, then the next three | see "Home pages and collections" below |
@@ -387,7 +388,7 @@ the courier as they are now; their wording is fixed in code (below).
 |---|---|---|---|
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; description and the words after the name in the browser tab, with a search-result preview; the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Client services (telephone, with the call and WhatsApp links it gives; email; hours), the atelier, the company (legal name, registered office, GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID payments go to), the Grievance Officer |
-| `/admin/settings/policies` | `settings.policies` | owners | Returns and alterations, express delivery (fee in rupees, the cut-off hour as a choice), the payment limits in rupees, gift cards, and every service promise (refund times, reply times, pickup hours…) |
+| `/admin/settings/policies` | `settings.policies` | owners | Returns and alterations, express delivery (fee in rupees, the cut-off hour as a choice), the payment limits in rupees, and every service promise (refund times, reply times, pickup hours…) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
 | `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the services column, the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
 
@@ -454,7 +455,7 @@ Besides store.ts, these are fixed in code on purpose:
   (scripts/brand/icons.mjs): the drawing shows while the wordmark in Settings, Store details is the
   word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old
   drawing in the header. A new drawing, mark or share image means editing those files.
-- **The four fixed pages** (`FIXED_PAGES`: /about, /services/fittings, /gift-cards, /credits): the
+- **The three fixed pages** (`FIXED_PAGES`: /about, /services/fittings, /credits): the
   header, footer and other pages link to them by address, so they can be edited but never removed or
   moved.
 
@@ -529,7 +530,7 @@ side is closed, a story for a closed side only, are not shown) and every pick be
 | The primary button | "Shop new in" to the side's New in, so the page keeps its one filled button | `primaryLink` |
 | The secondary link | left out (the button stands alone); with one side open, the one-side link when written | `secondaryLink` |
 | The photograph beside Shop by category | the newest piece shown in the first category of the index that holds one, cropped at the centre; with none, the index takes the full width | `homePicks` (`featureStandIn`) |
-| The gifts | the first two shown; 2: as built; 1: two equal halves (each full width on phones); 0: the heading and lines beside the gift card. No "Women and men" above a card while one side sells | `giftsForm`, `giftKicker` |
+| The gifts | the first two shown; 2: two equal halves (each full width on phones); 1: the heading and lines beside the gift; 0: no band and no row for it (there is no gift card, MONOCUFF.md §5). No "Women and men" above a card while one side sells | `giftsForm`, `giftKicker` |
 | Shop by fabric | 4 or more: as built; 2 or 3: the heading and a note in the columns the swatches leave from 768 px; 1: the same, the note beside the swatch on phones | `fabricsForm`, `FABRICS_NOTE` |
 | The journal band | chosen stories shown, in order (one not shown is skipped, so the next leads), topped up with the newest to four; none chosen: this side's newest leads, then the next three; one story alone takes the band's width beside its words from 1080 px. While one side sells, every kicker is the story's category | `journalBand` |
 | A collection's look row | pieces not shown leave it; none left: no row, the grid runs on; the model line from the pieces left | `LookRow` with `shownPicks`, `lookModelLine` |

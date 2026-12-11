@@ -31,7 +31,6 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   'legal',
   'about',
   'services',
-  'gift-cards',
   'credits',
   'styleguide',
   // The staff office (src/app/(admin)), answered by adminResponse below.
@@ -126,7 +125,7 @@ async function productSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, Pr
  * in the same way: read again at once after a change in the office on this server, and looked up
  * again (at most once a second) for an address missing from it.
  */
-const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'services', 'gift-cards', 'credits'])
+const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'services', 'credits'])
 /** Each address with the side it belongs to (a story for one side, a fabric only one side's pieces use), or null. */
 let editorial: { at: number; paths: Map<string, Side | null> } | null = null
 let loadingEditorial: Promise<Map<string, Side | null> | null> | null = null

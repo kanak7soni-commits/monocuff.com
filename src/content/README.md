@@ -43,7 +43,7 @@ and the journal"). These are the pages loaded into a fresh database:
 |---|---|
 | `/legal/terms`, `/legal/privacy`, `/legal/cookies`, `/legal/accessibility`, `/legal/grievance` | `legalPagesWith(f)` |
 | `/help/delivery`, `/help/returns`, `/help/size-guide`, `/help/contact`, `/help/faqs` | `helpPagesWith(f)` |
-| `/about`, `/about/atelier`, `/about/careers`, `/services/fittings`, `/gift-cards`, `/credits` | `housePagesWith(f)` |
+| `/about`, `/about/atelier`, `/about/careers`, `/services/fittings`, `/credits` | `housePagesWith(f)` |
 | `/journal`, `/journal/[slug]` | `journalIndexWith(f)`, `journalStoriesWith(f)` |
 
 **When the shop sells one side** (spec/SIDES.md §12). A section, a list point (`ListItem`), a table
@@ -87,11 +87,10 @@ These are standard terms written so that the site reads as finished. Each one is
 
 **Stand-ins in `facts.ts` (`standIn`)**
 - Returned items are checked within 2 working days, and refunds reach the customer within 5 to 7 working days of the item reaching us (from the ReturnRequest board). The Product board's delivery panel says "within 5 working days"; that line should be changed to match.
-- Refunds by method, counted from the day the return reaches us: UPI, gift cards and refunds paid to a UPI ID within 3 working days; cards, net banking and refunds paid to a bank account within 5 to 7 working days (`fastRefundWindow` and `refundWindow`). Confirm both with the payment gateway.
+- Refunds by method, counted from the day the return reaches us: UPI and refunds paid to a UPI ID within 3 working days; cards, net banking and refunds paid to a bank account within 5 to 7 working days (`fastRefundWindow` and `refundWindow`). Confirm both with the payment gateway.
 - Courier charges for a self-shipped return are reimbursed up to ₹500 when doorstep pickup is not available.
 - Damage, faults or a wrong item must be reported within 48 hours of delivery.
 - Manufacturing faults that appear within 12 months of delivery are repaired free, or replaced or refunded.
-- Gift cards are valid for 12 months from issue (RBI rules do not apply to closed-loop cards usable only with the issuer; confirm with the lawyer), are not exchangeable for cash, and a lost card can be blocked and reissued if the customer gives the order number. Gift cards carry no GST at sale; GST is charged on what they buy (confirm with the accountant).
 - Alterations are ready within seven working days and returned by courier free; a fitting takes about half an hour; video fittings are on WhatsApp and are not recorded.
 - Couriers make 3 delivery attempts before a parcel returns to the atelier.
 - Email replies within one working day; WhatsApp within the hour during opening times (from the boards); accessibility reports answered within 2 working days.
@@ -105,7 +104,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - Pricing errors: the customer may confirm at the correct price or cancel.
 - Exchanges are for another size of the same item only; when the size is sold out, a refund is given instead. Sale items are returnable on the same terms.
 - The express fee is refunded when an item is faulty or wrong, or the express order arrives late.
-- Refunds for gift-card purchases go back to the gift card or as monocuff credit; gifts can be exchanged or credited, and refunds go to the payer.
+- Gifts can be exchanged or credited, and refunds go to the payer.
 - Repairs are charged at cost (materials and labour) for as long as the customer owns the piece. If we damage a piece during an alteration or repair, compensation is capped at the price paid.
 - Liability limits, events outside our control, website content ownership.
 - Governing law: India, with exclusive jurisdiction for the Mumbai courts, without limiting consumer commissions.

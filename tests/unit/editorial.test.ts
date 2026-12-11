@@ -29,7 +29,7 @@ describe('look and story wording', () => {
       'The Reading Coat, the Moss Crew and the Driving Gloves',
     )
     expect(inSentence('The Moss Crew')).toBe('the Moss Crew')
-    expect(inSentence('Gift cards')).toBe('Gift cards')
+    expect(inSentence('Size guide')).toBe('Size guide')
   })
 
   it('names the add-all button by how many pieces are left to add', () => {
@@ -137,9 +137,11 @@ describe('content pages', () => {
 
   it('lists every help page beside a help page', () => {
     const html = render(h(ContentPage, { page: getHelpPage('delivery')!, section: sectionFor('/help/delivery', footer) }))
-    for (const href of ['/help/contact', '/help/returns', '/help/size-guide', '/help/faqs', '/track', '/gift-cards']) {
+    for (const href of ['/help/contact', '/help/returns', '/help/size-guide', '/help/faqs', '/track']) {
       expect(html).toContain(`href="${href}"`)
     }
+    // Gift cards are not offered (MONOCUFF.md §5).
+    expect(html).not.toContain('href="/gift-cards"')
   })
 
   it('renders the FAQs as closed disclosure rows', () => {
@@ -150,7 +152,7 @@ describe('content pages', () => {
   })
 
   it('gives every house page one filled action at most', () => {
-    for (const href of ['/about', '/about/atelier', '/services/fittings', '/gift-cards', '/credits']) {
+    for (const href of ['/about', '/about/atelier', '/services/fittings', '/credits']) {
       const page = getContentPage(href)!
       expect(page, href).toBeTruthy()
       const actions = page.actions ?? []

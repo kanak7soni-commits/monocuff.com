@@ -2,14 +2,14 @@ import type { ReactNode } from 'react'
 import styles from './SwingTag.module.css'
 
 export interface SwingTagProps {
-  /** What the tag says: a sale price, a gift card value or a price change. */
+  /** What the tag says: a sale price or a price change. */
   children: ReactNode
   className?: string
 }
 
 /**
  * A sky cuff ticket (the swing tag) with clipped top corners, a punched hole and its string. Only where the price
- * is itself the news: Sale, gift cards and a price change in the bag; never on ordinary cards.
+ * is itself the news: Sale and a price change in the bag; never on ordinary cards.
  */
 export function SwingTag({ children, className }: SwingTagProps) {
   return (

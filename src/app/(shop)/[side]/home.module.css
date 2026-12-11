@@ -283,7 +283,7 @@
   font-weight: var(--fw-name);
   letter-spacing: var(--tracking-h3);
   line-height: 1.2;
-  /* A long name on a phone breaks into even lines ("Diwali gifts / & gift cards"), never leaving one word alone. */
+  /* A long name on a phone breaks into even lines ("Cuban collar / shirts"), never leaving one word alone. */
   text-wrap: balance;
 }
 
@@ -574,9 +574,14 @@
   line-height: 1.6;
 }
 
+/*
+ * The first two gifts on sale (SIDES.md §5.1), each in a landscape frame, as a still life: on
+ * phones one above the other, full width, in 3 : 2; from 768 px two equal halves of the row in
+ * 4 : 3. There is no gift card beside them (MONOCUFF.md §5).
+ */
 .giftGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px 12px;
   list-style: none;
 }
@@ -585,84 +590,26 @@
   min-width: 0;
 }
 
-.giftWide {
-  grid-column: 1 / -1;
-  /* Measured by the photograph inside, so it can match the height of the cards beside it. */
-  container-type: inline-size;
-}
-
-/* The gloves run across two columns, as a still life rather than a 2 : 3 portrait. */
 .wideCard > div:first-child {
   aspect-ratio: 3 / 2;
 }
 
 @media (min-width: 768px) {
   .giftGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 48px 24px;
   }
-}
 
-@media (min-width: 1080px) {
-  .giftGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .giftWide {
-    grid-column: span 2;
-  }
-
-  /* As tall as a 2 : 3 card image beside it: three quarters of one column (two columns and a gap). */
   .wideCard > div:first-child {
-    aspect-ratio: auto;
-    height: calc((100cqi - 24px) * 0.75);
-  }
-
-  .wideCard img {
-    object-position: 62% 50%;
-  }
-}
-
-/*
- * One gift on sale (SIDES.md §5.1): the gift and the gift card share the row as two equal halves
- * from 768 px, each in a landscape frame (4 : 3 on tablets; on desktops as tall as a card's 2 : 3
- * photograph beside it would be); on phones each takes the full width in a 3 : 2 frame. The gift
- * card is drawn larger, as a still life.
- */
-.giftsOne > li,
-.giftCardWide {
-  container-type: inline-size;
-}
-
-.giftsOne > li {
-  grid-column: 1 / -1;
-}
-
-.giftsOne .wideCard > div:first-child,
-.giftsOne .giftCardMedia,
-.giftsAlone .giftCardMedia {
-  aspect-ratio: 3 / 2;
-}
-
-/*
- * No gift on sale (SIDES.md §5.1): the gift card alone, full width under the heading on phones and
- * beside it, in the right half, from 768 px (the composition of Shop by fabric's short form).
- */
-.giftsAlone .giftGrid > li {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 768px) {
-  .giftsOne > li {
-    grid-column: span 1;
-  }
-
-  .giftsOne .wideCard > div:first-child,
-  .giftsOne .giftCardMedia,
-  .giftsAlone .giftCardMedia {
     aspect-ratio: 4 / 3;
-    height: auto;
   }
+}
 
+/*
+ * One gift on sale: from 768 px the band's words and the gift share the row, the gift in the right
+ * half (the composition of Shop by fabric's short form); on phones the gift is under the words.
+ */
+@media (min-width: 768px) {
   .giftsAlone {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -677,160 +624,6 @@
   .giftsAlone .giftGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-@media (min-width: 1080px) {
-  .giftsOne > li {
-    grid-column: span 2;
-  }
-
-  .giftsOne .wideCard > div:first-child,
-  .giftsOne .giftCardMedia {
-    aspect-ratio: auto;
-    height: calc((100cqi - 24px) * 0.75);
-  }
-}
-
-.giftCard {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.giftCardMedia {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 4 / 5;
-  background: var(--surface);
-}
-
-.giftCardFace {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 80%;
-  aspect-ratio: 1.586 / 1;
-  background: var(--ink);
-  color: var(--inverse-text);
-}
-
-.giftCardLabel {
-  align-self: flex-start;
-  margin: 8px 0 0 8px;
-}
-
-.giftCardMark {
-  --wordmark-height: 18px;
-}
-
-.giftCardEdge {
-  margin-bottom: 10px;
-}
-
-.giftCardWords {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.giftCardKicker {
-  margin-bottom: 2px;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-
-.giftCardName {
-  font-size: 17px;
-  line-height: 1.2;
-}
-
-.giftCardLink {
-  color: inherit;
-  text-decoration: none;
-}
-
-.giftCardLink::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.giftCardLink:focus-visible {
-  outline: none;
-}
-
-.giftCardLink:focus-visible::after {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
-}
-
-.giftCard:hover .giftCardLink {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-}
-
-.giftCardFabric {
-  font-family: var(--font-house-stack);
-  font-size: 14px;
-  font-style: italic;
-  line-height: 1.3;
-  color: var(--ink-muted);
-}
-
-.giftCardPrice {
-  margin-top: 7px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-@media (min-width: 768px) {
-  .giftCard {
-    gap: 12px;
-  }
-
-  .giftCardWords {
-    gap: 2px;
-  }
-
-  .giftCardName {
-    font-size: 21px;
-  }
-
-  .giftCardFabric {
-    font-size: 16px;
-  }
-
-  .giftCardPrice {
-    margin-top: 10px;
-    font-size: 15px;
-  }
-
-  .giftCardFace {
-    width: 76%;
-  }
-
-  .giftCardLabel {
-    margin: 10px 0 0 10px;
-  }
-
-  .giftCardMark {
-    --wordmark-height: 20px;
-  }
-
-  .giftCardEdge {
-    margin-bottom: 12px;
-  }
-}
-
-/* The gift card in a landscape frame (one gift or none) is drawn larger, as a still life. */
-.giftsOne .giftCardFace,
-.giftsAlone .giftCardFace {
-  width: min(56%, 340px);
 }
 
 /* ───────── The atelier (inverse band) ───────── */

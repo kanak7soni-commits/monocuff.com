@@ -272,15 +272,40 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
   await check.close()
 })
 
-test('one gift left: the gifts band in two halves, one above the other on phones', async ({ page, browser }, testInfo) => {
+test('the gifts band: two gifts in two halves, one gift beside its words, and never a gift card', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
   await keepOfficeOffShop(page)
   try {
+    // As the shop starts: two gifts on sale, in two halves of the row (one above the other on
+    // phones), and no gift card beside them (MONOCUFF.md §5).
+    const start = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+    await start.goto('/')
+    const startBand = start.getByRole('list', { name: 'Diwali gifts' })
+    await startBand.scrollIntoViewIfNeeded()
+    await expect(startBand.locator(':scope > li')).toHaveCount(2)
+    await expect(start.getByRole('link', { name: /Gift cards?/ })).toHaveCount(0)
+    const [first, second] = await Promise.all([startBand.locator(':scope > li').nth(0).boundingBox(), startBand.locator(':scope > li').nth(1).boundingBox()])
+    const list = (await startBand.boundingBox())!
+    if (isPhone) {
+      // Each full width, the second under the first.
+      expect(Math.abs(first!.width - list.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(second!.width - list.width)).toBeLessThanOrEqual(1)
+      expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1)
+    } else {
+      // Two equal halves of the row, side by side.
+      expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(1)
+      expect(first!.width).toBeGreaterThan(list.width * 0.45)
+      expect(second!.x).toBeGreaterThan(first!.x + first!.width)
+    }
+    await start.close()
+
+    // One gift left: beside the band's words from 768 px, under them on phones.
     await signIn(page, 'manager', '/admin/site/home/men')
     const gifts = page.getByRole('group', { name: 'Gifts, in order' })
     await expect(page.getByText('The band shows the first two on sale.')).toBeVisible()
     await gifts.getByRole('button', { name: 'Remove The Cuban Collar Shirt' }).click()
-    await expect(page.getByText(/^On the shop now: the Chambray Shirt, then the gift card\.$/i)).toBeVisible()
+    await expect(page.getByText(/^On the shop now: the Chambray Shirt\.$/i)).toBeVisible()
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, 'Home page: saved and on the shop now.')).toBeVisible()
 
@@ -288,25 +313,15 @@ test('one gift left: the gifts band in two halves, one above the other on phones
     await shop.goto('/')
     const band = shop.getByRole('list', { name: 'Diwali gifts' })
     await band.scrollIntoViewIfNeeded()
-    await expect(band.locator(':scope > li')).toHaveCount(2)
+    await expect(band.locator(':scope > li')).toHaveCount(1)
     await expect(band.getByRole('link', { name: /The Chambray Shirt/ }).first()).toBeVisible()
-    await expect(band.getByRole('link', { name: 'Gift cards' })).toBeVisible()
-    const [gift, card] = await Promise.all([band.locator(':scope > li').nth(0).boundingBox(), band.locator(':scope > li').nth(1).boundingBox()])
-    const list = (await band.boundingBox())!
-    if (isPhone) {
-      // Each full width, the gift card under the gift.
-      expect(Math.abs(gift!.width - list.width)).toBeLessThanOrEqual(1)
-      expect(Math.abs(card!.width - list.width)).toBeLessThanOrEqual(1)
-      expect(card!.y).toBeGreaterThan(gift!.y + gift!.height - 1)
-    } else {
-      // Two equal halves of the row, side by side.
-      expect(Math.abs(gift!.width - card!.width)).toBeLessThanOrEqual(1)
-      expect(Math.abs(gift!.y - card!.y)).toBeLessThanOrEqual(1)
-      expect(gift!.width).toBeGreaterThan(list.width * 0.45)
-      expect(card!.x).toBeGreaterThan(gift!.x + gift!.width)
-    }
-    // The row under Shop by category still leads to the band, from the lowest price shown.
-    await expect(shop.getByRole('link', { name: /Diwali gifts & gift cards/ }).first()).toBeVisible()
+    const title = (await shop.getByRole('heading', { level: 2, name: 'Diwali gifts' }).boundingBox())!
+    const gift = (await band.locator(':scope > li').first().boundingBox())!
+    if (isPhone) expect(gift.y).toBeGreaterThan(title.y + title.height - 1)
+    else expect(gift.x).toBeGreaterThan(title.x + title.width)
+    // The row under Shop by category still leads to the band, from the gift's price.
+    await expect(shop.getByRole('link', { name: /^Diwali gifts\s+From ₹/ }).first()).toBeVisible()
+    await expect(shop.getByRole('link', { name: /Gift cards?/ })).toHaveCount(0)
     await expectNoOverflow(shop)
     await shop.close()
   } finally {
