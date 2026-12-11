@@ -24,17 +24,130 @@ are listed in DESIGN.md §16 and must be replaced before launch.
 
 ## 2. Brand
 
-> Filled in from the brand work (`design/brand/`): concept, wordmark and mark, palette with
-> contrast, the two typefaces, voice, motifs, imagery. Until then, the rules below apply.
+Two designers proposed identities; design B ("modern") was chosen. Its package is in
+`design/brand/` (README there): the logo files, `palette.json`, `type.md`, `voice.md`,
+`motifs.md`, `imagery.md` and the mocks of the home page at 1440 and 390 px, which are the
+target look. DESIGN.md describes how the build uses it.
 
 - The store's name is written **monocuff**, in lower case, in running text as in the wordmark.
   The legal entity is a stand-in: Monocuff Clothing Private Limited.
 - The reskin follows DESIGN.md §15: named colours in `src/theme/tokens.css` feed the roles;
-  components keep using role variables. Two faces: the house face for headings and product names
-  (never a price), the shop face for everything else, including every ₹ amount.
-- The wordmark is an SVG (`src/ui/Wordmark`), `fill="currentColor"`, accessible name
-  "monocuff, home" where it links home. The mark is the favicon, the app icon and the social avatar.
-- DESIGN.md §3 ("What we avoid on purpose") still holds.
+  components keep using role variables. DESIGN.md §3 ("What we avoid on purpose") still holds.
+- Where a sample in the package states a fact (Bengaluru, collar sizes 38 to 46, "any three for
+  ₹2,799", the 2 pm cut-off, 140 g per square metre), this file's facts win: sizes S to 3XL by
+  chest in inches (§4.4), "Any 2 shirts for ₹1,799" (§6), the money rules (§5).
+
+### 2.1 Concept
+
+monocuff only makes shirts, so the identity is cut from a shirt and nothing else: the cuff
+button, the edge-stitching of a cuff, the woven label inside the collar, the cutting-room marker,
+the shirting book. Modern and plain rather than heritage: a geometric sans for headings, a pale
+Oxford-grey ground that lets each shirt's colour read true, and one brand colour, **madras
+green**, used the way a thread is used (an edge, a stitch, a small mark), never as a fill behind
+a product. Red is kept for Sale and errors only, so the brand colour never reads as a discount.
+
+### 2.2 Wordmark and mark
+
+- **Wordmark**: "monocuff" in lower case, cut from Albert Sans SemiBold and re-spaced; the second
+  o is a four-hole cuff button (holes cut through), the ff crossbars joined. One colour
+  (`currentColor`): ink on light grounds, the inverse text colour on dark ones. At least 18 px
+  tall; clear space of one button's width on every side. In the header it is 27 px tall from
+  1080 px and 21 px below. The drawing is `src/theme/logo.ts` (per store, like the tokens) and
+  `src/ui/Wordmark` draws it inline: inside the link home the link carries the accessible name
+  "monocuff, home"; elsewhere (footer, invoice) it is an image named "monocuff". The drawing
+  spells the starting wordmark only: if staff change the wordmark in Settings, Store details,
+  their text is set in the house face instead. Emails keep the text.
+- **Mark**: the one cuff button, poplin with four holes cut through to a madras-green square,
+  drawn on a 32-unit grid so it stays sharp at 16 px. It is the favicon (`favicon.ico` at 16, 32
+  and 48 px, and `icon.svg`), the Apple touch icon (180 px), the manifest's icons (192 and
+  512 px, and a maskable 512 px with the button inside the safe zone) and the social avatar.
+  `scripts/brand/icons.mjs` renders them from `design/brand/logo-mark.svg`.
+- **Share image**: 1200 × 630, the wordmark over "We only make shirts." on the page ground; the
+  share image of every page without a photograph of its own (`src/lib/metadata.ts`).
+
+### 2.3 Palette
+
+Named colours (`src/theme/tokens.css`, layer 1, named as in `palette.json`; the office's
+Settings, Appearance lists them by these names) and the roles they fill. Contrast is WCAG 2.2,
+truncated to two decimals; tests/unit/theme.test.ts and the office check the pairs of DESIGN.md
+§4.3.
+
+| Named colour | Hex | Roles | Contrast |
+|---|---|---|---|
+| oxford | #EEF0EE | `--ground` (the page; `store.themeColor`) | ink 15.69, graphite 7.16, madras green 6.52, bengal red 6.42, pencil 3.5 |
+| poplin | #FBFCFB | `--surface` (panels, drawers, fields; the mark's button) | ink 17.48, graphite 7.97, madras green 7.27, bengal red 7.15, pencil 3.9 |
+| oxford deep | #E1E5E2 | `--surface-sunk` (behind images; the backdrop of product images) | ink 14.13, graphite 6.44 |
+| sky | #D9E5F0 | `--tag` (the neck label, the cuff ticket) | ink 14.05, graphite 6.41 |
+| rule | #D0D6D2 | `--hairline` (decorative only) | 1.28 on oxford |
+| pencil | #78817C | `--line` (edges of fields, sizes and swatches) | 3.5 on oxford, 3.9 on poplin |
+| ink | #121816 | `--ink`, `--focus`; filled buttons; the scrim and shadows | poplin on ink 17.48 |
+| graphite | #48514D | `--ink-muted` | above |
+| madras green | #1A6047 | `--thread` (the cuff edge), `--thread-text`, `--positive`, `--chalk` (the running stitch); the mark's ground | 6.52 on oxford, 7.27 on poplin |
+| bengal red | #A3261F | `--sale`, `--negative` | 6.42 on oxford, 7.15 on poplin, 5.75 on sky |
+| marker paper | #F3F5F2 | `--pattern-paper` (illustrations only, never behind text) | 1.04 on oxford |
+| madras green deep | #0D3226 | `--inverse` (footer, dark bands; the primary button's hover) | poplin 13.6 |
+| sprig | #86C8A6 | `--inverse-thread`, `--focus-inverse`, `--chalk-inverse` | 7.21 on madras green deep |
+| inv text, inv body, inv muted, inv small | #F6F8F6, #D5E2DA, #B4CBBF, #9DB7AA | text on the inverse ground | 13.1, 10.47, 8.14, 6.51 |
+| inv line, inv hairline | #6F9583, #2C5544 | edges and hairlines on the inverse ground | 4.19, 1.65 (decorative) |
+
+`palette.json` also names **madras green sunk** (#09271D), a recessed panel on the inverse ground;
+nothing in the shop uses one yet, so it is not a token.
+
+### 2.4 Type
+
+- **House: Albert Sans** (variable, roman and italic), headings, product names and editorial
+  text, never an amount. 600 for display, h1, h2 and the product page's name; 500 for h3 and
+  product names on cards and lines; 400 for editorial text and the italic fabric line under a
+  name ("in two-ply cotton Oxford"). Falls back to the system sans.
+- **Shop: Schibsted Grotesk** (unchanged; `latin` and `latin-ext`, which carries ₹): navigation,
+  body text below 20 px, forms, buttons and **every amount**.
+- Scale (desktop / phone px, fluid between 390 and 1440 px; `tokens.css`): display 80 / 44,
+  h1 56 / 34, product name 44 / 30, h2 36 / 28, h3 26 / 21, card name 19 / 16, card fabric line
+  15 / 13, editorial 20 / 18. Tracking from -0.025em (display) to -0.005em (card names).
+- Sentence case everywhere; capitals only on neck labels (shop face, 500, 11 px, 0.09em).
+- Settings, Appearance still offers the four serifs of the Reskin board after Albert Sans.
+
+### 2.5 Voice
+
+The best assistant in a good shirt shop: knows the cloth, gives straight answers, never pushes.
+Plain, warm, factual Indian English with British spelling; "we" and "you"; short sentences in
+sentence case; facts a buyer can check first (cloth and weight, collar, fit, price, delivery
+date, returns); help with size before anything else. An offer is stated once, with its
+condition, never as a countdown. No exclamation marks, emoji, capitals for emphasis, slang or
+hype words (elevate, curated, timeless, premium, must-have, steal, hurry). **Free** is the word
+for anything without a charge, in price cells and prose ("Free delivery on orders of ₹999 or
+more."); "complimentary" is not used. The glossary stays (§8). Samples: `voice.md`.
+
+### 2.6 Motifs
+
+Each Selvedge motif keeps its component and its rules and is re-cut from shirt-making
+(`motifs.md`; DESIGN.md §7):
+
+| Slot | monocuff |
+|---|---|
+| Signature edge | **The cuff edge**: the same 5 px band, its thread madras green (sprig on dark grounds); the thread still runs along the bag drawer's edge when something is added |
+| Fact label | **The neck label**: sky twill, ink capitals (New in, Low stock, Sale, Made in India) |
+| Hand mark | **The running stitch**: 2 px madras-green dashes under one word of an editorial headline |
+| Working paper | **Marker paper**: a 1 cm dot grid on marker paper, for drawings and empty states, never behind text |
+| Measure | **The tape**, kept, in the chest measurements of the shirt chart |
+| Swing tag | **The cuff ticket**: sky, clipped corners, for Sale prices and price changes |
+| Inverse band | **The making band** on madras green deep (home and about) |
+
+The one green thread: the brand colour is meant to be sewn on the product too (the cuff button
+of every long-sleeve shirt, cross-stitched in madras green). Until the owner agrees and
+production does it, no customer copy mentions it.
+
+### 2.7 Imagery
+
+- **4:5 portrait**, masters 1600 × 2000 px; product cards, the gallery and the bag's and
+  wishlist's thumbnails are 4:5 frames.
+- Studio flat-lays on seamless oxford-deep paper (#E1E5E2), soft light from the upper left, a
+  soft contact shadow; never white, never the page ground, never the brand green behind a shirt.
+- Every shirt at one scale, collar top at about 10% of the frame and hem at about 90%. Colour
+  accuracy over mood: each colourway matches its swatch.
+- Until photography: the generated flat-lays of §4.5; captions say a frame is an illustration.
+  The home hero, when drawn, is one detail large: the cuff, its white button sewn in madras green.
+- Alt text says what is in the frame ("The Oxford Shirt in sky, laid flat, seen from the front").
 
 ## 3. The shop: men only
 
@@ -278,7 +391,7 @@ and code, carrier.
 | Part | Status |
 |---|---|
 | Copy of Tenter, Next.js 16.5.1, test fixes | Done |
-| Brand (section 2) | In progress |
+| Brand (section 2) | In progress: design B chosen, its package in design/brand and section 2 filled in; being applied to the build |
 | Generated shirt images (4.5) | Done (scripts/shirtgen); the about page's and journal's stand-in photographs stay in public/images/editorial until section 8 |
 | Men only (3), catalogue and sizes (4) | Done: 10 shirts in 28 colourways, five fabrics, the shirt chart, shirt orders for the sample customers; a men-only guard replaces the toggle tests. Page words beyond the catalogue wait for section 8 |
 | Copy and content (8) | To do |

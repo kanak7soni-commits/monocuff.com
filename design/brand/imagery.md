@@ -1,0 +1,63 @@
+# monocuff imagery: stand-in illustrations and the home hero
+
+Until the shirts are photographed, every product and the home hero use generated illustrations made to one brief, so the shop looks like one shop and the photographs can replace them one for one. The mocks (`mock-desktop.png`, `mock-phone.png`) follow this brief.
+
+## Principles
+
+- **The shirt is the colour.** Backdrops are quiet and neutral so a sky Oxford, an olive linen or a pink stripe reads true on a phone. The brand green never fills a background.
+- **One product, one image set.** An image shows exactly the shirt sold: same collar, pocket count, button count, cuff and colour. Check each against the garment, not the file name.
+- **Colour accuracy beats mood.** Customers compare the picture with the swatch, with marketplace listings and, later, with the parcel. Match each colourway to its swatch hex; white must read white, not cream.
+- **Say it is an illustration.** Captions read "An illustration until photography is ready" until the photograph replaces it.
+
+## Format
+
+- **4:5 portrait**, master 1600 x 2000 px (the same file works as an Instagram portrait post).
+- The shop's product card is currently 2:3 (`ProductCard.module.css`). Keep the whole garment inside the centre 1333 px of width so a 2:3 crop never cuts a sleeve. Better: set the card to 4:5 for monocuff; a shirt is about as wide as it is tall, and 2:3 leaves empty backdrop above and below.
+- Export WebP or AVIF from the master; give `next/image` the master's width and height.
+
+## Backdrop
+
+- Seamless paper in **oxford deep `#E1E5E2`**, falling off to about `#D3D9D5` at the lower right (a 3 to 4% luminance change, no hue shift). No texture, no floor line, no props.
+- Never white (white shirts disappear), never the page ground (the image must sit forward of the page), never the brand green, never a colour per product.
+
+## Light
+
+- One large, soft source from the upper left (about 10 o'clock, 45 degrees), like a north window.
+- Fill from the right about 1.5 stops under the key; no rim light, no hard flash, no vignette.
+- A soft contact shadow below and to the right of the garment at 10 to 22% opacity, blurred, as a flat-lay casts on paper.
+
+## Crop and scale (product)
+
+- Flat-lay, front view, from directly above. Collar buttoned, placket straight, sleeves angled about 15 degrees out from the body, as if hung.
+- Collar top at 9 to 11% from the top of the frame, hem at 88 to 92%; the shirt fills 78 to 84% of the height.
+- Every shirt in the range at the same scale, so a Cuban collar (boxy, short) and an office shirt (long, curved hem) compare honestly. Half sleeves keep the same collar height.
+- Gallery order, when photographs arrive: front, on-body waist up (no face crop games: chin to mid-thigh), back, the cuff close-up, the fabric up close, the technical flat.
+
+## Illustration style (until photographs)
+
+- Clean vector flat-lay with real fabric cues: one flat colour per colourway, one soft cylindrical shade (about +16% light on the left, -16% on the right), and a fine grain (8 to 12%) so the cloth is not plastic.
+- Visible construction: topstitching as fine dashes along the hem, placket, pocket and cuff; four-hole buttons drawn like the mark (holes on a square, offset a third of the radius); collar points, pocket and pleats where the shirt has them.
+- Patterns at true scale: a Bengal stripe is about 3 mm (1/8 in) per stripe; a madras check repeat is 3 to 6 cm. Draw them to scale against a 40 collar, not enlarged for effect.
+- Outline at 50 to 60% of a darker tone of the cloth, 1 px at 1600 px wide, so the shape reads on small cards.
+- No people, faces, hands or mannequins; no hangers; no logos, text or labels in the image; no extra pockets or buttons.
+
+## The home hero
+
+- **One detail, large: the cuff.** A sleeve enters from the top edge at about 9 degrees, closed with its single button; the sleeve placket and its small button above; two pleats where the sleeve meets the cuff. The cuff button is white, sewn on with the madras-green thread `#1A6047` in a cross through its four holes, the one place the brand colour touches the product.
+- Cloth: chambray or a sky Oxford, so the white button and green thread read. Same backdrop and light as the products.
+- Composition: the button on the lower-third line, left of centre; the upper right left calm. Desktop 4:5 beside the headline; phones crop to about 1.7:1 around the cuff, and the button must stay whole in both crops (the mock uses two crops of one drawing).
+- Text never sits on the image; the headline sits beside it (desktop) or below it (phone), with a caption under the image.
+
+## Prompt template for an image model
+
+> A [colour] [shirt type] in [cloth], laid flat and photographed from directly above, front view, collar buttoned, sleeves angled slightly outward, on seamless pale grey-green paper (#E1E5E2), soft window light from the upper left, soft contact shadow, true-to-life colour, sharp fabric texture, 4:5 portrait.
+>
+> Avoid: people, mannequin, hanger, props, text, logo, watermark, extra pockets or buttons, heavy wrinkles, vignette, warm colour cast, coloured background.
+
+## Grade (to match the photographs later)
+
+Neutral white balance (no warm cast), desaturate about 5%, lift blacks to about 3%, gentle highlight roll-off, a fine luminance grain (sigma about 1%). Swatches are photographed from the real cloth at the same scale and light.
+
+## Alt text and captions
+
+Alt text says what is in the frame: "Oxford button-down shirt in sky blue, laid flat, front view". Captions follow Selvedge: what the frame shows, then the model's height, chest and size once there are models, then the credit.

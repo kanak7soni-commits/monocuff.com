@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="monocuff-mark-title">
+  <title id="monocuff-mark-title">monocuff</title>
+  <!-- monocuff mark: the one cuff button. Ground madras green #1A6047; button poplin #FBFCFB; the four holes are cut through to the ground. Drawn on a 32-unit grid (one pixel at 16 px): button radius 192, hole offset 64, hole radius 32. -->
+  <rect width="512" height="512" fill="#1A6047"/>
+  <path fill="#FBFCFB" fill-rule="evenodd" d="M64 256A192 192 0 1 1 448 256A192 192 0 1 1 64 256ZM160 192A32 32 0 1 0 224 192A32 32 0 1 0 160 192ZM288 192A32 32 0 1 0 352 192A32 32 0 1 0 288 192ZM288 320A32 32 0 1 0 352 320A32 32 0 1 0 288 320ZM160 320A32 32 0 1 0 224 320A32 32 0 1 0 160 320Z"/>
+</svg>
