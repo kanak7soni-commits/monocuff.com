@@ -17,8 +17,8 @@ export interface DeliveryEditorProps {
 
 /**
  * Settings, Delivery: where next-day express goes (PIN code prefixes and how the pages name those
- * cities), standard delivery times by zone, the remote areas and the courier. The express fee and
- * cut-off are in Settings, Policies.
+ * cities), standard delivery times by zone, the remote areas and the courier. Whether express is
+ * offered at all, its fee and cut-off, and the standard delivery fee are in Settings, Policies.
  */
 export function DeliveryEditor({ homeState, ...props }: DeliveryEditorProps) {
   return (
@@ -26,7 +26,7 @@ export function DeliveryEditor({ homeState, ...props }: DeliveryEditorProps) {
       <Section
         id="delivery-express"
         title="Express delivery"
-        description="Next-day delivery to these PIN codes: the PIN code check on product pages and checkout offer it, and the pages name the cities. The fee and cut-off time are in Settings, Policies."
+        description="Next-day delivery to these PIN codes, while it is switched on in Settings, Policies (with its fee and cut-off time): the PIN code check on product pages and checkout then offer it. The pages name the cities, which standard delivery reaches soonest."
       >
         <SettingField
           name="expressPrefixes"

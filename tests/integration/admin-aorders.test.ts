@@ -810,6 +810,10 @@ describe('returns', () => {
     const { order, returnNumber } = await returned([{ id: cuban.id }], () => ({ resolution: 'refund' }))
     expect(order.total).toBe(778_00)
     expect(await orderOf(order.number)).toMatchObject({ deliveryFee: 79_00, codFee: 0, total: 778_00 })
+    // The invoice in the dispatch email gives the fee its own row, taxed at the shirt's 5% (as IGST to Karnataka).
+    const [dispatched] = await sent(order.email, 'order-dispatched')
+    expect(dispatched!.body).toContain('Delivery. SAC 996812, quantity 1. Taxable value ₹75.24; IGST 5% ₹3.76; total ₹79.00.')
+    expect(dispatched!.body).toContain('Total ₹778.00 (rupees seven hundred and seventy-eight only), GST included.')
     const [ret] = await db.select().from(returns).where(eq(returns.number, returnNumber))
     expect(ret!.refundAmount).toBe(699_00)
     const neha = await actor('assistant')

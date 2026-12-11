@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
@@ -460,6 +461,27 @@ describe('the fees on a placed order (MONOCUFF.md §5)', () => {
     const placed = await placeOrder(checkout({ method: 'card' }, { expected: { lines, total: 778_00 } }))
     if (!placed.ok) throw new Error(placed.message)
     expect(await getOrderForViewer(placed.orderNumber)).toMatchObject({ codFee: 0, total: 778_00 })
+  })
+
+  it('gives an order placed before the fees were kept the GST its express charge carried, at 18% (migration 0011)', async () => {
+    const migration = readFileSync('drizzle/0011_order_fees.sql', 'utf8')
+    const backfill = migration.split('--> statement-breakpoint').find((chunk) => chunk.includes('UPDATE "orders"'))
+    expect(backfill).toBeTruthy()
+    // As an older database holds it once the columns are added: a ₹750 express charge, its GST not yet kept.
+    // Run in a transaction that is rolled back, since the statement is for such databases only.
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.update(orders).set({ deliveryMethod: 'express', deliveryFee: 750_00, deliveryFeeTax: 0, feeGstRate: 18 }).where(eq(orders.number, 'MC-0396'))
+        await tx.execute(sql.raw(backfill!))
+        const [row] = await tx.select({ tax: orders.deliveryFeeTax, rate: orders.feeGstRate }).from(orders).where(eq(orders.number, 'MC-0396'))
+        // ₹750 at 18% inside it: ₹635.59 and ₹114.41, as the order was charged.
+        expect(row).toEqual({ tax: 114_41, rate: 18 })
+        tx.rollback()
+      }),
+    ).rejects.toThrow()
+    // Rolled back: the seeded order is as it was.
+    const [kept] = await db.select({ fee: orders.deliveryFee, tax: orders.deliveryFeeTax }).from(orders).where(eq(orders.number, 'MC-0396'))
+    expect(kept).toEqual({ fee: 0, tax: 0 })
   })
 
   it('offers no cash on delivery for another way to pay once an order is placed, and keeps its total', async () => {
