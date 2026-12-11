@@ -39,15 +39,14 @@ export interface PaymentPageView {
   /** The server's clock when the page was drawn (ISO), so countdowns do not depend on the device's clock. */
   serverNow: string
   failureReason: string | null
-  emi: { bank: string; months: number } | null
   cardLast4: string | null
   /** "UPI, ananyarao@okicici" */
   methodDetail: string
-  /** The provider's secure page, for card, EMI and net banking. */
+  /** The provider's secure page, for card and net banking. */
   hostedPageUrl: string | null
   payee: string
-  /** The store's payment limits and EMI terms now (Settings, Policies), for choosing another way to pay. */
-  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'emiMinOrder' | 'emiNoCostMonths' | 'emiInterestMonths' | 'emiAnnualInterestRate'>
+  /** The store's payment limits now (Settings, Policies), for choosing another way to pay. */
+  rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder'>
   /** Client services on WhatsApp ("Need help? Chat on WhatsApp"). */
   whatsappHref: string
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
@@ -105,18 +104,13 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     expiresAt: payment.expiresAt?.toISOString() ?? null,
     serverNow: now.toISOString(),
     failureReason: payment.failureReason,
-    emi: payment.emiBank && payment.emiMonths ? { bank: payment.emiBank, months: payment.emiMonths } : null,
     cardLast4: payment.cardLast4,
     methodDetail: paymentMethodDetail(payment),
-    hostedPageUrl: ['card', 'emi', 'netbanking'].includes(payment.method) ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
+    hostedPageUrl: payment.method === 'card' || payment.method === 'netbanking' ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,
     payee: payee.name,
     rules: {
       upiMaxPerTransaction: rules.upiMaxPerTransaction,
       codMaxOrder: rules.codMaxOrder,
-      emiMinOrder: rules.emiMinOrder,
-      emiNoCostMonths: rules.emiNoCostMonths,
-      emiInterestMonths: rules.emiInterestMonths,
-      emiAnnualInterestRate: rules.emiAnnualInterestRate,
     },
     whatsappHref: whatsappHref(settings.contact.clientServices.phone),
     refundWindow: settings.policies.promises.refundWindow,

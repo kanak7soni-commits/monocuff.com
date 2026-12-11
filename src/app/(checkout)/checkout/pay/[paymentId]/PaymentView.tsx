@@ -9,7 +9,6 @@ import { formatINR } from '@/lib/money'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { formatCountdown } from '@/lib/sign-in'
 import type { PaymentPageView } from '@/server/payment-page'
-import { longestNoCostMonths } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { Notice } from '@/ui/Notice'
@@ -37,7 +36,6 @@ export interface PaymentViewProps {
   /** Payments go through the built-in test gateway: show the "Test payment" controls. */
   testMode: boolean
   netbankingBanks: string[]
-  emiBanks: string[]
 }
 
 /**
@@ -46,7 +44,7 @@ export interface PaymentViewProps {
  * moves on to the confirmation once the money is in, and offers "Try again" and other ways to pay
  * when an attempt fails or runs out of time.
  */
-export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: PaymentViewProps) {
+export function PaymentView({ view, testMode, netbankingBanks }: PaymentViewProps) {
   const router = useRouter()
   const [status, setStatus] = useState<Status>(view.status)
   const [failureReason, setFailureReason] = useState(view.failureReason)
@@ -168,7 +166,6 @@ export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: Payme
       return
     }
     if (view.method === 'upi') retry(view.flow === 'qr' ? { method: 'upi', flow: 'qr' } : { method: 'upi', flow: 'collect', upiId: view.upiId })
-    else if (view.method === 'emi' && view.emi) retry({ method: 'emi', bank: view.emi.bank, months: view.emi.months })
     else retry({ method: view.method })
   }
 
@@ -243,7 +240,6 @@ export function PaymentView({ view, testMode, netbankingBanks, emiBanks }: Payme
         headingRef={headingRef}
         view={view}
         netbankingBanks={netbankingBanks}
-        emiBanks={emiBanks}
         busy={retrying}
         error={retryError}
         onPay={retry}
@@ -531,11 +527,10 @@ function Countdown({ secondsLeft, label, prefix, quiet = false }: { secondsLeft:
   )
 }
 
-/** Another way to pay for the same order: UPI, card, net banking or EMI (cash on delivery is for new orders only). */
+/** Another way to pay for the same order: UPI, card or net banking (cash on delivery is for new orders only). */
 function ChooseAnother({
   view,
   netbankingBanks,
-  emiBanks,
   busy,
   error,
   onPay,
@@ -544,7 +539,6 @@ function ChooseAnother({
 }: {
   view: PaymentPageView
   netbankingBanks: string[]
-  emiBanks: string[]
   busy: boolean
   error: { message: string; field?: string } | null
   onPay: (payment: unknown) => void
@@ -556,8 +550,6 @@ function ChooseAnother({
     upiFlow: view.flow ?? 'collect',
     upiId: view.upiId ?? '',
     bank: netbankingBanks[0] ?? '',
-    emiBank: view.emi?.bank ?? emiBanks[0] ?? '',
-    emiMonths: view.emi?.months ?? longestNoCostMonths(view.rules),
   })
   const [upiError, setUpiError] = useState<string | null>(null)
   const method = effectiveMethod(state, methodAvailability(view.amount, false, view.rules))
@@ -587,7 +579,6 @@ function ChooseAnother({
         total={view.amount}
         allowCod={false}
         netbankingBanks={netbankingBanks}
-        emiBanks={emiBanks}
         errors={errors}
         idPrefix="retry"
         legend={<span className="visually-hidden">How you would like to pay</span>}

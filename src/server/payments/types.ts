@@ -1,16 +1,15 @@
 import type { Paise } from '@/lib/money'
 
 /**
- * Card numbers are never entered on the shop's own pages: card, EMI and net banking details
- * are taken on the payment provider's secure page (the shop stays out of PCI scope). UPI asks
- * only for a UPI ID or shows a QR code.
+ * Card numbers are never entered on the shop's own pages: card and net banking details are taken
+ * on the payment provider's secure page (the shop stays out of PCI scope). UPI asks only for a UPI
+ * ID or shows a QR code. EMI is not offered (MONOCUFF.md §5), so it is not a choice.
  */
 export type PaymentChoice =
   | { method: 'upi'; flow: 'collect'; upiId: string }
   | { method: 'upi'; flow: 'qr' }
   | { method: 'card' }
   | { method: 'netbanking'; bank: string }
-  | { method: 'emi'; bank: string; months: number }
   | { method: 'cod' }
 
 export type NextStep =
@@ -18,7 +17,7 @@ export type NextStep =
   | { kind: 'approve_in_upi_app'; upiId: string; expiresAt: string }
   /** Desktop: shopper scans a QR code with any UPI app; the page waits. */
   | { kind: 'scan_qr'; qrPayload: string; expiresAt: string }
-  /** Card, EMI and net banking continue on the provider's secure page. */
+  /** Card and net banking continue on the provider's secure page. */
   | { kind: 'redirect'; url: string }
   /** Nothing more to pay now (cash on delivery). */
   | { kind: 'complete' }
@@ -61,7 +60,7 @@ export interface PaymentProvider {
    * reload. The same value `start` returned as `qrPayload`.
    */
   upiQrPayload?(input: { amount: Paise; orderNumber: string; providerRef: string; payee: UpiPayee }): string
-  /** The provider's secure page for a card, EMI or net banking payment (the `redirect` step's URL). */
+  /** The provider's secure page for a card or net banking payment (the `redirect` step's URL). */
   hostedPageUrl?(paymentId: string): string
 }
 
@@ -76,13 +75,6 @@ export const NETBANKING_BANKS = [
   'Bank of Baroda',
 ] as const
 
-/**
- * Credit cards offered for EMI (PaymentStates board): what the payment provider supports, so fixed in
- * code. No-cost EMI is offered on every one of them, so the banks the store's words name (Settings,
- * Policies: "Banks offering no-cost EMI", the {{noCostEmiBanks}} fact in the terms and FAQs) should be
- * these; the Policies screen lists them beside that field.
- */
-export const EMI_BANKS = ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card'] as const
 
 /** A UPI ID such as name@okicici or 9820041873@ybl. */
 export function isUpiId(value: string): boolean {

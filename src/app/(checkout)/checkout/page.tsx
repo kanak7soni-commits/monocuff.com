@@ -5,7 +5,7 @@ import { checkPinAction } from '@/app/actions/checkout'
 import { pageMetadata } from '@/lib/metadata'
 import { getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
-import { EMI_BANKS, NETBANKING_BANKS } from '@/server/payments/types'
+import { NETBANKING_BANKS } from '@/server/payments/types'
 import { getSettings } from '@/server/site'
 import { shopRules } from '@/lib/shop-rules'
 import { Skeleton } from '@/ui/Skeleton'
@@ -24,7 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
   })
 }
 
-const METHODS: readonly PaymentMethodKey[] = ['upi', 'card', 'netbanking', 'emi', 'cod']
+// A ?pay= the shop does not offer (an old link's "emi") starts with UPI, as no ?pay= does.
+const METHODS: readonly PaymentMethodKey[] = ['upi', 'card', 'netbanking', 'cod']
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
@@ -65,7 +66,6 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       initialPin={pinInfo?.ok ? pinInfo : null}
       initialMethod={initialMethod}
       netbankingBanks={[...NETBANKING_BANKS]}
-      emiBanks={[...EMI_BANKS]}
       now={new Date().toISOString()}
       rules={rules}
       words={{

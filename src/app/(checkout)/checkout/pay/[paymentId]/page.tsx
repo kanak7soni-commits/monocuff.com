@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
 import { isTestPayments } from '@/server/env'
 import { getPaymentPage } from '@/server/payment-page'
-import { EMI_BANKS, NETBANKING_BANKS } from '@/server/payments/types'
+import { NETBANKING_BANKS } from '@/server/payments/types'
 import { getSettings } from '@/server/site'
 import { Skeleton } from '@/ui/Skeleton'
 import { PaymentView } from './PaymentView'
@@ -51,7 +51,6 @@ async function PaymentContent({ params }: { params: Params }) {
       view={view}
       testMode={isTestPayments}
       netbankingBanks={[...NETBANKING_BANKS]}
-      emiBanks={[...EMI_BANKS]}
     />
   )
 }

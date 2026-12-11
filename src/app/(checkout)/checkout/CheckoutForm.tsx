@@ -12,7 +12,7 @@ import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults } from '@/server/checkout-defaults'
 import { hourLabel } from '@/content/facts'
-import { longestNoCostMonths, type ShopRules } from '@/lib/shop-rules'
+import type { ShopRules } from '@/lib/shop-rules'
 import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { totalChangedRefusal } from '@/lib/checkout-changes'
 import { Button } from '@/ui/Button'
@@ -54,10 +54,9 @@ export interface CheckoutFormProps {
   /** From ?pay= ("Pay with UPI" in the bag). */
   initialMethod: PaymentMethodKey | null
   netbankingBanks: string[]
-  emiBanks: string[]
   /** The server's clock (ISO), for "Arrives tomorrow" and the express cut-off. */
   now: string
-  /** The store's rules now (Settings, Policies and Delivery): the payment limits, EMI and the express cut-off. */
+  /** The store's rules now (Settings, Policies and Delivery): the payment limits and the express cut-off. */
   rules: ShopRules
   /** What the page states from the store's settings. */
   words: CheckoutWords
@@ -98,7 +97,6 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
   { key: 'payment.method', id: 'co-pm-', label: 'Payment' },
   { key: 'payment.upiId', id: 'co-upi', label: 'UPI ID' },
   { key: 'payment.bank', id: 'co-bank', label: 'Bank' },
-  { key: 'payment.months', id: 'co-pm-emi', label: 'EMI plan' },
 ]
 
 /** "Arrives tomorrow, Monday 26 October, when you order by 1 pm" (Checkout board), with the store's cut-off hour. */
@@ -131,7 +129,6 @@ export function CheckoutForm({
   initialPin,
   initialMethod,
   netbankingBanks,
-  emiBanks,
   now: nowIso,
   rules,
   words,
@@ -156,8 +153,6 @@ export function CheckoutForm({
     upiFlow: 'collect',
     upiId: '',
     bank: netbankingBanks[0] ?? '',
-    emiBank: emiBanks[0] ?? '',
-    emiMonths: longestNoCostMonths(rules),
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<{
@@ -640,12 +635,11 @@ export function CheckoutForm({
                 value={{ ...payment, method }}
                 onChange={(next) => {
                   setPayment(next)
-                  clearError('payment', 'payment.upiId', 'payment.bank', 'payment.months', 'payment.method')
+                  clearError('payment', 'payment.upiId', 'payment.bank', 'payment.method')
                 }}
                 total={totals.total}
                 allowCod
                 netbankingBanks={netbankingBanks}
-                emiBanks={emiBanks}
                 errors={errors}
                 idPrefix="co"
                 legend={<span className="visually-hidden">How you would like to pay</span>}
