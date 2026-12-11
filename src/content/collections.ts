@@ -84,9 +84,11 @@ export function collectionWordsWith(f: FactValues) {
         title: 'Denim, dark and light',
         caption: 'The Denim Shirt and the Chambray Shirt.',
         productSlugs: ['the-denim-shirt', 'the-chambray-shirt'],
+        // The collar close up rather than the front: the front is the first card just above, and the
+        // row's wide frame would crop its collar off.
         image: {
-          src: '/images/products/the-denim-shirt/indigo-front.jpg',
-          alt: 'The Denim Shirt in indigo, laid flat, seen from the front',
+          src: '/images/products/the-denim-shirt/indigo-collar.jpg',
+          alt: 'The button-down collar of the Denim Shirt in indigo, close up',
         },
       },
     ] as LookRow[],
