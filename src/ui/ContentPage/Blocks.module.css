@@ -412,12 +412,9 @@
   height: 100%;
   overflow: visible;
   stroke: var(--chalk);
-  opacity: 0.85;
-}
-
-.bracketDry {
-  stroke: var(--story-ground, var(--ground));
-  opacity: 0.5;
+  /* The running stitch: 6 px of thread, 4 px under the cloth. */
+  stroke-width: 2px;
+  stroke-dasharray: 6px 4px;
 }
 
 .quoteText {

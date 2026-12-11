@@ -416,25 +416,11 @@ export function FigureView({ figure, sizes, className, preload = false, eager = 
   )
 }
 
-/** The tailor's chalk bracket beside a pull quote: in the hand mark's colour, hand-drawn. */
+/** The hand mark beside a pull quote: a running stitch down its side, in the hand mark's colour (DESIGN.md §7.5). */
 function ChalkBracket() {
   return (
     <svg className={styles.bracket} viewBox="0 0 40 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path
-        d="M34 4 C14 6 9 20 9 100 C9 180 14 194 34 196"
-        fill="none"
-        strokeWidth="5"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d="M31 9 C17 12 13 30 12.5 100 C13 168 17 188 31 191"
-        fill="none"
-        strokeWidth="1.2"
-        strokeDasharray="22 9 40 6 12 14"
-        vectorEffect="non-scaling-stroke"
-        className={styles.bracketDry}
-      />
+      <path d="M34 4 C14 6 9 20 9 100 C9 180 14 194 34 196" fill="none" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }

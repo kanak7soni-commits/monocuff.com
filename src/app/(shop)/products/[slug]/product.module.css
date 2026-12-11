@@ -82,8 +82,10 @@
 .fabricLine {
   display: block;
   margin-top: 6px;
-  font-size: clamp(16px, 11.54px + 1.143vw, 28px);
+  /* Regular italic under the SemiBold name, as on cards (MONOCUFF.md §2.4): 16 px on phones to 24 px. */
+  font-size: clamp(16px, 13.03px + 0.762vw, 24px);
   font-style: italic;
+  font-weight: var(--fw-house);
   line-height: 1.25;
   letter-spacing: 0;
   color: var(--ink-muted);

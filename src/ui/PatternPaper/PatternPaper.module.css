@@ -5,6 +5,6 @@
   color: var(--ink);
   background-color: var(--pattern-paper);
   background-image: var(--texture-pattern-paper);
-  background-size: 48px 48px;
+  background-size: var(--texture-pattern-paper-size) var(--texture-pattern-paper-size);
   background-position: center;
 }

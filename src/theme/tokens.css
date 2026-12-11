@@ -97,7 +97,9 @@
 
   /* Textures (files in /public/textures). Swap per store. */
   --texture-grain: url('/textures/grain.png');
-  --texture-pattern-paper: url('/textures/dot-cross.svg');
+  /* The working paper: monocuff's marker paper, a dot every centimetre (design/brand/motifs.md). */
+  --texture-pattern-paper: url('/textures/marker-dots.svg');
+  --texture-pattern-paper-size: 1cm;
 
   /* 3a. Type. Fluid between a 390 px phone and a 1440 px desktop (MONOCUFF.md §2.4). */
   /* The house face in use: next/font defines --font-house and one variable per face (src/theme/fonts.ts). */
