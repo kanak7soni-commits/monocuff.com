@@ -34,8 +34,6 @@ export interface OrderSummaryProps<L extends SummaryLine = SummaryLine> {
   totals: Totals
   /** "Delivery, arrives Thursday 29 October". Default "Delivery". */
   deliveryLabel?: string
-  /** Adds the "Gift wrap and card: Free" row. */
-  giftWrap?: boolean
   /**
    * Editable rows (the bag): each line is drawn by `renderLine`, normally a BagLine with its
    * quantity stepper, instead of the read-only row with "Qty 1".
@@ -68,7 +66,7 @@ export function itemCountLabel(count: number): string {
 
 /**
  * The order summary (internally "the docket"): item rows, a perforation, then Subtotal,
- * Delivery and Gift wrap, the Total and "Includes GST of ₹…". Poplin,
+ * Delivery, the Total and "Includes GST of ₹…". Poplin,
  * no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
  * it can take `renderLine` for editable bag rows.
  */
@@ -78,7 +76,6 @@ export function OrderSummary<L extends SummaryLine>({
   lines,
   totals,
   deliveryLabel = 'Delivery',
-  giftWrap = false,
   editable = false,
   renderLine,
   footer,
@@ -123,14 +120,7 @@ export function OrderSummary<L extends SummaryLine>({
             <Price amount={totals.deliveryFee} size="sm" className={styles.amount} />
           </dd>
         </div>
-        {giftWrap ? (
-          <div className={`${styles.row} ${styles.muted}`}>
-            <dt>Gift wrap and card</dt>
-            <dd>
-              <Price amount={0} size="sm" className={styles.amount} />
-            </dd>
-          </div>
-        ) : null}
+
         <div className={`${styles.row} ${styles.total}`}>
           <dt>Total</dt>
           <dd>

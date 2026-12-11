@@ -144,7 +144,7 @@ export const POLICY_AMOUNTS = ['expressFee', 'upiMaxPerTransaction', 'codMaxOrde
 /** The policies kept as whole numbers (days, an hour). */
 export const POLICY_COUNTS = ['returnDays', 'alterationDays', 'expressCutoffHour'] as const
 /** The promises kept as whole numbers. */
-export const PROMISE_COUNTS = ['returnCheckDays', 'giftNoteCharacters', 'damageReportHours', 'faultMonths', 'giftCardValidityMonths', 'deliveryAttempts', 'accessibilityReplyDays', 'inactiveAccountYears'] as const
+export const PROMISE_COUNTS = ['returnCheckDays', 'damageReportHours', 'faultMonths', 'giftCardValidityMonths', 'deliveryAttempts', 'accessibilityReplyDays', 'inactiveAccountYears'] as const
 /** The promises kept as words. */
 export const PROMISE_WORDS = ['refundWindow', 'fastRefundWindow', 'whatsappReply', 'pickupHours', 'emailReply', 'alterationTurnaround', 'fittingLength', 'careersEmail'] as const satisfies readonly (keyof Promises)[]
 

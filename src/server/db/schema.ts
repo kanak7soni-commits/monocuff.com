@@ -293,8 +293,6 @@ export const carts = pgTable('carts', {
   userId: uuid('user_id')
     .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
-  giftWrap: boolean('gift_wrap').notNull().default(false),
-  giftNote: text('gift_note'),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 })
@@ -440,8 +438,6 @@ export const orders = pgTable(
      * in the office applies to new orders (null for orders placed before: the store's window now).
      */
     returnDays: integer('return_days'),
-    giftWrap: boolean('gift_wrap').notNull().default(false),
-    giftNote: text('gift_note'),
     whatsappUpdates: boolean('whatsapp_updates').notNull().default(false),
     estimatedDelivery: date('estimated_delivery').notNull(),
     /** Stock is held until this time while the payment is open. */

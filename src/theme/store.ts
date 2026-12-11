@@ -91,7 +91,7 @@ export const store = {
   timeZone: 'Asia/Kolkata',
   season: 'Winter 2026',
   announcement: {
-    text: 'Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.',
+    text: 'Order by Tuesday 3 November for delivery before Diwali.',
     shortText: 'Order by 3 November for delivery before Diwali',
     link: { label: 'Book a fitting', href: '/services/fittings' },
   },

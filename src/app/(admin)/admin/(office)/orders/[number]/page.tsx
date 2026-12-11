@@ -68,7 +68,6 @@ async function OrderOffice({ params }: { params: Params }) {
             <StatusChip kind="payment" status={order.paymentStatus} />
             {owed ? <StatusChip kind="payment" status="refund_due" /> : null}
             {order.deliveryMethod === 'express' ? <Chip tone="attention">Express</Chip> : null}
-            {order.giftWrap ? <Chip tone="neutral">Gift wrap</Chip> : null}
           </>
         }
         description={`Placed ${inSentence(formatStamp(placed, now))} by ${order.shippingAddress.fullName}, ${order.shippingAddress.city}`}

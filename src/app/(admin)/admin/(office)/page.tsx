@@ -263,12 +263,7 @@ function WorkLists({ work, now, closed }: { work: OverviewWork; now: Date; close
             key={o.id}
             href={`/admin/orders/${o.number}`}
             title={<span className="num">{o.number}</span>}
-            chips={
-              <>
-                {o.deliveryMethod === 'express' ? <Chip tone="attention">Express</Chip> : null}
-                {o.giftWrap ? <Chip tone="neutral">Gift wrap</Chip> : null}
-              </>
-            }
+            chips={o.deliveryMethod === 'express' ? <Chip tone="attention">Express</Chip> : null}
             meta={`${o.customer}, ${o.city}. ${countLabel(o.items, 'item')}, placed ${stamp(o.placedAt)}.`}
             end={<span className="price">{formatINR(o.total)}</span>}
           />

@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
@@ -196,6 +196,21 @@ describe('EMI, which the shop does not offer (MONOCUFF.md §5)', () => {
       })
     await expect(start(emi)).rejects.toThrow(/does not take emi payments/)
     await expect(start({ method: 'card' })).resolves.toMatchObject({ next: { kind: 'redirect' } })
+  })
+})
+
+describe('gift wrap and gift notes, which the shop does not offer (MONOCUFF.md §5)', () => {
+  it('places an order sent with a gift note as any other, keeping nothing of it', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'card' }, { giftNote: 'Happy birthday, with love' }))
+    if (!placed.ok) throw new Error(placed.message)
+    // Neither the order nor the bag has anywhere to keep gift wrap or a note.
+    const [order] = (await db.execute(sql`select * from orders where number = ${placed.orderNumber}`)) as unknown as Record<string, unknown>[]
+    expect(Object.keys(order!).filter((column) => /gift/.test(column))).toEqual([])
+    const [cart] = (await db.execute(sql`select * from carts limit 1`)) as unknown as Record<string, unknown>[]
+    expect(Object.keys(cart!).filter((column) => /gift/.test(column))).toEqual([])
+    expect(JSON.stringify(await getOrderForViewer(placed.orderNumber))).not.toContain('Happy birthday')
   })
 })
 

@@ -111,7 +111,7 @@ export const FACTS = [
   { name: 'fastRefundWindow', label: 'Refund time to UPI and gift cards', description: 'How long a refund to UPI or a gift card takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },
   { name: 'whatsappReply', label: 'WhatsApp reply time', description: 'How soon we reply on WhatsApp, for example within the hour during opening times.', group: 'Service promises', compute: (s) => s.policies.promises.whatsappReply },
   { name: 'emailReply', label: 'Email reply time', description: 'How soon we reply to an email, for example within one working day.', group: 'Service promises', compute: (s) => s.policies.promises.emailReply },
-  { name: 'giftNoteCharacters', label: 'Gift note length', description: 'How many characters a gift note can have.', group: 'Service promises', compute: (s) => String(s.policies.promises.giftNoteCharacters) },
+
   { name: 'pickupHours', label: 'Pickup hours', description: 'When couriers collect returns, for example between 10 am and 6 pm.', group: 'Service promises', compute: (s) => s.policies.promises.pickupHours },
   { name: 'selfShipCap', label: 'Courier charge we repay', description: 'The most we repay for sending a return yourself.', group: 'Service promises', amount: true, compute: (s) => formatINR(s.policies.promises.selfShipCap) },
   { name: 'damageReportHours', label: 'Hours to report damage', description: 'How many hours after delivery damage or a wrong item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },

@@ -145,11 +145,6 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         text: `Parcels to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep can take up to ${f.standardDaysRemote} working days, and express delivery is not available there. If ${f.carrier} does not yet serve your PIN code, we tell you at checkout, before you pay.`,
       },
 
-      { type: 'h2', text: 'Gift orders', id: 'gifts' },
-      {
-        type: 'p',
-        text: `Gift wrapping and a handwritten card are complimentary. Add your message at checkout, up to ${s.giftNoteCharacters} characters. We never include prices in a gift parcel; the GST invoice stays in your account.`,
-      },
 
       { type: 'h2', text: 'Outside India', id: 'international' },
       { type: 'p', text: 'At present we deliver to addresses in India only.' },
@@ -348,7 +343,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     section: 'help',
     title: 'Frequently asked questions',
     description:
-      'Answers on GST invoices, UPI, cash on delivery, delivery times, returns, alterations, gift wrapping, sizing and caring for wool.',
+      'Answers on GST invoices, UPI, cash on delivery, delivery times, returns, alterations, sizing and caring for wool.',
     blocks: [
       { type: 'h2', text: 'Orders and payment', id: 'orders' },
       {
@@ -385,11 +380,6 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           {
             question: 'Do you deliver outside India?',
             answer: 'Not at present. We deliver to addresses in India only.',
-          },
-          {
-            question: 'Do you gift wrap?',
-            answer:
-              'Yes. Gift wrapping and a handwritten card with your message are complimentary; add them at checkout. We never include prices in a gift parcel.',
           },
         ],
       },

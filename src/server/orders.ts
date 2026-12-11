@@ -121,6 +121,10 @@ const paymentSchema = z.discriminatedUnion(
   { error: 'Choose how you would like to pay.' },
 )
 
+/**
+ * What checkout sends. Gift wrap and gift notes are not offered (MONOCUFF.md §5): a note sent all
+ * the same is dropped with any other key this does not name, as zod objects do.
+ */
 export const checkoutSchema = z.object({
   mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
   email: z.string().trim().toLowerCase().max(254, 'Enter an email address, for example name@example.in.').email('Enter an email address, for example name@example.in.'),
@@ -138,8 +142,6 @@ export const checkoutSchema = z.object({
     .nullable()
     .or(z.literal('')),
   deliveryMethod: z.enum(['standard', 'express']),
-  // The store's own limit (Settings, Policies: the gift note's length) is checked once the order is read.
-  giftNote: z.string().trim().max(1000, 'Keep the gift note shorter.').optional().nullable(),
   payment: paymentSchema,
   /**
    * What the page showed: each line (variant and quantity) and the total in paise. When a piece
@@ -215,10 +217,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   // order is checked against the same ones (src/server/site getSettings()).
   const settings = await getSettings()
   const rules = shopRules(settings)
-  const noteMax = settings.policies.promises.giftNoteCharacters
-  if (input.giftNote && input.giftNote.length > noteMax) {
-    return { ok: false, message: 'The gift note is too long.', fieldErrors: { giftNote: `Keep the gift note to ${noteMax} characters.` } }
-  }
 
   const pinInfo = lookupPinCode(input.address.pin)
   if (!pinInfo) {
@@ -242,10 +240,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   if (!cart.id || cart.lines.length === 0) {
     if (cart.unavailable.length) return unavailableResult([], null)
     return { ok: false, message: 'Your bag is empty.' }
-  }
-  // A note kept with the bag under a longer limit is held to the limit now, as a typed one is.
-  if (cart.giftWrap && !input.giftNote && cart.giftNote && cart.giftNote.length > noteMax) {
-    return { ok: false, message: 'The gift note is too long.', fieldErrors: { giftNote: `Keep the gift note to ${noteMax} characters.` } }
   }
   // A piece that looks sold out may only be held by another shopper's order whose time to pay has
   // run out and that the scheduled job has not released yet: release those first, so the sale is
@@ -379,8 +373,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         shippingAddress: shipping,
         billingAddress: billing,
         gstin: input.gstin || null,
-        giftWrap: cart.giftWrap,
-        giftNote: cart.giftWrap ? (input.giftNote ?? cart.giftNote ?? null) : null,
         whatsappUpdates: input.whatsappUpdates,
         estimatedDelivery: chosen.arrives.toISOString().slice(0, 10),
         paymentDueBy: isCod ? null : new Date(now.getTime() + PAYMENT_WINDOW_MINUTES * 60_000),

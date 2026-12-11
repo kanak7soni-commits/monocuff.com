@@ -83,8 +83,7 @@ export const standIn = {
   fastRefundWindow: '3 working days',
   /** Board (footer): WhatsApp reply time. */
   whatsappReply: 'within the hour during opening times',
-  /** Board (Checkout): gift note length. */
-  giftNoteCharacters: 200,
+
   /** Board (ReturnRequest): pickup hours, as a phrase. */
   pickupHours: 'between 10 am and 6 pm',
 

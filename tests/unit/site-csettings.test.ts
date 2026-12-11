@@ -212,7 +212,7 @@ function omit<T extends object>(value: T, keys: readonly string[]): Record<strin
   return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 }
 
-describe('a Policies document stored before EMI was taken out (MONOCUFF.md §5)', () => {
+describe('a Policies document stored before EMI and gift notes were taken out (MONOCUFF.md §5)', () => {
   /** As the office saved it then, with an owner's own values beside the starting ones. */
   const older = {
     returnDays: 21,
@@ -248,7 +248,7 @@ describe('a Policies document stored before EMI was taken out (MONOCUFF.md §5)'
     },
   }
   const REMOVED = ['emiMinOrder', 'emiNoCostMonths', 'emiInterestMonths', 'emiAnnualInterestRate']
-  const REMOVED_PROMISES = ['noCostEmiBanks']
+  const REMOVED_PROMISES = ['noCostEmiBanks', 'giftNoteCharacters']
 
   it('still parses, keeps every other value and leaves out the ones taken out', () => {
     const parsed = policiesSettingsSchema.parse(older)

@@ -114,14 +114,6 @@
   font-weight: inherit;
 }
 
-.note {
-  margin-top: 2px;
-  font-family: var(--font-house-stack);
-  font-style: italic;
-  font-size: 16px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
 
 /* ───────── What happens next, and the order summary alongside ───────── */
 

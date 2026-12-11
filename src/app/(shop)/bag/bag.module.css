@@ -37,17 +37,12 @@
 
 .lines {
   list-style: none;
-  margin: 16px 0 0;
+  margin: 16px 0 24px;
   padding: 0;
 }
 
 .lineItem {
   border-bottom: 1px solid var(--hairline);
-}
-
-.gift.gift {
-  min-height: 52px;
-  padding: 16px 0 24px;
 }
 
 .empty {
@@ -236,7 +231,7 @@
   }
 }
 
-/* The "No longer available" group (SIDES.md §13.1): in the lines column, after gift wrap; on phones before the summary. */
+/* The "No longer available" group (SIDES.md §13.1): in the lines column, after the items; on phones before the summary. */
 .unavailable {
   margin-bottom: 24px;
 }

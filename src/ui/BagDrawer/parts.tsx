@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type RefObject } from 'react'
-import { addToBagAction, removeLineAction, setGiftAction } from '@/app/actions/bag'
+import { addToBagAction, removeLineAction } from '@/app/actions/bag'
 import { checkPinAction } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
 import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
@@ -11,7 +11,6 @@ import type { CartLineView, CartView } from '@/server/cart'
 import type { Side } from '@/theme/store'
 import { inSentence, type BagLineChange } from '@/ui/BagLine'
 import { Button } from '@/ui/Button'
-import { Checkbox } from '@/ui/Checkbox'
 import { Icon } from '@/ui/Icon'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { lineDetail } from '@/ui/OrderSummary'
@@ -20,8 +19,8 @@ import { useOnlySide } from '@/ui/SideSwitch/side'
 import styles from './BagDrawer.module.css'
 
 /*
- * Pieces shared by the bag drawer and the full-page bag (/bag): the change notice with Undo,
- * the gift wrap option, the checkout buttons, the empty state and the "No longer available" group.
+ * Pieces shared by the bag drawer and the full-page bag (/bag): the change notice with Undo, the
+ * checkout buttons, the empty state and the "No longer available" group.
  */
 
 /** What the bag promises, from the store's live settings (Settings, Policies): the return window and the UPI limit. */
@@ -55,8 +54,6 @@ export interface BagEditor {
   onLineChange: (cart: CartView, change?: BagLineChange) => void
   undo: () => void
   undoPending: boolean
-  setGift: (wrap: boolean) => void
-  giftPending: boolean
   /** Removes a line of the "No longer available" group: the notice says so, without Undo (it cannot go back in). */
   removeUnavailable: (line: CartLineView) => Promise<string | null>
 }
@@ -66,7 +63,6 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
   const [notice, setNotice] = useState<BagNoticeState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [undoPending, startUndo] = useTransition()
-  const [giftPending, startGift] = useTransition()
   const noticeRef = useRef<HTMLDivElement>(null)
 
   function focusNotice() {
@@ -106,18 +102,6 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     })
   }
 
-  function setGift(wrap: boolean) {
-    if (!cart || giftPending) return
-    startGift(async () => {
-      try {
-        const result = await setGiftAction(wrap, cart.giftNote)
-        if (result.ok) setCart(result.cart)
-        else setError(result.message)
-      } catch {
-        setError('Something went wrong. Please try again.')
-      }
-    })
-  }
 
   async function removeUnavailable(line: CartLineView): Promise<string | null> {
     const result = await removeLineAction(line.id)
@@ -129,7 +113,7 @@ export function useBagEditor(cart: CartView | null, setCart: (cart: CartView) =>
     return null
   }
 
-  return { notice, error, noticeRef, onLineChange, undo, undoPending, setGift, giftPending, removeUnavailable }
+  return { notice, error, noticeRef, onLineChange, undo, undoPending, removeUnavailable }
 }
 
 /**
@@ -146,7 +130,7 @@ export function useJustUnavailable(cart: CartView | null): string | null {
   return seen.message
 }
 
-/** The bag's "No longer available" group (SIDES.md §13.1): after gift wrap, under a hairline; nothing while every line can be ordered. */
+/** The bag's "No longer available" group (SIDES.md §13.1): after the items, under a hairline; nothing while every line can be ordered. */
 export function UnavailableLines({ cart, editor, id, headingLevel = 2, className }: { cart: CartView | null; editor: BagEditor; id: string; headingLevel?: 2 | 3; className?: string }) {
   const announcement = useJustUnavailable(cart)
   const lines = cart?.unavailable ?? []
@@ -225,26 +209,6 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
   )
 }
 
-export function GiftWrapOption({ editor, checked, id, className }: { editor: BagEditor; checked: boolean; id: string; className?: string }) {
-  return (
-    <div className={className ? `${styles.gift} ${className}` : styles.gift} aria-busy={editor.giftPending || undefined}>
-      <Checkbox
-        id={id}
-        checked={checked}
-        onChange={(event) => editor.setGift(event.currentTarget.checked)}
-        label={
-          <>
-            Wrap as a gift, with a handwritten card and no prices inside<span className="visually-hidden">. Free</span>
-          </>
-        }
-        className={styles.giftCheck}
-      />
-      <span className={styles.giftPrice} aria-hidden="true">
-        Free
-      </span>
-    </div>
-  )
-}
 
 export function CheckoutActions({ totals }: { totals: Totals }) {
   const { returnDays, upiMaxPerTransaction } = useBagPromises()

@@ -156,7 +156,6 @@ async function OrderContent({ params }: { params: Params }) {
                 : 'Delivery'
               : deliveryRowLabel(order.deliveryMethod, arrives)
           }
-          giftWrap={order.giftWrap}
         />
 
         <section aria-labelledby="h-details" className={styles.section}>
@@ -194,9 +193,7 @@ async function OrderContent({ params }: { params: Params }) {
                   ) : (
                     'Free delivery'
                   )}
-                  {order.giftWrap ? ', gift-wrapped with a handwritten card' : ''}
                 </span>
-                {order.giftWrap && order.giftNote ? <span className={styles.giftNote}>{order.giftNote}</span> : null}
               </dd>
             </div>
             <div className={styles.fact}>

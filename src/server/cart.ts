@@ -11,7 +11,7 @@ import { sellableWhere } from './catalog'
 import { db, type Tx } from './db/client'
 import { cartLines, carts, productColours, productImages, products, variants } from './db/schema'
 import { getViewer, requireViewer, type Viewer } from './session'
-import { getSettings, getShopRules } from './site'
+import { getShopRules } from './site'
 import { getShopScope } from './site/sides'
 import { addToWishlist } from './wishlist'
 import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
@@ -51,14 +51,12 @@ export interface CartView {
    * refuses it: with both sides open the bag is exactly as it was.)
    */
   unavailable: CartLineView[]
-  giftWrap: boolean
-  giftNote: string | null
   totals: Totals
 }
 
 /** An empty bag, with what the store's rules say of a total of nothing. */
 function emptyView(rules: ShopRules): CartView {
-  return { id: null, lines: [], unavailable: [], giftWrap: false, giftNote: null, totals: totals([], rules) }
+  return { id: null, lines: [], unavailable: [], totals: totals([], rules) }
 }
 
 async function findCart(viewer: Viewer) {
@@ -144,7 +142,7 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
   const lines = views.filter((_, i) => sellable[i])
   const unavailable = views.filter((_, i) => !sellable[i])
   const pricedInput = rows.filter((_, i) => sellable[i]).map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
-  return { id: cart.id, lines, unavailable, giftWrap: cart.giftWrap, giftNote: cart.giftNote, totals: totals(pricedInput, rules ?? (await getShopRules())) }
+  return { id: cart.id, lines, unavailable, totals: totals(pricedInput, rules ?? (await getShopRules())) }
 }
 
 export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
@@ -254,22 +252,11 @@ export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
   return { ok: true, cart: await loadCart(owned.cart) }
 }
 
-export async function setGiftOptions(giftWrap: boolean, giftNote: string | null): Promise<BagResult> {
-  const viewer = await requireViewer()
-  const cart = await findOrCreateCart(viewer)
-  // A gift note is as long as the store promises (Settings, Policies), and no longer.
-  const longest = (await getSettings()).policies.promises.giftNoteCharacters
-  const note = giftNote?.trim().slice(0, longest) || null
-  await db.update(carts).set({ giftWrap, giftNote: giftWrap ? note : null }).where(eq(carts.id, cart.id))
-  return { ok: true, cart: await loadCart({ ...cart, giftWrap, giftNote: giftWrap ? note : null }) }
-}
-
 /**
- * Empties the bag after an order: the lines ordered (`variantIds`; every line when left out) and the
- * gift wrap. Lines of pieces no longer available were not ordered, so they stay until the customer
- * removes them (spec/SIDES.md §13.4).
+ * Empties the bag after an order: the lines ordered (`variantIds`; every line when left out). Lines
+ * of pieces no longer available were not ordered, so they stay until the customer removes them
+ * (spec/SIDES.md §13.4).
  */
 export async function emptyCart(cartId: string, tx: Tx | typeof db = db, variantIds?: readonly number[]): Promise<void> {
   await tx.delete(cartLines).where(variantIds ? and(eq(cartLines.cartId, cartId), inArray(cartLines.variantId, variantIds.length ? [...variantIds] : [-1])) : eq(cartLines.cartId, cartId))
-  await tx.update(carts).set({ giftWrap: false, giftNote: null }).where(eq(carts.id, cartId))
 }

@@ -114,7 +114,7 @@ export function StatusChip<K extends StatusKind>({ kind, status, className }: St
   )
 }
 
-/** A chip with its own words, for statuses outside the vocabulary ("Express", "Gift wrapped"). */
+/** A chip with its own words, for statuses outside the vocabulary ("Express"). */
 export function Chip({ tone = 'neutral', children, className }: { tone?: ChipTone; children: ReactNode; className?: string }) {
   return (
     <span className={[styles.chip, styles[tone], className].filter(Boolean).join(' ')} data-tone={tone}>

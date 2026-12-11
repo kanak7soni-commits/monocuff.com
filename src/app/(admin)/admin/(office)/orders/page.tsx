@@ -98,7 +98,6 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
               <span className={styles.chips}>
                 <StatusChip kind="order" status={o.status} />
                 {o.deliveryMethod === 'express' ? <Chip tone="attention">Express</Chip> : null}
-                {o.giftWrap ? <Chip tone="neutral">Gift wrap</Chip> : null}
               </span>
             ),
           },

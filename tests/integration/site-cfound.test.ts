@@ -116,14 +116,14 @@ async function jpeg(width = 1600, height = 1200): Promise<Uint8Array> {
 describe('the announcement (the worked example)', () => {
   it('is saved by a manager, live on the shop at once, with its version, history, audit entry and cache tags', async () => {
     const before = await versionOf('settings.announcement')
-    const result = await as('manager', () => saveAnnouncementAction(null, announcementForm(before, { text: 'Gift wrapping is complimentary on every order, as ever.' })))
+    const result = await as('manager', () => saveAnnouncementAction(null, announcementForm(before, { text: 'Size exchanges are free on every order, as ever.' })))
     expect(result).toMatchObject({ ok: true, version: before + 1 })
     expect(cache.refreshed).toBe(1)
     expect(tagsExpired()).toEqual(expect.arrayContaining(['site:doc:settings.announcement', 'site:settings']))
 
     const stored = await readStoredDocument('settings.announcement')
-    expect(stored.text).toBe('Gift wrapping is complimentary on every order, as ever.')
-    expect((await getSettings()).announcement.text).toBe('Gift wrapping is complimentary on every order, as ever.')
+    expect(stored.text).toBe('Size exchanges are free on every order, as ever.')
+    expect((await getSettings()).announcement.text).toBe('Size exchanges are free on every order, as ever.')
 
     const history = await documentHistory('settings.announcement')
     expect(history[0]).toMatchObject({ version: before + 1, state: 'published', staffName: 'Arjun Shah' })
@@ -158,12 +158,12 @@ describe('the announcement (the worked example)', () => {
 
   it('refuses a save over a newer version, saying who saved it and when', async () => {
     const opened = await versionOf('settings.announcement')
-    const first = await as('owner', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Gift wrapping is complimentary' })))
+    const first = await as('owner', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Free size exchanges on every order' })))
     expect(first.ok).toBe(true)
     const second = await as('manager', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Book a fitting in Mumbai' })))
     expect(second).toMatchObject({ ok: false, conflict: true })
     expect(second.message).toMatch(/^Priya Nair saved this (at|today).*Open the latest version to see their changes\.$/)
-    expect((await readStoredDocument('settings.announcement')).shortText).toBe('Gift wrapping is complimentary')
+    expect((await readStoredDocument('settings.announcement')).shortText).toBe('Free size exchanges on every order')
   })
 
   it('checks before saving: unknown facts, links to no page and long lines are refused beside their fields', async () => {
@@ -317,30 +317,30 @@ describe('documents with drafts', () => {
 describe('written pages and the proxy’s lists', () => {
   it('open a new page at once, and close it again; a page that is linked to cannot be removed', async () => {
     const manager = await actor('manager')
-    const document = { ...startingPages().find((p) => p.href === '/help/contact')!.document, title: 'Gift wrapping' }
-    const created = await createPage(manager, { section: 'help', slug: 'gift-wrapping', document })
-    expect(created).toMatchObject({ ok: true, href: '/help/gift-wrapping' })
+    const document = { ...startingPages().find((p) => p.href === '/help/contact')!.document, title: 'Size exchanges' }
+    const created = await createPage(manager, { section: 'help', slug: 'size-exchanges', document })
+    expect(created).toMatchObject({ ok: true, href: '/help/size-exchanges' })
     if (!created.ok) return
-    expect(await readEditorialPaths()).not.toContain('/help/gift-wrapping')
+    expect(await readEditorialPaths()).not.toContain('/help/size-exchanges')
 
     const before = pathsChangedAt('editorial')
     const published = await publishPage(manager, created.id, created.version)
     expect(published.ok).toBe(true)
     expect(pathsChangedAt('editorial')).toBeGreaterThanOrEqual(before)
-    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:pages', 'site:page:/help/gift-wrapping']))
-    expect(await readEditorialPaths()).toContain('/help/gift-wrapping')
-    expect((await readPublishedPages()).some((p) => p.href === '/help/gift-wrapping')).toBe(true)
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:pages', 'site:page:/help/size-exchanges']))
+    expect(await readEditorialPaths()).toContain('/help/size-exchanges')
+    expect((await readPublishedPages()).some((p) => p.href === '/help/size-exchanges')).toBe(true)
 
-    const duplicate = await createPage(manager, { section: 'help', slug: 'gift-wrapping', document })
+    const duplicate = await createPage(manager, { section: 'help', slug: 'size-exchanges', document })
     expect(duplicate.ok).toBe(false)
-    if (!duplicate.ok) expect(duplicate.fieldErrors?.slug).toMatch(/already a page at \/help\/gift-wrapping/)
+    if (!duplicate.ok) expect(duplicate.fieldErrors?.slug).toMatch(/already a page at \/help\/size-exchanges/)
 
     const unpublished = await unpublishPage(manager, created.id, created.version + 1)
     expect(unpublished.ok).toBe(true)
-    expect(await readEditorialPaths()).not.toContain('/help/gift-wrapping')
+    expect(await readEditorialPaths()).not.toContain('/help/size-exchanges')
     const removed = await removePage(manager, created.id, created.version + 2)
     expect(removed.ok).toBe(true)
-    expect(await db.select().from(contentPages).where(eq(contentPages.href, '/help/gift-wrapping'))).toEqual([])
+    expect(await db.select().from(contentPages).where(eq(contentPages.href, '/help/size-exchanges'))).toEqual([])
 
     const returns = (await db.select().from(contentPages).where(eq(contentPages.href, '/help/returns')))[0]!
     expect((await whereLinked('/help/returns')).map((p) => p.label)).toContain('Menus and footer')

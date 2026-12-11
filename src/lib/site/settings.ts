@@ -146,8 +146,8 @@ const workingDays = (what: string, example: string) =>
 
 /*
  * The policies and promises are plain objects: a key they no longer have is dropped when a stored
- * document is read, so a document saved before a setting was taken out (the EMI terms, MONOCUFF.md
- * §5) still parses, keeps its other values and is saved again without it.
+ * document is read, so a document saved before a setting was taken out (the EMI terms and the gift
+ * note's length, MONOCUFF.md §5) still parses, keeps its other values and is saved again without it.
  */
 export const promisesSchema = z.object({
   returnCheckDays: count('the days to check a return', 1, 30),
@@ -157,7 +157,6 @@ export const promisesSchema = z.object({
   fastRefundWindow: workingDays('the refund time for UPI and gift cards', '3 working days'),
   /** "within the hour during opening times" */
   whatsappReply: line('the WhatsApp reply time', 80),
-  giftNoteCharacters: count('the length of a gift note', 20, 1000),
   /** "between 10 am and 6 pm" */
   pickupHours: line('the pickup hours', 60),
   /** "within one working day" */

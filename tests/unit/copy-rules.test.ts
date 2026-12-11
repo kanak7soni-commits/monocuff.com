@@ -151,7 +151,7 @@ describe('copy rules in the code', () => {
     ]
     for (const t of bad) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(true)
     const good = [
-      'Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.',
+      'Order by Tuesday 3 November for delivery before Diwali.',
       'UPI is available on orders up to ₹1,00,000.',
       'Add the Ink Coat to your wishlist',
       'Shop women’s coats',

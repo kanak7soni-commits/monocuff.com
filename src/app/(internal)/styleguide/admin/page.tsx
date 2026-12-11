@@ -171,7 +171,7 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
             now={NOW}
             entries={[
               { id: 1, at: at('2026-10-29T04:42:00Z'), title: 'Order placed', detail: 'Paid by UPI' },
-              { id: 2, at: at('2026-10-29T05:20:00Z'), title: 'Note added', by: 'Arjun Shah', detail: 'Gift wrap with the card in the bag.' },
+              { id: 2, at: at('2026-10-29T05:20:00Z'), title: 'Note added', by: 'Arjun Shah', detail: 'Customer asked for delivery after 6 pm.' },
               { id: 3, at: at('2026-10-29T05:28:00Z'), title: 'Marked packed', by: 'Neha Kulkarni' },
             ]}
           />

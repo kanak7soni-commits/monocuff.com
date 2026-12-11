@@ -173,14 +173,7 @@ async function Confirmation({ order }: { order: OrderView }) {
             <p className={styles.factValue}>Arrives {arrives}</p>
             <p className={styles.factLine}>
               {order.deliveryMethod === 'express' ? 'Express delivery' : 'Standard delivery'} with {settings.delivery.carrier}
-              {order.giftWrap ? (
-                <>
-                  <br />
-                  {order.giftNote ? 'Gift-wrapped, with your note written by hand on the card:' : 'Gift-wrapped, with a handwritten card'}
-                </>
-              ) : null}
             </p>
-            {order.giftWrap && order.giftNote ? <p className={styles.note}>{order.giftNote}</p> : null}
           </section>
           <section aria-labelledby="f-address" className={styles.fact}>
             <h2 id="f-address" className={styles.factLabel}>
@@ -240,10 +233,9 @@ async function Confirmation({ order }: { order: OrderView }) {
                   1
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>{order.giftWrap ? 'We pack and gift-wrap your order' : 'We pack your order'}</span>
+                  <span className={styles.stepTitle}>We pack your order</span>
                   <span className={styles.stepBody}>
-                    {names} {plural ? 'are' : 'is'} folded in tissue and packed in a {store.name} box
-                    {order.giftWrap ? ', with your card on top' : ''}. We dispatch {plural ? 'them' : 'it'} on {dispatch}.
+                    {names} {plural ? 'are' : 'is'} folded in tissue and packed in a {store.name} box. We dispatch {plural ? 'them' : 'it'} on {dispatch}.
                   </span>
                 </span>
               </li>
@@ -333,7 +325,6 @@ async function Confirmation({ order }: { order: OrderView }) {
             lines={lines}
             totals={orderTotals(order, rules)}
             deliveryLabel={deliveryRowLabel(order.deliveryMethod, arrives)}
-            giftWrap={order.giftWrap}
             note={isCod ? 'To pay in cash on delivery' : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
           />
           {alterable ? (

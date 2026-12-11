@@ -65,7 +65,6 @@ export interface PaymentPageView {
     /** "Thursday 29 October" */
     arrives: string
     deliveryLabel: string
-    giftWrap: boolean
     lines: OrderSummaryRow[]
     totals: Totals
   }
@@ -125,7 +124,6 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
       pin: order.shippingAddress.pin,
       arrives,
       deliveryLabel: deliveryRowLabel(order.deliveryMethod, arrives),
-      giftWrap: order.giftWrap,
       lines: orderSummaryRows(order.lines, { link: false }),
       totals: orderTotals({ ...order, lines: order.lines }, rules),
     },

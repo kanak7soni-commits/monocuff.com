@@ -202,25 +202,6 @@
   margin-top: 14px;
 }
 
-.gift {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.giftRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-.free {
-  font-size: var(--fs-body);
-  font-weight: 500;
-  white-space: nowrap;
-}
 
 .recap {
   display: grid;

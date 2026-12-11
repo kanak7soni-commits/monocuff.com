@@ -70,7 +70,6 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       rules={rules}
       words={{
         returnDays: settings.policies.returnDays,
-        giftNoteCharacters: settings.policies.promises.giftNoteCharacters,
         newsletterTitle: settings.menus.footer.newsletter.title,
       }}
     />

@@ -307,7 +307,6 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         seller: sellerSnapshot(startingSettings.contact),
         returnDays: startingSettings.policies.returnDays,
         shippingAddress: snapshot,
-        giftWrap: false,
         whatsappUpdates: true,
         estimatedDelivery: input.estimated,
         placedAt,

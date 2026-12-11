@@ -80,28 +80,6 @@
   padding: 8px 4px;
 }
 
-/* Gift wrap: the option at the left, "Free" at the right, as on the Bag board. */
-.gift {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: start;
-  padding: 0 18px;
-}
-
-.gift[aria-busy='true'] {
-  opacity: 0.7;
-}
-
-.giftCheck.giftCheck {
-  font-size: var(--fs-ui);
-  text-wrap: balance;
-}
-
-.giftPrice {
-  font-size: var(--fs-ui);
-  line-height: 1.45;
-}
 
 .actions {
   display: flex;

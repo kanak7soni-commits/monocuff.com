@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSettings()
   return pageMetadata({
     title: 'Your bag',
-    description: 'The items in your bag, with delivery, gift wrapping and the total including GST.',
+    description: 'The items in your bag, with delivery and the total including GST.',
     path: '/bag',
     noIndex: true,
     siteName: settings.store.name,

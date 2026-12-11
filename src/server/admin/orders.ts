@@ -118,7 +118,6 @@ export interface OrderListRow {
   paymentStatus: PaymentStatus
   paymentMethod: OrderRow['paymentMethod']
   deliveryMethod: OrderRow['deliveryMethod']
-  giftWrap: boolean
   total: Paise
   items: number
   /** A refund to pay, or a payment marked refund due that refunds do not cover yet. */
@@ -179,7 +178,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
         paymentStatus: orders.paymentStatus,
         paymentMethod: orders.paymentMethod,
         deliveryMethod: orders.deliveryMethod,
-        giftWrap: orders.giftWrap,
+
         total: orders.total,
         items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
         refundOwed: sql<boolean>`${refundOwedCondition()}`,
@@ -204,7 +203,7 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
       paymentStatus: r.paymentStatus,
       paymentMethod: r.paymentMethod,
       deliveryMethod: r.deliveryMethod,
-      giftWrap: r.giftWrap,
+
       total: r.total,
       items: Number(r.items),
       refundOwed: Boolean(r.refundOwed),

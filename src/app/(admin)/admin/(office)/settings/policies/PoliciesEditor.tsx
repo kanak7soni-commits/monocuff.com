@@ -60,10 +60,9 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="codMaxOrder" label="Largest order paid in cash on delivery" kind="rupees" />
       </Section>
 
-      <Section id="policies-gifts" title="Gift cards and gift notes" description="The home pages, the gift card page, the bag and checkout state these.">
+      <Section id="policies-gifts" title="Gift cards" description="The home pages and the gift card page state these.">
         <SettingField name="giftCardFrom" label="Smallest gift card" kind="rupees" />
         <SettingField name="promises.giftCardValidityMonths" label="Months a gift card lasts" kind="number" unit="months" />
-        <SettingField name="promises.giftNoteCharacters" label="Longest gift note" kind="number" unit="characters" hint="Checkout stops a note at this length." />
       </Section>
 
       <Section id="policies-service" title="Client services" description="The footer, the contact and help pages state these.">

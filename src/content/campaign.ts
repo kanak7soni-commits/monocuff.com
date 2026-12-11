@@ -124,7 +124,7 @@ export const gifting = {
   line: firstSentence(store.announcement.text),
   /** The row in the category index that leads to the band. */
   categoryLabel: 'Diwali gifts & gift cards',
-  note: 'Gift wrapping and a handwritten card are complimentary. We never include prices in a gift parcel.',
+  note: 'If a gift does not fit, it can be exchanged for another size at no charge.',
 }
 
 /** The atelier band, the same on both sides, with each fact's value from `f`. */

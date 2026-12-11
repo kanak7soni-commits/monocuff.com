@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache'
 import { isRowId } from '@/lib/ids'
-import { addToBag, getCart, moveLineToWishlist, removeLine, setGiftOptions, setLineQuantity, type BagResult, type CartView } from '@/server/cart'
+import { addToBag, getCart, moveLineToWishlist, removeLine, setLineQuantity, type BagResult, type CartView } from '@/server/cart'
 
 /**
  * Bag mutations. Each returns the updated bag so the drawer can redraw without a reload. The
@@ -44,9 +44,3 @@ export async function moveToWishlistAction(lineId: number): Promise<BagResult> {
   return result
 }
 
-export async function setGiftAction(giftWrap: boolean, giftNote: string | null): Promise<BagResult> {
-  if (typeof giftWrap !== 'boolean' || (giftNote !== null && typeof giftNote !== 'string')) {
-    return { ok: false, message: 'We could not save your gift options. Please try again.' }
-  }
-  return setGiftOptions(giftWrap, giftNote)
-}

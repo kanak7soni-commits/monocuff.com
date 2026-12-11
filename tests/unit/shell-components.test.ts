@@ -146,9 +146,9 @@ describe('OrderSummary', () => {
     expect(inSentence('The Ink Coat')).toBe('the Ink Coat')
   })
 
-  it('shows the totals and GST in whole rupees, with no EMI line (MONOCUFF.md §5)', () => {
+  it('shows the totals and GST in whole rupees, with no EMI or gift wrap line (MONOCUFF.md §5)', () => {
     const html = renderToStaticMarkup(
-      h(OrderSummary, { lines: [{ ...inkCoatLine, quantity: 1, lineTotal: 68_500_00 }], totals: sum, giftWrap: true, deliveryLabel: 'Delivery, arrives Thursday 29 October' }),
+      h(OrderSummary, { lines: [{ ...inkCoatLine, quantity: 1, lineTotal: 68_500_00 }], totals: sum, deliveryLabel: 'Delivery, arrives Thursday 29 October' }),
     )
     expect(html).toContain('Order summary')
     expect(html).toContain('2 items')
@@ -156,7 +156,8 @@ describe('OrderSummary', () => {
     expect(html).toContain('Qty <span class="num">1</span>')
     expect(html).toContain('₹88,300')
     expect(html).toContain('Delivery, arrives Thursday 29 October')
-    expect(html).toContain('Gift wrap and card')
+    // Gift wrap is not offered (MONOCUFF.md §5): no row for it.
+    expect(html).not.toMatch(/Gift wrap|handwritten card/i)
     expect(html).toMatch(/Includes GST of <span[^>]*><span[^>]*>₹13,469<\/span>/)
     expect(html).not.toMatch(/EMI|a month on select credit cards/)
     expect(html).not.toMatch(/\d\.\d\d</)

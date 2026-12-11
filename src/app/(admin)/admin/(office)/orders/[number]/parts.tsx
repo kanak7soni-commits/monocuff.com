@@ -215,11 +215,6 @@ export async function ItemsSection({ detail }: { detail: OrderDetail }) {
   const interState = isInterState(order, orderSeller(order))
   return (
     <AdminSection title="Items" description={countLabel(lines.reduce((t, l) => t + l.quantity, 0), 'item')}>
-      {order.giftWrap ? (
-        <Notice tone="info" title="Gift wrap.">
-          {order.giftNote ? <>Handwritten card: “{order.giftNote}”</> : 'With a handwritten card, no message.'}
-        </Notice>
-      ) : null}
       <DataTable<Line>
         caption={`Items in order ${order.number}`}
         rows={lines}

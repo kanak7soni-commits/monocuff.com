@@ -52,7 +52,7 @@ export const startingSettings: SiteSettings = {
       refundWindow: standIn.refundWindow,
       fastRefundWindow: standIn.fastRefundWindow,
       whatsappReply: standIn.whatsappReply,
-      giftNoteCharacters: standIn.giftNoteCharacters,
+
       pickupHours: standIn.pickupHours,
       emailReply: standIn.emailReply,
       selfShipCap: STAND_IN_AMOUNTS.selfShipCap,

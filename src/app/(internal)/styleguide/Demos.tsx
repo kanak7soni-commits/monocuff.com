@@ -110,7 +110,7 @@ export function SwitchDemo() {
         label="Express delivery only"
         description="Items that can arrive tomorrow in Mumbai, Delhi NCR and Bengaluru"
       />
-      <Switch checked={false} onChange={() => undefined} label="Gift wrap" description="Not available for gift cards" disabled />
+      <Switch checked={false} onChange={() => undefined} label="Order updates on WhatsApp" description="Available once you add a mobile number" disabled />
     </div>
   )
 }

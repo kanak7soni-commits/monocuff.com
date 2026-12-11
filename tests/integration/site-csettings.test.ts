@@ -13,7 +13,7 @@ import type { StaffRole } from '@/server/admin/permissions'
 import { documentHistory, readDocument } from '@/server/admin/site/documents'
 import { whereSettingsStated } from '@/server/admin/site/settings'
 import { factUsage } from '@/server/admin/site/usage'
-import { addToBag, getCart, setGiftOptions, setLineQuantity } from '@/server/cart'
+import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { db } from '@/server/db/client'
 import { contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staffActions, variants } from '@/server/db/schema'
 import { checkPinAction } from '@/app/actions/checkout'
@@ -27,7 +27,7 @@ import { loadStartingContent } from '@/server/site/load'
  * screen, the checks before saving (problems under the field that shows them), the conflict refusal,
  * restoring a version, the audit entry and the cache tags, "Pages that state this", and that the shop
  * follows a change at once: order placement checks the limits the customer was shown (cash on
- * delivery, UPI, the gift note), the express fee, a new GSTIN for new orders only, the return
+ * delivery, UPI), the express fee, a new GSTIN for new orders only, the return
  * window promised with an order, and the store's name in messages.
  */
 
@@ -250,8 +250,8 @@ describe('two people, versions and the history', () => {
     expect((await getSettings()).contact.clientServices.phone).toBe(startingSettings.contact.clientServices.phone)
   })
 
-  it('reads, saves and restores a Policies document stored before EMI was taken out, keeping its other values', async () => {
-    // As the office stored it then (MONOCUFF.md §5): the EMI terms beside an owner's own return window.
+  it('reads, saves and restores a Policies document stored before EMI and gift notes were taken out, keeping its other values', async () => {
+    // As the office stored it then (MONOCUFF.md §5): the EMI terms and the gift note's length beside an owner's own return window.
     const current = await readDocument('settings.policies')
     const older = {
       ...current.value,
@@ -260,33 +260,33 @@ describe('two people, versions and the history', () => {
       emiNoCostMonths: [3, 6],
       emiInterestMonths: [9, 12],
       emiAnnualInterestRate: 0.15,
-      promises: { ...current.value.promises, noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI' },
+      promises: { ...current.value.promises, noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI', giftNoteCharacters: 200 },
     }
-    const noEmi = (value: object) => Object.keys(value).filter((key) => /emi/i.test(key))
+    const removedKeys = (value: object) => Object.keys(value).filter((key) => /emi|giftNote/i.test(key))
     await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.policies'))
-    // The shop reads it as stored (not the starting content in its place), without the EMI terms.
+    // The shop reads it as stored (not the starting content in its place), without the values taken out.
     const { policies } = await getSettings()
     expect(policies.returnDays).toBe(21)
-    expect(noEmi(policies)).toEqual([])
-    expect(noEmi(policies.promises)).toEqual([])
+    expect(removedKeys(policies)).toEqual([])
+    expect(removedKeys(policies.promises)).toEqual([])
 
-    // Saved again from the screen, it keeps the window and stores no EMI terms.
+    // Saved again from the screen, it keeps the window and stores none of them.
     expect((await saveSettings('owner', 'policies', { 'promises.pickupHours': 'between 9 am and 7 pm' })).ok).toBe(true)
     const stored = async () => (await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.policies')))[0]!.published as typeof older
     expect(await stored()).toMatchObject({ returnDays: 21, promises: { pickupHours: 'between 9 am and 7 pm' } })
-    expect(noEmi(await stored())).toEqual([])
-    expect(noEmi((await stored()).promises)).toEqual([])
+    expect(removedKeys(await stored())).toEqual([])
+    expect(removedKeys((await stored()).promises)).toEqual([])
 
     // A version saved back then restores the same way.
     const [revision] = await db
       .insert(contentRevisions)
-      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: { ...older, returnDays: 18 }, state: 'published', note: 'Saved before EMI was taken out' })
+      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: { ...older, returnDays: 18 }, state: 'published', note: 'Saved before EMI and gift notes were taken out' })
       .returning({ id: contentRevisions.id })
     const latest = await readDocument('settings.policies')
     const restored = await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.policies', version: String(latest.info.version), revision: String(revision!.id) })))
     expect(restored).toMatchObject({ ok: true })
     expect((await getSettings()).policies.returnDays).toBe(18)
-    expect(noEmi(await stored())).toEqual([])
+    expect(removedKeys(await stored())).toEqual([])
   })
 
   it('keeps an audit entry with what changed, and expires the settings for the shop', async () => {
@@ -427,14 +427,10 @@ describe('the shop follows the settings at once', () => {
     expect((await placeOrder(checkout({ method: 'card' }))).ok).toBe(true)
   })
 
-  it('charges the express fee set, and keeps a gift note to the length set', async () => {
-    expect((await saveSettings('owner', 'policies', { expressFee: '900', 'promises.giftNoteCharacters': '20' })).ok).toBe(true)
+  it('charges the express fee set', async () => {
+    expect((await saveSettings('owner', 'policies', { expressFee: '900' })).ok).toBe(true)
     await bagWith('the-oxford-shirt', 'L')
-    const note = 'Happy Diwali, with all our love'
-    await setGiftOptions(true, note)
-    expect((await getCart()).giftNote).toBe(note.slice(0, 20))
-    expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { giftNote: note }))).toMatchObject({ ok: false, fieldErrors: { giftNote: 'Keep the gift note to 20 characters.' } })
-    const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { deliveryMethod: 'express', giftNote: 'Happy Diwali' }))
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }, { deliveryMethod: 'express' }))
     expect(placed.ok).toBe(true)
     if (!placed.ok) return
     const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
@@ -483,15 +479,6 @@ describe('the shop follows the settings at once', () => {
     expect(orderReturnDays(old!)).toBe(startingSettings.policies.returnDays)
   })
 
-  it('holds a gift note kept with the bag to the length set now', async () => {
-    await bagWith('the-oxford-shirt', 'L')
-    const note = 'Happy Diwali, with all our love'
-    await setGiftOptions(true, note)
-    expect((await getCart()).giftNote).toBe(note)
-    expect((await saveSettings('owner', 'policies', { 'promises.giftNoteCharacters': '20' })).ok).toBe(true)
-    expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { giftNote: 'Keep the gift note to 20 characters.' } })
-    expect((await placeOrder(checkout({ method: 'cod' }, { giftNote: 'Happy Diwali' }))).ok).toBe(true)
-  })
 
   it('offers express delivery where the prefixes set say, and dates standard delivery by the days set', async () => {
     const before = await checkPinAction('380015')

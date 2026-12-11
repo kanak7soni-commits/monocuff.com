@@ -7,7 +7,7 @@ import { addToBagAction } from '@/app/actions/bag'
 import { toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
 import type { CartView } from '@/server/cart'
-import { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, UnavailableLines, useBagEditor, useDeliveryLabel } from '@/ui/BagDrawer'
+import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel } from '@/ui/BagDrawer'
 import { BagLine, inSentence } from '@/ui/BagLine'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
@@ -30,7 +30,7 @@ export interface BagWishlistItem {
   soldOut: boolean
 }
 
-/** The editable bag page: items, gift wrap, the order summary and checkout, then the wishlist. */
+/** The editable bag page: items, the order summary and checkout, then the wishlist. */
 export function BagView({ initialCart, wishlist }: { initialCart: CartView; wishlist: BagWishlistItem[] }) {
   const side = useSide()
   const [cart, setCart] = useState(initialCart)
@@ -59,28 +59,25 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
         </div>
 
         {hasItems ? (
-          <>
-            <ul aria-label="Items in your bag" className={styles.lines}>
-              {cart.lines.map((line) => (
-                <li key={line.id} className={styles.lineItem}>
-                  <BagLine line={line} onChange={editor.onLineChange} variant="page" />
-                </li>
-              ))}
-            </ul>
-            <GiftWrapOption editor={editor} checked={cart.giftWrap} id="bag-page-gift" className={styles.gift} />
-          </>
+          <ul aria-label="Items in your bag" className={styles.lines}>
+            {cart.lines.map((line) => (
+              <li key={line.id} className={styles.lineItem}>
+                <BagLine line={line} onChange={editor.onLineChange} variant="page" />
+              </li>
+            ))}
+          </ul>
         ) : (
           <div className={styles.empty}>
             <EmptyBag side={side} />
           </div>
         )}
-        {/* After gift wrap and before the wishlist, in the lines column (SIDES.md §13.1). */}
+        {/* After the items and before the wishlist, in the lines column (SIDES.md §13.1). */}
         <UnavailableLines cart={cart} editor={editor} id="bag-page-unavailable" className={styles.unavailable} />
       </div>
 
       {hasItems ? (
         <div className={styles.secondary}>
-          <OrderSummary id="bag-page-summary" lines={[]} totals={cart.totals} giftWrap={cart.giftWrap} deliveryLabel={deliveryLabel} />
+          <OrderSummary id="bag-page-summary" lines={[]} totals={cart.totals} deliveryLabel={deliveryLabel} />
           <div className={styles.checkout}>
             <CheckoutActions totals={cart.totals} />
           </div>

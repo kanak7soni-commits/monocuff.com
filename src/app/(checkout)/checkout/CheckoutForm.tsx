@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react'
-import { setGiftAction } from '@/app/actions/bag'
+
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
 import { deliveryRowLabel } from '@/lib/order-summary'
@@ -25,7 +25,6 @@ import { Price } from '@/ui/Price'
 import { PIN_STORAGE_KEY, readRememberedPin } from '@/ui/PinCheck'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
-import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { AddressFields, EMPTY_ADDRESS, PIN_FORMAT_ERROR, usePinLookup, type AddressValue } from './AddressFields'
 import { markOrderPlaced } from './EmptyBag'
@@ -66,8 +65,6 @@ export interface CheckoutFormProps {
 export interface CheckoutWords {
   /** "Free returns within 30 days" */
   returnDays: number
-  /** The longest gift note, in characters. */
-  giftNoteCharacters: number
   /** "Send me Letters from the atelier" */
   newsletterTitle: string
 }
@@ -92,7 +89,6 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
   { key: 'billingAddress.stateCode', id: 'bill-state', label: 'Billing state' },
   { key: 'gstin', id: 'co-gstin', label: 'GSTIN' },
   { key: 'deliveryMethod', id: 'co-dm-standard', label: 'Delivery method' },
-  { key: 'giftNote', id: 'co-note', label: 'Gift note' },
   { key: 'payment', id: 'co-pm-', label: 'Payment' },
   { key: 'payment.method', id: 'co-pm-', label: 'Payment' },
   { key: 'payment.upiId', id: 'co-upi', label: 'UPI ID' },
@@ -146,8 +142,7 @@ export function CheckoutForm({
   const [gstOpen, setGstOpen] = useState(false)
   const [gstin, setGstin] = useState('')
   const [deliveryChoice, setDeliveryChoice] = useState<'standard' | 'express'>('standard')
-  const [giftWrap, setGiftWrap] = useState(cart.giftWrap)
-  const [giftNote, setGiftNote] = useState(cart.giftNote ?? '')
+
   const [payment, setPayment] = useState<PaymentState>({
     method: initialMethod ?? 'upi',
     upiFlow: 'collect',
@@ -167,7 +162,6 @@ export function CheckoutForm({
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [placing, startPlacing] = useTransition()
-  const [giftSaving, startGiftSaving] = useTransition()
   const errorRef = useRef<HTMLDivElement>(null)
 
   const delivery = usePinLookup(initialPin)
@@ -248,14 +242,6 @@ export function CheckoutForm({
     if (value.length > 0 && value.length < 6) lookup.incomplete(value)
   }
 
-  function toggleGiftWrap(wrap: boolean) {
-    setGiftWrap(wrap)
-    clearError('giftNote')
-    startGiftSaving(async () => {
-      const result = await setGiftAction(wrap, giftNote.trim() || null).catch(() => null)
-      if (!result?.ok) setGiftWrap(!wrap)
-    })
-  }
 
   /*
    * The sign-in drawer is drawn into the page body, but React passes its events up through this
@@ -305,7 +291,6 @@ export function CheckoutForm({
       billingAddress: billingSame ? null : { ...billing, landmark: billing.landmark.trim() || null },
       gstin: gstOpen && gstin.trim() ? gstin.trim() : null,
       deliveryMethod,
-      giftNote: giftWrap ? giftNote.trim() || null : null,
       payment: paymentInput(payment, method),
       // What this page shows, so a piece that became unavailable meanwhile is caught before anything is charged (§13.3).
       expected: { lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })), total: totals.total },
@@ -360,7 +345,7 @@ export function CheckoutForm({
     )
 
   const summary = (id: string) => (
-    <OrderSummary id={id} lines={cart.lines} totals={totals} deliveryLabel={deliveryLabel} giftWrap={giftWrap} />
+    <OrderSummary id={id} lines={cart.lines} totals={totals} deliveryLabel={deliveryLabel} />
   )
 
   // Pieces in the bag whose side is turned off are left out of the order and the summary; a quiet note
@@ -581,46 +566,6 @@ export function CheckoutForm({
                   />
                 ) : null}
               </RadioCardGroup>
-
-              <div className={styles.gift} aria-busy={giftSaving || undefined}>
-                <div className={styles.giftRow}>
-                  <Checkbox
-                    id="co-gift"
-                    label={
-                      <>
-                        Wrap as a gift, with a handwritten card and no prices inside<span className="visually-hidden">. Free</span>
-                      </>
-                    }
-                    checked={giftWrap}
-                    onChange={(event) => toggleGiftWrap(event.currentTarget.checked)}
-                  />
-                  <span className={styles.free} aria-hidden="true">
-                    Free
-                  </span>
-                </div>
-                {giftWrap ? (
-                  <Field
-                    id="co-note"
-                    label="Gift note"
-                    optional
-                    error={errors.giftNote}
-                    hint="Written by hand on a card. No prices are included in the parcel."
-                  >
-                    {(control) => (
-                      <Textarea
-                        {...control}
-                        value={giftNote}
-                        onChange={(event) => {
-                          setGiftNote(event.target.value)
-                          clearError('giftNote')
-                        }}
-                        maxLength={words.giftNoteCharacters}
-                        rows={3}
-                      />
-                    )}
-                  </Field>
-                ) : null}
-              </div>
             </section>
 
             {/* 3. Payment */}
@@ -658,10 +603,7 @@ export function CheckoutForm({
                     </span>
                   </dd>
                   <dt>Arrives</dt>
-                  <dd>
-                    {arrives}
-                    {giftWrap ? (giftNote.trim() ? ', gift-wrapped with your note' : ', gift-wrapped') : ''}
-                  </dd>
+                  <dd>{arrives}</dd>
                 </dl>
               ) : null}
 

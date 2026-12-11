@@ -310,7 +310,7 @@ export default function StyleguidePage() {
                   hint="You can unsubscribe at any time."
                 />
                 <Checkbox name="sg-whatsapp" label="Send me order updates on WhatsApp" />
-                <Checkbox name="sg-gift" label="Wrap as a gift, with a handwritten card and no prices inside" defaultChecked />
+                <Checkbox name="sg-billing" label="Billing address is the same" defaultChecked />
                 <Checkbox
                   name="sg-store-card"
                   label="Store this card securely for future orders."
@@ -318,13 +318,8 @@ export default function StyleguidePage() {
                   disabled
                 />
               </div>
-              <Field
-                id="sg-note"
-                label="Gift note"
-                optional
-                hint="Written by hand on a card. No prices are included in the parcel."
-              >
-                {(field) => <Textarea {...field} name="note" rows={3} maxLength={200} defaultValue="Happy Diwali. With love, Ananya." />}
+              <Field id="sg-note" label="Comments" optional hint="Your notes on fit help us improve the size guide.">
+                {(field) => <Textarea {...field} name="note" rows={3} maxLength={300} defaultValue="The sleeves were a little long for me." />}
               </Field>
             </div>
           </div>
@@ -659,7 +654,7 @@ const iconMeaning: Record<IconName, string> = {
   bank: 'Net banking',
   upi: 'UPI',
   clock: 'Opening hours',
-  gift: 'Gift wrap',
+  gift: 'Gift',
   parcel: 'Parcel',
   calendar: 'Fitting',
   needle: 'Repairs',

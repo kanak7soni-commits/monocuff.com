@@ -135,7 +135,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'In Mumbai', id: 'mumbai' },
       {
         type: 'p',
-        text: 'The atelier is on Rampart Row in Kala Ghoda, a short walk from Churchgate and Chhatrapati Shivaji Maharaj Terminus. Our tailors fit and alter coats, shorten sleeves and hems, replace buttons and linings, and mend moth holes and worn pockets. Our client advisors look after orders, returns and gift wrapping.',
+        text: 'The atelier is on Rampart Row in Kala Ghoda, a short walk from Churchgate and Chhatrapati Shivaji Maharaj Terminus. Our tailors fit and alter coats, shorten sleeves and hems, replace buttons and linings, and mend moth holes and worn pockets. Our client advisors look after orders and returns.',
       },
       {
         type: 'dl',

@@ -22,10 +22,10 @@ import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
-import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, GiftWrapOption, UnavailableLines, useBagEditor, useDeliveryLabel, type BagPromises } from './parts'
+import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel, type BagPromises } from './parts'
 import styles from './BagDrawer.module.css'
 
-export { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, UnavailableLines, useBagEditor, useDeliveryLabel, type BagEditor, type BagPromises } from './parts'
+export { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel, type BagEditor, type BagPromises } from './parts'
 
 export interface OpenBagOptions {
   /** Shows "Added to your bag" with the green check instead of "Your bag". */
@@ -128,8 +128,7 @@ export function useBag(): BagApi {
 
 /**
  * The bag drawer from the Bag board: "Added to your bag" (or "Your bag"), the order summary with
- * editable rows, gift wrap, "Go to checkout", "Pay with UPI" within the UPI limit, and the returns
- * promise. Uses the path (for the empty state's side), so render it inside <Suspense>.
+ * editable rows, "Go to checkout", "Pay with UPI" within the UPI limit, and the returns promise. Uses the path (for the empty state's side), so render it inside <Suspense>.
  */
 export function BagDrawer() {
   const store = useContext(BagStoreContext)
@@ -180,7 +179,7 @@ export function BagDrawer() {
   )
 }
 
-/** The drawer's body for one opening: notices, the editable summary and gift wrap, or the empty bag. */
+/** The drawer's body for one opening: notices and the editable summary, or the empty bag. */
 function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCart: (cart: CartView) => void; side: Side }) {
   const editor = useBagEditor(cart, setCart)
   const deliveryLabel = useDeliveryLabel(true)
@@ -195,12 +194,10 @@ function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCar
             headingLevel={3}
             lines={cart.lines}
             totals={cart.totals}
-            giftWrap={cart.giftWrap}
             deliveryLabel={deliveryLabel}
             editable
             renderLine={(line) => <BagLine line={line} onChange={editor.onLineChange} />}
           />
-          <GiftWrapOption editor={editor} checked={cart.giftWrap} id="bag-drawer-gift" />
         </>
       ) : (
         <EmptyBag side={side} compact />

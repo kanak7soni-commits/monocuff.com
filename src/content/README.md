@@ -96,7 +96,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - Couriers make 3 delivery attempts before a parcel returns to the atelier.
 - Email replies within one working day; WhatsApp within the hour during opening times (from the boards); accessibility reports answered within 2 working days.
 - Careers address: careers@monocuff.com.
-- Gift messages are up to 200 characters; gift parcels never show prices.
+
 - Pickup is offered on the next three working days, between 10 am and 6 pm.
 
 **Terms of sale**

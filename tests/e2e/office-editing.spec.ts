@@ -15,7 +15,7 @@ import postgres from 'postgres'
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'monocuff-office-2026'
 const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
-const STARTING_ANNOUNCEMENT = 'Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.'
+const STARTING_ANNOUNCEMENT = 'Order by Tuesday 3 November for delivery before Diwali.'
 
 test.beforeEach(async ({ page }) => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`
@@ -96,7 +96,7 @@ test('a save keeps focus on the button pressed, and each Restore names its versi
   const longLine = page.getByLabel('Long line')
   const save = page.getByRole('button', { name: 'Save', exact: true })
   try {
-    for (const words of ['Complimentary alterations on every shirt this winter.', 'Complimentary gift wrapping on every order this winter.']) {
+    for (const words of ['Free size exchanges on every shirt this winter.', 'New linen shirts arrive every week this winter.']) {
       await longLine.fill(words)
       await save.focus()
       await page.keyboard.press('Enter')

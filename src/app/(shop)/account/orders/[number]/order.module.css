@@ -135,13 +135,6 @@
   }
 }
 
-.giftNote {
-  display: block;
-  margin-top: var(--s-2);
-  font-family: var(--font-house-stack);
-  font-style: italic;
-  font-size: var(--fs-card-fabric);
-}
 
 .inline {
   font-size: inherit;

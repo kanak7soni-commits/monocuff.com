@@ -18,7 +18,7 @@ const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@1
 const PASSWORD = 'monocuff-office-2026'
 const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
 const STARTING = {
-  text: 'Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.',
+  text: 'Order by Tuesday 3 November for delivery before Diwali.',
   shortText: 'Order by 3 November for delivery before Diwali',
 }
 const uploadedFiles: string[] = []
@@ -146,7 +146,7 @@ test('two editors: the second save over a newer version is refused, saying who s
   await signIn(priya, 'owner', '/admin/site/announcement')
   await signIn(arjun, 'manager', '/admin/site/announcement')
 
-  await priya.getByLabel('Short line for phones').fill('Gift wrapping is complimentary')
+  await priya.getByLabel('Short line for phones').fill('Free size exchanges on every order')
   await priya.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(toast(priya, 'Announcement: saved and on the shop now.')).toBeVisible()
 
@@ -155,7 +155,7 @@ test('two editors: the second save over a newer version is refused, saying who s
   await expect(arjun.getByText(/Priya Nair saved this at .*\. Open the latest version to see their changes\./)).toBeVisible()
   await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Book a fitting in Mumbai')
   await arjun.getByRole('button', { name: 'Open the latest version' }).click()
-  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Gift wrapping is complimentary')
+  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Free size exchanges on every order')
 
   await (await startingVersion(priya)).getByRole('button', { name: 'Restore' }).click()
   await priya.getByRole('dialog').getByRole('button', { name: 'Restore version 1' }).click()
