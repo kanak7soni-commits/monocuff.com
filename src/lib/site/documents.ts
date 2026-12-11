@@ -18,8 +18,8 @@ import { announcementFields, collectionsFields, homeBandsFields, homeFields, jou
 import { SETTINGS_SCHEMAS, type SettingsGroup } from './settings'
 import { sizeChartsSchema } from './size-charts'
 
-/** Who may edit: managers and owners, or owners only (src/server/admin/permissions.ts). */
-export type EditPermission = 'content.edit' | 'settings.edit'
+/** Who may edit: managers and owners (the site's words; the Policies screen), or owners only (src/server/admin/permissions.ts). */
+export type EditPermission = 'content.edit' | 'settings.policies' | 'settings.edit'
 
 export interface DocumentDefinition<Schema extends z.ZodTypeAny = z.ZodTypeAny> {
   /** "Announcement": the screen's title and the history's subject. */
@@ -67,9 +67,10 @@ export const DOCUMENTS = {
   }),
   'settings.policies': settings('policies', {
     label: 'Policies',
-    changes: 'Return and alteration windows, delivery fees, payment limits and every service promise, wherever the site states them.',
+    changes: 'Return and alteration windows, delivery and cash on delivery fees, free delivery, express, payment limits and every service promise, wherever the site states them.',
     shopHref: '/help/returns',
-    edit: 'settings.edit',
+    // The money rules are owners' and managers' to change (MONOCUFF.md §5).
+    edit: 'settings.policies',
     officeHref: '/admin/settings/policies',
   }),
   'settings.delivery': settings('delivery', {

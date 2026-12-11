@@ -40,8 +40,11 @@ const OWNERS: readonly StaffRole[] = ['owner']
  * - `content.edit`: edit and publish the home pages, collection words, written pages, journal,
  *   menus and footer, announcement, categories, fabrics and size charts; upload photographs to
  *   the library and change or remove them; restore a version of any of these.
- * - `settings.edit`: store details, contact and legal details, policies and service promises,
- *   delivery, payment limits and appearance; restore a version of these.
+ * - `settings.policies`: the Policies screen: the money rules (delivery and cash on delivery fees,
+ *   free delivery, express, the payment limits), the return window and the service promises;
+ *   restore a version of it (owners and managers: MONOCUFF.md §5).
+ * - `settings.edit`: store details, contact and legal details, delivery and appearance; restore a
+ *   version of these.
  * - `newsletter.manage`: see, export and remove newsletter subscribers.
  */
 export const PERMISSIONS = {
@@ -66,6 +69,7 @@ export const PERMISSIONS = {
   'staff.manage': OWNERS,
   'content.view': EVERYONE,
   'content.edit': MANAGERS,
+  'settings.policies': MANAGERS,
   'settings.edit': OWNERS,
   'newsletter.manage': MANAGERS,
 } as const satisfies Record<string, readonly StaffRole[]>
@@ -103,7 +107,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   owner: 'Everything, including staff accounts and the store’s settings: details, contact and legal, policies, delivery and appearance.',
-  manager: 'Everything except staff accounts and the store’s settings: cancels orders, issues refunds, sets prices, publishes products and edits the site’s pages.',
+  manager: 'Everything except staff accounts and the store’s settings other than its policies: cancels orders, issues refunds, sets prices and fees, publishes products and edits the site’s pages.',
   assistant: 'Packs and sends orders, receives returns and adjusts stock. Can see the site’s pages and settings but not change them. Cannot cancel orders, refund, or change products and prices.',
 }
 
@@ -147,7 +151,7 @@ export const ADMIN_SECTIONS = [
   { key: 'site-photographs', group: 'site', label: 'Photographs', href: '/admin/site/photographs', permission: 'content.view', description: 'The photographs the home pages, collections, pages and journal can use.' },
   { key: 'settings-store', group: 'settings', label: 'Store details', href: '/admin/settings/store', permission: 'content.view', description: 'The store’s name and wordmark, the season, and the description search engines show.', shopHref: '/' },
   { key: 'settings-contact', group: 'settings', label: 'Contact and legal', href: '/admin/settings/contact', permission: 'content.view', description: 'Telephone, email, opening hours, the atelier’s address, the company’s legal details and the Grievance Officer.', shopHref: '/help/contact' },
-  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return and alteration windows, express delivery, payment limits and the service promises.', shopHref: '/help/returns' },
+  { key: 'settings-policies', group: 'settings', label: 'Policies', href: '/admin/settings/policies', permission: 'content.view', description: 'Return and alteration windows, delivery and cash on delivery fees, free delivery, express, payment limits and the service promises.', shopHref: '/help/returns' },
   { key: 'settings-delivery', group: 'settings', label: 'Delivery', href: '/admin/settings/delivery', permission: 'content.view', description: 'Where express delivery goes, standard delivery times, remote areas and the courier.', shopHref: '/help/delivery' },
   { key: 'settings-appearance', group: 'settings', label: 'Appearance', href: '/admin/settings/appearance', permission: 'content.view', description: 'The shop’s colours, its house typeface and the wordmark’s letter spacing.', shopHref: '/' },
   { key: 'staff', group: 'settings', label: 'Staff', href: '/admin/staff', permission: 'staff.manage', description: 'Who can sign in to the office, and what each person’s role lets them do.' },

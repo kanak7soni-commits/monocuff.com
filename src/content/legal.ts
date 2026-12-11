@@ -44,7 +44,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Prices and GST', id: 'prices' },
       {
         type: 'p',
-        text: 'Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay. Standard delivery is free; express delivery, where you choose it, is shown separately at checkout.',
+        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay. Standard delivery is free on orders of ${f.freeDeliveryFrom} or more and costs ${f.deliveryFee} below that; cash on delivery adds a fee of ${f.codFee}. Both are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
       },
       {
         type: 'p',
@@ -78,7 +78,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Changing or cancelling an order', id: 'cancelling' },
       {
         type: 'p',
-        text: `You can change or cancel an order free of charge until it is dispatched. Orders placed by ${f.expressCutoff} IST are usually dispatched the same day, so please contact a client advisor as soon as you can. We never charge a cancellation fee. Once an order has been dispatched, you can refuse the delivery or return it under our returns policy.`,
+        text: 'You can change or cancel an order free of charge until it is dispatched. Orders are usually dispatched on the next working day, so please contact a client advisor as soon as you can. We never charge a cancellation fee, and a cancelled order is refunded in full, delivery included. Once an order has been dispatched, you can refuse the delivery or return it under our returns policy.',
       },
 
       { type: 'h2', text: 'Payment', id: 'payment' },
@@ -89,7 +89,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           `UPI, on orders up to ${f.upiMax}`,
           'Credit and debit cards: RuPay, Visa, Mastercard and American Express',
           'Net banking with all major Indian banks',
-          `Cash on delivery, on orders up to ${f.codMax}`,
+          `Cash on delivery, on orders up to ${f.codMax}, for a fee of ${f.codFee}`,
           `${f.name} credit`,
         ],
       },
@@ -106,7 +106,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Delivery', id: 'delivery' },
       {
         type: 'p',
-        text: `We deliver within India only. Standard delivery is free, and express delivery in ${f.expressCities} costs ${f.expressFee}. The delivery date shown at checkout is our estimate for your PIN code; if your order is going to arrive later, we will tell you. Our [Delivery](/help/delivery) page gives the details.`,
+        text: `We deliver within India only. Standard delivery is free on orders of ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} below that. The delivery date shown at checkout is our estimate for your PIN code; if your order is going to arrive later, we will tell you. Our [Delivery](/help/delivery) page gives the details.`,
       },
       {
         type: 'p',
@@ -134,7 +134,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'The express delivery charge is refunded where an item was faulty or incorrect, or where an express order arrived after the date we gave you.',
+        text: 'A refund for a return is what you paid for the items returned. The delivery charge and the cash on delivery fee are not refunded on a return, unless an item was faulty or incorrect.',
       },
 
       { type: 'h2', text: 'Faulty items', id: 'faults' },

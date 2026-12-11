@@ -15,10 +15,10 @@ export interface RadioCardProps extends InputRest {
   title: ReactNode
   /** A line under the title ("Arrives Thursday 29 October"). */
   description?: ReactNode
-  /** Right-aligned, usually the price ("Free", "₹750"). It is announced with the title. */
+  /** Right-aligned, usually the price ("Free", "₹79"). It is announced with the title. */
   aside?: ReactNode
   disabled?: boolean
-  /** Why the option cannot be chosen ("Not available on orders above ₹50,000"); replaces the description. */
+  /** Why the option cannot be chosen ("Not available on orders above ₹3,000"); replaces the description. */
   disabledReason?: string
   /** Opens in place under the chosen card, such as the UPI ID field. Hidden while the card is not chosen. */
   children?: ReactNode

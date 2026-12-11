@@ -11,7 +11,7 @@
 
 import images from '@/data/images.json'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
-import { startingFacts, type FactValues } from '@/lib/site/facts'
+import { startingFacts, withFacts, type FactValues } from '@/lib/site/facts'
 import { store, type Side } from '@/theme/store'
 
 export interface CampaignImage {
@@ -107,25 +107,30 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
 
 export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
 
-/** The announcement's first sentence (src/theme/store.ts): "Order by Tuesday 3 November for delivery before Diwali." */
+/** The announcement's first sentence (src/theme/store.ts): "Free delivery on orders of {{freeDeliveryFrom}} or more, …" */
 export function firstSentence(text: string): string {
   return `${text.split('. ')[0]?.replace(/\.$/, '')}.`
 }
 
 /**
- * The gifting band on both home pages and its row under "Shop by category": the season's gifts.
- * Its first line starts as the announcement's first sentence.
+ * The gifting band on both home pages and its row under "Shop by category": the season's gifts,
+ * with each fact's value from `f`. Its first line starts as the announcement's first sentence, whose
+ * amounts and days are facts.
  */
-export const gifting = {
-  /** Whether the band (and its row under Shop by category) shows, on both home pages. */
-  on: true,
-  title: 'Diwali gifts',
-  /** The band's first line, under its title. */
-  line: firstSentence(store.announcement.text),
-  /** The row in the category index that leads to the band. */
-  categoryLabel: 'Diwali gifts',
-  note: 'If a gift does not fit, it can be exchanged for another size at no charge.',
+export function giftingWith(f: FactValues) {
+  return {
+    /** Whether the band (and its row under Shop by category) shows, on both home pages. */
+    on: true,
+    title: 'Diwali gifts',
+    /** The band's first line, under its title. */
+    line: withFacts(firstSentence(store.announcement.text), f),
+    /** The row in the category index that leads to the band. */
+    categoryLabel: 'Diwali gifts',
+    note: 'If a gift does not fit, it can be exchanged for another size at no charge.',
+  }
 }
+
+export const gifting = giftingWith(startingFacts)
 
 /** The atelier band, the same on both sides, with each fact's value from `f`. */
 export function atelierWith(f: FactValues) {

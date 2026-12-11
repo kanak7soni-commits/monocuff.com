@@ -21,10 +21,17 @@ function hourWords(hour: number): string {
 
 const HOURS = CUTOFF_HOURS.map((hour) => ({ value: String(hour), label: hourWords(hour) }))
 
+/** The express switch's two values, as its field holds them (src/lib/site/settings-forms.ts). */
+const EXPRESS = [
+  { value: 'off', label: 'Not offered' },
+  { value: 'on', label: 'Offered' },
+]
+
 /**
- * Settings, Policies: every limit and every service promise the shop states and follows, grouped as
+ * Settings, Policies: every limit, fee and service promise the shop states and follows, grouped as
  * customers meet them (returns, delivery, paying, client services, fittings). Amounts are in
- * rupees. Under each value, the pages whose words state it.
+ * rupees and include GST. Under each value, the pages whose words state it. Owners and managers
+ * change it (MONOCUFF.md §5).
  */
 export function PoliciesEditor(props: PoliciesEditorProps) {
   return (
@@ -45,9 +52,31 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <SettingField name="promises.faultMonths" label="Months faults are covered" kind="number" unit="months" hint="From delivery." />
       </Section>
 
-      <Section id="policies-delivery" title="Express delivery" description="Product pages, the PIN code check, checkout and the delivery page state these. Where express goes is in Settings, Delivery.">
-        <SettingField name="expressFee" label="Express delivery fee" kind="rupees" hint="Including GST." />
-        <ChoiceField name="expressCutoffHour" label="Order by" hint="Orders placed before this time (IST) go out the same day." options={HOURS} />
+      <Section
+        id="policies-delivery"
+        title="Delivery"
+        description="The bag, checkout, product pages, the PIN code check and the delivery page state these, and every new order is charged by them; orders already placed keep their fees. Where express goes is in Settings, Delivery."
+      >
+        <SettingField
+          name="freeDeliveryFrom"
+          label="Free standard delivery from"
+          kind="rupees"
+          hint="The shirts in an order, after any discount. ₹0 makes standard delivery free on every order."
+        />
+        <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Below that amount. Including GST, at the shirts’ rate. Up to ₹1,000." />
+        <ChoiceField
+          name="expressOn"
+          label="Express delivery"
+          hint="Next-day delivery to the express PIN codes. While it is not offered, nothing on the shop offers or promises it."
+          options={EXPRESS}
+        />
+        <SettingField name="expressFee" label="Express delivery fee" kind="rupees" hint="Including GST. Charged only while express is offered." />
+        <ChoiceField
+          name="expressCutoffHour"
+          label="Express orders by"
+          hint="Express orders placed before this time (IST) go out the same day. Standard orders go out the next working day."
+          options={HOURS}
+        />
         <SettingField name="promises.deliveryAttempts" label="Delivery attempts" kind="number" unit="attempts" />
       </Section>
 
@@ -57,7 +86,8 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         description="The bag, checkout and the payment pages offer each way to pay only within these limits, and placing an order checks the same ones."
       >
         <SettingField name="upiMaxPerTransaction" label="Largest payment by UPI" kind="rupees" />
-        <SettingField name="codMaxOrder" label="Largest order paid in cash on delivery" kind="rupees" />
+        <SettingField name="codMaxOrder" label="Largest order paid in cash on delivery" kind="rupees" hint="The shirts and delivery, without the cash on delivery fee." />
+        <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to an order paid in cash. Including GST, at the shirts’ rate. Up to ₹1,000." />
       </Section>
 
 

@@ -119,6 +119,9 @@ export interface OrderListRow {
   paymentMethod: OrderRow['paymentMethod']
   deliveryMethod: OrderRow['deliveryMethod']
   total: Paise
+  /** The delivery and cash on delivery fees inside the total, as charged (MONOCUFF.md §5). */
+  deliveryFee: Paise
+  codFee: Paise
   items: number
   /** A refund to pay, or a payment marked refund due that refunds do not cover yet. */
   refundOwed: boolean
@@ -178,8 +181,9 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
         paymentStatus: orders.paymentStatus,
         paymentMethod: orders.paymentMethod,
         deliveryMethod: orders.deliveryMethod,
-
         total: orders.total,
+        deliveryFee: orders.deliveryFee,
+        codFee: orders.codFee,
         items: sql<number>`(select coalesce(sum(ol.quantity), 0) from order_lines ol where ol.order_id = "orders"."id")::int`,
         refundOwed: sql<boolean>`${refundOwedCondition()}`,
       })
@@ -203,8 +207,9 @@ export async function listOrders(filter: OrderFilter = {}): Promise<{ rows: Orde
       paymentStatus: r.paymentStatus,
       paymentMethod: r.paymentMethod,
       deliveryMethod: r.deliveryMethod,
-
       total: r.total,
+      deliveryFee: r.deliveryFee,
+      codFee: r.codFee,
       items: Number(r.items),
       refundOwed: Boolean(r.refundOwed),
     })),

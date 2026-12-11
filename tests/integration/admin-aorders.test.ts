@@ -439,6 +439,28 @@ describe('packing, sending and delivering an order', () => {
 /* ───────────────────────── Cancelling ───────────────────────── */
 
 describe('cancelling an order', () => {
+  it('refunds everything taken, the delivery fee included, when an order is cancelled before it is sent', async () => {
+    const cuban = await variant('the-cuban-collar-shirt', 'Rust', 'M')
+    await setStock(cuban.id, 3)
+    const order = await place([{ id: cuban.id }])
+    // ₹699 and ₹79 for delivery, taken by card.
+    expect(order.total).toBe(778_00)
+    const result = await cancelOrder(await actor('manager'), { number: order.number, reason: 'customer' })
+    expect(result).toMatchObject({ ok: true, refund: 778_00 })
+    const [pending] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
+    expect(pending).toMatchObject({ amount: 778_00, status: 'pending', reason: 'cancelled' })
+  })
+
+  it('takes nothing back from a cash on delivery order cancelled before it is sent, nothing having been paid', async () => {
+    const cuban = await variant('the-cuban-collar-shirt', 'Rust', 'L')
+    await setStock(cuban.id, 3)
+    const order = await place([{ id: cuban.id }], { method: 'cod' })
+    // ₹699, ₹79 for delivery and the ₹49 cash on delivery fee, all to be paid at the door.
+    expect(await orderOf(order.number)).toMatchObject({ deliveryFee: 79_00, codFee: 49_00, total: 827_00, paymentMethod: 'cod' })
+    expect(await cancelOrder(await actor('manager'), { number: order.number, reason: 'customer' })).toMatchObject({ ok: true, refund: 0 })
+    expect(await db.select().from(refunds).where(eq(refunds.orderId, order.id))).toHaveLength(0)
+  })
+
   it('puts the items back, leaves a refund to pay for a paid order, and tells the customer', async () => {
     const pinstripe = await variant('the-pinstripe-shirt', 'Navy pinstripe', 'M')
     await setStock(pinstripe.id, 3)
@@ -779,6 +801,31 @@ describe('returns', () => {
     expect(message!.body).toMatch(/We have refunded ₹1,199 for your return RT-\d+ \(order MC-\d+\) to your card ending 1111\. It should reach you by/)
     expect(await refundReturn(arjun, { number: returnNumber, amount: '100', method: 'original' })).toEqual({ ok: false, message: `Return ${returnNumber} has already been refunded.` })
     expect(await auditOf(returnNumber, 'return')).toEqual(['return.refunded', 'return.received', 'return.picked_up'])
+  })
+
+  it('refunds the shirts returned and not the delivery fee, which staff can still refund by hand', async () => {
+    // The Cuban Collar Shirt at ₹699: ₹79 for delivery (below ₹999), ₹778 paid by card (MONOCUFF.md §5).
+    const cuban = await variant('the-cuban-collar-shirt', 'Black', 'M')
+    await setStock(cuban.id, 2)
+    const { order, returnNumber } = await returned([{ id: cuban.id }], () => ({ resolution: 'refund' }))
+    expect(order.total).toBe(778_00)
+    expect(await orderOf(order.number)).toMatchObject({ deliveryFee: 79_00, codFee: 0, total: 778_00 })
+    const [ret] = await db.select().from(returns).where(eq(returns.number, returnNumber))
+    expect(ret!.refundAmount).toBe(699_00)
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    expect(await markPickedUp(neha, { number: returnNumber })).toMatchObject({ ok: true })
+    const [line] = await db.select().from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId)).where(eq(returns.number, returnNumber))
+    expect(await markReceived(neha, { number: returnNumber, lines: [{ id: line!.return_lines.id, restock: true }] })).toMatchObject({ ok: true })
+    // The fee is not part of the return's refund.
+    expect(await refundReturn(arjun, { number: returnNumber, amount: '778', method: 'original' })).toMatchObject({
+      ok: false,
+      fieldErrors: { amount: 'At most ₹699 can be refunded for this return: the value of the items sent back for a refund.' },
+    })
+    expect(await refundReturn(arjun, { number: returnNumber, amount: '699', method: 'original' })).toMatchObject({ ok: true })
+    // What is left on the order is the delivery fee, refunded only if a manager chooses to.
+    expect(await issueRefund(arjun, { number: order.number, amount: '80', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: false })
+    expect(await issueRefund(arjun, { number: order.number, amount: '79', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true })
   })
 
   it('hands over an exchange size at pickup, receives the old one without restocking, and closes the exchange', async () => {

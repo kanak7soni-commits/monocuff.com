@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { POLICY_AMOUNTS, POLICY_COUNTS, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
+import { POLICY_AMOUNTS, POLICY_COUNTS, POLICY_SWITCHES, PROMISE_COUNTS, PROMISE_WORDS, policiesToForm } from '@/lib/site/settings-forms'
 
 import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../_shell/SiteScreen'
@@ -13,16 +13,18 @@ export const metadata: Metadata = { title: 'Policies' }
 const STATED = [
   ...POLICY_AMOUNTS,
   ...POLICY_COUNTS,
+  ...POLICY_SWITCHES,
   'promises.selfShipCap',
   ...PROMISE_COUNTS.map((name) => `promises.${name}`),
   ...PROMISE_WORDS.map((name) => `promises.${name}`),
 ]
 
 /**
- * /admin/settings/policies: the return and alteration windows, express delivery, the payment limits
- * and every service promise the site states. Under each value, the pages whose
- * words state it. Owners change it; everyone in the office can see it. Saved, the shop states and
- * follows the new values at once (checkout and order placement included).
+ * /admin/settings/policies: the return and alteration windows, the delivery and cash on delivery
+ * fees, free delivery, express, the payment limits and every service promise the site states. Under
+ * each value, the pages whose words state it. Owners and managers change it; everyone in the office
+ * can see it. Saved, the shop states and follows the new values at once (checkout and order
+ * placement included); orders already placed keep their fees.
  */
 export default function PoliciesPage() {
   return (

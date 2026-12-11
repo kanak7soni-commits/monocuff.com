@@ -115,7 +115,7 @@ async function bagWith(slug: string, size: string) {
 }
 
 describe('who may change the settings', () => {
-  it('lets owners save every settings screen, and refuses managers and assistants', async () => {
+  it('lets owners save every settings screen, and refuses managers and assistants all but Policies', async () => {
     const changes: Record<FormGroup, FlatForm> = {
       store: { season: 'Spring 2027' },
       contact: { 'clientServices.hours': 'Monday to Sunday, 10 am to 8 pm IST' },
@@ -123,9 +123,11 @@ describe('who may change the settings', () => {
       delivery: { carrier: 'Blue Dart' },
     }
     for (const group of Object.keys(changes) as FormGroup[]) {
-      for (const role of ['manager', 'assistant'] as const) {
+      // The money rules are owners' and managers' (MONOCUFF.md §5); the rest of the settings are owners'.
+      const refusedRoles = group === 'policies' ? (['assistant'] as const) : (['manager', 'assistant'] as const)
+      for (const role of refusedRoles) {
         const refused = await saveSettings(role, group, changes[group])
-        expect(refused, `${role} ${group}`).toMatchObject({ ok: false, message: 'Only owners can do this.' })
+        expect(refused, `${role} ${group}`).toMatchObject({ ok: false, message: group === 'policies' ? 'Only managers and owners can do this.' : 'Only owners can do this.' })
       }
       const before = await readDocument(`settings.${group}`)
       const saved = await saveSettings('owner', group, changes[group])
@@ -136,6 +138,20 @@ describe('who may change the settings', () => {
     expect(settings.contact.clientServices.hours).toBe('Monday to Sunday, 10 am to 8 pm IST')
     expect(settings.policies.returnDays).toBe(45)
     expect(settings.delivery.carrier).toBe('Blue Dart')
+  })
+
+  it('lets a manager change the fees and the express switch, audited, and an assistant only look', async () => {
+    const before = await readDocument('settings.policies')
+    const saved = await saveSettings('manager', 'policies', { standardFee: '89', codFee: '39', expressOn: 'on' })
+    expect(saved).toMatchObject({ ok: true, version: before.info.version + 1 })
+    expect((await getSettings()).policies).toMatchObject({ standardFee: 89_00, codFee: 39_00, expressOn: true })
+    const [entry] = await db.select().from(staffActions).where(eq(staffActions.entityId, 'settings.policies')).orderBy(desc(staffActions.id)).limit(1)
+    expect(entry).toMatchObject({ action: 'document.saved', entity: 'document' })
+    expect((entry!.detail as { changed: string[] }).changed).toEqual(expect.arrayContaining(['standardFee', 'codFee', 'expressOn']))
+    expect(await saveSettings('assistant', 'policies', { standardFee: '99' })).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
+    expect((await getSettings()).policies.standardFee).toBe(89_00)
+    // A fee out of range is refused beside its field, in plain words.
+    expect(await saveSettings('manager', 'policies', { codFee: '1,500' })).toMatchObject({ ok: false, fieldErrors: { codFee: 'Enter the cash on delivery fee of ₹1,000 at most.' } })
   })
 
   it('lets managers and owners change the menus and footer, never assistants', async () => {

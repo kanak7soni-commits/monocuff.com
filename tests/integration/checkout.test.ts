@@ -407,3 +407,70 @@ describe('checking out the same bag again', () => {
     expect((await getOrderForViewer(first.orderNumber))!.status).toBe('pending_payment')
   })
 })
+
+describe('the fees on a placed order (MONOCUFF.md §5)', () => {
+  it('keeps the delivery fee and its GST with the order, and asks for the order’s total', async () => {
+    // The Cuban Collar Shirt, ₹699: ₹79 for delivery below ₹999, with 5% GST inside it.
+    const cuban = await variantId('the-cuban-collar-shirt', 'M')
+    await addToBag(cuban.id)
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'collect', upiId: 'meera@okhdfcbank' }))
+    if (!placed.ok) throw new Error(placed.message)
+    const [order] = await db.select().from(orders).where(eq(orders.number, placed.orderNumber))
+    expect(order).toMatchObject({ subtotal: 699_00, deliveryMethod: 'standard', deliveryFee: 79_00, deliveryFeeTax: 3_76, codFee: 0, codFeeTax: 0, feeGstRate: 5, total: 778_00 })
+    // The shirt's ₹33.29 and the fee's ₹3.76, as IGST (Bengaluru is not the seller's state).
+    expect(order).toMatchObject({ taxTotal: 33_29 + 3_76, igst: 33_29 + 3_76, cgst: 0, sgst: 0 })
+    // The payment asks for the order's total, and so do the payment page and the gateway.
+    const [payment] = await db.select().from(payments).where(eq(payments.id, placed.paymentId!))
+    expect(payment!.amount).toBe(778_00)
+    const page = await getPaymentPage(placed.paymentId!)
+    expect(page).toMatchObject({ amount: 778_00, order: { total: 778_00, totals: { deliveryFee: 79_00, codFee: 0, total: 778_00 } } })
+    await applyPaymentOutcome(placed.paymentId!, { kind: 'captured', detail: 'Test UPI' })
+    expect((await getOrderForViewer(placed.orderNumber))).toMatchObject({ status: 'confirmed', paymentStatus: 'paid', total: 778_00 })
+    // The confirmation says what the total holds.
+    const [email] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'email'))).orderBy(desc(outbox.createdAt)).limit(1)
+    expect(email!.body).toContain(`order ${placed.orderNumber} is confirmed (₹778, with ₹79 for delivery).`)
+  })
+
+  it('adds the cash on delivery fee when the shopper goes back and pays in cash, replacing the unpaid order', async () => {
+    const cuban = await variantId('the-cuban-collar-shirt', 'XL')
+    await addToBag(cuban.id)
+    const first = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
+    if (!first.ok) throw new Error(first.message)
+    expect((await getOrderForViewer(first.orderNumber))).toMatchObject({ codFee: 0, total: 778_00 })
+    // Back at checkout, cash on delivery: the page shows ₹827 and the order is placed at it.
+    const shown = await getDeliveryTotals(await getCart(), STARTING_RULES)
+    expect(shown.standard.cod.total).toBe(827_00)
+    // What the page showed for paying online is not what cash costs: nothing is placed at the wrong total.
+    const stale = await placeOrder(checkout({ method: 'cod' }, { expected: { lines: [{ variantId: cuban.id, quantity: 1 }], total: 778_00 } }))
+    expect(stale).toMatchObject({ ok: false, changed: { total: 827_00 } })
+    const second = await placeOrder(checkout({ method: 'cod' }, { expected: { lines: [{ variantId: cuban.id, quantity: 1 }], total: 827_00 } }))
+    if (!second.ok) throw new Error(second.message)
+    expect(await getOrderForViewer(first.orderNumber)).toMatchObject({ status: 'cancelled' })
+    const cod = await getOrderForViewer(second.orderNumber)
+    expect(cod).toMatchObject({ status: 'confirmed', paymentMethod: 'cod', deliveryFee: 79_00, codFee: 49_00, codFeeTax: 2_33, total: 827_00, taxTotal: 33_29 + 3_76 + 2_33 })
+    expect(cod!.payments[0]).toMatchObject({ method: 'cod', amount: 827_00 })
+  })
+
+  it('drops the cash on delivery fee when the shopper pays online instead', async () => {
+    const cuban = await variantId('the-cuban-collar-shirt', 'S')
+    await addToBag(cuban.id)
+    const lines = [{ variantId: cuban.id, quantity: 1 }]
+    // Pay was pressed with cash on delivery's total, but the payment chosen is a card: refused, nothing held.
+    expect(await placeOrder(checkout({ method: 'card' }, { expected: { lines, total: 827_00 } }))).toMatchObject({ ok: false, changed: { total: 778_00 } })
+    const placed = await placeOrder(checkout({ method: 'card' }, { expected: { lines, total: 778_00 } }))
+    if (!placed.ok) throw new Error(placed.message)
+    expect(await getOrderForViewer(placed.orderNumber)).toMatchObject({ codFee: 0, total: 778_00 })
+  })
+
+  it('offers no cash on delivery for another way to pay once an order is placed, and keeps its total', async () => {
+    const cuban = await variantId('the-cuban-collar-shirt', 'XXL')
+    await addToBag(cuban.id)
+    const placed = await placeOrder(checkout({ method: 'upi', flow: 'qr' }))
+    if (!placed.ok) throw new Error(placed.message)
+    expect(await retryPaymentAction(placed.orderNumber, { method: 'cod' })).toEqual({ ok: false, message: 'Cash on delivery cannot be chosen after the order is placed.' })
+    const retried = await retryPaymentAction(placed.orderNumber, { method: 'card' })
+    if (!retried.ok) throw new Error(retried.message)
+    const [payment] = await db.select().from(payments).where(eq(payments.id, retried.paymentId!))
+    expect(payment!.amount).toBe(778_00)
+  })
+})

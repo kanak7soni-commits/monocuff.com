@@ -5,7 +5,7 @@ import { collectionWordsWith, emptyCollection, emptySentence, lookRowFor, showsF
 import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema } from '@/lib/site/content'
 import { checkCopy, problemsByField } from '@/lib/site/copy-checks'
 import { homeBandsFields, homeFields } from '@/lib/site/copy-fields'
-import { resolveFacts, startingFacts, tokenFacts } from '@/lib/site/facts'
+import { resolveFacts, startingFacts, tokenFacts, withFacts } from '@/lib/site/facts'
 import {
   addressShown,
   chalkProblem,
@@ -121,8 +121,10 @@ describe('the stored home pages and collection words', () => {
     expect(campaigns.men.introOneSide).toBeUndefined()
     expect(campaigns.men.secondaryOneSide).toBeUndefined()
     expect(atelier.image.alt).toBe('A tailor threads a needle at a work table, a tape measure around the neck')
-    expect(gifting.line).toBe('Order by Tuesday 3 November for delivery before Diwali.')
-    expect(gifting.line).toBe(firstSentence(store.announcement.text))
+    // The announcement states the money rules (MONOCUFF.md §5, §8), its amount and days as facts.
+    expect(gifting.line).toBe('Free delivery on orders of ₹999 or more, and free returns within 15 days.')
+    expect(gifting.line).toBe(withFacts(firstSentence(store.announcement.text), startingFacts))
+    expect(store.announcement.text).toContain('{{freeDeliveryFrom}}')
     expect(gifting.on).toBe(true)
     expect(defaultHomeTitle()).toBe(campaigns.men.title)
     expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'We have no', after: 'in the shop yet.' })

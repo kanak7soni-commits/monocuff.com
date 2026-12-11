@@ -181,7 +181,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               <Button fullWidth loading={busy} loadingLabel="Adding to your bag" onClick={addAll} disabled={stock.status !== 'ready'}>
                 {addAllLabel(pending, pieces.length)}
               </Button>
-              <p className={styles.promise}>Complimentary delivery and returns across India. Prices include GST.</p>
+              <p className={styles.promise}>Complimentary returns across India. Prices include GST.</p>
             </div>
           ) : null
         }

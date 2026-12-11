@@ -155,6 +155,7 @@ async function ReturnContent({ params }: { params: Params }) {
         returnDays={info.returnDays}
         carrier={settings.delivery.carrier}
         helpHref={help}
+        fees={{ delivery: order.deliveryFee, cod: order.codFee }}
       />
     </div>
   )

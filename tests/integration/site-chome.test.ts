@@ -194,7 +194,8 @@ describe('Site, Home pages: the bands both pages share', () => {
     void line
     await db.update(siteDocuments).set({ published: { ...bands, gifting: older } }).where(eq(siteDocuments.key, 'home.bands'))
     const { document } = await loadBandsEditor()
-    expect(document.value.gifting).toMatchObject({ on: true, line: 'Order by Tuesday 3 November for delivery before Diwali.' })
+    // The announcement's first sentence as stored, its facts kept as facts.
+    expect(document.value.gifting).toMatchObject({ on: true, line: 'Free delivery on orders of {{freeDeliveryFrom}} or more, and free returns within {{returnDays}} days.' })
     // The shop reads the stored value as it is: no line, the band on.
     expect((await getDocument('home.bands')).gifting.line).toBeUndefined()
     await db.update(siteDocuments).set({ published: bands }).where(eq(siteDocuments.key, 'home.bands'))

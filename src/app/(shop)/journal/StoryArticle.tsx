@@ -77,7 +77,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
   const cardSizes = (index: number) => (form.className ? (index === 0 ? plan.firstSizes : plan.sizes) : builtSizes)
   const shopWords = pieces.length ? (
     <>
-      <p className={styles.shopNote}>Complimentary delivery and returns across India. Prices include GST.</p>
+      <p className={styles.shopNote}>Complimentary returns across India. Prices include GST.</p>
       {pieces.length > 1 ? (
         <ShopTheLook
           pieces={pieces}

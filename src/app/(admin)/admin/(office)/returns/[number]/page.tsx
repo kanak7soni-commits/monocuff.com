@@ -343,7 +343,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
               action={refundReturnAction}
               amount={Math.min(ret.refundAmount, money.refundable)}
               max={Math.min(ret.refundAmount, money.refundable)}
-              maxNote="The value of the items sent back for a refund. Refund less if something came back damaged, and say why in the note."
+              maxNote="The value of the items sent back for a refund; the delivery and cash on delivery fees are not refunded on a return. Refund less if something came back damaged, and say why in the note."
               paidBy={order.paymentMethod}
               original={`${capitalise(order.refundsTo)}, through the payment provider`}
               intro="The money is sent at once. The return is marked refunded and the customer is told how much, where it goes and when to expect it."

@@ -16,6 +16,7 @@ import { derivedSettings } from '@/lib/site/settings'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { formatINR } from '@/lib/money'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
@@ -376,8 +377,15 @@ async function NoOrders() {
         You have not placed an order yet
       </h2>
       <p className={styles.body}>
-        Your orders, deliveries, returns and GST invoices will appear here. Delivery is free across India, and returns are free within{' '}
-        {policies.returnDays} days, with doorstep pickup.
+        Your orders, deliveries, returns and GST invoices will appear here. Delivery is free{' '}
+        {policies.freeDeliveryFrom > 0 && policies.standardFee > 0 ? (
+          <>
+            on orders of <span className="price">{formatINR(policies.freeDeliveryFrom)}</span> or more
+          </>
+        ) : (
+          'across India'
+        )}
+        , and returns are free within {policies.returnDays} days, with doorstep pickup.
       </p>
       <div className={shared.actions}>
         {/* One link while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §15). */}

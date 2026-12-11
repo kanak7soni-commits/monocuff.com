@@ -10,8 +10,9 @@ import { documentKeyField, done, idField, RELOAD, versionField, wantsPublish } f
 /*
  * The generic Server Actions for site documents (src/lib/site/documents.ts), for any editor:
  * every one takes `key` and `version` (the version the form was opened at) and checks the
- * document's own permission here (content.edit, or settings.edit for the owner's settings); the
- * server function checks it again. See src/server/site/README.md.
+ * document's own permission here (content.edit, settings.policies for the Policies screen, or
+ * settings.edit for the owner's other settings); the server function checks it again. See
+ * src/server/site/README.md.
  */
 
 /**

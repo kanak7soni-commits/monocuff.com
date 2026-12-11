@@ -55,7 +55,9 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'content.view': everyone,
   // Home pages, collection words, written pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs
   'content.edit': managers,
-  // Store details, contact and legal, policies, delivery, payment limits, appearance, Women and Men; restoring their versions
+  // The Policies screen: the money rules (fees, free delivery, express, payment limits), the return window and the service promises (MONOCUFF.md §5)
+  'settings.policies': managers,
+  // Store details, contact and legal, delivery, appearance, Women and Men; restoring their versions
   'settings.edit': ['owner'],
   // Newsletter subscribers: see, export, remove
   'newsletter.manage': managers,
@@ -79,8 +81,10 @@ describe('the permission table', () => {
     }
   })
 
-  it('gives a manager everything but staff accounts and the store’s settings, and an owner everything', () => {
+  it('gives a manager everything but staff accounts and the store’s settings other than its policies, and an owner everything', () => {
     expect(permissionsFor('manager')).toEqual(ALL_PERMISSIONS.filter((p) => p !== 'staff.manage' && p !== 'settings.edit'))
+    expect(permissionsFor('manager')).toContain('settings.policies')
+    expect(permissionsFor('assistant')).not.toContain('settings.policies')
     expect(permissionsFor('owner')).toEqual(ALL_PERMISSIONS)
   })
 

@@ -34,8 +34,9 @@ import { getDyeBook } from '../../site/dye-book'
  * - `restoreDocument` brings back an older version as a new one: published at once for settings,
  *   as the draft for documents that keep one (to check and publish).
  *
- * Who may write: the document's `edit` permission (content.edit, or settings.edit for the owner's
- * settings). Reading needs content.view, checked by the page.
+ * Who may write: the document's `edit` permission (content.edit; settings.policies for the
+ * Policies screen, owners and managers; settings.edit for the owner's other settings). Reading needs
+ * content.view, checked by the page.
  */
 
 export interface EditableDocument<K extends DocumentKey> {

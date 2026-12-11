@@ -65,7 +65,7 @@ export interface CheckoutFormProps {
 
 /** What checkout states from the store's live settings. */
 export interface CheckoutWords {
-  /** "Free returns within 30 days" */
+  /** "Free returns within 15 days" */
   returnDays: number
   /** "Send me Letters from the atelier" */
   newsletterTitle: string

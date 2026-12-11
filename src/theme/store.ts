@@ -90,10 +90,14 @@ export const store = {
   currency: 'INR',
   timeZone: 'Asia/Kolkata',
   season: 'Winter 2026',
+  /**
+   * The line above the header. Its amounts and days are facts ({{freeDeliveryFrom}}), so it follows
+   * the money rules set in the office (MONOCUFF.md §5, §8).
+   */
   announcement: {
-    text: 'Order by Tuesday 3 November for delivery before Diwali.',
-    shortText: 'Order by 3 November for delivery before Diwali',
-    link: { label: 'Book a fitting', href: '/services/fittings' },
+    text: 'Free delivery on orders of {{freeDeliveryFrom}} or more, and free returns within {{returnDays}} days.',
+    shortText: 'Free delivery on orders of {{freeDeliveryFrom}} or more',
+    link: { label: 'Delivery and returns', href: '/help/delivery' },
   },
   /**
    * The money rules a new store starts with (MONOCUFF.md §5); the office changes them (Settings,

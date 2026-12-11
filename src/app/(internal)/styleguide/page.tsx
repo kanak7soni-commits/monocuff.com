@@ -420,7 +420,7 @@ export default function StyleguidePage() {
                 {
                   id: 'sg-delivery-returns',
                   title: 'Delivery & returns',
-                  content: <p>Free delivery across India. Free returns within 30 days, with doorstep pickup.</p>,
+                  content: <p>Free delivery on orders of ₹999 or more. Free returns within 15 days, with doorstep pickup.</p>,
                 },
                 {
                   id: 'sg-details',

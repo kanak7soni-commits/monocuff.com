@@ -52,6 +52,15 @@ function Amount({ value }: { value: number }) {
   return <span className="price">{formatINR(value)}</span>
 }
 
+/** The GST inside a fee, at the rate it was charged at (the highest among the order's lines): "GST ₹3.76 at 5%". */
+function FeeGst({ tax, rate }: { tax: number; rate: number }) {
+  return (
+    <span className={styles.muted}>
+      GST <Amount value={tax} /> at {rate}%
+    </span>
+  )
+}
+
 /** "Card ending 1111", "UPI, ananyarao@okicici": how the order's own payment was made. */
 function paidWith(detail: OrderDetail): { method: Payment['method'] | null; words: string } {
   const own = detail.payments.find((p) => paymentTook(p) && !paymentRefundDue(p)) ?? detail.payments.at(-1)
@@ -65,7 +74,10 @@ function ownPayment(detail: OrderDetail): Payment | null {
 /** "₹68,500 was paid; ₹12,800 has been refunded." (and what is recorded but not yet paid back) */
 function paidNote(detail: OrderDetail): string {
   const { paid, processed, pending } = detail.money
-  const parts = [`${formatINR(paid)} was paid`]
+  // The fees were paid with the goods (MONOCUFF.md §5): a return refunds the goods only, so say what they were.
+  const { deliveryFee, codFee } = detail.order
+  const fees = [deliveryFee ? `${formatINR(deliveryFee)} for delivery` : null, codFee ? `${formatINR(codFee)} for cash on delivery` : null].filter(Boolean)
+  const parts = [`${formatINR(paid)} was paid${paid > 0 && fees.length ? `, including ${fees.join(' and ')}` : ''}`]
   if (processed > 0) parts.push(`${formatINR(processed)} has been refunded`)
   if (pending > 0) parts.push(`${formatINR(pending)} is waiting to be paid back`)
   return `${parts.join('; ')}.`
@@ -171,7 +183,8 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             {countLabel(lines, 'item')} {lines === 1 ? 'goes' : 'go'} back into stock.{' '}
             {money.refundable > 0 ? (
               <>
-                <Amount value={money.refundable} /> is recorded as a refund to pay back to {refundBackTo(ownPayment(detail))}.
+                <Amount value={money.refundable} /> is recorded as a refund to pay back to {refundBackTo(ownPayment(detail))}
+                {order.deliveryFee || order.codFee ? ': everything paid, the fees included' : ''}.
               </>
             ) : (
               'Nothing was paid, so there is nothing to refund.'
@@ -272,8 +285,20 @@ export async function ItemsSection({ detail }: { detail: OrderDetail }) {
         </div>
         <div>
           <dt>{order.deliveryMethod === 'express' ? 'Express delivery' : 'Delivery'}</dt>
-          <dd>{order.deliveryFee ? <Amount value={order.deliveryFee} /> : <span className="price">Free</span>}</dd>
+          <dd>
+            {order.deliveryFee ? <Amount value={order.deliveryFee} /> : <span className="price">Free</span>}
+            {order.deliveryFee ? <FeeGst tax={order.deliveryFeeTax} rate={order.feeGstRate} /> : null}
+          </dd>
         </div>
+        {order.codFee ? (
+          <div>
+            <dt>Cash on delivery fee</dt>
+            <dd>
+              <Amount value={order.codFee} />
+              <FeeGst tax={order.codFeeTax} rate={order.feeGstRate} />
+            </dd>
+          </div>
+        ) : null}
         <div className={styles.grand}>
           <dt>Total</dt>
           <dd>

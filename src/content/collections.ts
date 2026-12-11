@@ -11,7 +11,7 @@
 import type { CollectionKind } from '@/lib/listing'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { oneSide, type ShopScope } from '@/lib/sides'
-import { store, type Side } from '@/theme/store'
+import type { Side } from '@/theme/store'
 
 /**
  * A full-width "shop the look" row inside a collection's grid, after the first full row of
@@ -97,7 +97,7 @@ export function collectionWordsWith(f: FactValues) {
       eyebrow: 'Fittings at the atelier',
       title: `Complimentary sleeve and hem alterations within ${f.alterationDays} days`,
       text: `In person at our ${f.atelierCity} atelier, or by video from anywhere in India.`,
-      link: { label: 'Book a fitting', href: store.announcement.link.href },
+      link: { label: 'Book a fitting', href: '/services/fittings' },
       image: {
         src: '/images/editorial/atelier-tools.jpg',
         alt: 'Hands pinning a paper pattern to black fabric, beside gold tailor’s shears, a tape measure, a box of pins and a tray of pins',

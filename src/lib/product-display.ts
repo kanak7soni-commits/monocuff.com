@@ -177,14 +177,14 @@ export function freeDeliveryLine(rules: { freeDeliveryFrom: number; standardFee:
 
 /**
  * The express line under the delivery promise, from the PIN check's express option:
- * "Express next day for ₹750 if you order by 1 pm." (the Product board) when it would arrive
- * tomorrow; "Express for ₹750 by Monday if you order by 1 pm." when the next working day is further
- * off (a Saturday order: the day alone, two days away); "Express for ₹750 by Wednesday 28 October."
+ * "Express next day for ₹149 if you order by 1 pm." (the Product board) when it would arrive
+ * tomorrow; "Express for ₹149 by Monday if you order by 1 pm." when the next working day is further
+ * off (a Saturday order: the day alone, two days away); "Express for ₹149 by Wednesday 28 October."
  * once the cut-off has passed; and a plain sentence where express is not offered. `fee` is the
  * formatted amount; `cutoff` the time ("1 pm"); `arrives` "Monday 2 November".
  *
  * Each sentence fits one line of the buy box on a 390 px phone whatever the day and hour (the
- * longest: "Express for ₹750 by Wednesday 30 September."), so the promise is as tall as its
+ * longest: "Express for ₹149 by Wednesday 30 September."), so the promise is as tall as its
  * placeholder in the static shell, which cannot know the time (src/ui/PinCheck, `.loading`).
  * Check a new wording against EXPRESS_LINE_SAMPLES at 390 px (tests/e2e/product.spec.ts).
  */

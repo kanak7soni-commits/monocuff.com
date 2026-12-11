@@ -27,8 +27,9 @@ import styles from './BagDrawer.module.css'
 export interface BagPromises {
   returnDays: number
   upiMaxPerTransaction: Paise
-  /** Standard delivery is free from this much in goods. */
+  /** Standard delivery is free from this much in goods, and costs `standardFee` below it. */
   freeDeliveryFrom: Paise
+  standardFee: Paise
 }
 
 /** Given by BagProvider (its server parent, ShopFrame, reads the settings). */
@@ -237,7 +238,7 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
 }
 
 export function EmptyBag({ side, compact = false }: { side: Side; compact?: boolean }) {
-  const { returnDays, freeDeliveryFrom } = useBagPromises()
+  const { returnDays, freeDeliveryFrom, standardFee } = useBagPromises()
   // "Shop new in" while the shop sells one side: the side's name only told the sides apart (SIDES.md §3, §13.1).
   const only = useOnlySide()
   return (
@@ -245,7 +246,7 @@ export function EmptyBag({ side, compact = false }: { side: Side; compact?: bool
       <div className={styles.emptyPanel}>
         <p className={styles.emptyTitle}>Your bag is empty.</p>
         <p className={styles.emptyText}>
-          {freeDeliveryFrom > 0 ? (
+          {freeDeliveryFrom > 0 && standardFee > 0 ? (
             <>
               Free delivery on orders of <span className="price">{formatINR(freeDeliveryFrom)}</span> or more
             </>

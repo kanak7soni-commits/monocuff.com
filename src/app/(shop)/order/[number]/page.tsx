@@ -109,7 +109,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const mobile = formatMobile(order.mobile)
   const arrives = arrivalLabel(order.estimatedDelivery)
   const placedAt = order.placedAt ?? order.createdAt
-  const dispatch = formatWeekdayDate(dispatchDate(placedAt, rules))
+  const dispatch = formatWeekdayDate(dispatchDate(placedAt, rules, order.deliveryMethod))
   const isCod = order.paymentMethod === 'cod'
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
@@ -210,7 +210,17 @@ async function Confirmation({ order }: { order: OrderView }) {
               )}
             </p>
             <p className={styles.factLine}>
-              {isCod ? 'Cash on delivery. Please keep the amount ready when your parcel arrives.' : null}
+              {isCod ? (
+                <>
+                  Cash on delivery
+                  {order.codFee ? (
+                    <>
+                      , including the <Price amount={order.codFee} size="sm" className={styles.inherit} /> fee
+                    </>
+                  ) : null}
+                  . Please keep the amount ready when your parcel arrives.
+                </>
+              ) : null}
               {paymentLines.map((line) => (
                 <span key={line} className={styles.block}>
                   {line}

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { dateParam, hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord } from '@/lib/admin-query'
+import { formatINR } from '@/lib/money'
 import { formatMobile } from '@/server/auth'
 import { ORDER_PAGE_SIZE, ORDER_SORTS, ORDER_STATUSES, PAYMENT_FILTERS, listOrders, orderQueueCounts, type OrderListRow } from '@/server/admin/orders'
 import { requireStaff } from '@/server/admin/session'
@@ -125,7 +126,25 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
             ),
           },
           { key: 'items', header: 'Items', align: 'end', width: '5rem', phone: 'hide', cell: (o) => <span className="num">{o.items}</span> },
-          { key: 'total', header: 'Total', sort: 'total', firstDir: 'desc', align: 'end', width: '8rem', cell: (o) => <Price amount={o.total} size="sm" /> },
+          {
+            key: 'total',
+            header: 'Total',
+            sort: 'total',
+            firstDir: 'desc',
+            align: 'end',
+            width: '8rem',
+            // The fees inside it (delivery, cash on delivery), under the total.
+            cell: (o) => (
+              <span className={styles.total}>
+                <Price amount={o.total} size="sm" />
+                {o.deliveryFee + o.codFee > 0 ? (
+                  <span className={styles.muted}>
+                    Fees <span className="price">{formatINR(o.deliveryFee + o.codFee)}</span>
+                  </span>
+                ) : null}
+              </span>
+            ),
+          },
         ]}
         empty={
           active ? (

@@ -235,7 +235,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
               <p className={styles.pKicker}>New in</p>
               <p className={styles.pHeading}>Linen for a Delhi summer</p>
               <p className={styles.pText}>Cotton-linen, cut and sewn in India.</p>
-              <p className={styles.pMuted}>Free delivery and returns.</p>
+              <p className={styles.pMuted}>Free returns within 15 days.</p>
               <div className={styles.pCard}>
                 <span className={styles.pTag}>New season</span>
                 <p className={styles.pName}>

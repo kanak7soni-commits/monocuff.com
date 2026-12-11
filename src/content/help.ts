@@ -76,28 +76,23 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/delivery',
     section: 'help',
     title: 'Delivery',
-    description: `Free standard delivery across India, and next-day express delivery in ${f.expressCities}. Dispatch times, delivery dates and handover.`,
-    intro:
-      'Standard delivery is free on every order, to any PIN code we serve in India. Enter your PIN code on a product page or at checkout and we show the date your order will arrive.',
+    description: `Free standard delivery across India on orders of ${f.freeDeliveryFrom} or more. What delivery costs, dispatch times, delivery dates and handover.`,
+    intro: `Standard delivery is free on orders of ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} on smaller orders, to any PIN code we serve in India. Enter your PIN code on a product page or at checkout and we show the date your order will arrive.`,
     blocks: [
       { type: 'h2', text: 'How long it takes', id: 'times' },
       {
         type: 'p',
-        text: `Orders placed by ${f.expressCutoff} IST, Monday to Saturday, leave our atelier the same day. Orders placed after ${f.expressCutoff}, or on a Sunday, leave on the next working day. Delivery times are counted in working days from dispatch, Monday to Saturday.`,
+        text: 'Orders leave our atelier on the next working day: an order placed on a Saturday or a Sunday leaves on Monday. Delivery times are counted in working days from dispatch, Monday to Saturday.',
       },
       {
         type: 'table',
-        caption: 'Delivery times and charges',
-        head: ['Delivering to', 'Standard delivery', 'Express delivery'],
+        caption: 'Delivery times',
+        head: ['Delivering to', 'Standard delivery'],
         rows: [
-          [f.expressCities, `Free, ${f.standardDaysMetro} working days`, `${f.expressFee}, next working day`],
-          [`Rest of ${f.homeState}`, `Free, ${f.standardDaysSameState} working days`, 'Not available'],
-          ['Rest of India', `Free, ${f.standardDaysRest} working days`, 'Not available'],
-          [
-            'North East, Jammu and Kashmir, Ladakh, Andaman and Nicobar Islands, Lakshadweep',
-            `Free, up to ${f.standardDaysRemote} working days`,
-            'Not available',
-          ],
+          [f.expressCities, `${f.standardDaysMetro} working days`],
+          [`Rest of ${f.homeState}`, `${f.standardDaysSameState} working days`],
+          ['Rest of India', `${f.standardDaysRest} working days`],
+          ['North East, Jammu and Kashmir, Ladakh, Andaman and Nicobar Islands, Lakshadweep', `Up to ${f.standardDaysRemote} working days`],
         ],
       },
       {
@@ -105,14 +100,10 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         text: `The dates we show already allow for Sundays. Around national holidays ${f.carrier} may deliver a day later; if your date changes, we tell you by SMS or on WhatsApp.`,
       },
 
-      { type: 'h2', text: 'Express delivery', id: 'express' },
+      { type: 'h2', text: 'What delivery costs', id: 'charges' },
       {
         type: 'p',
-        text: `Express delivery is available at PIN codes in ${f.expressCities} for ${f.expressFee}. Order by ${f.expressCutoff} IST, Monday to Saturday, and it arrives the next working day, so an order placed on Saturday morning arrives on Monday. Where express is available for your address, you will see it at checkout with its date.`,
-      },
-      {
-        type: 'p',
-        text: `If an express order arrives later than the date we gave you, we refund the ${f.expressFee}.`,
+        text: `Standard delivery is free when the shirts in your order come to ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} below that, wherever we deliver. Your bag shows what delivery costs, and how much more makes it free. The charge includes GST.`,
       },
 
       { type: 'h2', text: 'Dispatch and tracking', id: 'tracking' },
@@ -136,13 +127,13 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `For cash on delivery, available on orders up to ${f.codMax}, please have the amount ready in cash.`,
+        text: `For cash on delivery, available on orders up to ${f.codMax} for a fee of ${f.codFee}, please have the amount ready in cash.`,
       },
 
       { type: 'h2', text: 'Remote areas', id: 'remote' },
       {
         type: 'p',
-        text: `Parcels to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep can take up to ${f.standardDaysRemote} working days, and express delivery is not available there. If ${f.carrier} does not yet serve your PIN code, we tell you at checkout, before you pay.`,
+        text: `Parcels to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep can take up to ${f.standardDaysRemote} working days. If ${f.carrier} does not yet serve your PIN code, we tell you at checkout, before you pay.`,
       },
 
 
@@ -229,7 +220,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `Standard delivery is free, so there is no delivery charge to refund. The express charge of ${f.expressFee} is refunded if the item is faulty, if we sent the wrong item, or if it arrived late.`,
+        text: `We refund what you paid for the items you return. The delivery charge on an order under ${f.freeDeliveryFrom} and the cash on delivery fee are not refunded on a return, unless the item is faulty or not what you ordered. If we cancel an order before it leaves us, we refund everything you paid, delivery included.`,
       },
 
       { type: 'h2', text: 'If doorstep pickup is not available', id: 'self-ship' },
@@ -358,11 +349,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Do you offer cash on delivery?',
-            answer: `Yes, on orders up to ${f.codMax}. Please have the amount ready in cash when the courier arrives. Orders above ${f.codMax} can be paid by UPI, card or net banking.`,
+            answer: `Yes, on orders up to ${f.codMax}, for a fee of ${f.codFee}. Please have the amount ready in cash when the courier arrives. Orders above ${f.codMax} can be paid by UPI, card or net banking.`,
           },
           {
             question: 'Can I change or cancel my order?',
-            answer: `Yes, until it is dispatched. Orders placed by ${f.expressCutoff} usually leave the atelier the same day, so please contact a client advisor as soon as you can. Before dispatch we can change the size, colour or delivery address, or cancel the order for a full refund. Once it has been dispatched, you can return it free of charge within ${f.returnDays} days of delivery.`,
+            answer: `Yes, until it is dispatched. Orders usually leave the atelier on the next working day, so please contact a client advisor as soon as you can. Before dispatch we can change the size, colour or delivery address, or cancel the order for a full refund. Once it has been dispatched, you can return it free of charge within ${f.returnDays} days of delivery.`,
           },
         ],
       },
@@ -373,7 +364,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         items: [
           {
             question: 'When will my order arrive?',
-            answer: `Enter your PIN code on a product page or at checkout to see the date. Standard delivery is free and takes ${f.standardTimes}, and up to ${f.standardDaysRemote} to the North East, Jammu and Kashmir, Ladakh and the islands. Express delivery the next working day costs ${f.expressFee} in ${f.expressCities} when you order by ${f.expressCutoff}. [Read about delivery](/help/delivery).`,
+            answer: `Enter your PIN code on a product page or at checkout to see the date. Standard delivery takes ${f.standardTimes}, and up to ${f.standardDaysRemote} to the North East, Jammu and Kashmir, Ladakh and the islands. It is free on orders of ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} below that. [Read about delivery](/help/delivery).`,
           },
           {
             question: 'Do you deliver outside India?',

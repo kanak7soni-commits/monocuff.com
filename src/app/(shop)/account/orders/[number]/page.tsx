@@ -206,6 +206,11 @@ async function OrderContent({ params }: { params: Params }) {
                     <>
                       {order.status === 'delivered' ? 'Paid' : 'To pay'} <Price amount={order.total} className={styles.inline} /> in cash on
                       delivery
+                      {order.codFee ? (
+                        <span className={styles.factNote}>
+                          Includes the <Price amount={order.codFee} size="sm" className={styles.inline} /> cash on delivery fee
+                        </span>
+                      ) : null}
                     </>
                   )
                 ) : paid ? (

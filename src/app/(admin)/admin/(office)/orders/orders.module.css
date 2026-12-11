@@ -21,3 +21,10 @@
 .nowrap {
   white-space: nowrap;
 }
+
+/* The total, with the fees inside it under it. */
+.total {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
