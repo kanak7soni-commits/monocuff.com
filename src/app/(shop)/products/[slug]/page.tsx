@@ -41,6 +41,7 @@ import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { railParts, railSection } from '@/ui/RailForms'
 import type { SizeHelp } from '@/ui/SizeGuideDrawer'
+import { Wordmark } from '@/ui/Wordmark'
 import { WovenLabel } from '@/ui/WovenLabel'
 import { OpenOnDesktop, ProductPhotos, type ProductPhoto } from './ProductPhotos'
 import styles from './product.module.css'
@@ -371,7 +372,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       content: (
         <div className={styles.fabric}>
           <div className={styles.satin} aria-hidden="true">
-            <span className={styles.satinMark}>{settings.store.wordmark}</span>
+            <Wordmark wordmark={settings.store.wordmark} className={styles.satinMark} />
             <span>
               {careLabelLines(d).map((line, index) => (
                 <span key={line} className={styles.satinLine}>

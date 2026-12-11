@@ -34,7 +34,7 @@ function oneSideWording(what: string, max: number) {
 export const storeSettingsSchema = z.object({
   /** As customers read it ("About …", the browser tab, messages). */
   name: line('the store’s name', 40),
-  /** The letters in the header, usually the name in capitals. */
+  /** The name as the header and footer write it: drawn while it is the word the store's drawing spells (src/theme/logo.ts), otherwise set as text. */
   wordmark: line('the wordmark', 24),
   /** For search engines and link previews when a page has none of its own. */
   description: line('the description for search engines', 160, { min: 50 }),

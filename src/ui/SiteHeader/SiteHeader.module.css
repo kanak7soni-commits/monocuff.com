@@ -100,17 +100,11 @@
 }
 
 .wordmark {
-  /* A 44 px tall target on touch screens, with the letters centred in it. */
+  /* A 44 px tall target on touch screens, with the drawing centred in it: 21 px tall on phones. */
+  --wordmark-height: 21px;
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
-  margin-right: calc(-1 * var(--tracking-wordmark-sm));
-  font-family: var(--font-house-stack);
-  font-size: 22px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: var(--tracking-wordmark-sm);
-  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -170,9 +164,7 @@
   }
 
   .wordmark {
-    margin-right: calc(-1 * var(--tracking-wordmark));
-    font-size: 28px;
-    letter-spacing: var(--tracking-wordmark);
+    --wordmark-height: 27px;
   }
 }
 
@@ -188,10 +180,8 @@
   }
 
   .wordmark {
+    --wordmark-height: 18px;
     justify-self: center;
-    margin-right: calc(-1 * var(--tracking-wordmark-xxs));
-    font-size: 17px;
-    letter-spacing: var(--tracking-wordmark-xxs);
   }
 }
 

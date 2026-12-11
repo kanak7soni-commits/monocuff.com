@@ -722,11 +722,7 @@
 }
 
 .giftCardMark {
-  margin-right: calc(-1 * var(--tracking-wordmark-sm));
-  font-family: var(--font-house-stack);
-  font-size: 15px;
-  letter-spacing: var(--tracking-wordmark-sm);
-  text-align: center;
+  --wordmark-height: 18px;
 }
 
 .giftCardEdge {
@@ -823,9 +819,7 @@
   }
 
   .giftCardMark {
-    margin-right: calc(-1 * var(--tracking-wordmark));
-    font-size: 17px;
-    letter-spacing: var(--tracking-wordmark);
+    --wordmark-height: 20px;
   }
 
   .giftCardEdge {

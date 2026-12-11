@@ -9,6 +9,7 @@ import type { AddressSnapshot } from '@/server/db/schema'
 import type { OrderView } from '@/server/orders'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
+import { Wordmark } from '@/ui/Wordmark'
 import { PrintButton } from './PrintButton'
 import styles from './invoice.module.css'
 
@@ -120,8 +121,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
         <header className={styles.head}>
           <div className={styles.seller}>
             <p className={styles.wordmark}>
-              <span aria-hidden="true">{store.wordmark}</span>
-              <span className="visually-hidden">{store.name}</span>
+              <Wordmark wordmark={store.wordmark} name={store.name} />
             </p>
             <p className={styles.address}>
               <strong>{sold.legalName}</strong>

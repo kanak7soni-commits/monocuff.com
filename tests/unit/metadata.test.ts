@@ -11,6 +11,7 @@ import {
   siteMetadata,
   siteUrl,
   titleTemplate,
+  webManifest,
 } from '@/lib/metadata'
 
 beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.monocuff.com'))
@@ -70,13 +71,26 @@ describe('pageTitle', () => {
 })
 
 describe('share images', () => {
-  it('defaults to the home page’s photograph with its real dimensions', () => {
+  it('defaults to the brand’s share image, the wordmark and “We only make shirts.”, at the size link previews ask for', () => {
     const image = defaultShareImage()
-    expect(image.src).toBe('/images/products/the-oxford-shirt/sky-front.jpg')
-    expect(image.width).toBeGreaterThan(1000)
-    expect(image.height).toBeGreaterThan(600)
-    expect(image.alt.length).toBeGreaterThan(20)
-    expect(openGraphImage()).toMatchObject({ url: 'https://www.monocuff.com/images/products/the-oxford-shirt/sky-front.jpg' })
+    expect(image.src).toBe('/images/brand/share.png')
+    expect([image.width, image.height]).toEqual([1200, 630])
+    expect(image.alt).toMatch(/^The wordmark above the words “We only make shirts\.”/)
+    expect(openGraphImage()).toMatchObject({ url: 'https://www.monocuff.com/images/brand/share.png', width: 1200, height: 630 })
+  })
+})
+
+describe('the web app manifest', () => {
+  it('names the store, opens at the home page in the page ground’s colour, with the mark as its icons', () => {
+    const m = webManifest({ name: 'monocuff', description: 'Men’s shirts in oxford, linen, poplin and denim.', colour: '#eef0ee' })
+    expect(m).toMatchObject({ id: '/', name: 'monocuff', short_name: 'monocuff', start_url: '/', scope: '/', lang: 'en-IN', theme_color: '#eef0ee', background_color: '#eef0ee' })
+    expect(m.description).toBe('Men’s shirts in oxford, linen, poplin and denim.')
+    expect(m.icons?.map((icon) => [icon.sizes, icon.purpose])).toEqual([
+      ['192x192', 'any'],
+      ['512x512', 'any'],
+      ['512x512', 'maskable'],
+    ])
+    for (const icon of m.icons ?? []) expect(icon.src).toMatch(/^\/images\/brand\/icon-[\w-]+\.png$/)
   })
 })
 
@@ -95,7 +109,7 @@ describe('pageMetadata', () => {
       url: 'https://www.monocuff.com/men/oxford-shirts',
       siteName: 'monocuff',
       locale: 'en_IN',
-      images: [{ url: 'https://www.monocuff.com/images/products/the-oxford-shirt/sky-front.jpg' }],
+      images: [{ url: 'https://www.monocuff.com/images/brand/share.png' }],
     })
     expect(m.twitter).toMatchObject({ card: 'summary_large_image' })
     expect(m.robots).toBeUndefined()

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { editorialImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { defaultHomeTitle, homeKey } from '@/lib/site/home'
 import { getDocument, getSettings } from '@/server/site'
@@ -42,12 +41,11 @@ export async function generateMetadata({ params }: { params: Promise<{ side: str
   const side = asSide(value)
   if (!side || !scope.open.includes(side)) return {}
   const [home, settings] = await Promise.all([getDocument(homeKey(side)), getSettings()])
-  const hero = editorialImage(home.hero)
+  // The brand's share image, as at / (src/app/(shop)/page.tsx says why).
   return pageMetadata({
     title: home.title ?? defaultHomeTitle(),
     description: home.description,
     path: '/',
-    image: { ...hero, alt: home.hero.alt },
     siteName: settings.store.name,
   })
 }

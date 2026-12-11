@@ -1,0 +1,23 @@
+/*
+ * The drawing: as tall as the container asks (`--wordmark-height`), as wide as its proportions
+ * make it. At least 18 px tall wherever it is used (design/brand/README.md).
+ */
+.drawn {
+  display: block;
+  flex: none;
+  width: auto;
+  height: var(--wordmark-height, 24px);
+  overflow: visible;
+}
+
+/* A wordmark set as text (one staff typed in Store details): the house face, spaced as Settings, Appearance says. */
+.text {
+  display: block;
+  margin-right: calc(-1 * var(--tracking-wordmark));
+  font-family: var(--font-house-stack);
+  font-size: var(--wordmark-height, 24px);
+  font-weight: var(--fw-heading);
+  line-height: 1;
+  letter-spacing: var(--tracking-wordmark);
+  white-space: nowrap;
+}

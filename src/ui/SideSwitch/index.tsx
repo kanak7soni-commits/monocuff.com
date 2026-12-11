@@ -6,6 +6,7 @@ import { useEffect, type FormEvent, type ReactNode } from 'react'
 import { setSideAction } from '@/app/actions/subscriptions'
 import type { Brand } from '@/lib/site/settings'
 import type { Side } from '@/theme/store'
+import { Wordmark } from '@/ui/Wordmark'
 import { isSideHome, rememberSide, sideFromPath, useShopPathname, useSide } from './side'
 import styles from './SideSwitch.module.css'
 
@@ -99,7 +100,7 @@ export function SideHomeLink({ brand, className, children }: { brand: Brand; cla
   const side = useSide()
   return (
     <Link href={`/${side}`} aria-label={`${brand.name}, home`} className={className}>
-      {children ?? brand.wordmark}
+      {children ?? <Wordmark wordmark={brand.wordmark} />}
     </Link>
   )
 }

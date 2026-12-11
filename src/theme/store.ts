@@ -22,7 +22,7 @@ const PHONE = '+91 22 6900 0418'
 
 export const store = {
   name: NAME,
-  /** The header's and footer's letters: the name as the brand writes it, set as text until the SVG wordmark (src/ui/Wordmark) arrives. */
+  /** The name as the header and footer write it; src/theme/logo.ts draws this word (src/ui/Wordmark). */
   wordmark: 'monocuff',
   /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
   description:

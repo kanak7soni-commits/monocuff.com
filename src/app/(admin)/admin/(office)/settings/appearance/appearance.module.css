@@ -273,10 +273,7 @@
 }
 
 .pWordmark {
-  margin-right: calc(-1 * var(--tracking-wordmark));
-  font-family: var(--font-house-stack);
-  font-size: 22px;
-  letter-spacing: var(--tracking-wordmark);
+  --wordmark-height: 22px;
 }
 
 .pBody {

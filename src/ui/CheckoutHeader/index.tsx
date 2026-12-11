@@ -4,6 +4,7 @@ import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Icon } from '@/ui/Icon'
 import { Selvedge } from '@/ui/Selvedge'
+import { Wordmark } from '@/ui/Wordmark'
 import { BackToBag } from './BackToBag'
 import styles from './CheckoutHeader.module.css'
 
@@ -25,7 +26,7 @@ export async function CheckoutHeader() {
           </Suspense>
         </div>
         <Link href="/" aria-label={`${settings.store.name}, home`} className={styles.wordmark}>
-          {settings.store.wordmark}
+          <Wordmark wordmark={settings.store.wordmark} />
         </Link>
         <div className={styles.end}>
           <span className={styles.secure}>

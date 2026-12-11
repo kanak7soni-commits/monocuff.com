@@ -44,9 +44,12 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   'textures',
   'robots.txt',
   'sitemap.xml',
+  // The icons drawn from the mark (src/app: favicon.ico, icon.svg, apple-icon.png) and the manifest.
   'favicon.ico',
   'icon',
+  'icon.svg',
   'apple-icon',
+  'apple-icon.png',
   'manifest.webmanifest',
   '_not-found',
 ])

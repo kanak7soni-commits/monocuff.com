@@ -178,10 +178,8 @@
 }
 
 .wordmark {
-  padding-inline: 22px;
-  font-family: var(--font-house-stack);
-  font-size: 22px;
-  letter-spacing: var(--tracking-wordmark);
+  --wordmark-height: 22px;
+  margin-inline: 22px;
 }
 
 .edgeScale {

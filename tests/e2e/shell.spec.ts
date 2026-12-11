@@ -50,6 +50,12 @@ test.describe('header', () => {
     await expect(page.getByRole('group', { name: 'Shop for' })).toHaveCount(0)
     await expect(page.locator('button[aria-pressed]').filter({ hasText: /^(Women|Men)$/ })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'monocuff, home' }).first()).toHaveAttribute('href', '/')
+    // The wordmark is the brand's drawing (MONOCUFF.md §2.2): 27 px tall from 1080 px, 21 px below, in a 44 px target.
+    const home = page.getByRole('banner').getByRole('link', { name: 'monocuff, home' })
+    const drawing = home.locator('svg[data-wordmark="drawn"]')
+    await expect(drawing).toBeVisible()
+    expect(Math.round((await drawing.boundingBox())!.height)).toBe(isPhone(page) ? 21 : 27)
+    expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
     if (!isPhone(page)) {
       const nav = page.getByRole('navigation', { name: 'Shop', exact: true })

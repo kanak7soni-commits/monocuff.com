@@ -27,6 +27,7 @@ import { Selvedge } from '@/ui/Selvedge'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { StoryCard } from '@/ui/StoryCard'
+import { Wordmark } from '@/ui/Wordmark'
 import { WovenLabel } from '@/ui/WovenLabel'
 import styles from './home.module.css'
 
@@ -570,7 +571,7 @@ function AtelierImage({ image }: { image: HomeBandsDocument['atelier']['image'] 
   )
 }
 
-/** The gift card, drawn as the card itself: indigo, the wordmark and the inverse selvedge. */
+/** The gift card, drawn as the card itself: the dark ground, the wordmark and the inverse edge. */
 function GiftCardTile({ from, wordmark, scope }: { from: Paise; wordmark: string; scope: ShopScope }) {
   return (
     <article className={styles.giftCard}>
@@ -579,7 +580,7 @@ function GiftCardTile({ from, wordmark, scope }: { from: Paise; wordmark: string
           <WovenLabel size="sm" className={styles.giftCardLabel}>
             Gift card
           </WovenLabel>
-          <span className={styles.giftCardMark}>{wordmark}</span>
+          <Wordmark wordmark={wordmark} className={styles.giftCardMark} />
           <Selvedge inverse className={styles.giftCardEdge} />
         </span>
       </div>

@@ -9,6 +9,7 @@ import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SideSwitch } from '@/ui/SideSwitch'
 import { isCurrentPath, useOnlySide, useShopPathname, useSide } from '@/ui/SideSwitch/side'
+import { Wordmark } from '@/ui/Wordmark'
 import styles from './MobileMenu.module.css'
 
 export interface MobileMenuEntry {
@@ -81,7 +82,7 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
       </button>
       {/* The home page is at the bare address while the shop sells one side (MONOCUFF.md §3). */}
       <Link href={only ? '/' : `/${side}`} aria-label={`${brand.name}, home`} className={styles.wordmark}>
-        {brand.wordmark}
+        <Wordmark wordmark={brand.wordmark} />
       </Link>
       <div className={styles.barEnd}>{bag}</div>
     </div>

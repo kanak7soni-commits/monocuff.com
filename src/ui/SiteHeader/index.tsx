@@ -18,6 +18,7 @@ import { MegaMenu, type MegaMenuFeature, type MegaMenuItem, type MegaMenuLink } 
 import { MobileMenu, type MobileMenuEntry } from '@/ui/MobileMenu'
 import { SearchButton, SearchDialog, type SearchCategory } from '@/ui/SearchDialog'
 import { Selvedge } from '@/ui/Selvedge'
+import { Wordmark } from '@/ui/Wordmark'
 import { HomeSideSwitch, SideHomeLink, SideSwitch } from '@/ui/SideSwitch'
 import { WishlistSync } from '@/ui/WishlistButton'
 import { CurrentPageLink } from './CurrentPageLink'
@@ -183,13 +184,13 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
 
         {only ? (
           <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
-            {brand.wordmark}
+            <Wordmark wordmark={brand.wordmark} />
           </Link>
         ) : (
           <Suspense
             fallback={
               <Link href="/" aria-label={`${brand.name}, home`} className={styles.wordmark}>
-                {brand.wordmark}
+                <Wordmark wordmark={brand.wordmark} />
               </Link>
             }
           >

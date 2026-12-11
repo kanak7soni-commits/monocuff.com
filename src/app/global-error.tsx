@@ -6,6 +6,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
 import { lastKnownBrand } from '@/ui/Brand'
 import { Button } from '@/ui/Button'
 import { Selvedge } from '@/ui/Selvedge'
+import { Wordmark } from '@/ui/Wordmark'
 import { houseFont, shopFont } from '@/theme/fonts'
 import styles from './global-error.module.css'
 import './globals.css'
@@ -46,7 +47,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           {/* A full page load, not client navigation: the app has failed at its root. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/" className={styles.wordmark} aria-label={`${name}, home`}>
-            {wordmark}
+            <Wordmark wordmark={wordmark} />
           </a>
         </header>
         <main id="main" className={styles.main}>

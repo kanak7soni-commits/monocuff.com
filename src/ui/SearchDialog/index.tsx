@@ -15,6 +15,7 @@ import { searchTerms, scopeForState } from '@/lib/sides'
 import { useOnlySide, useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
 import { WishlistButton } from '@/ui/WishlistButton'
+import { Wordmark } from '@/ui/Wordmark'
 import { closeSearch, openSearch, takeOpener, useSearchOpen } from './store'
 import styles from './SearchDialog.module.css'
 
@@ -249,7 +250,7 @@ export function SearchDialog({ categories, fabrics, newIn, words }: SearchDialog
         <Selvedge />
         <div className={styles.bar}>
           <Link href={only ? '/' : `/${side}`} aria-label={`${words.brand.name}, home`} className={styles.wordmark}>
-            {words.brand.wordmark}
+            <Wordmark wordmark={words.brand.wordmark} />
           </Link>
           <form role="search" action="/search" className={styles.form} onSubmit={submit}>
             <Icon name="search" size={20} strokeWidth={1.4} className={styles.formIcon} />

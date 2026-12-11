@@ -23,6 +23,7 @@ import { SwingTag } from '@/ui/SwingTag'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { ToastCard, ToastRegion } from '@/ui/Toast'
+import { Wordmark } from '@/ui/Wordmark'
 import { WovenLabel } from '@/ui/WovenLabel'
 import { DeliveryChoiceDemo, DrawerDemo, PaymentMethodDemo, StepperDemo, SwitchDemo, TapeDemo, ToastDemo } from './Demos'
 import styles from './styleguide.module.css'
@@ -66,13 +67,13 @@ export default function StyleguidePage() {
             <Demo caption="On the page ground">
               <div className={styles.edgeSample}>
                 <Selvedge />
-                <span className={styles.wordmark}>{store.wordmark}</span>
+                <Wordmark wordmark={store.wordmark} className={styles.wordmark} />
               </div>
             </Demo>
             <Demo caption="Inverse, on the footer’s dark green">
               <div className={`${styles.edgeSample} ${styles.edgeInverse} inverse`}>
                 <Selvedge inverse />
-                <span className={styles.wordmark}>{store.wordmark}</span>
+                <Wordmark wordmark={store.wordmark} className={styles.wordmark} />
               </div>
             </Demo>
           </div>

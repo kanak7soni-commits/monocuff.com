@@ -6,6 +6,7 @@ import { linkKind } from '@/lib/site/fields'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
+import { Wordmark } from '@/ui/Wordmark'
 import { NewsletterForm } from './NewsletterForm'
 import styles from './SiteFooter.module.css'
 
@@ -142,7 +143,7 @@ export async function SiteFooter() {
 
         <div className={styles.bottom}>
           <p className={styles.mark}>
-            <span className={styles.wordmark}>{settings.store.wordmark}</span>
+            <Wordmark wordmark={settings.store.wordmark} name={settings.store.name} className={styles.wordmark} />
             <span>
               © {year} {contact.legalName}
             </span>
@@ -159,8 +160,8 @@ export async function SiteFooter() {
         </div>
 
         <div className={styles.legal}>
-          <span className={styles.legalWordmark} aria-hidden="true">
-            {settings.store.wordmark}
+          <span className={styles.legalWordmark}>
+            <Wordmark wordmark={settings.store.wordmark} />
           </span>
           <p>
             <span className={styles.phoneOnly}>© {year} </span>

@@ -306,10 +306,10 @@ describe('pieces no longer available (§13, §14)', () => {
 
 describe('the default share image (§5.3, §17.5)', () => {
   // One share image: the shop sells men's shirts only (MONOCUFF.md §3), so it never follows the sides.
-  it('is the Oxford Shirt in sky, a photograph of a shirt rather than a person', () => {
+  it('is the brand’s share image (the wordmark and “We only make shirts.”), not a photograph of a person', () => {
     const share = defaultShareImage()
-    expect(share.src).toBe('/images/products/the-oxford-shirt/sky-front.jpg')
-    expect(share.alt).toBe('The Oxford Shirt in sky, laid flat, seen from the front')
+    expect(share.src).toBe('/images/brand/share.png')
+    expect(share.alt).toBe('The wordmark above the words “We only make shirts.” on a pale grey-green ground')
     expect(share.width).toBeGreaterThan(0)
     expect(share.height).toBeGreaterThan(0)
   })
@@ -320,8 +320,8 @@ describe('the default share image (§5.3, §17.5)', () => {
       const first = Array.isArray(images) ? images[0] : images
       return typeof first === 'object' && first && 'url' in first ? String(first.url) : String(first)
     }
-    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd' }))).toContain('the-oxford-shirt/sky-front')
-    expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', siteName: 'monocuff' }))).toContain('the-oxford-shirt/sky-front')
+    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd' }))).toContain('/images/brand/share.png')
+    expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', siteName: 'monocuff' }))).toContain('/images/brand/share.png')
     const own = { src: '/images/editorial/layered-for-evening.jpg', width: 1600, height: 1067, alt: 'A photograph' }
     expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'monocuff', image: own }))).toContain('layered-for-evening')
     // Canonical addresses are the page's own.

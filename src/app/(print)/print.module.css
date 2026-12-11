@@ -44,11 +44,12 @@
 }
 
 .wordmark {
+  --wordmark-height: 22px;
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
+  min-height: var(--target-min);
   margin-bottom: var(--s-2);
-  font-family: var(--font-house-stack);
-  font-size: 22px;
-  letter-spacing: var(--tracking-wordmark-md);
   text-decoration: none;
   color: var(--ink);
 }

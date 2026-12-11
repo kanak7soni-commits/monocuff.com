@@ -250,12 +250,11 @@
   }
 
   .wordmark {
-    display: block;
+    --wordmark-height: 27px;
+    display: inline-flex;
+    align-items: center;
     justify-self: start;
-    font-family: var(--font-house-stack);
-    font-size: 28px;
-    line-height: 1;
-    letter-spacing: var(--tracking-wordmark);
+    min-height: var(--target-min);
     text-decoration: none;
   }
 

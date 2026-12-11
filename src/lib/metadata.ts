@@ -21,7 +21,7 @@
  * title template follows it.
  */
 
-import type { Metadata } from 'next'
+import type { Metadata, MetadataRoute } from 'next'
 import { hostSiteUrl } from './hosting'
 import { staticImage } from './images'
 
@@ -104,16 +104,52 @@ export interface ShareImage {
   alt: string
 }
 
-const DEFAULT_SHARE_SRC = '/images/products/the-oxford-shirt/sky-front.jpg'
+const DEFAULT_SHARE_SRC = '/images/brand/share.png'
 
 /**
- * The share image used when a page has no photograph of its own: the home page's photograph, the
- * Oxford Shirt in sky. The shop sells men's shirts only (MONOCUFF.md §3), so there is one share
- * image whatever the stored sides say.
+ * The share image used when a page has no photograph of its own (MONOCUFF.md §2.2): 1200 × 630,
+ * the wordmark above "We only make shirts." on the page ground, rendered by
+ * scripts/brand/icons.mjs. Products and journal stories share their own photographs.
  */
 export function defaultShareImage(): ShareImage {
   const { src, width, height } = staticImage(DEFAULT_SHARE_SRC)
-  return { src, width, height, alt: 'The Oxford Shirt in sky, laid flat, seen from the front' }
+  return { src, width, height, alt: 'The wordmark above the words “We only make shirts.” on a pale grey-green ground' }
+}
+
+/* ───────────────────────── Icons and the web app manifest ───────────────────────── */
+
+/**
+ * The manifest's icons, rendered from the mark by scripts/brand/icons.mjs: the button on madras
+ * green, and a maskable one with the button inside the safe zone for launchers that crop. The
+ * favicon, icon.svg and the Apple icon are files in src/app, which Next.js links from every page.
+ */
+export const MANIFEST_ICONS = [
+  { src: '/images/brand/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+  { src: '/images/brand/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+  { src: '/images/brand/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+] as const
+
+/**
+ * /manifest.webmanifest, for a shortcut on a phone's home screen: the store's name and description
+ * now, its icons, and the page ground as the colour of the bar and of the screen while it opens.
+ * It opens in a plain browser window (minimal-ui): the shop works offline no more than any website.
+ */
+export function webManifest({ name, description, colour }: { name: string; description: string; colour: string }): MetadataRoute.Manifest {
+  return {
+    id: '/',
+    name,
+    short_name: name,
+    description,
+    start_url: '/',
+    scope: '/',
+    display: 'minimal-ui',
+    lang: 'en-IN',
+    dir: 'ltr',
+    categories: ['shopping'],
+    background_color: colour,
+    theme_color: colour,
+    icons: MANIFEST_ICONS.map((icon) => ({ ...icon })),
+  }
 }
 
 /** The Open Graph image object for an image, with an absolute URL. */

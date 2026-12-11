@@ -59,6 +59,30 @@ test.describe('platform', () => {
     expect(await res.json()).toMatchObject({ ok: false })
   })
 
+  test('serves the icons drawn from the mark, the manifest and the brand’s share image', async ({ page, request }) => {
+    await page.goto('/help/delivery')
+    const links = await page
+      .locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')
+      .evaluateAll((all) => all.map((l) => ({ rel: l.getAttribute('rel') ?? '', href: l.getAttribute('href') ?? '', type: l.getAttribute('type') })))
+    expect(links.map((l) => l.rel)).toEqual(expect.arrayContaining(['icon', 'apple-touch-icon', 'manifest']))
+    expect(links.some((l) => l.rel === 'icon' && l.type === 'image/svg+xml')).toBe(true)
+    for (const { href } of links) expect((await request.get(href)).status(), href).toBe(200)
+    expect((await request.get('/favicon.ico')).status()).toBe(200)
+
+    const manifest = await (await request.get('/manifest.webmanifest')).json()
+    expect(manifest).toMatchObject({ name: 'monocuff', start_url: '/', theme_color: '#eef0ee', background_color: '#eef0ee' })
+    for (const icon of manifest.icons as { src: string }[]) {
+      const response = await request.get(icon.src)
+      expect(response.status(), icon.src).toBe(200)
+      expect(response.headers()['content-type'], icon.src).toBe('image/png')
+    }
+    // A page without a photograph of its own shares the wordmark and "We only make shirts.", as the home page does.
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/images\/brand\/share\.png$/)
+    await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
+    await page.goto('/')
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/images\/brand\/share\.png$/)
+  })
+
   test('publishes robots.txt and the sitemap', async ({ request }) => {
     const robots = await (await request.get('/robots.txt')).text()
     for (const path of ['/account', '/checkout', '/bag', '/pay', '/api/', '/styleguide']) expect(robots).toContain(`Disallow: ${path}`)

@@ -5,6 +5,7 @@ import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/s
 import { appearanceProblems, appearanceStyle, colourName, contrastReport, houseFaceVariable, paletteOf, rolesOf, startingAppearance, type DyeBook } from '@/lib/site/appearance'
 import type { AppearanceSettings, NamedColour } from '@/lib/site/settings'
 import type { HistoryRow } from '@/lib/site/versions'
+import { wordmarkDrawing } from '@/lib/wordmark'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -12,6 +13,7 @@ import { ConflictNotice, DraftBar, useDocumentState } from '@/ui/admin/DraftBar'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
+import { Wordmark } from '@/ui/Wordmark'
 import styles from './appearance.module.css'
 
 const KEY = 'settings.appearance'
@@ -62,6 +64,8 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
   const disabled = Boolean(readOnly)
   const starting = startingAppearance(book)
   const tracking = value.wordmarkTracking ?? book.wordmarkTracking
+  // The drawing (src/theme/logo.ts) is shown while the wordmark is the word it spells; the spacing is for one set as text.
+  const drawn = wordmarkDrawing(wordmark) !== null
 
   const setColour = (key: NamedColour, hex: string) => setValue((v) => ({ ...v, colours: { ...v.colours, [key]: hex.toLowerCase() } }))
   const restoreStarting = () => {
@@ -190,8 +194,13 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
             <h2 id={`${formId}-wordmark`} className={styles.title}>
               Wordmark
             </h2>
+            <p className={styles.text}>
+              {drawn
+                ? 'The shop shows the drawn wordmark, which keeps its own spacing. The space below is for a wordmark set as text, if one of your own is typed in Store details.'
+                : 'Your wordmark is set as text in the house typeface, spaced as below.'}
+            </p>
             <label htmlFor={`${formId}-tracking`} className={styles.label}>
-              Space between its letters
+              Space between its letters, when set as text
             </label>
             <p className={styles.text} id={`${formId}-tracking-hint`}>
               {Math.round(tracking * 100)}% of the letters’ height{Math.abs(tracking - book.wordmarkTracking) < 1e-9 ? ', as the shop started' : ''}.
@@ -220,13 +229,13 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
           <div data-palette="preview" style={preview} className={styles.preview}>
             <div className={styles.pSelvedge} aria-hidden="true" />
             <div className={styles.pHeader}>
-              <span className={styles.pWordmark}>{wordmark}</span>
+              <Wordmark wordmark={wordmark} className={styles.pWordmark} />
             </div>
             <div className={styles.pBody}>
               <p className={styles.pKicker}>New in</p>
               <p className={styles.pHeading}>Linen for a Delhi summer</p>
-              <p className={styles.pText}>Cut and sewn in Portugal, and finished by hand.</p>
-              <p className={styles.pMuted}>Complimentary delivery and returns.</p>
+              <p className={styles.pText}>Cotton-linen, cut and sewn in India.</p>
+              <p className={styles.pMuted}>Free delivery and returns.</p>
               <div className={styles.pCard}>
                 <span className={styles.pTag}>New season</span>
                 <p className={styles.pName}>

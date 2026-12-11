@@ -253,8 +253,9 @@ test('the store’s name and wordmark: changed in Store details, followed by the
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   await shop.goto('/help/delivery')
   await expect(shop).toHaveTitle('Delivery | Loom')
-  // The header's wordmark is in the static shell: it follows at once too.
+  // The header's wordmark is in the static shell: it follows at once too, set as text, since the drawing spells the old name.
   await expect(shop.getByRole('link', { name: 'Loom, home' }).first()).toHaveText('LOOM')
+  await expect(shop.getByRole('banner').locator('svg[data-wordmark="drawn"]')).toHaveCount(0)
   await expect(shop.getByRole('link', { name: 'monocuff, home' })).toHaveCount(0)
   await expect(shop.getByRole('contentinfo').getByText('monocuff', { exact: true })).toHaveCount(0)
   await expect(shop.getByRole('contentinfo').getByText('LOOM', { exact: true }).first()).toBeAttached()
@@ -262,7 +263,8 @@ test('the store’s name and wordmark: changed in Store details, followed by the
   await restoreStarting(page)
   await shop.goto('/help/delivery')
   await expect(shop).toHaveTitle('Delivery | monocuff')
-  await expect(shop.getByRole('link', { name: 'monocuff, home' }).first()).toHaveText('monocuff')
+  // The starting wordmark is drawn again (MONOCUFF.md §2.2).
+  await expect(shop.getByRole('link', { name: 'monocuff, home' }).first().locator('svg[data-wordmark="drawn"]')).toBeVisible()
   await shop.close()
 })
 

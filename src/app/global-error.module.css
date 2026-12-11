@@ -13,11 +13,10 @@
 }
 
 .wordmark {
-  font-family: var(--font-house-stack);
-  font-size: 28px;
-  line-height: 1;
-  letter-spacing: var(--tracking-wordmark);
-  margin-right: calc(-1 * var(--tracking-wordmark));
+  --wordmark-height: 27px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
   text-decoration: none;
 }
 

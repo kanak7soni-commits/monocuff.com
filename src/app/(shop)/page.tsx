@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { editorialImage } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { defaultHomeTitle } from '@/lib/site/home'
 import { getDocument, getSettings } from '@/server/site'
@@ -15,14 +14,17 @@ import { HomeView } from './[side]/HomeView'
  * home has one address.
  */
 
+/*
+ * Shared, the home page shows the brand's share image (the wordmark and "We only make shirts.",
+ * MONOCUFF.md §2.2) rather than its photograph: link previews are wide, and the photographs are
+ * portrait, so a preview would crop the shirt to a strip.
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const [home, settings] = await Promise.all([getDocument('home.men'), getSettings()])
-  const hero = editorialImage(home.hero)
   return pageMetadata({
     title: home.title ?? defaultHomeTitle(),
     description: home.description,
     path: '/',
-    image: { ...hero, alt: home.hero.alt },
     siteName: settings.store.name,
   })
 }

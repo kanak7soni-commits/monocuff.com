@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { derivedSettings } from '@/lib/site/settings'
 import { getSettings } from '@/server/site'
 import { Selvedge } from '@/ui/Selvedge'
+import { Wordmark } from '@/ui/Wordmark'
 import styles from './print.module.css'
 
 export const metadata: Metadata = {
@@ -22,8 +23,8 @@ export default async function PrintNotFound() {
     <div className={styles.missing}>
       <Selvedge />
       <div className={styles.missingBody}>
-        <Link href="/" className={styles.wordmark} aria-label={`${store.name} home`}>
-          {store.wordmark}
+        <Link href="/" className={styles.wordmark} aria-label={`${store.name}, home`}>
+          <Wordmark wordmark={store.wordmark} />
         </Link>
         <h1 className={styles.missingTitle}>We can&rsquo;t find that invoice</h1>
         <p>

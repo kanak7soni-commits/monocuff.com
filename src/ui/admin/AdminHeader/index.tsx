@@ -4,6 +4,7 @@ import { ADMIN_HOME, ADMIN_PASSWORD, ADMIN_SIGN_OUT } from '@/lib/admin-paths'
 import { officeNameUnderWordmark, type Brand } from '@/lib/site/settings'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
+import { Wordmark } from '@/ui/Wordmark'
 import styles from './AdminHeader.module.css'
 
 export interface AdminHeaderProps {
@@ -29,7 +30,7 @@ export function AdminHeader({ children, brand, officeName }: AdminHeaderProps) {
         <div className={styles.start}>
           {/* Named with the words it shows ("monocuff office": the wordmark, then "office"), then where it goes. */}
           <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${office}, overview`}>
-            <span className={styles.wordmark}>{brand.wordmark}</span>{' '}
+            <Wordmark wordmark={brand.wordmark} className={styles.wordmark} />{' '}
             <span className={styles.office}>{office}</span>
           </Link>
         </div>
