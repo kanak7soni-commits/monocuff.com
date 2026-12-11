@@ -33,7 +33,7 @@ export async function CollectionView({ collection, words, settings, searchParams
   const items = await getListingItems(collection.side, collection.kind, collection.slug)
   const intro = collectionIntroduction(collection.side, collection.kind, collection.slug, collection.description, words)
   const look = lookRowFor(collection.side, collection.kind, collection.slug, words)
-  const renderLook: RenderLook | null = look ? (copy) => <LookRow look={look} side={collection.side} copy={copy} /> : null
+  const renderLook: RenderLook | null = look ? (copy, eager) => <LookRow look={look} side={collection.side} copy={copy} eager={eager} /> : null
   // "Home / Oxford shirts".
   const crumbs = [breadcrumbRoot(), { label: collection.name, href: collection.path }]
 

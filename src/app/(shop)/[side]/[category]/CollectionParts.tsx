@@ -47,7 +47,8 @@ export async function ViewCount({ collection, searchParams }: { collection: Coll
 /* ───────────────────────── Results ───────────────────────── */
 
 /** Renders the "shop the look" row; `copy` keeps ids unique when it is placed once for phones and once for wider screens. */
-export type RenderLook = (copy: LookCopy) => ReactNode
+/** The look row, for the grid's widths (`copy`); `eager` when it is in the first screen, so its photograph is fetched at once. */
+export type RenderLook = (copy: LookCopy, eager?: boolean) => ReactNode
 type LookCopy = 'all' | 'wide' | 'phone'
 
 export interface CollectionResultsProps {
@@ -119,7 +120,9 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
 
 /**
  * Puts the look row after the first full row: after three items from 768 px (three columns) and
- * after four on phones (two columns), or after the last item when there are fewer.
+ * after four on phones (two columns), or after the last item when there are fewer. With two items
+ * or fewer it follows the first row on phones too, inside the first screen (the 4:5 cards are
+ * short), so its photograph is fetched at once rather than lazily.
  */
 function withLook(cards: ReactNode[], look: RenderLook | null): ReactNode[] {
   if (!look) return cards
@@ -130,7 +133,7 @@ function withLook(cards: ReactNode[], look: RenderLook | null): ReactNode[] {
     if (wide === phone && i === wide) {
       out.push(
         <ProductGridRow key="look">
-          {look('all')}
+          {look('all', cards.length <= 2)}
         </ProductGridRow>,
       )
     } else {
@@ -243,7 +246,7 @@ function EmptyFigure() {
  * catalogue. A piece no longer shown leaves the row (spec/SIDES.md §6), and the model's line follows
  * the pieces left; with none left the row is not shown and the grid runs on.
  */
-export async function LookRow({ look, side, copy = 'all' }: { look: LookRowContent; side: Side; copy?: LookCopy }) {
+export async function LookRow({ look, side, copy = 'all', eager = false }: { look: LookRowContent; side: Side; copy?: LookCopy; eager?: boolean }) {
   const slugs = shownPicks(look.productSlugs, new Set(await shownProductSlugs()))
   if (slugs.length === 0) return null
   const [cards, details, pieces] = await Promise.all([
@@ -266,6 +269,7 @@ export async function LookRow({ look, side, copy = 'all' }: { look: LookRowConte
         alt={look.image.alt}
         sizes="(min-width: 1440px) 872px, (min-width: 1080px) 61vw, 100vw"
         quality={75}
+        loading={eager ? 'eager' : 'lazy'}
         className={styles.lookImage}
       />
       <div className={styles.lookText}>
