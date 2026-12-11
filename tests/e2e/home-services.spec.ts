@@ -78,7 +78,7 @@ test('Our services: every word changed in the office and on the home page at onc
       await expect(band.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
       await expect(band.getByRole('link', { name: /^Repairs/ })).toContainText('For everything we make, for as long as you own it.')
     } else {
-      await expect(band).toContainText('Delivery and returns are complimentary across India, as are sleeve and hem alterations within 30 days. We repair what we make for as long as you wear it.')
+      await expect(band).toContainText('Returns are complimentary across India, as are sleeve and hem alterations within 30 days. We repair what we make for as long as you wear it.')
       await expect(band.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
     }
 
@@ -108,7 +108,8 @@ test('Our services: every word changed in the office and on the home page at onc
       if (phone) {
         await expect(after.getByRole('link', { name: /^Repairs for life/ })).toContainText('We mend what we make, for as long as it lasts.')
         await expect(after.getByRole('link', { name: /^Repairs for life/ })).toHaveAttribute('href', '/services/fittings#repairs')
-        await expect(after.getByRole('link', { name: /^Delivery and returns/ })).toContainText('Free returns within 30 days, with doorstep pickup.')
+        // Free delivery from ₹999 and 15 days to return (MONOCUFF.md §5), filled in from the policies.
+        await expect(after.getByRole('link', { name: /^Delivery and returns/ })).toContainText('Free delivery on orders of ₹999 or more. Free returns within 15 days, with doorstep pickup.')
       } else {
         await expect(after).toContainText('Delivery and returns cost nothing across India, and sleeve and hem alterations are complimentary within 30 days.')
         await expect(after.getByRole('link', { name: 'Write to a client advisor on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)

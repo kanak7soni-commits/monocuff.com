@@ -112,9 +112,9 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
   const address = { fullName: user!.name, mobile: user!.mobile, pin: '400050', line1: 'Flat 12B, Sea Breeze Apartments', line2: 'Carter Road, Bandra West', landmark: null, city: 'Mumbai', stateCode: '27', stateName: 'Maharashtra' }
   const placed = new Date(Date.now() - 2 * 3_600_000)
   const [order] = await db<{ id: string }[]>`
-    insert into orders (number, user_id, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, subtotal, tax_total, cgst, sgst, igst, total,
+    insert into orders (number, user_id, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, fee_gst_rate, delivery_fee_tax, subtotal, tax_total, cgst, sgst, igst, total,
       place_of_supply, shipping_address, whatsapp_updates, estimated_delivery, placed_at, created_at)
-    values (${number}, ${user!.id}, ${user!.email}, ${user!.mobile}, ${status}, ${cod ? 'cash_on_delivery' : 'paid'}, ${cod ? 'cod' : 'card'}, 'standard', 0, ${v!.price}, ${tax},
+    values (${number}, ${user!.id}, ${user!.email}, ${user!.mobile}, ${status}, ${cod ? 'cash_on_delivery' : 'paid'}, ${cod ? 'cod' : 'card'}, 'standard', 0, 5, 0, ${v!.price}, ${tax},
       ${Math.floor(tax / 2)}, ${tax - Math.floor(tax / 2)}, 0, ${v!.price}, '27', ${db.json(address)}, false, ${istDate(new Date(Date.now() + 3 * 86_400_000))}, ${placed}, ${placed})
     returning id`
   const [line] = await db<{ id: number }[]>`

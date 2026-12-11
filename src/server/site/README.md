@@ -112,7 +112,7 @@ content stored with token facts, resolved with the starting settings, is exactly
 |---|---|---|---|---|
 | `settings.store` | Settings, Store details | no | settings.edit | no |
 | `settings.contact` | Settings, Contact and legal | no | settings.edit | no |
-| `settings.policies` | Settings, Policies (with every service promise) | no | settings.edit | no |
+| `settings.policies` | Settings, Policies (the money rules and every service promise) | no | settings.policies | no |
 | `settings.delivery` | Settings, Delivery | no | settings.edit | no |
 | `settings.announcement` | Site, Announcement | no | content.edit | yes |
 | `settings.menus` | Site, Menus and footer | no | content.edit | yes |
@@ -195,7 +195,8 @@ twice). Each action's first argument is typed `unknown` so it fits `useAdminForm
 |---|---|---|---|---|
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews |
 | `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.edit` | yes | no | no | Store details, contact and legal, policies and promises, delivery, appearance; restoring their versions |
+| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment limits), the return window and the service promises; restoring its versions (MONOCUFF.md §5) |
+| `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers |
 
 The navigation is grouped (`ADMIN_GROUPS`, `groupsFor(role)`): Shop, Catalogue, Site, Settings.
@@ -343,9 +344,13 @@ labels, and could make Save draft send the hidden editor's form. Keep to this in
 `standIn`) is read from the live settings, apart from the fixed values listed below. Server
 Components and server modules call `getSettings()` (cached in the static shell, tag `site:settings`)
 or `getShopRules()`; the pure functions that used to read store.ts take what they need as an
-argument: `deliveryOptions(pin, state, now, rules)`, `isExpressEligible(pin, rules)`, `zoneFor`,
-`dispatchDate` (src/lib/delivery.ts), `totals(lines, rules, options)` (pricing.ts, also the UPI
-and cash-on-delivery limits), the refund dates
+argument: `deliveryOptions(pin, state, now, rules)` (express only while `rules.expressOn`),
+`isExpressEligible(pin, rules)`, `expressOffered(pin, rules)`, `zoneFor`, `dispatchDate(now,
+rules, method)` (src/lib/delivery.ts: standard orders leave the next working day, express ones the
+same day before the cut-off), `totals(lines, rules, { delivery, payment, placeOfSupplyStateCode })`
+(pricing.ts: the goods, the discount, the delivery fee, free from the threshold, the cash on
+delivery fee when cash is chosen, the GST inside each fee at the highest rate among the lines, the
+total, and the UPI and cash-on-delivery limits), the refund dates
 (`refundWindow(speed, windows)`, `refundExpectedBy`, refunds.ts), `deliveryParagraphs(price,
 name, settings)` (product-page.ts), the structured-data builders (`organizationNode(settings)`,
 `productJsonLd(product, settings)`…), `pageMetadata({ siteName })`, `titleTemplate(name)`,
@@ -359,7 +364,12 @@ import src/server. Components deep in the page that state the store's name or cl
 `startingSettings` are for tests and the styleguide only.
 
 **What an order keeps.** Order placement (`placeOrder`) reads the same cached live settings checkout
-read: the express PIN codes and fee, the payment limits (UPI, cash on delivery) and the UPI payee.
+read: the fees and the free-delivery threshold, whether express is on (an express order is refused
+while it is off), the express PIN codes and fee, the payment limits (UPI, cash on delivery) and the
+UPI payee. The order keeps the fees as charged, with the GST inside each and its rate (`delivery_fee`,
+`cod_fee`, `delivery_fee_tax`, `cod_fee_tax`, `fee_gst_rate`; migration 0011), so a fee changed
+later applies to new orders only and the invoice gives each fee a row (`orderFees` in
+src/lib/tax-invoice.ts).
 It charges only what the shopper saw: the form posts the lines
 and the total its page showed (`expected`), and when the bag's lines differ ("Your bag has changed.
 Please check it and place your order again.") or the total worked out now differs (a fee or a price
@@ -388,12 +398,14 @@ the courier as they are now; their wording is fixed in code (below).
 |---|---|---|---|
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; description and the words after the name in the browser tab, with a search-result preview; the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Client services (telephone, with the call and WhatsApp links it gives; email; hours), the atelier, the company (legal name, registered office, GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID payments go to), the Grievance Officer |
-| `/admin/settings/policies` | `settings.policies` | owners | Returns and alterations, express delivery (fee in rupees, the cut-off hour as a choice), the payment limits in rupees, and every service promise (refund times, reply times, pickup hours…) |
+| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and alterations; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
 | `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the services column, the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
 
-Owners edit the four Settings screens (`settings.edit`); managers see them read-only ("You can see
-these settings but not change them. Only owners can."); assistants read every screen. Each value's
+Owners edit the four Settings screens; managers edit Policies (`settings.policies`: the money rules
+are theirs to change too, MONOCUFF.md §5) and see the other three read-only ("You can see these
+settings but not change them. Only owners can."); assistants read every screen ("Only managers and
+owners can." on Policies). Each value's
 field lists **Pages that state this**: the facts that follow it (`factsFollowing(group, path)`,
 worked out by changing the value a little and seeing which facts move, so a new fact is covered
 without a list to keep) and the stored pages, stories and documents whose words use one of them
@@ -413,7 +425,8 @@ change it and where each value is stated. One primary button (Save, in `DraftBar
 `ConflictNotice` on a newer version, `VersionHistory` with Restore.
 
 **Actions.** `saveSettingsAction` (src/app/actions/admin/site/settings.ts: `group` = store |
-contact | policies | delivery, `version`, the named fields; `authorizeStaff('settings.edit')`, then
+contact | policies | delivery, `version`, the named fields; `authorizeStaff` with the screen's own
+permission from src/lib/site/documents.ts (`settings.policies` or `settings.edit`), then
 `saveDocument(…, { publish: true })`). The menus are saved whole with `saveDocumentAction`
 (`settings.menus`, content.edit). Restore is `restoreDocumentAction` for all five. Every save and
 restore goes through the engine: the version check, the audit entry with the changed paths, the
@@ -728,7 +741,7 @@ run also stores the starting seller and return window with any order that has no
 |---|---|---|
 | `name`, `wordmark`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
 | `legalName`, `registeredOffice`, `gstin`, `upiPayee`, `clientServices` (phone, email, hours), `grievanceOfficer`, `atelier` | Settings, Contact and legal | the call and WhatsApp links follow the telephone, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
-| `policies.*` and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise |
+| `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `upiMaxPerTransaction`, `codMaxOrder`, `codFee`) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values |
 | `delivery.*`, the express cities phrase | Settings, Delivery | |
 | `announcement` | Site, Announcement | live on the shop |
 | `nav`, `services`, `menuLinks`, `popularSearches`, `footer` | Site, Menus and footer | |
@@ -828,9 +841,9 @@ is left with an empty column:
 | `tests/integration/site-cfound.test.ts` | The engine per role against a real database: the announcement's action as each role, conflicts (documents and pages), drafts, publish, discard (a story's draft discarded leaves it as published), restore, audit entries, cache tags expired, the proxy's lists (pages and stories opened and closed at once), removal refused while linked or offered, the checks before saving, a stored value that fails falling back, the photographs library (upload, search, name, description and credit changed by a manager and refused to an assistant, "Photograph by" under it on the home pages, in use not removable), `loadStartingContent` (empty tables, only what is missing, never over a change, reset) and `scripts/setup-db.ts` against a database that already has products |
 | `tests/integration/setup-db.test.ts` | Every deployment's `scripts/setup-db.ts`: a shop that started with an empty catalogue (`SEED_SAMPLE_DATA=false`, its first owner from `ADMIN_EMAIL`) keeps its owner, its audit log and the owner's changes on the next deployment, never loaded with sample data; sample data only into a brand-new database, never the sample staff; the starting seller and return window stored with orders that have none, once, and never over an order's own; the seed refusing to run with NODE_ENV=production or VERCEL set |
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; a photograph uploaded, picked and removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
-| `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express where the prefixes say at the fee set, the cut-off hour, zones and days; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (MONOCUFF.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
-| `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers and assistants refused) and the menus (managers and owners); problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that state this; a Policies document stored before EMI was taken out read, saved and restored with its other values; checkout and order placement following a changed cash-on-delivery and UPI limit, EMI refused whatever the form sends, the express fee; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); messages with the store's name and courier now |
-| `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); client services' telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; the express fee changed and followed by the product page's delivery check and words and checkout's order summary, then put back while the shopper is paying, and Pay refused with the new total; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager reads the settings but cannot change them; everything restored afterwards |
+| `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (MONOCUFF.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
+| `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers for Policies only; assistants refused) and the menus (managers and owners); a manager changing the fees and the express switch, audited; express refused while off and charged at the fee set once on; the delivery and cash on delivery fees set charged to new orders only; problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that state this; a Policies document stored before EMI was taken out read, saved and restored with its other values; checkout and order placement following a changed cash-on-delivery and UPI limit, EMI refused whatever the form sends, the express fee; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); messages with the store's name and courier now |
+| `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); client services' telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; express switched on with its fee changed and followed by the product page's delivery check and words and checkout's order summary, the fee then put back while the shopper is paying, and Pay refused with the new total, and express switched off again with nothing promising it; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager changes the Policies and reads the other settings without changing them; everything restored afterwards |
 | `tests/unit/site-cpages.test.ts` | The shop's state (`scopeOf`, `shownIn`, `oneSide`, `shownWhenLine`, `normaliseShownWhen`); the starting content read as stored with both sides open, and the size guide's parts per side; a gallery left with one photograph; the side notes (headings left empty, photographs paired badly, words that pair the sides); the section editor's helpers (every kind fresh and refused until filled in, heading addresses, names and excerpts, plain storage of points and rows, table columns, products); Read next |
 | `tests/integration/site-cpages.test.ts` | Pages and stories through the actions per role: a page added and published at once (facts filled in, the proxy's list, the office list), a second at the same address refused, a draft kept off the shop, the conflict refusal, restore as the draft, discard, removal and taking off refused while linked (saying where), then allowed; fixed pages never removed or unpublished; problems by section (a condition with nothing ticked, an amount in a heading, a missing page, an unknown fact); the shop's reads in each state (Women only, Men only: one-side words, parts left out, reading times); every starting page with its facts filled in; a story added as a draft, published, its side in the proxy's list, taken off and removed; the journal page's draft; the starting content's side settings |
 | `tests/e2e/site-cpages.spec.ts` | On a production build, at 1440 and 390 px: a help page added and published (200 at once), linked from the footer through Menus and footer, refused while linked, unlinked, taken off (404 at once) and removed; a journal story with an uploaded photograph and a product, previewed as a draft, published onto the journal and its page, taken off and removed; the returns page given a fact from the facts menu and the live value seen on the shop, then restored; a legal page and a story changed and seen on the shop's very first visit after Publish (the office page kept from prefetching the shop), then restored; the journal's introduction changed on its own screen and seen on /journal, then restored; an assistant reads the pages and stories but cannot change them |

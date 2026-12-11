@@ -17,9 +17,14 @@ import sharp from 'sharp'
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'monocuff-office-2026'
 const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
+/** The announcement's starting words as stored, its amount and days as facts, and as the shop shows them (MONOCUFF.md §5, §8). */
 const STARTING = {
-  text: 'Order by Tuesday 3 November for delivery before Diwali.',
-  shortText: 'Order by 3 November for delivery before Diwali',
+  text: 'Free delivery on orders of {{freeDeliveryFrom}} or more, and free returns within {{returnDays}} days.',
+  shortText: 'Free delivery on orders of {{freeDeliveryFrom}} or more',
+}
+const STARTING_SHOWN = {
+  text: 'Free delivery on orders of ₹999 or more, and free returns within 15 days.',
+  shortText: 'Free delivery on orders of ₹999 or more',
 }
 const uploadedFiles: string[] = []
 
@@ -132,7 +137,7 @@ test('the announcement: changed in the office, seen on the shop at once, turned 
   await expect(toast(page, /version 1 restored\. It is on the shop now\./)).toBeVisible()
   await expect(page.getByLabel('Long line')).toHaveValue(STARTING.text)
   await shop.goto('/')
-  await expect(shopLine(shop, isPhone, STARTING)).toBeVisible()
+  await expect(shopLine(shop, isPhone, STARTING_SHOWN)).toBeVisible()
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)

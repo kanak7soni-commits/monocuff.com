@@ -283,6 +283,18 @@ care). Women's and luxury fabrics go.
   fee (only when COD is chosen), GST, total; payment choices follow the total after discount.
 - The bag and checkout show the free-delivery progress line: "Add ₹150 more for free delivery."
 - The new settings have defaults, so stored documents without them still parse.
+- An order keeps its fees, the GST inside each and its total from the moment it is placed: a fee
+  changed later applies to new orders only. The payment asks for the order's total. Choosing cash on
+  delivery at checkout (which replaces an unpaid order) adds its fee; paying online drops it.
+- A return refunds what was paid for the units returned; the delivery and COD fees are not refunded
+  on a return (staff can still refund them by hand in the office). An order cancelled before
+  dispatch is refunded everything taken, fees included. Size exchanges stay free.
+- Dispatch: standard orders leave the next working day; the cut-off hour belongs to express, whose
+  orders leave the same day when placed before it, and applies only while express is on. While
+  express is off, no page, fact menu or message offers or promises express or next-day delivery,
+  and the server refuses an express order.
+- Owners and managers change the money rules (Settings, Policies; the `settings.policies`
+  permission); assistants see them; every change is in the audit log with its versions.
 
 ## 6. Discount codes and offers (new)
 
@@ -395,7 +407,7 @@ and code, carrier.
 | Generated shirt images (4.5) | Done (scripts/shirtgen); the about page's and journal's stand-in photographs stay in public/images/editorial until section 8 |
 | Men only (3), catalogue and sizes (4) | Done: 10 shirts in 28 colourways, five fabrics, the shirt chart, shirt orders for the sample customers; a men-only guard replaces the toggle tests. Page words beyond the catalogue wait for section 8 |
 | Copy and content (8) | To do |
-| Money rules (5) | In progress: EMI, gift wrap and gift notes, and gift cards are taken out (pages, links, settings, payment code; migrations 0008 to 0010). The fees, free-delivery threshold, limits and 15-day returns are to do |
+| Money rules (5) | Done: EMI, gift wrap and gift notes, and gift cards are taken out (migrations 0008 to 0010); the delivery and COD fees, the free-delivery threshold, the express switch (off), the COD and UPI limits and 15-day returns are Policies settings with defaults; totals() works out every fee and the GST inside it at the goods' rate; orders keep their fees (migration 0011); every surface, the invoice, the messages and the office show them; the help, FAQ, terms, announcement, home band and product page state them. Left for the content step (8): the voice of those words, "complimentary" in prose, alterations and fittings (alterationDays stays a setting) |
 | Discounts (6) | To do |
 | Reviews (7) | To do |
 | Verification and docs | To do |

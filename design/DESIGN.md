@@ -346,7 +346,7 @@ The Components board on the canvas is the reference; build from it.
 
 - **Header:**
   - Selvedge edge.
-  - A single static announcement line (no carousel). Currently: "Order by Tuesday 3 November for delivery before Diwali.", followed by "Book a fitting" (the boards add "Gift wrapping is complimentary."; monocuff does not wrap gifts).
+  - A single static announcement line (no carousel). Currently the money rules, as facts: "Free delivery on orders of ₹999 or more, and free returns within 15 days.", followed by "Delivery and returns" (the boards' line was a Diwali cut-off with "Book a fitting" and "Gift wrapping is complimentary."; monocuff does not wrap gifts, and its words come with the content step, MONOCUFF.md §8).
   - Header row: the Women / Men switch on the left, the wordmark in the centre. On the right: a Search button with a visible label, Account, Wishlist and a filled "Bag (2)".
   - The wordmark is the drawing (src/ui/Wordmark): 27 px tall from 1080 px, 21 px below (18 px on the narrowest phones), in a 44 px target; inside the link home, which is named "monocuff, home". The footer, the office header, the checkout header, the invoice and the care label draw it too (never under 18 px).
   - With one side open, Search takes the switch's place at the start of the header row, 200 px wide, and Account, Wishlist and Bag stay at the end. The wordmark does not move.
@@ -387,7 +387,7 @@ The Components board on the canvas is the reference; build from it.
   - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("S is UK 8 and EU 36").
   - Low stock: "Only 2 left". Sold out: dashed and struck, with "Notify me" (no account needed).
   - "Add to bag" is always a filled button. Pressed without a size, it shows "Please select a size" by the size legend and moves focus there.
-- **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October. Free delivery."), express eligibility, returns and the WhatsApp advisor link.
+- **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and the WhatsApp advisor link.
 - **Buttons:**
   - Primary: ink fill, 52–56 px tall, one per view.
   - Secondary: pencil or ink outline, 44–48 px.
@@ -438,13 +438,13 @@ The Components board on the canvas is the reference; build from it.
   - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing and keeps the fittings tile.
 - **Size guide drawer:** cm / in switch, chart with UK/India and EU sizes, garment measurements linked to the flat drawing, a size finder, how to measure, and links to WhatsApp and a video fitting.
 - **Bag drawer:**
-  - "Added to your bag", then the order summary with quantity controls, delivery date, total and GST (the board's gift wrap option is not offered in monocuff).
+  - "Added to your bag", then the order summary with quantity controls, the delivery row (Free, or ₹79 below ₹999 of shirts) with its date, total and GST, and while delivery costs something, "Add ₹150 more for free delivery." in a polite live region (the board's gift wrap option is not offered in monocuff).
   - "Go to checkout", plus "Pay with UPI" when the total is within the UPI limit.
-  - "Free returns within 30 days, with doorstep pickup".
+  - "Free returns within 15 days, with doorstep pickup".
 - **Checkout** (one page, three numbered sections):
   1. Contact: mobile first, email, unticked WhatsApp and newsletter consent, "Sign in".
-  2. Delivery: Indian address with PIN autofill, GSTIN option, Standard (free) or Express (₹750).
-  3. Payment: UPI, card, net banking, cash on delivery (shown disabled above its limit). The board's EMI option is not offered in monocuff.
+  2. Delivery: Indian address with PIN autofill, GSTIN option, Standard (free from ₹999 of shirts, ₹79 below), and Express (₹149) only while the office has switched it on (it starts off in monocuff).
+  3. Payment: UPI, card, net banking, cash on delivery with its fee stated (₹49; shown disabled, with its limit, above ₹3,000 of shirts and delivery). Choosing cash on delivery adds a "Cash on delivery fee" row to the order summary. The board's EMI option is not offered in monocuff.
 
   The button reads "Pay ₹88,300". The order summary sits alongside.
 - **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: monocuff offers no EMI), confirming your payment, and payment failed (with "No money has been taken").
@@ -454,7 +454,7 @@ The Components board on the canvas is the reference; build from it.
 - **Account:**
   - Orders & returns first. Tracking shows the date, progress, carrier and AWB, history, contents and actions.
   - The refund status.
-  - Earlier orders with "Download GST invoice". "Return" appears only inside the 30-day window; "Book a repair" appears outside it.
+  - Earlier orders with "Download GST invoice". "Return" appears only inside the return window (15 days in monocuff); "Book a repair" appears outside it.
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
 - **404:** "We can't find that page", search, and four routes back.
 - **Closed-side page** (Tenter only; in monocuff every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services.
@@ -507,7 +507,7 @@ Everything else:
 - Net banking.
 - No EMI in monocuff (MONOCUFF.md §5); the boards show no-cost EMI on select credit cards.
 - UPI is capped at ₹1,00,000 per transaction, so the bag shows "Pay with UPI" only within that limit.
-- Cash on delivery is shown but disabled above ₹50,000. The exact policy is the client's decision.
+- Cash on delivery in monocuff: for orders up to ₹3,000 (the shirts after any discount and the delivery, not its own fee), with a ₹49 fee; shown but disabled, with the limit, above it. Both are the owner's to change in the office (MONOCUFF.md §5).
 - Never Apple Pay or PayPal.
 
 **Address and contact:**
@@ -516,11 +516,13 @@ Everything else:
 - Fields: flat, house no. and building; street and area; landmark (optional); state from a list.
 - Optional GSTIN for a business invoice.
 
-**Delivery and returns:**
-- A dated promise by PIN code.
-- Express next day in metro cities (₹750, order by 1 pm).
+**Delivery and returns (monocuff: MONOCUFF.md §5):**
+- A dated promise by PIN code. Standard orders leave the next working day.
+- Standard delivery free when the shirts, after any discount, come to ₹999 or more; ₹79 below. The bag says how much more makes it free.
+- Express next day in metro cities (₹149, order by 1 pm) only while it is switched on in the office; it starts off, and while it is off nothing offers or promises it.
+- The delivery and cash on delivery fees include GST at the goods' rate (5% for shirts) and are rows of their own on the invoice.
 - A delivery code shared with the courier at handover.
-- Free returns within 30 days with doorstep pickup. Where pickup is not available, the customer self-ships and is reimbursed.
+- Free returns within 15 days with doorstep pickup, and free size exchanges. A return refunds the items, not the delivery or cash on delivery fee; a cancelled order is refunded in full. Where pickup is not available, the customer self-ships and is reimbursed.
 - "Download GST invoice" on every order.
 
 **Sizes:**
@@ -540,7 +542,7 @@ Everything else:
 
 **Season:**
 - The canvas is dated late October 2026, in the run-up to Diwali (8 November).
-- The announcement line and the gifts band use the gifting cut-off.
+- The announcement line states the money rules (free delivery from ₹999, 15-day returns) as facts; the gifts band's first line follows it until the content step.
 
 ## 13. Voice and copy
 
@@ -669,7 +671,7 @@ Example prices on the canvas, in rupees:
 
 - Photography: the generated product images and the Tenter-round editorial photographs stand in (§14). The brand name, logo and palette are decided (design/brand).
 - **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band. If the client sells festive or occasion wear, the home campaign should lead with it during October and November. The system already supports this through the seasonal themes.
-- Cash on delivery: offered, capped, or not offered.
+- Cash on delivery: offered to ₹3,000 with a ₹49 fee to start with (MONOCUFF.md §5); raise, lower or remove the fee in the office.
 - Whether international orders are accepted. The footer currently says "Delivering across India".
 - Whether the Mumbai atelier exists. Fittings, alterations and repairs assume one; remove or rename those if not.
 - The payment gateway, which decides the exact UPI and card screens.

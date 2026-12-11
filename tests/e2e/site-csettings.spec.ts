@@ -101,7 +101,7 @@ test('the cash-on-delivery limit: lowered in Policies, and checkout refuses it o
   await signIn(page, 'owner', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
   const cod = page.getByLabel('Largest order paid in cash on delivery')
-  await expect(cod).toHaveValue('50,000')
+  await expect(cod).toHaveValue('3,000')
   await cod.fill('1,000')
   await save(page, 'Policies')
 
@@ -115,9 +115,9 @@ test('the cash-on-delivery limit: lowered in Policies, and checkout refuses it o
   await shopper.goto('/products/the-linen-shirt')
   await expect(shopper.getByText('Cash on delivery is not available on orders above ₹1,000.')).toBeAttached()
 
-  // Back to ₹50,000: checkout offers cash on delivery again.
+  // Back to ₹3,000: checkout offers cash on delivery again.
   await restoreStarting(page)
-  await expect(cod).toHaveValue('50,000')
+  await expect(cod).toHaveValue('3,000')
   await shopper.goto('/checkout')
   await expect(shopper.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
   await shopper.close()
@@ -190,10 +190,14 @@ test('a link added to the menu shows in the header and the phone menu at once', 
   await shop.close()
 })
 
-test('the express fee: changed in Policies, followed by the product page’s delivery check and checkout’s order summary', async ({ page, browser }) => {
+test('express: switched on in Policies with its fee changed, followed by the product page’s delivery check and checkout’s order summary', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/policies')
+  // Express starts switched off (MONOCUFF.md §5).
+  const offered = page.getByLabel('Express delivery', { exact: true })
+  await expect(offered).toHaveValue('off')
+  await offered.selectOption({ label: 'Offered' })
   const fee = page.getByLabel('Express delivery fee')
-  await expect(fee).toHaveValue('750')
+  await expect(fee).toHaveValue('149')
   await fee.fill('900')
   await save(page, 'Policies')
 
@@ -220,7 +224,7 @@ test('the express fee: changed in Policies, followed by the product page’s del
   // ₹1,199 and the new fee.
   await expect(shopper.getByRole('button', { name: /^(Pay ₹|Place order)/ })).toHaveText('Pay ₹2,099')
 
-  // The fee goes back to ₹750 while the shopper is paying: Pay is refused with the new total, and
+  // The fee goes back to ₹149 while the shopper is paying: Pay is refused with the new total, and
   // nothing is ordered until they have seen it.
   const m = shopper.getByRole('main')
   await m.getByLabel('Mobile number').fill('99000 12345')
@@ -231,15 +235,22 @@ test('the express fee: changed in Policies, followed by the product page’s del
   await m.getByLabel('Street, area, locality').fill('Carter Road, Bandra West')
   await shopper.getByRole('radio', { name: 'Credit or debit card' }).check()
   const ordersBefore = Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)
-  await restoreStarting(page)
-  await expect(fee).toHaveValue('750')
+  await fee.fill('149')
+  await save(page, 'Policies')
   const pay = shopper.getByRole('button', { name: /^Pay ₹/ })
   await pay.click()
-  await expect(shopper.getByRole('alert').filter({ hasText: 'Your total is now ₹1,949. No money has been taken. Please check your order and place it again.' })).toBeVisible()
-  await expect(pay).toHaveText('Pay ₹1,949')
+  await expect(shopper.getByRole('alert').filter({ hasText: 'Your total is now ₹1,348. No money has been taken. Please check your order and place it again.' })).toBeVisible()
+  await expect(pay).toHaveText('Pay ₹1,348')
   expect(Number((await db<{ n: number }[]>`select count(*)::int as n from orders`)[0]!.n)).toBe(ordersBefore)
   await shopper.goto('/products/the-linen-shirt')
-  await expect(shopper.getByText(/for ₹750 when you order by 1 pm\./)).toBeAttached()
+  await expect(shopper.getByText(/for ₹149 when you order by 1 pm\./)).toBeAttached()
+
+  // Switched off again: nothing offers or promises it.
+  await restoreStarting(page)
+  await expect(offered).toHaveValue('off')
+  await shopper.goto('/products/the-linen-shirt')
+  await expect(shopper.getByText('Free delivery on orders of ₹999 or more, and ₹79 on smaller orders.', { exact: false })).toBeAttached()
+  await expect(shopper.getByText(/Express next[- ]day/)).toHaveCount(0)
   await shopper.close()
 })
 
@@ -268,15 +279,18 @@ test('the store’s name and wordmark: changed in Store details, followed by the
   await shop.close()
 })
 
-test('a manager sees the store’s settings but cannot change them', async ({ page }) => {
+test('a manager changes the policies, and sees the store’s other settings without changing them', async ({ page }) => {
+  // The money rules are owners' and managers' (MONOCUFF.md §5).
   await signIn(page, 'manager', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
-  await expect(page.getByText('You can see these settings but not change them. Only owners can.')).toBeVisible()
-  await expect(page.getByLabel('Days to return')).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
+  await expect(page.getByText('You can see these settings but not change them.', { exact: false })).toHaveCount(0)
+  await expect(page.getByLabel('Days to return')).toBeEnabled()
+  await expect(page.getByLabel('Standard delivery fee')).toBeEnabled()
+  await expect(page.getByLabel('Cash on delivery fee')).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
   for (const path of ['/admin/settings/store', '/admin/settings/contact', '/admin/settings/delivery']) {
     await page.goto(path)
     await expect(page.getByText('You can see these settings but not change them. Only owners can.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   }
 })

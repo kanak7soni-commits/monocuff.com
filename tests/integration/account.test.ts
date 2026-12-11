@@ -234,6 +234,21 @@ describe('returns and payments for the account pages', () => {
     expect((await paymentsForOrders(ids)).size).toBe(0)
   })
 
+  it('lists the seeded orders with their fees: ₹79 for delivery on MC-0287 alone (MONOCUFF.md §5)', async () => {
+    const list = await listOrdersForUser(await userId(ANANYA))
+    const figures = Object.fromEntries(list.map((o) => [o.number, { deliveryFee: o.deliveryFee, codFee: o.codFee, total: o.total }]))
+    expect(figures).toMatchObject({
+      'MC-0287': { deliveryFee: 79_00, codFee: 0, total: 778_00 },
+      'MC-0322': { deliveryFee: 0, codFee: 0, total: 1_848_00 },
+      'MC-0371': { deliveryFee: 0, codFee: 0, total: 1_848_00 },
+      'MC-0396': { deliveryFee: 0, codFee: 0, total: 1_149_00 },
+    })
+    const mc0287 = list.find((o) => o.number === 'MC-0287')!
+    // ₹699 at 5% holds ₹33.29 of GST, and the ₹79 fee ₹3.76, split within Maharashtra.
+    expect(mc0287).toMatchObject({ feeGstRate: 5, deliveryFeeTax: 3_76, taxTotal: 33_29 + 3_76 })
+    expect(mc0287.cgst + mc0287.sgst).toBe(33_29 + 3_76)
+  })
+
   it('works out the return window from an order in the account list', async () => {
     const list = await listOrdersForUser(await userId(ANANYA))
     const mc0371 = list.find((o) => o.number === 'MC-0371')!

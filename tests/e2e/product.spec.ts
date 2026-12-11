@@ -95,11 +95,10 @@ test.describe('commerce components', () => {
     await expect(pin).toHaveValue('400050')
     await pin.press('Enter')
     await expect(section.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
-    await expect(section.getByText(/^Arrives (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d{1,2} [A-Z][a-z]+\. Free delivery\.$/)).toBeVisible()
-    // Before 1 pm the Product board's line; after it, the date express would arrive.
-    await expect(
-      section.getByText(/^Express (next day for ₹750 if you order by 1 pm|for ₹750 by [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+|for ₹750 by Monday if you order by 1 pm)\.$/),
-    ).toBeVisible()
+    await expect(section.getByText(/^Arrives (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d{1,2} [A-Z][a-z]+\.$/)).toBeVisible()
+    // Express is switched off to start with (MONOCUFF.md §5): the last line states the free-delivery rule instead.
+    await expect(section.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
+    await expect(section).not.toContainText(/express|next day/i)
     await expect(section.getByRole('button', { name: 'Change the PIN code' })).toBeFocused()
     expect(await page.evaluate(() => window.localStorage.getItem('monocuff_pin'))).toBe('400050')
 
@@ -107,13 +106,13 @@ test.describe('commerce components', () => {
     await page.reload()
     await expect(page.locator('#product').getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
 
-    // A PIN code outside the express cities has no express line.
+    // Another PIN code: its own date, and the same rule.
     await section.getByRole('button', { name: 'Change the PIN code' }).click()
     await expect(section.getByLabel('PIN code')).toBeFocused()
     await section.getByLabel('PIN code').fill('403001')
     await section.getByRole('button', { name: 'Check' }).click()
     await expect(section.getByText('Delivering to 403001, North Goa', { exact: true })).toBeVisible()
-    await expect(section.getByText('Express delivery is not available to this PIN code.', { exact: true })).toBeVisible()
+    await expect(section.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
 
     // A PIN code from a saved address is checked as the page opens.
     await expect(page.locator('#pin-known').getByText('Delivering to 110017, New Delhi', { exact: true })).toBeVisible()
@@ -159,17 +158,19 @@ test.describe('commerce components', () => {
     const promise = await known.locator('> *').first().boundingBox()
     expect(placeholder && promise ? Math.abs(promise.height - placeholder.height) : Infinity).toBeLessThanOrEqual(1)
 
-    // Whatever the hour: the express line's every form at its longest (EXPRESS_LINE_SAMPLES in
-    // src/lib/product-display.ts, the longest weekday and month) keeps the promise at the
-    // placeholder's height, so the evening's sentence moves nothing either.
-    const express = known.getByText(/^Express /)
+    // Whatever the hour, and whether express is on or off: the last line's every form at its longest
+    // (EXPRESS_LINE_SAMPLES in src/lib/product-display.ts, the longest weekday and month) keeps the
+    // promise at the placeholder's height, so the evening's sentence moves nothing either.
+    // The line is held by its element, as its words change below.
+    const last = (await known.getByText('Free delivery on orders of ₹999 or more.', { exact: true }).elementHandle())!
     for (const sentence of [
-      'Express next day for ₹750 if you order by 1 pm.',
-      'Express for ₹750 by Wednesday 30 September.',
-      'Express for ₹750 by Monday if you order by 1 pm.',
+      'Express next day for ₹149 if you order by 1 pm.',
+      'Express for ₹149 by Wednesday 30 September.',
+      'Express for ₹149 by Monday if you order by 1 pm.',
       'Express delivery is not available to this PIN code.',
+      'Free delivery on orders of ₹999 or more.',
     ]) {
-      await express.evaluate((element, text) => (element.textContent = text), sentence)
+      await last.evaluate((element, text) => (element.textContent = text), sentence)
       const height = await known.locator('> *').first().evaluate((element) => element.getBoundingClientRect().height)
       expect(placeholder ? Math.abs(height - placeholder.height) : Infinity, sentence).toBeLessThanOrEqual(1)
     }

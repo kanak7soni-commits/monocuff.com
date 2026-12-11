@@ -25,9 +25,9 @@ test.afterAll(async () => {
 const ANANYA = { typed: '98200 41873', e164: '+919820041873' }
 const KABIR = { typed: '98110 27364', e164: '+919811027364' }
 
-/** MC-0371 was delivered at 1.22 pm on 6 October; returns close 30 days later. */
+/** MC-0371 was delivered at 1.22 pm on 6 October; returns close 15 days later (MONOCUFF.md §5). */
 const MC0371_DELIVERED = '2026-10-06T13:22:00+05:30'
-const MC0371_RETURNS_CLOSE = Date.parse('2026-11-05T13:22:00+05:30')
+const MC0371_RETURNS_CLOSE = Date.parse('2026-10-21T13:22:00+05:30')
 /** RT-0119's refund is shown at the top of the account until it is due to arrive. */
 const RT0119_SHOWN_UNTIL = Date.parse('2026-11-02T23:59:59+05:30')
 
@@ -69,7 +69,7 @@ async function signIn(page: Page, who: { typed: string; e164: string }, next?: s
 
 /**
  * MC-0371 as seeded: only RT-0119 against it, delivered on 6 October. `deliveredDaysAgo` moves
- * the delivery closer, so a return can be requested once the real 30 days have passed.
+ * the delivery closer, so a return can be requested once the real 15 days have passed.
  */
 async function resetMC0371(deliveredDaysAgo?: number) {
   const [order] = await db<{ id: string }[]>`select id from orders where number = 'MC-0371'`
@@ -137,7 +137,7 @@ test.describe('Orders & returns', () => {
     await expect(earlier.getByRole('link', { name: 'Book a repair for order MC-0322' })).toBeVisible()
     if (Date.now() < MC0371_RETURNS_CLOSE) {
       await expect(earlier.getByRole('link', { name: 'Return the Seersucker Shirt' })).toHaveAttribute('href', '/account/orders/MC-0371/return')
-      await expect(earlier).toContainText('Returns open until 5 November')
+      await expect(earlier).toContainText('Returns open until 21 October')
     }
     await check(page)
 
@@ -202,11 +202,41 @@ test.describe('Orders & returns', () => {
     await expect(page).toHaveURL(/\/account\/orders\/MC-0396$/)
   })
 
-  test('returns follow the 30-day window, and repairs come after it', async ({ page }) => {
+  test('the invoice gives the delivery fee a row of its own, with its taxable value, rate and GST', async ({ page }) => {
+    // MC-0287: the Cuban Collar Shirt at ₹699 and ₹79 for delivery below ₹999 (MONOCUFF.md §5), in Maharashtra.
+    await signIn(page, ANANYA, '/invoice/MC-0287')
+    const invoice = page.getByRole('article', { name: 'Tax invoice' })
+    const items = invoice.getByRole('table', { name: 'Items, taxable value and GST' })
+    const shirt = items.getByRole('row', { name: /The Cuban Collar Shirt/ })
+    await expect(shirt).toContainText('₹665.71')
+    await expect(shirt).toContainText('₹699.00')
+    // The fee is taxed with the goods, at their 5%: ₹75.24 and ₹1.88 each of CGST and SGST.
+    const delivery = items.getByRole('row', { name: /^Delivery/ })
+    await expect(delivery).toContainText('996812')
+    await expect(delivery).toContainText('₹75.24')
+    await expect(delivery).toContainText('2.5%')
+    await expect(delivery).toContainText('₹1.88')
+    await expect(delivery).toContainText('₹79.00')
+    await expect(items.getByRole('row', { name: /Cash on delivery fee/ })).toHaveCount(0)
+    // The rows add up to the order's total.
+    await expect(invoice).toContainText('Rupees seven hundred and seventy-eight only')
+    await expect(invoice.locator('dt', { hasText: /^Total$/ }).locator('xpath=following-sibling::dd')).toHaveText('₹778.00')
+    await check(page)
+
+    // The order page states the fee too.
+    await page.goto('/account/orders/MC-0287')
+    const summary = main(page).getByRole('region', { name: 'Order summary' })
+    await expect(summary).toContainText('Delivery₹79')
+    await expect(summary).toContainText('Total₹778')
+    await expect(main(page)).toContainText('₹79 delivery charge')
+    await expect(main(page)).toContainText('Paid ₹778 by UPI')
+  })
+
+  test('returns follow the 15-day window, and repairs come after it', async ({ page }) => {
     await resetMC0371()
     await signIn(page, ANANYA, '/account/orders/MC-0322/return')
     await expect(page.getByRole('heading', { level: 1, name: 'Return items' })).toBeVisible()
-    await expect(main(page)).toContainText('Order MC-0322 was delivered on 18 August. The 30-day return window closed on Thursday 17 September')
+    await expect(main(page)).toContainText('Order MC-0322 was delivered on 18 August. The 15-day return window closed on Wednesday 2 September')
     await expect(main(page).getByRole('link', { name: 'Book a repair' })).toHaveAttribute('href', '/services/fittings#repairs')
     await check(page)
 
@@ -216,25 +246,25 @@ test.describe('Orders & returns', () => {
     // A finished return names its pieces as the return card and the Account board do.
     await expect(main(page)).toContainText('Return RT-0119: ₹949 refunded for the Madras Check Shirt on 24 October.')
     if (Date.now() < MC0371_RETURNS_CLOSE) {
-      await expect(main(page)).toContainText('Free returns and exchanges until Thursday 5 November, with doorstep pickup.')
+      await expect(main(page)).toContainText('Free returns and exchanges until Wednesday 21 October, with doorstep pickup.')
       await main(page).getByRole('link', { name: 'Return or exchange' }).click()
       await expect(page).toHaveURL(/\/account\/orders\/MC-0371\/return$/)
-      await expect(main(page)).toContainText('From order MC-0371, delivered 6 October. Returns are open until 5 November.')
+      await expect(main(page)).toContainText('From order MC-0371, delivered 6 October. Returns are open until 21 October.')
       // The Seersucker Shirt is the one item left, so it starts chosen; the Madras Check Shirt has been refunded.
       await expect(main(page).getByRole('checkbox', { name: 'The Seersucker Shirt' })).toBeChecked()
       await expect(main(page).getByRole('checkbox', { name: 'The Madras Check Shirt' })).toBeDisabled()
       await expect(main(page)).toContainText('Returned. Refund issued on 24 October.')
     } else {
-      await expect(main(page)).toContainText('The return window closed on Thursday 5 November.')
+      await expect(main(page)).toContainText('The return window closed on Wednesday 21 October.')
       await expect(main(page).getByRole('link', { name: 'Return or exchange' })).toHaveCount(0)
       await page.goto('/account/orders/MC-0371/return')
-      await expect(main(page)).toContainText('The 30-day return window closed on Thursday 5 November')
+      await expect(main(page)).toContainText('The 15-day return window closed on Wednesday 21 October')
     }
     await check(page)
   })
 
   test('requests a return with a doorstep pickup and sees the return number', async ({ page }) => {
-    // Once the real 30 days have passed, MC-0371 is moved to a delivery two days ago.
+    // Once the real 15 days have passed, MC-0371 is moved to a delivery two days ago.
     await resetMC0371(Date.now() < MC0371_RETURNS_CLOSE - 86_400_000 ? undefined : 2)
     await signIn(page, ANANYA, '/account/orders/MC-0371/return')
     const form = main(page)

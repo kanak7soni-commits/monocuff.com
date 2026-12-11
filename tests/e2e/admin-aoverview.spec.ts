@@ -69,9 +69,9 @@ async function orderToPack(): Promise<{ id: string; number: string }> {
   const placed = new Date(`${istDate(new Date())}T00:00:01+05:30`)
   const address = { fullName: 'Meera Iyer', mobile: '+919900155501', pin: '560001', line1: '22 Lavelle Road', line2: 'Ashok Nagar', landmark: null, city: 'Bengaluru', stateCode: '29', stateName: 'Karnataka' }
   const [order] = await db<{ id: string }[]>`
-    insert into orders (number, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, subtotal, tax_total, igst, total,
+    insert into orders (number, email, mobile, status, payment_status, payment_method, delivery_method, delivery_fee, fee_gst_rate, delivery_fee_tax, subtotal, tax_total, igst, total,
       place_of_supply, shipping_address, estimated_delivery, placed_at, created_at)
-    values (${number}, 'meera.iyer@example.in', '+919900155501', 'confirmed', 'paid', 'card', 'standard', 0, 99900, 4757, 4757, 99900,
+    values (${number}, 'meera.iyer@example.in', '+919900155501', 'confirmed', 'paid', 'card', 'standard', 0, 5, 0, 99900, 4757, 4757, 99900,
       '29', ${db.json(address)}, ${istDate(new Date(Date.now() + 3 * 86_400_000))}, ${placed}, ${placed})
     returning id`
   return { id: order!.id, number }

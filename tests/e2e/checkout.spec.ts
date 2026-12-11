@@ -222,12 +222,13 @@ test.describe('checkout', () => {
     await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
     await placeButton(page).click()
 
-    // The gateway's own page: not the shop's, and clearly in test mode.
+    // The gateway's own page: not the shop's, and clearly in test mode. It asks for the order's
+    // total: the ₹699 shirt and ₹79 for delivery (MONOCUFF.md §5).
     await page.waitForURL(/\/pay\/test\/[0-9a-f-]{36}$/)
     await expect(page).toHaveTitle('Test payment gateway')
     await expect(page.getByRole('heading', { level: 1, name: 'Test payment gateway' })).toBeVisible()
     await expect(main(page).getByText('Test mode. No money will be taken.')).toBeVisible()
-    await expect(main(page).getByText('₹699').first()).toBeVisible()
+    await expect(main(page).getByText('₹778').first()).toBeVisible()
     await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached()
     await check(page)
 
@@ -236,12 +237,12 @@ test.describe('checkout', () => {
     await g.getByLabel('Card number').fill('4111 1111 1111 1112')
     await g.getByLabel('Expiry date (MM/YY)').fill('0829')
     await g.getByLabel('CVV').fill('123')
-    await page.getByRole('button', { name: 'Pay ₹699' }).click()
+    await page.getByRole('button', { name: 'Pay ₹778' }).click()
     await expect(g.getByText('Check the card number.')).toBeVisible()
     await expect(g.getByLabel('Card number')).toBeFocused()
 
     await g.getByLabel('Card number').fill('4111 1111 1111 1111')
-    await page.getByRole('button', { name: 'Pay ₹699' }).click()
+    await page.getByRole('button', { name: 'Pay ₹778' }).click()
     const otp = g.getByLabel('One-time password')
     await expect(otp).toBeFocused()
     await otp.fill('000000')
@@ -251,7 +252,7 @@ test.describe('checkout', () => {
     await page.getByRole('button', { name: 'Submit' }).click()
 
     await expectConfirmation(page, 'Meera')
-    await expect(main(page).getByText('Paid ₹699 by card')).toBeVisible()
+    await expect(main(page).getByText('Paid ₹778 by card')).toBeVisible()
     await expect(main(page).getByText('Card ending 1111')).toBeVisible()
     await check(page)
   })
@@ -299,14 +300,16 @@ test.describe('checkout', () => {
     const drawer = await addToBag(page, 'the-oxford-shirt', 'M', 'Sage')
     await goToCheckout(page, drawer)
     await fillContactAndAddress(page)
+    // The Oxford Shirt at ₹999 travels free; cash on delivery adds its ₹49 fee (MONOCUFF.md §5).
     await page.getByRole('radio', { name: 'Cash on delivery' }).check()
-    await expect(main(page).getByText(/^Please keep ₹999 ready for the courier\./)).toBeVisible()
+    await expect(main(page).getByText(/^Please keep ₹1,048 ready for the courier\./)).toBeVisible()
     await expect(placeButton(page)).toHaveText('Place order')
     await placeButton(page).click()
 
     await expectConfirmation(page, 'Meera')
     const c = main(page)
-    await expect(c.getByText('Pay ₹999 on delivery')).toBeVisible()
+    await expect(c.getByText('Pay ₹1,048 on delivery')).toBeVisible()
+    await expect(c.getByText('Cash on delivery, including the ₹49 fee. Please keep the amount ready when your parcel arrives.')).toBeVisible()
     await expect(c.getByText('To pay in cash on delivery')).toBeVisible()
     expect(await stockOf('the-oxford-shirt', 'M', 'Sage')).toBe(before - 1)
     // WhatsApp updates were not chosen, so the page offers them.
@@ -474,8 +477,10 @@ test.describe('checkout', () => {
     await expect(m.getByLabel('Landmark')).toHaveValue('Opposite Otters Club')
     await expect(m.getByLabel('City')).toHaveValue('Mumbai')
     await expect(m.getByLabel('State')).toHaveValue('27')
-    // Express delivery is offered in Mumbai.
-    await expect(page.getByRole('radio', { name: /^Express delivery/ })).toBeVisible()
+    // Express delivery is switched off to start with (MONOCUFF.md §5): not offered, even in Mumbai.
+    await expect(page.getByRole('radio', { name: 'Standard delivery' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: /^Express delivery/ })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Delivery method' })).not.toContainText(/express|next day/i)
     await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0)
     await check(page)
   })
@@ -571,5 +576,129 @@ test.describe('checkout', () => {
       await page.goto(path)
       await expectNotFound(page)
     }
+  })
+})
+
+/*
+ * The money rules (MONOCUFF.md §5) as a shopper meets them: free standard delivery from ₹999 of
+ * shirts and ₹79 below, said in the bag with how much more makes it free; cash on delivery's ₹49
+ * fee, added only when cash is chosen; and a fee changed in the office reaching the next order.
+ */
+test.describe('delivery and cash on delivery fees', () => {
+  /** The order summary in view: beside the form from 1080 px, behind "Show order summary" below. */
+  async function checkoutSummary(page: Page): Promise<Locator> {
+    const toggle = page.getByRole('button', { name: 'Show order summary' })
+    if (await toggle.isVisible()) await toggle.click()
+    return page.getByRole('region', { name: 'Order summary' }).filter({ visible: true })
+  }
+
+  test('the bag says how much more makes delivery free, and drops the fee once it is reached', async ({ page }) => {
+    // The Cuban Collar Shirt at ₹699: ₹79 for delivery below ₹999.
+    const drawer = await addToBag(page, 'the-cuban-collar-shirt', 'M', 'Ecru')
+    const summary = drawer.getByRole('region', { name: 'Order summary' })
+    await expect(summary).toContainText('Delivery₹79')
+    await expect(summary).toContainText('Total₹778')
+    // Said where a screen reader hears it change.
+    const progress = summary.locator('p[aria-live="polite"]')
+    await expect(progress).toHaveText('Add ₹300 more for free delivery.')
+    await check(page)
+
+    // A second one reaches ₹999: delivery is free and the line has nothing more to say. Once its
+    // contents change, the drawer is simply the bag.
+    await drawer.getByRole('button', { name: 'Increase quantity of the Cuban Collar Shirt' }).click()
+    const bagDrawer = page.getByRole('dialog', { name: /^(Added to your bag|Your bag)/ })
+    await expect(bagDrawer.getByText('Quantity of the Cuban Collar Shirt: 2')).toBeAttached()
+    const after = bagDrawer.getByRole('region', { name: 'Order summary' })
+    await expect(after).toContainText('DeliveryFree')
+    await expect(after).toContainText('Total₹1,398')
+    await expect(after.locator('p[aria-live="polite"]')).toHaveText('')
+
+    // The bag page says the same.
+    await page.goto('/bag')
+    const bag = main(page).getByRole('region', { name: 'Order summary' })
+    await expect(bag).toContainText('DeliveryFree')
+    await main(page).getByRole('button', { name: 'Decrease quantity of the Cuban Collar Shirt' }).click()
+    await expect(bag).toContainText('Delivery₹79')
+    await expect(bag.locator('p[aria-live="polite"]')).toHaveText('Add ₹300 more for free delivery.')
+  })
+
+  test('checkout adds the cash on delivery fee only when cash is chosen, and the order keeps it', async ({ page }) => {
+    const drawer = await addToBag(page, 'the-cuban-collar-shirt', 'L', 'Bottle green')
+    await goToCheckout(page, drawer)
+    await fillContactAndAddress(page)
+    const m = main(page)
+    // Paid online: ₹699 and ₹79 for delivery.
+    await expect(page.getByRole('radio', { name: /^Standard delivery/ })).toBeChecked()
+    await expect(placeButton(page)).toHaveText('Pay ₹778')
+    // The choice says what cash on delivery costs before it is chosen.
+    await expect(m.getByText('Pay in cash when your order arrives, for a fee of ₹49')).toBeVisible()
+    let summary = await checkoutSummary(page)
+    await expect(summary).toContainText('Delivery, arrives')
+    await expect(summary).toContainText('₹79')
+    await expect(summary).not.toContainText('Cash on delivery fee')
+    await expect(summary.locator('p[aria-live="polite"]')).toHaveText('Add ₹300 more for free delivery.')
+
+    await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+    await expect(m.getByText(/^Please keep ₹827 ready for the courier\./)).toBeVisible()
+    await expect(placeButton(page)).toHaveText('Place order')
+    summary = await checkoutSummary(page)
+    await expect(summary).toContainText('Cash on delivery fee₹49')
+    await expect(summary).toContainText('Total₹827')
+
+    // Back to UPI: the fee goes.
+    await page.getByRole('radio', { name: 'UPI' }).check()
+    await expect(placeButton(page)).toHaveText('Pay ₹778')
+    await expect(summary).not.toContainText('Cash on delivery fee')
+    await check(page)
+
+    await page.getByRole('radio', { name: 'Cash on delivery' }).check()
+    await placeButton(page).click()
+    const number = await expectConfirmation(page, 'Meera')
+    const c = main(page)
+    await expect(c.getByText('Pay ₹827 on delivery')).toBeVisible()
+    await expect(c.getByText('Cash on delivery, including the ₹49 fee. Please keep the amount ready when your parcel arrives.')).toBeVisible()
+    const confirmed = c.getByRole('region', { name: 'Order summary' })
+    await expect(confirmed).toContainText('Cash on delivery fee₹49')
+    await expect(confirmed).toContainText('Total₹827')
+    const [order] = await db<{ delivery_fee: number; cod_fee: number; cod_fee_tax: number; total: number }[]>`
+      select delivery_fee, cod_fee, cod_fee_tax, total from orders where number = ${number}`
+    expect(order).toEqual({ delivery_fee: 79_00, cod_fee: 49_00, cod_fee_tax: 2_33, total: 827_00 })
+    // The text message asks for the amount with its fees.
+    const [message] = await db<{ body: string }[]>`
+      select body from outbox where template = 'order-confirmed' and body like ${`%${number}%`} order by created_at desc limit 1`
+    expect(message!.body).toContain('please keep ₹827 ready in cash for the courier (with ₹79 for delivery and ₹49 for cash on delivery)')
+  })
+
+  test.describe('with the fees changed in the office', () => {
+    test.beforeAll(async ({ browser }) => {
+      await setPolicies(browser, { 'Standard delivery fee': '99', 'Free standard delivery from': '1,499' }, { 'Express delivery': 'Offered' })
+    })
+    test.afterAll(async ({ browser }) => {
+      await restorePolicies(browser)
+    })
+
+    test('a new order is charged the fees set, and express is offered once it is switched on', async ({ page }) => {
+      // The Linen Shirt at ₹1,199: below the new ₹1,499, so ₹99 for delivery.
+      const drawer = await addToBag(page, 'the-linen-shirt', 'M', 'Sand')
+      const summary = drawer.getByRole('region', { name: 'Order summary' })
+      await expect(summary).toContainText('Delivery₹99')
+      await expect(summary.locator('p[aria-live="polite"]')).toHaveText('Add ₹300 more for free delivery.')
+      await goToCheckout(page, drawer)
+      await fillContactAndAddress(page)
+      await expect(placeButton(page)).toHaveText('Pay ₹1,298')
+      // Express, switched on, is offered in Mumbai at its starting ₹149, with the day it arrives.
+      const express = page.getByRole('radio', { name: /^Express delivery/ })
+      await expect(express).toBeVisible()
+      await expect(page.getByRole('group', { name: 'Delivery method' })).toContainText('₹149')
+      await express.check()
+      await expect(placeButton(page)).toHaveText('Pay ₹1,348')
+      await page.getByRole('radio', { name: /^Standard delivery/ }).check()
+      await page.getByRole('radio', { name: 'Credit or debit card' }).check()
+      await placeButton(page).click()
+      await page.waitForURL(/\/pay\/test\//)
+      const [order] = await db<{ delivery_fee: number; total: number }[]>`
+        select delivery_fee, total from orders where email = ${GUEST.email} order by created_at desc limit 1`
+      expect(order).toEqual({ delivery_fee: 99_00, total: 1_298_00 })
+    })
   })
 })

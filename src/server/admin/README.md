@@ -88,7 +88,8 @@ needs content.view.
 | `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
 | `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.edit` | yes | no | no | Store details, contact and legal, policies and promises, delivery, appearance; restoring their versions |
+| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; restoring its versions (MONOCUFF.md §5) |
+| `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
 
 Hiding a button is a courtesy; the check is always on the server.
@@ -251,7 +252,10 @@ Track an order read the order at request time and show the new state on their ne
 
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
-  than the items sent back for a refund. `original` goes through the payment provider (the refund's
+  than the items sent back for a refund. A return refunds the items only: the order's delivery and
+  cash on delivery fees stay paid (MONOCUFF.md §5), and the refund dialogs say what was paid for
+  them; a manager can still refund them with Issue refund. Cancelling refunds everything taken,
+  the fees included. `original` goes through the payment provider (the refund's
   id is the idempotency key): the refund is first saved as pending in its own transaction, the
   provider is asked **outside any transaction** (no row stays locked while it answers, and a
   commit that fails afterwards cannot lose the id of money already sent), then a second

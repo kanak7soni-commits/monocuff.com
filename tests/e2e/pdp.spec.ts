@@ -238,8 +238,10 @@ test.describe('product page', () => {
     await delivery.getByLabel('PIN code').fill('400050')
     await delivery.getByRole('button', { name: 'Check' }).click()
     await expect(delivery.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
-    await expect(delivery.getByText(/^Arrives [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+\. Free delivery\.$/)).toBeVisible()
-    await expect(delivery.getByText('Free returns within 30 days, with doorstep pickup.')).toBeVisible()
+    await expect(delivery.getByText(/^Arrives [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+\.$/)).toBeVisible()
+    // The money rules (MONOCUFF.md §5): free delivery from ₹999, and 15 days to return.
+    await expect(delivery.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
+    await expect(delivery.getByText('Free returns within 15 days, with doorstep pickup.')).toBeVisible()
     await expect(delivery.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
 
     // Not 'networkidle': after a reload the header's prefetches can stay queued for about 30 s.

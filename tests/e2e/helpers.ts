@@ -122,16 +122,18 @@ async function asOwner(browser: Browser, path: string): Promise<Page> {
 }
 
 /**
- * Changes amounts on the office's Policies screen, by their labels ("Largest payment by UPI":
- * "2,000"), as the owner would. A shirt sits far below the starting limits (UPI to ₹1,00,000, cash
- * on delivery to ₹50,000), so the specs that test a limit lower it first and put
- * the starting version back afterwards with `restorePolicies`, through the office so the shop's
- * cache follows.
+ * Changes values on the office's Policies screen, by their labels, as the owner would: amounts
+ * typed ("Largest payment by UPI": "2,000") and choices picked by their words ("Express delivery":
+ * "Offered"). A shirt sits below the starting limits (UPI to ₹1,00,000, cash on delivery to
+ * ₹3,000) and express starts switched off (MONOCUFF.md §5), so the specs that test a limit lower it
+ * first, and those that test express switch it on, and put the starting version back afterwards
+ * with `restorePolicies`, through the office so the shop's cache follows.
  */
-export async function setPolicies(browser: Browser, amounts: Record<string, string>) {
+export async function setPolicies(browser: Browser, amounts: Record<string, string>, choices: Record<string, string> = {}) {
   const page = await asOwner(browser, '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
   for (const [label, value] of Object.entries(amounts)) await page.getByLabel(label, { exact: true }).fill(value)
+  for (const [label, value] of Object.entries(choices)) await page.getByLabel(label, { exact: true }).selectOption({ label: value })
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Policies: saved and on the shop now.')).toBeVisible()
   await page.context().close()

@@ -129,7 +129,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
     await expect(main.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
     await expect(main.getByRole('link', { name: /^Repairs/ })).toHaveAttribute('href', '/services/fittings#repairs')
   } else {
-    await expect(main.getByText(/^Delivery and returns are complimentary across India/)).toBeVisible()
+    await expect(main.getByText(/^Returns are complimentary across India/)).toBeVisible()
     await expect(main.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
   }
 
