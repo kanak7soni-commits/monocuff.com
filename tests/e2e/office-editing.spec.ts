@@ -208,7 +208,12 @@ test('a field’s problem clears once the field is changed, and a refused fabric
   const [menus] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
   const was = await address.inputValue()
   await address.fill('/{{season}}')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.click()
+  // The field's own check says the same as the server when the field is left, so wait for the
+  // server's answer (Saving back to Save) before correcting it.
+  await expect(page.getByRole('button', { name: 'Saving', exact: true })).toHaveCount(0)
+  await expect(save).toBeVisible()
   const refusal = /“Season” cannot be part of an address/
   await expect(page.getByRole('alert').filter({ hasText: refusal }).first()).toBeVisible()
   await expect(address).toHaveAttribute('aria-invalid', 'true')
@@ -236,6 +241,47 @@ test('a field’s problem clears once the field is changed, and a refused fabric
   expect(denim!.name).toBe('Denim')
 })
 
+
+test('a field corrected while its save is on its way gets no problem from the answer, and focus stays in it', async ({ page }) => {
+  await signIn(page, 'manager', '/admin/site/menus')
+  await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()
+  const address = page.getByRole('group', { name: 'Link 1' }).first().getByLabel('Address', { exact: true })
+  const [menus] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
+  const was = await address.inputValue()
+  // The save is held on its way until the field has been corrected.
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/admin/site/menus', async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
+  try {
+    await address.fill('/{{season}}')
+    const save = page.getByRole('button', { name: 'Save', exact: true })
+    await save.click()
+    const saving = page.getByRole('button', { name: 'Saving', exact: true })
+    await expect(saving).toHaveAttribute('aria-disabled', 'true')
+    await address.fill(was)
+    await expect(address).not.toHaveAttribute('aria-invalid', 'true')
+    release()
+    // The answer refuses what was sent, which the field no longer holds: no problem comes back to it,
+    // focus stays where the person is, and the line by the button says nothing was saved.
+    await expect(saving).toHaveCount(0)
+    await expect(save).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Nothing has been saved yet. Please try again.' })).toBeVisible()
+    await expect(address).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText(/“Season” cannot be part of an address/)).toHaveCount(0)
+    await expect(address).toBeFocused()
+    await expect(address).toHaveValue(was)
+  } finally {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+  const [after] = await db<{ version: number }[]>`select version from site_documents where key = 'settings.menus'`
+  expect(after!.version).toBe(menus!.version)
+})
 test('facts and links in the menus read in plain words beside the fields that hold them', async ({ page }) => {
   await signIn(page, 'manager', '/admin/site/menus')
   await expect(page.getByRole('heading', { level: 1, name: 'Menus and footer' })).toBeVisible()

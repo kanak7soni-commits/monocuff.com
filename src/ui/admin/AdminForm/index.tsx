@@ -1,10 +1,13 @@
 'use client'
 
-import { startTransition as notUrgent, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
+import { startTransition as notUrgent, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react'
 import type { AdminResult } from '@/lib/admin-result'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/Toast'
 import styles from './AdminForm.module.css'
+
+/** Said when a refusal's fields have all been changed since the form was sent. */
+export const NOT_SAVED = 'Nothing has been saved yet. Please try again.'
 
 /** A Server Action from src/app/actions/admin/* (or a function with the same shape). */
 export type AdminFormAction<Result extends AdminResult<object>> = (previous: Result | null, form: FormData) => Promise<Result>
@@ -31,7 +34,8 @@ export interface AdminForm<Result extends AdminResult<object>> {
  * An office form that sends its fields to a Server Action without leaving the page: what was
  * typed stays after a refusal (a form action would clear it), each field's problem is returned
  * by name to show beside it, focus moves to the first field with a problem (or to the message),
- * a field's problem clears as soon as that field is changed, the form cannot be sent twice while
+ * a field's problem clears as soon as that field is changed (and a field changed while the form
+ * was on its way gets none: what was judged is no longer there), the form cannot be sent twice while
  * it is working, and a success is confirmed in a toast.
  *
  *   const form = useAdminForm(updatePriceAction)
@@ -48,48 +52,63 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   // Whether a field of this form shows one of the refusal's problems (then the message is not repeated).
   const [shownByField, setShownByField] = useState(false)
   const [pending, startTransition] = useTransition()
-  // The fields changed since the last refusal (by name): their problem is no longer shown.
-  const [edited, setEdited] = useState<{ from: Result | null; names: ReadonlySet<string> }>({ from: null, names: new Set() })
+  // Each sending is numbered, and the fields changed since it are noted at once (by name): what the
+  // server judged is no longer what those fields hold, so their problems are not shown. A field
+  // changed while the form is on its way counts too: the refusal that comes back after it does not
+  // put a problem back on a field already corrected.
+  const sending = useRef<{ number: number; changed: Set<string> }>({ number: 0, changed: new Set() })
+  // The sending the result answers, and the fields rendered as changed since a sending.
+  const [answered, setAnswered] = useState(0)
+  const [edited, setEdited] = useState<{ sending: number; names: ReadonlySet<string> }>({ sending: 0, names: new Set() })
   const errors = useMemo(() => {
     const all = result && !result.ok ? (result.fieldErrors ?? {}) : {}
-    if (edited.from !== result || edited.names.size === 0) return all
+    if (edited.sending !== answered || edited.names.size === 0) return all
     return Object.fromEntries(Object.entries(all).filter(([name]) => !edited.names.has(name)))
-  }, [result, edited])
+  }, [result, answered, edited])
 
-  // After a refusal, a field with a problem that is changed (typed in, chosen) drops its problem at once.
-  // Listened for before the refusal is painted: a keystroke that comes as soon as the problem shows
-  // (before a passive effect would run) still clears it.
-  useLayoutEffect(() => {
-    if (!result || result.ok || !result.fieldErrors) return
-    const form = formRef.current
-    if (!form) return
-    const named = new Set(Object.keys(result.fieldErrors))
+  // From the first sending on, every change to a named field (typed in, chosen) is noted against the
+  // sending in hand. Listened for on the form itself, so no field has to report it.
+  const listening = useRef<{ form: HTMLFormElement; stop: () => void } | null>(null)
+  useEffect(() => () => listening.current?.stop(), [])
+  function listen(form: HTMLFormElement) {
+    if (listening.current?.form === form) return
+    listening.current?.stop()
     const changed = (event: Event) => {
       const name = (event.target as HTMLInputElement | null)?.name
-      if (!name || !named.has(name)) return
+      const now = sending.current
+      if (!name || now.changed.has(name)) return
+      now.changed.add(name)
+      const number = now.number
       // Not urgent: an urgent update from this listener renders before React's own change handler has
-      // read the keystroke, and the field (controlled by the same component) would lose it.
+      // read the keystroke, and the field (controlled by the same component) would lose it. An update
+      // function, so it adds to whatever the result's own note holds, in whichever order they render.
       notUrgent(() =>
         setEdited((current) => {
-          const names = current.from === result ? current.names : new Set<string>()
-          return names.has(name) ? current : { from: result, names: new Set([...names, name]) }
+          const names = current.sending === number ? current.names : new Set<string>()
+          return names.has(name) ? current : { sending: number, names: new Set([...names, name]) }
         }),
       )
     }
     form.addEventListener('input', changed)
     form.addEventListener('change', changed)
-    return () => {
-      form.removeEventListener('input', changed)
-      form.removeEventListener('change', changed)
+    listening.current = {
+      form,
+      stop: () => {
+        form.removeEventListener('input', changed)
+        form.removeEventListener('change', changed)
+      },
     }
-  }, [result])
+  }
 
-  // After a refusal, focus moves to the first field with a problem, in the form's order, else to the message.
+  // After a refusal, focus moves to the first field with a problem, in the form's order, else to the
+  // message; unless every field with a problem has been changed since (the person is already at it).
   useEffect(() => {
     if (!result || result.ok) return
     const form = formRef.current
     if (!form) return
-    const named = Object.keys(result.fieldErrors ?? {})
+    const all = Object.keys(result.fieldErrors ?? {})
+    const named = all.filter((name) => !sending.current.changed.has(name))
+    if (all.length > 0 && named.length === 0) return
     const field = [...form.elements].find((element): element is HTMLElement => {
       const name = (element as HTMLInputElement).name
       return Boolean(name) && named.includes(name) && (element as HTMLInputElement).type !== 'hidden'
@@ -100,10 +119,15 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
-    formRef.current = event.currentTarget
+    const form = event.currentTarget
+    formRef.current = form
+    listen(form)
+    // A new sending: what the fields hold now is what the server judges.
+    const number = sending.current.number + 1
+    sending.current = { number, changed: new Set() }
     // The button pressed is sent too when it has a name ("Save draft" and "Publish" in one form send `intent`).
     const submitter = (event.nativeEvent as SubmitEvent).submitter
-    const data = new FormData(event.currentTarget, submitter && submitter.getAttribute('name') ? submitter : undefined)
+    const data = new FormData(form, submitter && submitter.getAttribute('name') ? submitter : undefined)
     startTransition(async () => {
       let next: Result
       try {
@@ -111,15 +135,18 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
       } catch {
         next = { ok: false, message: 'That did not go through. Please check your connection and try again.' } as Result
       }
-      const form = formRef.current
+      // The fields changed while it was on its way (by name).
+      const changed = new Set(sending.current.number === number ? sending.current.changed : [])
       const shown =
         !next.ok &&
         Object.keys(next.fieldErrors ?? {}).some((name) => {
-          const element = form?.elements.namedItem(name)
-          return Boolean(element) && (element as HTMLInputElement).type !== 'hidden'
+          const element = formRef.current?.elements.namedItem(name)
+          return !changed.has(name) && Boolean(element) && (element as HTMLInputElement).type !== 'hidden'
         })
       startTransition(() => {
         setResult(next)
+        setAnswered(number)
+        setEdited({ sending: number, names: changed })
         setShownByField(shown)
         if (next.ok) {
           if (options.resetOnSuccess) formRef.current?.reset()
@@ -130,7 +157,17 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
     })
   }
 
-  const problem = result && !result.ok ? (shownByField ? null : [result.message, ...Object.values(errors).filter((m) => m !== result.message)].join(' ')) : null
+  // Refused, but every field it was about has been changed since (corrected while the form was on its
+  // way): nothing to point at, only that nothing was saved.
+  const allChanged = Boolean(result && !result.ok && result.fieldErrors && Object.keys(result.fieldErrors).length > 0 && Object.keys(result.fieldErrors).every((name) => !(name in errors)))
+  const problem =
+    result && !result.ok
+      ? shownByField
+        ? null
+        : allChanged
+          ? NOT_SAVED
+          : [result.message, ...Object.values(errors).filter((m) => m !== result.message)].join(' ')
+      : null
 
   return { onSubmit, pending, result, errors, problem }
 }
