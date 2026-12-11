@@ -391,7 +391,7 @@ and code, carrier.
 | Part | Status |
 |---|---|
 | Copy of Tenter, Next.js 16.5.1, test fixes | Done |
-| Brand (section 2) | In progress: design B chosen, its package in design/brand and section 2 filled in; being applied to the build |
+| Brand (section 2) | Done: design B (design/brand); the palette in tokens.css under its own names, Albert Sans as the house face, the drawn wordmark (src/theme/logo.ts, src/ui/Wordmark), the icons, manifest and share image (scripts/brand/icons.mjs), the running stitch and marker paper, 4:5 product images; DESIGN.md describes it. The home hero's cuff drawing, the making band and the fit and fabric card's extra rows wait for section 8 (DESIGN.md §7) |
 | Generated shirt images (4.5) | Done (scripts/shirtgen); the about page's and journal's stand-in photographs stay in public/images/editorial until section 8 |
 | Men only (3), catalogue and sizes (4) | Done: 10 shirts in 28 colourways, five fabrics, the shirt chart, shirt orders for the sample customers; a men-only guard replaces the toggle tests. Page words beyond the catalogue wait for section 8 |
 | Copy and content (8) | To do |

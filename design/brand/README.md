@@ -9,6 +9,7 @@ names added where the code took them.
 | `logo-wordmark.svg` | The wordmark: "monocuff" cut from Albert Sans SemiBold, the second o drawn as a four-hole shirt button. One colour (`currentColor`). At least 18 px tall; clear space of one button's width on every side. The build draws it from `src/theme/logo.ts` (`src/ui/Wordmark`). |
 | `logo-mark.svg` | The mark: a poplin four-hole button on madras green, on a 32-unit grid so it stays sharp at 16 px. The favicon, the app icons and the social avatar (`scripts/brand/icons.mjs` renders them). |
 | `logo-sheet.png` | The wordmark on each ground and at small sizes, and the mark from 512 px down to 16 px. |
+| `share.svg` | The 1200 × 630 share image: the cuff edge, the wordmark and "We only make shirts." on the oxford ground, its words outlined from Albert Sans SemiBold so it renders without the font. `scripts/brand/icons.mjs` renders it to `public/images/brand/share.png`. |
 | `palette.json` | The named colours, the roles they fill, and every contrast ratio (WCAG 2.2). `tokens` says how `src/theme/tokens.css` takes them. |
 | `type.md` | Albert Sans (house) and Schibsted Grotesk (shop): why, the weights, the type scale. |
 | `voice.md` | How monocuff writes, with sample lines. |

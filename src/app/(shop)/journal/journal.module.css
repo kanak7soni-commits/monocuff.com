@@ -241,8 +241,9 @@
     gap: 12px;
   }
 
+  /* 4:5, as the cards beside it are (and as StoryCard sizes a tile), so the words start level with their names. */
   .readNextCard > :first-child img {
-    aspect-ratio: 2 / 3;
+    aspect-ratio: 4 / 5;
   }
 }
 
