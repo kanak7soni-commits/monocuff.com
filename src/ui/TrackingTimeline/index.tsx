@@ -64,7 +64,7 @@ function Marker({ state }: { state: TrackingState }) {
 }
 
 /**
- * Shipment tracking as vertical steps (Account board): completed steps in loden with their date,
+ * Shipment tracking as vertical steps (Account board): completed steps in madras green with their date,
  * the latest update marked and set in a heavier weight with its time, and the steps still to come
  * in muted text along a dotted line. Times and dates use tabular figures.
  */

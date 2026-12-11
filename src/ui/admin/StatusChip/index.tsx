@@ -6,8 +6,8 @@ import styles from './StatusChip.module.css'
  * return, a size's stock, a product, a refund, a staff account. The label always says the status
  * in words; the tone only helps the eye.
  *
- * Tones: `attention` (manila: waiting on the office, such as an order to pack), `positive`
- * (loden: done well), `negative` (madder: failed, sold out, money owed back), `progress` (ink: on
+ * Tones: `attention` (sky: waiting on the office, such as an order to pack), `positive`
+ * (madras green: done well), `negative` (bengal red: failed, sold out, money owed back), `progress` (ink: on
  * its way), `neutral` (muted: nothing to do).
  */
 

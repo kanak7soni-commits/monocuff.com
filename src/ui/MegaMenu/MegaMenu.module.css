@@ -55,7 +55,7 @@
   text-underline-offset: 8px;
 }
 
-/* The current section, and the item whose panel is open: a madder underline. */
+/* The current section, and the item whose panel is open: the thread's underline. */
 .link[aria-current='page'],
 .link[data-open] {
   text-decoration: underline;

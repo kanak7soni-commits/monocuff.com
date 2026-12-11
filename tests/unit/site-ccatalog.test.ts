@@ -346,17 +346,20 @@ const appearance = (colours: AppearanceSettings['colours'] = {}, rest: Partial<A
 describe('the dye book', () => {
   it('is read from tokens.css: every named colour, the roles that use each, and the wordmark’s spacing', () => {
     expect(Object.keys(book.colours).sort()).toEqual([...NAMED_COLOURS].sort())
-    expect(book.roles['--ink']).toBe('indigo')
-    expect(book.roles['--ground']).toBe('chambray')
+    expect(book.roles['--ink']).toBe('ink')
+    expect(book.roles['--ground']).toBe('oxford')
+    expect(book.roles['--thread']).toBe('madras-green')
+    expect(book.roles['--sale']).toBe('bengal-red')
     expect(book.wordmarkTracking).toBe(0.34)
     expect(appearanceFromTokens(tokens).colours).toEqual(book.colours)
   })
 
   it('names each colour and says where it shows in the shop’s words, never a variable', () => {
-    expect(colourName('chambray-deep')).toBe('Chambray deep')
+    expect(colourName('oxford-deep')).toBe('Oxford deep')
+    expect(colourName('madras-green')).toBe('Madras green')
     expect(colourName('inv-muted')).toBe('Muted text on dark')
-    expect(rolesOf(book, 'indigo')).toEqual(expect.arrayContaining(['Text, icons and filled buttons']))
-    expect(rolesOf(book, 'chambray')).toContain('Page background')
+    expect(rolesOf(book, 'ink')).toEqual(expect.arrayContaining(['Text, icons and filled buttons', 'The shade behind drawers and dialogs']))
+    expect(rolesOf(book, 'oxford')).toContain('Page background')
     for (const key of NAMED_COLOURS) {
       const roles = rolesOf(book, key)
       expect(roles.length, key).toBeGreaterThan(0)
@@ -376,18 +379,18 @@ describe('the contrast check of a palette (DESIGN.md §4.3)', () => {
   })
 
   it('refuses faint muted text in plain words, beside the colour that was changed', () => {
-    const faint = appearance({ 'washed-indigo': '#9aa0b0' })
+    const faint = appearance({ graphite: '#9aa0b0' })
     const out = appearanceProblems(faint, book)
-    expect(Object.keys(out)).toEqual(['colours.washed-indigo'])
-    expect(out['colours.washed-indigo']).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)
+    expect(Object.keys(out)).toEqual(['colours.graphite'])
+    expect(out['colours.graphite']).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)
     const report = contrastReport(faint, book).filter((pair) => !pair.ok)
     expect(report.map((pair) => pair.label)).toEqual(expect.arrayContaining(['Muted text on the page background', 'Muted text on panels and drawers']))
   })
 
   it('names the pair beside both colours when both were changed, and beside the colour in front when neither was', () => {
-    const both = appearanceProblems(appearance({ indigo: '#8a8f99', chambray: '#c8ccd2' }), book)
-    expect(both['colours.indigo']).toMatch(/^Text on the page background is too faint to read/)
-    expect(both['colours.chambray']).toMatch(/too faint to read/)
+    const both = appearanceProblems(appearance({ ink: '#8a8f99', oxford: '#c8ccd2' }), book)
+    expect(both['colours.ink']).toMatch(/^Text on the page background is too faint to read/)
+    expect(both['colours.oxford']).toMatch(/too faint to read/)
   })
 
   it('says edges are too faint to see, plural labels with "are", and rounds the ratio down', () => {
@@ -405,12 +408,12 @@ describe('what the shop sets on <html>', () => {
     expect(appearanceStyle(appearance(), book)).toEqual({})
     expect(appearanceStyle(startingAppearance(book), book)).toEqual({})
     expect(appearanceStyle(appearanceFromTokens(tokens), book)).toEqual({})
-    expect(appearanceStyle(appearance({ indigo: book.colours.indigo.toUpperCase() }), book)).toEqual({})
+    expect(appearanceStyle(appearance({ ink: book.colours.ink.toUpperCase() }), book)).toEqual({})
   })
 
   it('is each colour, face and spacing that differs, as custom properties', () => {
-    expect(appearanceStyle(appearance({ madder: '#8a2b22' }, { houseFace: 'castoro', wordmarkTracking: 0.4 }), book)).toEqual({
-      '--c-madder': '#8a2b22',
+    expect(appearanceStyle(appearance({ 'bengal-red': '#8a2b22' }, { houseFace: 'castoro', wordmarkTracking: 0.4 }), book)).toEqual({
+      '--c-bengal-red': '#8a2b22',
       '--font-house-face': 'var(--font-house-castoro)',
       '--tracking-wordmark': '0.4em',
     })
@@ -420,8 +423,8 @@ describe('what the shop sets on <html>', () => {
 
   it('gives the browser bar the page background', () => {
     expect(themeColourOf(appearance(), book)).toBe(store.themeColor.toLowerCase())
-    expect(themeColourOf(appearance({ chambray: '#f4f1ea' }), book)).toBe('#f4f1ea')
-    expect(paletteOf(appearance({ chambray: '#F4F1EA' }), book).chambray).toBe('#f4f1ea')
+    expect(themeColourOf(appearance({ oxford: '#f4f1ea' }), book)).toBe('#f4f1ea')
+    expect(paletteOf(appearance({ oxford: '#F4F1EA' }), book).oxford).toBe('#f4f1ea')
   })
 })
 

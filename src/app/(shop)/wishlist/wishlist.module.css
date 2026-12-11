@@ -50,7 +50,7 @@
   color: var(--ink-muted);
 }
 
-/* "The Ink Coat has been removed from your wishlist. Undo": loden edge on calico. */
+/* "The Ink Coat has been removed from your wishlist. Undo": madras-green edge on poplin. */
 .notice {
   display: flex;
   justify-content: space-between;
@@ -200,7 +200,7 @@
   object-fit: cover;
 }
 
-/* The filled heart: a 44 px target with a calico plate, top right (as on the cards). */
+/* The filled heart: a 44 px target with a poplin plate, top right (as on the cards). */
 .heart {
   position: absolute;
   top: 0;
@@ -438,7 +438,7 @@
     grid-template-columns: var(--size-cols, repeat(auto-fill, minmax(44px, 1fr)));
   }
 
-  /* The full card's heart from 768 px (Wishlist board): a 44 px calico plate, 6 px in. */
+  /* The full card's heart from 768 px (Wishlist board): a 44 px poplin plate, 6 px in. */
   .heart {
     top: 6px;
     right: 6px;

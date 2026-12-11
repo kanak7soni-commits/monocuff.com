@@ -73,7 +73,7 @@ export interface WishlistButtonProps {
    */
   variant?: 'icon' | 'button' | 'square'
   /**
-   * For `icon`: `md` a 44 px calico plate (full cards), `sm` a 32 px plate inside the 44 px target
+   * For `icon`: `md` a 44 px poplin plate (full cards), `sm` a 32 px plate inside the 44 px target
    * (compact cards), `auto` the small plate on phones and the full one from 768 px.
    */
   size?: 'md' | 'sm' | 'auto'

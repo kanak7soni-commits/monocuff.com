@@ -32,7 +32,7 @@ export interface MegaMenuFeature {
 export interface MegaMenuItem {
   label: string
   href: string
-  /** The Sale item, in madder. */
+  /** The Sale item, in red. */
   sale?: boolean
   /** Category items open a panel; its feature tile shows a piece from that category. */
   panel?: { feature: MegaMenuFeature | null }
@@ -54,8 +54,8 @@ const CLOSE_DELAY = 260
  * link with a separate chevron button (a disclosure: aria-expanded, aria-controls). A panel opens
  * on hover after a short delay, or with a click, Enter or Space on the chevron; it closes with
  * Esc (focus returns to the chevron), when the pointer or focus leaves, or on a press on the page
- * behind. The current section carries aria-current="page" and a madder underline; Sale is in
- * madder. Uses the path, so render it inside <Suspense>.
+ * behind. The current section carries aria-current="page" and the thread's underline; Sale is
+ * in red. Uses the path, so render it inside <Suspense>.
  */
 export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
   const side = useSide()

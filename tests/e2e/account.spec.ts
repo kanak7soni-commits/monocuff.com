@@ -258,7 +258,7 @@ test.describe('Orders & returns', () => {
     const label = await form.getByText('Reason for return', { exact: true }).evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])
     const legend = form.getByRole('group', { name: 'Refund or exchange' }).locator('legend')
     expect(await legend.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual(label)
-    await expect(form.getByRole('radio', { name: /^Refund/ }).locator('xpath=ancestor::label/..')).toHaveCSS('box-shadow', 'rgb(26, 34, 56) 2px 0px 0px 0px inset')
+    await expect(form.getByRole('radio', { name: /^Refund/ }).locator('xpath=ancestor::label/..')).toHaveCSS('box-shadow', 'rgb(18, 24, 22) 2px 0px 0px 0px inset')
 
     const dates = form.getByRole('group', { name: 'Pickup date' }).getByRole('radio')
     await expect(dates).toHaveCount(3)

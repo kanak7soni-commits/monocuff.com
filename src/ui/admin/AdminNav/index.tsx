@@ -40,7 +40,7 @@ function currentFor(item: AdminNavItem, pathname: string): 'page' | 'true' | und
  * on the left with every group and section, which stays in view while the page scrolls. Below
  * that, compact: the four groups in one row, then the sections of the group in use (four to a row
  * on phones, one row on tablets), so every section is at most two presses away and the page is
- * not pushed down by twenty-odd links. The current section is underlined in madder and carries
+ * not pushed down by twenty-odd links. The current section is underlined with the thread and carries
  * `aria-current` ("page" on the section's own page, "true" on a page inside it, such as an
  * order), as does its group. Reads the path, so render it inside a Suspense boundary.
  */

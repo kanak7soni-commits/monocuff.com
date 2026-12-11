@@ -33,7 +33,7 @@ export interface ContrastPair {
   edge?: true
 }
 
-/** Text roles on the light grounds, the inverse text on indigo deep, and the controls' edge. */
+/** Text roles on the light grounds, the inverse text on the dark ground, and the controls' edge. */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ...(
     [
@@ -43,14 +43,14 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
       ['--negative', 'Error messages', true],
       ['--sale', 'Sale prices', true],
       ['--positive', '“In stock” and “Delivered”', true],
-      ['--chalk', 'The chalk mark', false],
+      ['--chalk', 'The running stitch', false],
     ] as const
   ).flatMap(([text, label, plural]): ContrastPair[] => [
     { text, ground: '--ground', min: 4.5, label: `${label} on the page background`, ...(plural ? { plural: true as const } : {}) },
     { text, ground: '--surface', min: 4.5, label: `${label} on panels and drawers`, ...(plural ? { plural: true as const } : {}) },
   ]),
-  { text: '--ink', ground: '--tag', min: 4.5, label: 'Text on woven labels and tags' },
-  { text: '--ink-muted', ground: '--tag', min: 4.5, label: 'Muted text on woven labels and tags' },
+  { text: '--ink', ground: '--tag', min: 4.5, label: 'Text on neck labels and cuff tickets' },
+  { text: '--ink-muted', ground: '--tag', min: 4.5, label: 'Muted text on neck labels and cuff tickets' },
   { text: '--surface', ground: '--ink', min: 4.5, label: 'Words on filled buttons' },
   { text: '--inverse-text', ground: '--inverse', min: 4.5, label: 'Headings on the footer', plural: true },
   { text: '--inverse-muted', ground: '--inverse', min: 4.5, label: 'Muted text on the footer' },
@@ -84,7 +84,7 @@ export function contrastMessage({ pair, ratio }: ContrastFailure): string {
 
 /**
  * The colour of each role in a stylesheet like tokens.css: the custom properties of its :root,
- * following var() references, with `overrides` (named colours, "--c-indigo") taking precedence.
+ * following var() references, with `overrides` (named colours, "--c-ink") taking precedence.
  */
 export function roleColours(css: string, overrides: Record<string, string> = {}): (role: string) => string {
   const declared = new Map<string, string>()

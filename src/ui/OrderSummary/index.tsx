@@ -68,7 +68,7 @@ export function itemCountLabel(count: number): string {
 
 /**
  * The order summary (internally "the docket"): item rows, a perforation, then Subtotal,
- * Delivery and Gift wrap, the Total, "Includes GST of ₹…" and the no-cost EMI line. Calico,
+ * Delivery and Gift wrap, the Total, "Includes GST of ₹…" and the no-cost EMI line. Poplin,
  * no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
  * it can take `renderLine` for editable bag rows.
  */

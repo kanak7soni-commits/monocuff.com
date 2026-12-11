@@ -496,10 +496,10 @@ describe('the appearance', () => {
 
   it('refuses a palette whose text would be too faint, naming the pair beside the colour, and saves nothing', async () => {
     const before = await readDocument('settings.appearance')
-    const faint = { ...before.value, colours: { ...before.value.colours, 'washed-indigo': '#9aa0b0' } }
+    const faint = { ...before.value, colours: { ...before.value.colours, graphite: '#9aa0b0' } }
     const result = await save(faint)
     expect(result.ok).toBe(false)
-    expect(errorsOf(result)['colours.washed-indigo']).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)
+    expect(errorsOf(result)['colours.graphite']).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)
     expect(result.message).toMatch(/too faint to read.*Nothing has been saved yet\.$/)
     expect((await readDocument('settings.appearance')).info.version).toBe(before.info.version)
   })
@@ -514,11 +514,11 @@ describe('the appearance', () => {
 
   it('saves a palette that passes, live on the shop at once, and audited', async () => {
     const before = await readDocument('settings.appearance')
-    const value = { ...before.value, colours: { ...before.value.colours, madder: '#8a2b22' }, houseFace: 'brygada-1918' as const }
+    const value = { ...before.value, colours: { ...before.value.colours, 'bengal-red': '#8a2b22' }, houseFace: 'brygada-1918' as const }
     const saved = await save(value)
     expect(saved).toMatchObject({ ok: true, version: before.info.version + 1 })
     expect(tagsExpired()).toEqual(expect.arrayContaining(['site:settings']))
-    expect((await getSettings()).appearance).toMatchObject({ houseFace: 'brygada-1918', colours: expect.objectContaining({ madder: '#8a2b22' }) })
+    expect((await getSettings()).appearance).toMatchObject({ houseFace: 'brygada-1918', colours: expect.objectContaining({ 'bengal-red': '#8a2b22' }) })
     const [entry] = await listActions({ entity: 'document', entityId: 'settings.appearance' }, { limit: 1 })
     expect(entry).toMatchObject({ action: 'document.saved' })
   })
@@ -526,7 +526,7 @@ describe('the appearance', () => {
   it('refuses to restore a version that fails the check, and restores one that passes', async () => {
     const document = await readDocument('settings.appearance')
     // A version kept before the check existed, or saved by another means: its muted text is too faint.
-    const faint = appearanceSettingsSchema.parse({ ...document.value, colours: { ...document.value.colours, 'washed-indigo': '#a9aebb' } })
+    const faint = appearanceSettingsSchema.parse({ ...document.value, colours: { ...document.value.colours, graphite: '#a9aebb' } })
     const owner = await actor('owner')
     const [revision] = await db
       .insert(contentRevisions)

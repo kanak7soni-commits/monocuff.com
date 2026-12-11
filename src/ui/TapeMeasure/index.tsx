@@ -14,7 +14,7 @@ export interface TapeMeasureProps {
 const TICKS = Array.from({ length: 11 }, (_, index) => index) // every 10 %
 
 /**
- * Progress through a collection, drawn as a tape measure: a manila scale with a tick every 10 %,
+ * Progress through a collection, drawn as a tape measure: a sky scale with a tick every 10 %,
  * a longer tick at each end and the middle, and the length shown so far filled in.
  */
 export function TapeMeasure({ shown, total, label, className }: TapeMeasureProps) {

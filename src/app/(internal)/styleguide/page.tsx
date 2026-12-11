@@ -57,10 +57,10 @@ export default function StyleguidePage() {
         <Section
           id="selvedge"
           title="The selvedge edge"
-          lede="The signature, one per surface: 1 px indigo, 2 px calico, 1 px madder and 1 px calico. It tops every page, the leading edge of drawers and menus, and the footer; never a divider between sections."
+          lede="The signature, one per surface: 1 px ink, 2 px poplin, 1 px madras green and 1 px poplin, a cuff’s folded edge and its stitching. It tops every page, the leading edge of drawers and menus, and the footer; never a divider between sections."
         >
           <div className={styles.grid3}>
-            <Demo caption="Enlarged 12 times: 1 px indigo, 2 px calico, 1 px madder, 1 px calico">
+            <Demo caption="Enlarged 12 times: 1 px ink, 2 px poplin, 1 px madras green, 1 px poplin">
               <div className={styles.edgeEnlarged} />
             </Demo>
             <Demo caption="On the page ground">
@@ -69,7 +69,7 @@ export default function StyleguidePage() {
                 <span className={styles.wordmark}>{store.wordmark}</span>
               </div>
             </Demo>
-            <Demo caption="Inverse, on the footer's indigo">
+            <Demo caption="Inverse, on the footer’s dark green">
               <div className={`${styles.edgeSample} ${styles.edgeInverse} inverse`}>
                 <Selvedge inverse />
                 <span className={styles.wordmark}>{store.wordmark}</span>
@@ -133,7 +133,7 @@ export default function StyleguidePage() {
               </Button>
             </div>
             <span className={styles.inverseCaption}>
-              Inverse, on indigo grounds such as the footer, shown with keyboard focus: there the ring turns weld.
+              Inverse, on dark grounds such as the footer, shown with keyboard focus: there the ring turns sprig.
             </span>
           </div>
         </Section>
@@ -170,7 +170,7 @@ export default function StyleguidePage() {
           <Section
             id="woven-labels"
             title="Woven labels"
-            lede="Short facts, in capitals on manila. One label per card; product pages may carry two."
+            lede="Short facts, in capitals on sky, like the label inside a collar. One label per card; product pages may carry two."
             bare
           >
             <dl className={styles.labelList}>
@@ -185,7 +185,7 @@ export default function StyleguidePage() {
               <dt>
                 <WovenLabel tone="sale">Sale</WovenLabel>
               </dt>
-              <dd>With the price in madder: “₹47,950, was ₹68,500”</dd>
+              <dd>With the price in red: “₹47,950, was ₹68,500”</dd>
               <dt>
                 <WovenLabel>Made in Portugal</WovenLabel>
               </dt>
@@ -226,7 +226,7 @@ export default function StyleguidePage() {
         <Section
           id="fields"
           title="Form fields"
-          lede="Labels sit above the field, never inside it. An error says what to do next, in madder with an icon, and the field border turns madder. Consent boxes are never ticked in advance. The email field is shown with keyboard focus."
+          lede="Labels sit above the field, never inside it. An error says what to do next, in red with an icon, and the field border turns red. Consent boxes are never ticked in advance. The email field is shown with keyboard focus."
         >
           <div className={styles.grid2}>
             <div className={styles.stackWide}>
@@ -343,7 +343,7 @@ export default function StyleguidePage() {
               ))}
             </RadioCardGroup>
             <span className={styles.cap}>
-              Request pickup was pressed before a date was chosen. The box turns madder and the reason is announced.
+              Request pickup was pressed before a date was chosen. The box turns red and the reason is announced.
             </span>
           </Section>
           <Section
@@ -485,7 +485,7 @@ export default function StyleguidePage() {
           <Section
             id="drawers"
             title="Drawers"
-            lede="The bag, sign-in and size guide open in a drawer from the right; on phones the filters rise as a sheet. The drawer slides in, then the madder thread runs along its top edge. Esc, the close button or a press on the shaded page closes it, and focus returns to the button that opened it."
+            lede="The bag, sign-in and size guide open in a drawer from the right; on phones the filters rise as a sheet. The drawer slides in, then the green thread runs along its top edge. Esc, the close button or a press on the shaded page closes it, and focus returns to the button that opened it."
             bare
           >
             <DrawerDemo />
@@ -537,7 +537,7 @@ export default function StyleguidePage() {
           <Section
             id="chalk"
             title="Tailor’s chalk"
-            lede="The one hand-made mark: blue chalk on light grounds, weld on indigo. One per screen at most, in editorial moments only; never on product, bag or checkout pages."
+            lede="The one hand-made mark: a running stitch, madras green on light grounds and sprig on dark ones. One per screen at most, in editorial moments only; never on product, bag or checkout pages."
             bare
           >
             <div className={styles.chalkRow}>
@@ -580,7 +580,7 @@ export default function StyleguidePage() {
         <Section
           id="empty-state"
           title="Pattern paper and empty states"
-          lede="Text always sits on calico. Pattern paper is used only for the drawing beside it."
+          lede="Text always sits on poplin. Marker paper is used only for the drawing beside it."
         >
           <div className={styles.empty}>
             <PatternPaper className={styles.emptyArt}>

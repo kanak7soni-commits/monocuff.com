@@ -3,7 +3,7 @@ import type { AnchorHTMLAttributes, ComponentPropsWithRef, ReactNode } from 'rea
 import styles from './Button.module.css'
 
 interface ButtonOwnProps {
-  /** `primary`: ink fill, one per view. `secondary`: thread outline. `text`: underlined. `inverse`: calico fill on indigo grounds. */
+  /** `primary`: ink fill, one per view. `secondary`: thread outline. `text`: underlined. `inverse`: poplin fill on dark grounds. */
   variant?: 'primary' | 'secondary' | 'text' | 'inverse'
   /** `md` 52 px primary / 48 px secondary; `lg` 56 px / 52 px. */
   size?: 'md' | 'lg'

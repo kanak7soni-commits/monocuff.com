@@ -16,7 +16,7 @@ export interface PriceProps {
 
 /**
  * Every amount in the shop: the shop font with proportional lining figures. A sale reads
- * "₹47,950 was ₹68,500", the sale price in madder and the earlier price struck through in muted,
+ * "₹47,950 was ₹68,500", the sale price in red and the earlier price struck through in muted,
  * and a screen reader hears "Sale price ₹47,950, was ₹68,500".
  */
 export function Price({ amount, was, size = 'md', className }: PriceProps) {

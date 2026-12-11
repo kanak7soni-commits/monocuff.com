@@ -1,4 +1,4 @@
-/* The views above the list: plain links, the current one underlined in madder as in the navigation. */
+/* The views above the list: plain links, the current one underlined with the thread as in the navigation. */
 .views {
   margin-bottom: var(--s-5);
   border-bottom: 1px solid var(--hairline);

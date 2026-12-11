@@ -111,7 +111,7 @@
   color: var(--ink-muted);
 }
 
-/* Low stock: a madder corner and the count in words. */
+/* Low stock: a corner in the thread's colour and the count in words. */
 .low {
   background-image: linear-gradient(225deg, var(--thread-text) 0 8px, transparent 8px);
 }

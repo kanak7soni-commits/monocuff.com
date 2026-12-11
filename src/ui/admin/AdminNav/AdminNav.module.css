@@ -65,7 +65,7 @@
   outline-offset: -2px;
 }
 
-/* The current section and its group: underlined in madder, as in the shop's navigation. */
+/* The current section and its group: underlined with the thread, as in the shop's navigation. */
 .link[aria-current],
 .groupLink[aria-current] {
   color: var(--ink);

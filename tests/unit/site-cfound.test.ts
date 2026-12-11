@@ -50,7 +50,7 @@ describe('the schemas', () => {
   it('accept every settings group, the appearance as tokens.css sets it, and the size charts', () => {
     for (const group of SETTINGS_GROUPS) expect(SETTINGS_SCHEMAS[group].safeParse(startingSettings[group]).success, group).toBe(true)
     const appearance = appearanceFromTokens(tokens)
-    expect(SETTINGS_SCHEMAS.appearance.parse(appearance).colours.indigo).toBe('#1a2238')
+    expect(SETTINGS_SCHEMAS.appearance.parse(appearance).colours.ink).toBe('#121816')
     expect(appearance.wordmarkTracking).toBeGreaterThan(0)
     expect(sizeChartsSchema.safeParse(sizeCharts).success).toBe(true)
   })
@@ -413,7 +413,7 @@ describe('the contrast check', () => {
   })
 
   it('refuses a palette that fails, naming the pair', () => {
-    const failures = contrastFailures(roleColours(tokens, { '--c-washed-indigo': '#9aa0b0' }))
+    const failures = contrastFailures(roleColours(tokens, { '--c-graphite': '#9aa0b0' }))
     expect(failures.length).toBeGreaterThan(0)
     // The wording staff read on Settings, Appearance (the ratio rounded down, so a pair just short never reads as passing).
     expect(contrastMessage(failures[0]!)).toMatch(/^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/)

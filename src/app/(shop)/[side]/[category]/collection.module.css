@@ -266,7 +266,7 @@
   object-fit: cover;
 }
 
-/* The words sit on a solid indigo fade, never on the busy part of the photograph. */
+/* The words sit on a solid fade of the dark ground, never on the busy part of the photograph. */
 .tileOverlay {
   position: absolute;
   inset: auto 0 0;

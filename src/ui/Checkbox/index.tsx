@@ -8,7 +8,7 @@ export type CheckboxProps = Omit<ComponentPropsWithRef<'input'>, 'type'> & {
 }
 
 /**
- * A 20 px square box with an ink fill and calico tick when chosen. The whole row is the target.
+ * A 20 px square box with an ink fill and poplin tick when chosen. The whole row is the target.
  * Consent boxes are never ticked in advance: do not pass `defaultChecked` for marketing consent.
  */
 export function Checkbox({ label, hint, id, className, ...props }: CheckboxProps) {

@@ -358,9 +358,9 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await expect(page.getByRole('heading', { level: 1, name: 'Appearance' })).toBeVisible()
   await expect(page.getByText(/Every pair of colours is easy to read/)).toBeVisible()
 
-  // A deeper madder and a warmer page: both pass the contrast check.
-  await page.getByLabel('Madder', { exact: true }).fill('#8a2b22')
-  await page.getByLabel('Chambray', { exact: true }).fill('#f2f0ec')
+  // A deeper red and a warmer page: both pass the contrast check.
+  await page.getByLabel('Bengal red', { exact: true }).fill('#8a2b22')
+  await page.getByLabel('Oxford', { exact: true }).fill('#f2f0ec')
   await page.getByRole('radio', { name: /Castoro/ }).check()
   await save(page, 'Appearance: saved and on the shop now.')
 
@@ -377,18 +377,18 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await expect.poll(() => headline.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Castoro/)
   // The office keeps its own palette and typeface.
   const officeGround = await page.evaluate(() => getComputedStyle(document.querySelector('[data-palette="office"]')!).getPropertyValue('--ground').trim())
-  expect(officeGround).toBe('#f0f1f3')
+  expect(officeGround).toBe('#eef0ee')
 
   // Muted text too faint to read: said as it is chosen, and refused on saving.
-  await page.getByLabel('Washed indigo', { exact: true }).fill('#9aa0b0')
+  await page.getByLabel('Graphite', { exact: true }).fill('#9aa0b0')
   const faint = /^Muted text on the page background is too faint to read: \d(\.\d)? to 1, it needs 4\.5 to 1\.$/
   await expect(page.getByText(faint).first()).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/too faint to read: .* Nothing has been saved yet\. The problems are shown beside the fields\./)).toBeVisible()
-  await expect(page.getByLabel('Washed indigo', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByLabel('Graphite', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await shop.reload()
   expect(await shop.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ink-muted').trim())).not.toBe('#9aa0b0')
-  await page.getByRole('button', { name: 'Back to the starting washed indigo' }).click()
+  await page.getByRole('button', { name: 'Back to the starting graphite' }).click()
   await expect(page.getByText(/Every pair of colours is easy to read/)).toBeVisible()
 
   // Back to the starting appearance: nothing is set on the shop's page any more.
@@ -396,7 +396,7 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await restoreStarting(page)
   await shop.reload()
   expect(await shop.evaluate(() => document.documentElement.getAttribute('style'))).toBeNull()
-  await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f0f1f3')
+  await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#eef0ee')
   await expect.poll(() => shop.getByRole('heading', { level: 1 }).first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Baskervville/)
   await shop.close()
 })
@@ -405,7 +405,7 @@ test('a manager reads the appearance but cannot change it', async ({ page }) => 
   await signIn(page, 'manager', '/admin/settings/appearance')
   await expect(page.getByRole('heading', { level: 1, name: 'Appearance' })).toBeVisible()
   await expect(page.getByText('You can see the appearance but not change it. Only owners can.').first()).toBeVisible()
-  await expect(page.getByLabel('Madder', { exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Bengal red', { exact: true })).toBeDisabled()
   await expect(page.getByRole('radio', { name: /Castoro/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Restore the starting colours' })).toHaveCount(0)

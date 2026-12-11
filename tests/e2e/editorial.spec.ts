@@ -405,11 +405,11 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
     expect(heading.y).toBeGreaterThan(figureBox.y + figureBox.height)
   }
 
-  // On the atelier band (an inverse ground) the focus ring of its button is weld, not ink.
+  // On the atelier band (an inverse ground) the focus ring of its button is sprig, not ink.
   await page.goto('/', { waitUntil: 'networkidle' })
   const atelierButton = page.getByRole('link', { name: 'Inside the atelier' })
   await atelierButton.focus()
-  expect(await atelierButton.evaluate((a) => getComputedStyle(a).outlineColor)).toBe('rgb(201, 161, 59)')
+  expect(await atelierButton.evaluate((a) => getComputedStyle(a).outlineColor)).toBe('rgb(134, 200, 166)')
 })
 
 test('the shop frame and the editorial pages reflow at 320 px without scrolling sideways', async ({ page }) => {

@@ -7,7 +7,7 @@ export type TextInputProps = Omit<ComponentPropsWithRef<'input'>, 'prefix'> & {
 }
 
 /**
- * A 48 px text field: thread border, calico fill, madder border when `aria-invalid`.
+ * A 48 px text field: pencil border, poplin fill, red border when `aria-invalid`.
  * Safe to use from Server and Client Components. Pair it with `Field` for the label, hint and error.
  */
 export function TextInput({ prefix, className, type = 'text', ...props }: TextInputProps) {

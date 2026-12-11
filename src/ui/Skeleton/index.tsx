@@ -14,7 +14,7 @@ export interface SkeletonProps {
 const toLength = (value: number | string | undefined) => (typeof value === 'number' ? `${value}px` : value)
 
 /**
- * A quiet chambray-deep placeholder for Suspense fallbacks. Hidden from assistive technology;
+ * A quiet oxford-deep placeholder for Suspense fallbacks. Hidden from assistive technology;
  * mark the region that is loading with `aria-busy` instead.
  */
 export function Skeleton({ width, height, lines, className }: SkeletonProps) {

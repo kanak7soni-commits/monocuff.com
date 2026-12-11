@@ -34,7 +34,7 @@ export function AccountButton({ signedIn, firstName }: AccountButtonProps) {
   // The drawer is mounted on first use and then kept, so its steps survive closing and reopening.
   const [used, setUsed] = useState(false)
   const linkRef = useRef<HTMLAnchorElement>(null)
-  // In the account the link is marked as the current place, with the madder underline (Account board).
+  // In the account the link is marked as the current place, with the thread's underline (Account board).
   // Only once hydrated: on an address with a dynamic segment (/account/orders/MC-0396) the server
   // renders the header without the path, so marking it earlier would not match.
   const pathname = useShopPathname()

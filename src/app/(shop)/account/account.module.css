@@ -1,7 +1,7 @@
 /*
  * The account area (Account and ReturnRequest boards). The frame: page width and margins, the
  * heading block above a hairline, the account navigation beside the page, and pieces the account
- * pages share (order lines, calico panels, the woven-free kicker line).
+ * pages share (order lines, poplin panels, the woven-free kicker line).
  */
 .page {
   width: 100%;
@@ -214,7 +214,7 @@
 
 /* ───────────── Shared pieces ───────────── */
 
-/* A calico panel, the selvedge along its top when it leads (the current order). */
+/* A poplin panel, the edge along its top when it leads (the current order). */
 .panel {
   background: var(--surface);
 }

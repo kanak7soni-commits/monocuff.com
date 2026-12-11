@@ -97,7 +97,7 @@
   color: var(--sale);
 }
 
-.loden {
+.done {
   color: var(--positive);
 }
 
@@ -394,7 +394,7 @@
   grid-column: 1 / -1;
 }
 
-/* Empty state: text on calico, the pattern only behind the drawing. */
+/* Empty state: text on poplin, the marker paper only behind the drawing. */
 .empty {
   display: grid;
   background: var(--surface);

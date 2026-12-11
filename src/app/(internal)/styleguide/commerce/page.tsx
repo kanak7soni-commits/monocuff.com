@@ -118,7 +118,7 @@ export default async function CommerceStyleguidePage() {
               </Demo>
             ) : null}
             {onSale ? (
-              <Demo caption="Full card, Sale: the price in madder, the earlier price struck through">
+              <Demo caption="Full card, Sale: the price in red, the earlier price struck through">
                 <ProductCard product={onSale} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
               </Demo>
             ) : null}
@@ -218,7 +218,7 @@ export default async function CommerceStyleguidePage() {
         <Section
           id="sizes"
           title="Size picker"
-          lede="Buttons, not a list. A low size has a madder corner and says how many are left; a sold-out size is dashed, struck through and offers Notify me. The line beneath converts the size, and Add to bag without a size says so by the legend and moves focus to the sizes."
+          lede="Buttons, not a list. A low size has a corner in the thread’s colour and says how many are left; a sold-out size is dashed, struck through and offers Notify me. The line beneath converts the size, and Add to bag without a size says so by the legend and moves focus to the sizes."
         >
           <Suspense fallback={<Skeleton height={320} />}>
             <SizeStates ink={ink} reading={reading} moss={moss} gloves={gloves} />
@@ -252,7 +252,7 @@ export default async function CommerceStyleguidePage() {
           lede="A 44 px heart over the photograph, the full-width button of the buy box, and the square beside Add to bag on phones. Each changes at once, follows the server, and confirms with a toast that offers Undo."
         >
           <div className={styles.grid2}>
-            <Demo caption="On a card: a 44 px calico plate">
+            <Demo caption="On a card: a 44 px poplin plate">
               <div className={styles.swatchGround}>
                 <WishlistButton productId={slip.id} productName={slip.name} initiallySaved={false} image={{ src: slip.images[0]?.src ?? '' }} />
               </div>
@@ -308,7 +308,7 @@ export default async function CommerceStyleguidePage() {
         <Section
           id="tracking"
           title="Tracking timeline"
-          lede="Every scan from the carrier, oldest first: done in loden with its date, the latest update in a heavier weight with its time, and the steps to come muted along a dotted line."
+          lede="Every scan from the carrier, oldest first: done in madras green with its date, the latest update in a heavier weight with its time, and the steps to come muted along a dotted line."
         >
           <div className={styles.grid2}>
             <Demo caption="On its way: order MC-0396, on Monday 26 October">

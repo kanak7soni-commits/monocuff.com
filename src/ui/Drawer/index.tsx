@@ -31,7 +31,7 @@ export interface DrawerProps {
   footer?: ReactNode
   /** The id of another element to name the dialog by, instead of the title. */
   labelledBy?: string
-  /** A mark before the title, such as the loden check in "Added to your bag". */
+  /** A mark before the title, such as the green check in "Added to your bag". */
   titleIcon?: ReactNode
   /** Spoken name of the close button. Default "Close". */
   closeLabel?: string
@@ -99,7 +99,7 @@ function unlockScroll() {
 /**
  * A modal drawer on the native `<dialog>` (`showModal`): the page behind is inert, focus is kept
  * inside, Esc and a press on the scrim close it, page scroll is locked and focus returns to the
- * control that opened it. It slides in (240 ms) and then the madder thread runs along its top
+ * control that opened it. It slides in (240 ms) and then the thread runs along its top
  * edge (320 ms); with reduced motion it appears with the thread already drawn.
  */
 export function Drawer({

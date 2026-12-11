@@ -39,7 +39,7 @@
   color: var(--ink-muted);
 }
 
-/* A square track: thread when off, ink when on, with a calico knob. */
+/* A square track: thread when off, ink when on, with a poplin knob. */
 .track {
   position: relative;
   flex: none;

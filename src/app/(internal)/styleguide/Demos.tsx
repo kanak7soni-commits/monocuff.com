@@ -198,7 +198,7 @@ export function DrawerDemo() {
         open={bagOpen}
         onClose={() => setBagOpen(false)}
         title="Added to your bag"
-        titleIcon={<Icon name="check-circle" size={22} className={styles.loden} />}
+        titleIcon={<Icon name="check-circle" size={22} className={styles.done} />}
         width={500}
         footer={
           <>
@@ -293,7 +293,7 @@ export function DrawerDemo() {
           <fieldset className={styles.stack}>
             <legend className={styles.legend}>Colour</legend>
             <Checkbox label="Ink" defaultChecked />
-            <Checkbox label="Loden" />
+            <Checkbox label="Olive" />
             <Checkbox label="Sand" />
           </fieldset>
           <Switch checked={saleOnly} onChange={setSaleOnly} label="Sale only" />

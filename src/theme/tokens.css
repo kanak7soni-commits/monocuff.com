@@ -14,32 +14,33 @@
 
 :root,
 [data-palette] {
-  /* 1. Named colours */
-  --c-chambray: #f0f1f3;
-  --c-chambray-deep: #e1e4e8;
-  --c-calico: #f7f6f2;
-  --c-manila: #e7dcc3;
-  --c-rule: #c8ccd4;
-  --c-thread: #77809a;
-  --c-indigo: #1a2238;
-  --c-indigo-deep: #121829;
-  --c-washed-indigo: #4a5470;
-  --c-madder: #a3302a;
-  --c-loden: #3b5a45;
-  --c-chalk-blue: #2f4a8a;
-  --c-weld: #c9a13b;
-  --c-pattern-paper: #f3f1ea;
-  /* Scrim and shadows are indigo deep, made transparent, so they follow the dye book. */
-  --c-scrim: color-mix(in srgb, var(--c-indigo-deep) 50%, transparent);
+  /* 1. Named colours: monocuff's palette (design/brand/palette.json) */
+  --c-oxford: #eef0ee;
+  --c-oxford-deep: #e1e5e2;
+  --c-poplin: #fbfcfb;
+  --c-sky: #d9e5f0;
+  --c-rule: #d0d6d2;
+  --c-pencil: #78817c;
+  --c-ink: #121816;
+  --c-graphite: #48514d;
+  --c-madras-green: #1a6047;
+  --c-madras-green-deep: #0d3226;
+  --c-sprig: #86c8a6;
+  --c-bengal-red: #a3261f;
+  --c-marker-paper: #f3f5f2;
+  /*
+   * Scrim and shadows are ink, made transparent, so they follow the palette. Ink rather than the
+   * dark green of the footer: a shade over the page should darken it, not tint it.
+   */
+  --c-scrim: color-mix(in srgb, var(--c-ink) 50%, transparent);
 
-  /* Inverse-only named colours (on indigo deep) */
-  --c-inv-text: #f7f6f2;
-  --c-inv-body: #c9ceda;
-  --c-inv-muted: #a9b0c2;
-  --c-inv-small: #8d95aa;
-  --c-inv-thread: #6b7590;
-  --c-inv-madder: #e8a898;
-  --c-inv-hairline: #3a4257;
+  /* Inverse-only named colours (on madras green deep) */
+  --c-inv-text: #f6f8f6;
+  --c-inv-body: #d5e2da;
+  --c-inv-muted: #b4cbbf;
+  --c-inv-small: #9db7aa;
+  --c-inv-line: #6f9583;
+  --c-inv-hairline: #2c5544;
 
   /*
    * Seasonal grounds a journal story may borrow from its photographs (DESIGN.md §4.5). Internal
@@ -55,38 +56,42 @@
   --c-rust-hairline: #d5c8bb;
 
   /* 2. Roles */
-  --ground: var(--c-chambray);
-  --surface: var(--c-calico);
-  --surface-sunk: var(--c-chambray-deep);
-  --tag: var(--c-manila);
-  --ink: var(--c-indigo);
-  --ink-muted: var(--c-washed-indigo);
-  --line: var(--c-thread);
+  --ground: var(--c-oxford);
+  --surface: var(--c-poplin);
+  --surface-sunk: var(--c-oxford-deep);
+  --tag: var(--c-sky);
+  --ink: var(--c-ink);
+  --ink-muted: var(--c-graphite);
+  --line: var(--c-pencil);
   --hairline: var(--c-rule);
-  --thread: var(--c-madder);
+  /* The cuff edge's thread (the band at the top of every page and drawer). */
+  --thread: var(--c-madras-green);
   /*
    * The thread's colour where it is text, an icon or a small mark (link and button hovers, "Only 2
-   * left" and its size corner, the letters on a measurement drawing). It is the alert colour, since
-   * another store's edge may be too light for text (celadon, amber: DESIGN.md §15); --thread itself
-   * stays for the edge, underlines and drawn lines.
+   * left" and its size corner, the letters on a measurement drawing). Madras green reads at 6.5 : 1
+   * on the ground, so here it is the thread itself; a store whose edge is too light for text
+   * (celadon, amber: DESIGN.md §15) points this at a darker colour and keeps --thread for the edge,
+   * underlines and drawn lines.
    */
-  --thread-text: var(--c-madder);
-  --positive: var(--c-loden);
-  --negative: var(--c-madder);
-  --sale: var(--c-madder);
-  --chalk: var(--c-chalk-blue);
-  --chalk-inverse: var(--c-weld);
-  --pattern-paper: var(--c-pattern-paper);
-  --inverse: var(--c-indigo-deep);
+  --thread-text: var(--c-madras-green);
+  --positive: var(--c-madras-green);
+  /* Sale and errors are red and never the thread, so the brand colour never reads as a discount. */
+  --negative: var(--c-bengal-red);
+  --sale: var(--c-bengal-red);
+  /* The hand mark: the running stitch under a word (DESIGN.md §7.5). */
+  --chalk: var(--c-madras-green);
+  --chalk-inverse: var(--c-sprig);
+  --pattern-paper: var(--c-marker-paper);
+  --inverse: var(--c-madras-green-deep);
   --inverse-text: var(--c-inv-text);
   --inverse-body: var(--c-inv-body);
   --inverse-muted: var(--c-inv-muted);
   --inverse-small: var(--c-inv-small);
-  --inverse-line: var(--c-inv-thread);
-  --inverse-thread: var(--c-inv-madder);
+  --inverse-line: var(--c-inv-line);
+  --inverse-thread: var(--c-sprig);
   --inverse-hairline: var(--c-inv-hairline);
-  --focus: var(--c-indigo);
-  --focus-inverse: var(--c-weld);
+  --focus: var(--c-ink);
+  --focus-inverse: var(--c-sprig);
   --scrim: var(--c-scrim);
 
   /* Textures (files in /public/textures). Swap per store. */
@@ -151,10 +156,10 @@
 
   /* 3d. Shape and depth: corners are square; only drawers, dialogs and menus cast a shadow */
   --radius: 0;
-  --shadow-overlay: 0 24px 48px -24px color-mix(in srgb, var(--c-indigo-deep) 50%, transparent);
-  --shadow-drawer: -24px 0 48px -24px color-mix(in srgb, var(--c-indigo-deep) 60%, transparent);
+  --shadow-overlay: 0 24px 48px -24px color-mix(in srgb, var(--c-ink) 50%, transparent);
+  --shadow-drawer: -24px 0 48px -24px color-mix(in srgb, var(--c-ink) 60%, transparent);
   /* A drawer from the left (the phone menu) casts its shadow to the right. */
-  --shadow-drawer-left: 24px 0 48px -24px color-mix(in srgb, var(--c-indigo-deep) 60%, transparent);
+  --shadow-drawer-left: 24px 0 48px -24px color-mix(in srgb, var(--c-ink) 60%, transparent);
 
   /* 3e. Motion: one signature moment (the thread), everything else quiet */
   --ease: cubic-bezier(0.2, 0, 0, 1);

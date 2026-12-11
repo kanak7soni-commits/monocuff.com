@@ -141,7 +141,7 @@
   text-underline-offset: 4px;
 }
 
-/* The page shown (Wishlist on /wishlist): underlined in madder, as the current section in the nav row. */
+/* The page shown (Wishlist on /wishlist): underlined with the thread, as the current section in the nav row. */
 .textLinks a[aria-current='page'] {
   text-decoration: underline;
   text-decoration-color: var(--thread);

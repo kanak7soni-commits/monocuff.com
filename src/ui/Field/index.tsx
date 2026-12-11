@@ -24,7 +24,7 @@ export interface FieldProps {
 }
 
 /**
- * Label above, control, then the error (madder, with an icon, announced) and the hint.
+ * Label above, control, then the error (red, with an icon, announced) and the hint.
  *
  *   <Field id="pin" label="PIN code" error={err}>
  *     {(p) => <TextInput {...p} inputMode="numeric" autoComplete="postal-code" />}

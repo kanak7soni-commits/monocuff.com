@@ -14,7 +14,7 @@ export const LOW_PRODUCT_STOCK = 3
 
 export interface CardLabel {
   text: string
-  /** Sale is set in madder; every other label in ink. */
+  /** Sale is set in red; every other label in ink. */
   tone: 'default' | 'sale'
 }
 

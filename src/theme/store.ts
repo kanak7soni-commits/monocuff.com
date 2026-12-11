@@ -43,9 +43,9 @@ export const store = {
   },
   /**
    * The browser's toolbar colour on phones (`<meta name="theme-color">`). Keep it the same as the
-   * page ground, `--c-chambray` in tokens.css; tests/unit/theme.test.ts checks that they match.
+   * page ground, `--c-oxford` in tokens.css; tests/unit/theme.test.ts checks that they match.
    */
-  themeColor: '#f0f1f3',
+  themeColor: '#eef0ee',
   /** Order numbers read MC-0419 (and invoices MC/2026-27/0419); returns read RT-0120. Capital letters only. */
   orderPrefix: 'MC',
   returnPrefix: 'RT',

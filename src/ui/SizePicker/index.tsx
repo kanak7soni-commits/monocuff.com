@@ -27,7 +27,7 @@ export interface SizePickerProps {
   /** The chosen size, or null. */
   value: string | null
   onChange: (size: string) => void
-  /** "Please select a size": shown by the legend in madder and announced. */
+  /** "Please select a size": shown by the legend in red and announced. */
   error?: string | null
   /** Opens the size guide drawer; the button is shown when this is given. */
   onGuide?: () => void
@@ -45,7 +45,7 @@ export interface SizePickerProps {
 
 /**
  * Size buttons in a fieldset ("Size: S"), as on the Product and Components boards: "Only 2 left"
- * under a low size with a madder corner, a sold-out size dashed and struck through with "Sold
+ * under a low size with a corner in the thread's colour, a sold-out size dashed and struck through with "Sold
  * out", the conversion line under the row ("S is UK 8 and EU 36.") and the size guide beside it.
  * Choosing a sold-out size opens Notify me in place.
  */

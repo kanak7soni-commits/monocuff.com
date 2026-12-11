@@ -13,7 +13,7 @@ import { NAMED_COLOURS, type AppearanceSettings, type NamedColour } from './sett
 /** The dye book of a stylesheet like tokens.css: each named colour's value, and which named colour each role points at. */
 export interface DyeBook {
   colours: Record<NamedColour, string>
-  /** "--ink" → "indigo": every role whose value is a named colour, or worked out from one (the scrim). */
+  /** "--ink-muted" → "graphite": every role whose value is a named colour, or worked out from one (the scrim). */
   roles: Record<string, NamedColour>
   /** The wordmark's letter spacing in em. */
   wordmarkTracking: number
@@ -39,15 +39,14 @@ export function dyeBookFrom(css: string): DyeBook {
   return { colours, roles, wordmarkTracking: tracking ? Number(tracking[1]) : 0.34 }
 }
 
-/** What staff call a named colour: "Chambray deep", "Madder on dark". */
+/** What staff call a named colour: "Oxford deep", "Madras green", "Field edges on dark". */
 export function colourName(key: NamedColour): string {
   const dark: Partial<Record<NamedColour, string>> = {
     'inv-text': 'Headings on dark',
     'inv-body': 'Body text on dark',
     'inv-muted': 'Muted text on dark',
     'inv-small': 'Small print on dark',
-    'inv-thread': 'Field edges on dark',
-    'inv-madder': 'Madder on dark',
+    'inv-line': 'Field edges on dark',
     'inv-hairline': 'Hairlines on dark',
   }
   const words = dark[key] ?? key.replace(/-/g, ' ')
@@ -59,19 +58,19 @@ export const ROLE_WORDS: Record<string, string> = {
   '--ground': 'Page background',
   '--surface': 'Panels, drawers and fields',
   '--surface-sunk': 'Behind photographs while they load, and recessed panels',
-  '--tag': 'Woven labels and tags',
+  '--tag': 'Neck labels and cuff tickets',
   '--ink': 'Text, icons and filled buttons',
   '--ink-muted': 'Muted text and captions',
   '--line': 'Edges of fields, sizes and swatches',
   '--hairline': 'Hairlines between parts of a page',
-  '--thread': 'The selvedge thread at the top of every page',
+  '--thread': 'The thread in the edge at the top of every page and drawer',
   '--thread-text': 'Alerts and link hovers',
   '--positive': '“In stock” and “Delivered”',
   '--negative': 'Error messages',
   '--sale': 'Sale prices and the Sale link',
-  '--chalk': 'The chalk mark under a word',
-  '--chalk-inverse': 'The chalk mark on dark grounds',
-  '--pattern-paper': 'Pattern paper behind photographs',
+  '--chalk': 'The running stitch under a word',
+  '--chalk-inverse': 'The running stitch on dark grounds',
+  '--pattern-paper': 'Marker paper behind drawings',
   '--inverse': 'The footer and dark bands',
   '--inverse-text': 'Headings on the footer',
   '--inverse-body': 'Text on the footer',
@@ -88,8 +87,8 @@ export const ROLE_WORDS: Record<string, string> = {
 /** Where each named colour shows, in words, in the order of ROLE_WORDS: "Text, icons and filled buttons; The focus ring". */
 export function rolesOf(book: DyeBook, key: NamedColour): string[] {
   const out = Object.keys(ROLE_WORDS).filter((role) => book.roles[role] === key).map((role) => ROLE_WORDS[role]!)
-  // The scrim and shadows are made from indigo deep (color-mix in tokens.css).
-  if (key === 'indigo-deep' && !out.includes(ROLE_WORDS['--c-scrim']!)) out.push(ROLE_WORDS['--c-scrim']!)
+  // The scrim and shadows are made from ink (color-mix in tokens.css).
+  if (key === 'ink' && !out.includes(ROLE_WORDS['--c-scrim']!)) out.push(ROLE_WORDS['--c-scrim']!)
   return out
 }
 
@@ -109,7 +108,7 @@ export function appearanceFailures(appearance: Pick<AppearanceSettings, 'colours
 }
 
 /**
- * Why a palette is refused, in words, by the colour field that shows it ("colours.washed-indigo"):
+ * Why a palette is refused, in words, by the colour field that shows it ("colours.graphite"):
  * each failing pair is said beside the colours it is made of that were changed (both, if both
  * were), or beside the colour in front if neither was. Empty when every pair passes.
  */
@@ -157,9 +156,9 @@ export function appearanceStyle(appearance: AppearanceSettings, book: DyeBook): 
   return style
 }
 
-/** The browser bar's colour on phones: the page background (chambray) as these settings make it. */
+/** The browser bar's colour on phones: the page background (oxford) as these settings make it. */
 export function themeColourOf(appearance: Pick<AppearanceSettings, 'colours'>, book: DyeBook): string {
-  return paletteOf(appearance, book)[book.roles['--ground'] ?? 'chambray']
+  return paletteOf(appearance, book)[book.roles['--ground'] ?? 'oxford']
 }
 
 /** The starting appearance: every colour, the face and the spacing as tokens.css and src/theme/faces.ts give them ("Restore the starting colours"). */

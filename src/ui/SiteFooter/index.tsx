@@ -39,7 +39,7 @@ function slug(text: string) {
 }
 
 /**
- * The full shop footer from the boards, on indigo deep with the inverse selvedge: the newsletter
+ * The full shop footer from the boards, on madras green deep with the inverse edge: the newsletter
  * sign-up, the three link columns (accordions on phones), client services by phone, WhatsApp and
  * at the atelier, the region and accepted payments, and the legal line with the company, GSTIN
  * and Grievance Officer required by the Consumer Protection (E-Commerce) Rules. Every word and link

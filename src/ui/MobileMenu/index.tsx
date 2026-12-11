@@ -14,7 +14,7 @@ import styles from './MobileMenu.module.css'
 export interface MobileMenuEntry {
   label: string
   href: string
-  /** The Sale entry, in madder. */
+  /** The Sale entry, in red. */
   sale?: boolean
   /** Items in the category, shown at the right when above zero. */
   count?: number

@@ -3,7 +3,7 @@ import { Icon, type IconName } from '@/ui/Icon'
 import styles from './Notice.module.css'
 
 export interface NoticeProps {
-  /** `success` in loden (announced politely), `error` in madder (announced at once), `info` in ink. */
+  /** `success` in madras green (announced politely), `error` in bengal red (announced at once), `info` in ink. */
   tone: 'info' | 'success' | 'error'
   /** A short first sentence in a heavier weight ("Your payment did not go through."). */
   title?: string
@@ -17,7 +17,7 @@ const icons: Record<NoticeProps['tone'], IconName> = {
   error: 'alert',
 }
 
-/** An inline message beside what it refers to, on calico, with an icon as well as a colour. */
+/** An inline message beside what it refers to, on poplin, with an icon as well as a colour. */
 export function Notice({ tone, title, children, className }: NoticeProps) {
   const role = tone === 'error' ? 'alert' : tone === 'success' ? 'status' : undefined
   return (

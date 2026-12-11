@@ -8,7 +8,7 @@ export interface SwingTagProps {
 }
 
 /**
- * A manila swing tag with clipped top corners, a punched hole and its string. Only where the price
+ * A sky cuff ticket (the swing tag) with clipped top corners, a punched hole and its string. Only where the price
  * is itself the news: Sale, gift cards and a price change in the bag; never on ordinary cards.
  */
 export function SwingTag({ children, className }: SwingTagProps) {

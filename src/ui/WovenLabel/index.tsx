@@ -5,12 +5,12 @@ export interface WovenLabelProps {
   children: string
   /** `sm` for compact cards and small tiles (10 px caps). */
   size?: 'sm' | 'md'
-  /** `sale` sets the text in madder, as on the Sale label. */
+  /** `sale` sets the text in red, as on the Sale label. */
   tone?: 'default' | 'sale'
   className?: string
 }
 
-/** Manila twill label with folded ends, like the label sewn into a garment. */
+/** Sky twill label with folded ends, like the label sewn inside a shirt's collar. */
 export function WovenLabel({ children, size = 'md', tone = 'default', className }: WovenLabelProps) {
   const classes = [
     styles.label,

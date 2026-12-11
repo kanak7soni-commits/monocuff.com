@@ -1,5 +1,5 @@
 /*
- * The heart over a photograph: a 44 px target. Full cards fill it with a calico plate; compact
+ * The heart over a photograph: a 44 px target. Full cards fill it with a poplin plate; compact
  * cards show a 32 px plate centred in it, so less of the photograph is covered.
  */
 .icon {
@@ -43,7 +43,7 @@
   color: var(--ink);
 }
 
-/* The ring sits on a calico halo so it stays visible over a dark photograph. */
+/* The ring sits on a poplin halo so it stays visible over a dark photograph. */
 .icon:focus-visible {
   outline: none;
 }

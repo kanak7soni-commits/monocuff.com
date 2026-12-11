@@ -1,4 +1,4 @@
-/* Manila twill (a 135° hairline weave) with folded ends: a 3 px inset shade at each end. */
+/* Sky twill (a 135° hairline weave) with folded ends: a 3 px inset shade at each end. */
 .label {
   --weave: color-mix(in srgb, var(--ink) 6%, transparent);
   --fold: color-mix(in srgb, var(--ink) 9%, transparent);

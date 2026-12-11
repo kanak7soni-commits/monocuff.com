@@ -18,10 +18,10 @@ const KEY = 'settings.appearance'
 
 /** The colours in the groups staff think of them in. */
 const GROUPS: { title: string; note: string; colours: NamedColour[] }[] = [
-  { title: 'Grounds', note: 'The page, its panels and the labels.', colours: ['chambray', 'chambray-deep', 'calico', 'manila', 'pattern-paper'] },
-  { title: 'Text and lines', note: 'Words, buttons, the edges of fields and the hairlines.', colours: ['indigo', 'washed-indigo', 'thread', 'rule'] },
-  { title: 'Accents', note: 'The selvedge thread, sale prices, errors, “In stock” and the chalk mark.', colours: ['madder', 'loden', 'chalk-blue', 'weld'] },
-  { title: 'The footer and dark bands', note: 'The dark ground and everything on it.', colours: ['indigo-deep', 'inv-text', 'inv-body', 'inv-muted', 'inv-small', 'inv-thread', 'inv-madder', 'inv-hairline'] },
+  { title: 'Grounds', note: 'The page, its panels, the labels and the drawings’ paper.', colours: ['oxford', 'oxford-deep', 'poplin', 'sky', 'marker-paper'] },
+  { title: 'Text and lines', note: 'Words, buttons, the edges of fields and the hairlines.', colours: ['ink', 'graphite', 'pencil', 'rule'] },
+  { title: 'Accents', note: 'The thread in the edge, “In stock”, the running stitch, sale prices and errors.', colours: ['madras-green', 'bengal-red'] },
+  { title: 'The footer and dark bands', note: 'The dark ground and everything on it, its thread and focus ring too.', colours: ['madras-green-deep', 'inv-text', 'inv-body', 'inv-muted', 'inv-small', 'inv-line', 'sprig', 'inv-hairline'] },
 ]
 
 export interface AppearanceEditorProps {

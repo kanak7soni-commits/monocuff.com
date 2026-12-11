@@ -50,7 +50,7 @@
   outline-offset: 3px;
 }
 
-/* On an inverse ground (the footer, the atelier band) the ring is weld, as everywhere else there. */
+/* On an inverse ground (the footer, the atelier band) the ring is sprig, as everywhere else there. */
 :global(.inverse) .button:focus-visible {
   outline-color: var(--focus-inverse);
 }
@@ -89,7 +89,7 @@
   color: var(--ink);
 }
 
-/* Inverse: calico fill on indigo grounds. */
+/* Inverse: poplin fill on dark grounds. */
 .inverse {
   min-height: var(--control-h);
   border-color: var(--surface);

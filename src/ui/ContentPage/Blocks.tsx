@@ -416,7 +416,7 @@ export function FigureView({ figure, sizes, className, preload = false, eager = 
   )
 }
 
-/** The tailor's chalk bracket beside a pull quote: chalk blue, hand-drawn. */
+/** The tailor's chalk bracket beside a pull quote: in the hand mark's colour, hand-drawn. */
 function ChalkBracket() {
   return (
     <svg className={styles.bracket} viewBox="0 0 40 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">

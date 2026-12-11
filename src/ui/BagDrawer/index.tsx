@@ -28,7 +28,7 @@ import styles from './BagDrawer.module.css'
 export { BagNotice, CheckoutActions, EmptyBag, GiftWrapOption, UnavailableLines, useBagEditor, useDeliveryLabel, type BagEditor, type BagPromises } from './parts'
 
 export interface OpenBagOptions {
-  /** Shows "Added to your bag" with the loden check instead of "Your bag". */
+  /** Shows "Added to your bag" with the green check instead of "Your bag". */
   added?: boolean
 }
 

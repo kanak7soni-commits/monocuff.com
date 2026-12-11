@@ -22,7 +22,7 @@ const fallbackLabel = (path: string) => {
 
 /**
  * What the checks found in the words (CONTENT.md, Checks before saving): problems that stop saving,
- * in madder and announced, and house-style notes (DESIGN.md §13: exclamation marks, [brackets],
+ * in red and announced, and house-style notes (DESIGN.md §13: exclamation marks, [brackets],
  * words joined with a dot, words that describe the screen, the glossary, spelling) that the editor
  * may keep. Each says which field it is about. Nothing is shown when there is nothing to say.
  */

@@ -391,7 +391,7 @@ test.describe('checkout', () => {
       const m = main(page)
 
       // Rings are ink as on the Checkout board (dashed only when unavailable), and the chosen way to pay is named in 600.
-      const ink = 'rgb(26, 34, 56)'
+      const ink = 'rgb(18, 24, 22)'
       await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toHaveCSS('border-top-color', ink)
       await expect(page.getByRole('radio', { name: /^Standard delivery/ })).toHaveCSS('border-top-color', ink)
       await page.getByRole('radio', { name: 'EMI' }).check()

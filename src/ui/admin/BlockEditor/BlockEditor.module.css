@@ -300,7 +300,7 @@
   gap: var(--s-3);
 }
 
-/* Problems found as staff type: quiet madder words, not an alert (the server's own are announced beside their fields). */
+/* Problems found as staff type: quiet red words, not an alert (the server's own are announced beside their fields). */
 .live {
   padding-left: var(--s-3);
   border-left: 2px solid var(--thread-text);

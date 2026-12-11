@@ -1,4 +1,4 @@
-/* The order summary, as on the Bag, MBag and Checkout boards: calico, ruled rows, a perforation. */
+/* The order summary, as on the Bag, MBag and Checkout boards: poplin, ruled rows, a perforation. */
 .summary {
   background: var(--surface);
   color: var(--ink);
@@ -110,7 +110,7 @@
   white-space: nowrap;
 }
 
-/* Holes punched in the calico, showing the page ground through them. */
+/* Holes punched in the poplin, showing the page ground through them. */
 .perforation {
   height: 12px;
   margin-top: 4px;
