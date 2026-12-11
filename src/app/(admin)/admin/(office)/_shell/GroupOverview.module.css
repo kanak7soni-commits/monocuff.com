@@ -17,7 +17,7 @@
   margin: 0;
   font-family: var(--font-house-stack);
   font-size: 21px;
-  font-weight: 400;
+  font-weight: var(--fw-name);
   line-height: 1.2;
 }
 

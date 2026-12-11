@@ -504,7 +504,7 @@ describe('the appearance', () => {
     expect((await readDocument('settings.appearance')).info.version).toBe(before.info.version)
   })
 
-  it('limits the house typeface to the four faces, and the wordmark’s spacing to a sensible range', async () => {
+  it('limits the house typeface to the five faces, and the wordmark’s spacing to a sensible range', async () => {
     const before = await readDocument('settings.appearance')
     const face = await save({ ...before.value, houseFace: 'comic-sans' as never })
     expect(face).toMatchObject({ ok: false, fieldErrors: { houseFace: 'Choose one of the house typefaces.' } })
@@ -543,7 +543,7 @@ describe('the appearance', () => {
     const start = (await documentHistory('settings.appearance')).find((row) => row.version === 1)!
     const restored = await as('owner', () => restoreDocumentAction(null, form({ key: 'settings.appearance', version: String(document.info.version), revision: String(start.id) })))
     expect(restored.ok).toBe(true)
-    expect((await getSettings()).appearance.houseFace).toBe('baskervville')
+    expect((await getSettings()).appearance.houseFace).toBe('albert-sans')
     expect((await getSettings()).appearance.colours).toEqual(book.colours)
     await db.delete(contentRevisions).where(eq(contentRevisions.id, revision!.id))
   })

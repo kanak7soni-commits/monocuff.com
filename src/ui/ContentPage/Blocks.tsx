@@ -51,7 +51,7 @@ export interface ContentBlocksProps {
   blocks: Block[]
   /**
    * `page`: help, legal and house pages, set in the shop face for reading at 16 px.
-   * `story`: journal stories, editorial text in the house serif at 21 px with a drop cap, a
+   * `story`: journal stories, editorial text in the house face at 21 px with a drop cap, a
    * right-hand column for asides and the product, and photographs across the page.
    */
   variant?: 'page' | 'story'

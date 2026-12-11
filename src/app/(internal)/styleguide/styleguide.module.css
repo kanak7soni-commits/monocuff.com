@@ -22,6 +22,7 @@
 
 .title {
   font-size: var(--fs-display);
+  font-weight: var(--fw-heading);
   line-height: var(--lh-display);
   letter-spacing: var(--tracking-display);
 }
@@ -31,6 +32,8 @@
   font-family: var(--font-house-stack);
   font-style: italic;
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.25;
 }
 
@@ -63,6 +66,8 @@
 
 .secH {
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.15;
 }
 
@@ -225,6 +230,8 @@
   max-width: 34em;
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.35;
 }
 
@@ -296,6 +303,7 @@
 .tagName {
   font-family: var(--font-house-stack);
   font-size: 16px;
+  font-weight: var(--fw-name);
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -362,6 +370,8 @@
 .chalkLine {
   font-family: var(--font-house-stack);
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-heading);
   line-height: 1.2;
 }
 
@@ -428,6 +438,8 @@
 
 .emptyTitle {
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.15;
 }
 
@@ -523,6 +535,7 @@
 .lineName {
   font-family: var(--font-house-stack);
   font-size: 18px;
+  font-weight: var(--fw-name);
   line-height: 1.25;
 }
 

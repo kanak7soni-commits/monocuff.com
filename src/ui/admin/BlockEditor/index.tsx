@@ -36,7 +36,7 @@ export interface BlockEditorProps {
   errors?: Readonly<Record<string, string>>
   /** The path of the sections in the document, and their fields' names' prefix ("blocks"). */
   name?: string
-  /** Written pages (shop face, size charts offered) or journal stories (house serif, no amounts). */
+  /** Written pages (shop face, size charts offered) or journal stories (house face, no amounts). */
   variant: 'page' | 'story'
   /** Every fact with its value now (editorContext().facts). */
   facts: readonly FactOption[]

@@ -28,7 +28,7 @@ export interface EditorTools {
   paths: readonly string[]
   canUpload: boolean
   readOnly: boolean
-  /** Written pages set their words in the shop face; stories set everything in the house serif (no amounts). */
+  /** Written pages set their words in the shop face; stories set everything in the house face (no amounts). */
   variant: 'page' | 'story'
   /** The products product sections show, by address, for their cards in the editor. */
   products: Readonly<Record<string, PickedProduct>>
@@ -61,7 +61,7 @@ export interface WordsFieldProps {
   multiline?: boolean
   rows?: number
   max?: number
-  /** Set in the house serif: amounts are not offered (it has no rupee sign). */
+  /** Set in the house face: amounts are not offered (they never go there). */
   serif?: boolean
   /** Links can be written in it ([words](address)): Add link is offered. */
   links?: boolean

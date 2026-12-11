@@ -14,6 +14,7 @@
 
 .title {
   font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
   line-height: var(--lh-heading);
   letter-spacing: -0.01em;
 }
@@ -104,6 +105,8 @@
   align-items: center;
   gap: 14px;
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.1;
 }
 
@@ -259,6 +262,8 @@
 .itemName {
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
   cursor: pointer;
 }
@@ -499,14 +504,16 @@
 
 .summaryName {
   font-family: var(--font-house-stack);
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
 }
 
 .summaryFabric {
   font-family: var(--font-house-stack);
   font-style: italic;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ink-muted);
 }
 

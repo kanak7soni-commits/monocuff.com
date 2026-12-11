@@ -1,29 +1,29 @@
 /*
- * The two typefaces (DESIGN.md §5), loaded and self-hosted by next/font. The shop face carries
- * every price and stays.
+ * The two typefaces (DESIGN.md §5; MONOCUFF.md §2.4), loaded and self-hosted by next/font. The
+ * shop face carries every price and stays.
  *
- * The house face is chosen in the office from the four of the Reskin board (Settings, Appearance;
- * src/theme/faces.ts, starting with Baskervville). The other three are loaded in
- * src/theme/house-faces.ts, which the root layout imports after globals.css: their stylesheets then
- * come after the shop's own, so adding them leaves the order of every other stylesheet (and so the
- * shop's look) exactly as it was. next/font needs each face named in code, so offering a different
- * face means editing this file, faces.ts and house-faces.ts together; check that it has the rupee
- * sign, or keep amounts in the shop face as now.
+ * The house face is chosen in the office (Settings, Appearance; src/theme/faces.ts), starting with
+ * Albert Sans, the face monocuff's wordmark is cut from. The others (the four serifs of the
+ * Reskin board) are loaded in src/theme/house-faces.ts, which the root layout imports after
+ * globals.css: their stylesheets then come after the shop's own, so adding them leaves the order
+ * of every other stylesheet (and so the shop's look) exactly as it was. next/font needs each face
+ * named in code, so offering a different face means editing this file, faces.ts and
+ * house-faces.ts together; amounts stay in the shop face whichever is chosen.
  */
 
-import { Baskervville, Schibsted_Grotesk } from 'next/font/google'
+import { Albert_Sans, Schibsted_Grotesk } from 'next/font/google'
 
-// House voice: headings, product names, editorial text. It has no rupee sign, so amounts never use it.
-export const houseFont = Baskervville({
+// House voice: headings, product names, editorial text. Never an amount: every ₹ is set in the shop face.
+export const houseFont = Albert_Sans({
   subsets: ['latin'],
   weight: 'variable',
   style: ['normal', 'italic'],
   display: 'swap',
   variable: '--font-house',
-  fallback: ['Georgia', 'Times New Roman', 'serif'],
+  fallback: ['system-ui', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'],
 })
 
-// Shop voice: interface, body text below 20 px and every price (it carries ₹, U+20B9).
+// Shop voice: interface, body text below 20 px and every price (it carries ₹, U+20B9, in latin-ext).
 export const shopFont = Schibsted_Grotesk({
   subsets: ['latin', 'latin-ext'],
   weight: 'variable',

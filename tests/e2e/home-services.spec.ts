@@ -88,10 +88,10 @@ test('Our services: every word changed in the office and on the home page at onc
     const sentence = part.getByRole('textbox', { name: 'The sentence' })
     await expect(sentence).toHaveValue(/within \{\{alterationDays\}\}\s+days/)
 
-    // The sentence is set in the house serif, which has no rupee sign.
+    // The sentence is set in the house face, where amounts never go.
     await sentence.fill('Alterations from ₹500, and delivery and returns cost nothing across India.')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(part.getByText(/This is set in the house typeface, which has no rupee sign/).first()).toBeVisible()
+    await expect(part.getByText(/This is set in the house typeface, and amounts never are/).first()).toBeVisible()
 
     await sentence.fill('Delivery and returns cost nothing across India, and sleeve and hem alterations are complimentary within {{alterationDays}} days.')
     await part.getByRole('textbox', { name: 'The WhatsApp link’s words' }).fill('Write to a client advisor on WhatsApp')

@@ -221,7 +221,7 @@ export function HomeEditor(props: HomeEditorProps) {
             </Part>
 
             <Part id={`${uid}headline`} title="The headline and paragraph" hint={`Above the headline, the woven label shows the season from Settings, Store details: ${props.season}.`}>
-              <WordsField id={`${uid}headline-text`} name="headline.text" label="Headline" hint="Set large in the house typeface, which has no rupee sign: no amounts." value={value.headline.text} onChange={(text) => set({ headline: { ...value.headline, text } })} error={errors['headline.text']} max={60} serif />
+              <WordsField id={`${uid}headline-text`} name="headline.text" label="Headline" hint="Set large in the house typeface, where amounts never go." value={value.headline.text} onChange={(text) => set({ headline: { ...value.headline, text } })} error={errors['headline.text']} max={60} serif />
               <ChalkChoice text={value.headline.text} value={value.headline.chalk} onChange={(chalk) => set({ headline: { ...value.headline, chalk } })} error={errors['headline.chalk']} disabled={Boolean(readOnly)} />
               <HeadlinePreview text={value.headline.text} chalk={value.headline.chalk} />
               <WordsField id={`${uid}intro`} name="intro" label="Paragraph" hint="Beside the headline, in the house typeface: no amounts." value={value.intro} onChange={(intro) => set({ intro })} error={errors.intro} multiline rows={4} max={600} serif />

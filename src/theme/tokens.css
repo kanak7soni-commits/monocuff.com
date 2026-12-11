@@ -1,5 +1,6 @@
 /*
- * Selvedge design tokens. See design/DESIGN.md §4–6.
+ * Selvedge design tokens in monocuff's colours and type (design/brand, MONOCUFF.md §2). See
+ * design/DESIGN.md §4–6.
  *
  * Three layers:
  *   1. Named colours (the dye book). Another store swaps only these.
@@ -7,7 +8,7 @@
  *   3. Type, space, layout and motion scales.
  *
  * These are the starting values. The office can change the named colours, the house face and the
- * wordmark's spacing (Settings, Appearance): the root layout sets the changed ones on <html>. An
+ * spacing of a text wordmark (Settings, Appearance): the root layout sets the changed ones on <html>. An
  * element marked `data-palette` works the tokens out again from here (with any values set on it),
  * so the office keeps this palette whatever the shop's, and a staff preview shows the shop's.
  */
@@ -98,39 +99,57 @@
   --texture-grain: url('/textures/grain.png');
   --texture-pattern-paper: url('/textures/dot-cross.svg');
 
-  /* 3a. Type. Fluid between a 390 px phone and a 1440 px desktop. */
+  /* 3a. Type. Fluid between a 390 px phone and a 1440 px desktop (MONOCUFF.md §2.4). */
   /* The house face in use: next/font defines --font-house and one variable per face (src/theme/fonts.ts). */
   --font-house-face: var(--font-house);
-  --font-house-stack: var(--font-house-face), Georgia, 'Times New Roman', serif;
+  --font-house-stack: var(--font-house-face), system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-shop-stack: var(--font-shop), system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 
-  --fs-display: clamp(52px, 35.66px + 4.19vw, 96px);
-  --fs-h1: clamp(40px, 31.09px + 2.286vw, 64px);
-  --fs-product: clamp(34px, 27.31px + 1.714vw, 52px);
-  --fs-h2: clamp(32px, 27.54px + 1.143vw, 44px);
-  --fs-h3: clamp(23px, 21.14px + 0.476vw, 28px);
-  --fs-card: clamp(17px, 15.51px + 0.381vw, 21px);
-  --fs-card-fabric: clamp(14px, 13.26px + 0.19vw, 16px);
-  --fs-editorial: clamp(19px, 18.26px + 0.19vw, 21px);
+  /*
+   * Albert Sans sets wider and darker than a serif at the same size, so the house sizes sit a notch
+   * below Selvedge's (design/brand/type.md): display 44 to 80 px, h1 34 to 56, the product page's
+   * name 30 to 44, h2 28 to 36, h3 21 to 26, a card's name 16 to 19 and its fabric line 13 to 15,
+   * editorial text 18 to 20.
+   */
+  --fs-display: clamp(44px, 30.63px + 3.429vw, 80px);
+  --fs-h1: clamp(34px, 25.83px + 2.095vw, 56px);
+  --fs-product: clamp(30px, 24.8px + 1.333vw, 44px);
+  --fs-h2: clamp(28px, 25.03px + 0.762vw, 36px);
+  --fs-h3: clamp(21px, 19.14px + 0.476vw, 26px);
+  --fs-card: clamp(16px, 14.89px + 0.286vw, 19px);
+  --fs-card-fabric: clamp(13px, 12.26px + 0.19vw, 15px);
+  --fs-editorial: clamp(18px, 17.26px + 0.19vw, 20px);
   --fs-body: 15px;
   --fs-body-long: 16px;
   --fs-ui: 14px;
   --fs-small: 13px;
   --fs-label: 11px;
 
-  --lh-display: 0.95;
+  /*
+   * The house face's weight and tracking follow its size: SemiBold for display, h1, the product
+   * page's name and h2; Medium for h3 and names on cards and lines; Regular for editorial text and
+   * the italic fabric line. Each rule that sets a house size sets the weight and tracking beside it.
+   */
+  --fw-heading: 600;
+  --fw-name: 500;
+  --fw-house: 400;
+
+  --lh-display: 1;
   --lh-heading: 1.05;
   --lh-body: 1.6;
   --lh-editorial: 1.6;
   --tracking-display: -0.025em;
+  --tracking-h1: -0.02em;
   --tracking-heading: -0.015em;
+  --tracking-h3: -0.01em;
+  --tracking-name: -0.005em;
   --tracking-label: 0.09em;
+  /*
+   * The letter spacing of a wordmark set as text: one staff type in Settings, Store details in place
+   * of the drawn wordmark (src/ui/Wordmark), which keeps its own spacing. Settings, Appearance
+   * changes it.
+   */
   --tracking-wordmark: 0.34em;
-  /* The wordmark set smaller is spaced a little tighter; these follow --tracking-wordmark. */
-  --tracking-wordmark-md: calc(var(--tracking-wordmark) * 0.94);
-  --tracking-wordmark-sm: calc(var(--tracking-wordmark) * 0.88);
-  --tracking-wordmark-xs: calc(var(--tracking-wordmark) * 0.7);
-  --tracking-wordmark-xxs: calc(var(--tracking-wordmark) * 0.65);
 
   /* 3b. Space */
   --s-1: 4px;

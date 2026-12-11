@@ -14,6 +14,7 @@
 
 .h2 {
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
   line-height: 1.1;
   letter-spacing: var(--tracking-heading);
 }
@@ -119,6 +120,7 @@
 
 .display {
   font-size: var(--fs-display);
+  font-weight: var(--fw-heading);
   line-height: 1;
   letter-spacing: -0.028em;
 }
@@ -278,6 +280,8 @@
 .categoryName {
   font-family: var(--font-house-stack);
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.2;
   /* A long name on a phone breaks into even lines ("Diwali gifts / & gift cards"), never leaving one word alone. */
   text-wrap: balance;
@@ -366,6 +370,8 @@
 
   .categoryName {
     font-size: var(--fs-h3);
+    font-weight: var(--fw-name);
+    letter-spacing: var(--tracking-h3);
     line-height: 1.15;
   }
 
@@ -906,6 +912,8 @@
 .atelierRow dt {
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
 }
 
@@ -1071,7 +1079,7 @@
 /*
  * One to three fabrics (SIDES.md §5.2): the swatches keep their size, one column each of a
  * three-column grid from 768 px and a four-column grid from 1080 px, at the right; the heading and
- * a note in the house serif take the columns they leave. On phones two columns as with more, and a
+ * a note in the house face take the columns they leave. On phones two columns as with more, and a
  * single swatch has the note and the link beside it.
  */
 .fabricsNote {
@@ -1232,6 +1240,8 @@
 .servicesTitle {
   margin-bottom: 16px;
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-heading);
   line-height: 1.1;
 }
 

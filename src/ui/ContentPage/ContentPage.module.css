@@ -26,8 +26,9 @@
 
 .title {
   font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
   line-height: var(--lh-heading);
-  letter-spacing: var(--tracking-heading);
+  letter-spacing: var(--tracking-h1);
 }
 
 .intro {
@@ -190,6 +191,8 @@
 .sectionMobileTitle {
   margin-bottom: 8px;
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.2;
 }
 

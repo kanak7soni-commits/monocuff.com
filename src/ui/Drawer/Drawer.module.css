@@ -83,7 +83,8 @@
   min-width: 0;
   font-family: var(--font-house-stack);
   font-size: var(--fs-h3);
-  font-weight: 400;
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.15;
   text-wrap: balance;
 }

@@ -9,7 +9,7 @@ import { store } from '@/theme/store'
 import { houseFont, shopFont } from '@/theme/fonts'
 import { BrandProvider } from '@/ui/Brand'
 import './globals.css'
-// After globals.css on purpose: the faces the office may choose instead of Baskervville add their
+// After globals.css on purpose: the faces the office may choose instead of Albert Sans add their
 // stylesheets at the end, so every stylesheet the shop had keeps its place in the order.
 import { otherHouseFaceClasses } from '@/theme/house-faces'
 

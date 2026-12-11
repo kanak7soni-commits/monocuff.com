@@ -123,7 +123,7 @@ function expire(): void {
   expireSiteContent(['catalog', CATEGORIES_TAG], ['collections'])
 }
 
-/** The words checked before saving: a problem (an amount in the house serif, a stray brace) refuses; house-style notes come back. */
+/** The words checked before saving: a problem (an amount in the house face, a stray brace) refuses; house-style notes come back. */
 async function checkWords(value: { name: string; description: string | null }): Promise<SiteFailure | { ok: true; notes: ReturnType<typeof checkCopy>['notes'] }> {
   const fieldErrors: Record<string, string> = {}
   for (const field of ['name', 'description'] as const) {

@@ -70,7 +70,7 @@ const SIZES = {
 const FRAME = { lead: 3 / 2, row: 4 / 5, tile: 4 / 5 } as const
 
 /**
- * A journal story as a card: the photograph, the category, the title in the house serif and the
+ * A journal story as a card: the photograph, the category, the title in the house face and the
  * reading time. The title is the link and its hit area covers the whole card, so the photograph
  * keeps its own description.
  */

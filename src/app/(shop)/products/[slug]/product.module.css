@@ -73,9 +73,9 @@
 
 .name {
   font-size: var(--fs-product);
-  font-weight: 400;
+  font-weight: var(--fw-heading);
   line-height: 1.05;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-heading);
   text-wrap: balance;
 }
 
@@ -277,7 +277,8 @@
 
 .h2 {
   font-size: var(--fs-h2);
-  font-weight: 400;
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-heading);
   line-height: 1.1;
   text-wrap: balance;
 }

@@ -25,7 +25,7 @@ export interface FactDefinition {
   /** When to use it, in a sentence. */
   description: string
   group: FactGroup
-  /** An amount in rupees: never in a title, heading, quote or journal text (the house serif has no ₹). */
+  /** An amount in rupees: never in a title, heading, quote or journal text (amounts never go in the house face). */
   amount?: boolean
   /** Written as a link ([label](address)): use it where a link may go. */
   link?: boolean

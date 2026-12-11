@@ -49,7 +49,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
     <div className={styles.layout}>
       <div className={styles.primary}>
         <h1 className={styles.title}>
-          {/* The count in the serif's own old-style figures, as on the MBag board. */}
+          {/* The count in the house face's own figures, as on the MBag board. */}
           Your bag
           {hasItems ? ` (${count})` : null}
         </h1>

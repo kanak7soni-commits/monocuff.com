@@ -69,6 +69,7 @@
 
 .title {
   font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
   line-height: 1.05;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -346,7 +347,9 @@
 
 .newRowName {
   font-family: var(--font-house-stack);
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
 }
 

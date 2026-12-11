@@ -13,7 +13,7 @@
   margin: 0 0 var(--s-2);
   font-family: var(--font-house-stack);
   font-size: 23px;
-  font-weight: 400;
+  font-weight: var(--fw-name);
   line-height: var(--lh-heading);
 }
 

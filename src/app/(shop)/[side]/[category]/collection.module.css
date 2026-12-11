@@ -26,6 +26,7 @@
 
 .title {
   font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
@@ -130,6 +131,7 @@
 
 .lookTitle {
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
   line-height: 1.1;
   letter-spacing: -0.01em;
 }
@@ -180,14 +182,16 @@
 
 .lookPieceName {
   font-family: var(--font-house-stack);
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
 }
 
 .lookFabric {
   font-family: var(--font-house-stack);
   font-style: italic;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ink-muted);
 }
 
@@ -364,6 +368,8 @@
 
   .tileTitle {
     font-size: var(--fs-h3);
+    font-weight: var(--fw-name);
+    letter-spacing: var(--tracking-h3);
   }
 }
 
@@ -386,6 +392,8 @@
 
 .emptyTitle {
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.15;
 }
 

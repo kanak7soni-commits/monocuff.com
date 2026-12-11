@@ -10,6 +10,8 @@
 .title {
   margin-bottom: 4px;
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-heading);
   line-height: 1.1;
 }
 

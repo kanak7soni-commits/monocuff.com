@@ -1,8 +1,8 @@
 /*
  * The content model, rendered. Two voices:
  *  - .page: help, legal and house pages in the shop face at 16 px for long reading (amounts can
- *    appear here, and the house serif has no rupee sign). Headings in the house serif.
- *  - .story: journal stories, editorial text in the house serif at 21 px (19 on phones), a drop
+ *    appear here, and amounts never go in the house face). Headings in the house face.
+ *  - .story: journal stories, editorial text in the house face at 21 px (19 on phones), a drop
  *    cap, asides in a right-hand column and photographs across the page (Journal board).
  * A story page may set --story-meta, --story-caption and --story-hairline from its seasonal
  * theme; without them the shop colours apply.
@@ -72,6 +72,7 @@
   margin-top: 56px;
   scroll-margin-top: 24px;
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
   line-height: 1.15;
   letter-spacing: -0.01em;
 }
@@ -80,6 +81,8 @@
   margin-top: 36px;
   scroll-margin-top: 24px;
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.25;
 }
 
@@ -291,12 +294,16 @@
   margin: 0.8em 0 0.6em;
   scroll-margin-top: 24px;
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.2;
 }
 
 .story .h3 {
   margin: 0.6em 0 0.4em;
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.25;
 }
 
@@ -484,6 +491,8 @@
 .productName {
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
 }
 

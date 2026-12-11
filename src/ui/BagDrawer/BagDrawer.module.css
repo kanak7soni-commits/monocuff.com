@@ -162,6 +162,8 @@
 .emptyTitle {
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.25;
 }
 

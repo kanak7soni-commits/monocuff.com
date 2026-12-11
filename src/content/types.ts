@@ -9,7 +9,7 @@
  *
  * Typography: everything here is customer copy, written to design/DESIGN.md §13. Amounts (₹)
  * never appear in titles, h2, h3, quotes or journal text, because those are set in the house
- * serif, which has no rupee sign. The unit test enforces this.
+ * face, where amounts never go. The unit test enforces this.
  */
 
 import type { Side } from '@/theme/store'

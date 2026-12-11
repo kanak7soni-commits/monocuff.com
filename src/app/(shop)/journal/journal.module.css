@@ -43,6 +43,7 @@
 .storyTitle {
   max-width: 1240px;
   font-size: var(--fs-display);
+  font-weight: var(--fw-heading);
   line-height: 1;
   letter-spacing: -0.028em;
 }
@@ -128,6 +129,7 @@
 .h2 {
   margin-bottom: 20px;
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
   line-height: 1.1;
   letter-spacing: var(--tracking-heading);
 }
@@ -260,8 +262,9 @@
 
 .indexTitle {
   font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
   line-height: var(--lh-heading);
-  letter-spacing: var(--tracking-heading);
+  letter-spacing: var(--tracking-h1);
 }
 
 .indexIntro {
@@ -311,6 +314,8 @@
 /* The newest story leads the index at the size of a section heading. */
 .indexLead h2 {
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-heading);
   line-height: 1.1;
 }
 

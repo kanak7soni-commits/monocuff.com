@@ -26,9 +26,8 @@ body {
   line-height: var(--lh-body);
   font-kerning: normal;
   /*
-   * Proportional figures, in each face's own style: lining in the shop face, old-style in the house
-   * serif ("within 30 days", "Arrives Tuesday 27 October"), as on the boards. Amounts set their own
-   * lining figures (.price).
+   * Proportional figures, in each face's own style ("within 15 days", "Arrives Tuesday 27 October").
+   * Amounts set their own lining figures (.price).
    */
   font-variant-numeric: proportional-nums;
   -webkit-font-smoothing: antialiased;
@@ -101,8 +100,14 @@ h3,
 h4 {
   margin: 0;
   font-family: var(--font-house-stack);
-  font-weight: 400;
+  font-weight: var(--fw-heading);
   text-wrap: balance;
+}
+
+/* Smaller headings take the house face's Medium, as names on cards do (MONOCUFF.md §2.4). */
+h3,
+h4 {
+  font-weight: var(--fw-name);
 }
 
 p {
@@ -133,7 +138,7 @@ legend {
   padding: 0;
 }
 
-/* Amounts are always in the shop voice: the house serif has no rupee sign. */
+/* Amounts are always in the shop voice, so a price looks the same wherever it is. */
 .price {
   font-family: var(--font-shop-stack);
   font-variant-numeric: lining-nums proportional-nums;

@@ -17,6 +17,7 @@
 
 .title {
   font-size: var(--fs-display);
+  font-weight: var(--fw-heading);
   line-height: var(--lh-display);
   letter-spacing: var(--tracking-display);
 }
@@ -25,6 +26,8 @@
   margin-top: var(--s-3);
   font-family: var(--font-house-stack);
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   font-style: italic;
   line-height: 1.25;
 }
@@ -46,6 +49,8 @@
 
 .secH {
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.15;
 }
 
@@ -175,6 +180,7 @@
 
 .productH {
   font-size: var(--fs-product);
+  font-weight: var(--fw-heading);
   line-height: 1.02;
   letter-spacing: var(--tracking-heading);
 }

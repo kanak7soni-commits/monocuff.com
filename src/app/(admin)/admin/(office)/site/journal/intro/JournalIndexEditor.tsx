@@ -31,7 +31,7 @@ export interface JournalIndexEditorProps {
 
 /**
  * The journal page's words (Site, Journal, The journal's page): title, introduction (both set in
- * the house serif, so no amounts) and the description for search engines with its count. Kept as a
+ * the house face, so no amounts) and the description for search engines with its count. Kept as a
  * draft until published; Preview shows the journal with the draft.
  */
 export function JournalIndexEditor({ value: stored, version, state, hasDraft, facts, history, readOnly }: JournalIndexEditorProps) {

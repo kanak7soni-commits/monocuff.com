@@ -24,7 +24,7 @@
 
 .title {
   font-size: var(--fs-h1);
-  font-weight: 400;
+  font-weight: var(--fw-heading);
   line-height: 1;
   letter-spacing: -0.02em;
 }
@@ -244,6 +244,8 @@
 .name {
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
   color: var(--ink);
   text-decoration: none;
@@ -397,7 +399,8 @@
 
 .h2 {
   font-size: var(--fs-h2);
-  font-weight: 400;
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-heading);
   line-height: 1.1;
 }
 

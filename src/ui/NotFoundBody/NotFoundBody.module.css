@@ -124,6 +124,7 @@
 
 .title {
   font-size: var(--fs-h1);
+  font-weight: var(--fw-heading);
   line-height: var(--lh-heading);
   letter-spacing: -0.02em;
 }

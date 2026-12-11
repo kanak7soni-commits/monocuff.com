@@ -463,6 +463,7 @@
 
 .noResultsTitle {
   font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
   line-height: 1.05;
   letter-spacing: var(--tracking-heading);
 }
@@ -591,6 +592,8 @@
 .cardLink {
   font-family: var(--font-house-stack);
   font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
   text-decoration: none;
 }
@@ -671,7 +674,9 @@
 
 .rowName {
   font-family: var(--font-house-stack);
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-name);
   line-height: 1.2;
 }
 

@@ -55,6 +55,8 @@
 
 .missingTitle {
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.15;
 }
 

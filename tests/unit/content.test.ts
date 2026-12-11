@@ -365,8 +365,8 @@ describe('copy rules', () => {
     }
   })
 
-  it('never puts an amount in the house serif', () => {
-    // Titles, headings, quotes and all journal text are set in Baskervville, which has no ₹.
+  it('never puts an amount in the house face', () => {
+    // Titles, headings, quotes and all journal text are set in the house face; every ₹ is set in the shop face.
     const serif = [
       ...contentPages.flatMap((p) => [
         p.title,

@@ -2,7 +2,7 @@
  * The checks the office runs on words before they are saved (CONTENT.md, Safe editing):
  *
  * - **problems** block saving, each shown beside its field: an amount in a field set in the house
- *   serif (it has no rupee sign), a link that is not a site address, https, tel or mailto, a fact
+ *   face (amounts never go there), a link that is not a site address, https, tel or mailto, a fact
  *   inside an address that could later move it (`addressFactsProblem`), a site address with no
  *   page, a photograph without a description, a description for search engines over 160
  *   characters, a fact that does not exist, a product that does not exist;
@@ -38,7 +38,7 @@ export interface CopyField {
   kind: 'text' | 'href' | 'alt' | 'meta' | 'product' | 'photo' | 'story'
   /** A photograph's width and height in pixels (kind `photo`). */
   photo?: { width?: number; height?: number }
-  /** The house serif (titles, headings, quotes, journal text) has no ₹. */
+  /** The house face (titles, headings, quotes, journal text) never sets an amount: every ₹ is in the shop face. */
   face?: CopyFace
   links?: boolean
 }
@@ -199,7 +199,7 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
         }
         if (field.face === 'serif') {
           const amountFact = raw.match(/\{\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}\}/g)?.some((token) => factDefinition(token.replace(/[{}\s]/g, ''))?.amount)
-          if (amountFact || AMOUNT.test(text)) problem(field.path, 'This is set in the house typeface, which has no rupee sign. Leave the amount out here, or give it in the text below.')
+          if (amountFact || AMOUNT.test(text)) problem(field.path, 'This is set in the house typeface, and amounts never are. Leave the amount out here, or give it in the text below.')
         }
         if (field.links) {
           const written = linksIn(raw).map((link) => ({ link, message: addressFactsProblem(link.href) }))

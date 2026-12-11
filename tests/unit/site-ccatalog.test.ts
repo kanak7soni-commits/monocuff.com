@@ -417,7 +417,8 @@ describe('what the shop sets on <html>', () => {
       '--font-house-face': 'var(--font-house-castoro)',
       '--tracking-wordmark': '0.4em',
     })
-    expect(houseFaceVariable('baskervville')).toBe('--font-house')
+    expect(houseFaceVariable('albert-sans')).toBe('--font-house')
+    expect(houseFaceVariable('baskervville')).toBe('--font-house-baskervville')
     expect(houseFaceVariable('brygada-1918')).toBe('--font-house-brygada-1918')
   })
 
@@ -429,16 +430,17 @@ describe('what the shop sets on <html>', () => {
 })
 
 describe('the house typeface', () => {
-  it('is one of the four faces of the Reskin board, each loaded by next/font, only the face in use preloaded', () => {
-    expect(HOUSE_FACES.map((face) => face.label)).toEqual(['Baskervville', 'Brygada 1918', 'Bona Nova', 'Castoro'])
+  it('is Albert Sans or one of the four serifs of the Reskin board, each loaded by next/font, only the face in use preloaded', () => {
+    expect(HOUSE_FACES.map((face) => face.label)).toEqual(['Albert Sans', 'Baskervville', 'Brygada 1918', 'Bona Nova', 'Castoro'])
+    expect(STARTING_HOUSE_FACE).toBe('albert-sans')
     expect(appearanceSettingsSchema.safeParse(appearance({}, { houseFace: 'garamond' as never })).error?.issues[0]?.message).toBe('Choose one of the house typefaces.')
     const starting = readFileSync(join(root, 'src', 'theme', 'fonts.ts'), 'utf8')
     const others = readFileSync(join(root, 'src', 'theme', 'house-faces.ts'), 'utf8')
-    expect(starting).toContain('Baskervville(')
-    for (const name of ['Brygada_1918(', 'Bona_Nova(', 'Castoro(']) expect(others).toContain(name)
-    // The starting face is preloaded as before; the three others never are.
+    expect(starting).toContain('Albert_Sans(')
+    for (const name of ['Baskervville(', 'Brygada_1918(', 'Bona_Nova(', 'Castoro(']) expect(others).toContain(name)
+    // The starting face is preloaded; the four others never are.
     expect(starting).not.toContain('preload: false')
-    expect(others.match(/preload: false/g)).toHaveLength(3)
+    expect(others.match(/preload: false/g)).toHaveLength(4)
     for (const face of HOUSE_FACES) expect(`${starting}${others}`).toContain(`variable: '${houseFaceVariable(face.key)}'`)
   })
 

@@ -82,7 +82,7 @@ export const newCategorySchema = categoryDetailsSchema.extend({
 })
 export type NewCategory = z.output<typeof newCategorySchema>
 
-/** A category's words for the copy checks: its name and description are set in the house serif (the collection's heading and introduction). */
+/** A category's words for the copy checks: its name and description are set in the house face (the collection's heading and introduction). */
 export function categoryFields(value: { name: string; description: string | null }): CopyField[] {
   return [
     { path: 'name', text: value.name, kind: 'text', face: 'serif' },
@@ -148,7 +148,7 @@ export const fabricSchema = z.object({
     .max(40, 'Keep the weight to 40 characters.')
     .refine((value) => !/[\r\n]/.test(value), 'Keep the weight on one line.')
     .transform((value) => value || null),
-  /** What it is like, set in the house serif on its page. */
+  /** What it is like, set in the house face on its page. */
   description: z
     .string({ error: 'Describe the fabric.' })
     .trim()
@@ -199,7 +199,7 @@ export function swatchAlt(fabric: { name: string; swatchAlt?: string | null }): 
   return fabric.swatchAlt?.trim() || `${fabric.name}, close up`
 }
 
-/** A fabric's words for the copy checks (its name and description are in the house serif). */
+/** A fabric's words for the copy checks (its name and description are in the house face). */
 export function fabricFields(value: { name: string; origin: string; weight: string | null; description: string; usedFor: string; swatch: { src: string; width?: number | null; height?: number | null; alt: string }; oneSide?: FabricValue['oneSide'] }): CopyField[] {
   const fields: CopyField[] = [
     { path: 'name', text: value.name, kind: 'text', face: 'serif' },

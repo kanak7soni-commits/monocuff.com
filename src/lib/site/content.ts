@@ -358,7 +358,7 @@ export const homeBandsSchema = z.object({
   /**
    * Our services, at the foot of both pages: its words only. Its links open fixed addresses (Book a
    * fitting /services/fittings, the chat the store's WhatsApp address, the rows /help/delivery,
-   * /services/fittings#alterations and #repairs); the sentence is set in the house serif from 768 px.
+   * /services/fittings#alterations and #repairs); the sentence is set in the house face from 768 px.
    */
   services: z
     .object({

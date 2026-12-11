@@ -1,9 +1,11 @@
 /* The size guide (SizeGuide board): a 760 px drawer from 768 px, a bottom sheet on phones. */
 
-/* The title is the board's 44 px house serif from 768 px; phones keep the drawer's 23 px. */
+/* The title is the board's 44 px house face from 768 px; phones keep the drawer's 23 px. */
 @media (min-width: 768px) {
   .drawer h2 {
     font-size: var(--fs-h2);
+    font-weight: var(--fw-heading);
+    letter-spacing: var(--tracking-heading);
     line-height: 1;
   }
 
@@ -42,6 +44,8 @@
 
 .h3 {
   font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  letter-spacing: var(--tracking-h3);
   line-height: 1.15;
 }
 

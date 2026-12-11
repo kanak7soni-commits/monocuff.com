@@ -106,7 +106,7 @@ function expire(): void {
   expireSiteContent(['catalog'], ['editorial'])
 }
 
-/** The schema, then the words (amounts in the house serif, the swatch's description, a photograph the shop can show), by field. */
+/** The schema, then the words (amounts in the house face, the swatch's description, a photograph the shop can show), by field. */
 async function check<S extends typeof fabricSchema | typeof newFabricSchema>(schema: S, input: unknown): Promise<SiteFailure | { ok: true; value: ReturnType<S['parse']>; notes: ReturnType<typeof checkCopy>['notes'] }> {
   const parsed = schema.safeParse(input)
   const fieldErrors: Record<string, string> = {}

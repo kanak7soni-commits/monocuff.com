@@ -17,8 +17,8 @@ export interface PageHeaderProps {
 }
 
 /**
- * The top of every office page: breadcrumbs, the title in the house serif with its status,
- * a muted line, and the page's actions. The title never holds an amount (the serif has no ₹).
+ * The top of every office page: breadcrumbs, the title in the house face with its status,
+ * a muted line, and the page's actions. The title never holds an amount (amounts never go in the house face).
  */
 export function PageHeader({ title, description, status, breadcrumbs, actions, className }: PageHeaderProps) {
   return (

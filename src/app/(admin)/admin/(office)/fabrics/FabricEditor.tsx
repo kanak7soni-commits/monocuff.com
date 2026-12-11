@@ -47,7 +47,7 @@ export interface FabricEditorProps {
 
 /**
  * A fabric: its name and address (fixed once added), where it is woven and its weight, the
- * description its page sets in the house serif, what we make from it, the swatch (a photograph from
+ * description its page sets in the house face, what we make from it, the swatch (a photograph from
  * the library, or uploaded in place, with what it shows), and the wording used while the shop sells
  * one side. Saved at once: /fabrics, its page, Shop by fabric, the menus and search follow.
  */

@@ -1,6 +1,6 @@
 /**
  * Which words of each document are which, for the copy checks (./copy-checks.ts): the paths of the
- * form fields, the face each is set in (the house serif has no ₹), and where links may go. One
+ * form fields, the face each is set in (amounts never go in the house face), and where links may go. One
  * function per kind of document; `copyFieldsFor(key, value)` picks it for a document key.
  */
 
@@ -37,7 +37,7 @@ function figureFields(figure: Figure, path: string, face: CopyFace): CopyField[]
 
 /**
  * A page's or story's sections. On written pages, paragraphs, lists, tables, notes, terms and
- * answers are set in the shop face and may carry amounts; in a story all text is the house serif.
+ * answers are set in the shop face and may carry amounts; in a story all text is the house face.
  * Headings and quotations are the serif everywhere.
  */
 export function blockFields(blocks: readonly Block[], prefix: string, body: CopyFace): CopyField[] {
@@ -112,7 +112,7 @@ export function pageFields(page: PageDocument): CopyField[] {
   ]
 }
 
-/** Journal text is set in the house serif throughout, so no amounts anywhere in a story. */
+/** Journal text is set in the house face throughout, so no amounts anywhere in a story. */
 export function storyFields(story: StoryDocument): CopyField[] {
   return [
     { path: 'title', text: story.title, kind: 'text', face: 'serif' },
@@ -181,7 +181,7 @@ export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
   ]
 }
 
-/** Our services: the title and the sentence (from 768 px) are in the house serif. */
+/** Our services: the title and the sentence (from 768 px) are in the house face. */
 function servicesBandFields(band: NonNullable<HomeBandsDocument['services']>): CopyField[] {
   return [
     { path: 'services.title', text: band.title, kind: 'text', face: 'serif' },

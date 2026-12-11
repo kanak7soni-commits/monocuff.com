@@ -1,7 +1,7 @@
 /*
- * The house faces the office can choose instead of Baskervville (Settings, Appearance; the four of
- * the Reskin board, src/theme/faces.ts), loaded and self-hosted by next/font. None has the rupee
- * sign, so amounts stay in the shop face whichever is chosen.
+ * The house faces the office can choose instead of Albert Sans (Settings, Appearance; the four
+ * serifs of the Reskin board, src/theme/faces.ts), loaded and self-hosted by next/font. None has
+ * the rupee sign, so amounts stay in the shop face whichever is chosen.
  *
  * None is preloaded: a face's @font-face rules cost nothing until a page uses it, so the browser
  * fetches one only when the shop's appearance chooses it. Each has its own CSS variable,
@@ -12,7 +12,17 @@
  * stylesheets join the end of the order and every stylesheet the shop had keeps its place.
  */
 
-import { Bona_Nova, Brygada_1918, Castoro } from 'next/font/google'
+import { Baskervville, Bona_Nova, Brygada_1918, Castoro } from 'next/font/google'
+
+const baskervville = Baskervville({
+  subsets: ['latin'],
+  weight: 'variable',
+  style: ['normal', 'italic'],
+  display: 'swap',
+  variable: '--font-house-baskervville',
+  fallback: ['Georgia', 'Times New Roman', 'serif'],
+  preload: false,
+})
 
 const brygada = Brygada_1918({
   subsets: ['latin'],
@@ -45,4 +55,4 @@ const castoro = Castoro({
 })
 
 /** The classes that define the other faces' variables, for the root element beside fonts.ts's. */
-export const otherHouseFaceClasses = [brygada.variable, bonaNova.variable, castoro.variable].join(' ')
+export const otherHouseFaceClasses = [baskervville.variable, brygada.variable, bonaNova.variable, castoro.variable].join(' ')

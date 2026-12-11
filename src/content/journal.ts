@@ -1,5 +1,5 @@
 /**
- * Journal stories, served at /journal/[slug]. Text is set in the house serif, so it never
+ * Journal stories, served at /journal/[slug]. Text is set in the house face, so it never
  * carries an amount in rupees: prices appear only in the product cards the renderer adds for
  * `product` blocks and "Shop the story". Reading times are worked out from the text.
  *

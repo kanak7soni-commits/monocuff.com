@@ -359,7 +359,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Typefaces', id: 'typefaces' },
       {
         type: 'p',
-        text: 'Headings and stories are set in [Baskervville](https://github.com/anrt-type/ANRT-Baskervville), by ANRT, the Atelier National de Recherche Typographique in Nancy. Text, prices and navigation are set in [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), by Schibsted. Both are published under the [SIL Open Font License](https://openfontlicense.org/).',
+        text: 'Headings, product names and stories are set in [Albert Sans](https://github.com/usted/Albert-Sans), by the Albert Sans Project Authors; our wordmark is cut from it. Text, prices and navigation are set in [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), by Schibsted. Both are published under the [SIL Open Font License](https://openfontlicense.org/).',
       },
     ],
   }

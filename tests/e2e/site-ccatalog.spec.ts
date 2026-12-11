@@ -397,7 +397,7 @@ test('the appearance: a colour changed and seen on the shop, a pair too faint re
   await shop.reload()
   expect(await shop.evaluate(() => document.documentElement.getAttribute('style'))).toBeNull()
   await expect(shop.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#eef0ee')
-  await expect.poll(() => shop.getByRole('heading', { level: 1 }).first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Baskervville/)
+  await expect.poll(() => shop.getByRole('heading', { level: 1 }).first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Albert.Sans/)
   await shop.close()
 })
 

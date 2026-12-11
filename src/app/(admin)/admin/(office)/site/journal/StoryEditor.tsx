@@ -91,7 +91,7 @@ export interface StoryEditorProps {
 /**
  * A journal story's editor (Site, Journal): its address, title, description for search engines,
  * standfirst, kind, journal, byline, date, the photograph at the top (and the cards' own, if
- * different), the seasonal ground, the sections (BlockEditor, everything in the house serif),
+ * different), the seasonal ground, the sections (BlockEditor, everything in the house face),
  * Shop the story and Read next, with the reading time worked out as the shop does. Drafts, Preview,
  * Publish, versions, and taking it off the journal, as for pages.
  */
@@ -189,7 +189,7 @@ export function StoryEditor(props: StoryEditorProps) {
             </div>
 
             <div className={styles.group}>
-              <WordsField id={`${uid}title`} name="title" label="Title" hint="Set large in the house typeface, which has no rupee sign: no amounts." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} serif />
+              <WordsField id={`${uid}title`} name="title" label="Title" hint="Set large in the house typeface, where amounts never go." value={value.title} onChange={(title) => set({ title })} error={errors.title} max={100} serif />
               <WordsField id={`${uid}standfirst`} name="standfirst" label="Standfirst" hint="The line in italic under the title, and on the journal’s cards." value={value.standfirst} onChange={(standfirst) => set({ standfirst })} error={errors.standfirst} multiline rows={2} max={300} serif />
             </div>
 

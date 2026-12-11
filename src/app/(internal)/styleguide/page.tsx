@@ -141,7 +141,7 @@ export default function StyleguidePage() {
         <Section
           id="prices"
           title="Prices"
-          lede="Every amount is set in the shop font, never the house serif, which has no rupee sign. A sale reads “₹47,950, was ₹68,500”: the reduction is stated in words as well as struck through."
+          lede="Every amount is set in the shop font, never the house face, so a price looks the same everywhere. A sale reads “₹47,950, was ₹68,500”: the reduction is stated in words as well as struck through."
         >
           <dl className={styles.specList}>
             <Spec term="Price">

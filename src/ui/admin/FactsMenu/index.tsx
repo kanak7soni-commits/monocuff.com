@@ -61,7 +61,7 @@ export function insertAtCursor(element: HTMLInputElement | HTMLTextAreaElement, 
  * shop fills each in when the page is shown, so a policy changed in Settings changes every page
  * that states it. Opens a panel (a bottom sheet on phones) with a search; choosing a fact puts it
  * in the field and returns there. Amounts are left out of fields set in the house typeface, which
- * has no rupee sign; facts written as links only where links can go.
+ * never sets an amount; facts written as links only where links can go.
  */
 export function FactsMenu({ facts, target, serif = false, links = false, onInsert, label = 'Insert a fact' }: FactsMenuProps) {
   const id = useId()
@@ -122,7 +122,7 @@ export function FactsMenu({ facts, target, serif = false, links = false, onInser
             placeholder="For example return, express or telephone"
             autoComplete="off"
           />
-          {serif ? <p className={styles.note}>Amounts are not offered here: this is set in the house typeface, which has no rupee sign.</p> : null}
+          {serif ? <p className={styles.note}>Amounts are not offered here: this is set in the house typeface, and amounts never are.</p> : null}
         </div>
         <div id={`${id}-list`} aria-live="polite" className={styles.count}>
           {shown.length === offered.length ? `${offered.length} facts` : `${shown.length} of ${offered.length} facts`}

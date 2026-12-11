@@ -294,6 +294,7 @@
 .pHeading {
   font-family: var(--font-house-stack);
   font-size: 30px;
+  font-weight: var(--fw-heading);
   line-height: 1.05;
 }
 
@@ -328,6 +329,7 @@
 .pName {
   font-family: var(--font-house-stack);
   font-size: 19px;
+  font-weight: var(--fw-name);
 }
 
 .pName em {
@@ -417,6 +419,7 @@
   color: var(--inverse-text);
   font-family: var(--font-house-stack);
   font-size: 18px;
+  font-weight: var(--fw-name);
 }
 
 .pFooterText {
