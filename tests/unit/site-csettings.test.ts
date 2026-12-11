@@ -3,14 +3,14 @@ import { methodAvailability } from '@/app/(checkout)/checkout/PaymentOptions'
 import { carriers } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isExpressEligible, zoneFor } from '@/lib/delivery'
-import { emiPlans, noCostEmiFrom } from '@/lib/emi'
+
 import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { titleTemplate } from '@/lib/metadata'
 import { orderTotals } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
 import { deliveryParagraphs } from '@/lib/product-page'
 import { refundExpectedBy, refundWindow } from '@/lib/refunds'
-import { emiMonthsOffered, longestNoCostMonths, shopRules, STARTING_RULES } from '@/lib/shop-rules'
+import { shopRules, STARTING_RULES } from '@/lib/shop-rules'
 import { factValues } from '@/lib/site/facts'
 import { factsFollowing } from '@/lib/site/setting-facts'
 import {
@@ -33,12 +33,9 @@ import {
   deliveryToForm,
   errorsByField,
   listFrom,
-  monthsFrom,
   paiseFrom,
   policiesFromForm,
   policiesToForm,
-  rateFrom,
-  rateText,
   rupeesText,
   storeFromForm,
   storeToForm,
@@ -48,11 +45,11 @@ import { startingSettings } from '@/lib/site/starting-settings'
 import { organizationNode, productJsonLd, type ProductLdInput } from '@/lib/structured-data'
 
 /*
- * The store's settings passed into the shop's pure functions (delivery, EMI, pricing and totals, the
+ * The store's settings passed into the shop's pure functions (delivery, pricing and totals, the
  * payment limits, refunds, the GST state from the GSTIN, the product page's delivery words,
- * structured data), and the office's settings forms (rupees, rates, months and lists as typed, back
- * into documents the schemas accept). The starting settings give today's shop; every test then
- * changes one value and sees the shop follow it.
+ * structured data), and the office's settings forms (rupees and lists as typed, back into
+ * documents the schemas accept). The starting settings give today's shop; every test then changes
+ * one value and sees the shop follow it.
  */
 
 /** The starting settings with some groups changed. */
@@ -100,27 +97,12 @@ describe('delivery follows the Delivery and Policies settings', () => {
   })
 })
 
-describe('EMI, the payment limits and totals follow the Policies settings', () => {
-  it('offers EMI from the smallest order set, over the months set, at the rate set', () => {
-    const terms = { ...STARTING_RULES, emiMinOrder: 70_000_00, emiNoCostMonths: [3], emiInterestMonths: [6, 12], emiAnnualInterestRate: 0.12 }
-    expect(noCostEmiFrom(68_500_00, terms)).toBeNull()
-    expect(noCostEmiFrom(88_300_00, terms)).toBe(29_434_00)
-    const plans = emiPlans(88_300_00, terms)
-    expect(plans.map((p) => [p.months, p.noCost])).toEqual([
-      [3, true],
-      [6, false],
-      [12, false],
-    ])
-    expect(plans[1]!.total).toBeGreaterThan(88_300_00)
-    expect(emiMonthsOffered(terms)).toEqual([3, 6, 12])
-    expect(longestNoCostMonths(terms)).toBe(3)
-  })
-
-  it('allows UPI, cash on delivery and EMI within the limits set, at checkout and once the order is placed', () => {
-    const rules = shopRules(settingsWith({ policies: { upiMaxPerTransaction: 60_000_00, codMaxOrder: 70_000_00, emiMinOrder: 70_000_00 } }))
+describe('the payment limits and totals follow the Policies settings', () => {
+  it('allows UPI and cash on delivery within the limits set, at checkout and once the order is placed, and never EMI', () => {
+    const rules = shopRules(settingsWith({ policies: { upiMaxPerTransaction: 60_000_00, codMaxOrder: 70_000_00 } }))
     const t = totals([{ unitPrice: 68_500_00, quantity: 1, gstRule: apparel }], rules)
-    expect(t).toMatchObject({ upiAvailable: false, codAvailable: true, emiFrom: null })
-    expect(methodAvailability(68_500_00, true, rules)).toEqual({ upi: false, card: true, netbanking: true, emi: false, cod: true })
+    expect(t).toMatchObject({ upiAvailable: false, codAvailable: true })
+    expect(methodAvailability(68_500_00, true, rules)).toEqual({ upi: false, card: true, netbanking: true, cod: true })
     expect(methodAvailability(68_500_00, false, rules).cod).toBe(false)
     expect(orderTotals({ subtotal: 68_500_00, deliveryFee: 0, taxTotal: 7_339_29, total: 68_500_00, lines: [{ quantity: 1 }] }, rules)).toMatchObject({ upiAvailable: false, codAvailable: true })
   })
@@ -225,8 +207,71 @@ describe('the store’s details everywhere', () => {
   })
 })
 
+/** A copy of an object without some of its keys. */
+function omit<T extends object>(value: T, keys: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
+}
+
+describe('a Policies document stored before EMI was taken out (MONOCUFF.md §5)', () => {
+  /** As the office saved it then, with an owner's own values beside the starting ones. */
+  const older = {
+    returnDays: 21,
+    alterationDays: 30,
+    expressFee: 750_00,
+    expressCutoffHour: 13,
+    upiMaxPerTransaction: 1_00_000_00,
+    codMaxOrder: 3_000_00,
+    giftCardFrom: 5_000_00,
+    emiMinOrder: 15_000_00,
+    emiNoCostMonths: [3, 6],
+    emiInterestMonths: [9, 12],
+    emiAnnualInterestRate: 0.15,
+    promises: {
+      noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI',
+      returnCheckDays: 2,
+      refundWindow: '4 to 6 working days',
+      fastRefundWindow: '3 working days',
+      whatsappReply: 'within the hour during opening times',
+      giftNoteCharacters: 200,
+      pickupHours: 'between 10 am and 6 pm',
+      emailReply: 'within one working day',
+      selfShipCap: 500_00,
+      damageReportHours: 48,
+      faultMonths: 12,
+      giftCardValidityMonths: 12,
+      alterationTurnaround: 'seven working days',
+      fittingLength: 'about half an hour',
+      deliveryAttempts: 3,
+      careersEmail: 'careers@example.in',
+      accessibilityReplyDays: 2,
+      inactiveAccountYears: 3,
+    },
+  }
+  const REMOVED = ['emiMinOrder', 'emiNoCostMonths', 'emiInterestMonths', 'emiAnnualInterestRate']
+  const REMOVED_PROMISES = ['noCostEmiBanks']
+
+  it('still parses, keeps every other value and leaves out the ones taken out', () => {
+    const parsed = policiesSettingsSchema.parse(older)
+    for (const key of REMOVED) expect(parsed).not.toHaveProperty(key)
+    for (const key of REMOVED_PROMISES) expect(parsed.promises).not.toHaveProperty(key)
+    expect(parsed).toEqual({ ...omit(older, REMOVED), promises: omit(older.promises, REMOVED_PROMISES) })
+  })
+
+  it('gives the shop its rules from the values it keeps, with nothing for EMI', () => {
+    const rules = shopRules({ ...startingSettings, policies: policiesSettingsSchema.parse(older) })
+    expect(rules).toMatchObject({ upiMaxPerTransaction: 1_00_000_00, codMaxOrder: 3_000_00, expressFee: 750_00 })
+    expect(Object.keys(rules).filter((key) => /emi/i.test(key))).toEqual([])
+  })
+
+  it('is judged only on the values it keeps', () => {
+    // EMI lengths both no-cost and with interest were refused before; they are no longer read.
+    expect(policiesSettingsSchema.safeParse({ ...older, emiInterestMonths: [3, 6] }).success).toBe(true)
+    expect(policiesSettingsSchema.safeParse({ ...older, returnDays: 2 }).success).toBe(false)
+  })
+})
+
 describe('the settings forms', () => {
-  it('reads numbers, rupees, rates, months and lists as staff type them', () => {
+  it('reads numbers, rupees and lists as staff type them', () => {
     expect(wholeNumber(' 30 ')).toBe(30)
     expect(wholeNumber('')).toBeUndefined()
     expect(wholeNumber('thirty')).toBeNaN()
@@ -237,13 +282,7 @@ describe('the settings forms', () => {
     expect(paiseFrom('')).toBeUndefined()
     expect(rupeesText(1_00_000_00)).toBe('1,00,000')
     expect(rupeesText(750_50)).toBe('750.50')
-    expect(rateFrom('15')).toBe(0.15)
-    expect(rateFrom('12.5%')).toBe(0.125)
-    expect(rateFrom('a lot')).toBeNaN()
-    expect(rateText(0.15)).toBe('15')
-    expect(rateText(0.125)).toBe('12.5')
     expect(listFrom('400, 110\n121;  560')).toEqual(['400', '110', '121', '560'])
-    expect(monthsFrom('6,3,6')).toEqual([3, 6])
   })
 
   it('round-trips every settings screen to the very settings it shows', () => {
@@ -251,8 +290,9 @@ describe('the settings forms', () => {
     expect(contactSettingsSchema.parse(contactFromForm(contactToForm(startingSettings.contact)))).toEqual(startingSettings.contact)
     expect(policiesSettingsSchema.parse(policiesFromForm(policiesToForm(startingSettings.policies)))).toEqual(startingSettings.policies)
     expect(deliverySettingsSchema.parse(deliveryFromForm(deliveryToForm(startingSettings.delivery)))).toEqual(startingSettings.delivery)
-    // Amounts in rupees, the rate in per cent, months as a list.
-    expect(policiesToForm(startingSettings.policies)).toMatchObject({ expressFee: '750', upiMaxPerTransaction: '1,00,000', emiAnnualInterestRate: '15', emiNoCostMonths: '3,6' })
+    // Amounts in rupees; nothing for EMI, which is not offered (MONOCUFF.md §5).
+    expect(policiesToForm(startingSettings.policies)).toMatchObject({ expressFee: '750', upiMaxPerTransaction: '1,00,000' })
+    expect(Object.keys(policiesToForm(startingSettings.policies)).filter((name) => /emi/i.test(name))).toEqual([])
   })
 
   it('puts a problem with one item of a list under the list’s field', () => {

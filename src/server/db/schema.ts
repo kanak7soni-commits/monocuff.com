@@ -23,6 +23,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import type { GstRule } from '@/lib/gst'
+import type { PaymentMethod } from '@/lib/order-summary'
 import type { SizeSystem } from '@/lib/sizes'
 
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
@@ -372,6 +373,13 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'partially_refunded',
   'cash_on_delivery',
 ])
+/**
+ * How an order is paid. 'emi' stays in the database's type only: monocuff never offers EMI
+ * (MONOCUFF.md §5), but Postgres drops a value from a type only by rebuilding it, and a database
+ * from the shop this one was built from may hold older payments made by EMI. The columns' type in
+ * the code (PaymentMethod, src/lib/order-summary.ts) leaves it out, so nothing writes it; an older
+ * EMI payment reads as the card it was made on.
+ */
 export const paymentMethodEnum = pgEnum('payment_method', ['upi', 'card', 'netbanking', 'emi', 'cod'])
 export const deliveryMethodEnum = pgEnum('delivery_method', ['standard', 'express'])
 
@@ -412,7 +420,7 @@ export const orders = pgTable(
     mobile: text('mobile').notNull(),
     status: orderStatusEnum('status').notNull().default('pending_payment'),
     paymentStatus: paymentStatusEnum('payment_status').notNull().default('unpaid'),
-    paymentMethod: paymentMethodEnum('payment_method'),
+    paymentMethod: paymentMethodEnum('payment_method').$type<PaymentMethod>(),
     deliveryMethod: deliveryMethodEnum('delivery_method').notNull(),
     deliveryFee: integer('delivery_fee').notNull(),
     subtotal: integer('subtotal').notNull(),
@@ -504,12 +512,10 @@ export const payments = pgTable(
       .references(() => orders.id, { onDelete: 'cascade' }),
     provider: text('provider').notNull(),
     providerRef: text('provider_ref'),
-    method: paymentMethodEnum('method').notNull(),
+    method: paymentMethodEnum('method').$type<PaymentMethod>().notNull(),
     amount: integer('amount').notNull(),
     status: paymentAttemptStatusEnum('status').notNull().default('created'),
     upiId: text('upi_id'),
-    emiMonths: integer('emi_months'),
-    emiBank: text('emi_bank'),
     cardLast4: text('card_last4'),
     failureReason: text('failure_reason'),
     expiresAt: timestamp('expires_at', { withTimezone: true }),

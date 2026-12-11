@@ -104,10 +104,6 @@ export const store = {
     upiMaxPerTransaction: 1_00_000_00,
     codMaxOrder: 50_000_00,
     giftCardFrom: 5_000_00,
-    emiMinOrder: 15_000_00,
-    emiNoCostMonths: [3, 6] as const,
-    emiInterestMonths: [9, 12] as const,
-    emiAnnualInterestRate: 0.15,
   },
   delivery: {
     /** PIN code prefixes where express next-day delivery is offered (Mumbai, Delhi NCR, Bengaluru). */
@@ -197,9 +193,9 @@ export const store = {
         ],
       },
     ],
-    acceptedPayments: ['UPI', 'RuPay', 'Visa', 'Mastercard', 'Amex', 'Net banking', 'EMI'],
+    acceptedPayments: ['UPI', 'RuPay', 'Visa', 'Mastercard', 'Amex', 'Net banking'],
     acceptedPaymentsSentence:
-      'We accept UPI, RuPay, Visa, Mastercard, American Express, net banking and EMI.',
+      'We accept UPI, RuPay, Visa, Mastercard, American Express and net banking.',
     regionLine: 'Delivering across India. Prices in ₹, including GST.',
   },
 } as const

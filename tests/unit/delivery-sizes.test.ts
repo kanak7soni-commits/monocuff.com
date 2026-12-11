@@ -1,26 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { emiPlans, noCostEmiFrom } from '@/lib/emi'
 import { rupees } from '@/lib/money'
 import { deliveryOptions, dispatchDate, isExpressEligible } from '@/lib/delivery'
 import { formatWeekdayDate, formatTime } from '@/lib/dates'
 import { asSizeSystem, heightLabel, sizeLabel } from '@/lib/sizes'
 import { STARTING_RULES as R } from '@/lib/shop-rules'
-
-describe('EMI', () => {
-  it('no-cost EMI over 6 months rounds up to the rupee', () => {
-    expect(noCostEmiFrom(rupees(68_500), R)).toBe(rupees(11_417))
-    expect(noCostEmiFrom(rupees(88_300), R)).toBe(rupees(14_717))
-  })
-  it('is not offered under ₹15,000', () => {
-    expect(noCostEmiFrom(rupees(8_900), R)).toBeNull()
-  })
-  it('interest plans total monthly × months', () => {
-    const nine = emiPlans(rupees(88_300), R).find((p) => p.months === 9)!
-    expect(nine.noCost).toBe(false)
-    expect(nine.total).toBe(nine.monthly * 9)
-    expect(nine.monthly).toBe(rupees(10_435))
-  })
-})
 
 describe('delivery', () => {
   // Sunday 25 October 2026, 11:00 IST

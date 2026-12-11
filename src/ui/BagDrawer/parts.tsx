@@ -259,7 +259,7 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
         </Button>
       ) : (
         <p className={styles.upiNote}>
-          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. Pay by card, net banking or EMI.
+          UPI is available on orders up to {formatINR(upiMaxPerTransaction)}. Pay by card or net banking.
         </p>
       )}
       <p className={styles.policy}>

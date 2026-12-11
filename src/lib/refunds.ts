@@ -104,7 +104,7 @@ export function refundSummary(payments: readonly PaymentForRefund[], refunds: re
 
 export type RefundSpeed = 'fast' | 'slow'
 
-/** UPI (paid by UPI, or refunded to a UPI ID) is fast; cards, net banking, EMI and bank transfers are slow. */
+/** UPI (paid by UPI, or refunded to a UPI ID) is fast; cards, net banking and bank transfers are slow. */
 export function refundSpeed(method: RefundMethod, paidBy: PaymentMethod | null | undefined): RefundSpeed {
   if (method === 'upi') return 'fast'
   if (method === 'bank') return 'slow'
@@ -170,8 +170,6 @@ export function refundDestination(input: RefundDestinationInput): string {
   switch (input.paidBy) {
     case 'card':
       return input.cardLast4 ? `your card ending ${input.cardLast4}` : 'the card you paid with'
-    case 'emi':
-      return input.cardLast4 ? `your credit card ending ${input.cardLast4}` : 'the credit card you paid with'
     case 'upi':
       return input.upiId ? `the UPI account you paid from (${input.upiId})` : 'the UPI account you paid from'
     case 'netbanking':

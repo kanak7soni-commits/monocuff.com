@@ -47,12 +47,7 @@ export const startingSettings: SiteSettings = {
     upiMaxPerTransaction: p.upiMaxPerTransaction,
     codMaxOrder: p.codMaxOrder,
     giftCardFrom: p.giftCardFrom,
-    emiMinOrder: p.emiMinOrder,
-    emiNoCostMonths: [...p.emiNoCostMonths],
-    emiInterestMonths: [...p.emiInterestMonths],
-    emiAnnualInterestRate: p.emiAnnualInterestRate,
     promises: {
-      noCostEmiBanks: standIn.noCostEmiBanks,
       returnCheckDays: standIn.returnCheckDays,
       refundWindow: standIn.refundWindow,
       fastRefundWindow: standIn.fastRefundWindow,

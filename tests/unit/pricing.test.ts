@@ -13,7 +13,8 @@ describe('totals', () => {
     ], STARTING_RULES)
     expect(t.total).toBe(rupees(88_300))
     expect(Math.round(t.tax / 100)).toBe(13_469)
-    expect(t.emiFrom).toBe(rupees(14_717))
+    // EMI is not offered (MONOCUFF.md §5): the totals carry no monthly figure for it.
+    expect(t).not.toHaveProperty('emiFrom')
     expect(t.upiAvailable).toBe(true)
     expect(t.codAvailable).toBe(false)
     expect(t.itemCount).toBe(2)

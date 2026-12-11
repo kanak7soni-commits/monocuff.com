@@ -115,14 +115,6 @@
   color: var(--ink-muted);
 }
 
-.plan {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: 6px;
-  background: var(--ground);
-}
 
 .form {
   display: flex;

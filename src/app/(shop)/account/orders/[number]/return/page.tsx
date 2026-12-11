@@ -243,12 +243,6 @@ function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises
         detail: `${paid.cardLast4 ? `Card ending ${paid.cardLast4}. ` : ''}Arrives ${slow}.`,
         timing: slow,
       }
-    case 'emi':
-      return {
-        destination: paid.cardLast4 ? `your credit card ending ${paid.cardLast4}` : 'the credit card you paid with',
-        detail: `Your bank closes the EMI plan and refunds any interest under its own terms. Arrives ${slow}.`,
-        timing: slow,
-      }
     case 'netbanking':
       return { destination: 'the bank account you paid from', detail: `Arrives ${slow}.`, timing: slow }
     case 'cod':

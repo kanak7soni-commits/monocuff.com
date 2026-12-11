@@ -67,7 +67,7 @@ export const DOCUMENTS = {
   }),
   'settings.policies': settings('policies', {
     label: 'Policies',
-    changes: 'Return and alteration windows, delivery fees, payment limits, EMI and every service promise, wherever the site states them.',
+    changes: 'Return and alteration windows, delivery fees, payment limits and every service promise, wherever the site states them.',
     shopHref: '/help/returns',
     edit: 'settings.edit',
     officeHref: '/admin/settings/policies',

@@ -4,11 +4,14 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
 import { orders, outbox, payments, products, users, variants } from '@/server/db/schema'
+import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
 import { addToBag, getCart } from '@/server/cart'
 import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaults'
 import { setOrderWhatsappUpdates } from '@/server/order-updates'
 import { applyPaymentOutcome, getOrderForViewer, listOrdersForUser, placeOrder, REFUND_DUE } from '@/server/orders'
 import { getPaymentPage } from '@/server/payment-page'
+import { testGateway } from '@/server/payments/test-gateway'
+import type { PaymentChoice } from '@/server/payments/types'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { signInAs } from '@/server/session'
 import { STARTING_RULES } from '@/lib/shop-rules'
@@ -135,19 +138,64 @@ describe('getDeliveryTotals', () => {
     expect(express.total).toBe(cart.totals.total + 750_00)
     // The express fee carries 18% GST inside it.
     expect(express.tax - standard.tax).toBe(750_00 - Math.round((750_00 * 100) / 118))
-    // A shirt is well within the cash-on-delivery limit, and below the EMI minimum.
+    // A shirt is well within the cash-on-delivery and UPI limits.
     expect(standard.codAvailable).toBe(true)
     expect(standard.upiAvailable).toBe(true)
-    expect(standard.emiFrom).toBeNull()
-    // Over the limit for cash, and over the minimum for EMI, the totals say so.
-    const strict = await getDeliveryTotals(cart, { ...STARTING_RULES, codMaxOrder: 1_000_00, emiMinOrder: 1_000_00 })
+    // Over the limit for cash, the totals say so.
+    const strict = await getDeliveryTotals(cart, { ...STARTING_RULES, codMaxOrder: 1_000_00 })
     expect(strict.standard.codAvailable).toBe(false)
-    expect(strict.standard.emiFrom).not.toBeNull()
+    // EMI is not offered (MONOCUFF.md §5): no figure for it, whatever the total.
+    expect(standard).not.toHaveProperty('emiFrom')
   })
 
   it('is zero for an empty bag', async () => {
     const { standard } = await getDeliveryTotals({ lines: [] }, STARTING_RULES)
     expect(standard.total).toBe(0)
+  })
+})
+
+describe('EMI, which the shop does not offer (MONOCUFF.md §5)', () => {
+  const emi = { method: 'emi', bank: 'HDFC Bank', months: 6 }
+
+  it('is refused when an order is placed, before anything is held or charged', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const ordersBefore = await db.select({ id: orders.id }).from(orders)
+    const paymentsBefore = await db.select({ id: payments.id }).from(payments)
+    const refused = await placeOrderAction(checkout(emi))
+    expect(refused).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose how you would like to pay.' } })
+    expect(await db.select({ id: orders.id }).from(orders)).toHaveLength(ordersBefore.length)
+    expect(await db.select({ id: payments.id }).from(payments)).toHaveLength(paymentsBefore.length)
+    // The stock is untouched and the bag still holds the shirt.
+    expect((await variantId('the-oxford-shirt', 'M')).stock).toBe(shirt.stock)
+    expect((await getCart()).lines).toHaveLength(1)
+  })
+
+  it('is refused as another way to pay for a placed order', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    await addToBag(shirt.id)
+    const placed = await placeOrder(checkout({ method: 'card' }))
+    if (!placed.ok) throw new Error(placed.message)
+    await applyPaymentOutcome(placed.paymentId!, { kind: 'failed', reason: 'Declined by the bank' })
+    const attempts = await db.select({ id: payments.id }).from(payments).where(eq(payments.orderId, (await getOrderForViewer(placed.orderNumber))!.id))
+    expect(await retryPaymentAction(placed.orderNumber, emi)).toEqual({ ok: false, message: 'Choose how you would like to pay.' })
+    expect(await db.select({ id: payments.id }).from(payments).where(eq(payments.orderId, (await getOrderForViewer(placed.orderNumber))!.id))).toHaveLength(attempts.length)
+    // Another way the shop takes still works.
+    expect((await retryPaymentAction(placed.orderNumber, { method: 'netbanking', bank: 'HDFC Bank' })).ok).toBe(true)
+  })
+
+  it('is refused by the payment gateway too, should a choice ever reach it', async () => {
+    const start = (choice: unknown) =>
+      testGateway.start({
+        paymentId: '00000000-0000-4000-8000-000000000000',
+        orderNumber: 'TEST-1',
+        amount: 999_00,
+        choice: choice as PaymentChoice,
+        customer: { name: 'Meera Iyer', email: 'meera.iyer@example.in', mobile: '+919900012345' },
+        payee: { upiId: 'shop@icici', name: 'A shop' },
+      })
+    await expect(start(emi)).rejects.toThrow(/does not take emi payments/)
+    await expect(start({ method: 'card' })).resolves.toMatchObject({ next: { kind: 'redirect' } })
   })
 })
 

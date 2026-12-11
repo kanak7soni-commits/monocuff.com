@@ -52,8 +52,8 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
 }
 
 /**
- * The order's stored totals in the shape OrderSummary reads; no EMI line once the order is placed.
- * Which ways to pay its total still allows (a payment tried again) follow the store's limits now.
+ * The order's stored totals in the shape OrderSummary reads. Which ways to pay its total still
+ * allows (a payment tried again) follow the store's limits now.
  */
 export function orderTotals(
   order: {
@@ -72,7 +72,6 @@ export function orderTotals(
     tax: order.taxTotal,
     total: order.total,
     split: null,
-    emiFrom: null,
     upiAvailable: order.total <= rules.upiMaxPerTransaction,
     codAvailable: order.total <= rules.codMaxOrder,
   }
@@ -114,9 +113,14 @@ export function piecesInSentence(names: readonly string[]): string {
 /** The reason stored on a payment attempt closed because the shopper checked out the same bag again. */
 export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'
 
-export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'emi' | 'cod'
+/**
+ * The ways an order is paid: UPI, card, net banking and cash on delivery. EMI is not offered
+ * (MONOCUFF.md §5); the database's type still holds the value for older payments
+ * (src/server/db/schema.ts), and the words below read such a payment as the card it was made on.
+ */
+export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'cod'
 
-/** "UPI", "card", "net banking", "EMI", "cash on delivery": for "Paid ₹88,300 by UPI". */
+/** "UPI", "card", "net banking", "cash on delivery": for "Paid ₹88,300 by UPI". */
 export function paymentMethodName(method: PaymentMethod | null | undefined): string {
   switch (method) {
     case 'upi':
@@ -125,8 +129,6 @@ export function paymentMethodName(method: PaymentMethod | null | undefined): str
       return 'card'
     case 'netbanking':
       return 'net banking'
-    case 'emi':
-      return 'EMI'
     case 'cod':
       return 'cash on delivery'
     default:
@@ -134,24 +136,17 @@ export function paymentMethodName(method: PaymentMethod | null | undefined): str
   }
 }
 
-/** The payment method in a table row: "UPI, ananyarao@okicici", "Card ending 1111", "EMI, HDFC Bank, 6 months". */
-export function paymentMethodDetail(payment: {
-  method: PaymentMethod
-  upiId?: string | null
-  cardLast4?: string | null
-  emiBank?: string | null
-  emiMonths?: number | null
-}): string {
+/** The payment method in a table row: "UPI, ananyarao@okicici", "Card ending 1111", "Net banking". */
+export function paymentMethodDetail(payment: { method: PaymentMethod; upiId?: string | null; cardLast4?: string | null }): string {
   switch (payment.method) {
     case 'upi':
       return payment.upiId ? `UPI, ${payment.upiId}` : 'UPI, by QR code'
-    case 'card':
-      return payment.cardLast4 ? `Card ending ${payment.cardLast4}` : 'Credit or debit card'
     case 'netbanking':
       return 'Net banking'
-    case 'emi':
-      return payment.emiBank && payment.emiMonths ? `EMI, ${payment.emiBank}, ${payment.emiMonths} months` : 'EMI'
     case 'cod':
       return 'Cash on delivery'
+    default:
+      // A card, or an older payment the database still marks EMI: it was made on a credit card.
+      return payment.cardLast4 ? `Card ending ${payment.cardLast4}` : 'Credit or debit card'
   }
 }

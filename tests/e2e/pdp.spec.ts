@@ -50,8 +50,8 @@ test.describe('product page', () => {
     await expect(page.getByRole('heading', { level: 1 }).getByText('in Oxford cotton', { exact: true })).toBeVisible()
     await expect(main.getByText('₹999').first()).toBeVisible()
     await expect(main.getByText('Inclusive of all taxes', { exact: true })).toBeVisible()
-    // A shirt is well under the smallest order for EMI.
-    await expect(main.getByText(/No-cost EMI/)).toHaveCount(0)
+    // EMI is not offered (MONOCUFF.md §5): no monthly figure under the price.
+    await expect(main.getByText(/EMI|a month on select credit cards/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'White', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(sizes(page).getByRole('button', { name: '3XL Sold out' })).toBeVisible()
     await expect(main.getByText('Sizes S (38) to 3XL (48) fit a 36 to 49½ in chest.')).toBeVisible()

@@ -1,23 +1,12 @@
 /**
- * Facts that the copy states in one place and the code decides in another must agree: the banks
- * named for no-cost EMI and the cards offered at checkout, the pieces that come with complimentary
- * sleeve and hem alterations, and the fabrics a collection's introduction promises.
+ * Facts that the copy states in one place and the code decides in another must agree: the pieces
+ * that come with complimentary sleeve and hem alterations, and the fabrics a collection's
+ * introduction promises.
  */
 import { describe, expect, it } from 'vitest'
 import { atelier, campaigns } from '@/content/campaign'
-import { standIn } from '@/content/facts'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
-import { EMI_BANKS } from '@/server/payments/types'
-
-describe('no-cost EMI', () => {
-  it('is offered at checkout on the cards the terms and FAQs name, and no others', () => {
-    // "HDFC Bank, ICICI Bank, Axis Bank and SBI" (the Checkout board) against the card list.
-    const named = standIn.noCostEmiBanks.split(/, | and /).map((b) => b.trim())
-    const offered = EMI_BANKS.map((bank) => bank.replace(/ Card$/, ''))
-    expect([...offered].sort()).toEqual([...named].sort())
-  })
-})
 
 describe('complimentary sleeve and hem alterations', () => {
   it('are offered on coats and trousers, never on shirts, knitwear or accessories', () => {

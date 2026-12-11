@@ -89,7 +89,6 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           `UPI, on orders up to ${f.upiMax}`,
           'Credit and debit cards: RuPay, Visa, Mastercard and American Express',
           'Net banking with all major Indian banks',
-          `EMI on credit cards, on orders of ${f.emiMin} or more`,
           `Cash on delivery, on orders up to ${f.codMax}`,
           `${f.name} gift cards and ${f.name} credit`,
         ],
@@ -98,10 +97,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: 'Card payments are confirmed with a one-time password from your bank. If you choose to store a card for future orders, it is tokenised, as the Reserve Bank of India requires, and we never see or keep your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India.',
       },
-      {
-        type: 'p',
-        text: `No-cost EMI over ${f.emiNoCostMonths} months is offered with ${s.noCostEmiBanks} credit cards. The interest your bank charges is given back to you as an instant discount, so the total you repay equals the order total. EMI over ${f.emiInterestMonths} months carries interest at your bank’s rate. Your EMI agreement is with your bank, under its terms.`,
-      },
+
       {
         type: 'p',
         text: `If a payment fails but your account has been debited, your bank reverses the amount within ${s.refundWindow}. Except for cash on delivery, an order is placed only once payment is confirmed.`,
@@ -130,7 +126,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Refunds', id: 'refunds' },
       {
         type: 'p',
-        text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. Counted from the day the item reaches us, a refund reaches you within ${s.fastRefundWindow} for UPI and gift cards, and within ${s.refundWindow} for cards, net banking and EMI, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name. Refunds for items bought with a gift card go back to that gift card, or as ${f.name} credit.`,
+        text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. Counted from the day the item reaches us, a refund reaches you within ${s.fastRefundWindow} for UPI and gift cards, and within ${s.refundWindow} for cards and net banking, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name. Refunds for items bought with a gift card go back to that gift card, or as ${f.name} credit.`,
       },
       {
         type: 'p',

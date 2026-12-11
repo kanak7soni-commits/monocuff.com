@@ -77,51 +77,6 @@
   color: var(--thread-text);
 }
 
-.months {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.monthsLegend {
-  padding: 0;
-  margin-bottom: var(--s-1);
-  /* As the other fields' labels (src/ui/Field). */
-  font-size: var(--fs-ui);
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.monthChoices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-1) var(--s-3);
-}
-
-.monthChoice {
-  display: inline-flex;
-  gap: var(--s-1);
-  align-items: center;
-  min-height: var(--target-min);
-  cursor: pointer;
-}
-
-.monthChoice input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--ink);
-}
-
-.error {
-  color: var(--thread-text);
-  font-size: var(--fs-small);
-}
-
-.hint {
-  color: var(--ink-muted);
-  font-size: var(--fs-small);
-}
-
 /* "Pages that state this": a quiet disclosure under the field, its links opening the editors. */
 .stated {
   font-size: var(--fs-small);

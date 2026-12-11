@@ -44,8 +44,3 @@ export function formatINRSpoken(amount: Paise): string {
 export function sum(values: readonly Paise[]): Paise {
   return values.reduce((total, v) => total + assertPaise(v), 0)
 }
-
-/** Divide an amount into a whole number of rupees per part, rounding up (used for EMI figures). */
-export function ceilToRupee(amount: number): Paise {
-  return Math.ceil(amount / 100) * 100
-}

@@ -12,10 +12,9 @@ const TEST_OTP = '123456'
 
 export interface TestGatewayProps {
   paymentId: string
-  method: 'card' | 'emi' | 'netbanking'
+  method: 'card' | 'netbanking'
   amount: Paise
   merchant: string
-  emi: { bank: string; months: number; noCost: boolean; monthly: Paise; interest: Paise; total: Paise } | null
   /** The shop's payment page, where the shopper returns with the outcome. */
   returnUrl: string
 }
@@ -60,11 +59,11 @@ function expiryError(value: string, now: Date): string | null {
 }
 
 /**
- * The test gateway's hosted page: card details (or the EMI plan, then the card), the bank's
- * one-time password, or a net banking approval. The outcome is recorded with
- * testPaymentOutcomeAction and the shopper is sent back to the shop's payment page.
+ * The test gateway's hosted page: card details, the bank's one-time password, or a net banking
+ * approval. The outcome is recorded with testPaymentOutcomeAction and the shopper is sent back to
+ * the shop's payment page.
  */
-export function TestGateway({ paymentId, method, amount, merchant, emi, returnUrl }: TestGatewayProps) {
+export function TestGateway({ paymentId, method, amount, merchant, returnUrl }: TestGatewayProps) {
   const [step, setStep] = useState<Step>('details')
   const [card, setCard] = useState('')
   const [expiry, setExpiry] = useState('')
@@ -174,18 +173,8 @@ export function TestGateway({ paymentId, method, amount, merchant, emi, returnUr
         </section>
       ) : step === 'details' ? (
         <section className={styles.section} aria-labelledby="gw-card-h">
-          {emi ? (
-            <div className={styles.plan}>
-              {/* "on your", not "with a": "a HDFC Bank", "a ICICI Bank" and "a SBI Card" all read wrongly. */}
-              <h2 className={styles.h2}>EMI on your {emi.bank} credit card</h2>
-              <p className={styles.text}>
-                {emi.months} monthly payments of {formatINR(emi.monthly)}
-                {emi.noCost ? ', no-cost' : `, with ${formatINR(emi.interest)} interest`}. Total payable {formatINR(emi.total)}.
-              </p>
-            </div>
-          ) : null}
           <h2 id="gw-card-h" className={styles.h2}>
-            {emi ? 'Credit card' : 'Card details'}
+            Card details
           </h2>
           <form className={styles.form} onSubmit={submitCard} noValidate>
             <div className={styles.field}>

@@ -142,8 +142,8 @@ export interface SettingFieldProps {
   name: string
   label: string
   hint?: ReactNode
-  /** Text (default), a whole number, an amount in rupees, a rate in per cent, or several lines. */
-  kind?: 'text' | 'number' | 'rupees' | 'percent' | 'lines' | 'email' | 'tel'
+  /** Text (default), a whole number, an amount in rupees, or several lines. */
+  kind?: 'text' | 'number' | 'rupees' | 'lines' | 'email' | 'tel'
   /** Characters at most (also shown in the hint by the caller). */
   maxLength?: number
   /** "days", "hours", "months": said after a number. */
@@ -161,7 +161,7 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
   const { doc, errors, set, stated } = useSettingsForm()
   const id = `setting-${name.replace(/\./g, '-')}`
   const value = doc.value[name] ?? ''
-  const numeric = kind === 'number' || kind === 'rupees' || kind === 'percent'
+  const numeric = kind === 'number' || kind === 'rupees'
   const sizeClass = wide || kind === 'lines' ? styles.wide : numeric ? styles.short : styles.medium
   return (
     <div className={`${styles.field} ${sizeClass}`}>
@@ -177,15 +177,15 @@ export function SettingField({ name, label, hint, kind = 'text', maxLength, unit
                 value={value}
                 onChange={(event) => set(name, event.target.value)}
                 prefix={kind === 'rupees' ? '₹' : undefined}
-                inputMode={kind === 'number' ? 'numeric' : kind === 'rupees' || kind === 'percent' ? 'decimal' : kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : undefined}
+                inputMode={kind === 'number' ? 'numeric' : kind === 'rupees' ? 'decimal' : kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : undefined}
                 type={kind === 'email' ? 'email' : kind === 'tel' ? 'tel' : 'text'}
                 autoComplete={autoComplete ?? 'off'}
                 maxLength={maxLength}
                 spellCheck={numeric ? false : undefined}
               />
-              {unit || kind === 'percent' ? (
+              {unit ? (
                 <span className={styles.unit} aria-hidden="true">
-                  {kind === 'percent' ? '% a year' : unit}
+                  {unit}
                 </span>
               ) : null}
             </span>
@@ -217,64 +217,6 @@ export function ChoiceField({ name, label, hint, options }: { name: string; labe
       </Field>
       <StatedLine stated={stated[name]} />
     </div>
-  )
-}
-
-/** Months to tick (EMI lengths), sent as one field "3,6". */
-export function MonthsField({
-  name,
-  legend,
-  hint,
-  choices,
-  unavailable,
-  after,
-}: {
-  name: string
-  legend: string
-  hint?: ReactNode
-  choices: readonly number[]
-  unavailable?: readonly number[]
-  /** Shown under the hint (a live note on what the choice means). */
-  after?: ReactNode
-}) {
-  const { doc, errors, set, stated, readOnly } = useSettingsForm()
-  const chosen = new Set((doc.value[name] ?? '').split(',').filter(Boolean).map(Number))
-  const error = errors[name]
-  const id = `setting-${name}`
-  const toggle = (month: number, on: boolean) => {
-    const next = new Set(chosen)
-    if (on) next.add(month)
-    else next.delete(month)
-    set(name, [...next].sort((a, b) => a - b).join(','))
-  }
-  return (
-    <fieldset className={`${styles.field} ${styles.wide} ${styles.months}`} aria-describedby={[error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(' ') || undefined} aria-invalid={error ? true : undefined}>
-      <legend className={styles.monthsLegend}>{legend}</legend>
-      <input type="hidden" name={name} value={[...chosen].sort((a, b) => a - b).join(',')} />
-      <div className={styles.monthChoices}>
-        {choices.map((month) => {
-          const taken = unavailable?.includes(month) && !chosen.has(month)
-          return (
-            <label key={month} className={styles.monthChoice}>
-              <input type="checkbox" checked={chosen.has(month)} disabled={readOnly || taken} onChange={(event) => toggle(month, event.target.checked)} />
-              <span>{month} months</span>
-            </label>
-          )
-        })}
-      </div>
-      {error ? (
-        <p id={`${id}-error`} className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-      {hint ? (
-        <p id={`${id}-hint`} className={styles.hint}>
-          {hint}
-        </p>
-      ) : null}
-      {after}
-      <StatedLine stated={stated[name]} />
-    </fieldset>
   )
 }
 

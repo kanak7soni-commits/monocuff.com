@@ -68,8 +68,6 @@ export function refundDestination(paidWith: PaidWith | null, refundTo: 'original
   switch (paidWith?.method) {
     case 'card':
       return paidWith.cardLast4 ? `your card ending ${paidWith.cardLast4}` : 'the card you paid with'
-    case 'emi':
-      return paidWith.cardLast4 ? `your credit card ending ${paidWith.cardLast4}` : 'the credit card you paid with'
     case 'upi':
       return paidWith.upiId ? `the UPI account you paid from (${paidWith.upiId})` : 'the UPI account you paid from'
     case 'netbanking':

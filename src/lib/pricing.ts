@@ -3,13 +3,12 @@
  * invoice always agree. Prices are GST-inclusive; tax is the GST already inside them.
  */
 
-import { noCostEmiFrom } from './emi'
 import { inclusiveBreakdown, splitTax, type GstRule, type TaxSplit } from './gst'
 import type { Paise } from './money'
 import type { ShopRules } from './shop-rules'
 
-/** What totals follow: the payment limits, the EMI terms and the seller's GST state (live settings). */
-export type PricingRules = Pick<ShopRules, 'sellerStateCode' | 'upiMaxPerTransaction' | 'codMaxOrder' | 'emiMinOrder' | 'emiNoCostMonths'>
+/** What totals follow: the payment limits and the seller's GST state (live settings). */
+export type PricingRules = Pick<ShopRules, 'sellerStateCode' | 'upiMaxPerTransaction' | 'codMaxOrder'>
 
 export interface PricedLineInput {
   unitPrice: Paise
@@ -34,8 +33,6 @@ export interface Totals {
   tax: Paise
   total: Paise
   split: TaxSplit | null
-  /** Lowest no-cost EMI monthly figure, when EMI is offered. */
-  emiFrom: Paise | null
   upiAvailable: boolean
   codAvailable: boolean
 }
@@ -54,7 +51,7 @@ export function priceLine(input: PricedLineInput): PricedLine {
 
 /**
  * The totals of some lines under the store's rules: the payment choices this total allows (UPI,
- * cash on delivery, EMI) follow the live limits, and the GST split the seller's state.
+ * cash on delivery) follow the live limits, and the GST split the seller's state.
  */
 export function totals(
   lines: readonly PricedLineInput[],
@@ -75,7 +72,6 @@ export function totals(
     tax,
     total,
     split: options.placeOfSupplyStateCode ? splitTax(tax, rules.sellerStateCode, options.placeOfSupplyStateCode) : null,
-    emiFrom: noCostEmiFrom(total, rules),
     upiAvailable: total <= rules.upiMaxPerTransaction,
     codAvailable: total <= rules.codMaxOrder,
   }

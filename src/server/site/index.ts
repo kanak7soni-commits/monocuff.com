@@ -52,8 +52,8 @@ export async function getSettings(): Promise<SiteSettings> {
 }
 
 /**
- * The rules the shop's sums and promises follow (delivery, the payment limits, EMI, the seller's GST
- * state), from the live settings: pass them to src/lib/delivery, emi and pricing.
+ * The rules the shop's sums and promises follow (delivery, the payment limits, the seller's GST
+ * state), from the live settings: pass them to src/lib/delivery and pricing.
  */
 export async function getShopRules(): Promise<ShopRules> {
   return shopRules(await getSettings())

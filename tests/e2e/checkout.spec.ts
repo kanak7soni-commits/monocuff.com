@@ -216,9 +216,9 @@ test.describe('checkout', () => {
     const m = main(page)
     await page.getByRole('radio', { name: 'Credit or debit card' }).check()
     await expect(m.getByText(/You will enter your card details on our payment partner’s secure page next\./)).toBeVisible()
-    // Below ₹15,000 there is no EMI; cash on delivery is offered.
-    await expect(page.getByRole('radio', { name: 'EMI' })).toBeDisabled()
-    await expect(m.getByText('Available on orders from ₹15,000', { exact: true })).toBeVisible()
+    // EMI is not one of the ways to pay (MONOCUFF.md §5); cash on delivery is offered.
+    await expect(page.getByRole('radio', { name: 'EMI' })).toHaveCount(0)
+    await expect(m.getByText(/EMI/)).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
     await placeButton(page).click()
 
@@ -317,9 +317,9 @@ test.describe('checkout', () => {
   })
 
   test.describe('with the limits lowered in the office', () => {
-    // UPI to ₹2,000, cash on delivery to ₹1,000 and EMI from ₹1,000, so one or two shirts reach them.
+    // UPI to ₹2,000 and cash on delivery to ₹1,000, so one or two shirts reach them.
     test.beforeAll(async ({ browser }) => {
-      await setPolicies(browser, { 'Largest payment by UPI': '2,000', 'Largest order paid in cash on delivery': '1,000', 'Smallest order for EMI': '1,000' })
+      await setPolicies(browser, { 'Largest payment by UPI': '2,000', 'Largest order paid in cash on delivery': '1,000' })
     })
     test.afterAll(async ({ browser }) => {
       await restorePolicies(browser)
@@ -340,25 +340,19 @@ test.describe('checkout', () => {
       // Unavailable reads as such without colour: a dashed ring, as on the Checkout board.
       await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toHaveCSS('border-top-style', 'dashed')
       await expect(m.getByText('Not available on orders above ₹1,000', { exact: true })).toBeVisible()
-      await expect(page.getByRole('radio', { name: 'EMI' })).toBeEnabled()
+      // Whatever the limits, EMI is not offered (MONOCUFF.md §5).
+      await expect(page.getByRole('radio', { name: 'EMI' })).toHaveCount(0)
       await expect(placeButton(page)).toHaveText('Pay ₹1,199')
 
-      // EMI lists the plans for the real total and says where the card details are entered.
-      await page.getByRole('radio', { name: 'EMI' }).check()
-      await expect(m.getByLabel('Credit card issued by')).toBeVisible()
-      await expect(page.getByRole('radio', { name: /^6 months, ₹200 a month, no-cost/ })).toBeChecked()
-      // The rate of a plan with interest reads on one line, phones included.
-      const rate = m.getByText('15% interest a year').filter({ visible: true }).first()
-      expect((await rate.boundingBox())!.height).toBeLessThan(24)
-      // At 320 px the page still fits the screen, header included, and each plan's duration stays clear of its amount.
+      // Net banking asks for the bank here, and its details go to the payment partner's page.
+      await page.getByRole('radio', { name: 'Net banking' }).check()
+      await expect(m.getByLabel('Bank', { exact: true })).toBeVisible()
+      // At 320 px the page still fits the screen, header included.
       const size = page.viewportSize()!
       await page.setViewportSize({ width: 320, height: 700 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-      const twelve = await m.getByText('12 months', { exact: true }).filter({ visible: true }).first().boundingBox()
-      const twelveMonthly = await m.getByText('₹109', { exact: true }).filter({ visible: true }).first().boundingBox()
-      expect(twelve!.x + twelve!.width).toBeLessThanOrEqual(twelveMonthly!.x)
       await page.setViewportSize(size)
-      await expect(m.getByText('You will enter your card details on our payment partner’s secure page next.').filter({ visible: true })).toBeVisible()
+      await expect(m.getByText(/sign in to your bank on our payment partner’s secure page next/).filter({ visible: true })).toBeVisible()
       await check(page)
 
       // Two shirts are above the UPI limit: UPI is shown unavailable with the reason.
@@ -375,18 +369,18 @@ test.describe('checkout', () => {
       await expect(placeButton(page)).toHaveText('Pay ₹2,398')
     })
 
-    test('EMI: the plan chosen at checkout is the one the gateway shows, and the totals agree from bag to payment', async ({ page }) => {
+    test('net banking: the totals agree from bag to payment, and a cancelled payment takes nothing', async ({ page }) => {
       const drawer = await addToBag(page, 'the-linen-shirt', 'L')
-      // The bag's total, GST and EMI line, as the checkout and the payment page must repeat them.
+      // The bag's total and GST, as the checkout and the payment page must repeat them; no EMI line (MONOCUFF.md §5).
       const gst = (await drawer.getByText(/^Includes GST of ₹[\d,]+$/).textContent())!.trim()
-      const emiLine = (await drawer.getByText(/^No-cost EMI from ₹[\d,]+ a month on select credit cards$/).textContent())!.trim()
+      await expect(drawer.getByText(/EMI/)).toHaveCount(0)
       await expect(drawer.getByText('₹1,199').first()).toBeVisible()
       await goToCheckout(page, drawer)
       const phone = (page.viewportSize()?.width ?? 1440) < 1080
       if (phone) await page.getByRole('button', { name: /Show order summary/ }).click()
       const checkoutSummary = phone ? page.locator('#co-summary-phone') : page.getByRole('complementary', { name: 'Your order' })
       await expect(checkoutSummary.getByText(gst, { exact: true })).toBeVisible()
-      await expect(checkoutSummary.getByText(emiLine, { exact: true })).toBeVisible()
+      await expect(checkoutSummary.getByText(/EMI/)).toHaveCount(0)
       await fillContactAndAddress(page)
       const m = main(page)
 
@@ -394,33 +388,23 @@ test.describe('checkout', () => {
       const ink = 'rgb(18, 24, 22)'
       await expect(page.getByRole('radio', { name: 'Credit or debit card' })).toHaveCSS('border-top-color', ink)
       await expect(page.getByRole('radio', { name: /^Standard delivery/ })).toHaveCSS('border-top-color', ink)
-      await page.getByRole('radio', { name: 'EMI' }).check()
-      await expect(page.locator('#co-pm-emi-title > span')).toHaveCSS('font-weight', '600')
+      await page.getByRole('radio', { name: 'Net banking' }).check()
+      await expect(page.locator('#co-pm-netbanking-title > span')).toHaveCSS('font-weight', '600')
       await expect(page.locator('#co-pm-card-title > span')).toHaveCSS('font-weight', '500')
-
-      // The plan as on the PaymentStates board: "No-cost EMI for 6 months" over the issuing bank.
-      const plan = page.getByRole('radio', { name: /^6 months, ₹[\d,]+ a month, no-cost$/ })
-      await expect(plan).toBeChecked()
-      const monthly = (await plan.getAttribute('aria-label'))!.match(/₹[\d,]+/)![0]
-      expect(emiLine).toContain(monthly)
-      await expect(plan).toHaveCSS('border-top-color', ink)
-      await expect(m.getByText('No-cost EMI for 6 months', { exact: true })).toBeVisible()
-      await expect(m.getByText('Credit card issued by HDFC Bank', { exact: true })).toBeVisible()
-      await m.getByLabel('Credit card issued by').selectOption('ICICI Bank')
-      await expect(m.getByText('Credit card issued by ICICI Bank', { exact: true })).toBeVisible()
+      await m.getByLabel('Bank', { exact: true }).selectOption('ICICI Bank')
       await check(page)
       await placeButton(page).click()
 
-      // The payment partner's page names the same plan, without "a ICICI Bank".
+      // The payment partner's page: the bank approves or not.
       await page.waitForURL(/\/pay\/test\//)
-      await expect(page.getByRole('heading', { name: 'EMI on your ICICI Bank credit card' })).toBeVisible()
-      await expect(main(page).getByText(`6 monthly payments of ${monthly}, no-cost. Total payable ₹1,199.`)).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Net banking' })).toBeVisible()
+      await expect(main(page).getByText('₹1,199').first()).toBeVisible()
       await main(page).getByRole('button', { name: 'Cancel payment' }).click()
 
       // Back on the payment page: nothing taken, and the same total and GST as the bag.
       await page.waitForURL(/\/checkout\/pay\//)
       await expect(page.getByRole('heading', { name: 'Your payment did not go through' })).toBeVisible()
-      await expect(main(page).getByText('EMI, ICICI Bank, 6 months')).toBeVisible()
+      await expect(main(page).getByText('Net banking', { exact: true })).toBeVisible()
       const summary = page.getByRole('complementary', { name: 'Your order' })
       await expect(summary.getByText(gst, { exact: true })).toBeVisible()
       await expect(summary.getByText('₹1,199').first()).toBeVisible()

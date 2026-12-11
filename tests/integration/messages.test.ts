@@ -214,10 +214,11 @@ describe('checkout messages', () => {
   it('states the payment limits from the store’s policies, in rupees', async () => {
     const shirt = await variantOf('the-linen-shirt', 'Sand', 'M')
     expect((await addToBag(shirt)).ok).toBe(true)
-    // ₹1,199: below the EMI minimum.
+    // EMI is not a way to pay here (MONOCUFF.md §5): asked for anyway, the refusal reads plainly.
     const emi = await placeOrder(order({ method: 'emi', bank: 'HDFC Bank', months: 3 }))
-    expect(emi).toMatchObject({ ok: false, message: 'EMI is available on orders from ₹15,000.', fieldErrors: { payment: 'Available on orders from ₹15,000.' } })
+    expect(emi).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose how you would like to pay.' } })
     expectHouseStyle(emi.ok ? '' : emi.message)
+    expectHouseStyle(emi.ok ? '' : emi.fieldErrors!['payment.method']!)
 
     // Three shirts, ₹3,597: above the cash on delivery and UPI limits the store has set.
     expect((await addToBag(shirt, 2)).ok).toBe(true)

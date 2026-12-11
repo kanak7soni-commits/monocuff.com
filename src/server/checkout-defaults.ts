@@ -138,7 +138,7 @@ export async function getCheckoutDefaults(): Promise<CheckoutDefaults> {
 /**
  * The bag's totals for each delivery method, worked out by `totals()` exactly as the order will
  * be, so the checkout shows the real figure (express adds its fee, and the GST inside it) and the
- * payment choices that figure allows (UPI, cash on delivery, EMI).
+ * payment choices that figure allows (UPI, cash on delivery).
  */
 export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: ShopRules): Promise<{ standard: Totals; express: Totals }> {
   const ids = [...new Set(cart.lines.map((l) => l.productId))]

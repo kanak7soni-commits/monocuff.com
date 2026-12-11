@@ -146,7 +146,7 @@ describe('OrderSummary', () => {
     expect(inSentence('The Ink Coat')).toBe('the Ink Coat')
   })
 
-  it('shows the totals, GST in whole rupees and the no-cost EMI line', () => {
+  it('shows the totals and GST in whole rupees, with no EMI line (MONOCUFF.md §5)', () => {
     const html = renderToStaticMarkup(
       h(OrderSummary, { lines: [{ ...inkCoatLine, quantity: 1, lineTotal: 68_500_00 }], totals: sum, giftWrap: true, deliveryLabel: 'Delivery, arrives Thursday 29 October' }),
     )
@@ -158,7 +158,7 @@ describe('OrderSummary', () => {
     expect(html).toContain('Delivery, arrives Thursday 29 October')
     expect(html).toContain('Gift wrap and card')
     expect(html).toMatch(/Includes GST of <span[^>]*><span[^>]*>₹13,469<\/span>/)
-    expect(html).toContain('a month on select credit cards')
+    expect(html).not.toMatch(/EMI|a month on select credit cards/)
     expect(html).not.toMatch(/\d\.\d\d</)
   })
 })

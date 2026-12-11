@@ -1,23 +1,20 @@
 /**
- * The checkout's payment choices rendered to HTML (Checkout and PaymentStates boards): the EMI
- * plan is named as on the board, with the issuing bank on its own line, and every way to pay
- * keeps its plain accessible name.
+ * The checkout's payment choices rendered to HTML (Checkout and PaymentStates boards): every way to
+ * pay keeps its plain accessible name, and EMI is not one of them (MONOCUFF.md §5).
  */
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { PaymentOptions, type PaymentState } from '@/app/(checkout)/checkout/PaymentOptions'
+import { methodAvailability, PaymentOptions, paymentInput, type PaymentState } from '@/app/(checkout)/checkout/PaymentOptions'
 import { STARTING_RULES } from '@/lib/shop-rules'
 
 const text = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 
 const state = (patch: Partial<PaymentState> = {}): PaymentState => ({
-  method: 'emi',
+  method: 'card',
   upiFlow: 'collect',
   upiId: '',
   bank: 'HDFC Bank',
-  emiBank: 'HDFC Bank',
-  emiMonths: 6,
   ...patch,
 })
 
@@ -29,7 +26,6 @@ const render = (value: PaymentState, total = 88_300_00) =>
       total,
       allowCod: true,
       netbankingBanks: ['HDFC Bank', 'ICICI Bank'],
-      emiBanks: ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'SBI Card'],
       idPrefix: 'co',
       legend: 'How you would like to pay',
       rules: STARTING_RULES,
@@ -37,20 +33,14 @@ const render = (value: PaymentState, total = 88_300_00) =>
   )
 
 describe('PaymentOptions', () => {
-  it('names the EMI plan as on the PaymentStates board, with the bank on its own line', () => {
-    const words = text(render(state()))
-    expect(words).toContain('No-cost EMI for 6 months')
-    expect(words).toContain('Credit card issued by HDFC Bank')
-    expect(words).toContain('Total payable ₹88,300')
-  })
-
-  it('never puts "a" before a bank whose name starts with a vowel sound', () => {
-    for (const emiBank of ['ICICI Bank', 'Axis Bank', 'SBI Card', 'HDFC Bank']) {
-      const words = text(render(state({ emiBank, emiMonths: 9 })))
-      expect(words).toContain('EMI for 9 months')
-      expect(words).toContain(`Credit card issued by ${emiBank}`)
-      expect(words).not.toMatch(/\ba (ICICI|Axis|SBI|HDFC)\b/)
+  it('offers UPI, card, net banking and cash on delivery, and never EMI', () => {
+    for (const total of [699_00, 1_848_00, 88_300_00]) {
+      const markup = render(state(), total)
+      expect(markup).not.toContain('co-pm-emi')
+      expect(text(markup)).not.toMatch(/\bEMI\b|instalment|a month on select credit cards/i)
     }
+    expect(Object.keys(methodAvailability(1_848_00, true, STARTING_RULES)).sort()).toEqual(['card', 'cod', 'netbanking', 'upi'])
+    expect(paymentInput(state({ method: 'netbanking' }), 'netbanking')).toEqual({ method: 'netbanking', bank: 'HDFC Bank' })
   })
 
   it('keeps each way to pay named by its title alone', () => {
@@ -59,7 +49,6 @@ describe('PaymentOptions', () => {
       ['upi', 'UPI'],
       ['card', 'Credit or debit card'],
       ['netbanking', 'Net banking'],
-      ['emi', 'EMI'],
       ['cod', 'Cash on delivery'],
     ]) {
       expect(markup).toContain(`aria-labelledby="co-pm-${key}-title"`)

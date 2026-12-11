@@ -68,7 +68,7 @@ export function itemCountLabel(count: number): string {
 
 /**
  * The order summary (internally "the docket"): item rows, a perforation, then Subtotal,
- * Delivery and Gift wrap, the Total, "Includes GST of ₹…" and the no-cost EMI line. Poplin,
+ * Delivery and Gift wrap, the Total and "Includes GST of ₹…". Poplin,
  * no shadow and no order number. Safe in Server Components (no hooks); in a Client Component
  * it can take `renderLine` for editable bag rows.
  */
@@ -142,11 +142,6 @@ export function OrderSummary<L extends SummaryLine>({
         <span>
           Includes GST of <Price amount={wholeRupees(totals.tax)} size="sm" className={styles.inline} />
         </span>
-        {totals.emiFrom ? (
-          <span>
-            No-cost EMI from <Price amount={totals.emiFrom} size="sm" className={styles.inline} /> a month on select credit cards
-          </span>
-        ) : null}
         {note ? <span>{note}</span> : null}
       </p>
 

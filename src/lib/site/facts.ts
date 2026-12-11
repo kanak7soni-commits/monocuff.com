@@ -40,11 +40,6 @@ export interface FactDefinition {
   compute: (settings: SiteSettings) => string
 }
 
-/** [3, 6] → "3 or 6" */
-function orList(values: readonly number[]): string {
-  return values.length < 2 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values.at(-1)}`
-}
-
 const homeState = (s: SiteSettings) => sellerStateName(s.contact.gstin) ?? 'the home state'
 
 /**
@@ -109,13 +104,8 @@ export const FACTS = [
   { name: 'upiMax', label: 'UPI limit', description: 'The largest payment by UPI.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
   { name: 'codMax', label: 'Cash on delivery limit', description: 'The largest order paid in cash on delivery.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
   { name: 'giftCardFrom', label: 'Smallest gift card', description: 'The smallest gift card on sale.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.giftCardFrom) },
-  { name: 'emiMin', label: 'Smallest order for EMI', description: 'The smallest order that can be paid by EMI.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.emiMinOrder) },
-  { name: 'emiNoCostMonths', label: 'No-cost EMI months', description: 'The no-cost EMI lengths, for example 3 or 6.', group: 'Policies', compute: (s) => orList(s.policies.emiNoCostMonths) },
-  { name: 'emiInterestMonths', label: 'EMI months with interest', description: 'The EMI lengths with interest, for example 9 or 12.', group: 'Policies', compute: (s) => orList(s.policies.emiInterestMonths) },
-  { name: 'emiInterestRate', label: 'EMI interest rate', description: 'The yearly interest on longer EMI, for example 15%.', group: 'Policies', compute: (s) => `${Math.round(s.policies.emiAnnualInterestRate * 1000) / 10}%` },
 
   // Service promises
-  { name: 'noCostEmiBanks', label: 'Banks offering no-cost EMI', description: 'The banks whose cards offer no-cost EMI.', group: 'Service promises', compute: (s) => s.policies.promises.noCostEmiBanks },
   { name: 'returnCheckDays', label: 'Days to check a return', description: 'Working days to check a returned item once it reaches us.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
   { name: 'refundWindow', label: 'Refund time', description: 'How long a refund to a card or bank takes, for example 5 to 7 working days.', group: 'Service promises', compute: (s) => s.policies.promises.refundWindow },
   { name: 'fastRefundWindow', label: 'Refund time to UPI and gift cards', description: 'How long a refund to UPI or a gift card takes, for example 3 working days.', group: 'Service promises', compute: (s) => s.policies.promises.fastRefundWindow },

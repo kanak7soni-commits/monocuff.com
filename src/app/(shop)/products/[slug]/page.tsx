@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound, unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
-import { noCostEmiFrom } from '@/lib/emi'
+
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR } from '@/lib/money'
@@ -134,7 +134,6 @@ export default async function ProductPage({ params }: { params: Params }) {
   const photographed = product.colours.map((c) => c.id).filter((id) => photos.some((p) => p.colourId === id))
   const model = product.details.model ?? null
   const measurements = product.details.measurements ?? null
-  const emi = noCostEmiFrom(product.price, policies)
   const box: BuyBoxProduct = {
     id: product.id,
     name: product.name,
@@ -191,11 +190,6 @@ export default async function ProductPage({ params }: { params: Params }) {
               <p className={styles.priceBlock}>
                 <Price amount={product.price} was={product.compareAtPrice} size="lg" className={styles.price} />
                 <span className={styles.small}>Inclusive of all taxes</span>
-                {emi ? (
-                  <span className={styles.small}>
-                    No-cost EMI from <span className="price">{formatINR(emi)}</span> a month on select credit cards
-                  </span>
-                ) : null}
               </p>
             </div>
 

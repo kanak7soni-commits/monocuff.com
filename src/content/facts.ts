@@ -19,11 +19,6 @@ export function telHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, '')}`
 }
 
-/** [3, 6] → "3 or 6" */
-function orList(values: readonly number[]): string {
-  return values.length < 2 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values.at(-1)}`
-}
-
 const cs = store.clientServices
 const go = store.grievanceOfficer
 
@@ -70,11 +65,6 @@ export const facts = {
   upiMax: formatINR(store.policies.upiMaxPerTransaction),
   codMax: formatINR(store.policies.codMaxOrder),
   giftCardFrom: formatINR(store.policies.giftCardFrom),
-  emiMin: formatINR(store.policies.emiMinOrder),
-  /** "3 or 6" */
-  emiNoCostMonths: orList(store.policies.emiNoCostMonths),
-  /** "9 or 12" */
-  emiInterestMonths: orList(store.policies.emiInterestMonths),
 
   carrier: store.delivery.carrier,
   standardDays: store.delivery.standardDays,
@@ -85,8 +75,6 @@ export const facts = {
  * decision for the client; see README.md. Some come from the approved boards (marked).
  */
 export const standIn = {
-  /** Board (Checkout): the banks offering no-cost EMI. */
-  noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI',
   /** Board (ReturnRequest): returned items are checked within this many working days. */
   returnCheckDays: 2,
   /** Board (ReturnRequest, PaymentStates): refunds and failed-payment reversals. */

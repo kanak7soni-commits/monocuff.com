@@ -142,10 +142,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const paymentLines: string[] = []
   if (paid?.upiId) paymentLines.push(`UPI ID ${paid.upiId}`)
   if (paid?.method === 'upi' && !paid.upiId) paymentLines.push('Paid by scanning a UPI QR code')
-  if (paid?.cardLast4) paymentLines.push(`${paid.method === 'emi' ? 'Credit card' : 'Card'} ending ${paid.cardLast4}`)
-  if (paid?.method === 'emi' && paid.emiBank && paid.emiMonths) {
-    paymentLines.push(`${paid.emiBank}, ${paid.emiMonths} monthly payments`)
-  }
+  if (paid?.cardLast4) paymentLines.push(`Card ending ${paid.cardLast4}`)
   if (paid?.providerRef) paymentLines.push(`Payment reference ${paid.providerRef}`)
   if (order.gstin) paymentLines.push(`Business invoice for GSTIN ${order.gstin}`)
 

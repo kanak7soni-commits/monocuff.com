@@ -3,8 +3,7 @@
 import { useRef, useState } from 'react'
 import { addToBagAction } from '@/app/actions/bag'
 import { formatINR, type Paise } from '@/lib/money'
-import { noCostEmiFrom } from '@/lib/emi'
-import { STARTING_RULES } from '@/lib/shop-rules'
+
 import { startingSettings } from '@/lib/site/starting-settings'
 import { whatsappHref } from '@/lib/site/settings'
 import type { GarmentMeasurement } from '@/lib/size-chart'
@@ -62,7 +61,6 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
   const sizes = sizesFor(product, colour)
   const chosen = sizes.find((s) => s.size === size) ?? null
   const colourName = product.colours.find((c) => c.id === colour)?.name ?? ''
-  const emi = noCostEmiFrom(product.price, STARTING_RULES)
 
   async function addToBag() {
     setAdded(null)
@@ -97,11 +95,6 @@ export function BuyBoxDemo({ product }: { product: DemoProduct }) {
       <div className={styles.priceBlock}>
         <span className={`price ${styles.bigPrice}`}>{formatINR(product.price)}</span>
         <span className={styles.small}>Inclusive of all taxes</span>
-        {emi ? (
-          <span className={styles.small}>
-            No-cost EMI from <span className="price">{formatINR(emi)}</span> a month on select credit cards
-          </span>
-        ) : null}
       </div>
       <ColourPicker
         colours={product.colours.map((c) => ({ ...c, soldOut: product.variants.filter((v) => v.colourId === c.id).every((v) => v.stock <= 0) }))}

@@ -79,7 +79,7 @@ Every page has `title` (the H1, and the document title before " | monocuff"), `d
 
 **Journal.** `readMinutes` is worked out from the text and photographs (`readingMinutes()`: 180 words a minute, plus 12 seconds for the first photograph and a second less for each one after). It gives the boards' 8, 6, 4 and 3-minute reads, and the test pins those values. Show it with `readTimeLabel()` ("8-minute read"). The byline is "Words by Meera Iyer. Photographs by cottonbro studio." Leave out the photographs line when `photographer` is not set. `side` is `'women'`, `'men'` or `'both'`; `theme` names the seasonal ground (DESIGN.md §4.5), which is internal and never shown. The home page's journal band is the first four of `journalStories` (newest first), which gives the Home board's four stories in its order; the test pins this. `teaser` is the card image when it differs from the hero. "Shop the story" lists `productSlugs` in order, and "Read next" is `readNext`.
 
-**Changing a policy.** Edit `src/theme/store.ts`, not the copy. `facts.ts` derives the return window, express fee and cut-off, UPI and cash-on-delivery limits, EMI terms, contact details and Grievance Officer from it, so every page that states a fact changes with it.
+**Changing a policy.** Edit `src/theme/store.ts`, not the copy. `facts.ts` derives the return window, express fee and cut-off, UPI and cash-on-delivery limits, contact details and Grievance Officer from it, so every page that states a fact changes with it.
 
 ## For the client to confirm
 
@@ -87,7 +87,7 @@ These are standard terms written so that the site reads as finished. Each one is
 
 **Stand-ins in `facts.ts` (`standIn`)**
 - Returned items are checked within 2 working days, and refunds reach the customer within 5 to 7 working days of the item reaching us (from the ReturnRequest board). The Product board's delivery panel says "within 5 working days"; that line should be changed to match.
-- Refunds by method, counted from the day the return reaches us: UPI, gift cards and refunds paid to a UPI ID within 3 working days; cards, net banking, EMI and refunds paid to a bank account within 5 to 7 working days (`fastRefundWindow` and `refundWindow`). Confirm both with the payment gateway.
+- Refunds by method, counted from the day the return reaches us: UPI, gift cards and refunds paid to a UPI ID within 3 working days; cards, net banking and refunds paid to a bank account within 5 to 7 working days (`fastRefundWindow` and `refundWindow`). Confirm both with the payment gateway.
 - Courier charges for a self-shipped return are reimbursed up to ₹500 when doorstep pickup is not available.
 - Damage, faults or a wrong item must be reported within 48 hours of delivery.
 - Manufacturing faults that appear within 12 months of delivery are repaired free, or replaced or refunded.

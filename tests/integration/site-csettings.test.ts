@@ -15,7 +15,7 @@ import { whereSettingsStated } from '@/server/admin/site/settings'
 import { factUsage } from '@/server/admin/site/usage'
 import { addToBag, getCart, setGiftOptions, setLineQuantity } from '@/server/cart'
 import { db } from '@/server/db/client'
-import { orders, outbox, products, rateLimitHits, staffActions, variants } from '@/server/db/schema'
+import { contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staffActions, variants } from '@/server/db/schema'
 import { checkPinAction } from '@/app/actions/checkout'
 import { placeOrder } from '@/server/orders'
 import { getSettings, getShopRules } from '@/server/site'
@@ -27,7 +27,7 @@ import { loadStartingContent } from '@/server/site/load'
  * screen, the checks before saving (problems under the field that shows them), the conflict refusal,
  * restoring a version, the audit entry and the cache tags, "Pages that state this", and that the shop
  * follows a change at once: order placement checks the limits the customer was shown (cash on
- * delivery, UPI, EMI, the gift note), the express fee, a new GSTIN for new orders only, the return
+ * delivery, UPI, the gift note), the express fee, a new GSTIN for new orders only, the return
  * window promised with an order, and the store's name in messages.
  */
 
@@ -163,9 +163,6 @@ describe('the checks before saving', () => {
       expressFee: 'Enter the express delivery fee in rupees.',
       'promises.refundWindow': expect.stringMatching(/working days/),
     })
-    const months = await saveSettings('owner', 'policies', { emiInterestMonths: '6,9' })
-    expect(months.ok).toBe(false)
-    if (!months.ok) expect(months.fieldErrors!.emiInterestMonths).toBe('6 months cannot be both no-cost and with interest.')
 
     const contact = await saveSettings('owner', 'contact', { gstin: '99ABCDE1234F1Z5', 'clientServices.phone': '12345' })
     expect(contact.ok).toBe(false)
@@ -195,12 +192,11 @@ describe('the checks before saving', () => {
   })
 
   it('reads rupees as typed, with commas and the rupee sign, and stores paise', async () => {
-    const saved = await saveSettings('owner', 'policies', { codMaxOrder: '₹ 75,000', expressFee: '900', emiAnnualInterestRate: '12.5' })
+    const saved = await saveSettings('owner', 'policies', { codMaxOrder: '₹ 75,000', expressFee: '900' })
     expect(saved.ok).toBe(true)
     const { policies } = await getSettings()
     expect(policies.codMaxOrder).toBe(75_000_00)
     expect(policies.expressFee).toBe(900_00)
-    expect(policies.emiAnnualInterestRate).toBe(0.125)
   })
 
   it('checks every link in the menus and refuses an unknown fact', async () => {
@@ -254,6 +250,45 @@ describe('two people, versions and the history', () => {
     expect((await getSettings()).contact.clientServices.phone).toBe(startingSettings.contact.clientServices.phone)
   })
 
+  it('reads, saves and restores a Policies document stored before EMI was taken out, keeping its other values', async () => {
+    // As the office stored it then (MONOCUFF.md §5): the EMI terms beside an owner's own return window.
+    const current = await readDocument('settings.policies')
+    const older = {
+      ...current.value,
+      returnDays: 21,
+      emiMinOrder: 15_000_00,
+      emiNoCostMonths: [3, 6],
+      emiInterestMonths: [9, 12],
+      emiAnnualInterestRate: 0.15,
+      promises: { ...current.value.promises, noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI' },
+    }
+    const noEmi = (value: object) => Object.keys(value).filter((key) => /emi/i.test(key))
+    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.policies'))
+    // The shop reads it as stored (not the starting content in its place), without the EMI terms.
+    const { policies } = await getSettings()
+    expect(policies.returnDays).toBe(21)
+    expect(noEmi(policies)).toEqual([])
+    expect(noEmi(policies.promises)).toEqual([])
+
+    // Saved again from the screen, it keeps the window and stores no EMI terms.
+    expect((await saveSettings('owner', 'policies', { 'promises.pickupHours': 'between 9 am and 7 pm' })).ok).toBe(true)
+    const stored = async () => (await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.policies')))[0]!.published as typeof older
+    expect(await stored()).toMatchObject({ returnDays: 21, promises: { pickupHours: 'between 9 am and 7 pm' } })
+    expect(noEmi(await stored())).toEqual([])
+    expect(noEmi((await stored()).promises)).toEqual([])
+
+    // A version saved back then restores the same way.
+    const [revision] = await db
+      .insert(contentRevisions)
+      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: { ...older, returnDays: 18 }, state: 'published', note: 'Saved before EMI was taken out' })
+      .returning({ id: contentRevisions.id })
+    const latest = await readDocument('settings.policies')
+    const restored = await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.policies', version: String(latest.info.version), revision: String(revision!.id) })))
+    expect(restored).toMatchObject({ ok: true })
+    expect((await getSettings()).policies.returnDays).toBe(18)
+    expect(noEmi(await stored())).toEqual([])
+  })
+
   it('keeps an audit entry with what changed, and expires the settings for the shop', async () => {
     expect((await saveSettings('owner', 'policies', { returnDays: '35', 'promises.pickupHours': 'between 9 am and 7 pm' })).ok).toBe(true)
     const [entry] = await db.select().from(staffActions).where(eq(staffActions.entityId, 'settings.policies')).orderBy(desc(staffActions.id)).limit(1)
@@ -265,11 +300,11 @@ describe('two people, versions and the history', () => {
 
 describe('Pages that state this', () => {
   it('lists the stored pages whose words state a value, through its facts', async () => {
-    const stated = await whereSettingsStated('policies', ['returnDays', 'expressFee', 'emiNoCostMonths', 'promises.careersEmail'])
+    const stated = await whereSettingsStated('policies', ['returnDays', 'expressFee', 'codMaxOrder', 'promises.careersEmail'])
     expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(['returnDays'])
     expect(stated.returnDays!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
-    expect(stated.emiNoCostMonths!.facts.map((f) => f.name)).toEqual(['emiNoCostMonths'])
+    expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['codMax'])
     expect(stated['promises.careersEmail']!.places.length).toBeGreaterThan(0)
     // The delivery days follow into the phrase that states them all.
     const delivery = await whereSettingsStated('delivery', ['standardDays.metro'])
@@ -375,21 +410,21 @@ describe('the shop follows the settings at once', () => {
     expect(await placeOrder(checkout({ method: 'cod' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'Not available on orders above ₹1,000.' } })
   })
 
-  it('follows the UPI and EMI limits and the EMI months', async () => {
-    // A ₹1,199 shirt: over a UPI limit of ₹1,000, and under EMI from ₹1,500.
-    expect((await saveSettings('owner', 'policies', { upiMaxPerTransaction: '1,000', emiMinOrder: '1,500' })).ok).toBe(true)
+  it('follows the UPI limit, and takes no EMI whatever the settings say', async () => {
+    // A ₹1,199 shirt: over a UPI limit of ₹1,000.
+    expect((await saveSettings('owner', 'policies', { upiMaxPerTransaction: '1,000' })).ok).toBe(true)
     await bagWith('the-linen-shirt', 'S')
     const cart = await getCart()
     expect(cart.totals.upiAvailable).toBe(false)
-    expect(cart.totals.emiFrom).toBeNull()
+    expect(cart.totals).not.toHaveProperty('emiFrom')
     expect(await placeOrder(checkout({ method: 'upi', flow: 'qr' }))).toMatchObject({ ok: false, fieldErrors: { payment: 'UPI is available on orders up to ₹1,000.' } })
-    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 6 }))).toMatchObject({ ok: false, message: 'EMI is available on orders from ₹1,500.' })
-
-    expect((await saveSettings('owner', 'policies', { emiMinOrder: '1,000', emiNoCostMonths: '3', emiInterestMonths: '6,9,12' })).ok).toBe(true)
-    // ₹1,199 over three months, each rounded up to the rupee.
-    expect((await getCart()).totals.emiFrom).toBe(400_00)
-    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 18 }))).toMatchObject({ ok: false, message: 'Choose an EMI plan.' })
-    expect((await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 3 }))).ok).toBe(true)
+    // EMI terms in the form (an older screen's fields) are not settings: nothing offers EMI.
+    expect((await saveSettings('owner', 'policies', { emiMinOrder: '1,000', emiNoCostMonths: '3' })).ok).toBe(true)
+    expect(await getSettings().then((s) => Object.keys(s.policies).filter((key) => /emi/i.test(key)))).toEqual([])
+    const before = await db.select({ id: orders.id }).from(orders)
+    expect(await placeOrder(checkout({ method: 'emi', bank: 'HDFC Bank', months: 3 }))).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose how you would like to pay.' } })
+    expect(await db.select({ id: orders.id }).from(orders)).toHaveLength(before.length)
+    expect((await placeOrder(checkout({ method: 'card' }))).ok).toBe(true)
   })
 
   it('charges the express fee set, and keeps a gift note to the length set', async () => {

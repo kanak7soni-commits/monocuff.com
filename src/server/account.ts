@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
+import type { PaymentMethod } from '@/lib/order-summary'
 import { stateByCode } from '@/lib/states'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
@@ -313,14 +314,10 @@ export async function setDefaultAddress(id: unknown): Promise<AddressesResult> {
 
 /* ───────────────────────── Returns and payments, for the account pages ───────────────────────── */
 
-export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'emi' | 'cod'
-
 export interface PaidWith {
   method: PaymentMethod
   cardLast4: string | null
   upiId: string | null
-  emiBank: string | null
-  emiMonths: number | null
 }
 
 export interface AccountReturnLine {
@@ -361,8 +358,6 @@ export async function paymentsForOrders(orderIds: readonly string[]): Promise<Ma
       method: payments.method,
       cardLast4: payments.cardLast4,
       upiId: payments.upiId,
-      emiBank: payments.emiBank,
-      emiMonths: payments.emiMonths,
       status: payments.status,
     })
     .from(payments)
@@ -372,7 +367,7 @@ export async function paymentsForOrders(orderIds: readonly string[]): Promise<Ma
   const out = new Map<string, PaidWith>()
   for (const row of rows) {
     if (row.status !== 'captured' || out.has(row.orderId)) continue
-    out.set(row.orderId, { method: row.method, cardLast4: row.cardLast4, upiId: row.upiId, emiBank: row.emiBank, emiMonths: row.emiMonths })
+    out.set(row.orderId, { method: row.method, cardLast4: row.cardLast4, upiId: row.upiId })
   }
   return out
 }

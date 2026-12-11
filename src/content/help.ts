@@ -223,11 +223,6 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           ['Credit or debit card', 'The same card', `Within ${s.refundWindow}, depending on your bank`],
           ['Net banking', 'The same bank account', `Within ${s.refundWindow}, depending on your bank`],
           [
-            'EMI',
-            'The same credit card. Your bank closes the EMI plan and refunds any interest under its own terms.',
-            `Within ${s.refundWindow}, depending on your bank`,
-          ],
-          [
             'Cash on delivery',
             'A UPI ID or bank account in your name, which you give us when you request the return',
             `Within ${s.fastRefundWindow} to a UPI ID, or ${s.refundWindow} to a bank account`,
@@ -353,7 +348,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     section: 'help',
     title: 'Frequently asked questions',
     description:
-      'Answers on GST invoices, UPI, cash on delivery, EMI, delivery times, returns, alterations, gift wrapping, sizing and caring for wool.',
+      'Answers on GST invoices, UPI, cash on delivery, delivery times, returns, alterations, gift wrapping, sizing and caring for wool.',
     blocks: [
       { type: 'h2', text: 'Orders and payment', id: 'orders' },
       {
@@ -366,15 +361,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Can I pay with UPI?',
-            answer: `Yes, with Google Pay, PhonePe, Paytm or any UPI app, on orders up to ${f.upiMax}. For larger orders, please pay by card, net banking or EMI.`,
+            answer: `Yes, with Google Pay, PhonePe, Paytm or any UPI app, on orders up to ${f.upiMax}. For larger orders, please pay by card or net banking.`,
           },
           {
             question: 'Do you offer cash on delivery?',
-            answer: `Yes, on orders up to ${f.codMax}. Please have the amount ready in cash when the courier arrives. Orders above ${f.codMax} can be paid by UPI, card, net banking or EMI.`,
-          },
-          {
-            question: 'Can I pay in instalments?',
-            answer: `Yes. No-cost EMI over ${f.emiNoCostMonths} months is available on orders of ${f.emiMin} or more with ${s.noCostEmiBanks} credit cards: the bank’s interest comes back to you as an instant discount, so you pay the order total and nothing more. Plans over ${f.emiInterestMonths} months are also available, with interest charged by your bank. You choose your card and plan at checkout.`,
+            answer: `Yes, on orders up to ${f.codMax}. Please have the amount ready in cash when the courier arrives. Orders above ${f.codMax} can be paid by UPI, card or net banking.`,
           },
           {
             question: 'Can I change or cancel my order?',
@@ -409,7 +400,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         items: [
           {
             question: 'How do I return something?',
-            answer: `Request a return from [Orders & returns](/account) within ${f.returnDays} days of delivery and choose a pickup date; a courier collects it from your door at no charge. Refunds go back to your original payment method: within ${s.fastRefundWindow} of the item reaching us for UPI, and within ${s.refundWindow} for cards, net banking and EMI. [Read our returns policy](/help/returns).`,
+            answer: `Request a return from [Orders & returns](/account) within ${f.returnDays} days of delivery and choose a pickup date; a courier collects it from your door at no charge. Refunds go back to your original payment method: within ${s.fastRefundWindow} of the item reaching us for UPI, and within ${s.refundWindow} for cards and net banking. [Read our returns policy](/help/returns).`,
           },
           {
             question: 'How do I find my size?',

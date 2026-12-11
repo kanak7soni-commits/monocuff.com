@@ -1,9 +1,8 @@
 'use client'
 
-import { formatINR } from '@/lib/money'
-import { CUTOFF_HOURS, EMI_MONTH_CHOICES, paiseFrom, policiesToForm, type FlatForm } from '@/lib/site/settings-forms'
+import { CUTOFF_HOURS, policiesToForm, type FlatForm } from '@/lib/site/settings-forms'
 import type { HistoryRow } from '@/lib/site/versions'
-import { ChoiceField, LiveNote, MonthsField, Section, SettingField, SettingsForm, useFormValues, type StatedIn } from '../_form/SettingsForm'
+import { ChoiceField, Section, SettingField, SettingsForm, type StatedIn } from '../_form/SettingsForm'
 
 export interface PoliciesEditorProps {
   fields: FlatForm
@@ -12,8 +11,6 @@ export interface PoliciesEditorProps {
   history: readonly HistoryRow[]
   readOnly: string | null
   stated: Record<string, StatedIn>
-  /** The cards the payment provider offers EMI on (fixed by the provider): the banks named should be these. */
-  emiBanks: readonly string[]
 }
 
 /** "1 pm" for 13. */
@@ -27,9 +24,9 @@ const HOURS = CUTOFF_HOURS.map((hour) => ({ value: String(hour), label: hourWord
 /**
  * Settings, Policies: every limit and every service promise the shop states and follows, grouped as
  * customers meet them (returns, delivery, paying, gifts, client services, fittings). Amounts are in
- * rupees; months are chosen. Under each value, the pages whose words state it.
+ * rupees. Under each value, the pages whose words state it.
  */
-export function PoliciesEditor({ emiBanks, ...props }: PoliciesEditorProps) {
+export function PoliciesEditor(props: PoliciesEditorProps) {
   return (
     <SettingsForm group="policies" documentKey="settings.policies" toForm={policiesToForm} {...props}>
       <Section
@@ -61,16 +58,6 @@ export function PoliciesEditor({ emiBanks, ...props }: PoliciesEditorProps) {
       >
         <SettingField name="upiMaxPerTransaction" label="Largest payment by UPI" kind="rupees" />
         <SettingField name="codMaxOrder" label="Largest order paid in cash on delivery" kind="rupees" />
-        <SettingField name="emiMinOrder" label="Smallest order for EMI" kind="rupees" />
-        <EmiMonths />
-        <SettingField name="emiAnnualInterestRate" label="Interest on longer EMI" kind="percent" hint="The yearly rate for EMI with interest, for example 15." />
-        <SettingField
-          name="promises.noCostEmiBanks"
-          label="Banks offering no-cost EMI"
-          hint={`As the terms and FAQs name them. Checkout offers EMI on cards from ${emiBanks.join(', ')}.`}
-          maxLength={160}
-          wide
-        />
       </Section>
 
       <Section id="policies-gifts" title="Gift cards and gift notes" description="The home pages, the gift card page, the bag and checkout state these.">
@@ -95,32 +82,5 @@ export function PoliciesEditor({ emiBanks, ...props }: PoliciesEditorProps) {
         <SettingField name="promises.careersEmail" label="Careers email address" kind="email" maxLength={120} />
       </Section>
     </SettingsForm>
-  )
-}
-
-/** The EMI lengths: no-cost and with interest, never both for one length. */
-function EmiMonths() {
-  const values = useFormValues()
-  const noCost = (values.emiNoCostMonths ?? '').split(',').filter(Boolean).map(Number)
-  const interest = (values.emiInterestMonths ?? '').split(',').filter(Boolean).map(Number)
-  const min = paiseFrom(values.emiMinOrder ?? '')
-  const example =
-    typeof min === 'number' && Number.isFinite(min) && min > 0 && noCost.length ? (
-      <LiveNote>
-        An order of {formatINR(min)} can be paid in {Math.max(...noCost)} no-cost instalments of about {formatINR(Math.ceil(min / Math.max(...noCost) / 100) * 100)}.
-      </LiveNote>
-    ) : null
-  return (
-    <>
-      <MonthsField
-        name="emiNoCostMonths"
-        legend="No-cost EMI"
-        choices={EMI_MONTH_CHOICES}
-        unavailable={interest}
-        hint="The longest is offered first: “No-cost EMI from … a month”."
-        after={example}
-      />
-      <MonthsField name="emiInterestMonths" legend="EMI with interest" choices={EMI_MONTH_CHOICES} unavailable={noCost} hint="A length cannot be both no-cost and with interest." />
-    </>
   )
 }

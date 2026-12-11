@@ -84,14 +84,7 @@ export function PaymentMethodDemo() {
         title="Net banking"
         description="HDFC Bank, ICICI Bank, SBI, Axis Bank, Kotak and all other major banks"
       />
-      <RadioCard
-        name="sg-payment"
-        value="emi"
-        checked={method === 'emi'}
-        onChange={choose}
-        title="EMI"
-        description="No-cost EMI from ₹14,717 a month on select credit cards"
-      />
+
       <RadioCard
         name="sg-payment"
         value="cod"

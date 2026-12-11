@@ -12,7 +12,7 @@ import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
-import { emiMonthsOffered, shopRules, type ShopRules } from '@/lib/shop-rules'
+import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { sizeLabel } from '@/lib/sizes'
 import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
@@ -45,7 +45,7 @@ import { getSettings } from './site'
 import { notifyBackInStock, sidesIn } from './back-in-stock'
 import { recordStockMovements, type StockMovement } from './stock-movements'
 import { testGateway } from './payments/test-gateway'
-import { EMI_BANKS, NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
+import { NETBANKING_BANKS, isUpiId, type NextStep, type PaymentChoice, type PaymentProvider } from './payments/types'
 
 const PAYMENT_WINDOW_MINUTES = 15
 /** "UPI is available on orders up to ₹1,00,000.", with the store's limit now. */
@@ -102,17 +102,24 @@ const addressSchema = z.object({
   stateCode: z.string().refine((c) => !!stateByCode(c), 'Choose a state.'),
 })
 
-const paymentSchema = z.discriminatedUnion('method', [
-  z.object({
-    method: z.literal('upi'),
-    flow: z.enum(['collect', 'qr']),
-    upiId: z.string().trim().max(320).optional(),
-  }),
-  z.object({ method: z.literal('card') }),
-  z.object({ method: z.literal('netbanking'), bank: z.enum(NETBANKING_BANKS) }),
-  z.object({ method: z.literal('emi'), bank: z.enum(EMI_BANKS), months: z.coerce.number().int() }),
-  z.object({ method: z.literal('cod') }),
-])
+/**
+ * The ways to pay the shop takes. EMI is not one (MONOCUFF.md §5): a payment asked for by EMI, or
+ * any other way, is refused here, before anything is reserved or sent to the payment provider.
+ */
+const paymentSchema = z.discriminatedUnion(
+  'method',
+  [
+    z.object({
+      method: z.literal('upi'),
+      flow: z.enum(['collect', 'qr']),
+      upiId: z.string().trim().max(320).optional(),
+    }),
+    z.object({ method: z.literal('card') }),
+    z.object({ method: z.literal('netbanking'), bank: z.enum(NETBANKING_BANKS) }),
+    z.object({ method: z.literal('cod') }),
+  ],
+  { error: 'Choose how you would like to pay.' },
+)
 
 export const checkoutSchema = z.object({
   mobile: z.string().refine((m) => !!normaliseMobile(m), 'Enter a 10-digit mobile number, for example 98200 41873.'),
@@ -281,14 +288,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     const codMax = formatINR(rules.codMaxOrder)
     return { ok: false, message: `Cash on delivery is not available on orders above ${codMax}.`, fieldErrors: { payment: `Not available on orders above ${codMax}.` } }
   }
-  if (choice.method === 'emi' && (t.emiFrom === null || !emiMonthsOffered(rules).includes(choice.months))) {
-    const emiMin = formatINR(rules.emiMinOrder)
-    return {
-      ok: false,
-      message: t.emiFrom === null ? `EMI is available on orders from ${emiMin}.` : 'Choose an EMI plan.',
-      fieldErrors: { payment: t.emiFrom === null ? `Available on orders from ${emiMin}.` : 'Choose an EMI plan.' },
-    }
-  }
 
   const shipping = snapshot(input.address, mobile)
   const billing = input.billingSame || !input.billingAddress ? null : snapshot(input.billingAddress, mobile)
@@ -427,8 +426,6 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         amount: t.total,
         status: 'created',
         upiId: paymentChoice.method === 'upi' && paymentChoice.flow === 'collect' ? paymentChoice.upiId : null,
-        emiMonths: choice.method === 'emi' ? choice.months : null,
-        emiBank: choice.method === 'emi' ? choice.bank : null,
         events: [{ at: now.toISOString(), type: 'created' }],
       })
       .returning()
@@ -633,9 +630,6 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
   const settings = await getSettings()
   const rules = shopRules(settings)
   if (choice.method === 'upi' && order.total > rules.upiMaxPerTransaction) return { ok: false, message: upiLimit(rules) }
-  if (choice.method === 'emi' && (order.total < rules.emiMinOrder || !emiMonthsOffered(rules).includes(choice.months))) {
-    return { ok: false, message: order.total < rules.emiMinOrder ? `EMI is available on orders from ${formatINR(rules.emiMinOrder)}.` : 'Choose an EMI plan.' }
-  }
   if (choice.method === 'upi' && choice.flow === 'collect' && !isUpiId(choice.upiId ?? '')) return { ok: false, message: 'Enter a UPI ID, for example name@okicici.', fieldErrors: { 'payment.upiId': 'Enter a UPI ID, for example name@okicici.' } }
   const paymentChoice: PaymentChoice =
     choice.method === 'upi' ? (choice.flow === 'collect' ? { method: 'upi', flow: 'collect', upiId: choice.upiId!.trim() } : { method: 'upi', flow: 'qr' }) : choice
@@ -656,8 +650,6 @@ export async function retryPayment(orderNumber: string, raw: unknown): Promise<P
         method: choice.method,
         amount: order.total,
         upiId: paymentChoice.method === 'upi' && paymentChoice.flow === 'collect' ? paymentChoice.upiId : null,
-        emiMonths: choice.method === 'emi' ? choice.months : null,
-        emiBank: choice.method === 'emi' ? choice.bank : null,
         events: [{ at: new Date().toISOString(), type: 'created' }],
       })
       .returning()

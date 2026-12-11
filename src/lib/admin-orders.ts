@@ -290,8 +290,6 @@ export function refundBackTo(payment: { method: string; cardLast4?: string | nul
   switch (payment?.method) {
     case 'card':
       return payment.cardLast4 ? `the card ending ${payment.cardLast4}` : 'the card it was paid with'
-    case 'emi':
-      return payment.cardLast4 ? `the credit card ending ${payment.cardLast4}` : 'the credit card it was paid with'
     case 'upi':
       return payment.upiId ? `the UPI account ${payment.upiId}` : 'the UPI account it was paid from'
     case 'netbanking':

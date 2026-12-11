@@ -42,7 +42,8 @@ describe('order summary helpers', () => {
 
   it('uses the stored totals as they are', () => {
     const t = orderTotals({ subtotal: 137_000_00, deliveryFee: 750_00, taxTotal: 20_898_00, total: 137_750_00, lines: [line] }, STARTING_RULES)
-    expect(t).toMatchObject({ itemCount: 2, subtotal: 137_000_00, deliveryFee: 750_00, tax: 20_898_00, total: 137_750_00, emiFrom: null })
+    expect(t).toMatchObject({ itemCount: 2, subtotal: 137_000_00, deliveryFee: 750_00, tax: 20_898_00, total: 137_750_00 })
+    expect(t).not.toHaveProperty('emiFrom')
     expect(t.upiAvailable).toBe(false)
     expect(t.codAvailable).toBe(false)
   })
@@ -77,7 +78,10 @@ describe('order summary helpers', () => {
     expect(paymentMethodDetail({ method: 'upi', upiId: 'ananyarao@okicici' })).toBe('UPI, ananyarao@okicici')
     expect(paymentMethodDetail({ method: 'upi' })).toBe('UPI, by QR code')
     expect(paymentMethodDetail({ method: 'card', cardLast4: '1111' })).toBe('Card ending 1111')
-    expect(paymentMethodDetail({ method: 'emi', emiBank: 'HDFC Bank', emiMonths: 6 })).toBe('EMI, HDFC Bank, 6 months')
+    expect(paymentMethodDetail({ method: 'netbanking' })).toBe('Net banking')
     expect(paymentMethodDetail({ method: 'cod' })).toBe('Cash on delivery')
+    // An older payment the database still marks EMI (src/server/db/schema.ts) reads as the card it was made on.
+    expect(paymentMethodDetail({ method: 'emi' as never, cardLast4: '4417' })).toBe('Card ending 4417')
+    expect(paymentMethodDetail({ method: 'emi' as never })).toBe('Credit or debit card')
   })
 })

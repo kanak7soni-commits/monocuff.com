@@ -140,20 +140,16 @@ export function sellerStateName(gstin: string): string | null {
 
 /* ───────────────────────── Policies and service promises ───────────────────────── */
 
-const months = (what: string) =>
-  z
-    .array(count(what, 1, 48))
-    .min(1, `Choose at least one length for ${what}.`)
-    .max(6, `Offer 6 lengths at most for ${what}.`)
-    .refine((values) => values.every((v, i) => i === 0 || v > values[i - 1]!), 'List the months from shortest to longest, each once.')
-
 /** A time in working days, ending with its longest number: "5 to 7 working days", "3 working days". */
 const workingDays = (what: string, example: string) =>
   line(what, 40).refine((value) => /(\d+) working days?$/.test(value), `End ${what} with a number of working days, for example ${example}.`)
 
+/*
+ * The policies and promises are plain objects: a key they no longer have is dropped when a stored
+ * document is read, so a document saved before a setting was taken out (the EMI terms, MONOCUFF.md
+ * §5) still parses, keeps its other values and is saved again without it.
+ */
 export const promisesSchema = z.object({
-  /** "HDFC Bank, ICICI Bank, Axis Bank and SBI" */
-  noCostEmiBanks: line('the banks offering no-cost EMI', 160),
   returnCheckDays: count('the days to check a return', 1, 30),
   /** "5 to 7 working days": refunds are dated by its last number (src/lib/refunds.ts windowDays). */
   refundWindow: workingDays('the refund time', '5 to 7 working days'),
@@ -182,27 +178,17 @@ export const promisesSchema = z.object({
 })
 export type Promises = z.output<typeof promisesSchema>
 
-export const policiesSettingsSchema = z
-  .object({
-    returnDays: count('the days to return', 7, 365),
-    alterationDays: count('the days for complimentary alterations', 0, 365),
-    expressFee: paise('the express delivery fee', 10_000),
-    /** Orders placed before this hour (24-hour clock, IST) go out the same day by express. */
-    expressCutoffHour: count('the express cut-off hour', 8, 20),
-    upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
-    codMaxOrder: paise('the cash on delivery limit', 5_00_000),
-    giftCardFrom: paise('the smallest gift card', 1_00_000),
-    emiMinOrder: paise('the smallest order for EMI', 5_00_000),
-    emiNoCostMonths: months('no-cost EMI'),
-    emiInterestMonths: months('EMI with interest'),
-    /** 0.15 for 15% a year. */
-    emiAnnualInterestRate: z.number({ error: 'Enter the interest rate as a percentage.' }).min(0, 'Enter a rate of 0% or more.').max(0.6, 'Enter a rate of 60% at most.'),
-    promises: promisesSchema,
-  })
-  .superRefine((value, ctx) => {
-    const overlap = value.emiNoCostMonths.filter((m) => value.emiInterestMonths.includes(m))
-    if (overlap.length) ctx.addIssue({ code: 'custom', path: ['emiInterestMonths'], message: `${overlap.join(' and ')} months cannot be both no-cost and with interest.` })
-  })
+export const policiesSettingsSchema = z.object({
+  returnDays: count('the days to return', 7, 365),
+  alterationDays: count('the days for complimentary alterations', 0, 365),
+  expressFee: paise('the express delivery fee', 10_000),
+  /** Orders placed before this hour (24-hour clock, IST) go out the same day by express. */
+  expressCutoffHour: count('the express cut-off hour', 8, 20),
+  upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
+  codMaxOrder: paise('the cash on delivery limit', 5_00_000),
+  giftCardFrom: paise('the smallest gift card', 1_00_000),
+  promises: promisesSchema,
+})
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
 
 /* ───────────────────────── Delivery ───────────────────────── */
@@ -293,7 +279,7 @@ export const menusSettingsSchema = z.object({
       .array(z.object({ title: line('the column’s heading', 32), links: navList('a footer column', 10, 48) }))
       .min(1, 'Keep at least one footer column.')
       .max(4, 'Keep the footer to 4 columns.'),
-    /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking, EMI. */
+    /** The payment marks, in order: UPI, RuPay, Visa, Mastercard, Amex, Net banking. */
     acceptedPayments: z.array(line('the payment method', 20)).max(10, 'Show 10 payment marks at most.'),
     acceptedPaymentsSentence: line('the sentence about payment', 160),
     /** "Delivering across India. Prices in ₹, including GST." */

@@ -3,6 +3,7 @@
 import { useId, useState } from 'react'
 import { rupeesInput } from '@/lib/refunds'
 import { formatINR, type Paise } from '@/lib/money'
+import type { PaymentMethod } from '@/lib/order-summary'
 import type { ConfirmAction } from '@/ui/admin/ConfirmDialog'
 import { FormDialog } from '@/ui/admin/FormDialog'
 import { Field } from '@/ui/Field'
@@ -28,7 +29,7 @@ export interface RefundDialogProps {
   /** "₹68,500 was paid; ₹12,800 has been refunded." */
   maxNote: string
   /** How the customer paid: cash on delivery cannot go back the way it came. */
-  paidBy: 'upi' | 'card' | 'netbanking' | 'emi' | 'cod' | null
+  paidBy: PaymentMethod | null
   /** Where "the original payment" goes, in words: "Card ending 1111". */
   original: string
   /** Why the refund is given (an order's refund); left out for a return. */
