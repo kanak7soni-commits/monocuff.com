@@ -81,7 +81,7 @@ export function photoCredit(src: string): string | null {
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
   const shirts: Campaign = {
     title: 'Men’s shirts',
-    description: 'Shirts for men in Oxford cotton, cotton-linen, poplin and denim, cut and sewn in Bengaluru, in sizes S to 3XL.',
+    description: 'Shirts for men in Oxford cotton, cotton-linen, poplin and denim, made in India, in sizes S to 3XL.',
     hero: {
       src: '/images/products/the-oxford-shirt/sky-front.jpg',
       alt: 'The Oxford Shirt in sky, laid flat, seen from the front',
@@ -96,7 +96,7 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
     look: ['the-oxford-shirt'],
     headline: { text: 'Shirts for every day', chalk: 'Shirts' },
     intro:
-      `Oxford cotton for the office, cotton-linen for the heat, poplin for occasions and denim for the weekend. Every shirt is cut and sewn in Bengaluru, in sizes S to 3XL, and can be returned within ${f.returnDays} days.`,
+      `Oxford cotton for the office, cotton-linen for the heat, poplin for occasions and denim for the weekend. Every shirt is made in India, in sizes S to 3XL, and can be returned within ${f.returnDays} days.`,
     primary: { label: 'Shop Oxford shirts', href: '/men/oxford-shirts' },
     secondary: { label: 'See what is new', href: '/men/new-in' },
     categoryFeature: { slug: 'the-linen-shirt', position: '50% 30%' },
@@ -138,7 +138,7 @@ export function atelierWith(f: FactValues) {
     caption: 'Threading a needle to sew on a button.',
     title: 'Finished by hand',
     // Stand-in words for a shirt workshop until the content step writes the band in monocuff's voice.
-    intro: 'Every shirt is cut and sewn by a family workshop in Bengaluru that we have worked with since 2014. Three details on each one are finished with care.',
+    intro: 'Every shirt is cut and sewn in India by a family workshop that we have worked with since 2014. Three details on each one are finished with care.',
     details: [
       { term: 'Felled seams', text: 'Side and sleeve seams are felled, so the shirt is as neat inside as out.' },
       { term: 'Shanked buttons', text: 'Each button is sewn on a thread shank, so it buttons easily and stays on.' },

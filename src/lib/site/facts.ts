@@ -75,7 +75,7 @@ export const FACTS = [
   { name: 'season', label: 'Season', description: 'The season on sale now, for example Winter 2026.', group: 'Store', compute: (s) => s.store.season },
 
   // The shop: men's shirts (MONOCUFF.md §3)
-  { name: 'sidesPhrase', label: 'Who we dress', description: 'Who the shop sells to: men. For example: Shirts for men, cut and sewn in Bengaluru.', group: 'Shop', compute: sidesPhrase },
+  { name: 'sidesPhrase', label: 'Who we dress', description: 'Who the shop sells to: men. For example: Shirts for men, made in India.', group: 'Shop', compute: sidesPhrase },
   { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells: men’s shirts. For example: We make men’s shirts for the office and the weekend.', group: 'Shop', compute: clothingPhrase },
 
   // Contact and legal

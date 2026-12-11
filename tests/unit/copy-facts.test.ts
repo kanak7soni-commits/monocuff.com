@@ -4,6 +4,7 @@
  * sleeve and hem alterations, and the fabrics a collection's introduction promises.
  */
 import { describe, expect, it } from 'vitest'
+import { atelier, campaigns } from '@/content/campaign'
 import { standIn } from '@/content/facts'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
@@ -71,5 +72,10 @@ describe('the brand package’s sample facts', () => {
     for (const p of PRODUCTS) expect(JSON.stringify({ ...p, images: [] }), p.name).not.toMatch(UNCONFIRMED)
     for (const f of FABRICS) expect(JSON.stringify(f), f.name).not.toMatch(UNCONFIRMED)
     for (const c of CATEGORIES) expect(JSON.stringify(c), c.slug).not.toMatch(UNCONFIRMED)
+  })
+
+  it('stay out of the home page’s starting words: the campaign and the making band', () => {
+    expect(JSON.stringify(campaigns)).not.toMatch(UNCONFIRMED)
+    expect(JSON.stringify(atelier)).not.toMatch(UNCONFIRMED)
   })
 })

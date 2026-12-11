@@ -247,7 +247,7 @@ describe('the shop’s read of the home page: picks shown, and stand-ins for tho
     expect(picks.feature).toEqual({ slug: 'the-linen-shirt', position: '50% 30%', standIn: false })
     expect(picks.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts', standIn: false })
     expect(picks.secondary).toEqual({ label: 'See what is new', href: '/men/new-in' })
-    expect(picks.intro).toContain('cut and sewn in Bengaluru')
+    expect(picks.intro).toContain('Every shirt is made in India')
     // No stories chosen: the newest for men or for everyone leads, then the next three.
     expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['making-the-reading-coat', 'wool-that-lasts', 'what-happens-at-a-fitting', 'why-we-cut-one-layer-at-a-time'])
   })
