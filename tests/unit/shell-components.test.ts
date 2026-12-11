@@ -19,7 +19,6 @@ vi.mock('@/app/actions/bag', () => ({
   setQuantityAction: vi.fn(),
   removeLineAction: vi.fn(),
   moveToWishlistAction: vi.fn(),
-  setGiftAction: vi.fn(),
 }))
 vi.mock('@/app/actions/subscriptions', () => ({ setSideAction: vi.fn(), subscribeAction: vi.fn() }))
 vi.mock('@/app/actions/search', () => ({ searchAction: vi.fn() }))

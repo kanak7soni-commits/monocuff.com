@@ -444,7 +444,6 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   )
 }
 
-
 /** The swatches' image `sizes`: as built for four or more (they share the row); one column of the three- or four-column grid otherwise (SIDES.md §5.2). */
 function fabricSizes(count: number, form: ReturnType<typeof fabricsForm>): string {
   if (form === 'grid') {
@@ -564,4 +563,3 @@ function AtelierImage({ image }: { image: HomeBandsDocument['atelier']['image'] 
     />
   )
 }
-
