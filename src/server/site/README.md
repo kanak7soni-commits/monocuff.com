@@ -39,7 +39,12 @@ src/ui/README.md ("Site editors") first.
 - `content_revisions` (kind `document | page | story`, ref = key or id, version, snapshot, state,
   staff_id, created_at, note): every version saved, newest last. Index `(kind, ref, created_at)`.
 - `media` (key, url, width, height, bytes, name, alt, credit, uploaded_by, timestamps): uploaded
-  photographs. Built-in photographs are `src/data/images.json` (read only).
+  photographs. Built-in photographs are `src/data/images.json` (read only). A built-in picture
+  credited to the store itself (the generated flat-lays and swatches, not the SVG drawings) is an
+  illustration (`isIllustration`, src/lib/images.ts): the shop ends its caption "An illustration
+  until photography is ready." (MONOCUFF.md §2.7) under the home's hero and category photograph, a
+  collection's look row and each colour's first frame on a product page. The words are added when
+  the page is drawn, not stored, so they go as soon as a photograph is uploaded in its place.
 - `categories.hidden` (boolean, default false): a category hidden from the shop (Catalogue, Categories).
 
 Every value read is checked by its zod schema; one that fails falls back to the starting content for
