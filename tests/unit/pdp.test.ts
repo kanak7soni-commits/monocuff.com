@@ -16,6 +16,7 @@ import {
   madeInLabel,
   netQuantity,
   productCrumbs,
+  withIllustrationNotes,
   withModelNote,
 } from '@/lib/product-page'
 import { frameNames, photoPosition } from '@/ui/ProductGallery/layout'
@@ -156,6 +157,45 @@ describe('withModelNote', () => {
       null,
     ])
     expect(withModelNote(images, null)).toEqual(images)
+  })
+})
+
+describe('the starting photographs', () => {
+  it('say what each frame shows, front first', () => {
+    const oxford = PRODUCTS.find((p) => p.slug === 'the-oxford-shirt')!
+    const white = oxford.images.filter((i) => i.colour === 'White')
+    expect(white.map((i) => [i.role, i.caption])).toEqual([
+      ['main', 'From the front.'],
+      ['alternate', 'From the back.'],
+      ['detail', 'The button-down collar, close up.'],
+      ['detail', 'The cuff and its single button, close up.'],
+    ])
+    const cuban = PRODUCTS.find((p) => p.slug === 'the-cuban-collar-shirt')!
+    expect(cuban.images.find((i) => i.src.endsWith('/black-cuff.jpg'))?.caption).toBe('The turned-up hem of a half sleeve, close up.')
+  })
+})
+
+describe('withIllustrationNotes', () => {
+  const NOTE = 'An illustration until photography is ready.'
+  const generated = (src: string) => src.endsWith('.jpg')
+
+  it('says so under each colour’s main frame that is generated, and nowhere else', () => {
+    const images = [
+      { src: 'white-front.jpg', role: 'main', caption: null },
+      { src: 'white-back.jpg', role: 'alternate', caption: null },
+      { src: 'white-collar.jpg', role: 'detail', caption: null },
+      { src: 'sky-front.jpg', role: 'main', caption: 'From the front.' },
+      { src: 'flat.svg', role: 'flat', caption: 'A for chest.' },
+      { src: 'photo-front.png', role: 'main', caption: null },
+    ]
+    expect(withIllustrationNotes(images, generated, NOTE).map((i) => i.caption)).toEqual([
+      NOTE,
+      null,
+      null,
+      `From the front. ${NOTE}`,
+      'A for chest.',
+      null,
+    ])
   })
 })
 

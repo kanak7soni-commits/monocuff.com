@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { standIn } from '@/content/facts'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
-import { CATEGORIES, PRODUCTS } from '@/server/data/catalogue'
+import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 import { EMI_BANKS } from '@/server/payments/types'
 
 describe('no-cost EMI', () => {
@@ -56,5 +56,20 @@ describe('collection introductions', () => {
       expect(c.description, c.slug).not.toMatch(/leather goods|bags|belts|scarves|coats?\b|knitwear|trousers|dresses/i)
       expect(c.name, c.slug).toMatch(/shirts$/)
     }
+  })
+})
+
+describe('the brand package’s sample facts', () => {
+  // DESIGN.md §16: facts in the brand samples and mocks wait for the owner to confirm them before any
+  // reaches customer copy (a Bengaluru workshop, collar sizes, a three-shirt offer, a 2 pm cut-off,
+  // Oxford washed before cutting, single-needle seams, a model's caption, the labels Pre-washed and
+  // Easy iron).
+  const UNCONFIRMED = /Bengaluru|collar sizes?\b|2,799|\b2 pm\b|washed before cutting|single-needle|Rohan|pre-washed|easy iron/i
+
+  it('stay out of the starting catalogue: its products, fabrics and shirt types', () => {
+    // The photographs' files and descriptions are left out: they name no fact.
+    for (const p of PRODUCTS) expect(JSON.stringify({ ...p, images: [] }), p.name).not.toMatch(UNCONFIRMED)
+    for (const f of FABRICS) expect(JSON.stringify(f), f.name).not.toMatch(UNCONFIRMED)
+    for (const c of CATEGORIES) expect(JSON.stringify(c), c.slug).not.toMatch(UNCONFIRMED)
   })
 })

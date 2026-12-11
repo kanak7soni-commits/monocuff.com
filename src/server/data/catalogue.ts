@@ -57,7 +57,11 @@ const HSN_OTHER = '62059090'
 const MADE = 'October 2026'
 const MADE_NEW = 'November 2026'
 
-const WORKSHOP = 'Cut and sewn in Bengaluru, Karnataka'
+/*
+ * Where the shirts are cut and sewn is not stated: the brand package's sample (a Bengaluru workshop)
+ * waits for the owner to confirm it before it reaches customer copy (DESIGN.md §16). Country of
+ * origin (India) is the confirmed fact, on the neck label and under Product details.
+ */
 
 /** The care label of a cotton or cotton-linen shirt, in the order a care label reads. */
 function shirtCare(wash = 'Machine wash at 30 °C', iron = 'Iron at medium heat'): CareInstruction[] {
@@ -110,7 +114,9 @@ function inSentence(name: string): string {
 /**
  * Each colour's four generated photographs (scripts/shirtgen, design/MONOCUFF.md §4.5), front
  * first, then the technical drawing for every colour. The front is the main photograph, the back
- * the second view on cards, the collar and the cuff the close-ups.
+ * the second view on cards, the collar and the cuff the close-ups. Each caption says what the frame
+ * shows; the product page adds under the front that it is an illustration (MONOCUFF.md §2.7), for
+ * as long as it is one.
  */
 function photographs(slug: string, name: string, style: { collar: string; sleeve: 'full' | 'half' }, colours: readonly { name: string }[]): SeedImage[] {
   const shirt = inSentence(name)
@@ -118,18 +124,12 @@ function photographs(slug: string, name: string, style: { collar: string; sleeve
     const file = (view: string) => `/images/products/${slug}/${slugify(colour)}-${view}.jpg`
     const tone = colour.toLowerCase()
     return [
-      { src: file('front'), role: 'main', colour, alt: `${name} in ${tone}, laid flat, seen from the front` },
-      { src: file('back'), role: 'alternate', colour, alt: `${name} in ${tone}, laid flat, seen from the back` },
-      { src: file('collar'), role: 'detail', colour, alt: `The ${style.collar} of ${shirt} in ${tone}, close up` },
-      {
-        src: file('cuff'),
-        role: 'detail',
-        colour,
-        alt:
-          style.sleeve === 'full'
-            ? `The cuff of ${shirt} in ${tone}, close up, with its single button`
-            : `The turned-up hem of a half sleeve of ${shirt} in ${tone}, close up`,
-      },
+      { src: file('front'), role: 'main', colour, alt: `${name} in ${tone}, laid flat, seen from the front`, caption: 'From the front.' },
+      { src: file('back'), role: 'alternate', colour, alt: `${name} in ${tone}, laid flat, seen from the back`, caption: 'From the back.' },
+      { src: file('collar'), role: 'detail', colour, alt: `The ${style.collar} of ${shirt} in ${tone}, close up`, caption: `The ${style.collar}, close up.` },
+      style.sleeve === 'full'
+        ? { src: file('cuff'), role: 'detail', colour, alt: `The cuff of ${shirt} in ${tone}, close up, with its single button`, caption: 'The cuff and its single button, close up.' }
+        : { src: file('cuff'), role: 'detail', colour, alt: `The turned-up hem of a half sleeve of ${shirt} in ${tone}, close up`, caption: 'The turned-up hem of a half sleeve, close up.' },
     ]
   })
   images.push({
@@ -277,7 +277,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'Our everyday shirt: a button-down collar that keeps its roll without a tie, a pocket on the chest and a curved hem that works tucked in or left out. The Oxford cotton is thick enough to wear without a vest and softens with every wash.',
       ],
-      features: ['Button-down collar', 'Patch pocket on the left chest', 'Single-button cuffs and a box pleat at the back', 'Curved hem', WORKSHOP],
+      features: ['Button-down collar', 'Patch pocket on the left chest', 'Single-button cuffs and a box pleat at the back', 'Curved hem'],
       composition: '100% cotton, 140 g per square metre',
       outer: '100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre',
       care: COTTON_CARE,
@@ -310,7 +310,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'A fine stripe woven into the Oxford cloth rather than printed on it, so it keeps its colour wash after wash. The front is plain, without a pocket, for a neat line under a jacket.',
       ],
-      features: ['Button-down collar', 'Stripes woven into the cloth', 'Plain front without a pocket', 'Curved hem', WORKSHOP],
+      features: ['Button-down collar', 'Stripes woven into the cloth', 'Plain front without a pocket', 'Curved hem'],
       composition: '100% cotton, 140 g per square metre',
       outer: '100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre',
       care: COTTON_CARE,
@@ -342,7 +342,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'Linen woven with cotton, so it breathes like linen and creases a little less. A spread collar, a pocket on the chest and a curved hem: wear it buttoned up, or open over a T-shirt. It softens with every wash.',
       ],
-      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs that roll up neatly', 'Curved hem', WORKSHOP],
+      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs that roll up neatly', 'Curved hem'],
       composition: '55% linen, 45% cotton, 150 g per square metre',
       outer: '55% linen and 45% cotton, woven in Bhilwara, Rajasthan, 150 g per square metre',
       care: LINEN_CARE,
@@ -376,7 +376,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'A short band where the collar would be, so the neck stays open and cool. In cotton-linen that breathes like linen and softens with every wash; wear it untucked with chinos or linen trousers.',
       ],
-      features: ['Band collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem', WORKSHOP],
+      features: ['Band collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem'],
       composition: '55% linen, 45% cotton, 150 g per square metre',
       outer: '55% linen and 45% cotton, woven in Bhilwara, Rajasthan, 150 g per square metre',
       care: LINEN_CARE,
@@ -410,7 +410,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'A collar that lies open without a top button, half sleeves with a turned-up hem, and a straight hem cut to be worn untucked. The cotton poplin is light and smooth, for long, warm days.',
       ],
-      features: ['Cuban collar that lies open', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked', 'Relaxed, boxy cut', WORKSHOP],
+      features: ['Cuban collar that lies open', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked', 'Relaxed, boxy cut'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -443,7 +443,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'A wide stripe in two tones, an open Cuban collar and a pocket on the chest. Half sleeves and a straight hem make it a shirt for weekends and holidays, worn untucked.',
       ],
-      features: ['Cuban collar that lies open', 'Patch pocket on the left chest', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked', WORKSHOP],
+      features: ['Cuban collar that lies open', 'Patch pocket on the left chest', 'Half sleeves, turned up at the hem', 'Straight hem to wear untucked'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -477,7 +477,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'Smooth two-ply poplin with a quiet sheen, a spread collar that sits well with or without a tie, and a plain front. It irons crisp and stays cool through a long working day.',
       ],
-      features: ['Spread collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem that stays tucked in', WORKSHOP],
+      features: ['Spread collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem that stays tucked in'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -509,7 +509,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'A fine pinstripe woven into smooth two-ply poplin, with a spread collar and single-button cuffs. Wear it with a tie to the office, and open at the neck afterwards.',
       ],
-      features: ['Spread collar', 'Fine woven pinstripe', 'Plain front without a pocket', 'Curved hem that stays tucked in', WORKSHOP],
+      features: ['Spread collar', 'Fine woven pinstripe', 'Plain front without a pocket', 'Curved hem that stays tucked in'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -541,7 +541,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'Light shirting denim, an indigo warp across a white weft, with two flap pockets and a button-down collar. It fades where you wear it, at the collar, the cuffs and the seams, so no two look alike after a year.',
       ],
-      features: ['Button-down collar', 'Two chest pockets with buttoned flaps', 'Single-button cuffs', 'Curved hem', WORKSHOP],
+      features: ['Button-down collar', 'Two chest pockets with buttoned flaps', 'Single-button cuffs', 'Curved hem'],
       composition: '100% cotton, 170 g per square metre',
       outer: '100% cotton denim, woven in Ahmedabad, Gujarat, 170 g per square metre',
       care: DENIM_CARE,
@@ -574,7 +574,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'Chambray is plain-woven with a coloured warp and a white weft, so it looks like denim and wears like a light cotton shirt. A spread collar, a pocket on the chest and a curved hem, for every day from March to October.',
       ],
-      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs', 'Curved hem', WORKSHOP],
+      features: ['Spread collar', 'Patch pocket on the left chest', 'Single-button cuffs', 'Curved hem'],
       composition: '100% cotton, 120 g per square metre',
       outer: '100% cotton chambray, woven in Erode, Tamil Nadu, 120 g per square metre',
       care: COTTON_CARE,

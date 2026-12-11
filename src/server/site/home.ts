@@ -28,7 +28,8 @@ export async function homeContent(): Promise<{ women: HomeDocument; men: HomeDoc
 /**
  * The credit under a photograph on the home pages (the hero, the atelier band): for one from the
  * library, the "Photograph by" written in Site, Photographs; for a built-in one, its photographer
- * from src/data/images.json. None for generic stock or the store's own photographs. Cached reads
+ * from src/data/images.json, or "An illustration until photography is ready." for a generated
+ * stand-in (`photoCredit`). None for generic stock or the store's own photographs. Cached reads
  * only, so the home pages stay in the static shell.
  */
 export async function photographCredit(src: string, storeName: string): Promise<string | null> {

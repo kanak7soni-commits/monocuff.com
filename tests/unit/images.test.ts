@@ -3,7 +3,8 @@
  * 3 : 2 photographs shown in square frames, so the file fetched has to be wider than the frame.
  */
 import { describe, expect, it } from 'vitest'
-import { coverSizes, staticImage } from '@/lib/images'
+import { photoCredit } from '@/content/campaign'
+import { coverSizes, ILLUSTRATION_NOTE, isIllustration, staticImage } from '@/lib/images'
 import { CELL_SIZES, cellSizes } from '@/ui/ProductGallery/layout'
 
 describe('cover sizes', () => {
@@ -71,5 +72,26 @@ describe('product photographs', () => {
     expect(cellSizes({ width: 1600, height: 2000 })).toBe(CELL_SIZES)
     expect(cellSizes({ width: 1067, height: 1600 })).toBe(CELL_SIZES)
     expect(cellSizes({ width: 1067, height: 1600 }, '(min-width: 1080px) 300px, 50vw')).toBe('(min-width: 1080px) 300px, 50vw')
+  })
+})
+
+describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', () => {
+  it('knows the store’s own flat-lays and swatches from drawings and photographs', () => {
+    expect(isIllustration('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(true)
+    expect(isIllustration('/images/products/the-denim-shirt/indigo-collar.jpg')).toBe(true)
+    expect(isIllustration('/images/fabrics/denim.jpg')).toBe(true)
+    // The technical drawing is a drawing by design; the journal's stand-ins are photographs.
+    expect(isIllustration('/images/products/the-oxford-shirt/flat.svg')).toBe(false)
+    expect(isIllustration('/images/editorial/atelier-threading.jpg')).toBe(false)
+    // A photograph uploaded in the office is not in the built-in list.
+    expect(isIllustration('/uploads/products/oxford-sky.jpg')).toBe(false)
+    expect(isIllustration('https://abc.public.blob.vercel-storage.com/oxford.jpg')).toBe(false)
+  })
+
+  it('ends a built-in picture’s caption with the note, or with its photographer', () => {
+    expect(ILLUSTRATION_NOTE).toBe('An illustration until photography is ready.')
+    expect(photoCredit('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(ILLUSTRATION_NOTE)
+    expect(photoCredit('/images/editorial/atelier-threading.jpg')).toBe('Photograph by cottonbro studio.')
+    expect(photoCredit('/images/products/the-oxford-shirt/flat.svg')).toBeNull()
   })
 })

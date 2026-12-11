@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { firstSentence, servicesWith } from '@/content/campaign'
-import { coverSizes, editorialImage } from '@/lib/images'
+import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { formatINR, type Paise } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
@@ -544,9 +544,13 @@ function CategoryFeature({ product, position }: { product: NonNullable<Awaited<R
         />
       </div>
       <figcaption className={styles.featureCaption}>
-        <i className={styles.heroTitle}>
-          {product.name} {product.fabricLine}.
-        </i>
+        {/* A generated flat-lay says it is an illustration (MONOCUFF.md §2.7). */}
+        <span>
+          <i className={styles.heroTitle}>
+            {product.name} {product.fabricLine}.
+          </i>
+          {isIllustration(image.src) ? <> {ILLUSTRATION_NOTE}</> : null}
+        </span>
         <Link href={`/products/${product.slug}`} className={styles.captionLink}>
           Shop {inSentence(product.name)}
         </Link>

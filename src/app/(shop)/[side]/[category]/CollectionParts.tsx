@@ -13,7 +13,7 @@ import {
   type ListingQuery,
 } from '@/lib/listing'
 import { cardImageSizes } from '@/lib/product-display'
-import { editorialImage } from '@/lib/images'
+import { editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { lookModelLine, shownPicks } from '@/lib/site/home'
 import type { ShopScope } from '@/lib/sides'
 import { getCategories, getProduct, listProducts } from '@/server/catalog'
@@ -280,6 +280,8 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
         <p className={styles.lookCaption}>
           {look.caption}
           {modelLine ? <> {modelLine}</> : null}
+          {/* A generated flat-lay says it is an illustration (MONOCUFF.md §2.7). */}
+          {isIllustration(image.src) ? <> {ILLUSTRATION_NOTE}</> : null}
         </p>
         <ul className={styles.lookPieces}>
           {cards.map((card) => (

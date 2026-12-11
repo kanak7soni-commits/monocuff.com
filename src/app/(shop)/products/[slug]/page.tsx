@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { notFound, unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
 import { noCostEmiFrom } from '@/lib/emi'
+import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
@@ -16,6 +17,7 @@ import {
   madeInLabel,
   netQuantity,
   productCrumbs,
+  withIllustrationNotes,
 } from '@/lib/product-page'
 import { modelNote } from '@/lib/size-chart'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
@@ -120,10 +122,15 @@ export default async function ProductPage({ params }: { params: Params }) {
   const crumbs = productCrumbs(product, scope)
   const garment = garmentWord(product.category.slug, product.sizeSystem)
   // The drawing shows the cut, not a colour, so it stays in the gallery whichever colour is chosen.
-  const photos: ProductPhoto[] = product.images.map((image) => ({
-    ...image,
-    colourId: image.role === 'flat' ? null : (imageColours[image.src] ?? null),
-  }))
+  // A generated flat-lay says it is an illustration under each colour's first frame (MONOCUFF.md §2.7).
+  const photos: ProductPhoto[] = withIllustrationNotes(
+    product.images.map((image) => ({
+      ...image,
+      colourId: image.role === 'flat' ? null : (imageColours[image.src] ?? null),
+    })),
+    isIllustration,
+    ILLUSTRATION_NOTE,
+  )
   const photographed = product.colours.map((c) => c.id).filter((id) => photos.some((p) => p.colourId === id))
   const model = product.details.model ?? null
   const measurements = product.details.measurements ?? null

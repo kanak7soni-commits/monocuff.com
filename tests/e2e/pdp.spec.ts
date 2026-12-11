@@ -139,14 +139,18 @@ test.describe('product page', () => {
 
   test('each colour shows its own photographs and sizes', async ({ page }) => {
     await openOxford(page)
-    const first = page.getByRole('region', { name: 'Photographs of the Oxford Shirt' }).getByRole('img').first()
+    const gallery = page.getByRole('region', { name: 'Photographs of the Oxford Shirt' })
+    const first = gallery.getByRole('img').first()
     await expect(page.getByText('Colour: White')).toBeVisible()
     await expect(first).toHaveAttribute('alt', 'The Oxford Shirt in white, laid flat, seen from the front')
+    // The flat-lays are generated, and the first frame's caption says so after what it shows (MONOCUFF.md §2.7).
+    await expect(gallery.locator('figcaption').first()).toHaveText('From the front. An illustration until photography is ready.')
 
     await page.getByRole('button', { name: 'Sky', exact: true }).click()
     await expect(page.getByText('Colour: Sky')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sky', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(first).toHaveAttribute('alt', 'The Oxford Shirt in sky, laid flat, seen from the front')
+    await expect(gallery.locator('figcaption').first()).toHaveText('From the front. An illustration until photography is ready.')
     await expect(sizes(page).getByRole('button', { name: 'L Only 2 left' })).toBeVisible()
     await expect(sizes(page).getByRole('button', { name: '3XL', exact: true })).toBeVisible()
     // Every colour of a starting shirt is photographed in itself.

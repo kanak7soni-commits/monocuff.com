@@ -1,4 +1,5 @@
 import dims from '@/data/images.json'
+import { store } from '@/theme/store'
 
 export interface StaticImage {
   src: string
@@ -6,7 +7,24 @@ export interface StaticImage {
   height: number
 }
 
-const table = dims as Record<string, { width: number; height: number }>
+const table = dims as Record<string, { width: number; height: number; credit?: string }>
+
+/**
+ * What a caption says after what the frame shows, under a generated stand-in for a photograph
+ * (MONOCUFF.md §2.7, design/brand/imagery.md): an illustration says it is one.
+ */
+export const ILLUSTRATION_NOTE = 'An illustration until photography is ready.'
+
+/**
+ * Whether `src` is a generated stand-in for a photograph (MONOCUFF.md §4.5): a built-in picture
+ * credited to the store itself in src/data/images.json, such as a shirt's flat-lay or a cloth's
+ * swatch, until photographs replace them. A technical drawing (SVG) is a drawing by design, and
+ * a photograph uploaded in the office is a photograph: neither is one.
+ */
+export function isIllustration(src: string): boolean {
+  const credit = isBuiltInImage(src) ? table[src]?.credit : undefined
+  return credit === store.name && !/\.svg$/i.test(src)
+}
 
 /**
  * Dimensions of an image in /public/images, for next/image: a graded photograph

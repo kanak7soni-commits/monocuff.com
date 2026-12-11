@@ -158,6 +158,22 @@ export function withModelNote<T extends { role?: string | null; caption?: string
   )
 }
 
+/**
+ * Ends the caption of each colour's main photograph that is a generated stand-in with `note`
+ * ("An illustration until photography is ready.", MONOCUFF.md §2.7), so the gallery says so under
+ * the first frame of whichever colour is chosen; the other views of a colour are the same kind of
+ * picture and are not captioned again. `isIllustration` tells a stand-in from a photograph.
+ */
+export function withIllustrationNotes<T extends { src: string; role?: string | null; caption?: string | null }>(
+  images: readonly T[],
+  isIllustration: (src: string) => boolean,
+  note: string,
+): T[] {
+  return images.map((image) =>
+    image.role === 'main' && isIllustration(image.src) ? { ...image, caption: [image.caption?.trim(), note].filter(Boolean).join(' ') } : image,
+  )
+}
+
 /** The net quantity for "Product details", as the Legal Metrology rules write a count: "1 N" (one number). */
 export function netQuantity(): string {
   return '1 N'

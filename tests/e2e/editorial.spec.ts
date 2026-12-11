@@ -118,8 +118,10 @@ test('the home page shows the real catalogue, and every link in it resolves', as
     else await expect(card).toHaveCount(0)
   }
 
-  // The campaign: the shirt in the photograph, and the season's shirts.
+  // The campaign: the shirt in the photograph, and the season's shirts. The photograph is a generated
+  // flat-lay, and its caption says so (MONOCUFF.md §2.7).
   await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' }).first()).toHaveAttribute('href', '/products/the-oxford-shirt')
+  await expect(main.locator('figcaption').first()).toContainText('The Oxford Shirt in sky. An illustration until photography is ready.')
   await expect(main.getByRole('link', { name: 'Shop Oxford shirts' })).toHaveAttribute('href', '/men/oxford-shirts')
 
   // Services: a list of three rows on phones (MHome), one sentence with two links from 768 px (Home).

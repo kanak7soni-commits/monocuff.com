@@ -10,6 +10,7 @@
  */
 
 import images from '@/data/images.json'
+import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import { store, type Side } from '@/theme/store'
 
@@ -60,8 +61,13 @@ export interface Campaign {
 
 const credit = (src: string) => (images as Record<string, { credit?: string }>)[src]?.credit
 
-/** "Photograph by cottonbro studio." for a credited photographer; nothing for generic stock. */
+/**
+ * The end of a built-in picture's caption: "Photograph by cottonbro studio." for a credited
+ * photographer; "An illustration until photography is ready." for a generated stand-in (the
+ * store's own flat-lays, MONOCUFF.md §2.7); nothing for generic stock.
+ */
 export function photoCredit(src: string): string | null {
+  if (isIllustration(src)) return ILLUSTRATION_NOTE
   const name = credit(src)
   return name && !/pexels/i.test(name) && name !== store.name ? `Photograph by ${name}.` : null
 }
