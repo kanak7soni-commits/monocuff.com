@@ -435,14 +435,19 @@ Besides store.ts, these are fixed in code on purpose:
   guide, size finder and conversion line ("S is UK 8 and EU 36.") use. The charts' measurements are
   edited in Catalogue, Size guide, and a product may be sold in any size typed, but a new kind of
   sizing needs its own chart, finder rules and conversion in code.
-- **The woven labels** (`PRODUCT_LABELS`: New season, Hand-finished): a DESIGN.md component with its
-  own capitals and Manila colouring, each word checked to fit the label.
+- **The woven labels** (`PRODUCT_LABELS`: New season, Bestseller): a DESIGN.md component (the neck
+  label) with its own capitals and sky colouring, each word checked to fit the label.
 - **The kinds of journal story** (`JOURNAL_CATEGORIES`: Making, Care, Fittings, Travel, in
   src/lib/site/content.ts): the journal's kickers and, with one side open, every story's label.
-- **The four house typefaces** (`HOUSE_FACES`, src/theme/faces.ts) and the interface face: next/font
-  must name each face in code, and each was checked at the house serif's sizes (amounts are never
-  set in it, so none needs the rupee sign); Settings, Appearance chooses among them. To offer
-  another, edit src/theme/fonts.ts, faces.ts and house-faces.ts together.
+- **The five house typefaces** (`HOUSE_FACES`, src/theme/faces.ts: Albert Sans, then the four serifs of
+  the Reskin board) and the interface face: next/font must name each face in code, and each was
+  checked at the house sizes (amounts are never set in it, so none needs the rupee sign); Settings,
+  Appearance chooses among them. To offer another, edit src/theme/fonts.ts, faces.ts and
+  house-faces.ts together.
+- **The wordmark's drawing** (`WORDMARK`, src/theme/logo.ts) and the icons rendered from the mark
+  (scripts/brand/icons.mjs): the drawing shows while the wordmark in Settings, Store details is the
+  word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old
+  drawing in the header. A new drawing, mark or share image means editing those files.
 - **The four fixed pages** (`FIXED_PAGES`: /about, /services/fittings, /gift-cards, /credits): the
   header, footer and other pages link to them by address, so they can be edited but never removed or
   moved.
@@ -608,15 +613,21 @@ save a palette it cannot check. tokens.css declares its tokens on `:root, [data-
 office's frame carries `data-palette="office"` and so keeps the starting palette and face whatever
 the shop's, and a staff preview (`PreviewFrame`) and the editor's preview panel carry
 `data-palette` with the shop's values. The house face is `--font-house-face`, which the layout points
-at `--font-house-<key>`; the four faces of the Reskin board (`HOUSE_FACES`, src/theme/faces.ts) are
-loaded with next/font: Baskervville in src/theme/fonts.ts as before (preloaded), the other three in
+at `--font-house-<key>`; the five faces (`HOUSE_FACES`, src/theme/faces.ts) are loaded with
+next/font: Albert Sans in src/theme/fonts.ts (preloaded), the four serifs of the Reskin board in
 src/theme/house-faces.ts (never preloaded; the browser fetches one only when a page uses it). The
 root layout imports house-faces.ts **after** globals.css on purpose: Turbopack merges stylesheets by
-import order, and with the three faces imported beside Baskervville the shop's globals.css moved
+import order, and with the other faces imported beside the starting one the shop's globals.css moved
 behind a chunk of component styles, so a rule of the same weight in globals.css (the focus ring)
 began to win over a component's (the search field drew a second ring). Imported last, they leave
-every stylesheet the shop had in its place: production builds before and after the faces were added
-render every shop page pixel-identical with the starting appearance; check it again after adding a face.
+every stylesheet the shop had in its place; check the shop's pages again after adding a face.
+
+The named colours are monocuff's (oxford, poplin, sky, ink, graphite, pencil, madras green, bengal
+red, sprig, marker paper and the dark-ground set; `NAMED_COLOURS`, src/lib/site/settings.ts, the
+same names as tokens.css). A stored appearance that names colours the code no longer has (a database
+from before the rename) fails its checks, so the shop shows tokens.css's palette until staff save
+one; `npm run db:seed` stores the new names. The wordmark's spacing (`wordmarkTracking`) spaces only a
+wordmark set as text; the drawn wordmark keeps its own.
 
 The engine refuses a palette that fails a pair of DESIGN.md §4.3 (`appearanceProblems`, the check of
 tests/unit/theme.test.ts) on saving and on restoring (`documentRefusal` in

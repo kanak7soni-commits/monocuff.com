@@ -3,7 +3,7 @@
 **Status:** design only, no build yet. The visual design lives on the canvas:
 https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: System, Desktop pages, Mobile, Other stores).
 
-**Demo brand:** *Tenter*. Tenter is a stand-in luxury clothing label selling in India, in Indian rupees. Every name, price, policy, address and date in the mockups is placeholder content to replace (see §16). The brand name and logo will be decided later; the wordmark is a typeset placeholder.
+**Brand:** *monocuff*, an Indian shop that sells only men's shirts, in Indian rupees (design/MONOCUFF.md). The boards were drawn for *Tenter*, a stand-in luxury label; the build now wears monocuff's brand (design B, `design/brand/`, MONOCUFF.md §2): its palette, Albert Sans as the house voice, the drawn wordmark and the button mark, and the motifs re-cut from shirt-making. Where this file and the boards differ on colour, type or motif, this file (and MONOCUFF.md) wins. Every name, price, policy, address and date is stand-in content to replace (see §16).
 
 **Scope:**
 - A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md). **monocuff sells men's shirts only** (design/MONOCUFF.md §3): the switch, the closed-side page and every Women choice are gone, and the shop reads as the one-side state below, for good.
@@ -39,14 +39,14 @@ A garment is judged at its edges. Selvedge applies the same idea to a shop:
 - Each of those details is borrowed from how clothes are actually made and sold.
 - Each one carries real information, and each has a short list of places where it is allowed.
 
-The palette is a selvedge too. **Indigo** is the cloth, **calico** is the unbleached edge, and a single **madder** thread is the brand's signature.
+The palette is a shirt. **Oxford** grey is the cloth, **poplin** the white of a cuff, **ink** the stitching that holds it, and a single **madras-green** thread is the brand's signature, run along the cuff's edge. monocuff reads the selvedge edge as that cuff (§7).
 
 ## 2. Principles
 
 1. **Calm pages, crafted edges.** Use space and quiet type everywhere. Put the detail at edges, labels and seams.
 2. **Every detail is information.** Labels say where a piece was made, swatches name the fabric, and captions give the model's height and size. Nothing is ornament alone.
 3. **Shopping stays familiar.** Navigation, filters, the buy box, the bag and checkout follow tested patterns (Baymard, NN/g) and the conventions Indian shoppers expect. The editorial voice lives in stories and campaigns.
-4. **Photography carries the colour.** Indigo, chambray and calico frame the pictures. Madder appears only as a thread at the edge, as an error, or for Sale; never as a wash.
+4. **The shirt carries the colour.** Oxford, poplin and ink frame the pictures, so a sky Oxford or an olive linen reads true. Madras green appears only as a thread (the edge, the running stitch, a small mark) and for "In stock"; bengal red only for errors and Sale; neither is ever a wash, and the green never sits behind a product.
 5. **One system, many stores.** Change the colours, the display typeface and the motifs, and the same pages sell ceramics, skincare or coffee.
 
 ## 3. What we avoid on purpose
@@ -85,11 +85,11 @@ These patterns now make a site read as template-made or AI-generated.
 - Preloaders, custom cursors, marquee tickers and WebGL hover effects.
 - Scroll-jacking.
 
-Selvedge answers each of these differently:
-- A cool chambray ground instead of cream.
-- Tinted indigo ink instead of black.
-- A classical book serif, set precisely, instead of a trendy display face.
-- Capitals only on the wordmark and woven labels.
+Selvedge, in monocuff's brand, answers each of these differently:
+- A cool oxford-grey ground instead of cream.
+- Green-black ink instead of black, and one green thread instead of an accent colour.
+- A geometric sans with a true italic (Albert Sans), set precisely, for the house voice, beside a sturdy grotesque for the shop; neither is on the list above.
+- Capitals only on woven labels; the wordmark is lower case.
 - Numbers only for real sequences, such as gallery position, checkout sections and tracking.
 - One planned motion, and no others.
 - Plain retail copy (see §13).
@@ -104,101 +104,117 @@ There are three token layers:
 
 ### 4.1 Named colours
 
+monocuff's palette (design/brand/palette.json; `src/theme/tokens.css` names each `--c-<name>`).
+Staff can change each in Settings, Appearance, which refuses a palette that fails a pair of §4.3.
+
 | Name | Hex | Use |
 |---|---|---|
-| Chambray | `#F0F1F3` | Page ground, with a 3% paper grain overlay. Lifted one step in this edition so photographs on grey studio backdrops sit forward of the page. |
-| Chambray deep | `#E1E4E8` | Sunk panels, image placeholders |
-| Calico | `#F7F6F2` | Surfaces: drawers, menus, inputs, order summary, text panels |
-| Manila | `#E7DCC3` | Woven labels, swing tags, gift card |
-| Rule | `#C8CCD4` | Decorative hairlines only |
-| Thread | `#77809A` | Control borders (inputs, sizes, swatches) |
-| Indigo | `#1A2238` | Ink: text, icons, primary buttons, selected states |
-| Indigo deep | `#121829` | Inverse grounds: footer, atelier band |
-| Washed indigo | `#4A5470` | Secondary text, captions, metadata |
-| Madder | `#A3302A` | The selvedge thread, error text, Sale prices and the Sale nav item |
-| Loden | `#3B5A45` | In stock, success, delivered |
-| Chalk blue | `#2F4A8A` | The tailor's chalk mark on light grounds |
-| Weld | `#C9A13B` | Chalk mark and focus ring on dark grounds |
+| Oxford | `#EEF0EE` | Page ground, with a 2–3% grain overlay; the phone's browser bar (`store.themeColor`) |
+| Oxford deep | `#E1E5E2` | Sunk panels, image placeholders, the seamless backdrop of product images |
+| Poplin | `#FBFCFB` | Surfaces: drawers, menus, inputs, order summary, text panels; the mark's button |
+| Sky | `#D9E5F0` | Neck labels (woven labels), cuff tickets (swing tags), the tape, text selection |
+| Rule | `#D0D6D2` | Decorative hairlines only; the dots of marker paper |
+| Pencil | `#78817C` | Control borders (inputs, sizes, swatches) |
+| Ink | `#121816` | Text, icons, primary buttons, chosen states, the focus ring; the scrim and shadows, made transparent |
+| Graphite | `#48514D` | Secondary text, captions, metadata |
+| Madras green | `#1A6047` | The thread (the cuff edge), its text and small marks, "In stock" and "Delivered", the running stitch; the mark's ground |
+| Bengal red | `#A3261F` | Error text, Sale prices and the Sale nav item; never the thread |
+| Marker paper | `#F3F5F2` | The working paper behind drawings, never behind text |
+| Madras green deep | `#0D3226` | Inverse grounds: footer, the making band, the primary button's hover |
+| Sprig | `#86C8A6` | On dark grounds: the thread, the running stitch and the focus ring |
 
-**Inverse-only tokens:**
-- Muted inverse `#A9B0C2`.
-- Small print `#8D95AA`.
-- Thread inverse `#6B7590`.
-- Madder inverse `#E8A898` (the thread on dark).
-- Body text on dark `#C9CEDA`.
-- Hairline on dark `#3A4257`.
+**Inverse-only tokens** (on madras green deep):
+- Headings on dark `#F6F8F6`.
+- Body text on dark `#D5E2DA`.
+- Muted text on dark `#B4CBBF`.
+- Small print on dark `#9DB7AA`.
+- Field edges on dark `#6F9583`.
+- Hairlines on dark `#2C5544`.
 
-Pattern paper (the dot-and-cross background) uses `#F3F1EA`, with the pattern at 55% opacity.
+The brand palette also names madras green sunk `#09271D`, a recessed panel on the dark ground; nothing
+uses one yet, so it is not a token.
 
 ### 4.2 Roles
 
 | Role | Named colour |
 |---|---|
-| `ground` | Chambray |
-| `surface` | Calico |
-| `surface-sunk` | Chambray deep |
-| `tag` | Manila |
-| `ink` | Indigo |
-| `ink-muted` | Washed indigo |
-| `line` | Thread |
+| `ground` | Oxford |
+| `surface` | Poplin |
+| `surface-sunk` | Oxford deep |
+| `tag` | Sky |
+| `ink` | Ink |
+| `ink-muted` | Graphite |
+| `line` | Pencil |
 | `hairline` | Rule |
-| `thread` | Madder |
-| `thread-text` | Madder: the thread's colour where it is text or a small mark (link hovers, "Only 2 left" and its corner). Another store points it at its alert colour when its edge is too light for text (§15) |
-| `positive` | Loden |
-| `inverse` | Indigo deep |
-| `focus` | Indigo, 2 px ring with a 2 px offset; Weld on inverse grounds |
+| `thread` | Madras green |
+| `thread-text` | Madras green: the thread's colour where it is text or a small mark (link hovers, "Only 2 left" and its corner, the letters on a drawing). Madras green reads at 6.5 : 1, so it is the thread itself; another store points it at a darker colour when its edge is too light for text (§15) |
+| `positive` | Madras green |
+| `negative`, `sale` | Bengal red |
+| `chalk`, `chalk-inverse` | Madras green; sprig on dark grounds (the running stitch, §7) |
+| `pattern-paper` | Marker paper |
+| `inverse` | Madras green deep |
+| `focus` | Ink, 2 px ring with a 2 px offset; sprig on inverse grounds |
 
-### 4.3 Checked pairs (WCAG 2.2, recomputed for the new ground)
+### 4.3 Checked pairs (WCAG 2.2)
+
+Ratios truncated to two decimals (palette.json). tests/unit/theme.test.ts checks every text role on the
+ground and the surface, and the office checks the same pairs before it saves a palette.
 
 **Text pairs:**
 
 | Pair | Ratio | Level |
 |---|---|---|
-| Indigo on chambray | 13.97 : 1 | AAA |
-| Indigo on calico | 14.60 : 1 | AAA |
-| Indigo on manila | 11.60 : 1 | AAA |
-| Washed indigo on chambray | 6.65 : 1 | AA |
-| Washed indigo on calico | 6.95 : 1 | AA |
-| Washed indigo on manila | 5.52 : 1 | AA |
-| Madder on chambray | 6.17 : 1 | AA |
-| Madder on calico | 6.44 : 1 | AA |
-| Loden on chambray | 6.80 : 1 | AA |
-| Loden on calico | 7.10 : 1 | AAA |
-| Chalk blue on chambray | 7.53 : 1 | AAA |
-| Calico on indigo | 14.60 : 1 | AAA |
-| Muted inverse on indigo deep | 8.14 : 1 | AAA |
-| Small print on indigo deep | 5.90 : 1 | AA |
+| Ink on oxford | 15.69 : 1 | AAA |
+| Ink on poplin | 17.48 : 1 | AAA |
+| Ink on sky | 14.05 : 1 | AAA |
+| Graphite on oxford | 7.16 : 1 | AAA |
+| Graphite on poplin | 7.97 : 1 | AAA |
+| Graphite on sky | 6.41 : 1 | AA |
+| Madras green on oxford | 6.52 : 1 | AA |
+| Madras green on poplin | 7.27 : 1 | AAA |
+| Bengal red on oxford | 6.42 : 1 | AA |
+| Bengal red on poplin | 7.15 : 1 | AAA |
+| Bengal red on sky (a Sale label) | 5.75 : 1 | AA |
+| Poplin on ink (primary button) | 17.48 : 1 | AAA |
+| Headings on dark, on madras green deep | 13.10 : 1 | AAA |
+| Muted text on dark, on madras green deep | 8.14 : 1 | AAA |
+| Small print on dark, on madras green deep | 6.51 : 1 | AA |
+| Sprig on madras green deep | 7.21 : 1 | AAA |
 
 **Non-text pairs:**
 
 | Pair | Ratio | Rule |
 |---|---|---|
-| Thread on chambray | 3.48 : 1 | Passes the 3 : 1 non-text minimum |
-| Rule on chambray | 1.42 : 1 | Never the only edge of a control |
+| Pencil on oxford | 3.50 : 1 | Passes the 3 : 1 non-text minimum |
+| Pencil on poplin | 3.90 : 1 | Passes |
+| Field edges on dark, on madras green deep | 4.19 : 1 | Passes |
+| Rule on oxford | 1.28 : 1 | Never the only edge of a control |
+| Marker paper on oxford | 1.04 : 1 | Drawings only, never behind text |
 
 Colour is never the only signal:
 - Swatches are named.
 - Sold-out sizes are dashed and struck through, and say "Sold out".
 - Low stock is said in words ("Only 2 left in M").
 - Errors carry an icon and a sentence.
-- Sale prices read "₹47,950, was ₹68,500".
+- Sale prices read "₹899, was ₹1,049".
 
 ### 4.4 Intended proportion on a page
 
 | Colour | Share |
 |---|---|
-| Chambray ground | about 56% |
-| Photography | about 24% |
-| Calico | about 9% |
-| Indigo | about 8% |
-| Manila | about 2.5% |
-| Madder | under 1% |
+| Oxford ground | about 56% |
+| Product images | about 26% |
+| Poplin | about 8% |
+| Ink | about 7% |
+| Sky | about 2% |
+| Madras green | about 1% (the thread, a stitch, "In stock") |
+| Bengal red | under 1% (Sale and errors only) |
 
 ### 4.5 Seasonal themes (internal, for campaigns and journal stories)
 
 A campaign or a journal story may borrow a ground and a meta colour from its photographs. Shop pages, the bag and checkout never change.
 
-- Only one season is live for customers at a time; it is currently **Winter 2026** on both Women and Men.
+- Only one season is live for customers at a time; it is currently **Winter 2026**.
 - The theme names below are internal design tokens and never appear in customer copy.
 
 | Theme | Ground | Meta | Ratio |
@@ -213,38 +229,48 @@ The rust theme also uses caption `#6B5A4E` (5.4 : 1). On the canvas, the men's j
 
 | Role | Face | Licence | Used for |
 |---|---|---|---|
-| House voice | **Baskervville** (ANRT), 400–700, with italic | OFL | Display, headings, product names, editorial text at 20 px and up, captions in italic |
-| Shop voice | **Schibsted Grotesk**, 400 / 500 / 600 | OFL | Navigation, **every price and amount**, sizes, forms, body text below 20 px, all UI |
+| House voice | **Albert Sans** (variable, 100–900, with italic): 600 for display, h1, h2 and the product page's name; 500 for h3 and names on cards and lines; 400 for editorial text and the italic fabric line | OFL | Display, headings, product names, editorial text at 18 px and up, captions in italic. The wordmark is cut from its SemiBold |
+| Shop voice | **Schibsted Grotesk**, 400 / 500 / 600, subsets `latin` and `latin-ext` (which carries ₹) | OFL | Navigation, **every price and amount**, sizes, forms, body text below 20 px, all UI |
 
-**The free pair is confirmed.** If the client later wants paid faces, the role tokens stay and only the files change. A suitable pair would be Sastre (NM Type) for headings and Die Grotesk (Klim) for the interface; check that both have the ₹ sign.
+Albert Sans is geometric, with a near-circular o (so the cuff button can stand in for one in the
+wordmark) and open, plain terminals: exact without being cold, which suits shirts at ₹699 to
+₹1,199 better than a luxury serif. Against it Schibsted Grotesk is upright and compact, so the
+house and the shop still read as two voices without a serif (design/brand/type.md).
+
+Settings, Appearance can choose another house face: Albert Sans, or the four serifs of the Reskin
+board (Baskervville, Brygada 1918, Bona Nova, Castoro), which load only when chosen. The shop face
+stays whichever is chosen.
 
 **Faces set aside** because they now read as defaults: Inter, Poppins, Montserrat, Playfair Display, Cormorant, Instrument Serif, Fraunces and Space Grotesk.
 
-### 5.1 Scale (px, desktop / phone)
+### 5.1 Scale (px, desktop / phone; fluid between 390 and 1440 px)
 
 | Token | Desktop | Phone | Face | Notes |
 |---|---|---|---|---|
-| display | 96 | 52 | Baskervville | Home and journal heroes only; line-height 0.95, tracking −0.025em |
-| h1 | 64 | 40 | Baskervville | Collection, account, wishlist, confirmation, returns, 404 |
-| product-name h1 | 52 | 34 | Baskervville | Product page |
-| h2 | 44 | 32 | Baskervville | |
-| h3 | 28 | 23 | Baskervville | |
-| card name | 21 | 17 | Baskervville | fabric line in italic at 16 / 14 |
-| editorial | 21 | 19 | Baskervville | line-height 1.6, 55–70 characters per line |
+| display | 80 | 44 | Albert Sans 600 | Home and journal heroes only; line-height 1, tracking −0.025em |
+| h1 | 56 | 34 | Albert Sans 600 | Collection, account, wishlist, confirmation, returns, 404; tracking −0.02em |
+| product-name h1 | 44 | 30 | Albert Sans 600 | Product page; tracking −0.015em; the fabric line beneath in 400 italic, 24 / 16 |
+| h2 | 36 | 28 | Albert Sans 600 | tracking −0.015em |
+| h3 | 26 | 21 | Albert Sans 500 | tracking −0.01em |
+| card name | 19 | 16 | Albert Sans 500 | tracking −0.005em; fabric line in 400 italic at 15 / 13 |
+| editorial | 20 | 18 | Albert Sans 400 | line-height 1.6, 55–70 characters per line |
 | body | 15 (16 for long reading) | 15 | Schibsted | line-height 1.55–1.6; 14 is allowed for dense UI |
 | small / caption | 13 | 13 | Schibsted | |
-| label | 11, caps | 10 | Schibsted 500 | tracking 0.09em; woven labels only |
+| label | 11, caps | 10 | Schibsted 500 | tracking 0.09em; neck (woven) labels only |
+
+In `tokens.css` the weights are `--fw-heading` (600), `--fw-name` (500) and `--fw-house` (400): every
+rule that sets a house size sets its weight and tracking beside it.
 
 ### 5.2 House rules
 
-- Sentence case everywhere. Capitals belong to the wordmark and woven labels only.
-- A product name is always two lines: **the name in roman, the fabric in italic** beneath it. For example, *The Ink Coat* / *in double-faced wool*.
-- **Amounts are always set in Schibsted Grotesk.** Baskervville has no rupee sign (checked against the Google Fonts files: Schibsted Grotesk has U+20B9 and Baskervville, roman and italic, does not). Never put an amount in a serif heading. Write "Your refund is on its way" and give the amount in body text.
+- Sentence case everywhere. Capitals belong to neck (woven) labels only; the wordmark is lower case.
+- A product name is always two lines: **the name in roman, the fabric in italic** beneath it. For example, *The Oxford Shirt* / *in Oxford cotton*.
+- **Amounts are always set in Schibsted Grotesk.** Albert Sans has the rupee sign, but keeping every amount in one face keeps prices identical everywhere and the figure rules below true, and the serifs the office may choose instead have none. Never put an amount in a heading. Write "Your refund is on its way" and give the amount in body text.
 - **Figures:**
   - Prices and totals use proportional lining figures, right-aligned in columns.
   - Tabular figures are used only on digit-only spans: sizes, quantities, measurements, order numbers, times.
   - In Schibsted Grotesk the tabular comma is as wide as a digit, so tabular prices print as "₹1 , 48 , 000".
-- The serif never sets running text below 20 px. The grotesque never sets a headline. Small UI headings such as "Delivery" or "Size" are the one exception.
+- The house face never sets running text below 18 px. The grotesque never sets a headline. Small UI headings such as "Delivery" or "Size" are the one exception.
 - Avoid stacked letter-spaced labels and decorative single italic words.
 
 ## 6. Layout, spacing, shape
@@ -261,10 +287,13 @@ The rust theme also uses caption `#6B5A4E` (5.4 : 1). On the canvas, the men's j
 
 | Use | Ratio |
 |---|---|
-| Product | 2 : 3 |
+| Product (cards, gallery, bag, wishlist and order lines) | 4 : 5, from 1600 × 2000 masters |
 | Editorial portrait | 4 : 5 |
 | Campaign | 3 : 2 |
 | Phone hero | about 3 : 4 |
+
+A shirt is about as wide as it is tall, so 4 : 5 shows it whole; Selvedge's 2 : 3 left empty backdrop
+above and below (design/brand/imagery.md).
 
 - **One product, one image set.** A photograph never stands for two different products.
 - Grid and rail cards use the full-length image wherever one exists; waist-up crops and details go to the gallery.
@@ -272,9 +301,9 @@ The rust theme also uses caption `#6B5A4E` (5.4 : 1). On the canvas, the men's j
 
 **Shape and grouping:**
 - Corners are square. Only the swing tag (clipped corners) and swatch edges (pinked) are cut.
-- **No card shadows.** Only drawers, dialogs and menus cast one: `0 24px 48px -24px rgba(18,24,41,.5)`, with a 1 px thread border.
+- **No card shadows.** Only drawers, dialogs and menus cast one: `0 24px 48px -24px`, ink at 50%, with a 1 px border.
 - Group content with hairlines and spacing, not bordered boxes.
-- Text always sits on a solid ground: never on pattern paper or over busy photography.
+- Text always sits on a solid ground: never on marker paper or over busy photography.
 
 **Texture:** the ground carries a 3% monochrome paper grain (a 256 px tiled PNG).
 
@@ -284,24 +313,32 @@ The rust theme also uses caption `#6B5A4E` (5.4 : 1). On the canvas, the men's j
 
 ## 7. Signature details: the finishing
 
+monocuff keeps every slot, its component and its rules, and re-cuts each from shirt-making
+(design/brand/motifs.md). What changes is colour, label text and, in two slots, the drawing.
+
 | Detail | What it is | Allowed on | Never |
 |---|---|---|---|
-| **Selvedge edge** | 5 px band, top to bottom: 1 px indigo, 2 px calico, 1 px madder, 1 px calico. Inverse: calico line and a madder-inverse thread. | Top of every page, the leading edge of drawers and menus, the top of the footer | As a section divider, under headings, or in a second colour |
-| **Woven label** | Manila twill (135° hairline weave), folded ends (3 px inset shade), 11 px caps. Labels in use: New season, Low stock, Sale, Made in Portugal, Hand-finished, Gift card. | Product cards (one at most), the product page, the bag | Slogans, buttons |
-| **Swatch** | A *photographed* cut of real cloth with a pinked (zigzag) lower edge, named beneath | Colour choice, "Shop by fabric" | Unnamed colour dots on the product page |
-| **Care label** | Narrow satin label: composition, origin, ISO care symbols (each with a text name), style and colour code | Once, in the product page's "Fabric & care" section | Anywhere else |
-| **Swing tag** | Manila, clipped top corners, punched hole, string | Sale prices, gift cards, a price change in the bag | Ordinary product cards |
-| **Tailor's chalk** | A hand-drawn stroke, ideally scanned from real chalk: blue on light, weld on dark | One per screen at most, editorial moments only: a hero line, a pull quote | Product, bag or checkout pages |
-| **Pattern paper** | Dot-and-cross pattern-room paper | Illustrations on the size guide, technical flats, empty states, repairs, 404 | Behind any text |
-| **Technical flat** | Line drawing of the garment with measurement points A–D | Product gallery (last frame), size guide | Decoration |
+| **The cuff edge** (the selvedge edge) | 5 px band, top to bottom: 1 px ink, 2 px poplin, 1 px madras-green thread, 1 px poplin: a cuff's folded edge and its one row of edge-stitching. Inverse: a light line and a sprig thread. When something is added to the bag the thread runs along the drawer's edge (320 ms), as if the cuff were being stitched. | Top of every page, the leading edge of drawers and menus, the top of the footer | As a section divider, under headings, or in a second colour |
+| **The neck label** (woven label) | Sky twill (135° hairline weave), folded ends (3 px inset shade), 11 px ink caps, like the label inside a collar. Labels in use: New season, Bestseller, Low stock, Sale (red text), Made in India. | Product cards (one at most), the product page, the bag | Slogans, buttons, offers |
+| **Shirting swatch** | A *photographed* cut of the cloth with a pinked (zigzag) lower edge, named beneath, as in a shirting book; at true scale, so a stripe shows its real width | Colour choice, "Shop by fabric" | Unnamed colour dots on the product page |
+| **The fit and fabric card** (care label) | Narrow poplin label: composition, origin, ISO care symbols (each with a text name), style code, the wordmark | Once, in the product page's "Fabric & care" section | Anywhere else |
+| **The cuff ticket** (swing tag) | Sky, clipped top corners, punched hole, a string up to the cuff button | Sale prices, gift cards, a price change in the bag | Ordinary product cards |
+| **The running stitch** (hand mark) | A short hand-sewn line under one word: 2 px dashes, 6 on and 4 off, with a slight wander; madras green on light grounds, sprig on dark. A stitch is the shirt-maker's mark, as chalk is the tailor's. | One per screen at most, editorial moments only: the home headline, a pull quote, the making band | Product, bag or checkout pages; anywhere it could be taken for a link |
+| **Marker paper** (working paper) | The cutting room's lay plan: a dot every centimetre, in rule grey on marker paper | Drawings: the size guide, technical flats, empty states, 404 | Behind any text |
+| **Technical flat** | Line drawing of the shirt with A chest, B length, C sleeve, D shoulder | Product gallery (last frame), size guide | Decoration |
 | **Order summary** (internally "the docket") | Ruled rows, a perforation before the total, the total with "Includes GST of ₹…" beneath. Customers only ever see "Order summary"; the order number first appears on the confirmation. | Bag, checkout, confirmation, payment screens | Product cards |
-| **Tape measure** | A real scale with ticks every 10 and every 50 | Collection progress ("Showing 6 of 18 items"), size guide | Spinners, decorative dividers |
-| **Informing captions** | What the frame shows, then the model's height (ft and in, with cm) and size, then the photo credit | Every editorial and product photograph | Numbering images that are not a real sequence |
+| **Tape measure** | A real scale on sky with ticks every 10 and every 50; the size guide reads the chest in inches | Collection progress ("Showing 6 of 18 items"), size guide | Spinners, decorative dividers |
+| **Informing captions** | What the frame shows, then (once there are models) height, chest and size ("Rohan is 5 ft 10 in (178 cm) with a 96 cm chest and wears 40 (M)"), then the credit. An illustration says it is one. | Every editorial and product image | Numbering images that are not a real sequence |
+| **The making band** (inverse band) | On madras green deep: three plain facts about how the shirts are made, with one drawing on marker paper beside it | Home, About | Product, bag, checkout |
+
+**The one green thread.** The brand colour is meant to be on the product too: the cuff button of
+every long-sleeve shirt sewn on with madras-green thread, cross-stitched through its four holes.
+Until the owner agrees and production does it, no customer copy mentions it.
 
 **Production notes for the build:**
-- Swatches should be photographed from the client's real fabrics at the same scale and light.
-- The chalk mark and woven-label texture should be scanned from real material.
-- The CSS versions on the canvas are stand-ins.
+- Swatches should be photographed from the real shirtings at the same scale and light.
+- The neck label's twill should be scanned from a real woven label.
+- Built so far: the cuff edge, the neck label, the cuff ticket and the tape take the new colours from the tokens; the running stitch and the marker paper's dot grid are drawn. Still to do: the shirt pieces nested on the marker paper in empty states (the grid alone stands in), the fit and fabric card's extra rows (collar and point length, cuff, fit with the chest per size: the catalogue holds the fit line and measurements, the card lists composition, origin and care), the making band's words (MONOCUFF.md §8) and captions with models.
 
 ## 8. Components
 
@@ -311,8 +348,9 @@ The Components board on the canvas is the reference; build from it.
   - Selvedge edge.
   - A single static announcement line (no carousel). Currently: "Order by Tuesday 3 November for delivery before Diwali. Gift wrapping is complimentary.", followed by "Book a fitting".
   - Header row: the Women / Men switch on the left, the wordmark in the centre. On the right: a Search button with a visible label, Account, Wishlist and a filled "Bag (2)".
+  - The wordmark is the drawing (src/ui/Wordmark): 27 px tall from 1080 px, 21 px below (18 px on the narrowest phones), in a 44 px target; inside the link home, which is named "monocuff, home". The footer, the office header, the checkout header, the invoice and the care label draw it too (never under 18 px).
   - With one side open, Search takes the switch's place at the start of the header row, 200 px wide, and Account, Wishlist and Bag stay at the end. The wordmark does not move.
-  - The navigation row below is opaque. The current section is underlined in madder and carries `aria-current`. Sale is the last item, in madder.
+  - The navigation row below is opaque. The current section is underlined with the thread (madras green) and carries `aria-current`. Sale is the last item, in bengal red.
   - **Women nav:** New in, Coats & jackets, Knitwear, Shirts & blouses, Dresses, Trousers & skirts, Accessories, Fabrics, Journal, Sale.
   - **Men nav:** New in, Coats & jackets, Tailoring, Knitwear, Shirts, Trousers, Accessories, Fabrics, Journal, Sale.
   - **monocuff's nav (the only one):** New in, Oxford shirts, Linen shirts, Cuban collar shirts, Formal shirts, Denim shirts, Fabrics, Journal, Sale (MONOCUFF.md §4.1).
@@ -334,11 +372,11 @@ The Components board on the canvas is the reference; build from it.
 
   | Variant | Name / fabric line | Wishlist button | Where |
   |---|---|---|---|
-  | Full | 21 / 16 px | 44 px, top right | Desktop |
-  | Compact | 17 / 14 px | 44 px | Phone |
+  | Full | 19 / 15 px (16 / 13 below 768 px) | 44 px, top right | Desktop |
+  | Compact | 16 / 13 px | 44 px | Phone |
 
   Both have:
-  - A 2 : 3 image, with at most one woven label at the top left.
+  - A 4 : 5 image, with at most one neck (woven) label at the top left.
   - Price at the left and the colour count at the right.
   - An optional stock line in words.
 - **Filters (collection):**
@@ -352,15 +390,16 @@ The Components board on the canvas is the reference; build from it.
 - **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October. Free delivery."), express eligibility, returns and the WhatsApp advisor link.
 - **Buttons:**
   - Primary: ink fill, 52–56 px tall, one per view.
-  - Secondary: thread or ink outline, 44–48 px.
+  - Secondary: pencil or ink outline, 44–48 px.
+  - Primary hover: the fill deepens to madras green deep, and the label is underlined.
   - Text links are always underlined, except in footer link lists.
   - Actions are `<button>`; navigation is `<a>`.
 - **Fields:**
   - Label above, never placeholder-only. Helper text below, and an explanation for sensitive fields (mobile number).
-  - Errors: madder border, an icon and a specific sentence ("Enter a 6-digit PIN code, for example 400050").
+  - Errors: bengal-red border, an icon and a specific sentence ("Enter a 6-digit PIN code, for example 400050").
   - Correct `autocomplete` and `inputmode` attributes.
 - **Accordions** (product details): vertical, never tabs. The first section is open.
-- **Messages:** a loden success panel (`role=status`); a toast "Added to your bag". Empty states put the text on calico, with the pattern only in the illustration.
+- **Messages:** a madras-green success panel (`role=status`); a toast "Added to your bag". Empty states put the text on poplin, with marker paper only behind the drawing.
 - **Icons:** 1.3 px strokes on a 20 px grid, square ends, beside a word in the header. Set: search, account, wishlist (heart), bag, size guide, delivery, returns, secure, alterations, repairs, fitting, filter.
 
 ## 9. Page blueprints
@@ -419,7 +458,7 @@ The Components board on the canvas is the reference; build from it.
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
 - **404:** "We can't find that page", search, and four routes back.
 - **Closed-side page** (Tenter only; in monocuff every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services.
-- **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 21 px with a drop cap, a pull quote with a chalk bracket, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
+- **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 20 px with a drop cap, a pull quote with a running stitch down its side, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
   - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
 - **Phone:**
   - Menu with categories first, the switch (while both sides are open), Wishlist, Track an order and WhatsApp.
@@ -506,18 +545,19 @@ Everything else:
 ## 13. Voice and copy
 
 **Rules for every word a customer reads:**
-- **Professional retail English.** It should read as if written by Net-a-Porter or Mr Porter, for Indian shoppers: plain, specific, calm.
+- **monocuff's voice** (design/brand/voice.md): the best assistant in a good shirt shop, who knows the cloth, gives straight answers and never pushes. Plain, warm, factual Indian English; "we" and "you"; short sentences. Lead with facts a buyer can check (cloth and weight, collar, fit, price, the delivery date, how returns work), and help with size before anything else: fit advice is a sentence ("If you are between sizes, take the larger one."), not an adjective.
 - **Labels name things; they never describe the interface.** No "S selected", "choose one", "Size · 1", "letter sizes", "click here".
 - **No internal names in customer copy:** docket, chapter, slot, token, variant, component.
 - **No template variables:** stand-ins are realistic and listed in §16.
 - **No mannered or invented phrasing,** and no manifesto lines.
-- **No "A · B · C" strings.** Write a phrase ("Order TN-0396, placed 21 October"). Breadcrumbs use "/".
-- **Facts over adjectives:** "620 g per metre, brushed on both faces", not "luxuriously soft".
-- **Full-scope links:** "Shop women's coats", not "Shop now".
-- **Policies in plain words, near the decision:** "Free returns within 30 days, with doorstep pickup."
+- **No "A · B · C" strings.** Write a phrase ("Order MC-0396, placed 21 October"). Breadcrumbs use "/".
+- **Facts over adjectives:** "Two-ply Oxford cotton, washed before cutting", not "luxuriously soft".
+- **Full-scope links:** "Shop Oxford shirts", not "Shop now".
+- **Policies in plain words, near the decision:** "Free returns within 15 days, collected from your door."
+- **Offers are stated once, with their condition,** never as a countdown or a nudge; low stock is a fact ("Only 2 left in M"), never "selling fast" or a timer.
 - **Spelling and formats:** British-Indian spelling, dates in words ("Thursday 29 October"), times as "10 am".
-- **Literary voice** is allowed only in the home hero paragraph, the atelier band and journal text, and even there it stays factual.
-- **Copy to avoid:** "Elevate", "timeless essentials", "curated", exclamation marks, emoji, discount-led newsletter pitches.
+- **Literary voice** is allowed only in the home hero paragraph, the making band and journal text, and even there it stays factual.
+- **Copy to avoid:** "Elevate", "timeless", "curated", "premium", "must-have", "steal", "hurry", exclamation marks, emoji, capitals for emphasis, slang, discount-led newsletter pitches.
 - **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3). monocuff names no women anywhere and never pairs "women and men" (MONOCUFF.md §3.7).
 
 **Glossary (one term per concept):**
@@ -529,11 +569,11 @@ Everything else:
 | Count | items ("24 items", "Showing 6 of 18 items") | pieces (editorial prose only) |
 | Material, in the interface | Fabric; "Fabrics", "Shop by fabric", "Fabric & care" | cloth, Cloth library |
 | Discounted goods | Sale | Archive sale, Reduced |
-| No charge, in a price cell | Free | Complimentary (prose only) |
+| No charge | Free, in price cells and in prose ("Free delivery on orders of ₹999 or more.") | Complimentary (MONOCUFF.md §8) |
 | Out of stock | Sold out, with "Notify me" | Tell me when |
 | Low stock | "Only 2 left in M"; label "Low stock" | Last pieces |
-| Order identifier | "Order TN-0418"; "Order summary" | Docket |
-| Product rails | Complete the look; You may also like; Shop the story | Wear it with, Other coats to consider |
+| Order identifier | "Order MC-0419"; "Order summary" | Docket |
+| Product rails | Complete the look; You may also like; Shop the story | Wear it with, Other shirts to consider |
 | Category index | Shop by category | The wardrobe |
 | Search | Search | Search coats, cloth… |
 | Sending goods | Delivery, arrives | Shipping |
@@ -542,48 +582,42 @@ Everything else:
 
 ## 14. Imagery direction
 
-- **Shoot style:** a consistent backdrop and seasonal set per collection, in natural or soft directional light. Models are captioned with height and size.
-- **Shots per product:** front, full length, back or side, a fabric close-up, a short film (16–24 s, no sound), and a technical flat.
-- **Rules:**
-  - One product, one image set. Check every stock image against the garment, not just the file name: during this round two stock photos turned out to show the same coat under two product names, so one product (the Long Trench) was retired and another (the Market Tote, whose photo showed a coat pocket) was dropped.
-  - Full length in grids.
-  - At most three appearances of one model per screen.
-  - Still lifes for accessories and gifts.
-- **House grade:**
-  - Desaturate about 10%.
-  - Lift blacks to about 4.5%, with a gentle highlight roll-off.
-  - Split-tone shadows toward loden-black `#1F231C` and highlights toward calico `#F4EFE6`, up to 10% each.
-  - Add a fine luminance grain (σ ≈ 1.2%).
-- **Mockup photography:** cottonbro studio and other photographers via Pexels (free licence). Replace all of it with the client's own photography.
+monocuff's brief is design/brand/imagery.md. In short:
 
-  | Set | Pexels IDs |
-  |---|---|
-  | Men's loden set | 8358777–8358800 |
-  | Women's trench set | 8343176–8343208 |
-  | Women's ink coat set | 8360764–8360790 |
-  | Single images | 7760027 (stone trench), 17938982 and 28888095 (men's knitwear), 45057 (gloves) |
-  | Fabric macros | 34850999, 4863008, 459473, 11733651, 7794331, 8465951 |
-  | Atelier | 6461169, 5830661, 7998224 |
-  | Other-store images | 9130691, 8054395, 16309237 |
+- **The shirt is the colour.** Backdrops are quiet and neutral so a sky Oxford, an olive linen or a pink stripe reads true on a phone. The brand green never fills a background.
+- **Format:** 4 : 5 portrait, masters 1600 × 2000 (the same file works as an Instagram portrait post); `next/image` gets the master's width and height and serves smaller files.
+- **Backdrop:** seamless paper in oxford deep `#E1E5E2`, falling off about 3–4% towards the lower right; no texture, floor line or props. Never white (white shirts disappear), never the page ground, never the brand green, never a colour per product.
+- **Light:** one large soft source from the upper left (about 10 o'clock), fill about 1.5 stops under it from the right, a soft contact shadow below and to the right; no rim light, flash or vignette.
+- **Crop and scale:** a flat-lay from directly above, collar buttoned, placket straight, sleeves angled about 15° out. Collar top at 9–11% of the frame, hem at 88–92%. Every shirt at one scale, so a boxy Cuban collar and a long office shirt compare honestly.
+- **Shots per product:** front, back, the collar and the cuff close up, then the technical flat; once photographed, also on the body (chin to mid-thigh) and the fabric up close.
+- **Rules:** one product, one image set, checked against the garment (collar, pocket count, buttons, cuff, colour), not the file name; colour accuracy over mood: each colourway matches its swatch.
+- **Until photography:** the generated flat-lays (`scripts/shirtgen`, MONOCUFF.md §4.5) follow this brief: one flat colour per colourway with a soft cylindrical shade and a fine grain, visible topstitching, four-hole buttons drawn like the mark, patterns at true scale. No people, hands, mannequins, hangers, logos or text.
+- **The home hero, when drawn:** one detail large, the cuff, closed with its white button sewn on in madras green; the headline beside it on desktops and below it on phones, never on the image.
+- **House grade** (for the photographs to come): neutral white balance, desaturate about 5%, lift blacks to about 3%, a gentle highlight roll-off and a fine luminance grain (σ ≈ 1%).
+- **Alt text and captions:** alt text says what is in the frame ("The Oxford Shirt in sky, laid flat, seen from the front"); captions give what the frame shows, then the model's height, chest and size once there are models, then the credit; an illustration says it is one.
+- **Stand-in images:** the product images and fabric swatches are generated (credit "monocuff" in `src/data/images.json`, never credited as photographs). The journal and about pages still use Pexels photographs from the Tenter round (cottonbro studio and others, free licence) in `public/images/editorial` until MONOCUFF.md §8 replaces them with photographs of shirts and cloth graded to this brief.
 
 ## 15. Re-skinning for another store
 
-Change three layers. Everything else stays:
+Change these layers. Everything else stays. monocuff is the worked example: Tenter's build, re-skinned for a shirt brand (design/brand, MONOCUFF.md §2).
 
-1. **Dye book:** swap the named colours, keeping the roles. Check the pairs in §4.3 again.
-2. **House voice:** swap the display typeface, and check it for ₹ (or keep amounts in the interface face as here). The interface face stays.
+1. **Dye book:** swap the named colours, keeping the roles (`src/theme/tokens.css`; monocuff renamed them after its own palette). Check the pairs in §4.3 again: tests/unit/theme.test.ts fails a pair that is too faint, and `store.themeColor` must equal the ground.
+2. **House voice:** swap the display typeface (`src/theme/fonts.ts`, `faces.ts`), and keep amounts in the interface face. The interface face stays.
 3. **Motif set:** borrow each slot from how that product is made and sold.
+4. **Wordmark and mark:** draw the wordmark in `src/theme/logo.ts` (or set its `path` to null for a wordmark set as text, spaced by `--tracking-wordmark`), put the mark in `design/brand/logo-mark.svg` and a share image in `design/brand/share.svg`, and run `node scripts/brand/icons.mjs` for the favicon, the app icons and the share image.
 
-| Slot | Clothing (Selvedge) | Ceramics (Fettle) | Skincare (Stillroom) | Coffee (Chaff) |
-|---|---|---|---|---|
-| Signature edge | Selvedge, madder thread | Glaze line, celadon | Batch line, amber | Roast line, cherry |
-| Fact label | Woven label | Impressed maker's seal | Printed batch label | Ink-stamped lot |
-| Variant picker | Fabric swatch, pinked | Glaze test tile | Scent vial | Roast scale |
-| Spec card | Care label | Clay & firing card | Ingredient card | Cupping card |
-| Hand mark | Tailor's chalk | Underglaze pencil | Botanical pencil | Grease pencil |
-| Working paper | Dot-and-cross paper | Kiln-shelf grid | Lab notebook grid | Cupping form |
-| Measure | Tape measure | Ruler | Measuring cylinder | Scale in grams |
-| House voice | Baskervville | Brygada 1918 | Bona Nova | Castoro |
+| Slot | Clothing (Tenter, Selvedge's own) | Shirts (monocuff) | Ceramics (Fettle) | Skincare (Stillroom) | Coffee (Chaff) |
+|---|---|---|---|---|---|
+| Signature edge | Selvedge, madder thread | Cuff edge, madras-green thread | Glaze line, celadon | Batch line, amber | Roast line, cherry |
+| Fact label | Woven label, manila | Neck label, sky | Impressed maker's seal | Printed batch label | Ink-stamped lot |
+| Variant picker | Fabric swatch, pinked | Shirting swatch, pinked | Glaze test tile | Scent vial | Roast scale |
+| Spec card | Care label | Fit and fabric card | Clay & firing card | Ingredient card | Cupping card |
+| Hand mark | Tailor's chalk | Running stitch | Underglaze pencil | Botanical pencil | Grease pencil |
+| Working paper | Dot-and-cross paper | Marker paper | Kiln-shelf grid | Lab notebook grid | Cupping form |
+| Measure | Tape measure | Tape measure (chest) | Ruler | Measuring cylinder | Scale in grams |
+| House voice | Baskervville | Albert Sans | Brygada 1918 | Bona Nova | Castoro |
+
+Tenter's palette, for the record: chambray `#F0F1F3` ground, calico `#F7F6F2` surfaces, manila `#E7DCC3` tags, indigo `#1A2238` ink, washed indigo `#4A5470` muted, thread `#77809A` lines, madder `#A3302A` for the thread, Sale and errors, loden `#3B5A45` for "In stock", chalk blue `#2F4A8A` and weld `#C9A13B` for the chalk mark, indigo deep `#121829` for the footer.
 
 **Palettes for the three examples** (each checked: ink 12.6 : 1 or better, muted text 6 : 1 or better, borders 3.1 : 1 or better):
 
@@ -600,46 +634,40 @@ Example prices on the canvas, in rupees:
 
 ## 16. Stand-in content to replace
 
-**Brand:**
-- Brand name and wordmark (*Tenter*); the letter-spaced Baskervville wordmark is a placeholder until the logo is decided.
+**Brand (design B, MONOCUFF.md §2):**
+- The wordmark, the mark, the palette, the typefaces and the motifs are the chosen design, not stand-ins.
+- Stand-ins in the brand package's samples and mocks, to confirm with the owner before any reaches customer copy: shirts cut and sewn in Bengaluru; collar sizes 38 to 46 (the shop sizes S to 3XL by chest, MONOCUFF.md §4.4); "Any three shirts for ₹2,799" (the starting offer is "Any 2 shirts for ₹1,799", §6); dispatch the same day when ordered by 2 pm; two-ply Oxford at 140 g per square metre, washed before cutting; single-needle side seams; the model in a caption (Rohan, 5 ft 10 in, 96 cm chest, wears 40 (M)); the labels Pre-washed and Easy iron.
+- The one green thread: cuff buttons sewn on in madras green, never mentioned until production does it.
+- The share image's line, "We only make shirts.", follows the home headline; change both together.
 
 **Products, prices and policies:**
-- Every product name, price, colour, size range, fabric origin and garment measurement. The stand-in range is 11 photographed products, from the Driving Gloves at ₹8,900 to the Ink Coat at ₹68,500, plus two text-only items in the order history; the boards hold the full list.
-- Policies:
-  - return window (30 days);
-  - complimentary alterations (30 days);
-  - repairs;
-  - delivery speeds;
-  - the express price (₹750);
-  - cut-off times;
-  - the Diwali gifting date;
-  - cash-on-delivery limit (₹50,000);
-  - EMI terms and the banks named.
+- Every product name, price, colour, size range, fabric fact and garment measurement: the 10 shirts in 28 colourways of MONOCUFF.md §4.2, from ₹699 to ₹1,199, and the two off-catalogue shirts in Ananya Rao's order MC-0371. The product images and swatches are generated illustrations (§14).
+- The money rules of MONOCUFF.md §5 (free delivery threshold, delivery and cash-on-delivery fees and limits, the return window), the express price, cut-off times and the gifting date; all are editable in the office.
+- The sample offer and code (MONOCUFF.md §6) and the sample reviews (§7), once built.
 
 **Company details:**
-- Seller name: Tenter Atelier Private Limited.
-- Address: 14 Rampart Row, Kala Ghoda, Mumbai.
+- Seller name: Monocuff Clothing Private Limited.
+- Address: 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001.
 - GSTIN: 27ABCDE1234F1Z5.
-- Grievance Officer: Rohan Desai, grievance@tenter.in.
-- Client services: +91 22 6900 0418.
-- WhatsApp.
-- The making story (a family workshop in Guimarães, Portugal).
+- Grievance Officer: Rohan Desai, grievance@monocuff.com, +91 22 6900 0419.
+- Customer care: care@monocuff.com, +91 22 6900 0418, and WhatsApp on the same number.
+- UPI ID: monocuff@icici.
+- The atelier and the making story still in the content from the Tenter round, until MONOCUFF.md §8.
 
 **Sample people:**
 - Customers: Ananya Rao (Bandra West, Mumbai) and Kabir Mehta (Panchsheel Park, New Delhi).
-- Their emails and mobile numbers, and the UPI ID.
+- Their emails and mobile numbers.
+- Staff: priya@, arjun@ and neha@monocuff.com.
 - Journal author: Meera Iyer.
-- Reviewers.
 
 **Orders and dates:**
 - Dates (late October 2026).
-- Order numbers (TN-0418 and others).
-- AWB numbers and the carrier (Blue Dart).
-- Ratings (4.8 out of 5, 32 reviews).
+- Order numbers (MC-0287 to MC-0396; new orders from MC-0419, returns from RT-0120).
+- AWB numbers and the carrier (Delhivery).
 
 ## 17. Open decisions
 
-- The real brand name, logo and photography.
+- Photography: the generated product images and the Tenter-round editorial photographs stand in (§14). The brand name, logo and palette are decided (design/brand).
 - **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band. If the client sells festive or occasion wear, the home campaign should lead with it during October and November. The system already supports this through the seasonal themes.
 - Cash on delivery: offered, capped, or not offered.
 - Whether international orders are accepted. The footer currently says "Delivering across India".
