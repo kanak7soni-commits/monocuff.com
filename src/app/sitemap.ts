@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { absoluteUrl } from '@/lib/metadata'
-import { getCategories, getProductSlugs } from '@/server/catalog'
+import { getCategories, getFabrics, getProductSlugs } from '@/server/catalog'
 import { getSettings, listPages, listStories } from '@/server/site'
 import { getShopScope, getSidesChanges } from '@/server/site/sides'
 import type { ShopScope } from '@/lib/sides'
@@ -21,9 +21,11 @@ import type { Side } from '@/theme/store'
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [scope, changes] = await Promise.all([getShopScope(), getSidesChanges()])
-  const [categoriesBySide, productSlugs, stories, pages, settings] = await Promise.all([
+  const [categoriesBySide, productSlugs, fabrics, stories, pages, settings] = await Promise.all([
     Promise.all(scope.open.map(async (side) => ({ side, categories: await categoriesOf(side, scope) }))),
     getProductSlugs(scope),
+    // Each cloth's own page, as /fabrics lists them (a fabric hidden with a side is left out).
+    getFabrics(scope),
     // The journal and written pages as published in the office (cached, tagged site:stories and site:pages).
     listStories(),
     listPages(),
@@ -60,6 +62,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const slug of [...productSlugs].sort()) add(`/products/${slug}`)
 
   add('/fabrics')
+  for (const fabric of fabrics) add(`/fabrics/${fabric.slug}`)
   add('/journal')
   for (const story of stories) add(story.href, { lastModified: story.date })
 

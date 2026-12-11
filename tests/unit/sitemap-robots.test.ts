@@ -12,6 +12,8 @@ const categories = {
 const catalog = vi.hoisted(() => ({
   getCategories: vi.fn(),
   getProductSlugs: vi.fn(async () => ['the-oxford-shirt', 'the-linen-shirt']),
+  // The fabrics shown (getFabrics leaves out one hidden with a side).
+  getFabrics: vi.fn(async () => [{ slug: 'oxford-cotton' }, { slug: 'cotton-linen' }]),
 }))
 vi.mock('@/server/catalog', () => catalog)
 
@@ -57,6 +59,9 @@ describe('sitemap', () => {
     expect(urls).toContain(`${BASE}/men/linen-shirts`)
     expect(urls).toContain(`${BASE}/products/the-oxford-shirt`)
     expect(urls).toContain(`${BASE}/products/the-linen-shirt`)
+    // Each cloth's page (MONOCUFF.md §4.3) as well as the list of them.
+    expect(urls).toContain(`${BASE}/fabrics/oxford-cotton`)
+    expect(urls).toContain(`${BASE}/fabrics/cotton-linen`)
     for (const page of contentPages) expect(urls).toContain(`${BASE}${page.href}`)
     for (const story of journalStories) expect(urls).toContain(`${BASE}${story.href}`)
     expect(urls.every((u) => u.startsWith(`${BASE}/`))).toBe(true)

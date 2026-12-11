@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({ scope: null as unknown as ShopScope, turnedOnA
 vi.mock('@/server/catalog', () => ({
   getCategories: vi.fn(async (side: 'women' | 'men', scope: ShopScope) => (scope.open.includes(side) ? CATEGORIES[side] : [])),
   getProductSlugs: vi.fn(async (scope: ShopScope) => PRODUCTS.filter((p) => p.side === 'unisex' || scope.open.includes(p.side)).map((p) => p.slug)),
+  // The fabric pages follow the sides through getFabrics (catalog.ts), which these tests do not vary.
+  getFabrics: vi.fn(async () => [{ slug: 'oxford-cotton' }]),
 }))
 vi.mock('@/server/site', () => ({
   listPages: vi.fn(async () => contentPages),
