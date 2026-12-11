@@ -81,6 +81,34 @@ describe('colours', () => {
   })
 })
 
+describe('type', () => {
+  it('sets the house face’s weight beside every house size, as the scale says (MONOCUFF.md §2.4)', () => {
+    // SemiBold for display to h2, Medium for h3 and names; a rule that sets one of these sizes sets its weight too.
+    const weights: Record<string, string> = {
+      display: 'var(--fw-heading)',
+      h1: 'var(--fw-heading)',
+      product: 'var(--fw-heading)',
+      h2: 'var(--fw-heading)',
+      h3: 'var(--fw-name)',
+      card: 'var(--fw-name)',
+    }
+    const stylesheets = files(SRC)
+      .filter((path) => path.endsWith('.css') && !path.endsWith('tokens.css'))
+      .map((path) => ({ path: relative(ROOT, path), text: withoutComments(readFileSync(path, 'utf8')) }))
+    const found = stylesheets.flatMap(({ path, text }) =>
+      [...text.matchAll(/\{([^{}]*)\}/g)].flatMap(([, body]) => {
+        const size = /font-size:\s*var\(--fs-(display|h1|product|h2|h3|card)\);/.exec(body!)
+        if (!size) return []
+        const weight = /font-weight:\s*([^;]+);/.exec(body!)?.[1]?.trim()
+        return weight === weights[size[1]!] ? [] : [`${path}: --fs-${size[1]} with font-weight ${weight ?? 'unset'}`]
+      }),
+    )
+    expect(found).toEqual([])
+    expect(token('--fw-heading')).toBe('600')
+    expect(token('--fw-name')).toBe('500')
+  })
+})
+
 describe('the store’s name and order numbers', () => {
   it('are never written into the code, only read from store.ts', () => {
     const name = new RegExp(`\\b${store.name}\\b|${store.storageKeys.session.split('_')[0]}_|\\b${store.orderPrefix}-\\d|\\b${store.returnPrefix}-\\d`, 'i')
