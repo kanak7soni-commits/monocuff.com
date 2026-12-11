@@ -305,13 +305,19 @@ itself, and is guarded:
 - **A page** in the page cache is dated when it is stored (`FileSystemCache.set`: `lastModified:
   Date.now()`), not when its render began. On a cold server, a background render begun by a visit
   just before a Publish can be stored just after it, with the old words, and would be served as
-  fresh until it next expired (tests/e2e/site-cpages.spec.ts, the returns page's fact, caught it).
+  fresh until it next expired. (The returns page's test in tests/e2e/site-cpages.spec.ts was long
+  read as showing this race; its failures came from the test itself, which matched the first
+  Publish's toast, still showing, and visited the shop before the second Publish was saved. The
+  server's log showed the visit before the tags expired. The test now waits for the draft to go.)
   `src/server/page-cache.cjs` (the `cacheHandler` in next.config.ts) is Next.js's own file-system
   cache with one guard: it notes when each key was first read since it was last written, and when a
   tag is expired at once it records that tag's fence; a page written afterwards, carrying a fenced
   tag, whose first read came before the fence is served as missing once more (as an expired tag
-  is), so it is drawn again before anyone sees it. At most one extra render per page per change;
-  tags revalidated in the background ('max', the stock) set no fence.
+  is), so it is drawn again before it is served. At most one extra render per page per change;
+  tags revalidated in the background ('max', the stock) set no fence. A visit that arrives while
+  such a render is still under way shares it (Next.js's response cache joins the requests for one
+  page, node_modules/next/dist/server/response-cache), so that one visit can still show the words
+  of before; the next is drawn afresh.
   tests/unit/sides-page-cache.test.ts shows the race with the built-in cache and the guard.
 
 ## Overview, customers and staff (overview.ts, customers.ts, staff.ts)
