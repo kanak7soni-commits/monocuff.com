@@ -160,7 +160,8 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await page.goto('/admin/site/menus')
   const column = page.getByRole('group', { name: 'Links under Client services' })
   await column.getByRole('button', { name: 'Add a link' }).click()
-  const link = column.getByRole('group', { name: 'Link 8' })
+  // The column's six starting links (no Gift cards since MONOCUFF.md §5), then this one.
+  const link = column.getByRole('group', { name: 'Link 7' })
   await link.getByLabel('Words').fill('Alterations')
   await link.getByLabel('Address').fill(href)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
