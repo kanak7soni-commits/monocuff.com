@@ -147,7 +147,8 @@ export function collectionIntroduction(side: Side, kind: CollectionKind, slug: s
 /** A one-sentence description for search results and link previews (at most 160 characters), with the store's name now. */
 export function collectionDescription(intro: string | null, title: string, storeName: string): string {
   const firstSentence = intro?.split(/(?<=\.)\s/)[0]?.trim()
-  const text = firstSentence && firstSentence.length >= 30 ? firstSentence : `${title} from ${storeName}, with complimentary delivery and returns across India.`
+  // Delivery is free only from an amount (MONOCUFF.md §5), so the fallback promises the free returns alone.
+  const text = firstSentence && firstSentence.length >= 30 ? firstSentence : `${title} from ${storeName}, with free returns across India.`
   return text.length <= 160 ? text : `${text.slice(0, 157).trimEnd()}…`
 }
 

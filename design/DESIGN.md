@@ -638,7 +638,7 @@ Example prices on the canvas, in rupees:
 
 **Brand (design B, MONOCUFF.md §2):**
 - The wordmark, the mark, the palette, the typefaces and the motifs are the chosen design, not stand-ins.
-- Stand-ins in the brand package's samples and mocks, to confirm with the owner before any reaches customer copy: shirts cut and sewn in Bengaluru; collar sizes 38 to 46 (the shop sizes S to 3XL by chest, MONOCUFF.md §4.4); "Any three shirts for ₹2,799" (the starting offer is "Any 2 shirts for ₹1,799", §6); dispatch the same day when ordered by 2 pm; two-ply Oxford at 140 g per square metre, washed before cutting; single-needle side seams; the model in a caption (Rohan, 5 ft 10 in, 96 cm chest, wears 40 (M)); the labels Pre-washed and Easy iron.
+- Stand-ins in the brand package's samples and mocks, to confirm with the owner before any reaches customer copy: shirts cut and sewn in Bengaluru; collar sizes 38 to 46 (the shop sizes S to 3XL by chest, MONOCUFF.md §4.4); "Any three shirts for ₹2,799" (the starting offer is "Any 2 shirts for ₹1,799", §6); "Free delivery across India" in the mocks' announcement (delivery is free from ₹999, MONOCUFF.md §5); two-ply Oxford at 140 g per square metre, washed before cutting; single-needle side seams; the model in a caption (Rohan, 5 ft 10 in, 96 cm chest, wears 40 (M)); the labels Pre-washed and Easy iron.
 - The one green thread: cuff buttons sewn on in madras green, never mentioned until production does it.
 - The share image's line, "We only make shirts.", follows the home headline; change both together.
 

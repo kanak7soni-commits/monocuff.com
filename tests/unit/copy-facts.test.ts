@@ -1,10 +1,11 @@
 /**
  * Facts that the copy states in one place and the code decides in another must agree: the pieces
- * that come with complimentary sleeve and hem alterations, and the fabrics a collection's
- * introduction promises.
+ * that come with complimentary sleeve and hem alterations, the fabrics a collection's
+ * introduction promises, and what the money rules make free.
  */
 import { describe, expect, it } from 'vitest'
 import { atelier, campaigns } from '@/content/campaign'
+import { collectionDescription } from '@/content/collections'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 
@@ -51,9 +52,9 @@ describe('collection introductions', () => {
 
 describe('the brand package’s sample facts', () => {
   // DESIGN.md §16: facts in the brand samples and mocks wait for the owner to confirm them before any
-  // reaches customer copy (a Bengaluru workshop, collar sizes, a three-shirt offer, a 2 pm cut-off,
-  // Oxford washed before cutting, single-needle seams, a model's caption, the labels Pre-washed and
-  // Easy iron).
+  // reaches customer copy (a Bengaluru workshop, collar sizes, a three-shirt offer, Oxford washed
+  // before cutting, single-needle seams, a model's caption, the labels Pre-washed and Easy iron). The
+  // samples' first 2 pm cut-off is gone too: standard orders leave the next working day (MONOCUFF.md §5).
   const UNCONFIRMED = /Bengaluru|collar sizes?\b|2,799|\b2 pm\b|washed before cutting|single-needle|Rohan|pre-washed|easy iron/i
 
   it('stay out of the starting catalogue: its products, fabrics and shirt types', () => {
@@ -66,5 +67,17 @@ describe('the brand package’s sample facts', () => {
   it('stay out of the home page’s starting words: the campaign and the making band', () => {
     expect(JSON.stringify(campaigns)).not.toMatch(UNCONFIRMED)
     expect(JSON.stringify(atelier)).not.toMatch(UNCONFIRMED)
+  })
+})
+
+describe('a collection’s description for search results', () => {
+  it('falls back to the free returns, not free delivery, which starts at an amount (MONOCUFF.md §5)', () => {
+    const fallback = collectionDescription(null, 'Linen shirts', 'monocuff')
+    expect(fallback).toBe('Linen shirts from monocuff, with free returns across India.')
+    expect(fallback).not.toMatch(/delivery/i)
+    // An introduction long enough to describe the collection is used instead.
+    expect(collectionDescription('Linen shirts woven in Kerala and cut for the heat. More below.', 'Linen shirts', 'monocuff')).toBe(
+      'Linen shirts woven in Kerala and cut for the heat.',
+    )
   })
 })

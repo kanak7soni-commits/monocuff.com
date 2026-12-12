@@ -8,11 +8,11 @@ monocuff talks like the best assistant in a good shirt shop: someone who knows t
 
 | Where | Line |
 |---|---|
-| Announcement bar | Free delivery across India, and free returns within 15 days, collected from your door. *Link:* Find your size |
+| Announcement bar | Free delivery on orders of ₹999 or more, and free returns within 15 days, collected from your door. *Link:* Find your size |
 | Home hero | **We only make shirts.** Oxford, linen, poplin, chambray and a Cuban collar, in collar sizes 38 to 46, all cut and sewn in Bengaluru. *Link:* Shop all shirts |
 | Oxford button-down, product summary | A button-down collar with a soft roll, a single-button cuff and a box pleat at the back. Two-ply cotton Oxford at 140 g per square metre, washed before cutting so it keeps its size and gets softer with every wash. Regular fit: take your usual collar size. |
 | Offer | Any three shirts for ₹2,799. The price changes in your bag, with no code to enter. |
-| Delivery promise (after a PIN code) | Arrives Monday 14 December. Free delivery. Order by 2 pm for dispatch today. |
+| Delivery promise (after a PIN code) | Arrives Monday 14 December. Free delivery on orders of ₹999 or more. |
 | Returns promise | Free returns within 15 days, collected from your door. Exchanging for another size is free too, and the new shirt is dispatched when we collect the first. |
 | Empty bag | **Your bag is empty.** The Oxford button-down is where most people start, in white or sky blue. *Link:* Shop Oxford shirts |
 | Newsletter | **New shirts, once a month** One email when new shirts and colours arrive, and nothing in between. |
@@ -27,4 +27,4 @@ monocuff talks like the best assistant in a good shirt shop: someone who knows t
 - Low stock is a fact, not a nudge: "Only 2 left in M". Never "selling fast" or a timer.
 - Write for people arriving from an Instagram ad: the first screen they see says what the shirt is, what it costs and when it arrives.
 
-Facts in these samples (140 g per square metre, Bengaluru, 15 days, ₹2,799, the 2 pm cut-off) are stand-ins to confirm with the client before launch.
+Facts in these samples (140 g per square metre, Bengaluru, collar sizes, ₹2,799) are stand-ins to confirm with the client before launch. The delivery and returns lines follow the money rules (MONOCUFF.md §5: free delivery from ₹999, 15-day returns, standard orders dispatched the next working day), which the owner changes in the office.

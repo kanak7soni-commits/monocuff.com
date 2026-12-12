@@ -79,7 +79,7 @@ Every page has `title` (the H1, and the document title before " | monocuff"), `d
 
 **Journal.** `readMinutes` is worked out from the text and photographs (`readingMinutes()`: 180 words a minute, plus 12 seconds for the first photograph and a second less for each one after). It gives the boards' 8, 6, 4 and 3-minute reads, and the test pins those values. Show it with `readTimeLabel()` ("8-minute read"). The byline is "Words by Meera Iyer. Photographs by cottonbro studio." Leave out the photographs line when `photographer` is not set. `side` is `'women'`, `'men'` or `'both'`; `theme` names the seasonal ground (DESIGN.md §4.5), which is internal and never shown. The home page's journal band is the first four of `journalStories` (newest first), which gives the Home board's four stories in its order; the test pins this. `teaser` is the card image when it differs from the hero. "Shop the story" lists `productSlugs` in order, and "Read next" is `readNext`.
 
-**Changing a policy.** Edit `src/theme/store.ts`, not the copy. `facts.ts` derives the return window, express fee and cut-off, UPI and cash-on-delivery limits, contact details and Grievance Officer from it, so every page that states a fact changes with it.
+**Changing a policy.** Edit `src/theme/store.ts`, not the copy. `facts.ts` derives the return window, the free-delivery amount and the delivery and cash-on-delivery fees, the express fee and cut-off (stated only while express is switched on), the UPI and cash-on-delivery limits, contact details and Grievance Officer from it, so every page that states a fact changes with it. Once the store is live these are Policies settings in the office (MONOCUFF.md §5).
 
 ## For the client to confirm
 
@@ -103,7 +103,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - Orders can be changed or cancelled free until dispatch.
 - Pricing errors: the customer may confirm at the correct price or cancel.
 - Exchanges are for another size of the same item only; when the size is sold out, a refund is given instead. Sale items are returnable on the same terms.
-- The express fee is refunded when an item is faulty or wrong, or the express order arrives late.
+- Standard delivery is free on orders of ₹999 or more (the goods after any discount) and ₹79 below; cash on delivery adds ₹49, on orders up to ₹3,000. Both fees include GST, taxed at the goods' rate (5% for shirts; DESIGN.md §16 asks the accountant to confirm). A return refunds what was paid for the items returned, not the delivery or cash on delivery fee, unless an item was faulty or incorrect; an order cancelled before dispatch is refunded in full, fees included (MONOCUFF.md §5).
 - Gifts can be exchanged or credited, and refunds go to the payer.
 - Repairs are charged at cost (materials and labour) for as long as the customer owns the piece. If we damage a piece during an alteration or repair, compensation is capped at the price paid.
 - Liability limits, events outside our control, website content ownership.

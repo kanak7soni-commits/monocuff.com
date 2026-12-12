@@ -466,7 +466,10 @@ function checkout(payment: unknown = { method: 'card' }) {
   }
 }
 
-/** A size with at least this much stock; `under` keeps to pieces below a price (cash on delivery stops at ₹50,000). */
+/** Below this a piece can be paid in cash on delivery: the limit is ₹3,000 of goods and delivery to start with. */
+const COD_PIECE_UNDER = 2_900_00
+
+/** A size with at least this much stock; `under` keeps to pieces below a price. */
 async function sizeWithStock(atLeast: number, under?: number) {
   const [row] = await db
     .select({ id: variants.id, stock: variants.stock })
@@ -544,7 +547,7 @@ describe('the stock ledger', () => {
   })
 
   it('records cash-on-delivery orders too', async () => {
-    const size = await sizeWithStock(1, 50_000_00)
+    const size = await sizeWithStock(1, COD_PIECE_UNDER)
     const placed = await asBrowser(newBrowser(), async () => {
       await addToBag(size.id, 1)
       return placeOrder(checkout({ method: 'cod' }))
@@ -581,7 +584,7 @@ describe('the stock ledger', () => {
   })
 
   it('puts received pieces back into their size, with the return, who received them and the condition', async () => {
-    const size = await sizeWithStock(1, 50_000_00)
+    const size = await sizeWithStock(1, COD_PIECE_UNDER)
     const placed = await asBrowser(newBrowser(), async () => {
       await addToBag(size.id, 1)
       return placeOrder(checkout({ method: 'cod' }))

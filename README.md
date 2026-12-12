@@ -52,7 +52,7 @@ You need **Node.js 22** (22.9 or later) and **PostgreSQL 16**.
 - **Shop:** add something to the bag and check out. Payments use the built-in **test gateway**, so no money moves:
   - **UPI:** the payment page has a "Test payment" panel with Approve and Decline.
   - **Card:** `4111 1111 1111 1111` succeeds, `4000 0000 0000 0002` is declined; any future expiry and any CVV; the one-time password is `123456`.
-  - **Cash on delivery:** confirms at once, on orders up to ₹50,000.
+  - **Cash on delivery:** confirms at once, on orders up to ₹3,000, for a fee of ₹49 (Settings, Policies).
 - **Sign in** as the sample customer Ananya Rao with mobile **98200 41873**. No SMS is sent: messages are stored in the `outbox` table, so read the code with:
 
   ```bash
@@ -68,7 +68,7 @@ You need **Node.js 22** (22.9 or later) and **PostgreSQL 16**.
 The staff office ("monocuff office") is at <http://localhost:3000/admin>. Staff accounts are separate from customer accounts: their own sign-in page, cookie and sessions, so a customer who is signed in to the shop is never signed in to the office.
 
 - **Try it:** after `npm run db:seed`, sign in with **priya@monocuff.com** (owner), **arjun@monocuff.com** (manager) or **neha@monocuff.com** (assistant), password **monocuff-office-2026**. These three accounts are added only by `npm run db:seed` on your own computer, never on a hosted site (their password is public); on a host the first owner comes from `ADMIN_EMAIL` (see "Putting it online").
-- **Roles:** everyone can see orders, returns, products, stock, customers and messages, pack and send orders, receive returns and adjust stock, and read every Site and Settings screen, Categories, Fabrics and Size guide. Managers and owners can also cancel orders, issue refunds, edit products and prices, and publish them; edit the site (home pages, collections, pages, journal, menus and footer, the announcement, photographs) and the catalogue's categories, fabrics and size charts; and see, export and remove newsletter subscribers. Only owners manage staff accounts and change the store's settings (store details, contact and legal, policies, delivery, appearance). `src/server/admin/permissions.ts` is the table.
+- **Roles:** everyone can see orders, returns, products, stock, customers and messages, pack and send orders, receive returns and adjust stock, and read every Site and Settings screen, Categories, Fabrics and Size guide. Managers and owners can also cancel orders, issue refunds, edit products and prices, and publish them; edit the site (home pages, collections, pages, journal, menus and footer, the announcement, photographs) and the catalogue's categories, fabrics and size charts; see, export and remove newsletter subscribers; and change the money rules (Settings, Policies: the delivery and cash on delivery fees, free delivery, express, the payment limits and the return window). Only owners manage staff accounts and change the store's other settings (store details, contact and legal, delivery, appearance). `src/server/admin/permissions.ts` is the table.
 - **Create an account** (the first owner on a new site, or anyone from the command line):
 
   ```bash

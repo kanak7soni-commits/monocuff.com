@@ -92,7 +92,7 @@ export function PaymentMethodDemo() {
         onChange={choose}
         title="Cash on delivery"
         disabled
-        disabledReason="Not available on orders above ₹50,000"
+        disabledReason="Not available on orders above ₹3,000"
       />
     </RadioCardGroup>
   )
@@ -203,7 +203,7 @@ export function DrawerDemo() {
             </Button>
             <p className={styles.policy}>
               <Icon name="return" size={16} />
-              Free returns within 30 days, with doorstep pickup
+              Free returns within 15 days, with doorstep pickup
             </p>
           </>
         }

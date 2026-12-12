@@ -173,7 +173,7 @@ describe('Choices', () => {
           description: 'Pay when it arrives',
           aside: 'Free',
           disabled: true,
-          disabledReason: 'Not available on orders above ₹50,000',
+          disabledReason: 'Not available on orders above ₹3,000',
         }),
       }),
     )
@@ -182,7 +182,7 @@ describe('Choices', () => {
     expect(markup).toContain('aria-labelledby="cod-title cod-aside"')
     expect(markup).toContain('aria-describedby="cod-note"')
     expect(markup).toContain('disabled=""')
-    expect(text(markup)).toContain('Not available on orders above ₹50,000')
+    expect(text(markup)).toContain('Not available on orders above ₹3,000')
     expect(text(markup)).not.toContain('Pay when it arrives')
   })
 

@@ -17,7 +17,8 @@ names added where the code took them.
 | `imagery.md` | The brief for product images and the home hero: 4:5, backdrop, light, crop, the illustration style until photographs. |
 | `mock-desktop.png`, `mock-phone.png` | The target look: the home page at 1440 and 390 px. |
 
-Facts in the voice samples and the mocks (Bengaluru, collar sizes, "any three for ₹2,799", the
-2 pm cut-off, 140 g per square metre) are the designer's stand-ins. Where they differ from
-MONOCUFF.md (sizes S to 3XL by chest in inches, "Any 2 shirts for ₹1,799", the money rules),
-MONOCUFF.md wins; DESIGN.md §16 lists the stand-ins to confirm before launch.
+Facts in the voice samples and the mocks (Bengaluru, collar sizes, "any three for ₹2,799", 140 g
+per square metre, and the mocks' "Free delivery across India") are the designer's stand-ins. Where
+they differ from MONOCUFF.md (sizes S to 3XL by chest in inches, "Any 2 shirts for ₹1,799", the
+money rules: delivery free from ₹999), MONOCUFF.md wins; DESIGN.md §16 lists the stand-ins to
+confirm before launch.
