@@ -151,7 +151,7 @@ export function readableTitle(value: unknown, facts: FactValues): string | null 
  */
 export async function checkContext(): Promise<CopyContext> {
   const [settings, sitePaths, productSlugs] = await Promise.all([readStoredSettings(), sitePathIndex(), shopProductSlugs()])
-  return { facts: factValues(settings), sitePaths, productSlugs }
+  return { facts: factValues(settings), sitePaths, productSlugs, expressOn: settings.policies.expressOn }
 }
 
 /** Runs every check before a save; a refusal carries each problem by its field's name. */

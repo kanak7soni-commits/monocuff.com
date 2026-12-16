@@ -410,4 +410,13 @@ describe('which facts follow a setting (Pages that state this)', () => {
     expect(factsFollowing('delivery', 'expressPrefixes')).toEqual([])
     expect(factsFollowing('store', 'name')).toEqual(['name'])
   })
+
+  it('puts the express facts under the express switch: their words stop being true when it goes off', () => {
+    // Their values do not change with the switch, so they were once listed under nothing.
+    expect(factsFollowing('policies', 'expressOn')).toEqual(expect.arrayContaining(['expressFee', 'expressCutoff']))
+    expect(factsFollowing('policies', 'expressOn', { ...startingSettings, policies: { ...startingSettings.policies, expressOn: true } })).toEqual(
+      expect.arrayContaining(['expressFee', 'expressCutoff']),
+    )
+    expect(factsFollowing('policies', 'returnDays')).not.toContain('expressFee')
+  })
 })

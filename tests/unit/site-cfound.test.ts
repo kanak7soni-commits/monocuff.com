@@ -311,6 +311,20 @@ describe('the copy checks', () => {
     expect(checkCopy([field('Express for {{expressFee}}')], ctx).problems).toHaveLength(0)
   })
 
+  it('block words that promise express delivery while it is switched off (MONOCUFF.md §5)', () => {
+    // The facts menu hid the express facts while express was off, but words typed with them were accepted.
+    const words = field('Express next-day delivery for {{expressFee}} when you order by {{expressCutoff}}.')
+    expect(checkCopy([words], { ...ctx, expressOn: false }).problems).toEqual([
+      { path: 'f', message: '“expressFee” and “expressCutoff” are about express delivery, which is switched off in Settings, Policies. Leave them out while express is not offered.' },
+    ])
+    expect(checkCopy([field('Order by {{expressCutoff}}')], { ...ctx, expressOn: false }).problems[0]?.message).toBe(
+      '“expressCutoff” is about express delivery, which is switched off in Settings, Policies. Leave it out while express is not offered.',
+    )
+    expect(checkCopy([words], { ...ctx, expressOn: true }).problems).toEqual([])
+    // Facts that are not about express are judged as before.
+    expect(checkCopy([field('Free delivery on orders of {{freeDeliveryFrom}} or more.')], { ...ctx, expressOn: false }).problems).toEqual([])
+  })
+
   it('block links that go nowhere, photographs without a description and long descriptions for search engines', () => {
     const report = checkCopy(
       [

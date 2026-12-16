@@ -11,7 +11,7 @@
  */
 
 import { getIn, setIn } from './edit'
-import { FACT_NAMES, factValues, type FactName } from './facts'
+import { FACT_NAMES, factDefinition, factValues, type FactName } from './facts'
 import type { SettingsGroup, SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
 
@@ -41,5 +41,9 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
   const changed = { ...settings, [group]: setIn(settings[group], path, nudged(current)) } as SiteSettings
   const before = factValues(settings)
   const after = factValues(changed)
-  return FACT_NAMES.filter((name) => before[name] !== after[name])
+  // The express facts keep their values whatever the express switch says (words already written
+  // still read), but whether their words are true follows it: switching express off is when the
+  // pages that state them need changing (MONOCUFF.md §5).
+  const expressSwitch = group === 'policies' && path === 'expressOn'
+  return FACT_NAMES.filter((name) => before[name] !== after[name] || (expressSwitch && factDefinition(name)?.express))
 }

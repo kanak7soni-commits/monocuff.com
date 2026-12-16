@@ -408,9 +408,14 @@ settings but not change them. Only owners can."); assistants read every screen (
 owners can." on Policies). Each value's
 field lists **Pages that state this**: the facts that follow it (`factsFollowing(group, path)`,
 worked out by changing the value a little and seeing which facts move, so a new fact is covered
-without a list to keep) and the stored pages, stories and documents whose words use one of them
+without a list to keep; the express switch also lists the express facts, `{{expressFee}}` and
+`{{expressCutoff}}`, whose values do not move with it but whose words stop being true when it goes
+off) and the stored pages, stories and documents whose words use one of them
 (`factUsage()` in usage.ts, published or in a draft), each linked to its editor
-(`whereSettingsStated(group, paths)`, src/server/admin/site/settings.ts).
+(`whereSettingsStated(group, paths)`, src/server/admin/site/settings.ts). While express is off the
+facts menu leaves the express facts out, and the copy checks refuse words that use them
+(`checkContext()` passes `expressOn`), so no page can be saved, published or restored promising
+express (MONOCUFF.md §5).
 
 **The forms.** `SettingsForm` (settings/_form) holds every value as text named by its path in the
 document (`returnDays`, `promises.refundWindow`, `standardDays.metro`), so a problem the schema

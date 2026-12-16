@@ -5,7 +5,8 @@
  *   face (amounts never go there), a link that is not a site address, https, tel or mailto, a fact
  *   inside an address that could later move it (`addressFactsProblem`), a site address with no
  *   page, a photograph without a description, a description for search engines over 160
- *   characters, a fact that does not exist, a product that does not exist;
+ *   characters, a fact that does not exist, a product that does not exist, an express fact while
+ *   express delivery is switched off;
  * - **notes** are house style (DESIGN.md §13) the editor may keep: exclamation marks, [BRACKETS],
  *   words joined with a dot, words that describe the screen, the glossary, American spelling.
  *
@@ -59,6 +60,12 @@ export interface CopyContext {
   sitePaths?: SitePathIndex
   /** Product addresses that exist; without it, products are not looked up. */
   productSlugs?: ReadonlySet<string>
+  /**
+   * Whether express delivery is switched on (Settings, Policies). While it is off, words that state
+   * an express fact are refused: the shop then offers no express delivery, and no page may promise
+   * it (MONOCUFF.md §5). Left out, express facts are not judged.
+   */
+  expressOn?: boolean
 }
 
 export const META_MAX = 160
@@ -145,6 +152,12 @@ function styleNotes(text: string): string[] {
   return notes
 }
 
+/** The express facts ({{expressFee}}, {{expressCutoff}}) a string of words uses, each once. */
+function expressFactsIn(raw: string): string[] {
+  const names = (raw.match(/\{\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}\}/g) ?? []).map((token) => token.replace(/[{}\s]/g, ''))
+  return [...new Set(names.filter((name) => factDefinition(name)?.express))]
+}
+
 /** Problems and house-style notes for a document's words. */
 export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyReport {
   const problems: CopyIssue[] = []
@@ -162,6 +175,14 @@ export function checkCopy(fields: readonly CopyField[], ctx: CopyContext): CopyR
     }
     if (strayBraces(raw)) {
       problem(field.path, 'Remove the curly brackets, or choose a fact from the facts menu.')
+      continue
+    }
+    const express = ctx.expressOn === false ? expressFactsIn(raw) : []
+    if (express.length) {
+      problem(
+        field.path,
+        `${express.map((name) => `“${name}”`).join(' and ')} ${express.length === 1 ? 'is about' : 'are about'} express delivery, which is switched off in Settings, Policies. Leave ${express.length === 1 ? 'it' : 'them'} out while express is not offered.`,
+      )
       continue
     }
     const text = withFacts(raw, ctx.facts)

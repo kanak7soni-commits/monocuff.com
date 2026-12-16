@@ -3,7 +3,9 @@ import { and, asc, desc, eq, like } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, jar, newBrowser, type Browser } from './setup'
 import { restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { savePageAction } from '@/app/actions/admin/site/pages'
 import { saveSettingsAction } from '@/app/actions/admin/site/settings'
+import type { Block } from '@/content/types'
 import { isInterState, orderReturnDays, orderSeller, sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { contactToForm, deliveryToForm, policiesToForm, storeToForm, type FlatForm, type FormGroup } from '@/lib/site/settings-forms'
@@ -16,7 +18,7 @@ import { factUsage } from '@/server/admin/site/usage'
 import { addToBag, getCart, setLineQuantity } from '@/server/cart'
 import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
-import { contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staffActions, variants } from '@/server/db/schema'
+import { contentPages, contentRevisions, orders, outbox, products, rateLimitHits, siteDocuments, staffActions, variants } from '@/server/db/schema'
 import { checkPinAction } from '@/app/actions/checkout'
 import { placeOrder } from '@/server/orders'
 import { getSettings, getShopRules } from '@/server/site'
@@ -340,6 +342,26 @@ describe('Pages that state this', () => {
     expect(delivery['standardDays.metro']!.facts.map((f) => f.name)).toEqual(['standardDaysMetro', 'standardTimes'])
     // Every fact the starting content uses is somewhere.
     expect((await factUsage()).get('phoneLink')?.length).toBeGreaterThan(0)
+  })
+
+  it('refuses words with express facts while express is off, and lists the pages that state them under the switch', async () => {
+    const [delivery] = await db.select().from(contentPages).where(eq(contentPages.href, '/help/delivery'))
+    if (!delivery) throw new Error('no delivery page')
+    const document = delivery.published as { blocks: Block[] }
+    const express = { ...document, blocks: [...document.blocks, { type: 'p', text: 'Express delivery costs {{expressFee}} when you order by {{expressCutoff}}.' }] }
+    const save = (version: number) => asBrowser(office.manager!, () => savePageAction(null, formOf({ id: String(delivery.id), version: String(version), value: JSON.stringify(express), intent: 'publish' })))
+    const refused = await save(delivery.version)
+    expect(refused).toMatchObject({ ok: false })
+    if (refused.ok) return
+    expect(refused.fieldErrors?.[`blocks.${document.blocks.length}.text`]).toBe(
+      '“expressFee” and “expressCutoff” are about express delivery, which is switched off in Settings, Policies. Leave them out while express is not offered.',
+    )
+    // Once express is on, the same words are saved, and the switch lists their page.
+    expect((await saveSettings('owner', 'policies', { expressOn: 'on' })).ok).toBe(true)
+    expect(await save(delivery.version)).toMatchObject({ ok: true })
+    const stated = await whereSettingsStated('policies', ['expressOn'])
+    expect(stated.expressOn!.facts.map((f) => f.name)).toEqual(expect.arrayContaining(['expressFee', 'expressCutoff']))
+    expect(stated.expressOn!.places.map((p) => p.officeHref)).toContain(`/admin/site/pages/${delivery.id}`)
   })
 })
 
