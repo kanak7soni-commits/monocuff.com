@@ -126,6 +126,18 @@ export const ADMIN_GROUPS = [
 export type AdminGroupKey = (typeof ADMIN_GROUPS)[number]['key']
 
 /**
+ * The line under the Site and Settings overviews' titles. Settings says who changes its screens,
+ * so it follows the table above: owners change every screen (`settings.edit`), managers the
+ * Policies screen too (`settings.policies`), and everyone can open them (`content.view`). A unit
+ * test holds the sentence to the table.
+ */
+export const GROUP_INTROS: Partial<Record<AdminGroupKey, string>> = {
+  site: 'What customers read and see on the shop besides the products. Each screen says what it changes and links to the page on the shop.',
+  settings:
+    'The store’s details and promises, which the shop’s pages state wherever they come up. Owners can change them all, and managers can change Policies, the money rules and promises; everyone can see them.',
+}
+
+/**
  * The office's sections, in navigation order, by group, with the permission that opens each.
  * `description` says in one line what the screen changes on the shop (the Site and Settings
  * overviews list it); `shopHref` is where to see it there.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ADMIN_SECTIONS,
   ALL_PERMISSIONS,
+  GROUP_INTROS,
   PERMISSIONS,
   ROLE_LABELS,
   STAFF_ROLES,
@@ -98,6 +99,18 @@ describe('the permission table', () => {
     expect(isPermission('constructor')).toBe(false)
     expect(isStaffRole('owner')).toBe(true)
     expect(isStaffRole('Owner')).toBe(false)
+  })
+
+  it('tells the Settings overview who changes its screens, as the table has it', () => {
+    // The overview once said only owners could change settings after managers were given Policies.
+    const intro = GROUP_INTROS.settings!
+    expect(can('manager', 'settings.policies')).toBe(true)
+    expect(can('manager', 'settings.edit')).toBe(false)
+    expect(intro).toMatch(/Owners can change them all/)
+    expect(intro).toMatch(/managers can change Policies/)
+    expect(intro).not.toMatch(/Only owners/)
+    expect(PERMISSIONS['content.view']).toEqual(everyone)
+    expect(intro).toMatch(/everyone can see them/)
   })
 
   it('names each role', () => {
