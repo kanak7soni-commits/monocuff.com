@@ -156,8 +156,12 @@ export function paymentMethodName(method: PaymentMethod | null | undefined): str
       return 'net banking'
     case 'cod':
       return 'cash on delivery'
-    default:
+    case null:
+    case undefined:
       return 'the payment method chosen'
+    default:
+      // An older payment the database still marks EMI: it was made on a credit card.
+      return 'card'
   }
 }
 

@@ -98,6 +98,9 @@ describe('order summary helpers', () => {
     expect(paymentMethodDetail({ method: 'cod' })).toBe('Cash on delivery')
     // An older payment the database still marks EMI (src/server/db/schema.ts) reads as the card it was made on.
     expect(paymentMethodDetail({ method: 'emi' as never, cardLast4: '4417' })).toBe('Card ending 4417')
+    // In a sentence too ("Paid ₹1,848 by card"), where it once read "by the payment method chosen".
+    expect(paymentMethodName('emi' as never)).toBe('card')
+    expect(paymentMethodName(null)).toBe('the payment method chosen')
     expect(paymentMethodDetail({ method: 'emi' as never })).toBe('Credit or debit card')
   })
 })
