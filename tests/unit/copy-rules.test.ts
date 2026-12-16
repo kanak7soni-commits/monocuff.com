@@ -110,6 +110,9 @@ const RULES: [RegExp, string][] = [
   [/[A-Za-z]'[a-z]/, 'straight apostrophe: use ’'],
   [/\btext message\b/i, 'glossary: SMS, as in "by SMS"'],
   [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],
+  // MONOCUFF.md §8: "Free" replaces "Complimentary" in prose. The alteration sentences that still say
+  // it go with the alterations themselves in the content step.
+  [/\bcomplimentary (returns?|delivery|exchanges?|pickups?)\b/i, 'Free, not Complimentary, for returns and delivery'],
 ]
 
 const strings = SCANNED.flatMap(filesIn)
@@ -148,6 +151,7 @@ describe('copy rules in the code', () => {
       "Shop women's coats",
       'S selected',
       'We will send you a text message when size L is back in stock.',
+      'Complimentary returns across India. Prices include GST.',
     ]
     for (const t of bad) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(true)
     const good = [
@@ -158,6 +162,7 @@ describe('copy rules in the code', () => {
       'Shipped with Delhivery, AWB X',
       'Only X left in X',
       'October 2026',
+      'Free returns across India. Prices include GST.',
     ]
     for (const t of good) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(false)
   })
