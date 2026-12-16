@@ -89,7 +89,7 @@ describe('what the returns pages promise to pay back', () => {
     // The terms once listed the store's credit as a way to pay, spent "with our client advisors or at our atelier".
     expect(words).not.toMatch(/ credit instead of a refund|credit for its value|spent on orders placed with/i)
     const terms = legalPagesWith(startingFacts).find((page) => page.slug === 'terms')!
-    const ways = terms.blocks.flatMap((block) => (block.type === 'list' ? block.items : []))
+    const ways = terms.blocks.flatMap((block) => (block.type === 'list' ? block.items.map((item) => (typeof item === 'string' ? item : item.text)) : []))
     expect(ways.some((item) => /^Cash on delivery/.test(item))).toBe(true)
     expect(ways.filter((item) => /\bcredit$/i.test(item))).toEqual([])
   })
