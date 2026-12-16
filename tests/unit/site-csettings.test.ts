@@ -412,6 +412,17 @@ describe('which facts follow a setting (Pages that state this)', () => {
     expect(factsFollowing('store', 'name')).toEqual(['name'])
   })
 
+  it('works out the facts for every value of every settings screen, a number set to 0 included, without failing', () => {
+    // "Pages that state this" tries each number at 0 too (the free-delivery phrases change only there).
+    const paths = (value: unknown, prefix = ''): string[] =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.entries(value).flatMap(([key, inner]) => paths(inner, prefix ? `${prefix}.${key}` : key))
+        : [prefix]
+    for (const group of ['store', 'contact', 'policies', 'delivery'] as const) {
+      for (const path of paths(startingSettings[group])) expect(() => factsFollowing(group, path), `${group} ${path}`).not.toThrow()
+    }
+  })
+
   it('puts the express facts under the express switch: their words stop being true when it goes off', () => {
     // Their values do not change with the switch, so they were once listed under nothing.
     expect(factsFollowing('policies', 'expressOn')).toEqual(expect.arrayContaining(['expressFee', 'expressCutoff']))
