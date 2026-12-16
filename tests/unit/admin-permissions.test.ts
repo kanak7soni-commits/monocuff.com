@@ -12,6 +12,7 @@ import {
   permissionForPath,
   permissionsFor,
   sectionForPath,
+  settingsReadOnlyLine,
   groupsFor,
   sectionsFor,
   type Permission,
@@ -111,6 +112,13 @@ describe('the permission table', () => {
     expect(intro).not.toMatch(/Only owners/)
     expect(PERMISSIONS['content.view']).toEqual(everyone)
     expect(intro).toMatch(/everyone can see them/)
+  })
+
+  it('tells an assistant on Policies, and a manager on the other settings, who can change them', () => {
+    // Assistants see the money rules but only managers and owners change them (MONOCUFF.md §5).
+    expect(can('assistant', 'settings.policies')).toBe(false)
+    expect(settingsReadOnlyLine('settings.policies')).toBe('You can see these settings but not change them. Only managers and owners can.')
+    expect(settingsReadOnlyLine('settings.edit')).toBe('You can see these settings but not change them. Only owners can.')
   })
 
   it('names each role', () => {

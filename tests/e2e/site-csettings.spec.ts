@@ -279,6 +279,17 @@ test('the store’s name and wordmark: changed in Store details, followed by the
   await shop.close()
 })
 
+test('an assistant sees the money rules without changing them', async ({ page }) => {
+  // Owners and managers change the money rules; assistants see them (MONOCUFF.md §5).
+  await signIn(page, 'assistant', '/admin/settings/policies')
+  await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
+  await expect(page.getByText('You can see these settings but not change them. Only managers and owners can.')).toBeVisible()
+  await expect(page.getByLabel('Standard delivery fee')).toBeDisabled()
+  await expect(page.getByLabel('Cash on delivery fee')).toBeDisabled()
+  await expect(page.getByLabel('Free standard delivery from')).toHaveValue('999')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+})
+
 test('a manager changes the policies, and sees the store’s other settings without changing them', async ({ page }) => {
   // The money rules are owners' and managers' (MONOCUFF.md §5).
   await signIn(page, 'manager', '/admin/settings/policies')

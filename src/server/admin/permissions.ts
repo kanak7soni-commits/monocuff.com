@@ -97,6 +97,20 @@ export function permissionsFor(role: StaffRole): Permission[] {
   return ALL_PERMISSIONS.filter((permission) => can(role, permission))
 }
 
+/** Who has a permission, for a sentence, from the table: "owners", "managers and owners". */
+export function whoMay(permission: Permission): string {
+  const roles: readonly StaffRole[] = PERMISSIONS[permission]
+  return roles.includes('assistant') ? 'everyone in the office' : roles.includes('manager') ? 'managers and owners' : 'owners'
+}
+
+/**
+ * The line on a Settings screen for someone who may look but not change it: an assistant on
+ * Policies (the money rules, MONOCUFF.md §5), a manager or assistant on the others.
+ */
+export function settingsReadOnlyLine(permission: Permission): string {
+  return `You can see these settings but not change them. Only ${whoMay(permission)} can.`
+}
+
 /** "Owner", "Manager", "Assistant". */
 export const ROLE_LABELS: Record<StaffRole, string> = {
   owner: 'Owner',

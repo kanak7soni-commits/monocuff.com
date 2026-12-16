@@ -3,7 +3,7 @@ import 'server-only'
 import { DOCUMENTS } from '@/lib/site/documents'
 import { settingsKey, type SettingsGroup } from '@/lib/site/settings'
 import { historyRows, type HistoryRow } from '@/lib/site/versions'
-import { can } from '@/server/admin/permissions'
+import { can, settingsReadOnlyLine } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { documentHistory, readDocument, type EditableDocument } from '@/server/admin/site/documents'
 import { whereSettingsStated, type StatedIn } from '@/server/admin/site/settings'
@@ -33,7 +33,7 @@ export async function loadSettingsScreen<G extends SettingsGroup>(group: G, path
     document: document as EditableDocument<`settings.${G}`>,
     history: historyRows(history, document.info.version),
     state: canEdit ? 'What you see here is on the shop. Saving puts your changes there at once.' : 'What you see here is on the shop.',
-    readOnly: canEdit ? null : `You can see these settings but not change them. Only ${permission === 'settings.edit' ? 'owners' : 'managers and owners'} can.`,
+    readOnly: canEdit ? null : settingsReadOnlyLine(permission),
     stated,
   }
 }
