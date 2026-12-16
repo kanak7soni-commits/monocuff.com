@@ -148,7 +148,7 @@ export type AdminGroupKey = (typeof ADMIN_GROUPS)[number]['key']
 export const GROUP_INTROS: Partial<Record<AdminGroupKey, string>> = {
   site: 'What customers read and see on the shop besides the products. Each screen says what it changes and links to the page on the shop.',
   settings:
-    'The store’s details and promises, which the shop’s pages state wherever they come up. Owners can change them all, and managers can change Policies, the money rules and promises; everyone can see them.',
+    'The store’s details and promises, which the shop’s pages state wherever they come up. Owners can change them all, managers can change Policies (the money rules and promises), and everyone can see them.',
 }
 
 /**

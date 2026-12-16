@@ -8,6 +8,7 @@ import {
   orderSummaryRows,
   orderTotals,
   paymentMethodDetail,
+  paymentChoice,
   paymentMethodName,
   piecesInSentence,
 } from '@/lib/order-summary'
@@ -98,6 +99,11 @@ describe('order summary helpers', () => {
     expect(paymentMethodDetail({ method: 'cod' })).toBe('Cash on delivery')
     // An older payment the database still marks EMI (src/server/db/schema.ts) reads as the card it was made on.
     expect(paymentMethodDetail({ method: 'emi' as never, cardLast4: '4417' })).toBe('Card ending 4417')
+    // The choice made at checkout, before any payment says how: never "UPI, by QR code" for a UPI ID.
+    expect(paymentChoice('upi')).toBe('UPI')
+    expect(paymentChoice('card')).toBe('Credit or debit card')
+    expect(paymentChoice('netbanking')).toBe('Net banking')
+    expect(paymentChoice('cod')).toBe('Cash on delivery')
     // In a sentence too ("Paid ₹1,848 by card"), where it once read "by the payment method chosen".
     expect(paymentMethodName('emi' as never)).toBe('card')
     expect(paymentMethodName(null)).toBe('the payment method chosen')

@@ -20,7 +20,7 @@ import {
 } from '@/lib/admin-orders'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
-import { arrivalLabel, paymentMethodDetail } from '@/lib/order-summary'
+import { arrivalLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
 import { deliveryHeadline, isDispatched, timelineFor } from '@/lib/order-status'
 import { refundRouteForStaff } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
@@ -258,7 +258,7 @@ export async function ItemsSection({ detail }: { detail: OrderDetail }) {
           },
           { key: 'qty', header: 'Qty', align: 'end', width: '4rem', cell: (l) => <span className="num">{l.quantity}</span> },
           // Packing on a phone needs the item, its size and SKU, and how many: the tax columns wait for a wider screen.
-          { key: 'hsn', header: 'HSN', width: '5rem', phone: 'hide', cell: (l) => <span className="num">{l.hsn}</span> },
+          { key: 'hsn', header: 'HSN', width: '6.5rem', phone: 'hide', cell: (l) => <span className="num">{l.hsn}</span> },
           {
             key: 'gst',
             header: 'GST',
@@ -426,7 +426,7 @@ export function PaymentSection({ detail, role, now }: { detail: OrderDetail; rol
   // One primary button per view: paying a refund leads only when the order has no next step.
   const payVariant = nextOrderStep(order.status) ? 'secondary' : 'primary'
   return (
-    <AdminSection title="Payment and refunds" description={order.paymentMethod ? `Chosen at checkout: ${paymentMethodDetail({ method: order.paymentMethod })}` : undefined}>
+    <AdminSection title="Payment and refunds" description={order.paymentMethod ? `Chosen at checkout: ${paymentChoice(order.paymentMethod)}` : undefined}>
       <KeyValue
         columns={2}
         items={[

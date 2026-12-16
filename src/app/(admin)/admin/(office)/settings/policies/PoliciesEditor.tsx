@@ -61,7 +61,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           name="freeDeliveryFrom"
           label="Free standard delivery from"
           kind="rupees"
-          hint="The shirts in an order, after any discount. ₹0 here or as the fee makes standard delivery free on every order; the starting words then say “Free delivery across India”. Words that give the amounts themselves are listed below, and the store’s description (Settings, Store details) gives the amount in its own words."
+          hint="The shirts in an order, after any discount. ₹0 here or as the fee makes standard delivery free on every order, and the delivery promise then reads “Free delivery across India”. The store’s description (Settings, Store details) gives the amount in its own words."
         />
         <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Below that amount. Including GST, at the shirts’ rate. Up to ₹1,000." />
         <ChoiceField

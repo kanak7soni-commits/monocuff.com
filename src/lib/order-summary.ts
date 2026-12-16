@@ -165,6 +165,15 @@ export function paymentMethodName(method: PaymentMethod | null | undefined): str
   }
 }
 
+/**
+ * The way to pay chosen at checkout, without any payment's details (the office's "Chosen at
+ * checkout"): "UPI", "Credit or debit card", "Net banking", "Cash on delivery". Never "UPI, by QR
+ * code", which only a payment can say.
+ */
+export function paymentChoice(method: PaymentMethod): string {
+  return method === 'upi' ? 'UPI' : paymentMethodDetail({ method })
+}
+
 /** The payment method in a table row: "UPI, ananyarao@okicici", "Card ending 1111", "Net banking". */
 export function paymentMethodDetail(payment: { method: PaymentMethod; upiId?: string | null; cardLast4?: string | null }): string {
   switch (payment.method) {
