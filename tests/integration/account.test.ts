@@ -407,6 +407,10 @@ describe('return requests', () => {
 
     const twice = await requestReturn({ ...request, lines: [line, line] }, mc0371Open)
     expect(twice).toEqual({ ok: false, message: 'One of the items can no longer be returned.' })
+    // Refunds go back to the original payment (MONOCUFF.md §5): store credit, which nothing could be
+    // spent on, is refused, and nothing is booked.
+    expect(await requestReturn({ ...request, refundTo: 'credit' }, mc0371Open)).toEqual({ ok: false, message: 'Refunds go back to the original payment.' })
+    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
 
     await signIn(KABIR)
     expect(await requestReturn(request, mc0371Open)).toEqual({ ok: false, message: 'We could not find that order.' })

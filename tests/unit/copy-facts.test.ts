@@ -85,6 +85,15 @@ describe('what the returns pages promise to pay back', () => {
     expect(words).toMatch(/courier charge back, up to ₹[\d,]+, separately from your refund/)
   })
 
+  it('refunds to the original payment, never to a store credit nothing could be spent on (MONOCUFF.md §5)', () => {
+    // The terms once listed the store's credit as a way to pay, spent "with our client advisors or at our atelier".
+    expect(words).not.toMatch(/ credit instead of a refund|credit for its value|spent on orders placed with/i)
+    const terms = legalPagesWith(startingFacts).find((page) => page.slug === 'terms')!
+    const ways = terms.blocks.flatMap((block) => (block.type === 'list' ? block.items : []))
+    expect(ways.some((item) => /^Cash on delivery/.test(item))).toBe(true)
+    expect(ways.filter((item) => /\bcredit$/i.test(item))).toEqual([])
+  })
+
   it('gives the delivery charge and the cash on delivery fee back for a faulty item, as the return page says', () => {
     expect(words).toMatch(/refund you in full, including any delivery charge and cash on delivery fee/)
     expect(words).toMatch(/not refunded on a return, unless (the|an) item is faulty or not what you ordered/)

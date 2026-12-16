@@ -90,7 +90,6 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Credit and debit cards: RuPay, Visa, Mastercard and American Express',
           'Net banking with all major Indian banks',
           `Cash on delivery, on orders up to ${f.codMax}, for a fee of ${f.codFee}`,
-          `${f.name} credit`,
         ],
       },
       {
@@ -127,10 +126,6 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'p',
         text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. Counted from the day the item reaches us, a refund reaches you within ${s.fastRefundWindow} for UPI, and within ${s.refundWindow} for cards and net banking, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name.`,
-      },
-      {
-        type: 'p',
-        text: `If you ask for ${f.name} credit instead of a refund, it is issued as soon as the courier collects the item, and can be spent on orders placed with our client advisors or at our atelier.`,
       },
       {
         type: 'p',

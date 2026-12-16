@@ -216,10 +216,6 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `You can have ${f.name} credit instead of a refund: ask a client advisor when you book the return. The credit is issued as soon as the courier collects the parcel, and you spend it on orders placed with our client advisors or at the atelier.`,
-      },
-      {
-        type: 'p',
         text: `We refund what you paid for the items you return. Any delivery charge and the cash on delivery fee are not refunded on a return, unless the item is faulty or not what you ordered. If we cancel an order before it leaves us, we refund everything you paid, delivery included.`,
       },
 
@@ -248,7 +244,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Returning a gift', id: 'gifts' },
       {
         type: 'p',
-        text: `If you were given a ${f.name} piece, we can exchange it for another size or give you ${f.name} credit for its value. A refund to the original payment method goes to the person who paid.`,
+        text: `If you were given a ${f.name} piece, we can exchange it for another size. A refund goes back to the original payment, to the person who paid.`,
       },
     ],
   }
