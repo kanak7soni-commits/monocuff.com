@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /**
  * One order in the account: where it is (tracking and the delivery code), returns while the
- * 30-day window is open and repairs after it, the order summary, delivery address, payment and
+ * order's own return window is open and repairs after it, the order summary, delivery address, payment and
  * the GST invoice. Only the customer who placed it can open it; anyone else gets the 404 page.
  */
 export default function OrderPage({ params }: { params: Params }) {

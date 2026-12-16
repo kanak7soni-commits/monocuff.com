@@ -278,7 +278,7 @@ care). Women's and luxury fabrics go.
 - **GST on the delivery and COD fees**: charged by the seller with the goods, so part of the value
   of the supply (CGST Act s.15(2)(c)): taxed at the goods' rate, the highest GST rate among the
   order's lines (5% for shirts). Invoices show each fee with its taxable value and GST. To be
-  confirmed with the owner's accountant (DESIGN.md §16).
+  confirmed with the owner's accountant (DESIGN.md §17).
 - `src/lib/pricing.ts` stays the single source of every total: goods, discount, delivery fee, COD
   fee (only when COD is chosen), GST, total; payment choices follow the total after discount.
 - The bag and checkout show the free-delivery progress line: "Add ₹150 more for free delivery."

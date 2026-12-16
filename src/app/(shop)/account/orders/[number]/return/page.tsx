@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 /**
  * Return items (ReturnRequest board): choose the pieces and how many, a reason for each, a refund
  * or another size, and a doorstep pickup date; then the return number and pickup are confirmed in
- * place. Before delivery, after the 30-day window and when everything is already on its way back,
+ * place. Before delivery, after the order's return window and when everything is already on its way back,
  * the page says so and offers what can be done instead.
  */
 export default function ReturnPage({ params }: { params: Params }) {

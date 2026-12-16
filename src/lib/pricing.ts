@@ -14,7 +14,7 @@
  * The fees are charged by the seller with the goods, so they are part of the value of the supply
  * (CGST Act s.15(2)(c)) and taxed at the goods' rate: the highest GST rate among the order's lines
  * (5% for shirts), not as a separate service. To be confirmed with the owner's accountant (DESIGN.md
- * §16).
+ * §17).
  *
  * The payment choices follow the money after the discount: cash on delivery while the goods after
  * discount and the delivery come to at most its limit (its own fee does not count towards it); UPI

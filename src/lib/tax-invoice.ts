@@ -12,7 +12,7 @@ import type { Paise } from './money'
 
 /**
  * SAC for courier services, written on the fee rows. The fees are taxed with the goods, at their
- * rate; which code an accountant wants on them is to be confirmed (DESIGN.md §16).
+ * rate; which code an accountant wants on them is to be confirmed (DESIGN.md §17).
  */
 export const DELIVERY_SAC = '996812'
 

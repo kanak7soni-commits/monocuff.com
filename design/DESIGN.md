@@ -673,5 +673,8 @@ Example prices on the canvas, in rupees:
 - **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band. If the client sells festive or occasion wear, the home campaign should lead with it during October and November. The system already supports this through the seasonal themes.
 - Cash on delivery: offered to ₹3,000 with a ₹49 fee to start with (MONOCUFF.md §5); raise, lower or remove the fee in the office.
 - Whether international orders are accepted. The footer currently says "Delivering across India".
-- Whether the Mumbai atelier exists. Fittings, alterations and repairs assume one; remove or rename those if not.
+- The atelier, fittings, alterations and repairs: decided, not offered (MONOCUFF.md §5 and §8). The content step removes the pages, links, services and the alteration window that still assume them.
 - The payment gateway, which decides the exact UPI and card screens.
+- **To confirm with the owner's accountant before launch** (MONOCUFF.md §5; src/lib/pricing.ts and src/lib/tax-invoice.ts point here):
+  - GST on the delivery and cash on delivery fees: charged by the seller with the goods, so taken as part of the value of the supply (CGST Act s.15(2)(c)) and taxed at the goods' rate, the highest GST rate among the order's lines (5% for shirts), rather than as a separate service at 18%.
+  - The SAC code printed on the invoice's fee rows: 996812 (courier services), with quantity 1, the taxable value, the rate and the GST of each fee.
