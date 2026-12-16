@@ -145,12 +145,17 @@ export function OrderSummary<L extends SummaryLine>({
         </div>
       </dl>
       {freeDeliveryProgress ? (
-        // Always in the page, so a change of quantity that crosses the threshold is read out.
-        <p className={styles.progress} aria-live="polite">
+        // Always in the page, so a change of quantity that crosses the threshold is read out, and
+        // read out whole (aria-atomic: not just the amount that changed). Once delivery is free the
+        // line says so to screen readers only, the row above already showing Free: a removal alone
+        // is not announced. Nothing is said on arrival, a live region speaking only of changes.
+        <p className={styles.progress} aria-live="polite" aria-atomic="true">
           {totals.freeDeliveryShortfall > 0 ? (
             <>
               Add <Price amount={totals.freeDeliveryShortfall} size="sm" className={styles.inline} /> more for free delivery.
             </>
+          ) : totals.itemCount > 0 && totals.deliveryFee === 0 ? (
+            <span className="visually-hidden">Delivery is free.</span>
           ) : null}
         </p>
       ) : null}

@@ -161,6 +161,20 @@ describe('OrderSummary', () => {
     expect(html).not.toMatch(/EMI|a month on select credit cards/)
     expect(html).not.toMatch(/\d\.\d\d</)
   })
+
+  it('reads the free-delivery line out whole, and says when delivery has become free (MONOCUFF.md §5)', () => {
+    const line = { ...inkCoatLine, quantity: 1, lineTotal: 699_00 }
+    const one = totals([{ unitPrice: 699_00, quantity: 1, gstRule: { kind: 'apparel' } }], STARTING_RULES)
+    const short = renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: one, deliveryLabel: 'Delivery', freeDeliveryProgress: true }))
+    expect(short).toMatch(/<p class="[^"]*" aria-live="polite" aria-atomic="true">Add (<span[^>]*>)+₹300(<\/span>)+ more for free delivery\.<\/p>/)
+    // Once free, a screen reader hears it (the row shows Free): the region was once simply emptied.
+    const two = totals([{ unitPrice: 699_00, quantity: 2, gstRule: { kind: 'apparel' } }], STARTING_RULES)
+    const free = renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: two, deliveryLabel: 'Delivery', freeDeliveryProgress: true }))
+    expect(free).toMatch(/aria-live="polite" aria-atomic="true"><span class="visually-hidden">Delivery is free\.<\/span><\/p>/)
+    // Express costs its fee: nothing claims delivery is free.
+    const express = totals([{ unitPrice: 699_00, quantity: 2, gstRule: { kind: 'apparel' } }], STARTING_RULES, { delivery: 'express' })
+    expect(renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: express, deliveryLabel: 'Express delivery', freeDeliveryProgress: true }))).not.toContain('Delivery is free.')
+  })
 })
 
 describe('BagLine', () => {

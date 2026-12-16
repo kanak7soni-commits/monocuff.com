@@ -603,15 +603,17 @@ test.describe('delivery and cash on delivery fees', () => {
     await expect(progress).toHaveText('Add ₹300 more for free delivery.')
     await check(page)
 
-    // A second one reaches ₹999: delivery is free and the line has nothing more to say. Once its
-    // contents change, the drawer is simply the bag.
+    // A second one reaches ₹999: delivery is free, and the line says so to a screen reader only (the
+    // row shows Free), read out whole. Once its contents change, the drawer is simply the bag.
     await drawer.getByRole('button', { name: 'Increase quantity of the Cuban Collar Shirt' }).click()
     const bagDrawer = page.getByRole('dialog', { name: /^(Added to your bag|Your bag)/ })
     await expect(bagDrawer.getByText('Quantity of the Cuban Collar Shirt: 2')).toBeAttached()
     const after = bagDrawer.getByRole('region', { name: 'Order summary' })
     await expect(after).toContainText('DeliveryFree')
     await expect(after).toContainText('Total₹1,398')
-    await expect(after.locator('p[aria-live="polite"]')).toHaveText('')
+    const freeNow = after.locator('p[aria-live="polite"][aria-atomic="true"]')
+    await expect(freeNow).toHaveText('Delivery is free.')
+    await expect(freeNow.locator('.visually-hidden')).toHaveText('Delivery is free.')
 
     // The bag page says the same.
     await page.goto('/bag')
