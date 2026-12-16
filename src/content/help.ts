@@ -232,7 +232,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Faulty or incorrect items', id: 'faulty' },
       {
         type: 'p',
-        text: `If an item arrives damaged or faulty, or is not what you ordered, please tell us within ${s.damageReportHours} hours of delivery, with a photograph if you can. We collect it at no cost and send a replacement, or refund you in full, including any delivery charge.`,
+        text: `If an item arrives damaged or faulty, or is not what you ordered, please tell us within ${s.damageReportHours} hours of delivery, with a photograph if you can. We collect it at no cost and send a replacement, or refund you in full, including any delivery charge and cash on delivery fee.`,
       },
       {
         type: 'p',

@@ -5,19 +5,14 @@ import { z } from 'zod'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
 import { returnNumberFor } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
+import { RETURN_REASONS } from '@/lib/refunds'
 import { db } from './db/client'
 import { orders, returnLines, returns, variants } from './db/schema'
 import { sendReturnScheduled } from './messages'
 import { getOrderForViewer, type OrderView } from './orders'
 
-export const RETURN_REASONS = [
-  'Too big',
-  'Too small',
-  'Not as described',
-  'Changed my mind',
-  'Arrived damaged',
-  'Wrong item sent',
-] as const
+// The reasons live with the refund rules they decide (src/lib/refunds.ts), so the return page can read them too.
+export { RETURN_REASONS }
 
 /** The parts of an order the return window depends on (an OrderView or an order from listOrdersForUser). */
 type DeliveryFacts = Pick<OrderView, 'status' | 'estimatedDelivery'> & { shipment: Pick<NonNullable<OrderView['shipment']>, 'events'> | null }

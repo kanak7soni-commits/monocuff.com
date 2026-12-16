@@ -9,7 +9,7 @@ import { countLabel, formatStamp } from '@/lib/admin-format'
 import { RETURN_CANCEL_REASONS, auditDetail, canCancelReturn, capitalise, inSentence, isReturnNumber, lineTitle, nextReturnStep } from '@/lib/admin-orders'
 import { formatWeekdayDate } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
-import { refundRouteForStaff, refundSpeed, refundWindow } from '@/lib/refunds'
+import { feesToRefundByHand, refundRouteForStaff, refundSpeed, refundWindow } from '@/lib/refunds'
 import { can, type StaffRole } from '@/server/admin/permissions'
 import { getReturnDetail, type ReturnDetail, type ReturnLineView } from '@/server/admin/returns'
 import { requireStaff } from '@/server/admin/session'
@@ -74,6 +74,12 @@ async function ReturnOffice({ params }: { params: Params }) {
   const now = new Date()
   const exchanges = detail.lines.filter((l) => l.exchangeSize)
   const kind = exchanges.length === detail.lines.length ? 'exchange' : 'return'
+  // A return refunds the items only. When the fault is ours (damaged, not as described, the wrong
+  // item) the help page and the terms promise the fees back too, and staff refund them by hand.
+  const feesToo =
+    ret.status !== 'cancelled' && detail.money.refundable > 0
+      ? feesToRefundByHand(order.fees, detail.lines.map((l) => ({ reason: l.reason, exchange: !!l.exchangeSize })))
+      : null
 
   return (
     <>
@@ -173,6 +179,16 @@ async function ReturnOffice({ params }: { params: Params }) {
 
           {ret.refundAmount > 0 || detail.refunds.length ? (
             <AdminSection title="Refund">
+              {feesToo ? (
+                <Notice tone="info" title="Refund the fees as well.">
+                  Returned as {feesToo.reasons.map((r) => `“${r}”`).join(' and ')}. Once you have checked the item, refund {feesToo.words} with Issue refund
+                  on order{' '}
+                  <Link href={`/admin/orders/${order.number}`}>
+                    <span className="num">{order.number}</span>
+                  </Link>
+                  : the return&rsquo;s own refund covers only the items.
+                </Notice>
+              ) : null}
               <KeyValue
                 items={[
                   { label: 'To refund', value: ret.refundAmount ? <Amount value={ret.refundAmount} /> : 'Nothing: every item is exchanged' },
@@ -343,7 +359,7 @@ function ReturnActions({ detail, role }: { detail: ReturnDetail; role: StaffRole
               action={refundReturnAction}
               amount={Math.min(ret.refundAmount, money.refundable)}
               max={Math.min(ret.refundAmount, money.refundable)}
-              maxNote="The value of the items sent back for a refund; the delivery and cash on delivery fees are not refunded on a return. Refund less if something came back damaged, and say why in the note."
+              maxNote="The value of the items sent back for a refund. The delivery and cash on delivery fees are not part of it: when an item was faulty or not what was ordered, refund them as well with Issue refund on the order. Refund less if something came back damaged, and say why in the note."
               paidBy={order.paymentMethod}
               original={`${capitalise(order.refundsTo)}, through the payment provider`}
               intro="The money is sent at once. The return is marked refunded and the customer is told how much, where it goes and when to expect it."

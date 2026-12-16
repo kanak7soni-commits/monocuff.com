@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 import { recipientLabel, templateLabel } from '@/lib/admin-messages'
 import {
   carriers,
@@ -25,7 +27,12 @@ import {
 } from '@/lib/admin-orders'
 import {
   addWorkingDays,
+  FAULT_REASONS,
+  feesToRefundByHand,
+  isFaultReason,
   maskAccount,
+  RETURN_REASONS,
+  returnFeesNote,
   parseRupees,
   refundDestination,
   refundExpectedBy,
@@ -36,6 +43,8 @@ import {
   windowDays,
 } from '@/lib/refunds'
 import { formatWeekdayDate } from '@/lib/dates'
+
+vi.mock('@/app/actions/returns', () => ({ requestReturnAction: vi.fn(async () => ({ ok: false, message: '' })) }))
 
 describe('the order of an order’s steps', () => {
   it('offers the next step by status, and cancelling only before the courier has it', () => {
@@ -157,6 +166,81 @@ describe('refunds', () => {
     expect(refundBackTo({ method: 'cod' })).toBe('a UPI ID or bank account in the customer’s name')
     expect(refundReasonLabel('returned')).toBe('Items were returned')
     expect(refundReasonLabel('something new')).toBe('Another reason')
+  })
+})
+
+describe('a return and the order’s fees', () => {
+  // The return page once said the fees were never refunded on a return, while the help page and the
+  // terms promised them back for a faulty item or the wrong one (MONOCUFF.md §5).
+  const both = { delivery: 79_00, cod: 49_00 }
+
+  it('puts the fault with us for damaged, wrong and misdescribed items only, among the reasons offered', () => {
+    expect([...FAULT_REASONS]).toEqual(['Not as described', 'Arrived damaged', 'Wrong item sent'])
+    for (const reason of FAULT_REASONS) expect(RETURN_REASONS).toContain(reason)
+    expect(RETURN_REASONS.filter((r) => !isFaultReason(r))).toEqual(['Too big', 'Too small', 'Changed my mind'])
+    expect(isFaultReason('')).toBe(false)
+    expect(isFaultReason(null)).toBe(false)
+  })
+
+  it('tells the customer the fees stay paid unless the fault is ours, and that they come back when it is', () => {
+    expect(returnFeesNote(both, [])).toBe('The ₹79 delivery charge and the ₹49 cash on delivery fee are not refunded on a return, unless an item is faulty or not what you ordered.')
+    expect(returnFeesNote(both, ['Too big', 'Changed my mind'])).toBe(returnFeesNote(both, []))
+    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Too small'])).toBe('The ₹79 delivery charge is not refunded on a return, unless an item is faulty or not what you ordered.')
+    expect(returnFeesNote({ delivery: 0, cod: 49_00 }, [''])).toBe('The ₹49 cash on delivery fee is not refunded on a return, unless an item is faulty or not what you ordered.')
+    expect(returnFeesNote(both, ['Too big', 'Arrived damaged'])).toBe('We refund the ₹79 delivery charge and the ₹49 cash on delivery fee as well, once we have checked the item.')
+    expect(returnFeesNote({ delivery: 79_00, cod: 0 }, ['Wrong item sent', 'Not as described'])).toBe('We refund the ₹79 delivery charge as well, once we have checked the items.')
+    // An order that paid no fees has nothing to say.
+    expect(returnFeesNote({ delivery: 0, cod: 0 }, ['Arrived damaged'])).toBeNull()
+  })
+
+  it('asks staff to refund the fees by hand only for an item refunded because the fault is ours', () => {
+    expect(feesToRefundByHand(both, [{ reason: 'Arrived damaged', exchange: false }, { reason: 'Arrived damaged', exchange: false }, { reason: 'Wrong item sent', exchange: false }])).toEqual({
+      amount: 128_00,
+      words: 'the ₹79 delivery charge and the ₹49 cash on delivery fee',
+      reasons: ['Arrived damaged', 'Wrong item sent'],
+    })
+    // An exchange sends a replacement instead; a change of mind keeps the fees paid.
+    expect(feesToRefundByHand(both, [{ reason: 'Arrived damaged', exchange: true }, { reason: 'Changed my mind', exchange: false }])).toBeNull()
+    expect(feesToRefundByHand({ delivery: 0, cod: 0 }, [{ reason: 'Arrived damaged', exchange: false }])).toBeNull()
+  })
+
+  it('shows the customer the note for the reasons chosen on the return page', async () => {
+    const { ReturnRequest } = await import('@/app/(shop)/account/orders/[number]/return/ReturnRequest')
+    const line = {
+      orderLineId: 1,
+      name: 'The Cuban Collar Shirt',
+      shortName: 'Cuban Collar Shirt',
+      fabricLine: 'Cotton poplin',
+      colourName: 'Ecru',
+      size: 'L',
+      sizeLabel: 'Size L',
+      unitPrice: 699_00,
+      available: 1,
+      ordered: 1,
+      image: { src: '/images/products/placeholders/shirt.svg', alt: 'An ecru shirt with a Cuban collar', swatch: false },
+      exchangeSizes: [],
+      exchangeNote: null,
+      note: null,
+    }
+    const html = renderToStaticMarkup(
+      h(ReturnRequest, {
+        orderNumber: 'MC-0420',
+        lines: [line],
+        reasons: [...RETURN_REASONS],
+        pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],
+        address: { fullName: 'Meera Iyer', lines: ['22 Hill Road'], landmark: null, mobile: '99002 10001' },
+        refund: { destination: 'your card ending 1111', detail: 'Card ending 1111.', timing: 'within 5 to 7 working days of the item reaching us' },
+        contact: { mobile: '99002 10001', email: null },
+        pickupHours: 'between 10 am and 6 pm',
+        checkDays: 2,
+        returnDays: 15,
+        carrier: 'Delhivery',
+        helpHref: '/help/returns',
+        fees: { delivery: 79_00, cod: 0 },
+      }),
+    )
+    // The only item starts chosen, before a reason is given.
+    expect(html).toContain('The ₹79 delivery charge is not refunded on a return, unless an item is faulty or not what you ordered.')
   })
 })
 

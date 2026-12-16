@@ -15,6 +15,7 @@ import {
 import { cancelReturnAction, markExchangedAction, markPickedUpAction, markReceivedAction, refundReturnAction } from '@/app/actions/admin/returns'
 import { istDateValue, istDateTimeValue } from '@/lib/admin-orders'
 import { addDays } from '@/lib/dates'
+import { feesToRefundByHand } from '@/lib/refunds'
 import { listActions } from '@/server/admin/audit'
 import { signInStaff } from '@/server/admin/auth'
 import { listMessages, messagesAbout } from '@/server/admin/messages'
@@ -726,7 +727,12 @@ describe('refunds', () => {
 /* ───────────────────────── Returns ───────────────────────── */
 
 /** A delivered order with a return the customer has asked for. */
-async function returned(lines: { id: number }[], resolution: (orderLineId: number) => { resolution: 'refund' } | { resolution: 'exchange'; exchangeSize: string }, payment: Record<string, unknown> = { method: 'card' }) {
+async function returned(
+  lines: { id: number }[],
+  resolution: (orderLineId: number) => { resolution: 'refund' } | { resolution: 'exchange'; exchangeSize: string },
+  payment: Record<string, unknown> = { method: 'card' },
+  reason = 'Too big',
+) {
   const order = await place(lines, payment)
   await packAndShip(order.number, nextAwb())
   await deliver(order.number)
@@ -735,7 +741,7 @@ async function returned(lines: { id: number }[], resolution: (orderLineId: numbe
     if (!info?.open) throw new Error('return window closed')
     return requestReturn({
       orderNumber: order.number,
-      lines: info.lines.map((l) => ({ orderLineId: l.orderLineId, quantity: l.quantity, reason: 'Too big', ...resolution(l.orderLineId) })),
+      lines: info.lines.map((l) => ({ orderLineId: l.orderLineId, quantity: l.quantity, reason, ...resolution(l.orderLineId) })),
       pickupDate: info.pickupDates[0],
       refundTo: 'original',
     })
@@ -829,7 +835,49 @@ describe('returns', () => {
     expect(await refundReturn(arjun, { number: returnNumber, amount: '699', method: 'original' })).toMatchObject({ ok: true })
     // What is left on the order is the delivery fee, refunded only if a manager chooses to.
     expect(await issueRefund(arjun, { number: order.number, amount: '80', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: false })
+    // Returned as too big: nothing asks staff to refund the fee.
+    const detail = await getReturnDetail(returnNumber)
+    expect(detail!.order.fees).toEqual({ delivery: 79_00, cod: 0 })
+    expect(feesToRefundByHand(detail!.order.fees, detail!.lines.map((l) => ({ reason: l.reason, exchange: !!l.exchangeSize })))).toBeNull()
     expect(await issueRefund(arjun, { number: order.number, amount: '79', reason: 'goodwill', method: 'original' })).toMatchObject({ ok: true })
+  })
+
+  it('refunds a damaged shirt’s return for the shirt, and asks staff to refund the fees by hand, as the help page promises', async () => {
+    // The help page and the terms promise the delivery charge and cash on delivery fee back for a
+    // faulty item; a return still refunds only the items, so the office asks for the fees.
+    const cuban = await variant('the-cuban-collar-shirt', 'Black', 'L')
+    await setStock(cuban.id, 2)
+    const { order, returnNumber } = await returned([{ id: cuban.id }], () => ({ resolution: 'refund' }), { method: 'cod' }, 'Arrived damaged')
+    expect(await orderOf(order.number)).toMatchObject({ deliveryFee: 79_00, codFee: 49_00, total: 827_00 })
+    const [ret] = await db.select().from(returns).where(eq(returns.number, returnNumber))
+    expect(ret!.refundAmount).toBe(699_00)
+    const neha = await actor('assistant')
+    const arjun = await actor('manager')
+    expect(await markPickedUp(neha, { number: returnNumber })).toMatchObject({ ok: true })
+    const [line] = await db.select().from(returnLines).innerJoin(returns, eq(returns.id, returnLines.returnId)).where(eq(returns.number, returnNumber))
+    expect(line!.return_lines.reason).toBe('Arrived damaged')
+    expect(await markReceived(neha, { number: returnNumber, lines: [{ id: line!.return_lines.id, restock: false, note: 'Seam open at the yoke' }] })).toMatchObject({ ok: true })
+
+    const before = await getReturnDetail(returnNumber)
+    expect(before!.order.fees).toEqual({ delivery: 79_00, cod: 49_00 })
+    expect(feesToRefundByHand(before!.order.fees, before!.lines.map((l) => ({ reason: l.reason, exchange: !!l.exchangeSize })))).toEqual({
+      amount: 128_00,
+      words: 'the ₹79 delivery charge and the ₹49 cash on delivery fee',
+      reasons: ['Arrived damaged'],
+    })
+    expect(before!.money.refundable).toBe(827_00)
+
+    // The return's own refund is the shirt; the fees go back with Issue refund, to the same UPI ID.
+    const payee = { method: 'upi', upiId: 'meera@okaxis' }
+    expect(await refundReturn(arjun, { number: returnNumber, amount: '827', reference: 'UTR551001', ...payee })).toMatchObject({
+      ok: false,
+      fieldErrors: { amount: 'At most ₹699 can be refunded for this return: the value of the items sent back for a refund.' },
+    })
+    expect(await refundReturn(arjun, { number: returnNumber, amount: '699', reference: 'UTR551001', ...payee })).toMatchObject({ ok: true })
+    expect((await getReturnDetail(returnNumber))!.money.refundable).toBe(128_00)
+    expect(await issueRefund(arjun, { number: order.number, amount: '128', reason: 'faulty', reference: 'UTR551002', ...payee })).toMatchObject({ ok: true })
+    // Everything taken is back, so the return's page has nothing left to ask for.
+    expect((await getReturnDetail(returnNumber))!.money).toMatchObject({ paid: 827_00, refunded: 827_00, refundable: 0 })
   })
 
   it('hands over an exchange size at pickup, receives the old one without restocking, and closes the exchange', async () => {

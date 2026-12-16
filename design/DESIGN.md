@@ -522,7 +522,7 @@ Everything else:
 - Express next day in metro cities (₹149, order by 1 pm) only while it is switched on in the office; it starts off, and while it is off nothing offers or promises it.
 - The delivery and cash on delivery fees include GST at the goods' rate (5% for shirts) and are rows of their own on the invoice.
 - A delivery code shared with the courier at handover.
-- Free returns within 15 days with doorstep pickup, and free size exchanges. A return refunds the items, not the delivery or cash on delivery fee; a cancelled order is refunded in full. Where pickup is not available, the customer self-ships and is reimbursed.
+- Free returns within 15 days with doorstep pickup, and free size exchanges. A return refunds the items, not the delivery or cash on delivery fee, unless the item was faulty, not as described or the wrong one (then staff refund the fees too, by hand); a cancelled order is refunded in full. Where pickup is not available, the customer self-ships and is reimbursed.
 - "Download GST invoice" on every order.
 
 **Sizes:**

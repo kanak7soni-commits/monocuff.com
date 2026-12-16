@@ -19,7 +19,7 @@ import { pageWindow, type SortState } from '@/lib/admin-query'
 import { invalid, refused, type AdminResult } from '@/lib/admin-result'
 import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { formatINR, type Paise } from '@/lib/money'
-import { refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
+import { refundDestination, refundSummary, type OrderFees, type RefundSummary } from '@/lib/refunds'
 import { statusChip } from '@/ui/admin/StatusChip'
 import { inSentence } from '@/ui/ShopTheLook/words'
 import { db, type Tx } from '../db/client'
@@ -206,6 +206,8 @@ export interface ReturnDetail {
     refundsTo: string
     /** The last day to return from this order, or null before delivery. */
     returnUntil: Date | null
+    /** The delivery and cash on delivery fees the order was charged: refunded by hand when the fault is ours (feesToRefundByHand). */
+    fees: OrderFees
   }
   lines: ReturnLineView[]
   /** The refunds recorded for this return. */
@@ -259,6 +261,7 @@ export async function getReturnDetail(number: string): Promise<ReturnDetail | nu
       paymentMethod: order.paymentMethod,
       refundsTo: refundBackTo(captured ?? (order.paymentMethod ? { method: order.paymentMethod } : null)),
       returnUntil: delivered ? addDays(delivered, returnWindowOf(order)) : null,
+      fees: { delivery: order.deliveryFee, cod: order.codFee },
     },
     lines: lineRows.map(({ line, ordered }) => {
       const got = received.find((r) => r.id === line.id)

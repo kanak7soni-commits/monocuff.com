@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { formatINR } from '@/lib/money'
+import { returnFeesNote, type OrderFees } from '@/lib/refunds'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -62,8 +63,8 @@ export interface ReturnRequestProps {
   returnDays: number
   carrier: string
   helpHref: string
-  /** The fees the order was charged (paise): a return refunds the items, not these (MONOCUFF.md §5). */
-  fees: { delivery: number; cod: number }
+  /** The fees the order was charged (paise): a return refunds the items, not these, unless the fault is ours (MONOCUFF.md §5). */
+  fees: OrderFees
 }
 
 interface Choice {
@@ -146,12 +147,9 @@ export function ReturnRequest(props: ReturnRequestProps) {
   const open = lines.filter((l) => l.available > 0)
   const rows = done?.rows ?? open.filter((l) => chosen[l.orderLineId]).map((line) => ({ line, choice: chosen[line.orderLineId]! }))
   const refunds = rows.filter((r) => r.choice.resolution === 'refund')
-  // What the refund leaves out: the order's delivery and cash on delivery fees (not refunded on a return).
-  const kept = [
-    props.fees.delivery ? `the ${formatINR(props.fees.delivery)} delivery charge` : null,
-    props.fees.cod ? `the ${formatINR(props.fees.cod)} cash on delivery fee` : null,
-  ].filter(Boolean)
-  const feesKept = kept.length ? `${kept.join(' and ').replace(/^t/, 'T')} ${kept.length > 1 ? 'are' : 'is'} not refunded on a return.` : null
+  // The order's delivery and cash on delivery fees are not part of a return's refund, unless a
+  // reason puts the fault with us (damaged, not as described, the wrong item): then they are refunded too.
+  const feesNote = returnFeesNote(props.fees, refunds.map((r) => r.choice.reason))
   const exchanges = rows.filter((r) => r.choice.resolution === 'exchange')
   const refundTotal = refunds.reduce((t, r) => t + r.line.unitPrice * r.choice.quantity, 0)
   const pickupLabel = done?.pickup ?? pickupDates.find((d) => d.value === pickup)?.label ?? ''
@@ -627,7 +625,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                 : `To ${refund.destination}, ${refund.timing}${exchanges.length ? '. The exchange is free' : ''}`}
             </p>
           ) : null}
-          {rows.length && !allExchange && feesKept ? <p className={styles.totalNote}>{feesKept}</p> : null}
+          {rows.length && !allExchange && feesNote ? <p className={styles.totalNote}>{feesNote}</p> : null}
         </section>
 
         {done ? (

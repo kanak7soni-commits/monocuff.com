@@ -254,7 +254,10 @@ Track an order read the order at request time and show the new state on their ne
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items only: the order's delivery and
   cash on delivery fees stay paid (MONOCUFF.md §5), and the refund dialogs say what was paid for
-  them; a manager can still refund them with Issue refund. Cancelling refunds everything taken,
+  them; a manager can still refund them with Issue refund, and the return's page asks for that
+  when an item came back for a reason that puts the fault with us (`FAULT_REASONS`: not as
+  described, arrived damaged, wrong item sent), as the help page and the terms promise.
+  Cancelling refunds everything taken,
   the fees included. `original` goes through the payment provider (the refund's
   id is the idempotency key): the refund is first saved as pending in its own transaction, the
   provider is asked **outside any transaction** (no row stays locked while it answers, and a

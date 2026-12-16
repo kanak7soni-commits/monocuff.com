@@ -287,7 +287,10 @@ care). Women's and luxury fabrics go.
   changed later applies to new orders only. The payment asks for the order's total. Choosing cash on
   delivery at checkout (which replaces an unpaid order) adds its fee; paying online drops it.
 - A return refunds what was paid for the units returned; the delivery and COD fees are not refunded
-  on a return (staff can still refund them by hand in the office). An order cancelled before
+  on a return (staff can still refund them by hand in the office). When an item comes back faulty,
+  not as described or not what was ordered, the fees are refunded too, as the help page and the
+  terms promise: the return page says so for those reasons, and the office's return page asks staff
+  to refund the fees with Issue refund once the item is checked. An order cancelled before
   dispatch is refunded everything taken, fees included. Size exchanges stay free.
 - Dispatch: standard orders leave the next working day; the cut-off hour belongs to express, whose
   orders leave the same day when placed before it, and applies only while express is on. While

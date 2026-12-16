@@ -9,7 +9,7 @@
  */
 
 import { istNoon, istParts } from './dates'
-import type { Paise } from './money'
+import { formatINR, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import type { Promises } from './site/settings'
 
@@ -184,6 +184,73 @@ export function refundRouteForStaff(method: RefundMethod, payee: RefundPayee | n
   if (method === 'upi') return payee?.kind === 'upi' ? `UPI ID ${payee.upiId}` : 'UPI ID'
   if (method === 'bank') return payee?.kind === 'bank' ? `Bank account ${maskAccount(payee.accountNumber)}, ${payee.ifsc}` : 'Bank account'
   return 'Original payment'
+}
+
+/* ───────────────────────── Returns and the order's fees ───────────────────────── */
+
+/** Why an item is sent back: the choices on the return page, stored with each returned item. */
+export const RETURN_REASONS = ['Too big', 'Too small', 'Not as described', 'Changed my mind', 'Arrived damaged', 'Wrong item sent'] as const
+
+export type ReturnReason = (typeof RETURN_REASONS)[number]
+
+/**
+ * The reasons that put the fault with us: the item arrived damaged, is not as the product page
+ * described it, or is not what was ordered. A return refunds what was paid for the items sent
+ * back, never the order's delivery and cash on delivery fees (MONOCUFF.md §5). For these reasons
+ * the returns help page and the terms promise the fees back as well, so the return page tells the
+ * customer they will be refunded, and the office's return page asks staff to refund them by hand
+ * (Issue refund on the order) once the item has been checked.
+ */
+export const FAULT_REASONS: readonly ReturnReason[] = ['Not as described', 'Arrived damaged', 'Wrong item sent']
+
+export function isFaultReason(reason: string | null | undefined): boolean {
+  return (FAULT_REASONS as readonly string[]).includes(reason ?? '')
+}
+
+/** The delivery and cash on delivery fees an order was charged (paise; 0 for a fee not charged). */
+export interface OrderFees {
+  delivery: Paise
+  cod: Paise
+}
+
+/** "the ₹79 delivery charge and the ₹49 cash on delivery fee", with how many fees it names; null for none. */
+function feeList(fees: OrderFees): { words: string; count: number } | null {
+  const named = [
+    fees.delivery > 0 ? `the ${formatINR(fees.delivery)} delivery charge` : null,
+    fees.cod > 0 ? `the ${formatINR(fees.cod)} cash on delivery fee` : null,
+  ].filter((f): f is string => f !== null)
+  return named.length ? { words: named.join(' and '), count: named.length } : null
+}
+
+/**
+ * What the return page says under the refund about the order's fees, from the reasons given for
+ * the items sent back for a refund (an exchange leaves the fees as they are). Until a reason puts
+ * the fault with us: "The ₹79 delivery charge is not refunded on a return, unless an item is
+ * faulty or not what you ordered." Once one does: "We refund the ₹79 delivery charge as well, once
+ * we have checked the item." Null when the order was charged no fees.
+ */
+export function returnFeesNote(fees: OrderFees, refundReasons: readonly string[]): string | null {
+  const list = feeList(fees)
+  if (!list) return null
+  const faulty = refundReasons.filter(isFaultReason).length
+  if (faulty) return `We refund ${list.words} as well, once we have checked the ${faulty > 1 ? 'items' : 'item'}.`
+  const sentence = `${list.words} ${list.count > 1 ? 'are' : 'is'} not refunded on a return, unless an item is faulty or not what you ordered.`
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1)
+}
+
+/**
+ * The fees staff refund by hand once a return is checked: the order's delivery and cash on
+ * delivery fees, when an item sent back for a refund came back for a reason that puts the fault
+ * with us (the return's own refund covers only the items). Null when there is nothing to add.
+ */
+export function feesToRefundByHand(
+  fees: OrderFees,
+  lines: readonly { reason: string; exchange: boolean }[],
+): { amount: Paise; words: string; reasons: string[] } | null {
+  const list = feeList(fees)
+  const reasons = [...new Set(lines.filter((l) => !l.exchange && isFaultReason(l.reason)).map((l) => l.reason))]
+  if (!list || !reasons.length) return null
+  return { amount: fees.delivery + fees.cod, words: list.words, reasons }
 }
 
 /* ───────────────────────── Amounts typed by staff ───────────────────────── */

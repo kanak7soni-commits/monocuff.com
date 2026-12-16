@@ -140,7 +140,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Faulty items', id: 'faults' },
       {
         type: 'p',
-        text: `If an item arrives damaged or faulty, or is not what you ordered, please tell us within ${s.damageReportHours} hours of delivery. We will collect it, and replace it or refund you in full, including any delivery charge. If a fault in the making appears within ${s.faultMonths} months of delivery, we will repair the item free of charge or, if it cannot be repaired, replace it or refund you. This does not cover normal wear, accidental damage, moth damage or damage from care that does not follow the label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
+        text: `If an item arrives damaged or faulty, or is not what you ordered, please tell us within ${s.damageReportHours} hours of delivery. We will collect it, and replace it or refund you in full, including any delivery charge and cash on delivery fee. If a fault in the making appears within ${s.faultMonths} months of delivery, we will repair the item free of charge or, if it cannot be repaired, replace it or refund you. This does not cover normal wear, accidental damage, moth damage or damage from care that does not follow the label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
       },
 
       { type: 'h2', text: 'Alterations and repairs', id: 'alterations' },
