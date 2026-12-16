@@ -323,6 +323,23 @@ describe('the money rules in a Policies document (MONOCUFF.md §5)', () => {
     expect(policiesSettingsSchema.parse(own)).toEqual(own)
   })
 
+  it('refuse a fee, threshold or switch the form sends empty, under its own name, rather than save the starting value', () => {
+    // A cleared field once saved ₹999, ₹79 or ₹49 that nobody typed: the starting values are only
+    // for a stored document that has no such key at all.
+    const form = policiesToForm(current)
+    const cleared = (name: string) => policiesSettingsSchema.safeParse(policiesFromForm({ ...form, [name]: '' })).error?.issues.map((i) => [i.path.join('.'), i.message])
+    expect(cleared('freeDeliveryFrom')).toEqual([['freeDeliveryFrom', 'Enter the order value for free delivery in rupees.']])
+    expect(cleared('standardFee')).toEqual([['standardFee', 'Enter the standard delivery fee in rupees.']])
+    expect(cleared('codFee')).toEqual([['codFee', 'Enter the cash on delivery fee in rupees.']])
+    expect(cleared('expressOn')).toEqual([['expressOn', 'Choose whether express delivery is offered.']])
+    // As every other amount on the screen is.
+    expect(cleared('expressFee')).toEqual([['expressFee', 'Enter the express delivery fee in rupees.']])
+    // A key there with no value is refused; a key not there at all is the older document's.
+    expect(policiesSettingsSchema.safeParse({ ...current, standardFee: undefined }).success).toBe(false)
+    const { standardFee, ...withoutIt } = current
+    expect(policiesSettingsSchema.parse(withoutIt).standardFee).toBe(standardFee)
+  })
+
   it('refuse a fee or threshold out of range, in plain words', () => {
     const problem = (change: Record<string, unknown>) => policiesSettingsSchema.safeParse({ ...current, ...change }).error?.issues[0]?.message
     expect(problem({ standardFee: 1_001_00 })).toBe('Enter the standard delivery fee of ₹1,000 at most.')

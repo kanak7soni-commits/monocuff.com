@@ -152,6 +152,17 @@ describe('who may change the settings', () => {
     expect((await getSettings()).policies.standardFee).toBe(89_00)
     // A fee out of range is refused beside its field, in plain words.
     expect(await saveSettings('manager', 'policies', { codFee: '1,500' })).toMatchObject({ ok: false, fieldErrors: { codFee: 'Enter the cash on delivery fee of ₹1,000 at most.' } })
+    // So is a fee or threshold cleared: it once saved the starting amount nobody typed.
+    expect(await saveSettings('manager', 'policies', { standardFee: '', codFee: '', freeDeliveryFrom: '' })).toMatchObject({
+      ok: false,
+      fieldErrors: {
+        standardFee: 'Enter the standard delivery fee in rupees.',
+        codFee: 'Enter the cash on delivery fee in rupees.',
+        freeDeliveryFrom: 'Enter the order value for free delivery in rupees.',
+      },
+    })
+    expect((await getSettings()).policies).toMatchObject({ standardFee: 89_00, codFee: 39_00, freeDeliveryFrom: 999_00 })
+    expect((await readDocument('settings.policies')).info.version).toBe(before.info.version + 1)
   })
 
   it('lets managers and owners change the menus and footer, never assistants', async () => {

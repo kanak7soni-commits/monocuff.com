@@ -179,29 +179,49 @@ export type Promises = z.output<typeof promisesSchema>
 
 /*
  * The money rules (MONOCUFF.md §5). Every amount is in paise and includes GST. The fees, the
- * free-delivery threshold and the express switch came after the first stored documents, so each has
- * a default (the starting value, src/theme/store.ts): a document saved before them still parses,
- * with the starting rules, and is saved again with them.
+ * free-delivery threshold and the express switch came after the first stored documents, so a
+ * document saved before them reads them as their starting values (src/theme/store.ts) and is saved
+ * again with them. Only a key missing altogether is filled in, as it is in such a document: a field
+ * the office's form sends empty arrives as the key with no value, and is refused under its own name
+ * ("Enter the standard delivery fee in rupees."), never quietly saved as the starting amount. A zod
+ * default would fill both.
  */
-export const policiesSettingsSchema = z.object({
-  returnDays: count('the days to return', 7, 365),
-  alterationDays: count('the days for complimentary alterations', 0, 365),
-  /** Standard delivery is free when the goods, after any discount, come to this or more (₹0: always free). */
-  freeDeliveryFrom: paise('the order value for free delivery', 1_00_000).default(store.policies.freeDeliveryFrom),
-  /** Standard delivery below that amount. */
-  standardFee: paise('the standard delivery fee', 1_000).default(store.policies.standardFee),
-  /** Next-day express delivery is offered (to the PIN codes of Settings, Delivery) only while this is on. */
-  expressOn: z.boolean({ error: 'Choose whether express delivery is offered.' }).default(store.policies.expressOn),
-  expressFee: paise('the express delivery fee', 10_000),
-  /** Express orders placed before this hour (24-hour clock, IST) go out the same day. */
-  expressCutoffHour: count('the express cut-off hour', 8, 20),
-  upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
-  /** Cash on delivery for orders up to this: the goods after any discount and the delivery, not its own fee. */
-  codMaxOrder: paise('the cash on delivery limit', 5_00_000),
-  /** Added to an order paid in cash on delivery. */
-  codFee: paise('the cash on delivery fee', 1_000).default(store.policies.codFee),
-  promises: promisesSchema,
-})
+const POLICIES_ADDED_LATER = {
+  freeDeliveryFrom: store.policies.freeDeliveryFrom,
+  standardFee: store.policies.standardFee,
+  expressOn: store.policies.expressOn,
+  codFee: store.policies.codFee,
+} as const
+
+/** A stored Policies document with the keys added after it was saved, at their starting values. */
+function withKeysAddedLater(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const missing = Object.entries(POLICIES_ADDED_LATER).filter(([key]) => !Object.hasOwn(value, key))
+  return missing.length ? { ...Object.fromEntries(missing), ...value } : value
+}
+
+export const policiesSettingsSchema = z.preprocess(
+  withKeysAddedLater,
+  z.object({
+    returnDays: count('the days to return', 7, 365),
+    alterationDays: count('the days for complimentary alterations', 0, 365),
+    /** Standard delivery is free when the goods, after any discount, come to this or more (₹0: always free). */
+    freeDeliveryFrom: paise('the order value for free delivery', 1_00_000),
+    /** Standard delivery below that amount. */
+    standardFee: paise('the standard delivery fee', 1_000),
+    /** Next-day express delivery is offered (to the PIN codes of Settings, Delivery) only while this is on. */
+    expressOn: z.boolean({ error: 'Choose whether express delivery is offered.' }),
+    expressFee: paise('the express delivery fee', 10_000),
+    /** Express orders placed before this hour (24-hour clock, IST) go out the same day. */
+    expressCutoffHour: count('the express cut-off hour', 8, 20),
+    upiMaxPerTransaction: paise('the UPI limit', 5_00_000),
+    /** Cash on delivery for orders up to this: the goods after any discount and the delivery, not its own fee. */
+    codMaxOrder: paise('the cash on delivery limit', 5_00_000),
+    /** Added to an order paid in cash on delivery. */
+    codFee: paise('the cash on delivery fee', 1_000),
+    promises: promisesSchema,
+  }),
+)
 export type PoliciesSettings = z.output<typeof policiesSettingsSchema>
 
 /* ───────────────────────── Delivery ───────────────────────── */
