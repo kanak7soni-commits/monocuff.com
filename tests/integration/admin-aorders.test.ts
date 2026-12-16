@@ -544,6 +544,22 @@ describe('cancelling an order', () => {
 /* ───────────────────────── Refunds ───────────────────────── */
 
 describe('refunds', () => {
+  it('reads the sample return’s refund: MC-0371 has ₹949 refunded and ₹899 left, never the whole order again', async () => {
+    // The seed once marked RT-0119 refunded with no refund behind it, so the office offered ₹1,848.
+    const detail = await getOrderDetail('MC-0371')
+    expect(detail!.money).toMatchObject({ paid: 1_848_00, refunded: 949_00, processed: 949_00, refundable: 899_00, paymentStatus: 'partially_refunded' })
+    expect(await orderOf('MC-0371')).toMatchObject({ paymentStatus: 'partially_refunded' })
+    const [ret] = await db.select().from(returns).where(eq(returns.number, 'RT-0119'))
+    const [refund] = await db.select().from(refunds).where(eq(refunds.returnId, ret!.id))
+    expect(refund).toMatchObject({ amount: 949_00, method: 'original', reason: 'returned', status: 'processed', providerRef: 'rfnd_seed_RT-0119' })
+    expect((await getReturnDetail('RT-0119'))!.refunds.map((r) => r.amount)).toEqual([949_00])
+    const arjun = await actor('manager')
+    expect(await issueRefund(arjun, { number: 'MC-0371', amount: '900', reason: 'goodwill', method: 'original' })).toMatchObject({
+      ok: false,
+      fieldErrors: { amount: expect.stringContaining('₹949 has already been refunded') },
+    })
+  })
+
   it('never refund more than was paid less what has been refunded', async () => {
     const order = await place([{ id: (await variant('the-linen-shirt', 'White', 'XL')).id }])
     await packAndShip(order.number, nextAwb())

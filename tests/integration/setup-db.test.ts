@@ -5,7 +5,7 @@ import { sellerSnapshot } from '@/lib/invoice'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { orders, products, staff, staffActions, users } from '@/server/db/schema'
+import { orders, products, refunds, returns, staff, staffActions, users } from '@/server/db/schema'
 import { readStoredSettings } from '@/server/site/stored'
 
 /*
@@ -74,6 +74,13 @@ describe('every deployment’s database setup', () => {
     expect(await countOf(products)).toBeGreaterThan(0)
     expect(await countOf(users)).toBeGreaterThan(0)
     expect(await countOf(staff)).toBe(0)
+    // With no staff to have refunded it, the sample return waits for its refund, and nothing is
+    // recorded as refunded on its order.
+    const [sample] = await db.select({ status: returns.status, refundedAt: returns.refundedAt }).from(returns).where(eq(returns.number, 'RT-0119'))
+    expect(sample).toEqual({ status: 'received', refundedAt: null })
+    expect((await db.select({ n: count() }).from(refunds))[0]!.n).toBe(0)
+    const [mc0371] = await db.select({ paymentStatus: orders.paymentStatus }).from(orders).where(eq(orders.number, 'MC-0371'))
+    expect(mc0371).toEqual({ paymentStatus: 'paid' })
 
     const before = await countOf(users)
     const second = setup()

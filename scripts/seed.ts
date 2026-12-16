@@ -234,7 +234,7 @@ const SEERSUCKER_SHIRT: LineInput = {
   imageAlt: 'Line drawing of a shirt',
 }
 
-async function seedCustomers(variantIndex: Map<string, { id: number; productId: number }>) {
+async function seedCustomers(variantIndex: Map<string, { id: number; productId: number }>, refunder: string | null) {
   const [ananya] = await db
     .insert(s.users)
     .values({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', name: 'Ananya Rao' })
@@ -345,7 +345,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         }),
       )
       .returning()
-    await db.insert(s.payments).values({
+    const [payment] = await db.insert(s.payments).values({
       orderId: o.id,
       provider: 'test',
       providerRef: `pay_seed_${input.number}`,
@@ -356,8 +356,8 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
       cardLast4: input.method === 'card' ? '4417' : null,
       events: [{ at: placedAt.toISOString(), type: 'captured' }],
       createdAt: placedAt,
-    })
-    return { order: o, lines: lineRows }
+    }).returning()
+    return { order: o, lines: lineRows, payment: payment! }
   }
 
   await order({
@@ -420,25 +420,63 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     },
   ])
 
-  // The Madras Check Shirt was returned for a refund (too big); the Seersucker Shirt can still be returned.
+  // The Madras Check Shirt was returned for a refund (too big); the Seersucker Shirt can still be
+  // returned. A refund is recorded by a member of staff (refunds.staff_id), so where the sample
+  // staff are loaded the sample manager refunded it to Ananya's card, and the office reads MC-0371
+  // as it would after that refund: ₹949 refunded, ₹899 left to refund. A host never loads the
+  // sample staff, so there the return has reached us and waits for its refund, for the owner to
+  // make in the office: a return marked refunded with no refund behind it would offer the whole
+  // order to refund again.
   const shirtLine = mc0371.lines.find((l) => l.name === MADRAS_SHIRT.name)!
+  const refundedAt = ist('2026-10-24T11:00:00')
   const [ret] = await db
     .insert(s.returns)
     .values({
       number: returnNumberFor(119),
       orderId: mc0371.order.id,
-      status: 'refunded',
+      status: refunder ? 'refunded' : 'received',
       resolution: 'refund',
       refundTo: 'original',
       refundAmount: shirtLine.unitPrice,
-      refundExpectedBy: '2026-11-02',
-      refundedAt: ist('2026-10-24T11:00:00'),
+      refundExpectedBy: refunder ? '2026-11-02' : null,
+      refundedAt: refunder ? refundedAt : null,
       pickupDate: '2026-10-20',
       pickupAddress: snapshot,
       createdAt: ist('2026-10-19T09:30:00'),
     })
     .returning()
   await db.insert(s.returnLines).values({ returnId: ret!.id, orderLineId: shirtLine.id, quantity: 1, reason: 'Too big' })
+  if (refunder) {
+    const [refund] = await db
+      .insert(s.refunds)
+      .values({
+        orderId: mc0371.order.id,
+        returnId: ret!.id,
+        paymentId: mc0371.payment.id,
+        amount: shirtLine.unitPrice,
+        method: 'original',
+        reason: 'returned',
+        status: 'processed',
+        providerRef: `rfnd_seed_${ret!.number}`,
+        staffId: refunder,
+        createdAt: refundedAt,
+        processedAt: refundedAt,
+      })
+      .returning()
+    await db.update(s.orders).set({ paymentStatus: 'partially_refunded' }).where(sql`${s.orders.id} = ${mc0371.order.id}`)
+    // The office's history of the return and the order, as Refund return writes it.
+    await db.insert(s.staffActions).values([
+      { staffId: refunder, action: 'return.refunded', entity: 'return', entityId: ret!.number, detail: { amount: refund!.amount, refund: refund!.id }, createdAt: refundedAt },
+      {
+        staffId: refunder,
+        action: 'refund.processed',
+        entity: 'order',
+        entityId: mc0371.order.number,
+        detail: { refund: refund!.id, amount: refund!.amount, method: 'original', reference: refund!.providerRef, returnNumber: ret!.number },
+        createdAt: refundedAt,
+      },
+    ])
+  }
 }
 
 /**
@@ -454,19 +492,22 @@ const SAMPLE_STAFF = [
   { email: 'neha@monocuff.com', name: 'Neha Kulkarni', role: 'assistant' },
 ] as const
 
-async function seedStaff(): Promise<number> {
-  if (process.env.NODE_ENV === 'production' || process.env.VERCEL || process.env.SEED_SAMPLE_STAFF === 'false') return 0
+/** The sample staff, by role, once loaded; none on a host. */
+async function seedStaff(): Promise<Partial<Record<(typeof SAMPLE_STAFF)[number]['role'], string>>> {
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL || process.env.SEED_SAMPLE_STAFF === 'false') return {}
   const rows = await Promise.all(SAMPLE_STAFF.map(async (member) => ({ ...member, passwordHash: await hashPassword(SAMPLE_STAFF_PASSWORD) })))
-  await db.insert(s.staff).values(rows)
-  return rows.length
+  const inserted = await db.insert(s.staff).values(rows).returning({ id: s.staff.id, role: s.staff.role })
+  return Object.fromEntries(inserted.map((member) => [member.role, member.id]))
 }
 
 await reset()
 // The site's words, menus, settings and size charts as src/theme and src/content set them.
 const content = await loadStartingContent(db, { reset: true })
 const index = await seedCatalogue()
-await seedCustomers(index)
-const staffCount = await seedStaff()
+// Staff before customers: the sample manager refunded the sample return.
+const sampleStaff = await seedStaff()
+const staffCount = Object.keys(sampleStaff).length
+await seedCustomers(index, sampleStaff.manager ?? null)
 const [{ count }] = (await db.execute(sql`select count(*)::int as count from variants`)) as unknown as [{ count: number }]
 console.log(
   `Seeded ${PRODUCTS.length} products, ${count} variants and 2 customers${staffCount ? `, and ${staffCount} staff (password ${SAMPLE_STAFF_PASSWORD})` : ''}; the site’s starting content: ${content.documents} settings and documents, ${content.pages} pages and ${content.stories} journal stories.`,
