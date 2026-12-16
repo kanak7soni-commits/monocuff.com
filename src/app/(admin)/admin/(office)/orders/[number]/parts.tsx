@@ -16,6 +16,7 @@ import {
   istDateValue,
   nextOrderStep,
   refundBackTo,
+  refundReasonsFor,
 } from '@/lib/admin-orders'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
@@ -206,7 +207,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           maxNote={paidNote(detail)}
           paidBy={pay.method}
           original={`${pay.words}, through the payment provider`}
-          reasons={REFUND_REASONS.filter((r) => r.value !== 'cancelled' || order.status === 'cancelled')}
+          reasons={refundReasonsFor(order)}
           intro="The money is sent at once and the customer is told how much, where it goes and when to expect it."
         />
       ) : null}

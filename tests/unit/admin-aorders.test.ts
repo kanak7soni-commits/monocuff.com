@@ -23,6 +23,7 @@ import {
   orderNumberFromSearch,
   refundBackTo,
   refundReasonLabel,
+  refundReasonsFor,
   returnNumberFromSearch,
 } from '@/lib/admin-orders'
 import {
@@ -166,6 +167,16 @@ describe('refunds', () => {
     expect(refundBackTo({ method: 'cod' })).toBe('a UPI ID or bank account in the customer’s name')
     expect(refundReasonLabel('returned')).toBe('Items were returned')
     expect(refundReasonLabel('something new')).toBe('Another reason')
+  })
+})
+
+describe('why a refund is given', () => {
+  it('offers late express delivery only for an order sent by express, and a cancellation only once it is cancelled', () => {
+    // Express is off to start with (MONOCUFF.md §5), yet every order once offered "Express delivery arrived late".
+    const offered = (status: string, deliveryMethod: string) => refundReasonsFor({ status, deliveryMethod }).map((r) => r.value)
+    expect(offered('delivered', 'standard')).toEqual(['goodwill', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
+    expect(offered('delivered', 'express')).toEqual(['goodwill', 'late_express', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
+    expect(offered('cancelled', 'standard')).toEqual(['goodwill', 'faulty', 'wrong_item', 'duplicate_payment', 'cancelled', 'other'])
   })
 })
 

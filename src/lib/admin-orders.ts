@@ -59,6 +59,15 @@ export const REFUND_REASONS = [
 ] as const
 export type RefundReason = (typeof REFUND_REASONS)[number]['value']
 
+/**
+ * The reasons Issue refund offers on an order's page: "The order was cancelled" once it is, and
+ * "Express delivery arrived late" only for an order sent by express, which is switched off to
+ * start with (MONOCUFF.md §5).
+ */
+export function refundReasonsFor(order: { status: string; deliveryMethod: string }) {
+  return REFUND_REASONS.filter((r) => (r.value !== 'cancelled' || order.status === 'cancelled') && (r.value !== 'late_express' || order.deliveryMethod === 'express'))
+}
+
 /** Reasons the office records for itself: a return refunded, and a payment taken after its order had closed. */
 const RECORDED_REASONS: Record<string, string> = {
   returned: 'Items were returned',
