@@ -5,7 +5,7 @@ import { collectionWordsWith, emptyCollection, emptySentence, lookRowFor, showsF
 import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema } from '@/lib/site/content'
 import { checkCopy, problemsByField } from '@/lib/site/copy-checks'
 import { homeBandsFields, homeFields } from '@/lib/site/copy-fields'
-import { resolveFacts, startingFacts, tokenFacts, withFacts } from '@/lib/site/facts'
+import { factValues, resolveFacts, startingFacts, tokenFacts, withFacts } from '@/lib/site/facts'
 import {
   addressShown,
   chalkProblem,
@@ -23,6 +23,7 @@ import {
   splitHeadline,
 } from '@/lib/site/home'
 import { isProductShown, isStoryShown } from '@/lib/site/shown'
+import { startingSettings } from '@/lib/site/starting-settings'
 import { scopeOf } from '@/lib/sides'
 import { startingDocument } from '@/server/site/starting-content'
 import { store } from '@/theme/store'
@@ -87,10 +88,13 @@ describe('the stored home pages and collection words', () => {
     const stored = startingDocument('home.bands').services!
     expect(stored.sentence).toContain('within {{alterationDays}}\u00a0days')
     expect(stored.delivery.text).toContain('within {{returnDays}}\u00a0days')
-    expect(stored.delivery.text).toContain('{{freeDeliveryFrom}}')
-    expect(resolveFacts(stored, { ...startingFacts, returnDays: '21', alterationDays: '7', freeDeliveryFrom: '₹1,499' }).delivery.text).toBe(
+    // The promise words itself from the money rules: "Free delivery across India" once delivery costs nothing.
+    expect(stored.delivery.text).toContain('{{freeDeliveryPromise}}')
+    expect(resolveFacts(stored, { ...startingFacts, returnDays: '21', alterationDays: '7', freeDeliveryPromise: 'Free delivery on orders of ₹1,499 or more' }).delivery.text).toBe(
       'Free delivery on orders of ₹1,499 or more. Free returns within 21\u00a0days, with doorstep pickup.',
     )
+    const free = factValues({ ...startingSettings, policies: { ...startingSettings.policies, standardFee: 0 } })
+    expect(resolveFacts(stored, free).delivery.text).toBe('Free delivery across India. Free returns within 15\u00a0days, with doorstep pickup.')
     // Every word of it is checked before saving: the title and sentence are in the house serif.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('services.'))
     expect(fields.map((f) => f.path)).toEqual([
@@ -124,7 +128,11 @@ describe('the stored home pages and collection words', () => {
     // The announcement states the money rules (MONOCUFF.md §5, §8), its amount and days as facts.
     expect(gifting.line).toBe('Free delivery on orders of ₹999 or more, and free returns within 15 days.')
     expect(gifting.line).toBe(withFacts(firstSentence(store.announcement.text), startingFacts))
-    expect(store.announcement.text).toContain('{{freeDeliveryFrom}}')
+    expect(store.announcement.text).toContain('{{freeDeliveryPromise}}')
+    // From ₹0, the announcement on every page never says "orders of ₹0 or more".
+    const fromNothing = factValues({ ...startingSettings, policies: { ...startingSettings.policies, freeDeliveryFrom: 0 } })
+    expect(withFacts(store.announcement.text, fromNothing)).toBe('Free delivery across India, and free returns within 15 days.')
+    expect(withFacts(store.announcement.shortText, fromNothing)).toBe('Free delivery across India')
     expect(gifting.on).toBe(true)
     expect(defaultHomeTitle()).toBe(campaigns.men.title)
     expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'We have no', after: 'in the shop yet.' })

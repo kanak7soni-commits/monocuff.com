@@ -76,8 +76,8 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/delivery',
     section: 'help',
     title: 'Delivery',
-    description: `Free standard delivery across India on orders of ${f.freeDeliveryFrom} or more. What delivery costs, dispatch times, delivery dates and handover.`,
-    intro: `Standard delivery is free on orders of ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} on smaller orders, to any PIN code we serve in India. Enter your PIN code on a product page or at checkout and we show the date your order will arrive.`,
+    description: `Standard delivery across India is ${f.deliveryCharges}. Dispatch times, delivery dates and handover.`,
+    intro: `Standard delivery is ${f.deliveryCharges}, to any PIN code we serve in India. Enter your PIN code on a product page or at checkout and we show the date your order will arrive.`,
     blocks: [
       { type: 'h2', text: 'How long it takes', id: 'times' },
       {
@@ -103,7 +103,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'What delivery costs', id: 'charges' },
       {
         type: 'p',
-        text: `Standard delivery is free when the shirts in your order come to ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} below that, wherever we deliver. Your bag shows what delivery costs, and how much more makes it free. The charge includes GST.`,
+        text: `Standard delivery is ${f.deliveryCharges}, wherever we deliver. Your bag shows what delivery costs before you pay, and any delivery charge includes GST.`,
       },
 
       { type: 'h2', text: 'Dispatch and tracking', id: 'tracking' },
@@ -220,7 +220,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `We refund what you paid for the items you return. The delivery charge on an order under ${f.freeDeliveryFrom} and the cash on delivery fee are not refunded on a return, unless the item is faulty or not what you ordered. If we cancel an order before it leaves us, we refund everything you paid, delivery included.`,
+        text: `We refund what you paid for the items you return. Any delivery charge and the cash on delivery fee are not refunded on a return, unless the item is faulty or not what you ordered. If we cancel an order before it leaves us, we refund everything you paid, delivery included.`,
       },
 
       { type: 'h2', text: 'If doorstep pickup is not available', id: 'self-ship' },
@@ -364,7 +364,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         items: [
           {
             question: 'When will my order arrive?',
-            answer: `Enter your PIN code on a product page or at checkout to see the date. Standard delivery takes ${f.standardTimes}, and up to ${f.standardDaysRemote} to the North East, Jammu and Kashmir, Ladakh and the islands. It is free on orders of ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} below that. [Read about delivery](/help/delivery).`,
+            answer: `Enter your PIN code on a product page or at checkout to see the date. Standard delivery takes ${f.standardTimes}, and up to ${f.standardDaysRemote} to the North East, Jammu and Kashmir, Ladakh and the islands. It is ${f.deliveryCharges}. [Read about delivery](/help/delivery).`,
           },
           {
             question: 'Do you deliver outside India?',

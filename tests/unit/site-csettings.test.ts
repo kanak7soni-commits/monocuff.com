@@ -400,8 +400,9 @@ describe('which facts follow a setting (Pages that state this)', () => {
   it('finds the facts a value changes, phrases included', () => {
     expect(factsFollowing('policies', 'returnDays')).toEqual(['returnDays'])
     expect(factsFollowing('policies', 'expressCutoffHour')).toEqual(['expressCutoff'])
-    expect(factsFollowing('policies', 'freeDeliveryFrom')).toEqual(['freeDeliveryFrom'])
-    expect(factsFollowing('policies', 'standardFee')).toEqual(['deliveryFee'])
+    // The phrases that word the free-delivery rule follow both of its settings.
+    expect(factsFollowing('policies', 'freeDeliveryFrom')).toEqual(['freeDeliveryFrom', 'freeDeliveryPromise', 'deliveryCharges'])
+    expect(factsFollowing('policies', 'standardFee')).toEqual(['deliveryFee', 'freeDeliveryPromise', 'deliveryCharges'])
     expect(factsFollowing('policies', 'codFee')).toEqual(['codFee'])
     expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['codMax'])
     expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['phone', 'phoneHref', 'phoneLink', 'whatsappHref'])

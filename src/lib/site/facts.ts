@@ -12,6 +12,7 @@
 
 import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
+import { deliveryChargesPhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { store } from '@/theme/store'
 import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
@@ -106,6 +107,8 @@ export const FACTS = [
   { name: 'alterationDays', label: 'Days for free alterations', description: 'How many days after delivery sleeve and hem alterations are complimentary.', group: 'Policies', compute: (s) => String(s.policies.alterationDays) },
   { name: 'freeDeliveryFrom', label: 'Free delivery from', description: 'Standard delivery is free on orders of this much or more (the shirts after any discount), for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
   { name: 'deliveryFee', label: 'Standard delivery fee', description: 'What standard delivery costs on a smaller order, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },
+  { name: 'freeDeliveryPromise', label: 'Free delivery, in words', description: 'Free delivery on orders of ₹999 or more, or Free delivery across India while standard delivery costs nothing: to start a sentence.', group: 'Policies', amount: true, compute: (s) => freeDeliveryPhrase(s.policies) },
+  { name: 'deliveryCharges', label: 'What standard delivery costs, in words', description: 'free on orders of ₹999 or more, and ₹79 below that, or free on every order while standard delivery costs nothing: for “Standard delivery is …”.', group: 'Policies', amount: true, compute: (s) => deliveryChargesPhrase(s.policies) },
   { name: 'expressFee', label: 'Express delivery fee', description: 'The price of next-day express delivery, while it is offered.', group: 'Policies', amount: true, express: true, compute: (s) => formatINR(s.policies.expressFee) },
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time go out the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
   { name: 'upiMax', label: 'UPI limit', description: 'The largest payment by UPI.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },

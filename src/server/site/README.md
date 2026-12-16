@@ -78,8 +78,10 @@ Stored words may contain facts, `{{returnDays}}`, `{{phoneLink}}`, `{{standardTi
 the page renders (`withFacts(text, values)`, `resolveFacts(document, values)`). `FACTS` lists each with
 a label and description for editors, its group, whether it is an amount (never in the house serif)
 or a link, and `compute(settings)`. Derived phrases are facts of their own (the standard delivery
-times sentence, the express cities), so words never need arithmetic on a
-fact. `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
+times sentence, the express cities, and the free-delivery rule: `{{freeDeliveryPromise}}`, "Free
+delivery on orders of ₹999 or more", and `{{deliveryCharges}}`, "free on orders of ₹999 or more, and
+₹79 below that", each "across India" or "on every order" once the fee or the threshold is ₹0), so
+words never need arithmetic on a fact, and never read "₹0 or more". `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
 finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
 `FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the
 checked telephone), and an email fact straight after `mailto:` (`mailto:{{careersEmail}}`);

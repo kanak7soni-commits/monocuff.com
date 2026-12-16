@@ -12,7 +12,10 @@ import {
   EXPRESS_LINE_SAMPLES,
   sizeStockNote,
   standardDeliveryLine,
+  deliveryChargesPhrase,
+  deliveryCostsNothing,
   freeDeliveryLine,
+  freeDeliveryPhrase,
   pinCheckDelivery,
   stockBySize,
   stockLine,
@@ -129,6 +132,14 @@ describe('delivery promise', () => {
   it('dates standard delivery, and states what makes it free', () => {
     expect(standardDeliveryLine('Thursday 29 October')).toBe('Arrives Thursday 29 October.')
     expect(freeDeliveryLine({ freeDeliveryFrom: 999_00, standardFee: 79_00 })).toBe('Free delivery on orders of ₹999 or more.')
+    // The same rule words the facts the starting pages state it with, never "₹0 or more" or "₹0 below that".
+    expect(freeDeliveryPhrase({ freeDeliveryFrom: 999_00, standardFee: 79_00 })).toBe('Free delivery on orders of ₹999 or more')
+    expect(deliveryChargesPhrase({ freeDeliveryFrom: 999_00, standardFee: 79_00 })).toBe('free on orders of ₹999 or more, and ₹79 below that')
+    for (const free of [{ freeDeliveryFrom: 0, standardFee: 79_00 }, { freeDeliveryFrom: 999_00, standardFee: 0 }]) {
+      expect(deliveryCostsNothing(free)).toBe(true)
+      expect(freeDeliveryPhrase(free)).toBe('Free delivery across India')
+      expect(deliveryChargesPhrase(free)).toBe('free on every order')
+    }
     expect(freeDeliveryLine({ freeDeliveryFrom: 0, standardFee: 79_00 })).toBe('Free delivery across India.')
     expect(freeDeliveryLine({ freeDeliveryFrom: 999_00, standardFee: 0 })).toBe('Free delivery across India.')
   })

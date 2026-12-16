@@ -107,7 +107,7 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
 
 export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
 
-/** The announcement's first sentence (src/theme/store.ts): "Free delivery on orders of {{freeDeliveryFrom}} or more, …" */
+/** The announcement's first sentence (src/theme/store.ts): "{{freeDeliveryPromise}}, and free returns within …" */
 export function firstSentence(text: string): string {
   return `${text.split('. ')[0]?.replace(/\.$/, '')}.`
 }
@@ -167,7 +167,7 @@ export function servicesWith(f: FactValues) {
     sentence: `Returns are complimentary across India, as are sleeve and hem alterations within ${f.alterationDays}\u00a0days. We repair what we make for as long as you wear\u00a0it.`,
     fittingLink: 'Book a fitting',
     whatsappLink: 'Chat with a client advisor on WhatsApp',
-    delivery: { name: 'Delivery and returns', text: `Free delivery on orders of ${f.freeDeliveryFrom} or more. Free returns within ${f.returnDays}\u00a0days, with doorstep pickup.` },
+    delivery: { name: 'Delivery and returns', text: `${f.freeDeliveryPromise}. Free returns within ${f.returnDays}\u00a0days, with doorstep pickup.` },
     alterations: { name: 'Alterations', text: `Complimentary sleeve and hem alterations within ${f.alterationDays}\u00a0days.` },
     repairs: { name: 'Repairs', text: 'For everything we make, for as long as you own it.' },
   }

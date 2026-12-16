@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest'
 import { atelier, campaigns } from '@/content/campaign'
 import { collectionDescription } from '@/content/collections'
-import { startingFacts } from '@/lib/site/facts'
+import { factValues, startingFacts } from '@/lib/site/facts'
+import { startingSettings } from '@/lib/site/starting-settings'
 import { helpPagesWith } from '@/content/help'
 import { legalPagesWith } from '@/content/legal'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
@@ -87,6 +88,26 @@ describe('what the returns pages promise to pay back', () => {
   it('gives the delivery charge and the cash on delivery fee back for a faulty item, as the return page says', () => {
     expect(words).toMatch(/refund you in full, including any delivery charge and cash on delivery fee/)
     expect(words).toMatch(/not refunded on a return, unless (the|an) item is faulty or not what you ordered/)
+  })
+})
+
+describe('the free-delivery rule in the starting pages', () => {
+  const words = (settings: typeof startingSettings) => {
+    const f = factValues(settings)
+    return [...helpPagesWith(f), ...legalPagesWith(f)].flatMap((page) => [page.description ?? '', page.intro ?? '', ...page.blocks.map((block) => JSON.stringify(block))]).join(' ')
+  }
+
+  it('states the threshold and the fee as the settings have them', () => {
+    expect(words(startingSettings)).toMatch(/Standard delivery is free on orders of ₹999 or more, and ₹79 below that/)
+  })
+
+  it('says delivery is free on every order once the fee or the threshold is ₹0, never "₹0 or more" or "₹0 below that"', () => {
+    // The pages once read "free on orders of ₹0 or more, and ₹79 on smaller orders".
+    for (const change of [{ standardFee: 0 }, { freeDeliveryFrom: 0 }]) {
+      const text = words({ ...startingSettings, policies: { ...startingSettings.policies, ...change } })
+      expect(text).toMatch(/Standard delivery is free on every order/)
+      expect(text).not.toMatch(/₹0\b/)
+    }
   })
 })
 

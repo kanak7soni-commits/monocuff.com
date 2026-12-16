@@ -5,9 +5,9 @@
  * stories and documents whose words use one of those facts ("Pages that state this"), so an owner
  * sees what a change will reach before saving it.
  *
- * Worked out rather than listed: each setting is changed a little and the facts whose values move
- * are the ones that follow it, so a fact added to src/lib/site/facts.ts is covered without touching
- * this file. Pure.
+ * Worked out rather than listed: each setting is changed a little (a number also to 0) and the
+ * facts whose values move are the ones that follow it, so a fact added to src/lib/site/facts.ts is
+ * covered without touching this file. Pure.
  */
 
 import { getIn, setIn } from './edit'
@@ -38,12 +38,14 @@ function nudged(value: unknown): unknown {
 export function factsFollowing(group: SettingsGroup, path: string, settings: SiteSettings = startingSettings): FactName[] {
   const current = getIn(settings[group], path)
   if (current === undefined) return []
-  const changed = { ...settings, [group]: setIn(settings[group], path, nudged(current)) } as SiteSettings
   const before = factValues(settings)
-  const after = factValues(changed)
+  // A number is also set to 0: the phrases that word the free-delivery rule change only there
+  // ("Free delivery across India" once the fee or the threshold is ₹0).
+  const changes = typeof current === 'number' && current !== 0 ? [nudged(current), 0] : [nudged(current)]
+  const after = changes.map((value) => factValues({ ...settings, [group]: setIn(settings[group], path, value) } as SiteSettings))
   // The express facts keep their values whatever the express switch says (words already written
   // still read), but whether their words are true follows it: switching express off is when the
   // pages that state them need changing (MONOCUFF.md §5).
   const expressSwitch = group === 'policies' && path === 'expressOn'
-  return FACT_NAMES.filter((name) => before[name] !== after[name] || (expressSwitch && factDefinition(name)?.express))
+  return FACT_NAMES.filter((name) => after.some((values) => values[name] !== before[name]) || (expressSwitch && factDefinition(name)?.express))
 }

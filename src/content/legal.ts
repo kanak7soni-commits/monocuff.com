@@ -44,7 +44,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Prices and GST', id: 'prices' },
       {
         type: 'p',
-        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay. Standard delivery is free on orders of ${f.freeDeliveryFrom} or more and costs ${f.deliveryFee} below that; cash on delivery adds a fee of ${f.codFee}. Both are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
+        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay. Standard delivery is ${f.deliveryCharges}; cash on delivery adds a fee of ${f.codFee}. Both are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
       },
       {
         type: 'p',
@@ -106,7 +106,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Delivery', id: 'delivery' },
       {
         type: 'p',
-        text: `We deliver within India only. Standard delivery is free on orders of ${f.freeDeliveryFrom} or more, and ${f.deliveryFee} below that. The delivery date shown at checkout is our estimate for your PIN code; if your order is going to arrive later, we will tell you. Our [Delivery](/help/delivery) page gives the details.`,
+        text: `We deliver within India only. Standard delivery is ${f.deliveryCharges}. The delivery date shown at checkout is our estimate for your PIN code; if your order is going to arrive later, we will tell you. Our [Delivery](/help/delivery) page gives the details.`,
       },
       {
         type: 'p',

@@ -91,12 +91,13 @@ export const store = {
   timeZone: 'Asia/Kolkata',
   season: 'Winter 2026',
   /**
-   * The line above the header. Its amounts and days are facts ({{freeDeliveryFrom}}), so it follows
-   * the money rules set in the office (MONOCUFF.md §5, §8).
+   * The line above the header. Its promise and days are facts ({{freeDeliveryPromise}} words itself:
+   * "Free delivery across India" once standard delivery costs nothing), so it follows the money
+   * rules set in the office (MONOCUFF.md §5, §8).
    */
   announcement: {
-    text: 'Free delivery on orders of {{freeDeliveryFrom}} or more, and free returns within {{returnDays}} days.',
-    shortText: 'Free delivery on orders of {{freeDeliveryFrom}} or more',
+    text: '{{freeDeliveryPromise}}, and free returns within {{returnDays}} days.',
+    shortText: '{{freeDeliveryPromise}}',
     link: { label: 'Delivery and returns', href: '/help/delivery' },
   },
   /**

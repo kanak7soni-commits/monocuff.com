@@ -165,14 +165,41 @@ export function pinCheckDelivery(settings: Pick<SiteSettings, 'policies' | 'deli
   }
 }
 
+/** The two settings the free-delivery rule is made of (Settings, Policies), in paise. */
+type DeliveryRule = { freeDeliveryFrom: number; standardFee: number }
+
+/** Standard delivery costs nothing on any order: no fee, or free from ₹0 (MONOCUFF.md §5). */
+export function deliveryCostsNothing(rules: DeliveryRule): boolean {
+  return rules.freeDeliveryFrom <= 0 || rules.standardFee <= 0
+}
+
+/**
+ * The free-delivery promise at the start of a sentence: "Free delivery on orders of ₹999 or more",
+ * or "Free delivery across India" while standard delivery costs nothing at all. The
+ * {{freeDeliveryPromise}} fact (the announcement, the home's delivery row), so the words follow the
+ * settings even at ₹0, where "orders of ₹0 or more" would read oddly.
+ */
+export function freeDeliveryPhrase(rules: DeliveryRule): string {
+  return deliveryCostsNothing(rules) ? 'Free delivery across India' : `Free delivery on orders of ${formatINR(rules.freeDeliveryFrom)} or more`
+}
+
+/**
+ * What standard delivery costs, for "Standard delivery is …": "free on orders of ₹999 or more, and
+ * ₹79 below that", or "free on every order" while it costs nothing at all. The {{deliveryCharges}}
+ * fact (the help pages and the terms), never "and ₹0 below that".
+ */
+export function deliveryChargesPhrase(rules: DeliveryRule): string {
+  return deliveryCostsNothing(rules) ? 'free on every order' : `free on orders of ${formatINR(rules.freeDeliveryFrom)} or more, and ${formatINR(rules.standardFee)} below that`
+}
+
 /**
  * The free-delivery rule as the delivery check states it (MONOCUFF.md §8): "Free delivery on orders
  * of ₹999 or more.", or "Free delivery across India." while standard delivery costs nothing at all.
  * One line of the buy box on a 390 px phone, like the express line it stands in for while express
  * is off.
  */
-export function freeDeliveryLine(rules: { freeDeliveryFrom: number; standardFee: number }): string {
-  return rules.freeDeliveryFrom > 0 && rules.standardFee > 0 ? `Free delivery on orders of ${formatINR(rules.freeDeliveryFrom)} or more.` : 'Free delivery across India.'
+export function freeDeliveryLine(rules: DeliveryRule): string {
+  return `${freeDeliveryPhrase(rules)}.`
 }
 
 /**

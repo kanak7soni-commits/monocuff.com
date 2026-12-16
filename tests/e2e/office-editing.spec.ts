@@ -15,8 +15,8 @@ import postgres from 'postgres'
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
 const PASSWORD = 'monocuff-office-2026'
 const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
-/** The announcement's starting words as stored, its amount and days as facts (MONOCUFF.md §5, §8). */
-const STARTING_ANNOUNCEMENT = 'Free delivery on orders of {{freeDeliveryFrom}} or more, and free returns within {{returnDays}} days.'
+/** The announcement's starting words as stored, its promise and days as facts (MONOCUFF.md §5, §8). */
+const STARTING_ANNOUNCEMENT = '{{freeDeliveryPromise}}, and free returns within {{returnDays}} days.'
 
 test.beforeEach(async ({ page }) => {
   await db`delete from rate_limit_hits where bucket like 'staff-%'`

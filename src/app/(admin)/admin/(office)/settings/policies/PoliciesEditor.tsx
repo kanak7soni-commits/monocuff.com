@@ -41,7 +41,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         title="Returns, refunds and alterations"
         description="Product pages, the bag, checkout, order confirmations, accounts and the help pages state these. A new return window applies to orders placed after you save; orders already placed keep theirs."
       >
-        <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="From delivery. 7 to 365." />
+        <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="From delivery. 7 to 365. The store’s description (Settings, Store details) gives the days in its own words." />
         <SettingField name="alterationDays" label="Days for complimentary alterations" kind="number" unit="days" hint="Sleeve and hem, from delivery." />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="Ending with working days, for example 5 to 7 working days. Refunds are dated by its last number." maxLength={40} />
@@ -61,7 +61,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           name="freeDeliveryFrom"
           label="Free standard delivery from"
           kind="rupees"
-          hint="The shirts in an order, after any discount. ₹0 makes standard delivery free on every order."
+          hint="The shirts in an order, after any discount. ₹0 here or as the fee makes standard delivery free on every order; the starting words then say “Free delivery across India”. Words that give the amounts themselves are listed below, and the store’s description (Settings, Store details) gives the amount in its own words."
         />
         <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Below that amount. Including GST, at the shirts’ rate. Up to ₹1,000." />
         <ChoiceField
