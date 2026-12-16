@@ -6,6 +6,9 @@
 import { describe, expect, it } from 'vitest'
 import { atelier, campaigns } from '@/content/campaign'
 import { collectionDescription } from '@/content/collections'
+import { startingFacts } from '@/lib/site/facts'
+import { helpPagesWith } from '@/content/help'
+import { legalPagesWith } from '@/content/legal'
 import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 
@@ -67,6 +70,23 @@ describe('the brand package’s sample facts', () => {
   it('stay out of the home page’s starting words: the campaign and the making band', () => {
     expect(JSON.stringify(campaigns)).not.toMatch(UNCONFIRMED)
     expect(JSON.stringify(atelier)).not.toMatch(UNCONFIRMED)
+  })
+})
+
+describe('what the returns pages promise to pay back', () => {
+  const pages = [...helpPagesWith(startingFacts), ...legalPagesWith(startingFacts)]
+  const words = pages.flatMap((page) => page.blocks.map((block) => JSON.stringify(block))).join(' ')
+
+  it('pays the courier charge for a return sent by the customer apart from the refund, which can be no more than was paid', () => {
+    // The office refunds no more than an order took (src/server/admin/refunds.ts), so a courier
+    // charge promised "with your refund" could not be paid once the items had been refunded.
+    expect(words).not.toMatch(/courier charge[^.]*with your refund/i)
+    expect(words).toMatch(/courier charge back, up to ₹[\d,]+, separately from your refund/)
+  })
+
+  it('gives the delivery charge and the cash on delivery fee back for a faulty item, as the return page says', () => {
+    expect(words).toMatch(/refund you in full, including any delivery charge and cash on delivery fee/)
+    expect(words).toMatch(/not refunded on a return, unless (the|an) item is faulty or not what you ordered/)
   })
 })
 
