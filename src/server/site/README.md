@@ -48,8 +48,13 @@ src/ui/README.md ("Site editors") first.
   credited to the store itself (the generated flat-lays and swatches, not the SVG drawings) is an
   illustration (`isIllustration`, src/lib/images.ts): the shop ends its caption "An illustration
   until photography is ready." (MONOCUFF.md §2.7) under the home's hero and category photograph, a
-  collection's look row and each colour's first frame on a product page. The words are added when
-  the page is drawn, not stored, so they go as soon as a photograph is uploaded in its place.
+  collection's look row and each colour's first frame on a product page. A built-in photograph
+  (scripts/images/grade.mjs records its photographer, source page, licence and alt text) ends its
+  caption "Photograph by …" instead (`photoCredit`), and the library offers its alt text to start
+  from. The words are added when the page is drawn, not stored, so they go as soon as a photograph is
+  uploaded in its place. The library offers the built-in photographs and the shop's own drawings
+  (/images/drawings: the home page's cuff, the shirt with the tape), never a product's technical
+  drawing or the stand-in for a product without a photograph.
 - `categories.hidden` (boolean, default false): a category hidden from the shop (Catalogue, Categories).
 
 Every value read is checked by its zod schema; one that fails falls back to the starting content for

@@ -208,10 +208,17 @@
   color: var(--ink);
 }
 
+/* Larger on phones, where the paper runs the drawer's width, so the tape's ticks read. */
 .flat {
-  width: 176px;
+  width: 232px;
   max-width: 100%;
   height: auto;
+}
+
+@media (min-width: 768px) {
+  .flat {
+    width: 176px;
+  }
 }
 
 .flatLines {

@@ -122,7 +122,7 @@ These are standard terms written so that the site reads as finished. Each one is
 - The making band's three facts are true of the whole starting catalogue (cotton and linen only, one size chart, made in India). The brand package's facts (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner (DESIGN.md §16, MONOCUFF.md §2.6).
 - The journal's cloth guide repeats the catalogue's weights (140, 110 and 150 g per square metre) and the 55 to 45 linen and cotton blend; change it with the catalogue.
 - Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days).
-- Credits: the editorial photographs of the Tenter round (coats, gloves, knitwear, the cutting table) are still in `public/images/editorial` and `src/data/images.json`, so /credits lists them, though no page shows them now. The pictures to come replace them (MONOCUFF.md §4.5).
+- Pictures: About's "What we make" and each journal guide open with an editorial photograph of shirts or shirt cloth (`public/images/editorial`, graded by `scripts/images/grade.mjs`); /credits lists every photograph from `src/data/images.json` with its photographer, the page it came from and its licence, and each photograph's caption ends with its photographer's name. The home page's hero is the drawn cuff and the help page's How to measure the shirt with the tape across A, drawings in `src/lib/drawings` written to `public/images/drawings` by `scripts/drawings/write.ts`. tests/unit/starting-images.test.ts checks every picture the starting content shows.
 
 ## Differences from the boards
 
