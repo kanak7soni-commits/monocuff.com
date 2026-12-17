@@ -16,9 +16,9 @@ import {
 const line = {
   id: 7,
   name: 'The Pinstripe Shirt',
-  fabricLine: 'in double-faced wool',
+  fabricLine: 'in cotton poplin',
   colourName: 'Ink',
-  sizeLabel: 'Size S (UK 8)',
+  sizeLabel: 'Size S (38)',
   quantity: 2,
   unitPrice: 68_500_00,
   productSlug: 'the-pinstripe-shirt',
@@ -31,9 +31,9 @@ describe('order summary helpers', () => {
     expect(orderSummaryRows([line])[0]).toEqual({
       id: 7,
       name: 'The Pinstripe Shirt',
-      fabricLine: 'in double-faced wool',
+      fabricLine: 'in cotton poplin',
       colourName: 'Ink',
-      sizeLabel: 'Size S (UK 8)',
+      sizeLabel: 'Size S (38)',
       quantity: 2,
       unitPrice: 68_500_00,
       href: '/products/the-pinstripe-shirt',

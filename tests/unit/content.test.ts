@@ -208,7 +208,7 @@ describe('journal stories', () => {
   it('holds exactly three shirt guides, one of each kind, newest first, in place of the coat and knitwear stories (MONOCUFF.md §8)', () => {
     expect(journalStories.map((s) => s.slug)).toEqual(['how-a-shirt-should-fit', 'caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
     expect(journalStories.map((s) => s.category)).toEqual(['Fit', 'Care', 'Fabric'])
-    for (const old of ['making-the-linen-shirt', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time', 'what-happens-at-a-fitting']) expect(getStory(old), old).toBeUndefined()
+    for (const old of ['making-the-reading-coat', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time', 'what-happens-at-a-fitting']) expect(getStory(old), old).toBeUndefined()
     // Written properly: 600 to 1,000 words each, under headings.
     for (const s of journalStories) {
       expect(wordCount(s.blocks), s.slug).toBeGreaterThanOrEqual(600)
@@ -255,7 +255,7 @@ describe('journal stories', () => {
 
   it('counts photographs in the reading time', () => {
     const words = (n: number): Block => ({ type: 'p', text: Array.from({ length: n }, () => 'word').join(' ') })
-    const photo: Block = { type: 'image', src: '/images/fabrics/loden.jpg', alt: 'Loden' }
+    const photo: Block = { type: 'image', src: '/images/fabrics/denim.jpg', alt: 'Denim' }
     expect(readingMinutes([words(900)], { hero: false })).toBe(5)
     // 900 words at 180 a minute is 5 minutes; the hero and five photographs add 57 seconds.
     expect(readingMinutes([words(900), photo, photo, photo, photo, photo])).toBe(6)

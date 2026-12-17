@@ -41,7 +41,7 @@ const inkCoatLine = {
   productSlug: 'the-oxford-shirt',
   href: '/products/the-oxford-shirt',
   name: 'The Oxford Shirt',
-  fabricLine: 'in double-faced wool',
+  fabricLine: 'in Oxford cotton',
   colourName: 'Ink',
   size: 'S',
   sizeLabel: 'Size S (UK 8)',
@@ -56,7 +56,7 @@ const inkCoatLine = {
 describe('side helpers', () => {
   it('reads the side from the path and recognises the two home pages', () => {
     expect(sideFromPath('/women')).toBe('women')
-    expect(sideFromPath('/men/coats-jackets')).toBe('men')
+    expect(sideFromPath('/men/oxford-shirts')).toBe('men')
     expect(sideFromPath('/menswear')).toBeNull()
     expect(sideFromPath('/products/the-oxford-shirt')).toBeNull()
     expect(sideFromPath(null)).toBeNull()
@@ -65,15 +65,15 @@ describe('side helpers', () => {
   })
 
   it('marks a navigation item current on its page and below it', () => {
-    expect(isCurrentPath('/women/coats-jackets', '/women/coats-jackets')).toBe(true)
-    expect(isCurrentPath('/fabrics', '/fabrics/loden')).toBe(true)
-    expect(isCurrentPath('/women/coats', '/women/coats-jackets')).toBe(false)
+    expect(isCurrentPath('/women/oxford-shirts', '/women/oxford-shirts')).toBe(true)
+    expect(isCurrentPath('/fabrics', '/fabrics/denim')).toBe(true)
+    expect(isCurrentPath('/women/oxford', '/women/oxford-shirts')).toBe(false)
   })
 })
 
 describe('SideSwitch', () => {
   it('presses the side in the path, as buttons in a labelled group that also work as forms', () => {
-    pathname = '/men/knitwear'
+    pathname = '/men/linen-shirts'
     const html = renderToStaticMarkup(h(SideSwitch))
     expect(html).toContain('role="group" aria-label="Shop for"')
     expect(html).toMatch(/action="\/men"[^>]*><button type="submit"[^>]*aria-pressed="true"[^>]*>Men</)
@@ -85,29 +85,29 @@ describe('MegaMenu', () => {
   const props = {
     sides: {
       women: {
-        categories: [{ label: 'Coats & jackets', href: '/women/coats-jackets', count: 5 }],
+        categories: [{ label: 'Oxford shirts', href: '/women/oxford-shirts', count: 5 }],
         items: [
-          { label: 'Coats & jackets', href: '/women/coats-jackets', panel: { feature: null } },
+          { label: 'Oxford shirts', href: '/women/oxford-shirts', panel: { feature: null } },
           { label: 'Sale', href: '/women/sale', sale: true },
         ],
       },
       men: { categories: [], items: [] },
     },
-    fabrics: [{ label: 'Loden', href: '/fabrics/loden' }],
+    fabrics: [{ label: 'Denim', href: '/fabrics/denim' }],
   }
 
   it('names the navigation by side, marks the current section and keeps panels closed', () => {
-    pathname = '/women/coats-jackets'
+    pathname = '/women/oxford-shirts'
     const html = renderToStaticMarkup(h(MegaMenu, props))
     expect(html).toContain('aria-label="Women’s shop"')
-    expect(html).toMatch(/aria-current="page" href="\/women\/coats-jackets"/)
-    expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-coats-jackets" aria-label="Coats &amp; jackets menu"/)
-    expect(html).toMatch(/id="mega-women-coats-jackets"[^>]*hidden/)
+    expect(html).toMatch(/aria-current="page" href="\/women\/oxford-shirts"/)
+    expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-oxford-shirts" aria-label="Oxford shirts menu"/)
+    expect(html).toMatch(/id="mega-women-oxford-shirts"[^>]*hidden/)
     expect(html).toContain('5<span class="visually-hidden"> items</span>')
   })
 
   it('holds the categories and the fabrics in a panel, and no services column (MONOCUFF.md §8)', () => {
-    pathname = '/women/coats-jackets'
+    pathname = '/women/oxford-shirts'
     const html = renderToStaticMarkup(h(MegaMenu, props))
     expect(html).toContain('Shop by category')
     expect(html).toContain('Shop by fabric')

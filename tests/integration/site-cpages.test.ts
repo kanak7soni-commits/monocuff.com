@@ -295,48 +295,48 @@ describe('Site, Journal: a story added, published and removed through the action
 
   it('refuses a save over a newer version, restores an older version as the draft, and keeps a story offered as Read next on the journal', async () => {
     const base = startingStories().find((s) => s.slug === 'caring-for-cotton-and-linen')!.document
-    const first = { ...base, title: 'Darning a jumper', date: '2026-10-29', productSlugs: [], readNext: 'caring-for-cotton-and-linen' }
-    const added = await as('owner', () => saveStoryAction(null, form({ slug: 'darning-a-jumper', version: 0, value: JSON.stringify(first), intent: 'publish' })))
-    expect(added).toMatchObject({ ok: true, slug: 'darning-a-jumper', message: 'The story is added and on the journal now.' })
+    const first = { ...base, title: 'Ironing a linen shirt', date: '2026-10-29', productSlugs: [], readNext: 'caring-for-cotton-and-linen' }
+    const added = await as('owner', () => saveStoryAction(null, form({ slug: 'ironing-a-linen-shirt', version: 0, value: JSON.stringify(first), intent: 'publish' })))
+    expect(added).toMatchObject({ ok: true, slug: 'ironing-a-linen-shirt', message: 'The story is added and on the journal now.' })
     if (!added.ok) return
     const id = added.id!
     const [row] = await db.select().from(journalStories).where(eq(journalStories.id, id))
     const at = row!.version
 
     // A draft stays off the journal.
-    const saved = await as('owner', () => saveStoryAction(null, form({ id, version: at, value: JSON.stringify({ ...first, title: 'Darning a winter jumper' }), intent: 'draft' })))
+    const saved = await as('owner', () => saveStoryAction(null, form({ id, version: at, value: JSON.stringify({ ...first, title: 'Ironing a linen shirt quickly' }), intent: 'draft' })))
     expect(saved).toMatchObject({ ok: true, version: at + 1, message: 'Draft saved. The journal is unchanged until you publish.' })
-    expect((await getStory('darning-a-jumper'))?.title).toBe('Darning a jumper')
+    expect((await getStory('ironing-a-linen-shirt'))?.title).toBe('Ironing a linen shirt')
 
     // Someone who opened the story before that save is refused, with who saved it.
     const late = await as('manager', () => saveStoryAction(null, form({ id, version: at, value: JSON.stringify({ ...first, title: 'Mending' }), intent: 'publish' })))
     expect(late).toMatchObject({ ok: false, conflict: true })
     expect(late.message).toMatch(/^Priya Nair saved this at .*\. Open the latest version to see their changes\.$/)
-    expect((await getStory('darning-a-jumper'))?.title).toBe('Darning a jumper')
+    expect((await getStory('ironing-a-linen-shirt'))?.title).toBe('Ironing a linen shirt')
 
     // The first version comes back as the draft, its words handed to the editor.
     const oldest = (await storyHistory(id)).at(-1)!
     const restored = await as('manager', () => restoreStoryAction(null, form({ id, version: at + 1, revision: oldest.id })))
     expect(restored).toMatchObject({ ok: true, version: at + 2, message: `Version ${oldest.version} restored as the draft. Publish it to put it on the journal.` })
-    if (restored.ok) expect((restored.value as { title: string }).title).toBe('Darning a jumper')
+    if (restored.ok) expect((restored.value as { title: string }).title).toBe('Ironing a linen shirt')
     expect((await as('assistant', () => restoreStoryAction(null, form({ id, version: at + 2, revision: oldest.id })))).ok).toBe(false)
 
     // While another story offers it as Read next, it cannot leave the journal; the refusal says where.
-    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
-    const offering = await as('manager', () => saveStoryAction(null, form({ id: wool!.id, version: wool!.version, value: JSON.stringify({ ...(wool!.published as object), readNext: 'darning-a-jumper' }), intent: 'publish' })))
+    const [care] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
+    const offering = await as('manager', () => saveStoryAction(null, form({ id: care!.id, version: care!.version, value: JSON.stringify({ ...(care!.published as object), readNext: 'ironing-a-linen-shirt' }), intent: 'publish' })))
     expect(offering.ok).toBe(true)
     const refused = await as('manager', () => unpublishStoryAction(null, form({ id, version: at + 2 })))
     expect(refused).toMatchObject({ ok: false })
     expect(refused.message).toBe('This story cannot be unpublished while Caring for cotton and linen (journal story) links to it or offers it. Change those first.')
     expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(false)
-    expect(await getStory('darning-a-jumper')).not.toBeNull()
+    expect(await getStory('ironing-a-linen-shirt')).not.toBeNull()
 
-    // Wool that lasts offers its starting story again; then the new one can go.
-    const [woolNow] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
-    expect((await as('manager', () => saveStoryAction(null, form({ id: wool!.id, version: woolNow!.version, value: JSON.stringify(wool!.published), intent: 'publish' })))).ok).toBe(true)
+    // Caring for cotton and linen offers its starting story again; then the new one can go.
+    const [careNow] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
+    expect((await as('manager', () => saveStoryAction(null, form({ id: care!.id, version: careNow!.version, value: JSON.stringify(care!.published), intent: 'publish' })))).ok).toBe(true)
     expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(true)
-    expect(await getStory('darning-a-jumper')).toBeNull()
-    const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'story'), eq(staffActions.entityId, 'darning-a-jumper')))
+    expect(await getStory('ironing-a-linen-shirt')).toBeNull()
+    const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'story'), eq(staffActions.entityId, 'ironing-a-linen-shirt')))
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['story.created', 'story.published', 'story.draft_saved', 'story.restored', 'story.removed']))
   })
 

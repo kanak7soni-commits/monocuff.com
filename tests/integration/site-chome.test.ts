@@ -152,11 +152,11 @@ describe('Site, Home pages: a home page through the actions', () => {
   it('refuses a product or a story that does not exist, and a chalk word not in the headline, each by its field', async () => {
     const v = await versionOf('home.men')
     const start = startingDocument('home.men')
-    const result = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'], headline: { text: 'Shirts for every day', chalk: 'travel' } }, v, 'publish')
+    const result = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-missing-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'], headline: { text: 'Shirts for every day', chalk: 'travel' } }, v, 'publish')
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['headline.chalk']).toMatch(/headline’s words/)
-    const again = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'] }, v, 'publish')
+    const again = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-missing-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'] }, v, 'publish')
     expect(again.ok).toBe(false)
     if (again.ok) return
     expect(again.fieldErrors).toMatchObject({ 'look.1': 'That product is not in the shop. Pick a product from the list.', 'journal.1': 'That story is not on the journal. Choose one of the stories listed.' })
@@ -361,11 +361,11 @@ describe('Site, Collections: the collection words through the actions', () => {
     const v = await versionOf('collections')
     const words = (await readDocument('collections')).value
     const row = words.lookRows[0]!
-    const result = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-tweed-cape'] }, row] }, v, 'draft')
+    const result = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }, row] }, v, 'draft')
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['lookRows.1.slug']).toBe('This collection has a shop-the-look row already.')
-    const missing = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-tweed-cape'] }] }, v, 'draft')
+    const missing = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: ['the-missing-shirt'] }] }, v, 'draft')
     if (missing.ok) throw new Error('saved a piece not in the shop')
     expect(missing.fieldErrors?.['lookRows.0.productSlugs.0']).toBe('That product is not in the shop. Pick a product from the list.')
     const none = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: [] }] }, v, 'draft')

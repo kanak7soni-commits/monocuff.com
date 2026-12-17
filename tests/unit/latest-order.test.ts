@@ -4,21 +4,21 @@ import { latestOrderNote, pickLatestOrder, type LatestOrderInput } from '@/lib/l
 const ist = (local: string) => new Date(`${local}+05:30`)
 const monday = ist('2026-10-26T10:00:00')
 
-const trench: LatestOrderInput = {
+const striped: LatestOrderInput = {
   number: 'MC-0396',
   status: 'shipped',
   placedAt: ist('2026-10-21T18:20:00'),
   createdAt: ist('2026-10-21T18:19:00'),
   estimatedDelivery: '2026-10-27',
   deliveredAt: null,
-  lines: [{ name: 'The Striped Oxford', colourName: 'Loden', sizeLabel: 'Size S (UK 8)', quantity: 1 }],
+  lines: [{ name: 'The Striped Oxford', colourName: 'Blue stripe', sizeLabel: 'Size S (38)', quantity: 1 }],
 }
 
 describe('"Your latest order" after signing in (SignIn board)', () => {
   it('reads as on the board: the piece, the order and when it arrives', () => {
-    expect(latestOrderNote(trench, monday)).toEqual({
+    expect(latestOrderNote(striped, monday)).toEqual({
       number: 'MC-0396',
-      item: 'The Striped Oxford in Loden, size S (UK 8)',
+      item: 'The Striped Oxford in Blue stripe, size S (38)',
       meta: 'Order MC-0396, placed 21 October. Arrives Tuesday 27 October.',
       href: '/account/orders/MC-0396',
       linkLabel: 'Track this order',
@@ -26,23 +26,23 @@ describe('"Your latest order" after signing in (SignIn board)', () => {
   })
 
   it('counts the other pieces in the order', () => {
-    const two = { ...trench, lines: [...trench.lines, { name: 'The Roll-neck', colourName: 'Ink', sizeLabel: 'Size M (UK 10)', quantity: 2 }] }
-    expect(latestOrderNote(two, monday)?.item).toBe('The Striped Oxford in Loden, size S (UK 8), and 2 more items')
-    const pair = { ...trench, lines: [{ ...trench.lines[0]!, quantity: 2 }] }
-    expect(latestOrderNote(pair, monday)?.item).toBe('The Striped Oxford in Loden, size S (UK 8), and 1 more item')
+    const two = { ...striped, lines: [...striped.lines, { name: 'The Linen Shirt', colourName: 'Sand', sizeLabel: 'Size M (40)', quantity: 2 }] }
+    expect(latestOrderNote(two, monday)?.item).toBe('The Striped Oxford in Blue stripe, size S (38), and 2 more items')
+    const pair = { ...striped, lines: [{ ...striped.lines[0]!, quantity: 2 }] }
+    expect(latestOrderNote(pair, monday)?.item).toBe('The Striped Oxford in Blue stripe, size S (38), and 1 more item')
   })
 
   it('says when a delivered order arrived, and offers to view it rather than track it', () => {
-    const delivered = { ...trench, status: 'delivered' as const, deliveredAt: ist('2026-10-24T15:00:00') }
+    const delivered = { ...striped, status: 'delivered' as const, deliveredAt: ist('2026-10-24T15:00:00') }
     const note = latestOrderNote(delivered, monday)
     expect(note?.meta).toBe('Order MC-0396, placed 21 October. Delivered on Saturday 24 October.')
     expect(note?.linkLabel).toBe('View this order')
   })
 
   it('says plainly when an order is late, and gives the year for an order from another year', () => {
-    const late = latestOrderNote(trench, ist('2026-10-28T10:00:00'))
+    const late = latestOrderNote(striped, ist('2026-10-28T10:00:00'))
     expect(late?.meta).toBe('Order MC-0396, placed 21 October. On its way. We expected to deliver it on Tuesday 27 October.')
-    const old = latestOrderNote({ ...trench, status: 'delivered', placedAt: ist('2025-12-02T11:00:00'), deliveredAt: ist('2025-12-05T11:00:00') }, monday)
+    const old = latestOrderNote({ ...striped, status: 'delivered', placedAt: ist('2025-12-02T11:00:00'), deliveredAt: ist('2025-12-05T11:00:00') }, monday)
     expect(old?.meta).toBe('Order MC-0396, placed 2 December 2025. Delivered on Friday 5 December.')
   })
 
@@ -54,6 +54,6 @@ describe('"Your latest order" after signing in (SignIn board)', () => {
     ]
     expect(pickLatestOrder(orders)?.number).toBe('MC-0396')
     expect(pickLatestOrder([{ number: 'MC-0420', status: 'cancelled' as const }])).toBeNull()
-    expect(latestOrderNote({ ...trench, lines: [] }, monday)).toBeNull()
+    expect(latestOrderNote({ ...striped, lines: [] }, monday)).toBeNull()
   })
 })

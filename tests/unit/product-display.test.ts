@@ -45,19 +45,19 @@ describe('woven label on a card', () => {
   it('drops blanks and anything longer than a short fact', () => {
     expect(cardLabel(null)).toBeNull()
     expect(cardLabel('  ')).toBeNull()
-    expect(cardLabel('The finest coat you will ever own, cut by hand')).toBeNull()
+    expect(cardLabel('The finest shirt you will ever own, cut by hand')).toBeNull()
   })
 })
 
 describe('colour summary', () => {
   it('counts colours, and names a single colour', () => {
     const three = colourSummary([
-      { name: 'Ink', hex: '#22273A' },
-      { name: 'Loden', hex: '#5B5E45' },
-      { name: 'Tobacco', hex: '#9A7A55' },
+      { name: 'Navy', hex: '#22273A' },
+      { name: 'Olive', hex: '#5B5E45' },
+      { name: 'Sand', hex: '#9A7A55' },
     ])
     expect(three?.text).toBe('3 colours')
-    expect(three?.chips.map((c) => c.name)).toEqual(['Ink', 'Loden', 'Tobacco'])
+    expect(three?.chips.map((c) => c.name)).toEqual(['Navy', 'Olive', 'Sand'])
     expect(colourSummary([{ name: 'Brown check', hex: '#7A6650' }])?.text).toBe('Brown check')
     expect(colourSummary([])).toBeNull()
   })

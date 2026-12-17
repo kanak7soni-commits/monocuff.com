@@ -208,12 +208,12 @@ describe('the size charts', () => {
 describe('a category’s address', () => {
   it('is worked out from the name', () => {
     expect(suggestedCategoryAddress('Evening wear')).toBe('evening-wear')
-    expect(suggestedCategoryAddress('Coats & jackets')).toBe('coats-and-jackets')
+    expect(suggestedCategoryAddress('Shirts & overshirts')).toBe('shirts-and-overshirts')
     expect(suggestedCategoryAddress('A'.repeat(60)).length).toBeLessThanOrEqual(40)
   })
 
   it('is refused in plain words: its form, New in and Sale, and an address a category already has', () => {
-    expect(categoryAddressProblem('flannel-shirts', 'men', ['oxford-shirts'])).toBeNull()
+    expect(categoryAddressProblem('resort-shirts', 'men', ['oxford-shirts'])).toBeNull()
     expect(categoryAddressProblem('', 'men', [])).toBe('Enter the address.')
     expect(categoryAddressProblem('e', 'men', [])).toBe('Make the address at least 2 characters long.')
     expect(categoryAddressProblem('Evening_Wear', 'men', [])).toBe('Write the address in lower-case letters, numbers and hyphens, for example resort-shirts.')
@@ -310,11 +310,11 @@ describe('a fabric', () => {
   })
 
   it('has an address refused in plain words, and a swatch description that defaults as the shop always said', () => {
-    expect(fabricAddressProblem('harris-tweed', ['loden'])).toBeNull()
-    expect(fabricAddressProblem('loden', ['loden'])).toBe('There is already a fabric at /fabrics/loden.')
-    expect(fabricAddressProblem('Harris Tweed', [])).toMatch(/^Write the address in lower-case letters/)
-    expect(swatchAlt({ name: 'Loden' })).toBe('Loden, close up')
-    expect(swatchAlt({ name: 'Loden', swatchAlt: 'Loden cloth, its brushed face close up' })).toBe('Loden cloth, its brushed face close up')
+    expect(fabricAddressProblem('cotton-seersucker', ['oxford-cotton'])).toBeNull()
+    expect(fabricAddressProblem('oxford-cotton', ['oxford-cotton'])).toBe('There is already a fabric at /fabrics/oxford-cotton.')
+    expect(fabricAddressProblem('Cotton Seersucker', [])).toMatch(/^Write the address in lower-case letters/)
+    expect(swatchAlt({ name: 'Oxford cotton' })).toBe('Oxford cotton, close up')
+    expect(swatchAlt({ name: 'Oxford cotton', swatchAlt: 'Oxford cotton, its basket weave close up' })).toBe('Oxford cotton, its basket weave close up')
   })
 
   it('lays /fabrics out by count: six or more as built, three to five in equal columns, one or two beside the closing line', () => {

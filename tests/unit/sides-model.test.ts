@@ -132,7 +132,7 @@ describe('"Show this when the shop sells" and "Wording for one side" (§12.1, §
   })
 
   it('uses the one-side words only in their state, and the main words when they are empty', () => {
-    const versions = { women: 'Our sizes follow UK and Indian numbering.', men: 'Our coats are sized by chest in inches.' }
+    const versions = { women: 'Our sizes follow UK and Indian numbering.', men: 'Our shirts are sized by chest in inches.' }
     expect(oneSide('Women’s sizes and men’s sizes.', versions, 'both')).toBe('Women’s sizes and men’s sizes.')
     expect(oneSide('Women’s sizes and men’s sizes.', versions, 'women')).toBe(versions.women)
     expect(oneSide('Women’s sizes and men’s sizes.', versions, 'men')).toBe(versions.men)
@@ -140,14 +140,14 @@ describe('"Show this when the shop sells" and "Wording for one side" (§12.1, §
     expect(oneSide('Main', { women: 'Women only' }, 'men')).toBe('Main')
     expect(oneSide('Main', undefined, 'men')).toBe('Main')
     // Any value, not only words: a link with its one-side version.
-    expect(oneSide({ label: 'How a coat is finished' }, { women: { label: 'How a coat is cut' } }, 'women')).toEqual({ label: 'How a coat is cut' })
+    expect(oneSide({ label: 'How a shirt is finished' }, { women: { label: 'How a shirt is cut' } }, 'women')).toEqual({ label: 'How a shirt is cut' })
   })
 })
 
 describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', () => {
   it('tells a side’s addresses by their first segment', () => {
     expect(sideOfPath('/women')).toBe('women')
-    expect(sideOfPath('/men/coats-jackets?sort=new#top')).toBe('men')
+    expect(sideOfPath('/men/oxford-shirts?sort=new#top')).toBe('men')
     expect(sideOfPath('/men/kids')).toBe('men')
     expect(sideOfPath('/menswear')).toBeNull()
     expect(sideOfPath('/products/the-linen-shirt')).toBeNull()
@@ -158,21 +158,21 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
   const lists = {
     products: new Set(['the-oxford-shirt', 'the-chambray-shirt']),
     stories: new Set(['caring-for-cotton-and-linen', 'packing-for-a-winter-city-break']),
-    hiddenFabrics: new Set(['loden', 'lambswool']),
+    hiddenFabrics: new Set(['denim', 'chambray']),
   }
 
   it('closes the side that is off, its products, its stories and its fabrics; everything else stays open', () => {
     expect(linkIsOpen('/men', women)).toBe(false)
-    expect(linkIsOpen('/men/knitwear?sort=new', women)).toBe(false)
+    expect(linkIsOpen('/men/linen-shirts?sort=new', women)).toBe(false)
     expect(linkIsOpen('/women/new-in', women)).toBe(true)
     expect(linkIsOpen('/products/the-linen-shirt', women, lists)).toBe(false)
     expect(linkIsOpen('/products/the-oxford-shirt#size', women, lists)).toBe(true)
     expect(linkIsOpen('/journal/how-a-shirt-should-fit', women, lists)).toBe(false)
     expect(linkIsOpen('/journal/caring-for-cotton-and-linen', women, lists)).toBe(true)
-    expect(linkIsOpen('/fabrics/loden', women, lists)).toBe(false)
+    expect(linkIsOpen('/fabrics/denim', women, lists)).toBe(false)
     expect(linkIsOpen('/fabrics/irish-linen', women, lists)).toBe(true)
     // Written pages, the shop's own pages, indexes and other sites are open.
-    for (const href of ['/help/size-guide#men-coats', '/journal', '/fabrics', '/credits', '/', 'https://wa.me/912240001234', 'mailto:care@monocuff.com']) {
+    for (const href of ['/help/size-guide#shirts', '/journal', '/fabrics', '/credits', '/', 'https://wa.me/912240001234', 'mailto:care@monocuff.com']) {
       expect(linkIsOpen(href, women, lists), href).toBe(true)
     }
     // A list left out is not looked up.
@@ -181,7 +181,7 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
 
   it('opens everything while both sides are open', () => {
     expect(linkIsOpen('/men', both)).toBe(true)
-    expect(linkIsOpen('/women/knitwear', both)).toBe(true)
+    expect(linkIsOpen('/women/linen-shirts', both)).toBe(true)
     expect(linkIsOpen('/products/the-oxford-shirt', both, { products: new Set(['the-oxford-shirt']) })).toBe(true)
   })
 
@@ -198,22 +198,22 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
 
 describe('words that name a side in a search (searchTerms, §8.1)', () => {
   it('keeps the query as typed while both sides are open', () => {
-    expect(searchTerms('Women’s coats', both)).toEqual({ text: 'Women’s coats', everything: false })
+    expect(searchTerms('Women’s shirts', both)).toEqual({ text: 'Women’s shirts', everything: false })
     expect(searchTerms('  men  ', both)).toEqual({ text: 'men', everything: false })
   })
 
   it('drops the open side’s words, in any case and with either apostrophe', () => {
-    expect(searchTerms("women's coats", women)).toEqual({ text: 'coats', everything: false })
-    expect(searchTerms('Women’s Coats', women)).toEqual({ text: 'Coats', everything: false })
-    expect(searchTerms('womens wool coat', women)).toEqual({ text: 'wool coat', everything: false })
-    expect(searchTerms('ladies trench', women)).toEqual({ text: 'trench', everything: false })
-    expect(searchTerms("men's knitwear", men)).toEqual({ text: 'knitwear', everything: false })
-    expect(searchTerms('gents coat', men)).toEqual({ text: 'coat', everything: false })
+    expect(searchTerms("women's shirts", women)).toEqual({ text: 'shirts', everything: false })
+    expect(searchTerms('Women’s Shirts', women)).toEqual({ text: 'Shirts', everything: false })
+    expect(searchTerms('womens linen shirt', women)).toEqual({ text: 'linen shirt', everything: false })
+    expect(searchTerms('ladies oxford', women)).toEqual({ text: 'oxford', everything: false })
+    expect(searchTerms("men's denim", men)).toEqual({ text: 'denim', everything: false })
+    expect(searchTerms('gents shirt', men)).toEqual({ text: 'shirt', everything: false })
   })
 
   it('keeps the closed side’s words, so they find nothing', () => {
-    expect(searchTerms("men's coats", women)).toEqual({ text: "men's coats", everything: false })
-    expect(searchTerms('women’s coats', men)).toEqual({ text: 'women’s coats', everything: false })
+    expect(searchTerms("men's shirts", women)).toEqual({ text: "men's shirts", everything: false })
+    expect(searchTerms('women’s shirts', men)).toEqual({ text: 'women’s shirts', everything: false })
   })
 
   it('lists everything on sale for a query made only of the open side’s words', () => {

@@ -69,7 +69,7 @@ const COPY_RULES: [RegExp, string][] = [
   [/\b\d{1,2}(am|pm)\b/i, 'time without a space ("10 am")'],
   [new RegExp(`\\b(${MONTHS}) \\d{1,2}\\b(?!,? \\d{4})`), 'date in the American order'],
   [/\b(color|favorite|center|gray|catalog|canceled|organize|customize)\b/i, 'American spelling'],
-  [/\b(Add|Remove|of|to|and|with|for|about|from|in|on) The [A-Z][a-z]/, 'product name mid-sentence ("the Ink Coat")'],
+  [/\b(Add|Remove|of|to|and|with|for|about|from|in|on) The [A-Z][a-z]/, 'product name mid-sentence ("the Oxford Shirt")'],
   [/\b1 (items|colours|results|tries|seconds|minutes|days|addresses)\b|\b(0|[2-9]|\d{2,}) (item|colour|result|try|second|minute|day)\b(?![-’'])/, 'plural that does not match its number'],
   [/\btext message\b/i, 'glossary: SMS'],
   [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],

@@ -335,7 +335,7 @@ describe('the copy checks', () => {
         { path: 'c', text: '/help/delivery#times', kind: 'href' },
         { path: 'd', text: 'photo.jpg', kind: 'alt' },
         { path: 'e', text: 'x'.repeat(161), kind: 'meta' },
-        { path: 'g', text: 'the-paper-coat', kind: 'product' },
+        { path: 'g', text: 'the-missing-shirt', kind: 'product' },
         { path: 'h', text: '/uploads/site/2026/a.jpg', kind: 'photo' },
         { path: 'i', text: '/images/editorial/atelier-tools.jpg', kind: 'photo' },
       ],

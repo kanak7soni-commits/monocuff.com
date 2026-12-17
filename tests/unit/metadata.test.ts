@@ -38,7 +38,7 @@ describe('siteUrl', () => {
 
 describe('absoluteUrl and canonical URLs', () => {
   it('joins site paths onto the site address', () => {
-    expect(absoluteUrl('/women/coats-jackets')).toBe('https://www.monocuff.com/women/coats-jackets')
+    expect(absoluteUrl('/men/oxford-shirts')).toBe('https://www.monocuff.com/men/oxford-shirts')
     expect(absoluteUrl('fabrics')).toBe('https://www.monocuff.com/fabrics')
     expect(absoluteUrl('/')).toBe('https://www.monocuff.com/')
     expect(absoluteUrl()).toBe('https://www.monocuff.com/')
@@ -47,11 +47,11 @@ describe('absoluteUrl and canonical URLs', () => {
     expect(absoluteUrl('https://wa.me/912269000418')).toBe('https://wa.me/912269000418')
   })
   it('drops query strings, fragments, repeated and trailing slashes', () => {
-    expect(canonicalPath('/women/coats-jackets/?sort=new&size=S#grid')).toBe('/women/coats-jackets')
+    expect(canonicalPath('/men/oxford-shirts/?sort=new&size=S#grid')).toBe('/men/oxford-shirts')
     expect(canonicalPath('//products//the-oxford-shirt/')).toBe('/products/the-oxford-shirt')
     expect(canonicalPath('/?side=men')).toBe('/')
     expect(canonicalPath('journal')).toBe('/journal')
-    expect(canonicalUrl('/products/the-oxford-shirt?colour=loden')).toBe('https://www.monocuff.com/products/the-oxford-shirt')
+    expect(canonicalUrl('/products/the-oxford-shirt?colour=sky')).toBe('https://www.monocuff.com/products/the-oxford-shirt')
   })
 })
 
@@ -116,8 +116,8 @@ describe('pageMetadata', () => {
   })
   it('uses the page photograph when given', () => {
     const m = pageMetadata({
-      title: 'The Oxford Shirt in double-faced wool',
-      description: 'A long, single-breasted coat in double-faced wool.',
+      title: 'The Oxford Shirt in Oxford cotton',
+      description: 'An everyday button-down in soft Oxford cotton.',
       path: '/products/the-oxford-shirt',
       image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Oxford Shirt, full length' },
       siteName: 'monocuff',

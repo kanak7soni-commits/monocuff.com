@@ -20,8 +20,8 @@ describe('words that hold a fact or a link', () => {
   it('fills the facts in, with no braces or code names left', () => {
     const line = onTheShop('About {{name}}', startingFacts)
     expect(line).toBe(`On the shop: About ${startingFacts.name}`)
-    const season = onTheShop('Our {{season}} coats are cut in Portugal.', startingFacts)
-    expect(season).toBe(`On the shop: Our ${startingFacts.season} coats are cut in Portugal.`)
+    const season = onTheShop('Our {{season}} shirts are made in India.', startingFacts)
+    expect(season).toBe(`On the shop: Our ${startingFacts.season} shirts are made in India.`)
     expect(season).not.toMatch(/\{\{|\}\}|season/)
   })
 

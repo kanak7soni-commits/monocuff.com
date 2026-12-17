@@ -11,11 +11,11 @@ function line(description: string, unitPrice: number, quantity = 1, hsn = '6204'
 
 describe('GST tax invoice rows', () => {
   it('splits each line into CGST and SGST within Maharashtra, adding up to the order', () => {
-    const trench = line('The Striped Oxford', 42_500_00, 1, '6202')
-    const { rows, totals } = invoiceRows({ lines: [trench], fees: [], interState: false, cgst: Math.floor(trench.tax / 2) })
+    const striped = line('The Striped Oxford', 42_500_00, 1, '6202')
+    const { rows, totals } = invoiceRows({ lines: [striped], fees: [], interState: false, cgst: Math.floor(striped.tax / 2) })
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ code: '6202', rate: 18, taxable: 36_016_95, igst: 0, total: 42_500_00 })
-    expect(rows[0]!.cgst + rows[0]!.sgst).toBe(trench.tax)
+    expect(rows[0]!.cgst + rows[0]!.sgst).toBe(striped.tax)
     expect(totals).toMatchObject({ taxable: 36_016_95, tax: 6_483_05, total: 42_500_00 })
   })
 
@@ -51,9 +51,9 @@ describe('GST tax invoice rows', () => {
       { description: 'Express delivery', amount: 149_00, taxable: 141_90, tax: 7_10, rate: 5 },
     ])
     // An order placed before the money rules: its express charge was taxed at 18%, and stays so.
-    const gloves = line('The Chambray Shirt', 8_900_00, 1, '4203')
+    const chambray = line('The Chambray Shirt', 8_900_00, 1, '4203')
     const fees = orderFees({ deliveryMethod: 'express', deliveryFee: 750_00, deliveryFeeTax: 114_41, codFee: 0, codFeeTax: 0, feeGstRate: 18 })
-    const { rows, totals } = invoiceRows({ lines: [gloves], fees, interState: false })
+    const { rows, totals } = invoiceRows({ lines: [chambray], fees, interState: false })
     expect(rows[1]).toMatchObject({ description: 'Express delivery', code: DELIVERY_SAC, rate: 18, taxable: 635_59, total: 750_00 })
     expect(totals.total).toBe(9_650_00)
   })

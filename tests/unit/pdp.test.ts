@@ -27,7 +27,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
 describe('madeInLabel', () => {
   it('names the country as the woven label does', () => {
     expect(madeInLabel('India')).toBe('Made in India')
-    expect(madeInLabel('Portugal')).toBe('Made in Portugal')
+    expect(madeInLabel('Sri Lanka')).toBe('Made in Sri Lanka')
     expect(madeInLabel('Italy')).toBe('Made in Italy')
     expect(madeInLabel('United Kingdom')).toBe('Made in the UK')
   })
@@ -74,10 +74,10 @@ describe('the care label', () => {
 
   it('prints the fibres on the satin label', () => {
     expect(careLabelLines(oxford)).toEqual(['100% cotton Oxford'])
-    expect(careLabelLines({ composition: 'x', outer: '100% virgin wool', lining: '100% cupro' })).toEqual(['100% virgin wool', 'Lining 100% cupro'])
+    expect(careLabelLines({ composition: 'x', outer: '100% cotton', lining: '100% cotton voile' })).toEqual(['100% cotton', 'Lining 100% cotton voile'])
     expect(careLabelLines({ composition: '100% lambswool.' })).toEqual(['100% lambswool'])
     // A lining described in words ("Sleeves and yoke in…") stays off the narrow label.
-    expect(careLabelLines({ composition: 'x', outer: '100% wool loden', lining: 'Sleeves and yoke in 100% cupro' })).toEqual(['100% wool loden'])
+    expect(careLabelLines({ composition: 'x', outer: '100% linen', lining: 'Yoke lined in 100% cotton' })).toEqual(['100% linen'])
   })
 })
 
@@ -85,7 +85,7 @@ describe('galleryForColour', () => {
   const photos = [
     { src: 'ink-front', colourId: 1 },
     { src: 'ink-back', colourId: 1 },
-    { src: 'loden-front', colourId: 2 },
+    { src: 'olive-front', colourId: 2 },
     { src: 'drawing', colourId: null, role: 'flat' },
   ]
 

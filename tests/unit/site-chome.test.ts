@@ -56,7 +56,7 @@ describe('the stored home pages and collection words', () => {
     expect(title).toBeTruthy()
     expect(homeDocumentSchema.safeParse(older).success).toBe(true)
     // One-side words stored by the shop this one was built from still parse.
-    const oneSide = { introOneSide: { women: 'Our coats.' }, secondaryOneSide: { women: { label: 'How a coat is cut', href: '/journal/oxford-poplin-or-linen' } } }
+    const oneSide = { introOneSide: { women: 'Our shirts.' }, secondaryOneSide: { women: { label: 'How a shirt is cut', href: '/journal/oxford-poplin-or-linen' } } }
     expect(homeDocumentSchema.safeParse({ ...older, ...oneSide }).success).toBe(true)
     const bands = startingDocument('home.bands')
     // Our services became editable later: a value stored before it reads as the starting words.
@@ -203,27 +203,27 @@ describe('the stored home pages and collection words', () => {
 
 describe('the chalk-marked word', () => {
   it('is one of the headline’s words, as written, punctuation at the ends left off', () => {
-    expect(headlineWords('Coats for winter and travel')).toEqual(['Coats', 'for', 'winter', 'and', 'travel'])
-    expect(headlineWords('Wool, washed: “softly”. Women’s hand-felled hems')).toEqual(['Wool', 'washed', 'softly', 'Women’s', 'hand-felled', 'hems'])
-    expect(headlineWords('The coat, the coat')).toEqual(['The', 'coat', 'the'])
-    expect(chalkProblem('Coats for winter and travel', 'travel')).toBeNull()
-    expect(chalkProblem('Coats for winter and travel', 'Travel')).toMatch(/from the headline’s words/)
-    expect(chalkProblem('Coats for winter and travel', 'trav')).toMatch(/from the headline’s words/)
-    expect(chalkProblem('Coats for winter and travel', '')).toBe('Choose the word the running stitch goes under.')
+    expect(headlineWords('Shirts for summer and travel')).toEqual(['Shirts', 'for', 'summer', 'and', 'travel'])
+    expect(headlineWords('Linen, washed: “softly”. Men’s hand-rolled hems')).toEqual(['Linen', 'washed', 'softly', 'Men’s', 'hand-rolled', 'hems'])
+    expect(headlineWords('The shirt, the shirt')).toEqual(['The', 'shirt', 'the'])
+    expect(chalkProblem('Shirts for summer and travel', 'travel')).toBeNull()
+    expect(chalkProblem('Shirts for summer and travel', 'Travel')).toMatch(/from the headline’s words/)
+    expect(chalkProblem('Shirts for summer and travel', 'trav')).toMatch(/from the headline’s words/)
+    expect(chalkProblem('Shirts for summer and travel', '')).toBe('Choose the word the running stitch goes under.')
   })
 
   it('is refused by the schema when it is not a word of the headline', () => {
     const home = startingDocument('home.men')
     expect(homeDocumentSchema.safeParse(home).success).toBe(true)
-    const refused = homeDocumentSchema.safeParse({ ...home, headline: { text: 'The tweed coat', chalk: 'loden' } })
+    const refused = homeDocumentSchema.safeParse({ ...home, headline: { text: 'The linen shirt', chalk: 'denim' } })
     expect(refused.error?.issues[0]?.path).toEqual(['headline', 'chalk'])
   })
 
   it('marks the first place the word stands whole', () => {
-    expect(splitHeadline('Coats for winter and travel', 'travel')).toEqual({ before: 'Coats for winter and ', word: 'travel', after: '' })
+    expect(splitHeadline('Shirts for summer and travel', 'travel')).toEqual({ before: 'Shirts for summer and ', word: 'travel', after: '' })
     expect(splitHeadline('Travelling light, travel far', 'travel')).toEqual({ before: 'Travelling light, ', word: 'travel', after: ' far' })
-    expect(splitHeadline('The loden coat', 'loden')).toEqual({ before: 'The ', word: 'loden', after: ' coat' })
-    expect(splitHeadline('The loden coat', 'tweed')).toBeNull()
+    expect(splitHeadline('The linen shirt', 'linen')).toEqual({ before: 'The ', word: 'linen', after: ' shirt' })
+    expect(splitHeadline('The linen shirt', 'denim')).toBeNull()
   })
 })
 
@@ -251,11 +251,11 @@ describe('what is shown (src/lib/site/shown.ts)', () => {
 })
 
 describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
-  const shown = { products: new Set(['the-oxford-shirt', 'the-chambray-shirt', 'the-roll-neck']), stories: new Set(['caring-for-cotton-and-linen']), collections: new Set(['/women/coats-jackets', '/women/new-in']) }
+  const shown = { products: new Set(['the-oxford-shirt', 'the-chambray-shirt', 'the-band-collar-linen']), stories: new Set(['caring-for-cotton-and-linen']), collections: new Set(['/women/oxford-shirts', '/women/new-in']) }
 
   it('keeps the picks shown, in order, at most as many as the band holds', () => {
-    expect(shownPicks(['the-chambray-shirt', 'the-merino-crew', 'the-roll-neck'], shown.products, 2)).toEqual(['the-chambray-shirt', 'the-roll-neck'])
-    expect(shownPicks(['the-merino-crew'], shown.products, 2)).toEqual([])
+    expect(shownPicks(['the-chambray-shirt', 'the-missing-shirt', 'the-band-collar-linen'], shown.products, 2)).toEqual(['the-chambray-shirt', 'the-band-collar-linen'])
+    expect(shownPicks(['the-missing-shirt'], shown.products, 2)).toEqual([])
     expect(shownPicks(['the-oxford-shirt', 'the-oxford-shirt'], shown.products)).toEqual(['the-oxford-shirt'])
   })
 
@@ -264,20 +264,20 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
     expect(addressShown('/products/the-linen-shirt', shown)).toBe(false)
     expect(addressShown('/journal/how-a-shirt-should-fit', shown)).toBe(false)
     expect(addressShown('/journal/caring-for-cotton-and-linen#care', shown)).toBe(true)
-    expect(addressShown('/women/coats-jackets?colour=ink', shown)).toBe(true)
+    expect(addressShown('/women/oxford-shirts?colour=sky', shown)).toBe(true)
     expect(addressShown('/women/tailoring', shown)).toBe(false)
     expect(addressShown('/help/returns', shown)).toBe(true)
     expect(addressShown('https://example.com', shown)).toBe(true)
   })
 
   it('keeps one filled button: "Shop new in" stands in for a button whose page is not shown', () => {
-    expect(primaryLink({ label: 'Shop women’s coats', href: '/women/coats-jackets' }, 'women', shown)).toEqual({ label: 'Shop women’s coats', href: '/women/coats-jackets', standIn: false })
+    expect(primaryLink({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts' }, 'women', shown)).toEqual({ label: 'Shop Oxford shirts', href: '/women/oxford-shirts', standIn: false })
     expect(primaryLink({ label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, 'men', shown)).toEqual({ label: 'Shop new in', href: '/men/new-in', standIn: true })
   })
 
   it('takes the second link’s words for the state, and leaves it out when its page is not shown', () => {
-    const link = { label: 'How a coat is finished', href: '/journal/how-a-shirt-should-fit' }
-    const oneSide = { women: { label: 'How a coat is cut', href: '/journal/caring-for-cotton-and-linen' } }
+    const link = { label: 'How a shirt is finished', href: '/journal/how-a-shirt-should-fit' }
+    const oneSide = { women: { label: 'How a shirt is cut', href: '/journal/caring-for-cotton-and-linen' } }
     expect(secondaryLink(link, oneSide, both, { ...shown, stories: new Set(['how-a-shirt-should-fit']) })).toEqual(link)
     expect(secondaryLink(link, oneSide, womenOnly, shown)).toEqual(oneSide.women)
     expect(secondaryLink(link, oneSide, both, shown)).toBeNull()
@@ -287,16 +287,16 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
     const stories = [
       { slug: 'packing', side: 'women' as const },
       { slug: 'making', side: 'men' as const },
-      { slug: 'wool', side: 'both' as const },
-      { slug: 'fitting', side: 'both' as const },
+      { slug: 'linen', side: 'both' as const },
+      { slug: 'sizing', side: 'both' as const },
       { slug: 'cutting', side: 'both' as const },
     ]
     const slugs = (band: { lead: { slug: string } | null; rows: { slug: string }[] }) => [band.lead?.slug, ...band.rows.map((s) => s.slug)]
-    expect(slugs(journalBand([], stories, 'women'))).toEqual(['packing', 'making', 'wool', 'fitting'])
-    expect(slugs(journalBand([], stories, 'men'))).toEqual(['making', 'packing', 'wool', 'fitting'])
-    expect(slugs(journalBand(['cutting', 'wool'], stories, 'women'))).toEqual(['cutting', 'wool', 'packing', 'making'])
+    expect(slugs(journalBand([], stories, 'women'))).toEqual(['packing', 'making', 'linen', 'sizing'])
+    expect(slugs(journalBand([], stories, 'men'))).toEqual(['making', 'packing', 'linen', 'sizing'])
+    expect(slugs(journalBand(['cutting', 'linen'], stories, 'women'))).toEqual(['cutting', 'linen', 'packing', 'making'])
     // A chosen story no longer shown is skipped; the next chosen one leads.
-    expect(slugs(journalBand(['gone', 'fitting'], stories, 'women'))).toEqual(['fitting', 'packing', 'making', 'wool'])
+    expect(slugs(journalBand(['gone', 'sizing'], stories, 'women'))).toEqual(['sizing', 'packing', 'making', 'linen'])
     // One story in all: the lead alone, no rows (it takes the band's full width).
     expect(journalBand(['gone'], [stories[2]!], 'men')).toEqual({ lead: stories[2], rows: [] })
     expect(journalBand([], [], 'men')).toEqual({ lead: null, rows: [] })
@@ -335,7 +335,7 @@ describe('the collection words', () => {
     expect(emptyCollection({ side: 'women', kind: 'category', name: 'Shirts & blouses' }, words, womenOnly).text).toBe('We have no shirts or blouses in the shop yet.')
     expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'New shirts appear here as they arrive.' })
     expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'The sale is not on at the moment', text: 'Sale shirts appear here when a sale begins.' })
-    expect(emptySentence({ before: ' We have no ', after: '' }, 'Knitwear')).toBe('We have no knitwear')
+    expect(emptySentence({ before: ' We have no ', after: '' }, 'Overshirts')).toBe('We have no overshirts')
     // Words after the name that start with a full stop follow it without a space.
     expect(emptySentence({ before: 'We are still making', after: '.' }, 'Tailoring')).toBe('We are still making tailoring.')
   })
@@ -370,16 +370,16 @@ describe('the collection words', () => {
 
 describe('a collection’s editor', () => {
   it('names each field in its notes as staff read it, never by its place in the stored words', () => {
-    const notes = checkCopy([{ path: 'introductions.women/coats-jackets', text: 'Click here for coats!', kind: 'text', face: 'shop' }, { path: 'lookRows.0.caption', text: 'Worn together!', kind: 'text', face: 'shop' }], { facts: startingFacts }).notes
+    const notes = checkCopy([{ path: 'introductions.women/oxford-shirts', text: 'Click here for shirts!', kind: 'text', face: 'shop' }, { path: 'lookRows.0.caption', text: 'Worn together!', kind: 'text', face: 'shop' }], { facts: startingFacts }).notes
     expect(notes.length).toBeGreaterThan(0)
     for (const note of notes) expect(collectionFieldLabel(note.path)).not.toMatch(/introductions\.|lookRows\./)
-    expect(collectionFieldLabel('introductions.women/coats-jackets')).toBe('Words beside the heading')
+    expect(collectionFieldLabel('introductions.women/oxford-shirts')).toBe('Words beside the heading')
     expect(collectionFieldLabel('lookRows.0.caption')).toBe('Caption')
     expect(collectionFieldLabel('lookRows.1.productSlugs.2')).toBe('The pieces')
     expect(collectionFieldLabel('lookRows.0.image.alt')).toBe('Description of the photograph')
     expect(collectionFieldLabel('lookRows.0')).toBe('Shop the look')
     // A label already written for staff (another collection's problem) stays as it is.
-    expect(collectionFieldLabel('The shop-the-look row of Knitwear (Men)')).toBe('The shop-the-look row of Knitwear (Men)')
+    expect(collectionFieldLabel('The shop-the-look row of Linen shirts (Men)')).toBe('The shop-the-look row of Linen shirts (Men)')
   })
 })
 

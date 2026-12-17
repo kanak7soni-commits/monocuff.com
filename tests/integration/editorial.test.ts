@@ -205,14 +205,14 @@ describe('a database loaded before fittings, the atelier and careers were taken 
         { href: '/about/careers', section: 'house', slug: 'careers', sort: 99, published: credits!.published, status: 'published' },
       ])
       .returning({ id: contentPages.id })
-    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
+    const [care] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
     const [story] = await db
       .insert(journalStories)
-      .values({ slug: 'what-happens-at-a-fitting', published: wool!.published, status: 'published', storyDate: '2026-10-02', publishedAt: new Date() })
+      .values({ slug: 'what-happens-at-a-fitting', published: care!.published, status: 'published', storyDate: '2026-10-02', publishedAt: new Date() })
       .returning({ id: journalStories.id })
     await db.insert(contentRevisions).values([
       ...pages.map((page) => ({ kind: 'page' as const, ref: String(page.id), version: 1, snapshot: credits!.published, state: 'published' as const, note: 'Starting content' })),
-      { kind: 'story' as const, ref: String(story!.id), version: 1, snapshot: wool!.published, state: 'published' as const, note: 'Starting content' },
+      { kind: 'story' as const, ref: String(story!.id), version: 1, snapshot: care!.published, state: 'published' as const, note: 'Starting content' },
     ])
     const menus = async () => (await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.menus')))[0]!.published as Menus
     const before = await menus()

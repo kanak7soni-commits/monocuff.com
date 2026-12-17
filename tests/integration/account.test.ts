@@ -315,7 +315,7 @@ describe('guest order tracking', () => {
   })
 
   it('asks for both details in the right form, without counting it as an attempt', async () => {
-    const result = await trackOrder('the coat', '12345')
+    const result = await trackOrder('the shirt', '12345')
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.number).toMatch(/order number from your confirmation email/)

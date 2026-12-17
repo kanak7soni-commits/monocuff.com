@@ -219,18 +219,18 @@ describe('QuantityStepper', () => {
 
 describe('Navigation and disclosure', () => {
   it('Breadcrumbs mark the last item as the current page, without a link', () => {
-    const markup = html(h(Breadcrumbs, { items: [{ label: 'Women', href: '/women' }, { label: 'Coats & jackets', href: '/women/coats' }] }))
+    const markup = html(h(Breadcrumbs, { items: [{ label: 'Home', href: '/' }, { label: 'Oxford shirts', href: '/men/oxford-shirts' }] }))
     expect(markup).toContain('aria-label="Breadcrumb"')
-    expect(markup).toContain('href="/women"')
-    expect(markup).not.toContain('href="/women/coats"')
-    expect(markup).toMatch(/aria-current="page"[^>]*>Coats &amp; jackets/)
+    expect(markup).toContain('href="/"')
+    expect(markup).not.toContain('href="/men/oxford-shirts"')
+    expect(markup).toMatch(/aria-current="page"[^>]*>Oxford shirts/)
   })
 
   it('Accordion works without scripts and opens the first section when asked', () => {
     const markup = html(
       h(Accordion, {
         items: [
-          { id: 'description', title: 'Description', content: 'A long coat.', defaultOpen: true },
+          { id: 'description', title: 'Description', content: 'A button-down in Oxford cotton.', defaultOpen: true },
           { id: 'fabric-care', title: 'Fabric & care', content: 'Dry clean only.' },
         ],
       }),
@@ -308,14 +308,14 @@ describe('Signals and finishing', () => {
   })
 
   it('WovenLabel keeps the words as written; capitals come from the style', () => {
-    expect(text(html(h(WovenLabel, { children: 'Made in Portugal' })))).toBe('Made in Portugal')
+    expect(text(html(h(WovenLabel, { children: 'Made in India' })))).toBe('Made in India')
   })
 
   it('ToastCard shows the message, the item and the action', () => {
     const markup = html(
-      h(ToastCard, { message: 'Added to your bag', detail: 'The Oxford Shirt, Ink, size S (UK 8)', action: { label: 'View bag', href: '/bag' } }),
+      h(ToastCard, { message: 'Added to your bag', detail: 'The Oxford Shirt, Sky, size S (38)', action: { label: 'View bag', href: '/bag' } }),
     )
-    expect(text(markup)).toBe('Added to your bag The Oxford Shirt, Ink, size S (UK 8) View bag')
+    expect(text(markup)).toBe('Added to your bag The Oxford Shirt, Sky, size S (38) View bag')
     expect(markup).toContain('href="/bag"')
   })
 })

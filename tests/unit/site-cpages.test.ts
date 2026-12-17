@@ -71,11 +71,11 @@ describe('the starting content in each state (spec/SIDES.md §12.4)', () => {
     const gallery: Block = {
       type: 'gallery',
       images: [
-        { src: '/images/fabrics/loden.jpg', alt: 'Loden, folded on a table in soft light', shownWhen: ['both', 'men'] },
-        { src: '/images/fabrics/wool-flannel.jpg', alt: 'Grey wool flannel, close up on a table' },
+        { src: '/images/fabrics/denim.jpg', alt: 'Denim, folded on a table in soft light', shownWhen: ['both', 'men'] },
+        { src: '/images/fabrics/chambray.jpg', alt: 'Grey chambray, close up on a table' },
       ],
     }
-    expect(blocksFor([gallery], 'women')).toEqual([{ type: 'image', layout: 'aside', src: '/images/fabrics/wool-flannel.jpg', alt: 'Grey wool flannel, close up on a table' }])
+    expect(blocksFor([gallery], 'women')).toEqual([{ type: 'image', layout: 'aside', src: '/images/fabrics/chambray.jpg', alt: 'Grey chambray, close up on a table' }])
     expect(blocksFor([gallery], 'both')).toHaveLength(1)
     expect(blocksFor([gallery], 'both')[0]!.type).toBe('gallery')
   })
@@ -83,17 +83,17 @@ describe('the starting content in each state (spec/SIDES.md §12.4)', () => {
 
 describe('the live checks of side conditions', () => {
   it('flags two photographs in a row of which both or neither show in a state', () => {
-    const photo = (shownWhen: Block['shownWhen']): Block => ({ type: 'image', src: '/images/fabrics/loden.jpg', alt: 'Loden, folded on a table in soft light', shownWhen })
+    const photo = (shownWhen: Block['shownWhen']): Block => ({ type: 'image', src: '/images/fabrics/denim.jpg', alt: 'Denim, folded on a table in soft light', shownWhen })
     expect(sideNotes([photo(['both', 'men']), photo(['women'])])).toEqual([])
     expect(sideNotes([photo(['both', 'men']), photo(['both', 'women'])])).toEqual([{ path: 'blocks.1', message: 'In one of the three states, both photographs or neither show.' }])
   })
 
   it('flags a heading with nothing under it in a state it shows in', () => {
     const blocks: Block[] = [
-      { type: 'h2', text: 'Coats', id: 'coats' },
-      { type: 'p', text: 'Loden coats.', shownWhen: ['both', 'men'] },
-      { type: 'h2', text: 'Gloves', id: 'gloves' },
-      { type: 'p', text: 'Leather gloves.' },
+      { type: 'h2', text: 'Collars', id: 'collars' },
+      { type: 'p', text: 'Button-down collars.', shownWhen: ['both', 'men'] },
+      { type: 'h2', text: 'Cuffs', id: 'cuffs' },
+      { type: 'p', text: 'Single-button cuffs.' },
     ]
     expect(sideNotes(blocks)).toEqual([{ path: 'blocks.0', message: 'Nothing under this heading shows while the shop sells women only. Set the heading to show only when its words do.' }])
   })
@@ -127,8 +127,8 @@ describe('the section editor’s helpers', () => {
   it('works out a heading’s address from its words, kept apart from the others', () => {
     expect(anchorFor('Refunds & exchanges')).toBe('refunds-exchanges')
     expect(anchorFor('What’s included?')).toBe('whats-included')
-    expect(anchorFor('Gloves', ['gloves'])).toBe('gloves-2')
-    expect(anchorFor('Gloves', ['gloves', 'gloves-2'])).toBe('gloves-3')
+    expect(anchorFor('Cuffs', ['cuffs'])).toBe('cuffs-2')
+    expect(anchorFor('Cuffs', ['cuffs', 'cuffs-2'])).toBe('cuffs-3')
     expect(anchorFor('')).toBe('section')
     expect(anchorFor('a'.repeat(90))).toHaveLength(56)
   })

@@ -288,7 +288,7 @@ describe('documents with drafts', () => {
         form({
           key: 'home.women',
           version: String(before),
-          value: JSON.stringify({ ...home, hero: { ...home.hero, src: 'https://other.example/coat.jpg', width: 2000, height: 1333 }, primary: { ...home.primary, href: '/\\other.example' } }),
+          value: JSON.stringify({ ...home, hero: { ...home.hero, src: 'https://other.example/shirt.jpg', width: 2000, height: 1333 }, primary: { ...home.primary, href: '/\\other.example' } }),
           intent: 'publish',
         }),
       ),
@@ -436,7 +436,7 @@ describe('journal stories', () => {
 
   it('refuse a product that is not in the shop and a Read next story that does not exist', async () => {
     const base = startingStories()[0]!.document
-    const result = await createStory(await actor('owner'), { slug: 'nothing-here', document: { ...base, productSlugs: ['the-paper-coat'], readNext: 'no-such-story' } })
+    const result = await createStory(await actor('owner'), { slug: 'nothing-here', document: { ...base, productSlugs: ['the-missing-shirt'], readNext: 'no-such-story' } })
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['productSlugs.0']).toMatch(/not in the shop/)
@@ -484,16 +484,16 @@ describe('the photographs library', () => {
   })
 
   it('changes a photograph’s name, description and credit (audited, never by an assistant), and the home pages credit it', async () => {
-    const uploaded = await uploadPhotograph(await actor('manager'), await jpeg(), { name: 'Reading coat on a wet street', alt: 'A woman in a long ink coat crosses a wet street at dusk.', credit: null })
+    const uploaded = await uploadPhotograph(await actor('manager'), await jpeg(), { name: 'Linen shirt on a washing line', alt: 'A white linen shirt drying on a line in the shade.', credit: null })
     expect(uploaded.ok).toBe(true)
     if (!uploaded.ok) return
     const id = String(uploaded.photo.id)
-    const details = { id, name: 'Reading coat, wet street', alt: 'A woman in a long ink coat crosses a wet street at dusk, the lamps lit.', credit: 'Studio Kala' }
+    const details = { id, name: 'Linen shirt, washing line', alt: 'A white linen shirt drying on a line in the shade, late afternoon.', credit: 'Studio Kala' }
     // Without a credit, nothing is said under it.
     expect(await photographCredit(uploaded.photo.src, store.name)).toBeNull()
 
     expect((await as('assistant', () => updatePhotographAction(null, form(details)))).ok).toBe(false)
-    expect((await db.select().from(media).where(eq(media.id, uploaded.photo.id!)))[0]).toMatchObject({ name: 'Reading coat on a wet street', credit: null })
+    expect((await db.select().from(media).where(eq(media.id, uploaded.photo.id!)))[0]).toMatchObject({ name: 'Linen shirt on a washing line', credit: null })
 
     cache.tags = []
     expect((await as('manager', () => updatePhotographAction(null, form(details)))).ok).toBe(true)

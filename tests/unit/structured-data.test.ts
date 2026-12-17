@@ -29,20 +29,20 @@ import { JsonLd } from '@/ui/JsonLd'
 beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.monocuff.com'))
 afterEach(() => vi.unstubAllEnvs())
 
-const inkCoat: ProductLdInput = {
+const oxfordShirt: ProductLdInput = {
   slug: 'the-oxford-shirt',
   name: 'The Oxford Shirt',
-  fabricLine: 'in double-faced wool',
-  summary: 'A long, single-breasted coat in double-faced wool, with no lining at the front.',
+  fabricLine: 'in Oxford cotton',
+  summary: 'An everyday button-down in soft Oxford cotton, with a chest pocket and a curved hem.',
   side: 'women',
   price: rupees(68_500),
   compareAtPrice: null,
   rating: 48,
   reviewCount: 32,
-  category: { name: 'Coats & jackets' },
-  fabric: { name: 'Double-faced wool' },
-  colours: [{ name: 'Ink' }, { name: 'Loden' }, { name: 'Tobacco' }],
-  details: { styleCode: '0412-09', countryOfOrigin: 'Portugal' },
+  category: { name: 'Oxford shirts' },
+  fabric: { name: 'Oxford cotton' },
+  colours: [{ name: 'White' }, { name: 'Sky' }, { name: 'Pink' }],
+  details: { styleCode: '0412-09', countryOfOrigin: 'India' },
   images: [
     { src: '/images/products/oxford-shirt/2-front.jpg', role: 'gallery' },
     { src: '/images/products/oxford-shirt/1-full-length.jpg', role: 'main' },
@@ -57,7 +57,7 @@ const get = (value: unknown, ...keys: (string | number)[]): unknown =>
 describe('serializeJsonLd', () => {
   it('escapes characters that could end the script element', () => {
     const json = serializeJsonLd(
-      productJsonLd({ ...inkCoat, summary: 'Wool </script><script>alert(1)</script> & <!-- more' }, S),
+      productJsonLd({ ...oxfordShirt, summary: 'Cotton </script><script>alert(1)</script> & <!-- more' }, S),
     )
     expect(json).not.toMatch(/[<>]/)
     expect(json).not.toContain('&')
@@ -65,7 +65,7 @@ describe('serializeJsonLd', () => {
     expect(json).toContain('\\u0026')
   })
   it('round-trips to the same value', () => {
-    const doc = productJsonLd({ ...inkCoat, summary: 'Line one\u2028line two <b>&</b>' }, S)
+    const doc = productJsonLd({ ...oxfordShirt, summary: 'Line one\u2028line two <b>&</b>' }, S)
     expect(JSON.parse(serializeJsonLd(doc))).toEqual(JSON.parse(JSON.stringify(doc)))
     expect(serializeJsonLd(doc)).not.toContain('\u2028')
   })
@@ -74,13 +74,13 @@ describe('serializeJsonLd', () => {
 describe('<JsonLd>', () => {
   it('renders one script element whose text cannot close it early', () => {
     const html = renderToStaticMarkup(
-      h(JsonLd, { data: productJsonLd({ ...inkCoat, name: 'Coat</script><script>alert(1)</script>' }, S), id: 'product-ld' }),
+      h(JsonLd, { data: productJsonLd({ ...oxfordShirt, name: 'Shirt</script><script>alert(1)</script>' }, S), id: 'product-ld' }),
     )
     expect(html.startsWith('<script id="product-ld" type="application/ld+json">')).toBe(true)
     expect(html.match(/<\/script>/g)).toHaveLength(1)
     expect(html).not.toContain('<script>alert')
     const json = html.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, '')
-    expect(JSON.parse(json)).toMatchObject({ '@type': 'Product', name: 'Coat</script><script>alert(1)</script>' })
+    expect(JSON.parse(json)).toMatchObject({ '@type': 'Product', name: 'Shirt</script><script>alert(1)</script>' })
   })
 })
 
@@ -188,7 +188,7 @@ describe('organisation and website', () => {
 
 describe('productJsonLd', () => {
   it('describes the product and its offer in rupees', () => {
-    const doc = productJsonLd(inkCoat, S, { stock: 18 })
+    const doc = productJsonLd(oxfordShirt, S, { stock: 18 })
     expect(doc).toMatchObject({
       '@context': 'https://schema.org',
       '@type': 'Product',
@@ -196,9 +196,9 @@ describe('productJsonLd', () => {
       url: 'https://www.monocuff.com/products/the-oxford-shirt',
       sku: '0412-09',
       brand: { '@type': 'Brand', name: 'monocuff' },
-      material: 'Double-faced wool',
-      color: 'Ink, Loden, Tobacco',
-      countryOfOrigin: { '@type': 'Country', name: 'Portugal' },
+      material: 'Oxford cotton',
+      color: 'White, Sky, Pink',
+      countryOfOrigin: { '@type': 'Country', name: 'India' },
       audience: { suggestedGender: 'female' },
       offers: {
         '@type': 'Offer',
@@ -214,7 +214,7 @@ describe('productJsonLd', () => {
       },
     })
     // One shirt below the threshold carries the standard fee.
-    expect(get(productJsonLd({ ...inkCoat, price: 699_00, compareAtPrice: null }, S), 'offers', 'shippingDetails')).toMatchObject({
+    expect(get(productJsonLd({ ...oxfordShirt, price: 699_00, compareAtPrice: null }, S), 'offers', 'shippingDetails')).toMatchObject({
       shippingRate: { value: '79.00', currency: 'INR' },
       deliveryTime: { handlingTime: { minValue: 1, maxValue: 1 } },
     })
@@ -223,31 +223,31 @@ describe('productJsonLd', () => {
     ])
   })
   it('lists photographs only, main image first, as absolute URLs', () => {
-    expect(get(productJsonLd(inkCoat, S), 'image')).toEqual([
+    expect(get(productJsonLd(oxfordShirt, S), 'image')).toEqual([
       'https://www.monocuff.com/images/products/oxford-shirt/1-full-length.jpg',
       'https://www.monocuff.com/images/products/oxford-shirt/2-front.jpg',
     ])
   })
   it('includes the rating out of five when there are reviews', () => {
-    expect(get(productJsonLd(inkCoat, S), 'aggregateRating')).toEqual({
+    expect(get(productJsonLd(oxfordShirt, S), 'aggregateRating')).toEqual({
       '@type': 'AggregateRating',
       ratingValue: '4.8',
       bestRating: '5',
       worstRating: '1',
       reviewCount: 32,
     })
-    expect(get(productJsonLd({ ...inkCoat, rating: null, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
-    expect(get(productJsonLd({ ...inkCoat, rating: 45, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
+    expect(get(productJsonLd({ ...oxfordShirt, rating: null, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
+    expect(get(productJsonLd({ ...oxfordShirt, rating: 45, reviewCount: 0 }, S), 'aggregateRating')).toBeUndefined()
   })
   it('follows live stock for availability', () => {
-    expect(get(productJsonLd(inkCoat, S, { stock: { 1: 0, 2: 0 } }), 'offers', 'availability')).toBe('https://schema.org/OutOfStock')
-    expect(get(productJsonLd(inkCoat, S, { stock: { 1: 2, 2: 0 } }), 'offers', 'availability')).toBe(
+    expect(get(productJsonLd(oxfordShirt, S, { stock: { 1: 0, 2: 0 } }), 'offers', 'availability')).toBe('https://schema.org/OutOfStock')
+    expect(get(productJsonLd(oxfordShirt, S, { stock: { 1: 2, 2: 0 } }), 'offers', 'availability')).toBe(
       'https://schema.org/LimitedAvailability',
     )
-    expect(get(productJsonLd(inkCoat, S), 'offers', 'availability')).toBeUndefined()
+    expect(get(productJsonLd(oxfordShirt, S), 'offers', 'availability')).toBeUndefined()
   })
   it('shows the sale price with the earlier price struck through', () => {
-    const doc = productJsonLd({ ...inkCoat, price: rupees(47_950), compareAtPrice: rupees(68_500) }, S)
+    const doc = productJsonLd({ ...oxfordShirt, price: rupees(47_950), compareAtPrice: rupees(68_500) }, S)
     expect(get(doc, 'offers', 'price')).toBe('47950.00')
     expect(get(doc, 'offers', 'priceSpecification', 1)).toEqual({
       '@type': 'UnitPriceSpecification',
@@ -258,8 +258,8 @@ describe('productJsonLd', () => {
     })
   })
   it('marks men’s and unisex pieces', () => {
-    expect(get(productJsonLd({ ...inkCoat, side: 'men' }, S), 'audience', 'suggestedGender')).toBe('male')
-    expect(get(productJsonLd({ ...inkCoat, side: 'unisex' }, S), 'audience', 'suggestedGender')).toBe('unisex')
+    expect(get(productJsonLd({ ...oxfordShirt, side: 'men' }, S), 'audience', 'suggestedGender')).toBe('male')
+    expect(get(productJsonLd({ ...oxfordShirt, side: 'unisex' }, S), 'audience', 'suggestedGender')).toBe('unisex')
   })
 })
 
@@ -267,12 +267,12 @@ describe('breadcrumbJsonLd', () => {
   it('numbers the trail and links every step that has a page', () => {
     const doc = breadcrumbJsonLd([
       { label: 'Women', href: '/women' },
-      { label: 'Coats & jackets', href: '/women/coats-jackets' },
+      { label: 'Oxford shirts', href: '/men/oxford-shirts' },
       { label: 'The Oxford Shirt' },
     ])
     expect(get(doc, 'itemListElement')).toEqual([
       { '@type': 'ListItem', position: 1, name: 'Women', item: 'https://www.monocuff.com/women' },
-      { '@type': 'ListItem', position: 2, name: 'Coats & jackets', item: 'https://www.monocuff.com/women/coats-jackets' },
+      { '@type': 'ListItem', position: 2, name: 'Oxford shirts', item: 'https://www.monocuff.com/men/oxford-shirts' },
       { '@type': 'ListItem', position: 3, name: 'The Oxford Shirt', item: undefined },
     ])
   })

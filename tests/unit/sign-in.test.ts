@@ -40,7 +40,7 @@ describe('safeReturnPath', () => {
   it('keeps paths on this site, with their query and fragment', () => {
     expect(safeReturnPath('/women')).toBe('/women')
     expect(safeReturnPath('/checkout')).toBe('/checkout')
-    expect(safeReturnPath('/women/coats-jackets?size=S&sort=new#grid')).toBe('/women/coats-jackets?size=S&sort=new#grid')
+    expect(safeReturnPath('/men/oxford-shirts?size=S&sort=new#grid')).toBe('/men/oxford-shirts?size=S&sort=new#grid')
     expect(safeReturnPath('/account/orders/MC-0396')).toBe('/account/orders/MC-0396')
   })
 

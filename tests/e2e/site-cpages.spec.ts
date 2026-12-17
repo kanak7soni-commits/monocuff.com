@@ -50,8 +50,8 @@ test.afterAll(async ({ browser }) => {
   }
   const [journal] = await db<{ version: number }[]>`select version from site_documents where key = 'journal.index'`
   if (journal && journal.version > 1) await restoreStarting(browser, '/admin/site/journal/intro', { publish: true })
-  const [wool] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'caring-for-cotton-and-linen'`
-  if (wool && wool.version > 1) await restoreStarting(browser, `/admin/site/journal/${wool.id}`, { publish: true })
+  const [care] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'caring-for-cotton-and-linen'`
+  if (care && care.version > 1) await restoreStarting(browser, `/admin/site/journal/${care.id}`, { publish: true })
   await db`delete from content_pages where href like '/help/shirt-care-%'`
   await db`delete from journal_stories where slug like 'mending-a-favourite-shirt-%'`
   const leftover = await db<{ url: string }[]>`select url from media where name like 'E2E %'`

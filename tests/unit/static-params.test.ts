@@ -11,7 +11,7 @@ import { atLeastOne, NO_PAGE, slugParams } from '@/lib/static-params'
 
 describe('static params never empty', () => {
   it('passes a list through and gives one placeholder for none', () => {
-    expect(slugParams(['the-oxford-shirt', 'the-merino-crew'])).toEqual([{ slug: 'the-oxford-shirt' }, { slug: 'the-merino-crew' }])
+    expect(slugParams(['the-oxford-shirt', 'the-linen-shirt'])).toEqual([{ slug: 'the-oxford-shirt' }, { slug: 'the-linen-shirt' }])
     expect(slugParams([])).toEqual([{ slug: NO_PAGE }])
     expect(atLeastOne([], { side: 'women', category: 'none' })).toEqual([{ side: 'women', category: 'none' }])
     expect(atLeastOne([{ id: 1 }], { id: 0 })).toEqual([{ id: 1 }])

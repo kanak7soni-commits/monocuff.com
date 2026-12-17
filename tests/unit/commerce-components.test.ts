@@ -25,16 +25,16 @@ const inkCoat = {
   slug: 'the-pinstripe-shirt',
   href: '/products/the-pinstripe-shirt',
   name: 'The Pinstripe Shirt',
-  fabricLine: 'in double-faced wool',
+  fabricLine: 'in cotton poplin',
   side: 'women' as const,
   price: 68_500_00,
   compareAtPrice: null,
   label: 'New season',
-  image: { src: '/images/products/pinstripe-shirt/1-full-length.jpg', width: 1600, height: 2400, alt: 'A woman in a long ink-black wool coat' },
+  image: { src: '/images/products/pinstripe-shirt/1-full-length.jpg', width: 1600, height: 2400, alt: 'The Pinstripe Shirt in navy, laid flat, seen from the front' },
   hoverImage: { src: '/images/products/pinstripe-shirt/6-fog-full-length.jpg', width: 1600, height: 2400, alt: 'The Pinstripe Shirt in the fog' },
   colours: [
     { name: 'Ink', hex: '#22273A' },
-    { name: 'Loden', hex: '#5B5E45' },
+    { name: 'Olive', hex: '#5B5E45' },
     { name: 'Tobacco', hex: '#9A7A55' },
   ],
 }
@@ -49,7 +49,7 @@ describe('ProductCard', () => {
     expect(html).toContain('href="/products/the-pinstripe-shirt"')
     const link = html.slice(html.indexOf('<a '), html.indexOf('</a>'))
     // The link holds the words in reading order; the photograph and the heart are outside it.
-    expect(link.replace(/<[^>]+>/g, '')).toMatch(/^New season\s*The Pinstripe Shirt in double-faced wool\s*₹68,500\s*3 colours\s*Only 2 left in M$/)
+    expect(link.replace(/<[^>]+>/g, '')).toMatch(/^New season\s*The Pinstripe Shirt in cotton poplin\s*₹68,500\s*3 colours\s*Only 2 left in M$/)
     expect(link).not.toContain('<img')
     expect(link).not.toContain('<button')
     expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add the Pinstripe Shirt to your wishlist"/)
@@ -58,14 +58,14 @@ describe('ProductCard', () => {
   it('shows the label, name, fabric, price, colours and stock line', () => {
     expect(html).toContain('New season')
     expect(html).toContain('The Pinstripe Shirt')
-    expect(html).toContain('in double-faced wool')
+    expect(html).toContain('in cotton poplin')
     expect(html).toContain('₹68,500')
     expect(html).toContain('3 colours')
     expect(html).toContain('Only 2 left in M')
   })
 
   it('describes the photograph and keeps the second view out of the reading order', () => {
-    expect(html).toContain('alt="A woman in a long ink-black wool coat"')
+    expect(html).toContain('alt="The Pinstripe Shirt in navy, laid flat, seen from the front"')
     expect(html).toContain('alt=""')
     expect(html).toMatch(/sizes="\(min-width: 1440px\) 422px/)
   })
@@ -172,7 +172,7 @@ describe('ColourPicker', () => {
       h(ColourPicker, {
         colours: [
           { id: 1, name: 'Ink', hex: '#22273A' },
-          { id: 2, name: 'Loden', hex: '#5B5E45', soldOut: true },
+          { id: 2, name: 'Olive', hex: '#5B5E45', soldOut: true },
         ],
         value: 1,
         onChange: () => {},
@@ -184,9 +184,9 @@ describe('ColourPicker', () => {
   })
 
   it('shows one colour without a control', () => {
-    const html = renderToStaticMarkup(h(ColourPicker, { colours: [{ id: 9, name: 'Loden', hex: '#5B5E45' }], value: 9, onChange: () => {} }))
+    const html = renderToStaticMarkup(h(ColourPicker, { colours: [{ id: 9, name: 'Olive', hex: '#5B5E45' }], value: 9, onChange: () => {} }))
     expect(html).not.toContain('<button')
-    expect(html).toContain('Loden')
+    expect(html).toContain('Olive')
   })
 })
 

@@ -14,9 +14,10 @@ describe('GST on apparel', () => {
     expect(gstRatePercent(apparel, rupees(2_626))).toBe(18)
   })
   it('matches the desktop bag on the canvas: ₹88,300 includes ₹13,469 GST', () => {
-    const coat = inclusiveBreakdown(apparel, rupees(68_500), 1)
-    const slip = inclusiveBreakdown(apparel, rupees(19_800), 1)
-    expect(Math.round((coat.tax + slip.tax) / 100)).toBe(13_469)
+    // The two pieces in the canvas's bag, drawn for the old shop.
+    const first = inclusiveBreakdown(apparel, rupees(68_500), 1)
+    const second = inclusiveBreakdown(apparel, rupees(19_800), 1)
+    expect(Math.round((first.tax + second.tax) / 100)).toBe(13_469)
   })
   it('keeps taxable + tax equal to the price', () => {
     const b = inclusiveBreakdown(apparel, rupees(59_500), 2)

@@ -41,6 +41,6 @@ describe('the proxy matcher', () => {
   })
 
   it('sends the shop’s pages through the proxy', () => {
-    for (const path of ['/', '/women', '/products/the-oxford-shirt', '/women/coats-jackets.rsc']) expect(reachesProxy(path), path).toBe(true)
+    for (const path of ['/', '/women', '/products/the-oxford-shirt', '/men/oxford-shirts.rsc']) expect(reachesProxy(path), path).toBe(true)
   })
 })

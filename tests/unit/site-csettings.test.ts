@@ -183,11 +183,11 @@ describe('refunds and the product page follow the promises', () => {
       },
       delivery: { ...startingSettings.delivery, expressCities: 'Mumbai and Pune', standardDays: { metro: 2, sameState: 3, rest: 6, remote: 9 } },
     })
-    const [delivery, returns, cod] = deliveryParagraphs(68_500_00, 'Coat', settings)
+    const [delivery, returns, cod] = deliveryParagraphs(68_500_00, 'Shirt', settings)
     expect(delivery).toBe(
       'Free delivery on orders of ₹1,499 or more, and ₹99 on smaller orders. We deliver in 2 to 6 working days from dispatch to most PIN codes. Express next-day delivery is available in Mumbai and Pune for ₹900 when you order by 11 am.',
     )
-    expect(returns).toBe('Free returns within 21 days, with doorstep pickup. We refund to your original payment method within 2 to 4 working days of receiving the coat.')
+    expect(returns).toBe('Free returns within 21 days, with doorstep pickup. We refund to your original payment method within 2 to 4 working days of receiving the shirt.')
     expect(cod).toBe('Cash on delivery is available on orders up to ₹70,000, for a fee of ₹59.')
     // Standard delivery free whatever the order, express off and no fee for cash: nothing said of them.
     const plain = settingsWith({ policies: { freeDeliveryFrom: 0, expressOn: false, codFee: 0 } })
@@ -201,7 +201,7 @@ describe('the store’s details everywhere', () => {
     const settings = settingsWith({ store: { name: 'Loom & Co' }, contact: { legalName: 'Loom and Company LLP', gstin: '29ABCDE1234F1Z5' } })
     expect(titleTemplate(settings.store.name)).toBe('%s | Loom & Co')
     expect(organizationNode(settings)).toMatchObject({ name: 'Loom & Co', legalName: 'Loom and Company LLP', taxID: '29ABCDE1234F1Z5' })
-    const product = { slug: 'x', name: 'The Coat', fabricLine: 'in wool', summary: 'A coat.', side: 'women', price: 100_00, compareAtPrice: null, rating: null, reviewCount: 0, category: { name: 'Coats' }, fabric: null, colours: [], details: { styleCode: '1', countryOfOrigin: 'India' }, images: [] } as unknown as ProductLdInput
+    const product = { slug: 'x', name: 'The Shirt', fabricLine: 'in cotton', summary: 'A shirt.', side: 'women', price: 100_00, compareAtPrice: null, rating: null, reviewCount: 0, category: { name: 'Coats' }, fabric: null, colours: [], details: { styleCode: '1', countryOfOrigin: 'India' }, images: [] } as unknown as ProductLdInput
     const offer = (productJsonLd(product, settingsWith({ policies: { returnDays: 15 } })) as Record<string, unknown>).offers as Record<string, Record<string, unknown>>
     expect(offer.hasMerchantReturnPolicy!.merchantReturnDays).toBe(15)
     expect(carriers('Blue Dart')[0]).toBe('Blue Dart')

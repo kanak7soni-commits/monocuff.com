@@ -80,7 +80,7 @@ describe('size recommendation', () => {
 })
 
 describe('where a long garment falls', () => {
-  it('matches the SizeGuide board for a long coat', () => {
+  it('matches the SizeGuide board for a long garment', () => {
     expect(lengthNote({ lengthCm: 130, heightCm: 167.5, unit: 'cm' })).toBe(
       'It will fall about 35 cm below your knee, just above the ankle.',
     )
@@ -150,7 +150,7 @@ describe('gallery grid', () => {
     expect(frameKind(flat)).toBe('flat')
   })
 
-  it('lays out the Product board: four cells, the coat worn closed across both, the drawing beside the measurements', () => {
+  it('lays out the Product board: four cells, the closed view across both, the drawing beside the measurements', () => {
     const board = [portrait('front', 'main'), portrait('full'), portrait('back'), landscape('fabric', 'detail'), landscape('closed'), flat]
     expect(arrangeGallery(board, true)).toEqual({ images: board, flatLayout: 'beside' })
   })
