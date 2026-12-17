@@ -5,7 +5,7 @@
 .home {
   --home-gap: clamp(56px, 26.3px + 7.62vw, 136px);
 
-  padding-bottom: 0;
+  padding-bottom: var(--home-gap);
 }
 
 .section {
@@ -125,10 +125,14 @@
   padding-top: 24px;
 }
 
+/*
+ * The headline on one line where it fits, as on the mocks: the h1 size on phones, and from 768 px
+ * the display size, held to the width of the column beside the picture.
+ */
 .display {
-  font-size: var(--fs-display);
+  font-size: var(--fs-h1);
   font-weight: var(--fw-heading);
-  line-height: 1;
+  line-height: 1.02;
   letter-spacing: -0.028em;
   text-wrap: balance;
 }
@@ -185,6 +189,10 @@
     grid-row: 1;
     gap: 20px;
     padding-top: 8px;
+  }
+
+  .display {
+    font-size: min(var(--fs-display), 4.6vw);
   }
 
   .introParagraph {
@@ -709,10 +717,6 @@
  * each opening its help page, and help with size with the WhatsApp link. Their lines are in the shop
  * face, so the amounts the settings decide can be stated.
  */
-.services {
-  padding-bottom: clamp(64px, 40px + 6vw, 136px);
-}
-
 .services .h2 {
   margin-bottom: 20px;
 }
