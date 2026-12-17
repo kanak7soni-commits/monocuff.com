@@ -183,7 +183,7 @@ test('a journal story published in the office leads the home page’s journal ba
   const slug = `${STORY_PREFIX}${testInfo.project.name}`
   const title = 'A shirt for the monsoon'
   // A draft written by a colleague (a copy of a story's words with its own title and the newest date).
-  const [source] = await db<{ published: Record<string, unknown> }[]>`select published from journal_stories where slug = 'wool-that-lasts'`
+  const [source] = await db<{ published: Record<string, unknown> }[]>`select published from journal_stories where slug = 'caring-for-cotton-and-linen'`
   const draft = { ...source!.published, title, side: 'men', date: '2026-10-30' }
   const [row] = await db<{ id: number }[]>`
     insert into journal_stories (slug, draft, status, version, story_date)
@@ -194,7 +194,7 @@ test('a journal story published in the office leads the home page’s journal ba
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/')
     const band = shop.getByRole('region', { name: 'From the journal' })
-    await expect(band.getByRole('heading', { level: 3 }).first()).toHaveText('Notes from the cutting table: making the Reading Coat')
+    await expect(band.getByRole('heading', { level: 3 }).first()).toHaveText('How a shirt should fit')
     await expect(band.getByRole('link', { name: title, exact: true })).toHaveCount(0)
 
     await signIn(page, 'manager', `/admin/site/journal/${row!.id}`)
@@ -205,7 +205,7 @@ test('a journal story published in the office leads the home page’s journal ba
     // The newest story leads; the three newest of the rest follow.
     await shop.goto('/')
     await expect(band.getByRole('heading', { level: 3 }).first()).toHaveText(title)
-    await expect(band.getByRole('heading', { level: 3 })).toHaveText([title, 'Notes from the cutting table: making the Reading Coat', 'Wool that lasts: brushing, airing and storing a coat through the monsoon', 'Why we still cut one layer at a time'])
+    await expect(band.getByRole('heading', { level: 3 })).toHaveText([title, 'How a shirt should fit', 'Caring for cotton and linen', 'Oxford, poplin or linen'])
     await band.getByRole('link', { name: title, exact: true }).first().click()
     await expect(shop).toHaveURL(new RegExp(`/journal/${slug}$`))
     await shop.close()
@@ -218,7 +218,7 @@ test('a journal story published in the office leads the home page’s journal ba
   }
   const check = await browser.newPage()
   await check.goto('/')
-  await expect(check.getByRole('region', { name: 'From the journal' }).getByRole('heading', { level: 3 }).first()).toHaveText('Notes from the cutting table: making the Reading Coat')
+  await expect(check.getByRole('region', { name: 'From the journal' }).getByRole('heading', { level: 3 }).first()).toHaveText('How a shirt should fit')
   await check.close()
 })
 

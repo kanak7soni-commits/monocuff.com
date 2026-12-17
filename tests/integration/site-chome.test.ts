@@ -152,11 +152,11 @@ describe('Site, Home pages: a home page through the actions', () => {
   it('refuses a product or a story that does not exist, and a chalk word not in the headline, each by its field', async () => {
     const v = await versionOf('home.men')
     const start = startingDocument('home.men')
-    const result = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['wool-that-lasts', 'no-such-story'], headline: { text: 'Shirts for every day', chalk: 'travel' } }, v, 'publish')
+    const result = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'], headline: { text: 'Shirts for every day', chalk: 'travel' } }, v, 'publish')
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.fieldErrors?.['headline.chalk']).toMatch(/headline’s words/)
-    const again = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['wool-that-lasts', 'no-such-story'] }, v, 'publish')
+    const again = await save('manager', 'home.men', { ...start, look: ['the-chambray-shirt', 'the-tweed-shirt'], journal: ['caring-for-cotton-and-linen', 'no-such-story'] }, v, 'publish')
     expect(again.ok).toBe(false)
     if (again.ok) return
     expect(again.fieldErrors).toMatchObject({ 'look.1': 'That product is not in the shop. Pick a product from the list.', 'journal.1': 'That story is not on the journal. Choose one of the stories listed.' })
@@ -165,8 +165,8 @@ describe('Site, Home pages: a home page through the actions', () => {
 
   it('keeps a story the band offers from being removed from the journal, saying where it is chosen', async () => {
     const v = await versionOf('home.men')
-    expect(await save('manager', 'home.men', { ...startingDocument('home.men'), journal: ['why-we-cut-one-layer-at-a-time'] }, v, 'publish')).toMatchObject({ ok: true })
-    const [story] = await db.select({ id: journalStories.id, version: journalStories.version }).from(journalStories).where(eq(journalStories.slug, 'why-we-cut-one-layer-at-a-time'))
+    expect(await save('manager', 'home.men', { ...startingDocument('home.men'), journal: ['oxford-poplin-or-linen'] }, v, 'publish')).toMatchObject({ ok: true })
+    const [story] = await db.select({ id: journalStories.id, version: journalStories.version }).from(journalStories).where(eq(journalStories.slug, 'oxford-poplin-or-linen'))
     const removed = await as('manager', () => removeStoryAction(null, form({ id: story!.id, version: story!.version })))
     expect(removed.ok).toBe(false)
     expect(removed.message).toMatch(/Home page/)
@@ -242,22 +242,22 @@ describe('the shop’s read of the home page: picks shown, and stand-ins for tho
     expect(picks.secondary).toEqual({ label: 'See what is new', href: '/men/new-in' })
     expect(picks.intro).toContain('Every shirt is made in India')
     // No stories chosen: the newest for men or for everyone leads, then the next three.
-    expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['making-the-reading-coat', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time'])
+    expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['how-a-shirt-should-fit', 'caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
   })
 
   it('replaces each pick no longer shown with its stand-in', async () => {
     await db.update(products).set({ status: 'archived' }).where(inArray(products.slug, ['the-chambray-shirt', 'the-linen-shirt', 'the-oxford-shirt']))
-    await db.update(journalStories).set({ status: 'draft' }).where(eq(journalStories.slug, 'making-the-reading-coat'))
+    await db.update(journalStories).set({ status: 'draft' }).where(eq(journalStories.slug, 'how-a-shirt-should-fit'))
     try {
       expect(await shownProductSlugs()).not.toContain('the-oxford-shirt')
-      expect((await shownStories()).map((s) => s.slug)).not.toContain('making-the-reading-coat')
+      expect((await shownStories()).map((s) => s.slug)).not.toContain('how-a-shirt-should-fit')
 
       const home = {
         ...(await getDocument('home.men')),
         look: ['the-oxford-shirt', 'the-pinstripe-shirt'],
         primary: { label: 'Shop the Oxford Shirt', href: '/products/the-oxford-shirt' },
-        secondary: { label: 'How a shirt is made', href: '/journal/making-the-reading-coat' },
-        journal: ['making-the-reading-coat', 'wool-that-lasts'],
+        secondary: { label: 'How a shirt is made', href: '/journal/how-a-shirt-should-fit' },
+        journal: ['how-a-shirt-should-fit', 'caring-for-cotton-and-linen'],
       }
       const picks = await homePicks('men', home, MEN_ONLY)
       // The look leaves out the archived piece; the button stands in.
@@ -268,11 +268,11 @@ describe('the shop’s read of the home page: picks shown, and stand-ins for tho
       // The newest piece shown in the first category with one, cropped at the centre.
       expect(picks.feature).toEqual({ slug: 'the-striped-oxford', standIn: true })
       // A chosen story taken off is skipped; the next one leads and the band is topped up.
-      expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['wool-that-lasts', 'why-we-cut-one-layer-at-a-time'])
+      expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
 
       // The office offers only the stories shown.
       const editor = await loadHomeEditor('men')
-      expect(editor.stories.map((s) => s.slug)).not.toContain('making-the-reading-coat')
+      expect(editor.stories.map((s) => s.slug)).not.toContain('how-a-shirt-should-fit')
     } finally {
       await db.update(products).set({ status: 'active' })
       await db.update(journalStories).set({ status: 'published' })

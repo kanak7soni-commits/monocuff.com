@@ -60,7 +60,7 @@ describe('the sitemap by state (§17.4)', () => {
   it('lists both sides while both are open', async () => {
     state.scope = scopeForState('both')
     const urls = await paths()
-    expect(urls).toEqual(expect.arrayContaining(['/women', '/men', '/women/blouses', '/men/oxford-shirts', '/products/the-oxford-shirt', '/products/the-wrap-blouse', '/journal/making-the-reading-coat']))
+    expect(urls).toEqual(expect.arrayContaining(['/women', '/men', '/women/blouses', '/men/oxford-shirts', '/products/the-oxford-shirt', '/products/the-wrap-blouse', '/journal/how-a-shirt-should-fit']))
   })
 
   it('lists only the side open, its products on sale and the stories shown, with Women only', async () => {
@@ -68,7 +68,7 @@ describe('the sitemap by state (§17.4)', () => {
     const urls = await paths()
     expect(urls.filter((u) => u === '/men' || u.startsWith('/men/'))).toEqual([])
     expect(urls).not.toContain('/products/the-oxford-shirt')
-    expect(urls).not.toContain('/journal/making-the-reading-coat')
+    expect(urls).not.toContain('/journal/how-a-shirt-should-fit')
     // The women's menu starts empty (MONOCUFF.md §3), so its New in and Sale are not listed.
     expect(urls).toEqual(expect.arrayContaining(['/', '/women/blouses', '/products/the-wrap-blouse', '/products/the-pocket-square', '/fabrics', '/journal']))
     // Written pages stay, whatever the sides.
@@ -82,7 +82,7 @@ describe('the sitemap by state (§17.4)', () => {
     // /men answers 308 to the home page, so it is not listed itself.
     expect(urls).not.toContain('/men')
     expect(urls).not.toContain('/products/the-wrap-blouse')
-    expect(urls).toEqual(expect.arrayContaining(['/', '/men/new-in', '/men/sale', '/men/oxford-shirts', '/products/the-oxford-shirt', '/products/the-linen-shirt', '/products/the-pocket-square', '/journal/making-the-reading-coat']))
+    expect(urls).toEqual(expect.arrayContaining(['/', '/men/new-in', '/men/sale', '/men/oxford-shirts', '/products/the-oxford-shirt', '/products/the-linen-shirt', '/products/the-pocket-square', '/journal/how-a-shirt-should-fit']))
     // An empty category stays out, as always.
     expect(urls).not.toContain('/men/formal-shirts')
     // Written pages stay.

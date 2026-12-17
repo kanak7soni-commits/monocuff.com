@@ -193,7 +193,7 @@ export async function listStories({ everySide = false }: { everySide?: boolean }
   return everySide ? all : all.filter((story) => isStorySideOpen(story.side, scope))
 }
 
-/** A journal story on the shop by its address ("making-the-reading-coat"), or null. */
+/** A journal story on the shop by its address ("how-a-shirt-should-fit"), or null. */
 export async function getStory(slug: string): Promise<JournalStory | null> {
   'use cache'
   cacheLife(LIFE)

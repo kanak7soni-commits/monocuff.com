@@ -130,7 +130,7 @@ describe('pageMetadata', () => {
     const m = pageMetadata({
       title: 'Notes from the cutting table',
       description: 'Making the Reading Coat.',
-      path: '/journal/making-the-reading-coat',
+      path: '/journal/how-a-shirt-should-fit',
       type: 'article',
       article: { publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making' },
       siteName: 'Loom & Co',

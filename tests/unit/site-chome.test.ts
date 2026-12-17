@@ -54,7 +54,7 @@ describe('the stored home pages and collection words', () => {
     expect(title).toBeTruthy()
     expect(homeDocumentSchema.safeParse(older).success).toBe(true)
     // One-side words stored by the shop this one was built from still parse.
-    const oneSide = { introOneSide: { women: 'Our coats.' }, secondaryOneSide: { women: { label: 'How a coat is cut', href: '/journal/why-we-cut-one-layer-at-a-time' } } }
+    const oneSide = { introOneSide: { women: 'Our coats.' }, secondaryOneSide: { women: { label: 'How a coat is cut', href: '/journal/oxford-poplin-or-linen' } } }
     expect(homeDocumentSchema.safeParse({ ...older, ...oneSide }).success).toBe(true)
     const bands = startingDocument('home.bands')
     // Our services became editable later: a value stored before it reads as the starting words.
@@ -148,8 +148,8 @@ describe('the stored home pages and collection words', () => {
   })
 
   it('check the journal band’s stories against the journal, by name', () => {
-    const home = { ...startingDocument('home.women'), journal: ['wool-that-lasts', 'not-a-story'] }
-    const report = checkCopy(homeFields(homeDocumentSchema.parse(home)), { facts: startingFacts, sitePaths: { paths: ['/journal/wool-that-lasts'] } })
+    const home = { ...startingDocument('home.women'), journal: ['caring-for-cotton-and-linen', 'not-a-story'] }
+    const report = checkCopy(homeFields(homeDocumentSchema.parse(home)), { facts: startingFacts, sitePaths: { paths: ['/journal/caring-for-cotton-and-linen'] } })
     expect(report.problems.filter((p) => p.path.startsWith('journal'))).toEqual([{ path: 'journal.1', message: 'That story is not on the journal. Choose one of the stories listed.' }])
   })
 })
@@ -204,7 +204,7 @@ describe('what is shown (src/lib/site/shown.ts)', () => {
 })
 
 describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
-  const shown = { products: new Set(['the-ink-coat', 'the-driving-gloves', 'the-roll-neck']), stories: new Set(['wool-that-lasts']), collections: new Set(['/women/coats-jackets', '/women/new-in']) }
+  const shown = { products: new Set(['the-ink-coat', 'the-driving-gloves', 'the-roll-neck']), stories: new Set(['caring-for-cotton-and-linen']), collections: new Set(['/women/coats-jackets', '/women/new-in']) }
 
   it('keeps the picks shown, in order, at most as many as the band holds', () => {
     expect(shownPicks(['the-driving-gloves', 'the-merino-crew', 'the-roll-neck'], shown.products, 2)).toEqual(['the-driving-gloves', 'the-roll-neck'])
@@ -215,8 +215,8 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
   it('knows which addresses lead somewhere shown', () => {
     expect(addressShown('/products/the-ink-coat', shown)).toBe(true)
     expect(addressShown('/products/the-reading-coat', shown)).toBe(false)
-    expect(addressShown('/journal/making-the-reading-coat', shown)).toBe(false)
-    expect(addressShown('/journal/wool-that-lasts#care', shown)).toBe(true)
+    expect(addressShown('/journal/how-a-shirt-should-fit', shown)).toBe(false)
+    expect(addressShown('/journal/caring-for-cotton-and-linen#care', shown)).toBe(true)
     expect(addressShown('/women/coats-jackets?colour=ink', shown)).toBe(true)
     expect(addressShown('/women/tailoring', shown)).toBe(false)
     expect(addressShown('/help/returns', shown)).toBe(true)
@@ -229,9 +229,9 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
   })
 
   it('takes the second link’s words for the state, and leaves it out when its page is not shown', () => {
-    const link = { label: 'How a coat is finished', href: '/journal/making-the-reading-coat' }
-    const oneSide = { women: { label: 'How a coat is cut', href: '/journal/wool-that-lasts' } }
-    expect(secondaryLink(link, oneSide, both, { ...shown, stories: new Set(['making-the-reading-coat']) })).toEqual(link)
+    const link = { label: 'How a coat is finished', href: '/journal/how-a-shirt-should-fit' }
+    const oneSide = { women: { label: 'How a coat is cut', href: '/journal/caring-for-cotton-and-linen' } }
+    expect(secondaryLink(link, oneSide, both, { ...shown, stories: new Set(['how-a-shirt-should-fit']) })).toEqual(link)
     expect(secondaryLink(link, oneSide, womenOnly, shown)).toEqual(oneSide.women)
     expect(secondaryLink(link, oneSide, both, shown)).toBeNull()
   })

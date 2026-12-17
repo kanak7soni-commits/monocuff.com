@@ -30,7 +30,7 @@ import { sizeChartsSchema, sizeChartTable } from '@/lib/site/size-charts'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { changedLine, conflictMessage, draftLine, historyRows, whenPhrase } from '@/lib/site/versions'
 import { appearanceFromTokens, startingDocument, startingDocuments, startingPages, startingSiteSettings, startingStories } from '@/server/site/starting-content'
-import { CATEGORIES, PRODUCTS } from '@/server/data/catalogue'
+import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 import { store } from '@/theme/store'
 
 const tokens = readFileSync(join(__dirname, '..', '..', 'src', 'theme', 'tokens.css'), 'utf8')
@@ -407,7 +407,8 @@ describe('the copy checks', () => {
   })
 
   it('check the starting pages and stories without a problem', () => {
-    const sitePaths = { paths: [...contentPages.map((p) => p.href), ...journalStories.map((s) => s.href), ...PRODUCTS.map((p) => `/products/${p.slug}`), ...CATEGORIES.map((c) => `/${c.side}/${c.slug}`)] }
+    // The office's index of site addresses lists every fabric's page too (readEditorialPaths), which the cloth guide links to.
+    const sitePaths = { paths: [...contentPages.map((p) => p.href), ...journalStories.map((s) => s.href), ...PRODUCTS.map((p) => `/products/${p.slug}`), ...CATEGORIES.map((c) => `/${c.side}/${c.slug}`), '/fabrics', ...FABRICS.map((f) => `/fabrics/${f.slug}`)] }
     for (const page of startingPages()) {
       expect(problemsByField(checkCopy(pageFields(page.document), { ...ctx, sitePaths })), page.href).toEqual({})
     }

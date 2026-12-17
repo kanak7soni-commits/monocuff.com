@@ -108,7 +108,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand. [Notes from the cutting table](/journal/making-the-reading-coat) follows one coat from the mill to Mumbai.',
+        text: 'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand.',
       },
 
       { type: 'h2', text: 'After you buy', id: 'service' },

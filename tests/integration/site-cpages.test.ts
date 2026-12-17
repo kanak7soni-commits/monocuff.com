@@ -264,8 +264,8 @@ describe('the shop reads the stored pages as the shop sells', () => {
 
 describe('Site, Journal: a story added, published and removed through the actions', () => {
   it('adds a story as a draft, publishes it onto the journal, and lets it go once nothing offers it', async () => {
-    const base = startingStories().find((s) => s.slug === 'wool-that-lasts')!.document
-    const value = { ...base, title: 'A shirt for the monsoon', date: '2026-10-30', productSlugs: ['the-linen-shirt'], readNext: 'wool-that-lasts' }
+    const base = startingStories().find((s) => s.slug === 'caring-for-cotton-and-linen')!.document
+    const value = { ...base, title: 'A shirt for the monsoon', date: '2026-10-30', productSlugs: ['the-linen-shirt'], readNext: 'caring-for-cotton-and-linen' }
     expect((await as('assistant', () => saveStoryAction(null, form({ slug: 'monsoon-shirt', version: 0, value: JSON.stringify(value), intent: 'draft' })))).ok).toBe(false)
 
     const added = await as('manager', () => saveStoryAction(null, form({ slug: 'monsoon-shirt', version: 0, value: JSON.stringify(value), intent: 'draft' })))
@@ -280,7 +280,7 @@ describe('Site, Journal: a story added, published and removed through the action
     expect((await getStory('monsoon-shirt'))?.productSlugs).toEqual(['the-linen-shirt'])
     const paths = await readEditorialPathsWithSides()
     expect(paths).toContainEqual({ path: '/journal/monsoon-shirt', side: null })
-    expect(paths).toContainEqual({ path: '/journal/making-the-reading-coat', side: 'men' })
+    expect(paths).toContainEqual({ path: '/journal/how-a-shirt-should-fit', side: 'men' })
 
     const editor = await loadStoryEditor(added.id!)
     expect(editor?.products['the-linen-shirt']?.name).toBe('The Linen Shirt')
@@ -294,8 +294,8 @@ describe('Site, Journal: a story added, published and removed through the action
   })
 
   it('refuses a save over a newer version, restores an older version as the draft, and keeps a story offered as Read next on the journal', async () => {
-    const base = startingStories().find((s) => s.slug === 'wool-that-lasts')!.document
-    const first = { ...base, title: 'Darning a jumper', date: '2026-10-29', productSlugs: [], readNext: 'wool-that-lasts' }
+    const base = startingStories().find((s) => s.slug === 'caring-for-cotton-and-linen')!.document
+    const first = { ...base, title: 'Darning a jumper', date: '2026-10-29', productSlugs: [], readNext: 'caring-for-cotton-and-linen' }
     const added = await as('owner', () => saveStoryAction(null, form({ slug: 'darning-a-jumper', version: 0, value: JSON.stringify(first), intent: 'publish' })))
     expect(added).toMatchObject({ ok: true, slug: 'darning-a-jumper', message: 'The story is added and on the journal now.' })
     if (!added.ok) return
@@ -322,17 +322,17 @@ describe('Site, Journal: a story added, published and removed through the action
     expect((await as('assistant', () => restoreStoryAction(null, form({ id, version: at + 2, revision: oldest.id })))).ok).toBe(false)
 
     // While another story offers it as Read next, it cannot leave the journal; the refusal says where.
-    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))
+    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
     const offering = await as('manager', () => saveStoryAction(null, form({ id: wool!.id, version: wool!.version, value: JSON.stringify({ ...(wool!.published as object), readNext: 'darning-a-jumper' }), intent: 'publish' })))
     expect(offering.ok).toBe(true)
     const refused = await as('manager', () => unpublishStoryAction(null, form({ id, version: at + 2 })))
     expect(refused).toMatchObject({ ok: false })
-    expect(refused.message).toBe('This story cannot be unpublished while Wool that lasts: brushing, airing and storing a coat through the monsoon (journal story) links to it or offers it. Change those first.')
+    expect(refused.message).toBe('This story cannot be unpublished while Caring for cotton and linen (journal story) links to it or offers it. Change those first.')
     expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(false)
     expect(await getStory('darning-a-jumper')).not.toBeNull()
 
     // Wool that lasts offers its starting story again; then the new one can go.
-    const [woolNow] = await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))
+    const [woolNow] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
     expect((await as('manager', () => saveStoryAction(null, form({ id: wool!.id, version: woolNow!.version, value: JSON.stringify(wool!.published), intent: 'publish' })))).ok).toBe(true)
     expect((await as('manager', () => removeStoryAction(null, form({ id, version: at + 2 })))).ok).toBe(true)
     expect(await getStory('darning-a-jumper')).toBeNull()
@@ -345,7 +345,7 @@ describe('Site, Journal: a story added, published and removed through the action
     const value = { ...(row!.published as Record<string, string>), intro: 'How our shirts are made, worn and washed.' }
     const saved = await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version, value: JSON.stringify(value), intent: 'draft' })))
     expect(saved.ok).toBe(true)
-    expect((await getDocument('journal.index')).intro).toBe('How our clothes are made, worn and looked after.')
+    expect((await getDocument('journal.index')).intro).toBe('Plain guides to how a shirt should fit, which cloth to choose and how to look after it.')
     const published = await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version + 1, value: JSON.stringify(value), intent: 'publish' })))
     expect(published.ok).toBe(true)
     expect((await getDocument('journal.index')).intro).toBe('How our shirts are made, worn and washed.')

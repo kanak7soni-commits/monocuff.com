@@ -157,7 +157,7 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
 
   const lists = {
     products: new Set(['the-ink-coat', 'the-driving-gloves']),
-    stories: new Set(['wool-that-lasts', 'packing-for-a-winter-city-break']),
+    stories: new Set(['caring-for-cotton-and-linen', 'packing-for-a-winter-city-break']),
     hiddenFabrics: new Set(['loden', 'lambswool']),
   }
 
@@ -167,8 +167,8 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
     expect(linkIsOpen('/women/new-in', women)).toBe(true)
     expect(linkIsOpen('/products/the-reading-coat', women, lists)).toBe(false)
     expect(linkIsOpen('/products/the-ink-coat#size', women, lists)).toBe(true)
-    expect(linkIsOpen('/journal/making-the-reading-coat', women, lists)).toBe(false)
-    expect(linkIsOpen('/journal/wool-that-lasts', women, lists)).toBe(true)
+    expect(linkIsOpen('/journal/how-a-shirt-should-fit', women, lists)).toBe(false)
+    expect(linkIsOpen('/journal/caring-for-cotton-and-linen', women, lists)).toBe(true)
     expect(linkIsOpen('/fabrics/loden', women, lists)).toBe(false)
     expect(linkIsOpen('/fabrics/irish-linen', women, lists)).toBe(true)
     // Written pages, the shop's own pages, indexes and other sites are open.
@@ -186,11 +186,11 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
   })
 
   it('leaves an editor’s link to the closed side out of the home page’s picks (addressShown)', () => {
-    const shown = { products: new Set(['the-ink-coat']), stories: new Set(['wool-that-lasts']), sides: women.open }
+    const shown = { products: new Set(['the-ink-coat']), stories: new Set(['caring-for-cotton-and-linen']), sides: women.open }
     expect(addressShown('/men/new-in', shown)).toBe(false)
     expect(addressShown('/women/new-in', shown)).toBe(true)
     expect(addressShown('/products/the-reading-coat', shown)).toBe(false)
-    expect(addressShown('/journal/wool-that-lasts', shown)).toBe(true)
+    expect(addressShown('/journal/caring-for-cotton-and-linen', shown)).toBe(true)
     // Without the sides, every side counts as open (as before).
     expect(addressShown('/men/new-in', { products: shown.products, stories: shown.stories })).toBe(true)
   })

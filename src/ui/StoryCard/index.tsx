@@ -51,7 +51,7 @@ export function journalLabel(story: Pick<JournalStory, 'category' | 'side'>, onl
 }
 
 /**
- * The line above a story's title: its category ("Travel", "Care"), or "Men's journal" and
+ * The line above a story's title: its category ("Fit", "Care"), or "Men's journal" and
  * "Women's journal" for a story written for the other side, as on the Home board.
  */
 export function storyKicker(story: Pick<JournalStory, 'category' | 'side'>, side?: Side, only: Side | null = null): string {

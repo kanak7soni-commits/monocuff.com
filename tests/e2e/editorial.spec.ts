@@ -173,26 +173,34 @@ test('Shop the look asks for a size for each piece, then puts the whole look in 
 })
 
 test('a journal story reads as on the Journal board and offers its pieces', async ({ page }) => {
-  await page.goto('/journal/making-the-reading-coat', { waitUntil: 'networkidle' })
+  await page.goto('/journal/how-a-shirt-should-fit', { waitUntil: 'networkidle' })
   const main = page.locator('main')
-  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Notes from the cutting table: making the Reading Coat')
-  // The kicker is the story's category: the shop sells men only, so no story is the other side's.
-  await expect(main.getByRole('link', { name: 'Making', exact: true })).toHaveAttribute('href', '/journal')
-  await expect(main.getByText('Words by Meera Iyer. Photographs by cottonbro studio.')).toBeVisible()
-  // Seven minutes since the atelier's paragraph and its photograph of hands went (the board's eight).
-  await expect(main.getByText('7-minute read').first()).toBeVisible()
-  await expect(main.locator('blockquote')).toContainText('That is why we bind every seam.')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('How a shirt should fit')
+  // The kicker is the story's kind: the shop sells men only, so no story is the other side's.
+  await expect(main.getByRole('link', { name: 'Fit', exact: true })).toHaveAttribute('href', '/journal')
+  // Its pictures are the generated flat-lays and a drawing (MONOCUFF.md §4.5): the byline names no
+  // photographer, and the hero's caption says it is an illustration.
+  await expect(main.getByText('Words by Meera Iyer.', { exact: true })).toBeVisible()
+  await expect(main.getByText(/Photographs by/)).toHaveCount(0)
+  await expect(main.locator('figcaption').first()).toContainText('The Oxford Shirt in sky. Laid flat and buttoned, as you measure a shirt you own. An illustration until photography is ready.')
+  await expect(main.getByText('5-minute read').first()).toBeVisible()
+  await expect(main.locator('blockquote')).toContainText('If it sits on the edge of your shoulder, the rest usually follows.')
   await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' })).toHaveAttribute('href', '/products/the-oxford-shirt')
+  // The technical drawing with the four points every product page measures, served as it is.
+  const drawing = main.getByRole('img', { name: /^Technical drawing of the Oxford Shirt/ })
+  await expect(drawing).toHaveAttribute('src', '/images/products/the-oxford-shirt/flat.svg')
+  await expect.poll(() => drawing.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await expect(main.locator('figure').filter({ has: drawing })).not.toContainText('An illustration until photography is ready.')
 
   const shop = main.getByRole('region', { name: 'Shop the story' })
-  const productSlugs = ['the-oxford-shirt', 'the-linen-shirt', 'the-denim-shirt']
+  const productSlugs = ['the-oxford-shirt', 'the-poplin-shirt', 'the-cuban-collar-shirt']
   const rows = await db<{ slug: string; price: number }[]>`select slug, price from products where slug in ${db(productSlugs)}`
   await expect(shop.getByRole('list', { name: 'Shop the story' }).getByRole('listitem')).toHaveCount(productSlugs.length)
   const total = rows.reduce((sum, r) => sum + r.price, 0)
   await expect(shop.getByRole('button', { name: `Shop all three, ${inr(total)}` })).toBeVisible()
   const next = shop.getByRole('complementary', { name: 'Read next' }).getByRole('link')
-  await expect(next).toHaveText('Wool that lasts: brushing, airing and storing a coat through the monsoon')
-  await expect(next).toHaveAttribute('href', '/journal/wool-that-lasts')
+  await expect(next).toHaveText('Oxford, poplin or linen')
+  await expect(next).toHaveAttribute('href', '/journal/oxford-poplin-or-linen')
 
   const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join(' ')
   expect(ld).toContain('"Article"')
@@ -327,7 +335,7 @@ async function smallTouchTargets(page: Page): Promise<string[]> {
 
 test('links and buttons are at least 44 px tall on a touch screen', async ({ page }) => {
   test.skip(!isPhone(page), 'The phone project is the touch screen.')
-  for (const path of ['/', '/men/oxford-shirts', '/journal/making-the-reading-coat', '/fabrics/cotton-linen', '/about', '/help/contact', '/credits']) {
+  for (const path of ['/', '/men/oxford-shirts', '/journal/how-a-shirt-should-fit', '/fabrics/cotton-linen', '/about', '/help/contact', '/credits']) {
     await page.goto(path, { waitUntil: 'networkidle' })
     expect(await smallTouchTargets(page), path).toEqual([])
   }
@@ -376,12 +384,12 @@ async function charactersPerLine(page: Page, selector: string): Promise<number[]
 
 test('the editorial pages keep the boards’ finishing', async ({ page }) => {
   // The pull quote sets each sentence on a line of its own (Journal board).
-  await page.goto('/journal/making-the-reading-coat', { waitUntil: 'networkidle' })
+  await page.goto('/journal/how-a-shirt-should-fit', { waitUntil: 'networkidle' })
   const quote = page.locator('main blockquote p')
   await expect(quote.locator('br')).toHaveCount(1)
-  expect(await quote.evaluate((p) => (p as HTMLElement).innerText.split('\n').at(-1))).toBe('That is why we bind every seam.')
-  // The house serif keeps its old-style figures ("540 grams", "since 2014"); amounts keep lining figures.
-  expect(await page.locator('main p').filter({ hasText: '540 grams' }).evaluate((p) => getComputedStyle(p).fontVariantNumeric)).not.toContain('lining')
+  expect(await quote.evaluate((p) => (p as HTMLElement).innerText.split('\n').at(-1))).toBe('If it sits on the edge of your shoulder, the rest usually follows.')
+  // The house face keeps its old-style figures ("6 to 11 cm"); amounts keep lining figures.
+  expect(await page.locator('main p').filter({ hasText: '6 to 11 cm' }).evaluate((p) => getComputedStyle(p).fontVariantNumeric)).not.toContain('lining')
   expect(await page.locator('main .price').first().evaluate((p) => getComputedStyle(p).fontVariantNumeric)).toContain('lining-nums')
 
   // A fabric swatch fetches a file wide enough for the photograph it crops (a 3 : 2 photograph in a square or 4 : 3 frame is drawn wider than its frame).
@@ -431,7 +439,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
 test('the shop frame and the editorial pages reflow at 320 px without scrolling sideways', async ({ page }) => {
   test.skip(isPhone(page), 'Run once, at a 320 px viewport.')
   await page.setViewportSize({ width: 320, height: 700 })
-  for (const path of ['/', '/journal/making-the-reading-coat', '/fabrics/cotton-linen', '/help/contact', '/legal/terms']) {
+  for (const path of ['/', '/journal/how-a-shirt-should-fit', '/fabrics/cotton-linen', '/help/contact', '/legal/terms']) {
     await page.goto(path, { waitUntil: 'networkidle' })
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth }))
     expect(widths.page, path).toBeLessThanOrEqual(widths.viewport)

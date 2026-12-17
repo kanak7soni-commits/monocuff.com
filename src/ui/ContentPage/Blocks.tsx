@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Fragment, type CSSProperties } from 'react'
 import { isSitePath, itemText, parseInline, rowCells } from '@/content/text'
 import type { Block, Figure, SizeChartKey } from '@/content/types'
-import { coverSizes, editorialImage } from '@/lib/images'
+import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { linkKind } from '@/lib/site/fields'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
@@ -390,9 +390,21 @@ export interface FigureViewProps {
   eager?: boolean
 }
 
+/**
+ * The caption under a picture: its own words, then, for a generated stand-in (a flat-lay or a
+ * swatch, MONOCUFF.md §2.7), that it is an illustration, unless the words already say so. A
+ * photograph that replaces the stand-in loses the note by itself.
+ */
+export function figureCaption(figure: Pick<Figure, 'src' | 'caption'>): string | null {
+  const caption = figure.caption?.trim() || null
+  if (!isIllustration(figure.src) || caption?.includes(ILLUSTRATION_NOTE)) return caption
+  return caption ? `${caption} ${ILLUSTRATION_NOTE}` : ILLUSTRATION_NOTE
+}
+
 /** A captioned photograph: the title in italic, then the caption, as on the boards. */
 export function FigureView({ figure, sizes, className, preload = false, eager = false }: FigureViewProps) {
   const { src, width, height } = editorialImage(figure)
+  const caption = figureCaption(figure)
   return (
     <figure className={className ? `${styles.figure} ${className}` : styles.figure}>
       <div className={styles.frame}>
@@ -402,14 +414,16 @@ export function FigureView({ figure, sizes, className, preload = false, eager = 
           height={height}
           alt={figure.alt}
           sizes={sizes}
+          // A technical drawing is an SVG, served as it is (the image optimiser takes photographs only).
+          unoptimized={/\.svg$/i.test(src)}
           {...(preload ? { preload: true } : { loading: eager ? ('eager' as const) : ('lazy' as const) })}
         />
       </div>
-      {figure.title || figure.caption ? (
+      {figure.title || caption ? (
         <figcaption className={styles.figcaption}>
           {figure.title ? <i className={styles.figureTitle}>{figure.title}</i> : null}
-          {figure.title && figure.caption ? ' ' : null}
-          {figure.caption ?? null}
+          {figure.title && caption ? ' ' : null}
+          {caption}
         </figcaption>
       ) : null}
     </figure>

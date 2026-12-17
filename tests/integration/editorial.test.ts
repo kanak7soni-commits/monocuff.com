@@ -136,7 +136,7 @@ describe('readEditorialPaths', () => {
     const paths = await readEditorialPaths()
     for (const path of [
       '/journal',
-      '/journal/making-the-reading-coat',
+      '/journal/how-a-shirt-should-fit',
       '/fabrics',
       '/help/faqs',
       '/legal/terms',
@@ -205,7 +205,7 @@ describe('a database loaded before fittings, the atelier and careers were taken 
         { href: '/about/careers', section: 'house', slug: 'careers', sort: 99, published: credits!.published, status: 'published' },
       ])
       .returning({ id: contentPages.id })
-    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))
+    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))
     const [story] = await db
       .insert(journalStories)
       .values({ slug: 'what-happens-at-a-fitting', published: wool!.published, status: 'published', storyDate: '2026-10-02', publishedAt: new Date() })
@@ -254,7 +254,7 @@ describe('a database loaded before fittings, the atelier and careers were taken 
     const paths = await readEditorialPaths()
     for (const path of ['/services/fittings', '/about/atelier', '/about/careers', '/journal/what-happens-at-a-fitting']) expect(paths).not.toContain(path)
     expect(await db.select().from(contentPages).where(eq(contentPages.href, '/credits'))).toHaveLength(1)
-    expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))).toHaveLength(1)
+    expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'caring-for-cotton-and-linen'))).toHaveLength(1)
   })
 })
 

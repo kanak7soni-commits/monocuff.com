@@ -115,7 +115,7 @@ describe('the static params and the proxy’s lists', () => {
     expect(paths.has('the-unknown-shirt')).toBe(false)
     const editorial = new Map((await readEditorialPathsWithSides()).map((p) => [p.path, p.side]))
     expect(editorial.get(`/journal/${STORY}`)).toBe('women')
-    expect(editorial.get('/journal/wool-that-lasts')).toBeNull()
+    expect(editorial.get('/journal/caring-for-cotton-and-linen')).toBeNull()
     expect(editorial.get('/fabrics/washed-silk')).toBe('women')
     expect(editorial.get('/fabrics/oxford-cotton')).toBe('men')
     expect(editorial.get('/help/size-guide')).toBeNull()

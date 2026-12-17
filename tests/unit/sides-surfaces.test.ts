@@ -239,18 +239,18 @@ describe('the size guide’s captions (§12.4)', () => {
 })
 
 describe('the journal’s kickers (§11.1)', () => {
-  const reading = { category: 'Making' as const, side: 'men' as const }
-  const packing = { category: 'Travel' as const, side: 'women' as const }
+  const reading = { category: 'Fit' as const, side: 'men' as const }
+  const packing = { category: 'Fabric' as const, side: 'women' as const }
   const care = { category: 'Care' as const, side: 'both' as const }
 
   it('names a side’s journal while both are open, and the category always with one', () => {
     expect(journalLabel(reading)).toBe('Men’s journal')
     expect(journalLabel(packing)).toBe('Women’s journal')
     expect(journalLabel(care)).toBe('Care')
-    expect(journalLabel(reading, 'men')).toBe('Making')
-    expect(journalLabel(packing, 'women')).toBe('Travel')
+    expect(journalLabel(reading, 'men')).toBe('Fit')
+    expect(journalLabel(packing, 'women')).toBe('Fabric')
     expect(storyKicker(reading, 'women')).toBe('Men’s journal')
-    expect(storyKicker(reading, 'men', 'men')).toBe('Making')
+    expect(storyKicker(reading, 'men', 'men')).toBe('Fit')
     expect(storyKicker(care, 'women', 'women')).toBe('Care')
   })
 })

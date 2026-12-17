@@ -34,7 +34,7 @@ const ROUTES: RegExp[] = [
   /^\/(women|men)(\/[a-z-]+)?$/,
   /^\/products\/[a-z0-9-]+$/,
   /^\/account(\/[a-z0-9-]+)*$/,
-  /^\/fabrics$/,
+  /^\/fabrics(\/[a-z0-9-]+)?$/,
 ]
 
 /** Paths served from this content model, so links to them must resolve to a real page. */
@@ -199,23 +199,49 @@ describe('journal stories', () => {
   })
 
   it('shows the reading times worked out from the stories’ words', () => {
-    // Eight minutes on the board; seven since the atelier's paragraph and its photograph of hands
-    // went (MONOCUFF.md §8).
-    expect(getStory('making-the-reading-coat')?.readMinutes).toBe(7)
-    expect(getStory('wool-that-lasts')?.readMinutes).toBe(4)
-    expect(getStory('why-we-cut-one-layer-at-a-time')?.readMinutes).toBe(3)
+    expect(getStory('how-a-shirt-should-fit')?.readMinutes).toBe(5)
+    expect(getStory('caring-for-cotton-and-linen')?.readMinutes).toBe(5)
+    expect(getStory('oxford-poplin-or-linen')?.readMinutes).toBe(5)
   })
 
-  it('puts the home board’s journal band first, in its order, without the fitting story (MONOCUFF.md §8)', () => {
-    expect(journalStories.map((s) => s.slug)).toEqual(['making-the-reading-coat', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time'])
-    expect(getStory('what-happens-at-a-fitting')).toBeUndefined()
+  it('holds exactly three shirt guides, one of each kind, newest first, in place of the coat and knitwear stories (MONOCUFF.md §8)', () => {
+    expect(journalStories.map((s) => s.slug)).toEqual(['how-a-shirt-should-fit', 'caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
+    expect(journalStories.map((s) => s.category)).toEqual(['Fit', 'Care', 'Fabric'])
+    for (const old of ['making-the-reading-coat', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time', 'what-happens-at-a-fitting']) expect(getStory(old), old).toBeUndefined()
+    // Written properly: 600 to 1,000 words each, under headings.
+    for (const s of journalStories) {
+      expect(wordCount(s.blocks), s.slug).toBeGreaterThanOrEqual(600)
+      expect(wordCount(s.blocks), s.slug).toBeLessThanOrEqual(1_000)
+      expect(s.blocks.filter((b) => b.type === 'h2').length, s.slug).toBeGreaterThanOrEqual(4)
+    }
+    // No coat, knitwear, glove or loden words are left in them.
+    expect(journalStories.flatMap(storyStrings).join(' ')).not.toMatch(/\b(coats?|knitwear|knits?|gloves?|loden|lambswool|merino|tweed|moths?)\b/i)
   })
 
-  it('keeps the Reading Coat story to the board: Shop the story and Read next', () => {
-    const s = getStory('making-the-reading-coat')!
-    expect(s.side).toBe('men')
-    expect(s.productSlugs).toEqual(['the-oxford-shirt', 'the-linen-shirt', 'the-denim-shirt'])
-    expect(s.readNext).toBe('wool-that-lasts')
+  it('links each guide to the next, offers the shirts it talks about, and pictures it with the generated flat-lays', () => {
+    const fit = getStory('how-a-shirt-should-fit')!
+    expect(fit.side).toBe('men')
+    expect(fit.productSlugs).toEqual(['the-oxford-shirt', 'the-poplin-shirt', 'the-cuban-collar-shirt'])
+    expect(journalStories.map((s) => [s.slug, s.readNext])).toEqual([
+      ['how-a-shirt-should-fit', 'oxford-poplin-or-linen'],
+      ['caring-for-cotton-and-linen', 'how-a-shirt-should-fit'],
+      ['oxford-poplin-or-linen', 'caring-for-cotton-and-linen'],
+    ])
+    for (const s of journalStories) {
+      // The pictures builder replaces these with editorial photographs (MONOCUFF.md §4.5).
+      expect(s.hero.src, s.slug).toMatch(/^\/images\/products\//)
+      expect(s.photographer, s.slug).toBeUndefined()
+      // Every shirt the story names is linked: in its words, beside the text or under Shop the story.
+      const words = storyStrings(s).join(' ')
+      const linked = new Set([
+        ...storyStrings(s).flatMap((t) => linksIn(t).flatMap((l) => (l.href.startsWith('/products/') ? [l.href.slice('/products/'.length)] : []))),
+        ...s.productSlugs,
+        ...s.blocks.flatMap((b) => (b.type === 'product' ? [b.slug] : [])),
+      ])
+      const named = PRODUCTS.filter((p) => words.includes(p.name.replace(/^The /, ''))).map((p) => p.slug)
+      expect(named.length, s.slug).toBeGreaterThan(0)
+      for (const slug of named) expect(linked.has(slug), `${s.slug} names ${slug} without a link`).toBe(true)
+    }
   })
 
   it('gives each side its own stories and the shared ones', () => {

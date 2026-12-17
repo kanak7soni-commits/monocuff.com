@@ -110,7 +110,7 @@ const GUEST_PAGES = [
   '/track',
   '/sign-in',
   '/journal',
-  '/journal/making-the-reading-coat',
+  '/journal/how-a-shirt-should-fit',
   '/about',
   '/help/faqs',
   '/help/delivery',
@@ -474,7 +474,7 @@ test.describe('phones', () => {
 
   test('nothing scrolls sideways at 320 px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 })
-    for (const path of ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/journal/making-the-reading-coat', '/help/size-guide', '/sign-in', '/checkout']) {
+    for (const path of ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/journal/how-a-shirt-should-fit', '/help/size-guide', '/sign-in', '/checkout']) {
       await page.goto(path)
       await settled(page)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -578,7 +578,7 @@ const SHOP_PAGES = [
   '/fabrics',
   '/fabrics/oxford-cotton',
   '/journal',
-  '/journal/making-the-reading-coat',
+  '/journal/how-a-shirt-should-fit',
   '/about',
 ]
 
@@ -664,7 +664,7 @@ test.describe('performance', () => {
     // The project's own screen, and on the desktop run a tablet too (768–1079 px has layouts of its own).
     const screens = [{ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent }]
     if (!isMobile) screens.push({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, isMobile: false, hasTouch: false, userAgent })
-    const pages = [...SHOP_PAGES, '/products/the-cuban-collar-shirt', '/products/the-everyday-oxford-01', '/journal/wool-that-lasts']
+    const pages = [...SHOP_PAGES, '/products/the-cuban-collar-shirt', '/products/the-everyday-oxford-01', '/journal/caring-for-cotton-and-linen']
     for (const screen of screens) {
       for (const path of pages) {
         // A browser that has not seen the photographs: one already fetched wider for another page is

@@ -376,7 +376,7 @@ test('nothing scrolls sideways at 320, 390, 834, 1080 and 1440 px', async ({ pag
   test.setTimeout(240_000)
   for (const width of [320, 390, 834, 1080, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    for (const path of ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/journal', '/journal/wool-that-lasts', '/fabrics', '/fabrics/oxford-cotton', '/search', '/wishlist']) {
+    for (const path of ['/', '/men/oxford-shirts', '/products/the-oxford-shirt', '/journal', '/journal/caring-for-cotton-and-linen', '/fabrics', '/fabrics/oxford-cotton', '/search', '/wishlist']) {
       await open(page, path)
       await expectNoOverflow(page, `${path} at ${width}`)
     }

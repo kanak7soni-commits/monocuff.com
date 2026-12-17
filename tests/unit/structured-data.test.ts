@@ -280,7 +280,7 @@ describe('breadcrumbJsonLd', () => {
 
 describe('articleJsonLd', () => {
   it('describes a journal story', () => {
-    const story = journalStories.find((s) => s.slug === 'making-the-reading-coat')!
+    const story = journalStories.find((s) => s.slug === 'how-a-shirt-should-fit')!
     const doc = articleJsonLd(story)
     expect(doc).toMatchObject({
       '@type': 'Article',

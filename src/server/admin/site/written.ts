@@ -125,7 +125,7 @@ export function blankStory(today: string, readNext: string): StoryDocument {
     title: '',
     description: '',
     standfirst: '',
-    category: 'Making',
+    category: 'Fit',
     side: 'both',
     author: '',
     date: today,

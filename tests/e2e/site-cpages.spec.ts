@@ -50,7 +50,7 @@ test.afterAll(async ({ browser }) => {
   }
   const [journal] = await db<{ version: number }[]>`select version from site_documents where key = 'journal.index'`
   if (journal && journal.version > 1) await restoreStarting(browser, '/admin/site/journal/intro', { publish: true })
-  const [wool] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'wool-that-lasts'`
+  const [wool] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'caring-for-cotton-and-linen'`
   if (wool && wool.version > 1) await restoreStarting(browser, `/admin/site/journal/${wool.id}`, { publish: true })
   await db`delete from content_pages where href like '/help/shirt-care-%'`
   await db`delete from journal_stories where slug like 'mending-a-favourite-shirt-%'`
@@ -371,9 +371,9 @@ test('a page and a story changed in the office show their new words on the shopâ
   // /journal, and it must not answer that visit with the words of before.
   await page.route((url) => /^\/(help|legal|about|journal)(\/|$)/.test(url.pathname), (route) => route.abort())
   const [terms] = await db<{ id: number }[]>`select id from content_pages where href = '/legal/terms'`
-  const [story] = await db<{ id: number }[]>`select id from journal_stories where slug = 'wool-that-lasts'`
+  const [story] = await db<{ id: number }[]>`select id from journal_stories where slug = 'caring-for-cotton-and-linen'`
   const intro = 'These terms were brought up to date in the office this morning.'
-  const title = 'Wool that lasts, from the first brush to the last'
+  const title = 'Caring for cotton and linen, wash by wash'
   try {
     await signIn(page, 'manager', `/admin/site/pages/${terms!.id}`)
     await page.getByRole('textbox', { name: /^Introduction/ }).fill(intro)
@@ -387,7 +387,7 @@ test('a page and a story changed in the office show their new words on the shopâ
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title)
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, 'The story is saved and on the journal now.')).toBeVisible()
-    await shop.goto('/journal/wool-that-lasts')
+    await shop.goto('/journal/caring-for-cotton-and-linen')
     await expect(shop.getByRole('heading', { level: 1 })).toHaveText(title)
     await shop.close()
   } finally {
@@ -397,8 +397,8 @@ test('a page and a story changed in the office show their new words on the shopâ
   const check = await browser.newPage()
   await check.goto('/legal/terms')
   await expect(check.getByText(intro)).toHaveCount(0)
-  await check.goto('/journal/wool-that-lasts')
-  await expect(check.getByRole('heading', { level: 1 })).toHaveText('Wool that lasts: brushing, airing and storing a coat through the monsoon')
+  await check.goto('/journal/caring-for-cotton-and-linen')
+  await expect(check.getByRole('heading', { level: 1 })).toHaveText('Caring for cotton and linen')
   await check.close()
 })
 

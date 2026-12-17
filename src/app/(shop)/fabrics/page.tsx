@@ -39,7 +39,7 @@ export default async function FabricsPage() {
       <header className={styles.header}>
         <h1 className={styles.title}>Fabrics</h1>
         <p className={styles.intro}>
-          Where each fabric is woven, what it weighs, and what we make from it. Every one is bought from the mill that weaves it.
+          Where each fabric is woven, what it weighs, and what we make from it.
         </p>
       </header>
       <div className={form.kind === 'beside' ? styles.besideFrame : undefined}>
@@ -51,8 +51,8 @@ export default async function FabricsPage() {
           ))}
         </ul>
         <p className={styles.footnote}>
-          Why we cut one layer of cloth at a time, so the weave runs the same way on every piece:{' '}
-          <Link href="/journal/why-we-cut-one-layer-at-a-time">read the story from the cutting table</Link>.
+          Not sure which to choose? <Link href="/journal/oxford-poplin-or-linen">Oxford, poplin or linen</Link> explains how the cloths
+          differ in weave, weight and feel, and when to wear each.
         </p>
       </div>
     </div>

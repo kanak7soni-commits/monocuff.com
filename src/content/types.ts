@@ -105,7 +105,7 @@ export type Block = (
   | { type: 'gallery'; images: Figure[] }
   /** A pull quote (journal) with the tailor's chalk bracket; `cite` names the speaker and role. */
   | { type: 'quote'; text: string; cite?: string; oneSide?: OneSideWording }
-  /** A product card beside the text, with "Shop the Reading Coat". `slug` is a catalogue product slug. */
+  /** A product card beside the text, with "Shop the Oxford Shirt". `slug` is a catalogue product slug. */
   | { type: 'product'; slug: string }
   /**
    * A size chart as a table, drawn from the live size charts (Catalogue, Size guide in the office)
@@ -145,7 +145,8 @@ export interface ContentPage {
   blocks: Block[]
 }
 
-export type JournalCategory = 'Making' | 'Care' | 'Travel'
+/** The kinds of shirt guide (MONOCUFF.md §8), shown above a story's title. */
+export type JournalCategory = 'Fit' | 'Fabric' | 'Care'
 
 /**
  * Seasonal grounds a story may borrow from its photographs (design/DESIGN.md §4.5). These are

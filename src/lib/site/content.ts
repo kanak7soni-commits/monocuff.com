@@ -199,15 +199,19 @@ export function pageDocumentOf(page: ContentPage): PageDocument {
 
 /* ───────────────────────── Journal ───────────────────────── */
 
-export const JOURNAL_CATEGORIES = ['Making', 'Care', 'Travel'] as const
+export const JOURNAL_CATEGORIES = ['Fit', 'Fabric', 'Care'] as const
 
 /*
- * monocuff offers no fittings (MONOCUFF.md §8), so the journal has no Fittings kind: a story stored
- * under it (or an earlier version of one, restored) reads as Care, the kind nearest to it, rather
- * than failing its checks and dropping off the journal, and is saved again as Care.
+ * The journal holds shirt guides (MONOCUFF.md §8), so its kinds are Fit, Fabric and Care. A story
+ * stored under one of the kinds the shop started with (or an earlier version of one, restored) reads
+ * as the kind nearest to it rather than failing its checks and dropping off the journal, and is saved
+ * again under it: Fittings as Fit, Making as Fabric and Travel as Care. monocuff offers no fittings,
+ * so a story about one is about fit at most.
  */
+const EARLIER_CATEGORIES: Readonly<Record<string, (typeof JOURNAL_CATEGORIES)[number]>> = { Fittings: 'Fit', Making: 'Fabric', Travel: 'Care' }
+
 const storyCategorySchema = z.preprocess(
-  (value) => (value === 'Fittings' ? 'Care' : value),
+  (value) => (typeof value === 'string' && Object.hasOwn(EARLIER_CATEGORIES, value) ? EARLIER_CATEGORIES[value] : value),
   z.enum(JOURNAL_CATEGORIES, { error: 'Choose the story’s kind.' }),
 )
 export const JOURNAL_THEMES = ['slate', 'sage', 'rust'] as const

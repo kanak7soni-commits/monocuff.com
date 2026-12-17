@@ -51,28 +51,28 @@ describe('look and story wording', () => {
 })
 
 describe('journal labels', () => {
-  const reading = journalStories.find((s) => s.slug === 'making-the-reading-coat')!
+  const fit = journalStories.find((s) => s.slug === 'how-a-shirt-should-fit')!
   // The shop sells men only and has no women's story; the labels still work for one stored before.
-  const travel = { category: 'Travel' as const, side: 'women' as const }
-  const care = journalStories.find((s) => s.slug === 'wool-that-lasts')!
+  const women = { category: 'Fabric' as const, side: 'women' as const }
+  const care = journalStories.find((s) => s.slug === 'caring-for-cotton-and-linen')!
 
   it('introduces a story from the other side as that side’s journal, as on the Home board', () => {
-    expect(storyKicker(reading, 'women')).toBe('Men’s journal')
-    expect(storyKicker(reading, 'men')).toBe('Making')
-    expect(storyKicker(travel, 'men')).toBe('Women’s journal')
-    expect(storyKicker(travel, 'women')).toBe('Travel')
+    expect(storyKicker(fit, 'women')).toBe('Men’s journal')
+    expect(storyKicker(fit, 'men')).toBe('Fit')
+    expect(storyKicker(women, 'men')).toBe('Women’s journal')
+    expect(storyKicker(women, 'women')).toBe('Fabric')
     expect(storyKicker(care, 'women')).toBe('Care')
   })
 
   it('heads a story with its side’s journal, or its category when it is for both', () => {
-    expect(journalLabel(reading)).toBe('Men’s journal')
-    expect(journalLabel(travel)).toBe('Women’s journal')
+    expect(journalLabel(fit)).toBe('Men’s journal')
+    expect(journalLabel(women)).toBe('Women’s journal')
     expect(journalLabel(care)).toBe('Care')
   })
 
   it('heads every story with its category while the shop sells one side', () => {
-    expect(journalLabel(reading, 'men')).toBe('Making')
-    expect(storyKicker(reading, 'men', 'men')).toBe('Making')
+    expect(journalLabel(fit, 'men')).toBe('Fit')
+    expect(storyKicker(fit, 'men', 'men')).toBe('Fit')
     expect(storyKicker(care, 'men', 'men')).toBe('Care')
   })
 })
