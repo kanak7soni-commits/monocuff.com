@@ -25,12 +25,12 @@ Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks t
 | `index.ts` | Import everything from here (`@/content`): `contentPages`, `getContentPage(href)`, `pagesInSection()`, `storiesForSide(side)` and the exports below |
 | `legal.ts` | `legalPages`, `getLegalPage(slug)` |
 | `help.ts` | `helpPages`, `getHelpPage(slug)`; re-exports `sizeCharts` |
-| `size-charts.ts` | `sizeCharts` (women, men’s coats, men’s knitwear, gloves) and `toHalfInch`, for the size guide page and drawer without the help text |
-| `about.ts` | `housePages`, `getHousePage(slug)`, `creditedPhotographs` |
-| `journal.ts` | `journalStories` (newest first), `getStory(slug)`, `journalIndex` (title, description and intro for `/journal`) |
+| `size-charts.ts` | `sizeCharts` (one chart, `shirts`: S to 3XL, each with the chest in inches it is named for) and `toHalfInch`, for the size guide page and drawer without the help text |
+| `about.ts` | `housePages` (About, one short page in the voice, and Credits), `getHousePage(slug)`, `creditedPhotographs` |
+| `journal.ts` | `journalStories`: three shirt guides, newest first (how a shirt should fit; caring for cotton and linen; Oxford, poplin or linen), `getStory(slug)`, `journalIndex` (title, description and intro for `/journal`) |
 | `facts.ts` | Facts derived from `src/theme/store.ts` (`facts`) and stand-in policies not yet in the store config (`standIn`) |
-| `campaign.ts` | The Women and Men home pages (`@/content/campaign`): each side's photograph, headline, paragraph, look and description for search engines (`campaigns`), Our services (`services`) and `photoCredit(src)`. No gifting band, no gifts and no atelier band: monocuff has none (MONOCUFF.md §8) |
-| `collections.ts` | The collection pages (`@/content/collections`): the introduction beside each heading, the description for search engines, the "shop the look" rows and the words of an empty collection (no fittings tile: monocuff offers no fittings) |
+| `campaign.ts` | The home page (`@/content/campaign`), in the order of the brand's mocks: the picture beside the headline, the neck label, the headline, paragraph, links and look, the photograph beside Shop by category, the fabric story's fabric and the description for search engines (`campaigns`; the women's is a dormant copy), the making band's three facts (`MAKING_BAND`), Our services (`services`: delivery, returns and help with size) and `photoCredit(src)`. No gifting band, no gifts and no atelier band: monocuff has none (MONOCUFF.md §8) |
+| `collections.ts` | The collection pages (`@/content/collections`): the introduction beside each heading (every shirt type, New in and the Sale), the description for search engines, the "shop the look" row and the words of an empty collection (no fittings tile: monocuff offers no fittings) |
 | `text.ts` | `parseInline`, `plainText`, `linksIn`, `itemText`, `rowCells`, `blockStrings`, `wordCount`, `readingMinutes`, `readTimeLabel`, and the shop's state applied: `blocksFor(blocks, state)`, `pageFor(page, state)`, `storyFor(story, state)` |
 
 ## Routes
@@ -55,7 +55,7 @@ sells one side: a block's `text`, a page's `descriptionOneSide` and `introOneSid
 or story as it reads in a state; with both sides open it reads exactly as written. The size guide,
 privacy and cookie policies, About and the journal carry the settings SIDES.md §12.4 lists.
 
-Every page has `title` (the H1, and the document title before " | monocuff"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 26 October 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
+Every page has `title` (the H1, and the document title before " | monocuff"), `description` (meta, at most 160 characters), an optional `intro` (standfirst), optional `updated` (legal pages: show "Last updated 17 December 2026" with `formatFullDate` from `@/lib/dates`) and optional `actions` (buttons after the intro: the first is the one filled button on the page).
 
 ## Rendering blocks
 
@@ -68,63 +68,63 @@ Every page has `title` (the H1, and the document title before " | monocuff"), `d
 | `note` | `Notice` with `tone="info"`. |
 | `dl` | `<dl>` of term and description pairs (contact routes, company details). |
 | `faq` | `Accordion`, all closed, plus FAQPage structured data built from `plainText()`. |
-| `image` | `<figure>` with `next/image` and `staticImage(src)`. `title` is italic, followed by `caption`. `layout`: `full` (page width), `wide` (text grid) or `aside` (right-hand column beside the following paragraphs; stacks on phones). |
+| `image` | `<figure>` with `next/image` and `staticImage(src)` (a technical drawing, an SVG, is served as it is). `title` is italic, followed by `caption`, and a generated stand-in's caption ends "An illustration until photography is ready." (`figureCaption`). `layout`: `full` (page width), `wide` (text grid) or `aside` (right-hand column beside the following paragraphs; stacks on phones). |
 | `gallery` | Two figures side by side, each with its own caption; stacked on phones. |
-| `quote` | Pull quote with the tailor's chalk bracket; `cite` below it. |
-| `product` | The product card for that catalogue slug, with "Shop the Reading Coat" (full-scope link). |
-| `sizeChart` | `{ chart: 'women' \| 'menCoats' \| 'menKnitwear' \| 'gloves'; unit?: 'cm' \| 'in' }`: the size chart as a table, drawn by `ContentPage` from the live size charts (Catalogue, Size guide; `getSizeCharts()`), exactly as the table was written here before. |
+| `quote` | Pull quote with the running stitch down its side; `cite` below it. |
+| `product` | The product card for that catalogue slug, with "Shop the Oxford Shirt" (full-scope link). |
+| `sizeChart` | `{ chart: 'shirts'; unit?: 'cm' \| 'in' }`: the shirt chart as a table, drawn by `ContentPage` from the live size charts (Catalogue, Size guide; `getSizeCharts()`). |
 
 **Inline links.** Every text field can contain `[label](href)`, and nothing else is markup. Use `parseInline(text)` to get text and link runs. Render site paths (`isSitePath(href)`) with `<Link>`, and `https:`, `tel:` and `mailto:` links with `<a>` (`https:` links open in the same tab). Use `plainText(text)` wherever markup cannot go: meta tags, structured data, `aria-label`.
 
-**Amounts.** Titles, headings, quotes and all journal text are set in Baskervville, which has no ₹, so they never carry an amount (the test enforces this). Amounts appear only in paragraphs, lists, tables, notes and `dl`s on help, legal and house pages, which are set in the interface face. They are already formatted with `formatINR`.
+**Amounts.** Titles, headings, quotes and all journal text are set in the house face (Albert Sans), where amounts never go (DESIGN.md §5.2; the test enforces this). Amounts appear only in paragraphs, lists, tables, notes and `dl`s on help, legal and house pages, which are set in the interface face. They are already formatted with `formatINR`.
 
-**Journal.** `readMinutes` is worked out from the text and photographs (`readingMinutes()`: 180 words a minute, plus 12 seconds for the first photograph and a second less for each one after). It gives the boards' 8, 6, 4 and 3-minute reads, and the test pins those values. Show it with `readTimeLabel()` ("8-minute read"). The byline is "Words by Meera Iyer. Photographs by cottonbro studio." Leave out the photographs line when `photographer` is not set. `side` is `'women'`, `'men'` or `'both'`; `theme` names the seasonal ground (DESIGN.md §4.5), which is internal and never shown. The home page's journal band is the first four of `journalStories` (newest first), which gives the Home board's four stories in its order; the test pins this. `teaser` is the card image when it differs from the hero. "Shop the story" lists `productSlugs` in order, and "Read next" is `readNext`.
+**Journal.** Three shirt guides (MONOCUFF.md §8), each 600 to 1,000 words under headings: how a shirt should fit (kind Fit), caring for cotton and linen (Care), and Oxford, poplin or linen (Fabric), in that order, newest first; each links the next, and the test pins the order, the kinds and the words. What they say about the cloths and the cut is the catalogue's (src/server/data/catalogue.ts), and the care advice follows the care label (nothing it rules out: no bleach, no tumble dryer, no dry cleaning, nothing above 30 °C). `readMinutes` is worked out from the text and pictures (`readingMinutes()`: 180 words a minute, plus 12 seconds for the first picture and a second less for each one after); each guide is a 5-minute read. Show it with `readTimeLabel()` ("5-minute read"). The byline is "Words by Meera Iyer." (a stand-in), with "Photographs by …" only when `photographer` is set; the guides are pictured with the generated flat-lays, a technical drawing and the swatches, so none is. `side` is `'women'`, `'men'` or `'both'`; `theme` names the seasonal ground (DESIGN.md §4.5), internal and never shown, and the guides have none. The home page's journal band is the newest four of `journalStories` unless stories are chosen. "Shop the story" lists `productSlugs` in order, every shirt a guide names is linked, and "Read next" is `readNext`.
 
-**Changing a policy.** Edit `src/theme/store.ts`, not the copy. `facts.ts` derives the return window, the free-delivery amount and the delivery and cash-on-delivery fees, the express fee and cut-off (stated only while express is switched on), the UPI and cash-on-delivery limits, contact details and Grievance Officer from it, so every page that states a fact changes with it. Once the store is live these are Policies settings in the office (MONOCUFF.md §5).
+**Changing a policy.** Edit `src/theme/store.ts`, not the copy. The facts derive the return window, the free-delivery amount and the delivery and cash on delivery fees (with `{{deliveryCharges}}`, `{{freeDeliveryPromise}}` and `{{cashOnDelivery}}` wording the rules so they read right at ₹0), the express fee and cut-off (stated only while express is switched on), the UPI and cash on delivery limits, contact details and Grievance Officer from it, so every page that states a fact changes with it. Once the store is live these are Policies settings in the office (MONOCUFF.md §5).
 
 ## For the client to confirm
 
-These are standard terms written so that the site reads as finished. Each one is a business or legal decision, and the client and their lawyer should confirm it before launch. None of this appears in customer-facing text.
+These are standard terms written so that the site reads as finished. Each one is a business or legal decision, and the client and their lawyer should confirm it before launch (MONOCUFF.md §11: the legal pages need the owner's lawyer). None of this appears in customer-facing text.
 
 **Stand-ins in `facts.ts` (`standIn`)**
-- Returned items are checked within 2 working days, and refunds reach the customer within 5 to 7 working days of the item reaching us (from the ReturnRequest board). The Product board's delivery panel says "within 5 working days"; that line should be changed to match.
+- Returned items are checked within 2 working days, and refunds reach the customer within 5 to 7 working days of the item reaching us (from the ReturnRequest board).
 - Refunds by method, counted from the day the return reaches us: UPI and refunds paid to a UPI ID within 3 working days; cards, net banking and refunds paid to a bank account within 5 to 7 working days (`fastRefundWindow` and `refundWindow`). Confirm both with the payment gateway.
-- Courier charges for a self-shipped return are reimbursed up to ₹500 when doorstep pickup is not available.
+- Courier charges for a self-shipped return are reimbursed up to ₹500 when doorstep pickup is not available; the return goes to the registered office ({{legalName}}, {{registeredOffice}}).
 - Damage, faults or a wrong item must be reported within 48 hours of delivery.
 - Manufacturing faults that appear within 12 months of delivery are replaced or refunded (monocuff repairs nothing, MONOCUFF.md §8).
 - Couriers make 3 delivery attempts before a parcel returns to us.
-- Email replies within one working day; WhatsApp within the hour during opening times (from the boards); accessibility reports answered within 2 working days.
-- A return sent by courier, where doorstep pickup is not available, goes to the registered office ({{legalName}}, {{registeredOffice}}): confirm the returns address with the owner.
-
+- Email replies within one working day; WhatsApp within the hour during opening times; accessibility reports answered within 2 working days.
 - Pickup is offered on the next three working days, between 10 am and 6 pm.
 
 **Terms of sale**
 - The contract is made at dispatch; buyers must be 18 or over; quantity limits may apply.
-- Orders can be changed or cancelled free until dispatch.
+- Orders can be cancelled free until they leave us, and refunded in full; no cancellation fee, and none when we cancel. Changing a size or colour is done by cancelling and ordering again, or by an exchange once the shirt arrives.
+- An order delivered later than the date given, for a reason within our control, can be returned for a full refund, delivery included (Consumer Protection (E-Commerce) Rules 2020, rule 7(4)). The return page offers "Express delivery arrived late" for express orders only, so staff refund the fees of a late standard order by hand.
 - Pricing errors: the customer may confirm at the correct price or cancel.
-- Exchanges are for another size of the same item only; when the size is sold out, a refund is given instead. Sale items are returnable on the same terms.
-- Standard delivery is free on orders of ₹999 or more (the goods after any discount) and ₹79 below; cash on delivery adds ₹49, on orders up to ₹3,000. Both fees include GST, taxed at the goods' rate (5% for shirts; DESIGN.md §16 asks the accountant to confirm). A return refunds what was paid for the items returned, not the delivery or cash on delivery fee, unless an item was faulty or incorrect; an order cancelled before dispatch is refunded in full, fees included (MONOCUFF.md §5).
+- Exchanges are for another size of the same shirt only; when the size is sold out, a refund is given instead. Sale shirts are returnable on the same terms.
+- Standard delivery is free on orders of ₹999 or more (the goods after any discount) and ₹79 below; cash on delivery is offered on orders up to ₹3,000 for a fee of ₹49. Both fees include GST, taxed at the goods' rate (5% for shirts; DESIGN.md §17 asks the accountant to confirm). A return refunds what was paid for the shirts returned, not the delivery or cash on delivery fee, unless the item was faulty, not as described or not what was ordered; an order cancelled before it leaves us is refunded in full, fees included (MONOCUFF.md §5). Refunds go back the way the customer paid, never as credit.
+- The payment partner is not named: no gateway is connected yet (MONOCUFF.md §10). The E-Commerce Rules ask for its name and contact details once it is.
 - A gift can be exchanged for another size, and its refund goes to the payer.
 - Liability limits, events outside our control, website content ownership.
-- Governing law: India, with exclusive jurisdiction for the Mumbai courts, without limiting consumer commissions.
+- Governing law: India, with exclusive jurisdiction for the Mumbai courts (from the stand-in registered office), without limiting consumer commissions.
 - Garment measurements may vary by up to 1 cm.
 - GST at 5% on clothing up to ₹2,500 a piece and 18% above (rates from 22 September 2025, DESIGN.md §12).
 
 **Privacy and cookies**
-- The accessibility statement says new pages are checked with automated tests, a keyboard alone, screen readers on computers and phones, and at up to 400% zoom. Make sure those checks are actually done before launch, or change the sentence in `legal.ts`.
-- Retention periods: an account is deleted after 3 years without a sign-in or order, with 48 hours' notice; invoices and payment records are kept 8 years; returns and exchanges 3 years; messages 2 years; security logs 1 year.
-- Name the payment aggregator, email/SMS/WhatsApp providers and hosting provider if the lawyer wants them named. The policy says data may be stored outside India.
-- Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `monocuff_session`) 90 days (`src/server/session.ts`), the side cookie (`store.storageKeys.side`, `monocuff_side`) 1 year (`src/app/actions/subscriptions.ts`). The cookie page takes their names from `src/theme/store.ts`. Update `legal.ts` if either changes or analytics are added; analytics also need a consent control on the cookie page.
+- The accessibility statement says new pages are checked with automated accessibility tests, with a keyboard alone, and on small screens and at high zoom (the browser tests do these). Add screen reader checks before saying so.
+- Retention periods: an account is deleted after 3 years without a sign-in or order, with 48 hours' notice; invoices and payment records are kept 8 years; returns and exchanges 3 years; messages 2 years; security logs 1 year (the Digital Personal Data Protection Rules 2025 ask for at least one).
+- Name the payment aggregator, email, SMS and WhatsApp providers and hosting provider if the lawyer wants them named. The policy says data may be stored outside India.
+- Cookie lifetimes come from the code: the session cookie (`store.storageKeys.session`, `monocuff_session`) 90 days (`src/server/session.ts`). The PIN code last checked is kept in the browser's own storage (`store.storageKeys.pin`, `monocuff_pin`, src/ui/PinCheck). The side cookie is never set while the shop sells men only. Update `legal.ts` if any changes or analytics are added; analytics also need a consent control on the cookie page.
 - WhatsApp updates and the newsletter are consent-based (opt-in, never pre-ticked).
 
-**House and journal**
-- The making story: the Guimarães workshop since 2014, card patterns, a final check by someone who did not sew the coat, rolls with flaws returned to the mill, horn buttons from one batch. Rui Fernandes, head cutter, is a stand-in name from the Journal board.
-- Orders are packed in tissue in a monocuff box and leave us on the next working day (no place of dispatch is named: monocuff has no atelier).
-- Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days). The Product board says "2 to 4 working days to most PIN codes" and "Arrives in 3 to 5 working days"; choose one promise and set it in `store.ts`.
-- Credits: photographs other than cottonbro studio's come from Pexels contributors whose names are not recorded in `src/data/images.json`; they are credited as "Pexels" with a link to each photograph. The Irish linen swatch has no Pexels id in `images.json`, so its row has no link; record the id (or replace the photograph). A photograph served at two paths (the double-faced wool close-up is also the Ink Coat's fabric view) is credited once. All photography is a stand-in to be replaced (DESIGN.md §14).
-- The women's body measurements come from the Size Guide board; men's coat EU sizes are chest + 10 (40 = 50); men's knitwear chest ranges and glove sizes are standard. Confirm them against the client's own blocks.
+**House, home and journal**
+- About names no city of making, no workshop and no founders: none is known (DESIGN.md §16). It states the price range (₹699 to ₹1,199) as words, not a fact: change it with the range.
+- The making band's three facts are true of the whole starting catalogue (cotton and linen only, one size chart, made in India). The brand package's facts (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner (DESIGN.md §16, MONOCUFF.md §2.6).
+- The journal's cloth guide repeats the catalogue's weights (140, 110 and 150 g per square metre) and the 55 to 45 linen and cotton blend; change it with the catalogue.
+- Delivery times by zone come from `store.delivery.standardDays` (3, 3, 5 and 7 working days).
+- Credits: the editorial photographs of the Tenter round (coats, gloves, knitwear, the cutting table) are still in `public/images/editorial` and `src/data/images.json`, so /credits lists them, though no page shows them now. The pictures to come replace them (MONOCUFF.md §4.5).
 
 ## Differences from the boards
 
-- Size guide, garment length (B) is "from the centre back of the collar to the hem", as on the Size Guide board. The catalogue's measurement label says "Length from the shoulder" (`src/server/data/catalogue.ts`), so one of the two should change.
 - The grievance page links to e-Jagriti (e-jagriti.gov.in), the consumer commissions' current filing portal, which replaced e-Daakhil.
+- The home page follows the brand's mocks (design/brand/mock-desktop.png, mock-phone.png) rather than the Home board: the picture beside the headline with New in under the words, then Shop by category, the fabric story, the making band, Our services and the journal.

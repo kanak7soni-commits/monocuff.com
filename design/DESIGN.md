@@ -338,7 +338,7 @@ Until the owner agrees and production does it, no customer copy mentions it.
 **Production notes for the build:**
 - Swatches should be photographed from the real shirtings at the same scale and light.
 - The neck label's twill should be scanned from a real woven label.
-- Built so far: the cuff edge, the neck label, the cuff ticket and the tape take the new colours from the tokens; the running stitch and the marker paper's dot grid are drawn. Still to do: the shirt pieces nested on the marker paper in empty states (the grid alone stands in), the fit and fabric card's extra rows (collar and point length, cuff, fit with the chest per size: the catalogue holds the fit line and measurements, the card lists composition, origin and care), the making band's words (MONOCUFF.md §8) and captions with models.
+- Built so far: the cuff edge, the neck label, the cuff ticket and the tape take the new colours from the tokens; the running stitch and the marker paper's dot grid are drawn. The making band is built on the home page with its words (three plain facts true of every shirt, edited in Site, Home pages, Our services) and an empty sheet of marker paper where its drawing goes. Still to do: the making band's drawing and the home hero's drawn cuff (a generated close-up of the Chambray Shirt's cuff stands in), the shirt pieces nested on the marker paper in empty states (the grid alone stands in), the fit and fabric card's extra rows (collar and point length, cuff, fit with the chest per size: the catalogue holds the fit line and measurements, the card lists composition, origin and care) and captions with models.
 
 ## 8. Components
 
@@ -404,17 +404,16 @@ The Components board on the canvas is the reference; build from it.
 
 ## 9. Page blueprints
 
-- **Home:**
-  - A full-bleed campaign photograph.
-  - Then an editorial band: woven label "Winter 2026", display headline "Coats for winter and travel", a short factual paragraph, one full-scope call to action ("Shop women's coats"), and a shop-the-look caption with the model's size.
-  - "Shop by category": a typographic index with counts.
-  - "New this week".
-  - One inverse atelier band (bound seams, shanked buttons, hand-felled hems). Not in monocuff: it has no atelier (MONOCUFF.md §8); the making band of §7 is for the content step to build.
-  - "Shop by fabric", as photographed swatches.
-  - "Diwali gifts", with still lifes and the gifting cut-off. Not in monocuff: it has no gifting season, and no gift cards (MONOCUFF.md §5, §8).
-  - Journal teasers.
-  - Services as one plain sentence with inline links. In monocuff, Our services: help with size and a WhatsApp link from 768 px, the delivery and returns row on phones (the boards' fitting link and alterations and repairs rows are not offered).
-  - With one side open there is no switch under the phone header; Shop by fabric has designed forms for short rows (SIDES.md §5).
+- **Home** (monocuff follows the brand's mocks, design/brand/mock-desktop.png and mock-phone.png, rather than the Home board):
+  - The picture beside the headline: a 4 : 5 frame in the first column from 768 px, across the page in a wide crop right under the header on phones, captioned (an illustration says so). Until the cuff is drawn, the Chambray Shirt's cuff close-up stands in.
+  - Beside it: the neck label "Made in India", "We only make shirts." with the running stitch under "only", a short factual paragraph (the cloths, the sizes by chest, made in India), "Shop Oxford shirts" and "Find your size".
+  - New in: the three newest shirts, under the words in the second column from 1080 px, under both before; fewer leave no column empty.
+  - "Shop by category": a typographic index with counts, the photograph of one shirt beside it from 768 px.
+  - The fabric story: one cloth chosen in the office (the first with shirts on sale otherwise), its swatch, its own words from the catalogue, where it is woven, its weight, what we make from it, and its shirts one link away.
+  - The making band (§7), on madras green deep: three plain facts and the marker paper for its drawing.
+  - Our services: delivery and returns as the settings have them (the facts word themselves at ₹0), each opening its help page, and help with size with the WhatsApp link.
+  - The journal's guides: the newest leads, the others beside it.
+  - Not in monocuff: the campaign band of the boards, the inverse atelier band, "Diwali gifts" and gift cards (MONOCUFF.md §5, §8).
 - **Collection:**
   - Breadcrumb, H1 with count.
   - Filter toolbar and applied chips.
@@ -597,7 +596,7 @@ monocuff's brief is design/brand/imagery.md. In short:
 - **The home hero, when drawn:** one detail large, the cuff, closed with its white button sewn on in madras green; the headline beside it on desktops and below it on phones, never on the image.
 - **House grade** (for the photographs to come): neutral white balance, desaturate about 5%, lift blacks to about 3%, a gentle highlight roll-off and a fine luminance grain (σ ≈ 1%).
 - **Alt text and captions:** alt text says what is in the frame ("The Oxford Shirt in sky, laid flat, seen from the front"); captions give what the frame shows, then the model's height, chest and size once there are models, then the credit; an illustration says it is one.
-- **Stand-in images:** the product images and fabric swatches are generated (credit "monocuff" in `src/data/images.json`, never credited as photographs). The journal and about pages still use Pexels photographs from the Tenter round (cottonbro studio and others, free licence) in `public/images/editorial` until MONOCUFF.md §8 replaces them with photographs of shirts and cloth graded to this brief.
+- **Stand-in images:** the product images and fabric swatches are generated (credit "monocuff" in `src/data/images.json`, never credited as photographs). The journal, About and the size guide now use the generated flat-lays, the swatches and a technical drawing; the Pexels photographs of the Tenter round (cottonbro studio and others, free licence) are still in `public/images/editorial` and listed on /credits, though no page shows them, until the editorial photographs of shirts and cloth graded to this brief replace them (MONOCUFF.md §4.5).
 
 ## 15. Re-skinning for another store
 
@@ -654,13 +653,13 @@ Example prices on the canvas, in rupees:
 - Grievance Officer: Rohan Desai, grievance@monocuff.com, +91 22 6900 0419.
 - Customer care: care@monocuff.com, +91 22 6900 0418, and WhatsApp on the same number.
 - UPI ID: monocuff@icici.
-- The making story (a family workshop in Guimarães) and the coat, glove and knitwear words still in the about page and the journal from the Tenter round, until the content step rewrites them (MONOCUFF.md §8). The atelier, its address and its pages are gone; the editorial photographs' file names (atelier-cutting.jpg, atelier-tools.jpg) are stand-ins too.
+- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The making band's three facts are true of the starting catalogue; the brand package's (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner. The journal's cloth guide repeats the catalogue's cloth weights and blend. The atelier, its address and its pages are gone; the Tenter-round editorial photographs (atelier-cutting.jpg, atelier-tools.jpg and the coat, glove and knitwear photographs) are stand-ins no page shows.
 
 **Sample people:**
 - Customers: Ananya Rao (Bandra West, Mumbai) and Kabir Mehta (Panchsheel Park, New Delhi).
 - Their emails and mobile numbers.
 - Staff: priya@, arjun@ and neha@monocuff.com.
-- Journal author: Meera Iyer.
+- Journal author: Meera Iyer, the byline of the three shirt guides.
 
 **Orders and dates:**
 - Dates (late October 2026).
