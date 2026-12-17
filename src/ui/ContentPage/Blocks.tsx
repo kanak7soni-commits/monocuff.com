@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Fragment, type CSSProperties } from 'react'
 import { isSitePath, itemText, parseInline, rowCells } from '@/content/text'
 import type { Block, Figure, SizeChartKey } from '@/content/types'
-import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
+import { coverSizes, editorialImage, photoCredit } from '@/lib/images'
 import { linkKind } from '@/lib/site/fields'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import type { ProductCardData } from '@/server/catalog'
@@ -391,14 +391,17 @@ export interface FigureViewProps {
 }
 
 /**
- * The caption under a picture: its own words, then, for a generated stand-in (a flat-lay or a
- * swatch, MONOCUFF.md §2.7), that it is an illustration, unless the words already say so. A
- * photograph that replaces the stand-in loses the note by itself.
+ * The caption under a picture: its own words, then what src/data/images.json says of a built-in one
+ * (`photoCredit`): for a generated stand-in (a flat-lay or a swatch, MONOCUFF.md §2.7), that it is an
+ * illustration; for a photograph, who took it (DESIGN.md §14: a caption ends with the credit). Words
+ * that already say it are not repeated. A photograph that replaces a stand-in loses the note by
+ * itself, and a drawing or an uploaded photograph adds nothing.
  */
 export function figureCaption(figure: Pick<Figure, 'src' | 'caption'>): string | null {
   const caption = figure.caption?.trim() || null
-  if (!isIllustration(figure.src) || caption?.includes(ILLUSTRATION_NOTE)) return caption
-  return caption ? `${caption} ${ILLUSTRATION_NOTE}` : ILLUSTRATION_NOTE
+  const end = photoCredit(figure.src)
+  if (!end || caption?.includes(end)) return caption
+  return caption ? `${caption} ${end}` : end
 }
 
 /** A captioned photograph: the title in italic, then the caption, as on the boards. */

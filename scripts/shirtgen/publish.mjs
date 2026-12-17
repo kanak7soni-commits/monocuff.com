@@ -33,7 +33,7 @@ function publish(from, sha256, to, width, height) {
   const target = path.join(REPO, 'public', to);
   mkdirSync(path.dirname(target), { recursive: true });
   copyFileSync(source, target);
-  sizes[`/${to}`] = { credit: 'monocuff', height, pexelsId: 0, width };
+  sizes[`/${to}`] = { credit: 'monocuff', height, width };
 }
 
 let count = 0;

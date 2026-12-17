@@ -7,6 +7,7 @@
 
 import { z } from 'zod'
 import images from '@/data/images.json'
+import type { BuiltInImage } from '@/lib/images'
 import { altSchema, line } from './fields'
 
 export const mediaDetailsSchema = z.object({
@@ -42,7 +43,7 @@ export interface LibraryPhoto {
   credit: string | null
 }
 
-const table = images as Record<string, { credit?: string; width: number; height: number }>
+const table = images as Record<string, BuiltInImage>
 
 /** "/images/fabrics/oxford-cotton.jpg" → "Oxford cotton"; "/images/products/the-oxford-shirt/sky-back.jpg" → "The oxford shirt, sky back". */
 export function builtInName(src: string): string {
@@ -55,7 +56,10 @@ export function builtInName(src: string): string {
 /** Drawings the shop stands in for a missing product photograph: never offered as a photograph. */
 const STAND_INS = /^\/images\/products\/placeholders\/|\.svg$/
 
-/** The built-in photographs, as library entries. `alts` gives a description already used with each, when there is one. */
+/**
+ * The built-in photographs, as library entries. `alts` gives a description already used with each,
+ * when there is one; otherwise a photograph starts from the description images.json keeps with it.
+ */
 export function builtInPhotos(alts: ReadonlyMap<string, string> = new Map()): LibraryPhoto[] {
   return Object.entries(table)
     .filter(([src]) => !STAND_INS.test(src))
@@ -66,7 +70,7 @@ export function builtInPhotos(alts: ReadonlyMap<string, string> = new Map()): Li
       width: entry.width,
       height: entry.height,
       name: builtInName(src),
-      alt: alts.get(src) ?? '',
+      alt: alts.get(src) ?? entry.alt ?? '',
       credit: entry.credit ?? null,
     }))
 }
@@ -80,7 +84,7 @@ export function matchesSearch(photo: Pick<LibraryPhoto, 'name' | 'alt' | 'credit
 }
 
 /**
- * The words under a photograph on the home pages: "Photograph by cottonbro studio." for a credited
+ * The words under a photograph on the home pages: "Photograph by Magda Ehlers." for a credited
  * photographer; nothing without a credit, for generic stock (Pexels) or for the store's own
  * photographs (`ownNames`: the store's names).
  */

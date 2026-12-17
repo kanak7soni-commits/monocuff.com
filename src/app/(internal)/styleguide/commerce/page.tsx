@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { pageMetadata } from '@/lib/metadata'
+import { staticImage } from '@/lib/images'
 import { cardImageSizes, pinCheckDelivery, stockLine } from '@/lib/product-display'
 import { galleryForColour } from '@/lib/product-page'
 import { startingSettings } from '@/lib/site/starting-settings'
@@ -488,10 +489,10 @@ function firstColourGallery(product: ProductData, colours: Record<string, number
 
 /**
  * A landscape editorial photograph, for the gallery's full-width cell (the shirts are photographed
- * upright). The only landscape photographs are the old shop's editorial stand-ins (a coat, gloves,
- * cloth), credited on /credits until the shop's own photographs replace them (MONOCUFF.md §4.5).
+ * upright): the close-up of shirting that opens the journal's cloth guide, credited on /credits
+ * (MONOCUFF.md §4.5).
  */
-const LANDSCAPE = '/images/editorial/reading-coat-newspaper.jpg'
+const LANDSCAPE = '/images/editorial/shirting-button-and-buttonhole.jpg'
 
 /**
  * A product's gallery as the Product board lays it out: the photographs in cells, then a landscape
@@ -508,10 +509,8 @@ function boardGallery(product: ProductData, colours: Record<string, number | nul
     ...byRole('gallery'),
     ...byRole('detail'),
     {
-      src: LANDSCAPE,
-      width: 1600,
-      height: 1067,
-      alt: 'A young man in a loden overcoat reads a newspaper against an amber wall',
+      ...staticImage(LANDSCAPE),
+      alt: 'Grey striped shirting with a pale blue placket, close up, with a four-hole button and a buttonhole',
       caption: 'An editorial photograph across both columns.',
       role: 'gallery',
     },

@@ -185,11 +185,13 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('How a shirt should fit')
   // The kicker is the story's kind: the shop sells men only, so no story is the other side's.
   await expect(main.getByRole('link', { name: 'Fit', exact: true })).toHaveAttribute('href', '/journal')
-  // Its pictures are the generated flat-lays and a drawing (MONOCUFF.md §4.5): the byline names no
-  // photographer, and the hero's caption says it is an illustration.
+  // It opens with an editorial photograph (MONOCUFF.md §4.5), its photographer credited at the end
+  // of its caption, so the byline names none; a photograph is no illustration.
   await expect(main.getByText('Words by Meera Iyer.', { exact: true })).toBeVisible()
   await expect(main.getByText(/Photographs by/)).toHaveCount(0)
-  await expect(main.locator('figcaption').first()).toContainText('The Oxford Shirt in sky. Laid flat and buttoned, as you measure a shirt you own. An illustration until photography is ready.')
+  const hero = main.locator('figure').first()
+  await expect(hero.getByRole('img', { name: 'A man in a white shirt buttoning his cuff, seen from the collar down' })).toBeVisible()
+  await expect(hero.locator('figcaption')).toHaveText('The cuff. A full sleeve ends where the wrist meets the hand. Photograph by Caleb Oquendo.')
   await expect(main.getByText('5-minute read').first()).toBeVisible()
   await expect(main.locator('blockquote')).toContainText('If it sits on the edge of your shoulder, the rest usually follows.')
   await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' })).toHaveAttribute('href', '/products/the-oxford-shirt')

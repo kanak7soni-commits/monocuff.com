@@ -461,7 +461,7 @@ describe('the photographs library', () => {
     expect(found.ok && found.photos.map((p) => p.src)).toEqual([uploaded.photo.src])
     expect((await listLibrary({ kind: 'built-in' })).every((p) => p.kind === 'built-in')).toBe(true)
     // Where each photograph is used, in the words staff read: titles with their facts filled in.
-    const aside = (await listLibrary({ kind: 'built-in' })).find((p) => p.src === '/images/products/the-oxford-shirt/white-front.jpg')!
+    const aside = (await listLibrary({ kind: 'built-in' })).find((p) => p.src === '/images/editorial/folded-shirts-on-shelves.jpg')!
     expect(aside.usedIn.map((p) => p.label)).toContain(`About ${store.name} (page)`)
     expect(JSON.stringify(aside.usedIn)).not.toContain('{{')
     expect((await listOfficePages()).filter((p) => p.title.includes('{{'))).toEqual([])
@@ -505,7 +505,7 @@ describe('the photographs library', () => {
     // "Photograph by …" under the photograph on the home pages: the library's credit for an
     // uploaded one, the photographer's for a built-in one, nothing for the store's own.
     expect(await photographCredit(uploaded.photo.src, store.name)).toBe('Photograph by Studio Kala.')
-    expect(await photographCredit('/images/editorial/atelier-cutting.jpg', store.name)).toBe('Photograph by cottonbro studio.')
+    expect(await photographCredit('/images/editorial/folded-shirts-on-shelves.jpg', store.name)).toBe('Photograph by Magda Ehlers.')
     await as('manager', () => updatePhotographAction(null, form({ ...details, credit: store.name })))
     expect(await photographCredit(uploaded.photo.src, store.name)).toBeNull()
     expect((await as('manager', () => removePhotographAction(null, form({ id })))).ok).toBe(true)

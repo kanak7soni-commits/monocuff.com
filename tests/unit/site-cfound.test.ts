@@ -108,7 +108,7 @@ describe('the schemas', () => {
   })
 
   it('take photographs only from the shop’s own files and the library’s storage, which the shop can show', () => {
-    for (const src of ['/images/editorial/atelier-tools.jpg', '/uploads/site/2026/0b0f2c1e.jpg', 'https://abc123.public.blob.vercel-storage.com/site/2026/0b0f.jpg']) {
+    for (const src of ['/images/editorial/linen-shirts-on-wooden-hangers.jpg', '/uploads/site/2026/0b0f2c1e.jpg', 'https://abc123.public.blob.vercel-storage.com/site/2026/0b0f.jpg']) {
       expect(isPhotoAddress(src), src).toBe(true)
     }
     for (const src of ['https://other.example/photo.jpg', 'http://abc.public.blob.vercel-storage.com/x.jpg', '//other.example/x.jpg', '/uploads/../.env', '/images\\x.jpg', 'javascript:alert(1)']) {
@@ -117,7 +117,7 @@ describe('the schemas', () => {
     // The library offers photographs, not the drawing shown for a product without one.
     const library = builtInPhotos()
     expect(library.some((p) => p.src.endsWith('.svg') || p.src.includes('/placeholders/'))).toBe(false)
-    expect(library.some((p) => p.src === '/images/editorial/atelier-tools.jpg')).toBe(true)
+    expect(library.some((p) => p.src === '/images/editorial/linen-shirts-on-wooden-hangers.jpg')).toBe(true)
   })
 
   it('offer only the house typefaces the shop can load', () => {
@@ -337,7 +337,7 @@ describe('the copy checks', () => {
         { path: 'e', text: 'x'.repeat(161), kind: 'meta' },
         { path: 'g', text: 'the-missing-shirt', kind: 'product' },
         { path: 'h', text: '/uploads/site/2026/a.jpg', kind: 'photo' },
-        { path: 'i', text: '/images/editorial/atelier-tools.jpg', kind: 'photo' },
+        { path: 'i', text: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', kind: 'photo' },
       ],
       { ...ctx, sitePaths, productSlugs: new Set(['the-oxford-shirt']) },
     )
@@ -479,8 +479,8 @@ describe('versions in words', () => {
 
 describe('editorial photographs', () => {
   it('are sized from images.json when built in, and from what is stored with them when uploaded', () => {
-    expect(editorialImage({ src: '/images/editorial/atelier-tools.jpg' })).toEqual(staticImage('/images/editorial/atelier-tools.jpg'))
-    expect(builtInImageSize('/images/editorial/atelier-tools.jpg')).not.toBeNull()
+    expect(editorialImage({ src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg' })).toEqual(staticImage('/images/editorial/linen-shirts-on-wooden-hangers.jpg'))
+    expect(builtInImageSize('/images/editorial/linen-shirts-on-wooden-hangers.jpg')).not.toBeNull()
     expect(editorialImage({ src: '/uploads/site/2026/a.jpg', width: 2000, height: 1333 })).toEqual({ src: '/uploads/site/2026/a.jpg', width: 2000, height: 1333 })
     expect(() => editorialImage({ src: '/uploads/site/2026/a.jpg' })).toThrow(/No size/)
     expect(() => editorialImage({ src: '/images/editorial/nothing.jpg' })).toThrow(/Unknown image/)

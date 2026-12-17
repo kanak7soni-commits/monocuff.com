@@ -14,10 +14,8 @@
  * band leaves its marker paper empty for its drawing.
  */
 
-import images from '@/data/images.json'
-import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
-import { store, type Side } from '@/theme/store'
+import type { Side } from '@/theme/store'
 
 export interface CampaignImage {
   /** A key of src/data/images.json. */
@@ -66,18 +64,8 @@ export interface Campaign {
   fabric: string
 }
 
-const credit = (src: string) => (images as Record<string, { credit?: string }>)[src]?.credit
-
-/**
- * The end of a built-in picture's caption: "Photograph by cottonbro studio." for a credited
- * photographer; "An illustration until photography is ready." for a generated stand-in (the
- * store's own flat-lays, MONOCUFF.md §2.7); nothing for generic stock.
- */
-export function photoCredit(src: string): string | null {
-  if (isIllustration(src)) return ILLUSTRATION_NOTE
-  const name = credit(src)
-  return name && !/pexels/i.test(name) && name !== store.name ? `Photograph by ${name}.` : null
-}
+/** The end of a built-in picture's caption (src/lib/images.ts): the photographer, or that it is an illustration. */
+export { photoCredit } from '@/lib/images'
 
 /**
  * Each side's campaign, with each fact's value from `f` (src/lib/site/facts.ts). The shop sells

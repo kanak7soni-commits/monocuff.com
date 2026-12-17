@@ -30,9 +30,8 @@ describe('what monocuff does not offer (MONOCUFF.md §8)', () => {
     startingSettings,
   ])
   // The offers, not the words around them: "unaltered" and "Items that have been altered" are
-  // conditions of a return, "than to repair" is advice, and the editorial photographs' files keep
-  // their names (atelier-cutting.jpg) until the content step replaces them.
-  const OFFERED = /\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b(?!-)|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b|\bcomplimentary\b/i
+  // conditions of a return, and "than to repair" is advice.
+  const OFFERED = /\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b|\bcomplimentary\b/i
 
   it('is offered nowhere in the starting content: no fitting, alteration, repair, atelier, careers page, gifting band or client advisor', () => {
     const found = [...starting.matchAll(new RegExp(`[^"]{0,40}(?:${OFFERED.source})[^"]{0,40}`, 'gi'))].map((m) => m[0])
@@ -41,7 +40,7 @@ describe('what monocuff does not offer (MONOCUFF.md §8)', () => {
     for (const offer of ['Book a fitting', 'Complimentary sleeve and hem alterations', 'We repair what we make', 'Visit the atelier', 'Careers', 'Chat with a client advisor', 'Diwali gifts', 'the gifting band']) {
       expect(OFFERED.test(offer), offer).toBe(true)
     }
-    for (const kept of ['Items that have been altered.', 'unworn, unwashed and unaltered', 'easier to prevent than to repair', '/images/editorial/atelier-tools.jpg', 'Returning a gift']) {
+    for (const kept of ['Items that have been altered.', 'unworn, unwashed and unaltered', 'easier to prevent than to repair', 'Returning a gift']) {
       expect(OFFERED.test(kept), kept).toBe(false)
     }
   })

@@ -74,7 +74,7 @@ describe('the stored home pages and collection words', () => {
     const bands = {
       ...startingDocument('home.bands'),
       gifting: { on: true, title: 'Diwali gifts', line: 'Order by Tuesday 3 November.', categoryLabel: 'Diwali gifts', note: 'Exchanged at no charge.' },
-      atelier: { image: { src: '/images/editorial/atelier-tools.jpg', alt: 'A pattern laid out with tailor’s tools' }, caption: 'Threading a needle.', title: 'Finished by hand', intro: 'Three details.', details: [], services: 'Fittings at our atelier.' },
+      atelier: { image: { src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', alt: 'Pale linen shirts on wooden hangers along a rail' }, caption: 'Threading a needle.', title: 'Finished by hand', intro: 'Three details.', details: [], services: 'Fittings at our atelier.' },
       services: { ...startingDocument('home.bands').services!, fittingLink: 'Book a fitting', alterations: { name: 'Alterations', text: 'Within 30 days.' }, repairs: { name: 'Repairs', text: 'For as long as you own it.' } },
     }
     const parsed = homeBandsSchema.safeParse(bands)
@@ -351,7 +351,7 @@ describe('the collection words', () => {
   it('have no fittings tile: a value stored with one still parses, and is saved again without it (MONOCUFF.md §8)', () => {
     const stored = {
       ...startingDocument('collections'),
-      fittingsTile: { eyebrow: 'Fittings at the atelier', title: 'Free alterations', text: 'In person or by video.', link: { label: 'Book a fitting', href: '/services/fittings' }, image: { src: '/images/editorial/atelier-tools.jpg', alt: 'A pattern laid out with tailor’s tools' } },
+      fittingsTile: { eyebrow: 'Fittings at the atelier', title: 'Free alterations', text: 'In person or by video.', link: { label: 'Book a fitting', href: '/services/fittings' }, image: { src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', alt: 'Pale linen shirts on wooden hangers along a rail' } },
       fittingsTileHiddenIn: ['men/accessories'],
     }
     const parsed = collectionsDocumentSchema.safeParse(stored)

@@ -8,15 +8,14 @@
  * exclamation mark, says "complimentary" (Free is the word for anything without a charge), offers a
  * service monocuff does not (MONOCUFF.md §5, §8), uses a hype word the voice avoids, or names the
  * old shop's products and places. Every string is checked on its own, with its facts filled in from
- * the starting settings; file addresses are left out, as they name no fact (the editorial
- * photographs keep their file names until the pictures replace them). The same rules check the
- * rendered pages in tests/e2e/voice.spec.ts.
+ * the starting settings; file addresses are left out, as they name no fact. The same rules check
+ * the rendered pages in tests/e2e/voice.spec.ts.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { creditedPhotographs, housePagesWith } from '@/content/about'
+import { housePagesWith } from '@/content/about'
 import { campaignsWith, servicesWith } from '@/content/campaign'
 import { collectionWordsWith } from '@/content/collections'
 import { facts, standIn } from '@/content/facts'
@@ -89,13 +88,6 @@ const PAGES = {
 
 const WORDS = [...Object.entries(PAGES).flatMap(([name, value]) => strings(value, name)), ...messageTemplates()]
 
-/**
- * The labels /credits gives the old shop's editorial photographs (src/content/about.ts): stand-ins
- * no page shows, credited while they are in the photograph library (DESIGN.md §16). They go when the
- * shop's own photographs replace them (MONOCUFF.md §4.5), and with them this exception.
- */
-const STAND_IN_PHOTOGRAPHS = new Set(creditedPhotographs.map((p) => p.label))
-
 describe('the starting words of the shop’s pages, settings, catalogue and messages', () => {
   it('cover every source the guard reads', () => {
     for (const name of Object.keys(PAGES)) expect(WORDS.some((w) => w.where.startsWith(`${name}.`)), name).toBe(true)
@@ -123,7 +115,7 @@ describe('the starting words of the shop’s pages, settings, catalogue and mess
   })
 
   it('name none of the old shop’s products or places', () => {
-    expect(WORDS.filter((w) => OLD_SHOP.test(w.text) && !STAND_IN_PHOTOGRAPHS.has(w.text))).toEqual([])
+    expect(WORDS.filter((w) => OLD_SHOP.test(w.text))).toEqual([])
   })
 
   it('catch what they are meant to catch, and leave what they are not', () => {

@@ -4,10 +4,13 @@ import { CATEGORIES, PRODUCTS } from '@/server/data/catalogue'
 import { SHIRT_INDIAN_SIZES } from '@/lib/sizes'
 import { cmToHalfInch, conversionLine, formatInches } from '@/lib/size-chart'
 import { store } from '@/theme/store'
+import type { BuiltInImage } from '@/lib/images'
+import { LICENCES } from '@/content/about'
 import {
   contentPages,
   creditedPhotographs,
   getContentPage,
+  getHousePage,
   getStory,
   journalIndex,
   journalStories,
@@ -219,7 +222,7 @@ describe('journal stories', () => {
     expect(journalStories.flatMap(storyStrings).join(' ')).not.toMatch(/\b(coats?|knitwear|knits?|gloves?|loden|lambswool|merino|tweed|moths?)\b/i)
   })
 
-  it('links each guide to the next, offers the shirts it talks about, and pictures it with the generated flat-lays', () => {
+  it('links each guide to the next, offers the shirts it talks about, and opens each with an editorial photograph', () => {
     const fit = getStory('how-a-shirt-should-fit')!
     expect(fit.side).toBe('men')
     expect(fit.productSlugs).toEqual(['the-oxford-shirt', 'the-poplin-shirt', 'the-cuban-collar-shirt'])
@@ -229,8 +232,9 @@ describe('journal stories', () => {
       ['oxford-poplin-or-linen', 'caring-for-cotton-and-linen'],
     ])
     for (const s of journalStories) {
-      // The pictures builder replaces these with editorial photographs (MONOCUFF.md §4.5).
-      expect(s.hero.src, s.slug).toMatch(/^\/images\/products\//)
+      // A photograph of shirts or shirt cloth (MONOCUFF.md §4.5), credited under it, so the byline
+      // names no photographer.
+      expect(s.hero.src, s.slug).toMatch(/^\/images\/editorial\//)
       expect(s.photographer, s.slug).toBeUndefined()
       // Every shirt the story names is linked: in its words, beside the text or under Shop the story.
       const words = storyStrings(s).join(' ')
@@ -443,26 +447,29 @@ describe('photographs', () => {
     expect(f.alt).not.toMatch(/\.(jpe?g|png|webp)$/i)
   })
 
-  it('credits every photograph once, with a distinct label', () => {
-    const entries = Object.entries(images as Record<string, { pexelsId: number; credit: string }>)
+  it('credits every photograph once, with a distinct label, its photographer, its page and its licence', () => {
+    const entries = Object.entries(images as Record<string, BuiltInImage>)
+    // The store's own pictures (flat-lays, swatches, drawings, the share image) are credited to it
+    // and carry no source; every other picture is a photograph with its page.
     const photographs = entries.filter(([, v]) => v.credit !== 'monocuff')
-    const pexelsIds = new Set(photographs.map(([, v]) => v.pexelsId).filter((id) => id > 0))
-    const unrecorded = photographs.filter(([, v]) => v.pexelsId === 0).map(([k]) => k)
-
-    const credited = creditedPhotographs.map((p) => p.src)
-    expect(new Set(credited).size).toBe(credited.length)
-    // Every Pexels photograph appears once, even when it is served at two paths.
-    const creditedIds = creditedPhotographs.flatMap((p) => (p.url ? [p.url.match(/\/photo\/(\d+)\/$/)![1]] : []))
-    expect(creditedIds.length).toBe(pexelsIds.size)
-    expect(new Set(creditedIds)).toEqual(new Set([...pexelsIds].map(String)))
-    for (const src of unrecorded) expect(credited, src).toContain(src)
+    expect(photographs.length).toBeGreaterThan(0)
+    expect(creditedPhotographs.map((p) => p.src)).toEqual(photographs.map(([src]) => src))
 
     const labels = creditedPhotographs.map((p) => p.label)
     expect(new Set(labels).size, 'two photographs share a label').toBe(labels.length)
     for (const p of creditedPhotographs) {
       expect(p.label, p.src).not.toMatch(/^\//)
-      if (p.url !== null) expect(p.url).toMatch(/^https:\/\/www\.pexels\.com\/photo\/\d+\/$/)
+      expect(p.photographer.trim().length, p.src).toBeGreaterThan(1)
+      expect(p.url, p.src).toMatch(/^https:\/\/(www\.pexels\.com\/photo\/[a-z0-9-]+-\d+|unsplash\.com\/photos\/[\w-]+)\/?$/)
+      expect(Object.keys(LICENCES), p.src).toContain(p.licence)
+      expect(p.licenceUrl, p.src).toBe(LICENCES[p.licence])
     }
+
+    // The credits page lists each one, its photographer linked to the page it came from.
+    const table = getHousePage('credits')!.blocks.find((b) => b.type === 'table')
+    expect(table?.type === 'table' && table.rows.map((r) => (Array.isArray(r) ? r : r.cells))).toEqual(
+      creditedPhotographs.map((p) => [p.label, `[${p.photographer}](${p.url})`, `[${p.licence}](${p.licenceUrl})`]),
+    )
   })
 })
 

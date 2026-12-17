@@ -8,8 +8,9 @@
  * What the guides say about the cloths and the cut is the catalogue's (src/server/data/catalogue.ts:
  * the weaves, weights and blends, the fit lines and the ease of each fit), and what they say about
  * washing and ironing follows the care label every shirt carries, so no advice here contradicts a
- * care symbol. Their pictures are the generated flat-lays, drawings and swatches until the editorial
- * photographs arrive (MONOCUFF.md §4.5); a caption under a generated one says it is an illustration.
+ * care symbol. Each opens with an editorial photograph of shirts or shirt cloth (MONOCUFF.md §4.5,
+ * scripts/images/grade.mjs), whose caption ends with the photographer's name; inside are the
+ * technical drawing and the cloths' swatches, whose captions say they are illustrations.
  */
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
@@ -161,10 +162,10 @@ export function buildJournalStories(): JournalStory[] {
     author: AUTHOR,
     date: '2026-10-16',
     hero: {
-      src: '/images/products/the-oxford-shirt/sky-front.jpg',
-      alt: 'The Oxford Shirt in sky, laid flat, seen from the front',
-      title: 'The Oxford Shirt in sky.',
-      caption: 'Laid flat and buttoned, as you measure a shirt you own.',
+      src: '/images/editorial/buttoning-a-shirt-cuff.jpg',
+      alt: 'A man in a white shirt buttoning his cuff, seen from the collar down',
+      title: 'The cuff.',
+      caption: 'A full sleeve ends where the wrist meets the hand.',
     },
     blocks: fitBlocks,
     productSlugs: ['the-oxford-shirt', 'the-poplin-shirt', 'the-cuban-collar-shirt'],
@@ -188,7 +189,7 @@ export function buildJournalStories(): JournalStory[] {
     },
     {
       type: 'p',
-      text: 'Before washing, undo every button, the cuffs and the collar points of a button-down included, so the buttonholes do not stretch. Wash whites with whites and darks with darks, and turn dark shirts inside out. Indigo runs at first, so a new denim shirt goes in on its own, inside out, for its first few washes.',
+      text: 'Before washing, undo every button, the cuffs and the collar points of a button-down included, so the buttonholes do not stretch. Wash whites with whites and darks with darks, and turn dark shirts inside out. Indigo runs at first, so wash a new denim shirt, [the Denim Shirt](/products/the-denim-shirt) included, on its own and inside out for its first few washes.',
     },
     {
       type: 'p',
@@ -280,10 +281,10 @@ export function buildJournalStories(): JournalStory[] {
     author: AUTHOR,
     date: '2026-10-09',
     hero: {
-      src: '/images/products/the-poplin-shirt/white-front.jpg',
-      alt: 'The Poplin Shirt in white, laid flat, seen from the front',
-      title: 'The Poplin Shirt in white.',
-      caption: 'Washed at 30 °C and dried on a hanger in the shade.',
+      src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg',
+      alt: 'Pale linen shirts on wooden hangers along a rail, shoulders and collars in a row',
+      title: 'On shaped hangers.',
+      caption: 'With a little space between them, so that they can air.',
     },
     blocks: careBlocks,
     productSlugs: ['the-poplin-shirt', 'the-linen-shirt', 'the-denim-shirt'],
@@ -400,10 +401,10 @@ export function buildJournalStories(): JournalStory[] {
     author: AUTHOR,
     date: '2026-09-18',
     hero: {
-      src: '/images/products/the-linen-shirt/sand-front.jpg',
-      alt: 'The Linen Shirt in sand, laid flat, seen from the front',
-      title: 'The Linen Shirt in sand.',
-      caption: 'Cotton-linen, 55 parts linen to 45 of cotton.',
+      src: '/images/editorial/shirting-button-and-buttonhole.jpg',
+      alt: 'Grey striped shirting with a pale blue placket, close up, with a four-hole button and a buttonhole',
+      title: 'Up close.',
+      caption: 'A fine grey stripe, with a plain pale blue on the placket.',
     },
     blocks: clothBlocks,
     productSlugs: ['the-oxford-shirt', 'the-poplin-shirt', 'the-linen-shirt'],

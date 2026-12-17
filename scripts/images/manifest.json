@@ -1,15 +1,49 @@
 {
-  "_about": "Source photographs (Pexels licence, free for commercial use) and where each lands in /public/images after the house grade. Replace with the client's own photography before launch.",
-  "images": [
-    { "id": 45057, "out": "editorial/driving-gloves-still-life.jpg", "credit": "Pexels contributor", "landscape": true },
-    { "id": 8358788, "out": "editorial/reading-coat-seated.jpg", "credit": "cottonbro studio" },
-    { "id": 8358797, "out": "editorial/reading-coat-collar.jpg", "credit": "cottonbro studio" },
-    { "id": 8358777, "out": "editorial/reading-coat-newspaper.jpg", "credit": "cottonbro studio", "landscape": true },
-    { "id": 8358793, "out": "editorial/reading-coat-wide.jpg", "credit": "cottonbro studio", "landscape": true },
-    { "id": 5830661, "out": "editorial/atelier-cutting.jpg", "credit": "cottonbro studio" },
-    { "id": 7998224, "out": "editorial/atelier-tools.jpg", "credit": "cottonbro studio" },
-    { "id": 459473, "out": "editorial/wool-flannel.jpg", "credit": "Pexels contributor", "landscape": true, "width": 1200 },
-    { "id": 11733651, "out": "editorial/loden-folded.jpg", "credit": "Pexels contributor", "landscape": true, "width": 1200 },
-    { "id": 7794331, "out": "editorial/lambswool-knit.jpg", "credit": "Pexels contributor", "width": 1200 }
+  "_about": "monocuff's editorial photographs: free-licence stand-ins of shirts and shirt cloth (design/MONOCUFF.md §4.5), each downloaded from Pexels at a pinned width, cropped (left, top, width and height as parts of the download) to its slot's shape, given the house grade by grade.mjs and written to public/images/<out>. Alt text, credit, source page and licence go into src/data/images.json, which the credits page and the photograph library read. Replace them with the shop's own photography before launch (DESIGN.md §16).",
+  "photographs": [
+    {
+      "out": "editorial/folded-shirts-on-shelves.jpg",
+      "pexelsId": 29765480,
+      "downloadWidth": 2600,
+      "crop": [0.161, 0, 0.678, 1],
+      "size": [1600, 2000],
+      "alt": "Folded shirts stacked on wooden shelves, collars to the front, in plain blues, stripes, checks, pink and white",
+      "credit": "Magda Ehlers",
+      "source": "https://www.pexels.com/photo/organized-display-of-dress-shirts-in-store-29765480/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/linen-shirts-on-wooden-hangers.jpg",
+      "pexelsId": 17293343,
+      "downloadWidth": 2000,
+      "crop": [0, 0.13, 1, 0.4444],
+      "size": [2000, 1333],
+      "alt": "Pale linen shirts on wooden hangers along a rail, shoulders and collars in a row",
+      "credit": "Pew Nguyen",
+      "source": "https://www.pexels.com/photo/white-shirts-on-hangers-17293343/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/buttoning-a-shirt-cuff.jpg",
+      "pexelsId": 3023669,
+      "downloadWidth": 3000,
+      "crop": [0.07, 0.1, 0.9, 0.9],
+      "size": [2400, 1600],
+      "alt": "A man in a white shirt buttoning his cuff, seen from the collar down",
+      "credit": "Caleb Oquendo",
+      "source": "https://www.pexels.com/photo/man-fixing-his-sleeves-3023669/",
+      "licence": "Pexels licence"
+    },
+    {
+      "out": "editorial/shirting-button-and-buttonhole.jpg",
+      "pexelsId": 35150387,
+      "downloadWidth": 2400,
+      "crop": [0, 0, 1, 1],
+      "size": [2400, 1600],
+      "alt": "Grey striped shirting with a pale blue placket, close up, with a four-hole button and a buttonhole",
+      "credit": "Marek Ruczaj",
+      "source": "https://www.pexels.com/photo/close-up-of-elegant-shirt-fabric-detail-35150387/",
+      "licence": "Pexels licence"
+    }
   ]
 }

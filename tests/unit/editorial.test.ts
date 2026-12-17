@@ -198,7 +198,7 @@ describe('content blocks', () => {
   it('sets a story’s first paragraph with the drop cap and its asides beside the text', () => {
     const blocks: Block[] = [
       { type: 'p', text: 'One.' },
-      { type: 'image', layout: 'aside', src: '/images/editorial/reading-coat-newspaper.jpg', alt: 'A man reading', caption: 'Reading.' },
+      { type: 'image', layout: 'aside', src: '/images/editorial/folded-shirts-on-shelves.jpg', alt: 'Folded shirts stacked on wooden shelves', caption: 'Folded.' },
       { type: 'p', text: 'Two.' },
       { type: 'quote', text: 'A quote.', cite: 'A tailor' },
       { type: 'p', text: 'Three.' },
@@ -208,7 +208,7 @@ describe('content blocks', () => {
     expect(html).toContain('--row:1 / span 2')
     expect(html).toContain('<blockquote')
     expect(html).toContain('<figcaption')
-    expect(html.indexOf('One.')).toBeLessThan(html.indexOf('A man reading'))
+    expect(html.indexOf('One.')).toBeLessThan(html.indexOf('Folded shirts stacked on wooden shelves'))
   })
 
   it('sets each sentence of a pull quote on a line of its own, as on the Journal board', () => {

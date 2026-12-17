@@ -94,7 +94,7 @@ writeFileSync(at('public', 'images', 'brand', 'share.png'), share)
 // The share image's size for next/image and Open Graph (staticImage), kept in key order.
 const imagesFile = at('src', 'data', 'images.json')
 const images = JSON.parse(readFileSync(imagesFile, 'utf8'))
-images['/images/brand/share.png'] = { credit: 'monocuff', height, pexelsId: 0, width }
+images['/images/brand/share.png'] = { credit: 'monocuff', height, width }
 const sorted = Object.fromEntries(Object.keys(images).sort().map((key) => [key, images[key]]))
 writeFileSync(imagesFile, `${JSON.stringify(sorted, null, 1)}\n`)
 

@@ -41,7 +41,7 @@ function themeStyle(theme: JournalStory['theme']): CSSProperties | undefined {
   } as CSSProperties
 }
 
-/** "Words by Meera Iyer. Photographs by cottonbro studio." */
+/** "Words by Meera Iyer." and, when one photographer took every photograph, "Photographs by Pew Nguyen." */
 function byline(story: JournalStory): string {
   return story.photographer ? `Words by ${story.author}. Photographs by ${story.photographer}.` : `Words by ${story.author}.`
 }

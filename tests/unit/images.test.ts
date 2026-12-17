@@ -46,7 +46,8 @@ describe('cover sizes', () => {
   })
 
   it('reads the dimensions of a graded photograph', () => {
-    expect(staticImage('/images/editorial/loden-folded.jpg')).toEqual({ src: '/images/editorial/loden-folded.jpg', width: 1200, height: 800 })
+    expect(staticImage('/images/editorial/linen-shirts-on-wooden-hangers.jpg')).toEqual({ src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', width: 2000, height: 1333 })
+    expect(staticImage('/images/editorial/folded-shirts-on-shelves.jpg')).toEqual({ src: '/images/editorial/folded-shirts-on-shelves.jpg', width: 1600, height: 2000 })
     expect(staticImage('/images/fabrics/oxford-cotton.jpg')).toEqual({ src: '/images/fabrics/oxford-cotton.jpg', width: 1200, height: 1200 })
     expect(staticImage('/images/products/the-oxford-shirt/sky-front.jpg')).toEqual({ src: '/images/products/the-oxford-shirt/sky-front.jpg', width: 1600, height: 2000 })
     expect(() => staticImage('/images/missing.jpg')).toThrow(/Unknown image/)
@@ -80,9 +81,9 @@ describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', (
     expect(isIllustration('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(true)
     expect(isIllustration('/images/products/the-denim-shirt/indigo-collar.jpg')).toBe(true)
     expect(isIllustration('/images/fabrics/denim.jpg')).toBe(true)
-    // The technical drawing is a drawing by design; the journal's stand-ins are photographs.
+    // The technical drawing is a drawing by design; the editorial pictures are photographs.
     expect(isIllustration('/images/products/the-oxford-shirt/flat.svg')).toBe(false)
-    expect(isIllustration('/images/editorial/reading-coat-seated.jpg')).toBe(false)
+    expect(isIllustration('/images/editorial/buttoning-a-shirt-cuff.jpg')).toBe(false)
     // A photograph uploaded in the office is not in the built-in list.
     expect(isIllustration('/uploads/products/oxford-sky.jpg')).toBe(false)
     expect(isIllustration('https://abc.public.blob.vercel-storage.com/oxford.jpg')).toBe(false)
@@ -91,7 +92,8 @@ describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', (
   it('ends a built-in picture’s caption with the note, or with its photographer', () => {
     expect(ILLUSTRATION_NOTE).toBe('An illustration until photography is ready.')
     expect(photoCredit('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(ILLUSTRATION_NOTE)
-    expect(photoCredit('/images/editorial/reading-coat-seated.jpg')).toBe('Photograph by cottonbro studio.')
+    expect(photoCredit('/images/editorial/buttoning-a-shirt-cuff.jpg')).toBe('Photograph by Caleb Oquendo.')
+    expect(photoCredit('/images/editorial/shirting-button-and-buttonhole.jpg')).toBe('Photograph by Marek Ruczaj.')
     expect(photoCredit('/images/products/the-oxford-shirt/flat.svg')).toBeNull()
   })
 })

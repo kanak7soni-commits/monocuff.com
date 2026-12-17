@@ -182,7 +182,7 @@ describe('Site, Home pages: the bands both pages share', () => {
     const older = {
       ...bands,
       gifting: { on: true, title: 'Diwali gifts', line: '{{freeDeliveryPromise}}.', categoryLabel: 'Diwali gifts', note: 'Exchanged at no charge.' },
-      atelier: { image: { src: '/images/editorial/atelier-tools.jpg', alt: 'A pattern laid out with tailor’s tools' }, caption: 'Before the chalk.', title: 'Finished by hand', intro: 'Every shirt is finished with care.', details: [], services: 'Fittings at our atelier.' },
+      atelier: { image: { src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', alt: 'Pale linen shirts on wooden hangers along a rail' }, caption: 'Before the chalk.', title: 'Finished by hand', intro: 'Every shirt is finished with care.', details: [], services: 'Fittings at our atelier.' },
     }
     await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'home.bands'))
     expect(Object.keys(await getDocument('home.bands'))).toEqual(['making', 'services'])

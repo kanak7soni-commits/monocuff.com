@@ -7,7 +7,22 @@ export interface StaticImage {
   height: number
 }
 
-const table = dims as Record<string, { width: number; height: number; credit?: string }>
+/**
+ * A built-in picture's entry in src/data/images.json. Photographs (scripts/images/grade.mjs) carry
+ * what the frame shows, the photographer, the page they came from and the licence; the store's own
+ * pictures (the generated shirt images and swatches, the drawings and the share image) carry the
+ * store's name as their credit and nothing more.
+ */
+export interface BuiltInImage {
+  width: number
+  height: number
+  credit?: string
+  alt?: string
+  source?: string
+  licence?: string
+}
+
+const table = dims as Record<string, BuiltInImage>
 
 /**
  * What a caption says after what the frame shows, under a generated stand-in for a photograph
@@ -27,12 +42,26 @@ export function isIllustration(src: string): boolean {
 }
 
 /**
+ * The end of a built-in picture's caption: "Photograph by Caleb Oquendo." for a photograph, so a
+ * photographer is credited under their work as well as on /credits (DESIGN.md §14: captions end with
+ * the credit); "An illustration until photography is ready." for a generated stand-in (the store's
+ * own flat-lays, MONOCUFF.md §2.7); nothing for a drawing, the store's own photographs or generic
+ * stock.
+ */
+export function photoCredit(src: string): string | null {
+  if (isIllustration(src)) return ILLUSTRATION_NOTE
+  const name = isBuiltInImage(src) ? table[src]?.credit?.trim() : undefined
+  return name && !/pexels/i.test(name) && name !== store.name ? `Photograph by ${name}${/[.!?]$/.test(name) ? '' : '.'}` : null
+}
+
+/**
  * Dimensions of an image in /public/images, for next/image: a graded photograph
- * (scripts/images/grade.py) or a generated shirt image or drawing (scripts/shirtgen/publish.mjs).
+ * (scripts/images/grade.mjs) or a generated shirt image or drawing (scripts/shirtgen/publish.mjs,
+ * scripts/drawings).
  */
 export function staticImage(src: string): StaticImage {
   const d = table[src]
-  if (!d) throw new Error(`Unknown image ${src}. Add a photograph to scripts/images/manifest.json and run the grade script, or publish a shirt image with scripts/shirtgen/publish.mjs.`)
+  if (!d) throw new Error(`Unknown image ${src}. Add a photograph to scripts/images/manifest.json and run scripts/images/grade.mjs, or publish a shirt image with scripts/shirtgen/publish.mjs.`)
   return { src, width: d.width, height: d.height }
 }
 

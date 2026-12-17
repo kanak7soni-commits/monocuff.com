@@ -322,8 +322,8 @@ describe('the default share image (§5.3, §17.5)', () => {
     }
     expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd' }))).toContain('/images/brand/share.png')
     expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', siteName: 'monocuff' }))).toContain('/images/brand/share.png')
-    const own = { src: '/images/editorial/layered-for-evening.jpg', width: 1600, height: 1067, alt: 'A photograph' }
-    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'monocuff', image: own }))).toContain('layered-for-evening')
+    const own = { src: '/images/editorial/folded-shirts-on-shelves.jpg', width: 1600, height: 2000, alt: 'Folded shirts stacked on wooden shelves' }
+    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'monocuff', image: own }))).toContain('folded-shirts-on-shelves')
     // Canonical addresses are the page's own.
     const a = pageMetadata({ title: 'Oxford shirts', description: 'd', path: '/men/oxford-shirts', siteName: 'monocuff' })
     expect(a.alternates?.canonical).toMatch(/\/men\/oxford-shirts$/)

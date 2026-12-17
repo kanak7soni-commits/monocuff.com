@@ -10,7 +10,9 @@
  */
 
 import images from '@/data/images.json'
+import type { BuiltInImage } from '@/lib/images'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
+import { builtInName } from '@/lib/site/media'
 import type { ContentPage, TableRow } from './types'
 
 /* ------------------------------------------------------------------------------------------ */
@@ -18,51 +20,34 @@ import type { ContentPage, TableRow } from './types'
 /* is credited; the test checks this.                                                            */
 /* ------------------------------------------------------------------------------------------ */
 
-interface ImageEntry {
-  credit: string
-  pexelsId: number
-  width: number
-  height: number
+/** Where each licence a photograph is used under can be read, for the link beside it on /credits. */
+export const LICENCES: Record<string, string> = {
+  'Pexels licence': 'https://www.pexels.com/license/',
+  'Unsplash licence': 'https://unsplash.com/license',
 }
 
-/**
- * The credited photographs' labels on /credits. They are editorial stand-ins (design/DESIGN.md §16)
- * until the shop's own photographs arrive; the product photographs are the generated flat-lays,
- * made by monocuff and so not credited.
- */
-const NAMED: Record<string, string> = {
-  '/images/editorial/atelier-cutting.jpg': 'Cutting wool with shears',
-  '/images/editorial/atelier-tools.jpg': 'A pattern laid out with tailor’s tools',
-  '/images/editorial/driving-gloves-still-life.jpg': 'Leather gloves, still life',
-  '/images/editorial/lambswool-knit.jpg': 'Lambswool, up close',
-  '/images/editorial/loden-folded.jpg': 'Loden, folded',
-  '/images/editorial/reading-coat-collar.jpg': 'A loden coat, the collar',
-  '/images/editorial/reading-coat-newspaper.jpg': 'A loden coat, with a newspaper',
-  '/images/editorial/reading-coat-seated.jpg': 'A loden coat, seated',
-  '/images/editorial/reading-coat-wide.jpg': 'A loden coat, seated among dried grasses',
-  '/images/editorial/wool-flannel.jpg': 'Wool flannel, up close',
-}
-
-/** "Wool flannel, up close" for "/images/editorial/wool-flannel.jpg"; the address itself for a photograph not named here. */
+/** "Folded shirts on shelves" for "/images/editorial/folded-shirts-on-shelves.jpg": the file names say what each shows. */
 export function photographLabel(src: string): string {
-  return NAMED[src] ?? src
+  return builtInName(src)
 }
 
 /**
- * Every photograph in images.json not made by monocuff (the technical drawings are), one row per
- * photograph: the same Pexels photograph served at two paths is credited once. `url` is null
- * when images.json does not record the Pexels id.
+ * Every photograph in images.json, one row each: the editorial photographs scripts/images/grade.mjs
+ * records with their photographer, the page they came from and their licence. They are stand-ins
+ * (design/DESIGN.md §16) until the shop's own photographs arrive. The store's own pictures (the
+ * generated flat-lays and swatches, the drawings and the share image) carry no source and are left
+ * out: they are made by monocuff, as the page says.
  */
-export const creditedPhotographs = Object.entries(images as Record<string, ImageEntry>)
-  .filter(([, v]) => v.credit !== 'monocuff')
-  .filter(([, v], i, all) => v.pexelsId === 0 || all.findIndex(([, w]) => w.pexelsId === v.pexelsId) === i)
+export const creditedPhotographs = Object.entries(images as Record<string, BuiltInImage>)
+  .filter(([, v]) => Boolean(v.source))
   .map(([src, v]) => ({
     src,
     label: photographLabel(src),
-    photographer: v.credit === 'cottonbro studio' ? 'cottonbro studio' : null,
-    url: v.pexelsId > 0 ? `https://www.pexels.com/photo/${v.pexelsId}/` : null,
+    photographer: v.credit ?? '',
+    url: v.source ?? '',
+    licence: v.licence ?? '',
+    licenceUrl: v.licence ? (LICENCES[v.licence] ?? null) : null,
   }))
-
 
 /** The About pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function housePagesWith(f: FactValues): ContentPage[] {
@@ -80,10 +65,10 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       {
         type: 'image',
         layout: 'aside',
-        src: '/images/products/the-oxford-shirt/white-front.jpg',
-        alt: 'The Oxford Shirt in white, laid flat, seen from the front',
-        title: 'The Oxford Shirt in white.',
-        caption: 'Oxford cotton, with a button-down collar.',
+        src: '/images/editorial/folded-shirts-on-shelves.jpg',
+        alt: 'Folded shirts stacked on wooden shelves, collars to the front, in plain blues, stripes, checks, pink and white',
+        title: 'Shirts, folded.',
+        caption: 'Plain colours, stripes and checks.',
       },
       {
         type: 'p',
@@ -143,18 +128,17 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Photography', id: 'photography' },
       {
         type: 'p',
-        text: `The pictures of our shirts and fabrics are illustrations made by ${f.name}, until photography is ready. Other photographs are by cottonbro studio and other photographers on Pexels, used under the [Pexels licence](https://www.pexels.com/license/), and colour-graded for this site.`,
+        text: `The pictures of our shirts and fabrics are illustrations made by ${f.name}, until photography is ready, and so are our drawings. The other photographs are by the photographers below, each used under the licence beside it and colour-graded for this site.`,
       },
       {
         type: 'table',
         caption: 'Photographs used on this website',
-        head: ['Photograph', 'Credit'],
-        // Every photograph the shop shows. It sells men only (MONOCUFF.md §3), so no row waits for
-        // a side to open.
-        rows: creditedPhotographs.map((p): TableRow => {
-          const credit = p.photographer ?? 'Pexels'
-          return { cells: [p.label, p.url ? `[${credit}](${p.url})` : credit] }
-        }),
+        head: ['Photograph', 'Photographer', 'Licence'],
+        // Every photograph the shop shows, with the page it came from. It sells men only
+        // (MONOCUFF.md §3), so no row waits for a side to open.
+        rows: creditedPhotographs.map(
+          (p): TableRow => ({ cells: [p.label, `[${p.photographer}](${p.url})`, p.licenceUrl ? `[${p.licence}](${p.licenceUrl})` : p.licence] }),
+        ),
       },
 
       { type: 'h2', text: 'PIN code data', id: 'pin-codes' },

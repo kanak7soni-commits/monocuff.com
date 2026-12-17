@@ -47,7 +47,7 @@ const dims = JSON.parse(readFileSync(new URL('../src/data/images.json', import.m
 
 function imageDims(src: string) {
   const d = dims[src]
-  if (!d) throw new Error(`No dimensions for ${src}; run scripts/images/grade.py`)
+  if (!d) throw new Error(`No dimensions for ${src}; run scripts/images/grade.mjs`)
   return d
 }
 
