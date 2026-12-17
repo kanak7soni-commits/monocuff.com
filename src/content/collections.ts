@@ -56,15 +56,28 @@ export function collectionKey(side: Side, kind: CollectionKind, slug: string): s
   return `${side}/${kind === 'category' ? slug : kind}`
 }
 
-/** The collection pages' words, with each fact's value from `f`. */
+/**
+ * The collection pages' words, with each fact's value from `f`. Each introduction says what the
+ * shirts in the collection are made of, how they are cut and which size to take, from the catalogue
+ * (src/server/data/catalogue.ts: the cloths, collars, hems and fit lines), and names only cloths a
+ * shirt in it is made of.
+ */
 export function collectionWordsWith(f: FactValues) {
-  const newIn = `The newest pieces for ${f.season}, added as they arrive.`
-  const sale = `Pieces from this and earlier seasons at sale prices. Sale items can be returned within ${f.returnDays} days, with doorstep pickup, like everything we sell.`
   return {
-    /** Introductions that say more than the catalogue's one-line category description. */
+    /** The paragraph beside each collection's heading (a collection without one shows its category's description). */
     introductions: {
-      'men/new-in': newIn,
-      'men/sale': sale,
+      'men/oxford-shirts':
+        'Button-down shirts in Oxford cotton, plain or with a fine stripe woven into the cloth. Thick enough to wear without a vest, and softer with every wash. A regular fit: take your usual size.',
+      'men/linen-shirts':
+        'Shirts in cotton-linen, 55 parts linen to 45 of cotton, so they breathe like linen and crease a little less. A spread collar or a band collar, for the hottest and most humid days. A regular fit: take your usual size.',
+      'men/cuban-collar-shirts':
+        'Half-sleeved shirts in light cotton poplin, with an open Cuban collar and a straight hem cut to be worn untucked. A relaxed, boxy fit: take your usual size, or one down for a closer fit.',
+      'men/formal-shirts':
+        'Shirts in smooth two-ply cotton poplin with a spread collar, plain or with a fine pinstripe, for the office and for occasions. They iron crisp and stay cool through a working day. A regular fit: take your usual size.',
+      'men/denim-shirts':
+        'Indigo denim and lighter chambray, both cotton. Denim fades where you wear it, at the collar, the cuffs and the seams; chambray is softer and cooler, and fades more gently. A regular fit: take your usual size.',
+      'men/new-in': `The newest shirts for ${f.season}, added as they arrive.`,
+      'men/sale': `Shirts from this and earlier seasons at sale prices. A sale shirt can be returned within ${f.returnDays} days, collected from your door, like every shirt we sell.`,
     } as Record<string, string>,
     lookRows: [
       {
@@ -72,7 +85,7 @@ export function collectionWordsWith(f: FactValues) {
         slug: 'denim-shirts',
         eyebrow: f.season,
         title: 'Denim, dark and light',
-        caption: 'The Denim Shirt and the Chambray Shirt.',
+        caption: 'The Denim Shirt in indigo, with the lighter Chambray Shirt.',
         productSlugs: ['the-denim-shirt', 'the-chambray-shirt'],
         // The collar close up rather than the front: the front is the first card just above, and the
         // row's wide frame would crop its collar off.
@@ -96,9 +109,9 @@ export function collectionWordsWith(f: FactValues) {
         women: { before: 'We have no', after: 'in the shop yet.' },
         men: { before: 'We have no', after: 'in the shop yet.' },
       },
-      newIn: 'New pieces appear here as they arrive.',
+      newIn: 'New shirts appear here as they arrive.',
       saleTitle: 'The sale is not on at the moment',
-      sale: 'Sale items appear here when a sale begins.',
+      sale: 'Sale shirts appear here when a sale begins.',
     } as EmptyWords,
   }
 }

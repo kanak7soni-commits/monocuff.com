@@ -333,8 +333,8 @@ describe('the collection words', () => {
     const edited = { ...words, empty: { ...words.empty!, categoryOneSide: { ...words.empty!.categoryOneSide, men: { before: 'No', after: 'yet.' } } } }
     expect(emptyCollection(linen, edited, menOnly).text).toBe('No linen shirts yet.')
     expect(emptyCollection({ side: 'women', kind: 'category', name: 'Shirts & blouses' }, words, womenOnly).text).toBe('We have no shirts or blouses in the shop yet.')
-    expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'New pieces appear here as they arrive.' })
-    expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'The sale is not on at the moment', text: 'Sale items appear here when a sale begins.' })
+    expect(emptyCollection({ side: 'women', kind: 'new-in', name: 'New in' }, words, both)).toEqual({ title: 'Nothing here at the moment', text: 'New shirts appear here as they arrive.' })
+    expect(emptyCollection({ side: 'men', kind: 'sale', name: 'Sale' }, words, menOnly)).toEqual({ title: 'The sale is not on at the moment', text: 'Sale shirts appear here when a sale begins.' })
     expect(emptySentence({ before: ' We have no ', after: '' }, 'Knitwear')).toBe('We have no knitwear')
     // Words after the name that start with a full stop follow it without a space.
     expect(emptySentence({ before: 'We are still making', after: '.' }, 'Tailoring')).toBe('We are still making tailoring.')

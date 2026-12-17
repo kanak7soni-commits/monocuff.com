@@ -87,6 +87,22 @@ describe('collection introductions', () => {
     expect(wrong).toEqual([])
   })
 
+  it('in the collection words, give every shirt type its own introduction, naming only cloths its shirts are made of', () => {
+    const words = collectionWordsWith(startingFacts)
+    const wrong: string[] = []
+    for (const c of CATEGORIES) {
+      const intro = words.introductions[`${c.side}/${c.slug}`]
+      expect(intro, c.slug).toBeTruthy()
+      const made = PRODUCTS.filter((p) => p.category === c.slug).map((p) => `${p.name} ${p.fabricLine} ${p.summary} ${p.details.composition ?? ''}`.toLowerCase()).join(' ')
+      for (const word of MATERIALS) {
+        if (new RegExp(`\\b${word}\\b`, 'i').test(intro!) && !made.includes(word)) wrong.push(`${c.slug}: ${word}`)
+      }
+      // Which size to take, from the fit line of its shirts.
+      expect(intro, c.slug).toMatch(/take your usual size/)
+    }
+    expect(wrong).toEqual([])
+  })
+
   it('promise no kinds of goods the shop does not sell: every collection is of shirts', () => {
     for (const c of CATEGORIES) {
       expect(c.description, c.slug).not.toMatch(/leather goods|bags|belts|scarves|coats?\b|knitwear|trousers|dresses/i)

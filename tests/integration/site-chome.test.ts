@@ -342,7 +342,8 @@ describe('Site, Collections: the collection words through the actions', () => {
     expect(await save('manager', 'collections', changed, v, 'draft')).toMatchObject({ ok: true })
     const overview = await loadCollectionsOverview()
     expect(overview.waiting.sort()).toEqual(['men/cuban-collar-shirts', 'men/linen-shirts'])
-    expect((await getDocument('collections')).introductions['men/linen-shirts']).toBeUndefined()
+    // The shop keeps the published introduction until the draft is published.
+    expect((await getDocument('collections')).introductions['men/linen-shirts']).toMatch(/^Shirts in cotton-linen, 55 parts linen/)
 
     const editor = await loadCollectionEditor('men', 'cuban-collar-shirts')
     expect(editor?.waiting.map((w) => w.label)).toEqual(['Linen shirts'])
