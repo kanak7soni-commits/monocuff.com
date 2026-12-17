@@ -24,10 +24,10 @@ import type { Side } from '@/theme/store'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
-import { ProductGrid, ProductGridItem, ProductGridRow } from '@/ui/ProductGrid'
+import { ProductGrid, ProductGridRow } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { Skeleton } from '@/ui/Skeleton'
-import { emptyCollection, showsFittingsTile, type CollectionWords, type LookRow as LookRowContent } from '@/content/collections'
+import { emptyCollection, type CollectionWords, type LookRow as LookRowContent } from '@/content/collections'
 import { FilterControls, FilterLink, ListingFrame, LoadMore } from './ListingControls'
 import styles from './collection.module.css'
 
@@ -69,10 +69,8 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
   const { query, facets, total, cards, collectionTotal } = view
   if (collectionTotal === 0) return <EmptyCollection collection={collection} words={words} scope={scope} />
   const shown = cards.length
-  // Look and tile follow the collection, not a narrowed view (a size alone still shows the look).
+  // The look follows the collection, not a narrowed view (a size alone still shows the look).
   const showLook = renderLook != null && filterCount({ ...query, sizes: [] }) === 0
-  const allShown = shown >= total
-  const tile = allShown && showsFittingsTile(collection.kind, collection.slug, collection.side, words) ? tileClass(shown) : null
 
   return (
     <>
@@ -103,11 +101,6 @@ export async function CollectionResults({ collection, searchParams, renderLook, 
                 )),
                 showLook ? renderLook : null,
               )}
-              {tile ? (
-                <ProductGridItem key="fittings" className={tile === 'both' ? undefined : styles[tile]}>
-                  <FittingsTile tile={words.fittingsTile} eager={shown < 3} />
-                </ProductGridItem>
-              ) : null}
             </ProductGrid>
             </div>
             <LoadMore shown={shown} total={total} gridId={GRID_ID} />
@@ -153,16 +146,6 @@ function withLook(cards: ReactNode[], look: RenderLook | null): ReactNode[] {
     if (i < cards.length) out.push(cards[i])
   }
   return out
-}
-
-/** Which widths have a short last row for the fittings tile to fill: two columns on phones, three from 768 px. */
-function tileClass(shown: number): 'both' | 'onlyPhone' | 'onlyWide' | null {
-  const phone = shown % 2 === 1
-  const wide = shown % 3 !== 0
-  if (phone && wide) return 'both'
-  if (phone) return 'onlyPhone'
-  if (wide) return 'onlyWide'
-  return null
 }
 
 function NoMatches({ query, collectionTotal, name }: { query: ListingQuery; collectionTotal: number; name: string }) {
@@ -307,42 +290,6 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
         ) : null}
       </div>
     </section>
-  )
-}
-
-/* ───────────────────────── Fittings tile ───────────────────────── */
-
-/** `eager` when the tile sits in the first row (a collection of one or two items), above the fold. */
-function FittingsTile({ tile, eager = false }: { tile: CollectionWords['fittingsTile']; eager?: boolean }) {
-  // Its words state the alterations window and the atelier's city as they are now (the facts are filled in).
-  const image = editorialImage(tile.image)
-  return (
-    <aside className={styles.tile} aria-labelledby="fittings-tile">
-      <div className={styles.tileMedia}>
-        <Image
-          src={image.src}
-          width={image.width}
-          height={image.height}
-          alt={tile.image.alt}
-          sizes={cardImageSizes()}
-          quality={75}
-          loading={eager ? 'eager' : 'lazy'}
-          className={styles.tileImage}
-        />
-        <div className={styles.tileOverlay}>
-          <p className={styles.tileEyebrow}>{tile.eyebrow}</p>
-          <h2 id="fittings-tile" className={styles.tileTitle}>
-            {tile.title}
-          </h2>
-        </div>
-      </div>
-      <div className={styles.tileBody}>
-        <p className={styles.tileText}>{tile.text}</p>
-        <Link href={tile.link.href} className={styles.tileLink}>
-          {tile.link.label}
-        </Link>
-      </div>
-    </aside>
   )
 }
 

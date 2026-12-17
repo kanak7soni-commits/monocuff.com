@@ -92,58 +92,58 @@ function blockText(block: Block): string[] {
 }
 
 /** A new help page's words, as the editor sends them. */
-const alterations = {
-  title: 'Alterations',
-  description: 'How we alter a piece you bought from us: what can change, how long it takes and what it costs, at the atelier or by post.',
-  intro: 'Bring or send a piece within {{alterationDays}} days of delivery.',
+const care = {
+  title: 'Shirt care',
+  description: 'How to wash, dry and iron a cotton or linen shirt so that it keeps its size and colour, and what the symbols on its label mean.',
+  intro: 'Return any shirt unworn within {{returnDays}} days of delivery.',
   blocks: [
-    { type: 'h2', text: 'What we alter', id: 'what' },
-    { type: 'p', text: 'Sleeves, hems and waists. [Book a fitting](/services/fittings) to have a tailor pin the piece.' },
+    { type: 'h2', text: 'How to wash a shirt', id: 'wash' },
+    { type: 'p', text: 'At 30 °C with similar colours. [Read the size guide](/help/size-guide) to see how each shirt is measured.' },
   ],
 }
 
 describe('Site, Pages: a page added, published, linked, taken off and removed through the actions', () => {
   it('lets a manager add a page and publish it at once; it opens on the shop with its facts filled in', async () => {
-    const assistant = await as('assistant', () => savePageAction(null, form({ section: 'help', slug: 'alterations', version: 0, value: JSON.stringify(alterations), intent: 'publish' })))
+    const assistant = await as('assistant', () => savePageAction(null, form({ section: 'help', slug: 'shirt-care', version: 0, value: JSON.stringify(care), intent: 'publish' })))
     expect(assistant).toMatchObject({ ok: false, message: 'Only managers and owners can do this.' })
 
-    const added = await as('manager', () => savePageAction(null, form({ section: 'help', slug: 'alterations', version: 0, value: JSON.stringify(alterations), intent: 'publish' })))
-    expect(added).toMatchObject({ ok: true, href: '/help/alterations' })
+    const added = await as('manager', () => savePageAction(null, form({ section: 'help', slug: 'shirt-care', version: 0, value: JSON.stringify(care), intent: 'publish' })))
+    expect(added).toMatchObject({ ok: true, href: '/help/shirt-care' })
     if (!added.ok) return
-    expect(added.message).toBe('/help/alterations is added and on the shop now.')
+    expect(added.message).toBe('/help/shirt-care is added and on the shop now.')
     expect(cache.refreshed).toBe(1)
-    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:pages', 'site:page:/help/alterations']))
+    expect(tagsExpired()).toEqual(expect.arrayContaining(['site:pages', 'site:page:/help/shirt-care']))
 
     // The shop reads it, with the fact filled in from the live settings.
-    const page = await getPage('/help/alterations')
-    expect(page?.intro).toBe(`Bring or send a piece within ${startingFacts.alterationDays} days of delivery.`)
-    expect((await listPages('help')).map((p) => p.href)).toContain('/help/alterations')
-    expect(await readEditorialPaths()).toContain('/help/alterations')
+    const page = await getPage('/help/shirt-care')
+    expect(page?.intro).toBe(`Return any shirt unworn within ${startingFacts.returnDays} days of delivery.`)
+    expect((await listPages('help')).map((p) => p.href)).toContain('/help/shirt-care')
+    expect(await readEditorialPaths()).toContain('/help/shirt-care')
     const office = await listOfficePages()
-    expect(office.find((p) => p.href === '/help/alterations')).toMatchObject({ status: 'published', hasDraft: false, updatedBy: 'Arjun Shah', title: 'Alterations' })
+    expect(office.find((p) => p.href === '/help/shirt-care')).toMatchObject({ status: 'published', hasDraft: false, updatedBy: 'Arjun Shah', title: 'Shirt care' })
 
     // A second page at the same address is refused beside the address.
-    const again = await as('owner', () => savePageAction(null, form({ section: 'help', slug: 'alterations', version: 0, value: JSON.stringify(alterations), intent: 'draft' })))
-    expect(again).toMatchObject({ ok: false, fieldErrors: { slug: 'There is already a page at /help/alterations. Choose another address.' } })
+    const again = await as('owner', () => savePageAction(null, form({ section: 'help', slug: 'shirt-care', version: 0, value: JSON.stringify(care), intent: 'draft' })))
+    expect(again).toMatchObject({ ok: false, fieldErrors: { slug: 'There is already a page at /help/shirt-care. Choose another address.' } })
   })
 
   it('keeps a draft off the shop until it is published, refuses a save over a newer version, and restores an older version as the draft', async () => {
-    const row = await pageRow('/help/alterations')
-    const draft = { ...alterations, title: 'Alterations and repairs' }
+    const row = await pageRow('/help/shirt-care')
+    const draft = { ...care, title: 'Shirt care and washing' }
     const saved = await as('owner', () => savePageAction(null, form({ id: row.id, version: row.version, value: JSON.stringify(draft), intent: 'draft' })))
-    expect(saved).toMatchObject({ ok: true, version: row.version + 1, message: 'Draft saved. /help/alterations is unchanged on the shop until you publish.' })
-    expect((await getPage('/help/alterations'))?.title).toBe('Alterations')
+    expect(saved).toMatchObject({ ok: true, version: row.version + 1, message: 'Draft saved. /help/shirt-care is unchanged on the shop until you publish.' })
+    expect((await getPage('/help/shirt-care'))?.title).toBe('Shirt care')
     expect(tagsExpired()).toEqual([])
 
     // Someone who opened the page before that save is refused, with who saved it.
-    const late = await as('manager', () => savePageAction(null, form({ id: row.id, version: row.version, value: JSON.stringify({ ...alterations, title: 'Mending' }), intent: 'publish' })))
+    const late = await as('manager', () => savePageAction(null, form({ id: row.id, version: row.version, value: JSON.stringify({ ...care, title: 'Washing' }), intent: 'publish' })))
     expect(late).toMatchObject({ ok: false, conflict: true })
     expect(late.message).toMatch(/^Priya Nair saved this at .*\. Open the latest version to see their changes\.$/)
-    expect((await getPage('/help/alterations'))?.title).toBe('Alterations')
+    expect((await getPage('/help/shirt-care'))?.title).toBe('Shirt care')
 
     // The editor loads the draft, with its versions.
     const editor = await loadPageEditor(row.id)
-    expect(editor?.page.value.title).toBe('Alterations and repairs')
+    expect(editor?.page.value.title).toBe('Shirt care and washing')
     expect(editor?.page.info.hasDraft).toBe(true)
     expect(editor?.history.map((h) => h.state)).toEqual(['draft', 'published', 'draft'])
 
@@ -151,7 +151,7 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
     const first = (await pageHistory(row.id)).at(-1)!
     const restored = await as('manager', () => restorePageAction(null, form({ id: row.id, version: row.version + 1, revision: first.id })))
     expect(restored).toMatchObject({ ok: true, version: row.version + 2 })
-    if (restored.ok) expect((restored.value as { title: string }).title).toBe('Alterations')
+    if (restored.ok) expect((restored.value as { title: string }).title).toBe('Shirt care')
 
     // Discarding the draft leaves the shop as it was.
     const discarded = await as('manager', () => discardPageDraftAction(null, form({ id: row.id, version: row.version + 2 })))
@@ -162,31 +162,31 @@ describe('Site, Pages: a page added, published, linked, taken off and removed th
   it('refuses to take a linked page off the shop, says where it is linked from, and lets it go once unlinked', async () => {
     const returns = await pageRow('/help/returns')
     const linked = { ...(returns.published as Record<string, unknown>) }
-    const blocks = [...(linked.blocks as Block[]), { type: 'p', text: 'Want it shorter? [See alterations](/help/alterations).' }]
+    const blocks = [...(linked.blocks as Block[]), { type: 'p', text: 'Washing it? [See shirt care](/help/shirt-care).' }]
     const withLink = await as('manager', () => savePageAction(null, form({ id: returns.id, version: returns.version, value: JSON.stringify({ ...linked, blocks }), intent: 'publish' })))
     expect(withLink.ok).toBe(true)
 
-    const row = await pageRow('/help/alterations')
+    const row = await pageRow('/help/shirt-care')
     const editor = await loadPageEditor(row.id)
     expect(editor?.linkedFrom.map((p) => p.label)).toEqual(['Returns & exchanges (page)'])
     const refused = await as('manager', () => removePageAction(null, form({ id: row.id, version: row.version })))
     expect(refused).toMatchObject({ ok: false })
-    expect(refused.message).toBe('/help/alterations cannot be removed while Returns & exchanges (page) links to it. Change those links first.')
+    expect(refused.message).toBe('/help/shirt-care cannot be removed while Returns & exchanges (page) links to it. Change those links first.')
     expect((await as('manager', () => unpublishPageAction(null, form({ id: row.id, version: row.version })))).ok).toBe(false)
 
     // Take the link out again (Returns back to its starting words), then the page can come off the shop and go.
     const now = await pageRow('/help/returns')
     expect((await as('manager', () => savePageAction(null, form({ id: now.id, version: now.version, value: JSON.stringify(linked), intent: 'publish' })))).ok).toBe(true)
     const off = await as('manager', () => unpublishPageAction(null, form({ id: row.id, version: row.version })))
-    expect(off).toMatchObject({ ok: true, message: '/help/alterations is off the shop. Its words are kept as a draft.' })
-    expect(await getPage('/help/alterations')).toBeNull()
-    expect(await readEditorialPaths()).not.toContain('/help/alterations')
+    expect(off).toMatchObject({ ok: true, message: '/help/shirt-care is off the shop. Its words are kept as a draft.' })
+    expect(await getPage('/help/shirt-care')).toBeNull()
+    expect(await readEditorialPaths()).not.toContain('/help/shirt-care')
     const gone = await as('manager', () => removePageAction(null, form({ id: row.id, version: row.version + 1 })))
     expect(gone.ok).toBe(true)
-    expect(await db.select().from(contentPages).where(eq(contentPages.href, '/help/alterations'))).toEqual([])
+    expect(await db.select().from(contentPages).where(eq(contentPages.href, '/help/shirt-care'))).toEqual([])
     // Its versions stay in the history, and every step is in the audit log.
     expect((await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'page'), eq(contentRevisions.ref, String(row.id))))).length).toBeGreaterThanOrEqual(3)
-    const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'page'), eq(staffActions.entityId, '/help/alterations')))
+    const audit = await db.select({ action: staffActions.action }).from(staffActions).where(and(eq(staffActions.entity, 'page'), eq(staffActions.entityId, '/help/shirt-care')))
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['page.created', 'page.published', 'page.draft_saved', 'page.restored', 'page.draft_discarded', 'page.unpublished', 'page.removed']))
   })
 
@@ -342,13 +342,13 @@ describe('Site, Journal: a story added, published and removed through the action
 
   it('keeps the journal page’s words as a draft until published', async () => {
     const [row] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'journal.index'))
-    const value = { ...(row!.published as Record<string, string>), intro: 'How our clothes are made, fitted, worn and mended.' }
+    const value = { ...(row!.published as Record<string, string>), intro: 'How our shirts are made, worn and washed.' }
     const saved = await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version, value: JSON.stringify(value), intent: 'draft' })))
     expect(saved.ok).toBe(true)
-    expect((await getDocument('journal.index')).intro).toBe('How our clothes are made, fitted, worn and looked after.')
+    expect((await getDocument('journal.index')).intro).toBe('How our clothes are made, worn and looked after.')
     const published = await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version + 1, value: JSON.stringify(value), intent: 'publish' })))
     expect(published.ok).toBe(true)
-    expect((await getDocument('journal.index')).intro).toBe('How our clothes are made, fitted, worn and mended.')
+    expect((await getDocument('journal.index')).intro).toBe('How our shirts are made, worn and washed.')
     // Back to the starting words.
     expect((await as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version: row!.version + 2, value: JSON.stringify(row!.published), intent: 'publish' })))).ok).toBe(true)
   })

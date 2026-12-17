@@ -10,10 +10,10 @@
  * in from the starting settings, is exactly today's content.
  */
 
-import { atelierWith, campaignsWith, giftingWith, servicesWith } from '@/content/campaign'
+import { campaignsWith, servicesWith } from '@/content/campaign'
 import { collectionWordsWith } from '@/content/collections'
 import { contentPagesWith } from '@/content'
-import { journalIndexWith, journalStoriesWith } from '@/content/journal'
+import { buildJournalStories, journalIndexWith } from '@/content/journal'
 import { sizeCharts } from '@/content/size-charts'
 import type { ContentSection } from '@/content/types'
 import { FIXED_PAGES, pageDocumentOf, storyDocumentOf, type PageDocument, type StoryDocument } from '@/lib/site/content'
@@ -65,7 +65,7 @@ export function startingDocument<K extends DocumentKey>(key: K): DocumentValue<K
       case 'home.men':
         return { ...campaignsWith(tokenFacts)[key === 'home.women' ? 'women' : 'men'], journal: [] }
       case 'home.bands':
-        return { gifting: giftingWith(tokenFacts), atelier: atelierWith(tokenFacts), services: servicesWith(tokenFacts) }
+        return { services: servicesWith(tokenFacts) }
       case 'collections':
         return collectionWordsWith(tokenFacts)
       case 'journal.index':
@@ -117,7 +117,7 @@ export interface StartingStory {
 
 /** The journal stories, newest first, stored with facts (reading times are worked out when shown). */
 export function startingStories(): StartingStory[] {
-  return journalStoriesWith(tokenFacts).map((story) => ({ slug: story.slug, date: story.date, document: copy(storyDocumentOf(story)) }))
+  return buildJournalStories().map((story) => ({ slug: story.slug, date: story.date, document: copy(storyDocumentOf(story)) }))
 }
 
 /**

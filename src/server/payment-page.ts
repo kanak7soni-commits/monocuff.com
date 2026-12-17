@@ -47,7 +47,7 @@ export interface PaymentPageView {
   payee: string
   /** The store's payment limits now (Settings, Policies), for choosing another way to pay. */
   rules: Pick<ShopRules, 'upiMaxPerTransaction' | 'codMaxOrder' | 'codFee'>
-  /** Client services on WhatsApp ("Need help? Chat on WhatsApp"). */
+  /** Customer care on WhatsApp ("Need help? Chat on WhatsApp"). */
   whatsappHref: string
   /** "5 to 7 working days": how long a bank takes to reverse a deduction for a failed payment. */
   refundWindow: string

@@ -30,7 +30,7 @@ function stateOf(info: VersionInfo): { label: string; tone: 'positive' | 'attent
 }
 
 /**
- * /admin/site/home: the home page and its gifting and atelier bands, each with where it stands and
+ * /admin/site/home: the home page and Our services, each with where it stands and
  * who changed it last, and what on the page comes from elsewhere (the catalogue, the settings). The
  * shop sells men only, so its home page is the men's (home.men); the women's document is dormant
  * and has no editor.
@@ -51,8 +51,8 @@ async function Pages() {
   const [men, bands] = await Promise.all([readDocument('home.men'), readDocument('home.bands')])
   const now = new Date()
   const rows: Row[] = [
-    { key: 'men', label: 'Home page', what: 'Photograph, headline, paragraph and links, the look, the photograph beside Shop by category, the gifts and the journal band.', href: `${PATH}/men`, shopHref: '/', info: men.info },
-    { key: 'bands', label: 'Gifting and atelier bands', what: 'On the home page: the gifting band’s words and whether it shows, the atelier band and Our services.', href: `${PATH}/bands`, shopHref: '/#home-gifts', info: bands.info },
+    { key: 'men', label: 'Home page', what: 'Photograph, headline, paragraph and links, the look, the photograph beside Shop by category and the journal band.', href: `${PATH}/men`, shopHref: '/', info: men.info },
+    { key: 'bands', label: 'Our services', what: 'At the foot of the home page: its title, sentence, WhatsApp link and row.', href: `${PATH}/bands`, shopHref: '/#home-services', info: bands.info },
   ]
   return (
     <>

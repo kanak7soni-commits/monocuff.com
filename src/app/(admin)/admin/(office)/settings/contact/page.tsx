@@ -13,11 +13,6 @@ const STATED = [
   'clientServices.phone',
   'clientServices.email',
   'clientServices.hours',
-  'atelier.name',
-  'atelier.city',
-  'atelier.address',
-  'atelier.shortAddress',
-  'atelier.area',
   'legalName',
   'registeredOffice',
   'gstin',
@@ -27,7 +22,7 @@ const STATED = [
 ]
 
 /**
- * /admin/settings/contact: client services' telephone, email and hours, the atelier, the company's
+ * /admin/settings/contact: customer care's telephone, email and hours, the company's
  * legal name, registered office and GSTIN (the GST state follows it, for new orders), the UPI ID
  * payments go to, and the Grievance Officer. Owners change it; everyone in the office can see it.
  */

@@ -59,7 +59,7 @@
     align-self: stretch;
   }
 
-  /* A long label ("Chat with a client advisor on WhatsApp") wraps rather than run off a 320 px screen. */
+  /* A long label ("Read our returns policy and how a refund reaches you") wraps rather than run off a 320 px screen. */
   .actions > :is(a, button) {
     padding-block: 12px;
     white-space: normal;

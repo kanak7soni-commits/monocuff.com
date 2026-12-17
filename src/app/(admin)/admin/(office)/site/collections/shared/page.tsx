@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { showsFittingsTile } from '@/content/collections'
 import { draftLine, historyRows } from '@/lib/site/versions'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
@@ -9,11 +8,11 @@ import { Skeleton } from '@/ui/Skeleton'
 import { SiteScreenHeader } from '../../../_shell/SiteScreen'
 import { SharedEditor } from '../SharedEditor'
 
-export const metadata: Metadata = { title: 'The fittings tile and empty collections' }
+export const metadata: Metadata = { title: 'Empty collections' }
 
-const TITLE = 'The fittings tile and empty collections'
+const TITLE = 'Empty collections'
 
-/** /admin/site/collections/shared: the words every collection shares (the fittings tile, the empty-collection words). */
+/** /admin/site/collections/shared: the words every collection shares: what an empty collection says. */
 export default function SharedCollectionsScreen() {
   return (
     <>
@@ -29,8 +28,8 @@ async function Editor() {
   const staff = await requireStaff('content.view', '/admin/site/collections/shared')
   const { document, history, context, collections, waiting } = await loadCollectionsSharedEditor()
   const canEdit = can(staff.role, 'content.edit')
-  // Preview the draft in the first collection that shows the tile.
-  const example = collections.find((c) => !c.hidden && c.kind === 'category' && showsFittingsTile(c.kind, c.slug, c.side, document.value)) ?? collections[0]
+  // Preview the draft in the first category shown on the shop.
+  const example = collections.find((c) => !c.hidden && c.kind === 'category') ?? collections[0]
   return (
     <SharedEditor
       collections={collections}

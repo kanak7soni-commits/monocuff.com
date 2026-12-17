@@ -29,7 +29,6 @@ const ROUTES: RegExp[] = [
   /^\/legal\/[a-z-]+$/,
   /^\/help\/[a-z-]+$/,
   /^\/about(\/[a-z-]+)?$/,
-  /^\/services\/fittings$/,
   /^\/credits$/,
   /^\/journal(\/[a-z0-9-]+)?$/,
   /^\/(women|men)(\/[a-z-]+)?$/,
@@ -39,7 +38,7 @@ const ROUTES: RegExp[] = [
 ]
 
 /** Paths served from this content model, so links to them must resolve to a real page. */
-const CONTENT_ROUTE = /^\/(legal|help|about|services|credits)(\/|$)/
+const CONTENT_ROUTE = /^\/(legal|help|about|credits)(\/|$)/
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
 
@@ -199,19 +198,17 @@ describe('journal stories', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('shows the reading times on the approved boards', () => {
-    expect(getStory('making-the-reading-coat')?.readMinutes).toBe(8)
+  it('shows the reading times worked out from the stories’ words', () => {
+    // Eight minutes on the board; seven since the atelier's paragraph and its photograph of hands
+    // went (MONOCUFF.md §8).
+    expect(getStory('making-the-reading-coat')?.readMinutes).toBe(7)
     expect(getStory('wool-that-lasts')?.readMinutes).toBe(4)
-    expect(getStory('what-happens-at-a-fitting')?.readMinutes).toBe(3)
+    expect(getStory('why-we-cut-one-layer-at-a-time')?.readMinutes).toBe(3)
   })
 
-  it('puts the home board’s journal band first: the four newest stories, in its order', () => {
-    expect(journalStories.slice(0, 4).map((s) => s.slug)).toEqual([
-      'making-the-reading-coat',
-      'wool-that-lasts',
-      'what-happens-at-a-fitting',
-      'why-we-cut-one-layer-at-a-time',
-    ])
+  it('puts the home board’s journal band first, in its order, without the fitting story (MONOCUFF.md §8)', () => {
+    expect(journalStories.map((s) => s.slug)).toEqual(['making-the-reading-coat', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time'])
+    expect(getStory('what-happens-at-a-fitting')).toBeUndefined()
   })
 
   it('keeps the Reading Coat story to the board: Shop the story and Read next', () => {
@@ -308,6 +305,10 @@ const BANNED: [RegExp, string][] = [
   [/\bsave for later\b/i, 'glossary: Wishlist'],
   [/\blog ?in\b|\blog-in\b/i, 'glossary: Sign in'],
   [/\b(curated|elevated?|timeless)\b/i, 'copy to avoid'],
+  // MONOCUFF.md §2.5, §8: Free is the word for anything without a charge, in prose too.
+  [/\bcomplimentary\b/i, 'Free, not Complimentary'],
+  // MONOCUFF.md §8: no fittings, alterations, repairs, atelier, careers, gifting or client advisor.
+  [/\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b/i, 'offers what monocuff does not'],
   [/\bRs\.?\s?\d|\bINR\s?\d|\$\s?\d/, 'amount not written as ₹'],
   [/₹\s\d/, 'space after ₹'],
   [/\b\d{1,2}(:\d{2})?(am|pm)\b/i, 'time without a space ("10 am")'],
@@ -342,6 +343,12 @@ describe('copy rules', () => {
       'Pick a color',
       'Collected at 10:30 am',
       'Hello ${name}',
+      'Complimentary gift wrapping on every order.',
+      'Sleeve and hem alterations are free within 30 days.',
+      'Book a fitting at our atelier.',
+      'We repair what we make.',
+      'Speak to a client advisor.',
+      'Diwali gifts',
     ]
     for (const t of bad) expect(flagged(t), t).toBe(true)
     const good = [
@@ -351,6 +358,9 @@ describe('copy rules', () => {
       'Free returns within 30 days, with doorstep pickup.',
       'Glove size 7.5 fits a hand measuring 7.5 in around the knuckles.',
       'Read our [returns policy](/help/returns).',
+      'Items that have been altered cannot be returned.',
+      'Both are far easier to prevent than to repair.',
+      'Chat with us on WhatsApp.',
     ]
     for (const t of good) expect(flagged(t), t).toBe(false)
   })

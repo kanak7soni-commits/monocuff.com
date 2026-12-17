@@ -108,9 +108,10 @@ describe('fabric facts', () => {
 
 describe('content pages', () => {
   it('takes each page’s section from the footer', () => {
-    expect(sectionFor('/help/delivery', footer)?.title).toBe('Client services')
+    expect(sectionFor('/help/delivery', footer)?.title).toBe('Customer care')
     expect(sectionFor('/legal/terms', footer)?.title).toBe('Legal')
-    expect(sectionFor('/about/atelier', footer)?.title).toBe('The house')
+    // A page added to The house in the office, which the footer does not list, takes its column.
+    expect(sectionFor('/about/team', footer)?.title).toBe('The house')
     expect(sectionFor('/credits', footer)).toBeNull()
   })
 
@@ -152,12 +153,16 @@ describe('content pages', () => {
   })
 
   it('gives every house page one filled action at most', () => {
-    for (const href of ['/about', '/about/atelier', '/services/fittings', '/credits']) {
+    for (const href of ['/about', '/credits']) {
       const page = getContentPage(href)!
       expect(page, href).toBeTruthy()
       const actions = page.actions ?? []
       expect(actions.length, href).toBeLessThanOrEqual(2)
     }
+  })
+
+  it('has no page for what monocuff does not offer: fittings, the atelier, careers (MONOCUFF.md §8)', () => {
+    for (const href of ['/services/fittings', '/about/atelier', '/about/careers']) expect(getContentPage(href), href).toBeUndefined()
   })
 })
 

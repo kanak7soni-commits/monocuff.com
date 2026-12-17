@@ -29,7 +29,7 @@ const EXPRESS = [
 
 /**
  * Settings, Policies: every limit, fee and service promise the shop states and follows, grouped as
- * customers meet them (returns, delivery, paying, client services, fittings). Amounts are in
+ * customers meet them (returns, delivery, paying, customer care, accounts). Amounts are in
  * rupees and include GST. Under each value, the pages whose words state it. Owners and managers
  * change it (MONOCUFF.md §5).
  */
@@ -38,11 +38,10 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
     <SettingsForm group="policies" documentKey="settings.policies" toForm={policiesToForm} {...props}>
       <Section
         id="policies-returns"
-        title="Returns, refunds and alterations"
+        title="Returns and refunds"
         description="Product pages, the bag, checkout, order confirmations, accounts and the help pages state these. A new return window applies to orders placed after you save; orders already placed keep theirs."
       >
         <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="From delivery. 7 to 365. The store’s description (Settings, Store details) gives the days in its own words." />
-        <SettingField name="alterationDays" label="Days for complimentary alterations" kind="number" unit="days" hint="Sleeve and hem, from delivery." />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
         <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="Ending with working days, for example 5 to 7 working days. Refunds are dated by its last number." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
@@ -91,20 +90,14 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       </Section>
 
 
-      <Section id="policies-service" title="Client services" description="The footer, the contact and help pages state these.">
+      <Section id="policies-service" title="Customer care" description="The footer, the contact and help pages state these.">
         <SettingField name="promises.whatsappReply" label="WhatsApp reply time" hint="As a phrase: within the hour during opening times." maxLength={80} wide />
         <SettingField name="promises.emailReply" label="Email reply time" hint="As a phrase: within one working day." maxLength={60} wide />
         <SettingField name="promises.accessibilityReplyDays" label="Days to reply about accessibility" kind="number" unit="working days" />
       </Section>
 
-      <Section id="policies-fittings" title="Fittings" description="The fittings page and the help pages state these.">
-        <SettingField name="promises.alterationTurnaround" label="Alteration time" hint="As a phrase: seven working days." maxLength={40} />
-        <SettingField name="promises.fittingLength" label="Length of a fitting" hint="As a phrase: about half an hour." maxLength={40} />
-      </Section>
-
-      <Section id="policies-accounts" title="Accounts and careers" description="The privacy policy and the careers page state these.">
+      <Section id="policies-accounts" title="Accounts" description="The privacy policy states this.">
         <SettingField name="promises.inactiveAccountYears" label="Years before an unused account is deleted" kind="number" unit="years" />
-        <SettingField name="promises.careersEmail" label="Careers email address" kind="email" maxLength={120} />
       </Section>
     </SettingsForm>
   )

@@ -25,7 +25,7 @@ export interface PickedPhoto {
 }
 
 export interface PhotoPickerProps {
-  /** What the photograph is for: "Photograph", "Phone photograph", "Atelier band photograph". */
+  /** What the photograph is for: "Photograph", "Phone photograph", "Shop the look photograph". */
   legend: string
   value: PickedPhoto | null
   onChange: (next: PickedPhoto | null) => void

@@ -163,7 +163,7 @@ export const altSchema = z
 /** The same rules as a product photograph's description (src/lib/admin-products.ts altTextProblem). */
 export function altProblem(alt: string): string | null {
   const text = alt.trim()
-  if (!text) return 'Describe what the photograph shows, for example: A tailor threads a needle at a work table.'
+  if (!text) return 'Describe what the photograph shows, for example: The Oxford Shirt in sky, laid flat, seen from the front.'
   if (/\.(jpe?g|png|webp|gif|heic)$/i.test(text) || /^(img|dsc|pxl|photo|image)[\s_-]*\d+/i.test(text)) return 'Describe what the photograph shows rather than its file name.'
   if (/^(an? )?(image|photo|photograph|picture)( of)?\.?$/i.test(text)) return 'Say what is in the photograph: who or what, the colour and the view.'
   if (text.length < 15) return 'Describe the photograph in a little more detail: who or what, the colour and the view.'

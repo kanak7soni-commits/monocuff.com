@@ -20,7 +20,7 @@ import styles from './commerce.module.css'
 
 /** The styleguide shows the starting content's promises (the shop reads the live settings). */
 const DELIVERY = pinCheckDelivery(startingSettings)
-const HELP = { whatsappHref: whatsappHref(startingSettings.contact.clientServices.phone), alterationDays: startingSettings.policies.alterationDays }
+const HELP = { whatsappHref: whatsappHref(startingSettings.contact.clientServices.phone) }
 
 export interface DemoProduct {
   id: number

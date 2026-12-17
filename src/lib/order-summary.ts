@@ -129,7 +129,7 @@ export function itemNames(names: readonly string[]): string {
 
 /**
  * The same phrase for the middle of a sentence, as the return card and the Account board say it:
- * "the Atelier Shirt", "the Pinafore and the Atelier Shirt" ("refunded for the Atelier Shirt").
+ * "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt" ("refunded for the Oxford Shirt").
  */
 export function piecesInSentence(names: readonly string[]): string {
   return itemNames(names).replace(/^The /, 'the ')

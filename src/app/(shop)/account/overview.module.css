@@ -18,12 +18,6 @@
   max-width: 38em;
 }
 
-.small {
-  font-size: var(--fs-ui);
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-
 /* ───────────── The order on its way, and other orders in progress ───────────── */
 
 .current {
@@ -339,41 +333,6 @@
   display: inline;
 }
 
-/* ───────────── Fittings and repairs ───────────── */
-
-.fit {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.fitArt {
-  display: grid;
-  place-items: center;
-  padding: var(--s-6) var(--s-5);
-  color: var(--ink);
-}
-
-.fitArt svg {
-  width: 140px;
-  height: auto;
-}
-
-.fitText {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  padding: var(--s-6) var(--s-4);
-  background: var(--surface);
-}
-
-.fitButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3);
-  margin-top: 10px;
-}
-
 /* ───────────── No orders yet, and the placeholder ───────────── */
 
 .empty {
@@ -550,18 +509,6 @@
 
   .invoiceLink {
     margin-top: var(--s-2);
-  }
-
-  .fit {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  }
-
-  .fitArt svg {
-    width: 200px;
-  }
-
-  .fitText {
-    padding: 40px 44px;
   }
 
   .empty {

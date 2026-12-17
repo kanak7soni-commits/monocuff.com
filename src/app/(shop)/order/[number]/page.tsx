@@ -18,7 +18,6 @@ import {
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
-import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
@@ -26,14 +25,13 @@ import { shopRules } from '@/lib/shop-rules'
 import { derivedSettings } from '@/lib/site/settings'
 import { homeSide } from '@/lib/sides'
 import { railPlan } from '@/lib/rails'
-import { getAllProductSlugs, getProduct, getProductForOrder, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
+import { getAllProductSlugs, getProduct, getProductSlugs, getStock, listProducts, type ProductCardData } from '@/server/catalog'
 import { formatMobile, getOrderForViewer, type OrderView } from '@/server/orders'
 import { getCompleteTheLook, sideOf } from '@/server/related'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { Button } from '@/ui/Button'
 import { OrderSummary } from '@/ui/OrderSummary'
-import { PatternPaper } from '@/ui/PatternPaper'
 import { railParts, railSection } from '@/ui/RailForms'
 import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
@@ -101,7 +99,7 @@ async function OrderContent({ params }: { params: Params }) {
 async function Confirmation({ order }: { order: OrderView }) {
   // The store's promises and contact details now (Settings in the office); the return window is the order's own.
   const settings = await getSettings()
-  const { store, policies, contact } = settings
+  const { store, contact } = settings
   const cs = contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
   const rules = shopRules(settings)
@@ -125,9 +123,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const plural = itemCount > 1 || order.lines.length > 1
   const updatesBy = order.whatsappUpdates ? 'on WhatsApp' : 'by SMS'
 
-  const [products, recommendations, scope] = await Promise.all([
-    // What was bought, whatever the sides open: the alterations it offers stay (the after-sales read, §15).
-    Promise.all([...new Set(order.lines.map((l) => l.productSlug))].map((slug) => getProductForOrder(slug))),
+  const [recommendations, scope] = await Promise.all([
     youMayAlsoLike(order),
     getShopScope(),
   ])
@@ -137,7 +133,6 @@ async function Confirmation({ order }: { order: OrderView }) {
   const loneSecond = lone?.images.find((i) => i.role === 'gallery') ?? null
   const railPlanned = railPlan('alsoLike', recommendations.length, { designed: railDesigned, secondPhoto: Boolean(loneSecond) })
   const railForm = railSection(railPlanned)
-  const alterable = products.some((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
 
   const paymentLines: string[] = []
   if (paid?.upiId) paymentLines.push(`UPI ID ${paid.upiId}`)
@@ -279,7 +274,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                   <span className={styles.stepBody}>
                     {signedIn
                       ? 'If something is not right, request a return from your account and choose a pickup date that suits you.'
-                      : 'If something is not right, call or message client services and we will arrange a pickup on a day that suits you.'}
+                      : 'If something is not right, call or message customer care and we will arrange a pickup on a day that suits you.'}
                   </span>
                 </span>
               </li>
@@ -325,7 +320,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           )}
 
           <p className={styles.small}>
-            Questions about your order? <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a>, or call{' '}
+            Questions about your order? <a href={whatsappHref}>Chat with us on WhatsApp</a>, or call{' '}
             <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
           </p>
         </div>
@@ -337,22 +332,6 @@ async function Confirmation({ order }: { order: OrderView }) {
             deliveryLabel={deliveryRowLabel(order.deliveryMethod, arrives)}
             note={isCod ? 'To pay in cash on delivery' : `Paid in full by ${paymentMethodName(order.paymentMethod)}`}
           />
-          {alterable ? (
-            <section aria-labelledby="h-alterations" className={styles.alterations}>
-              <PatternPaper className={styles.alterationsArt}>
-                <CoatFlat />
-              </PatternPaper>
-              <div className={styles.alterationsText}>
-                <h2 id="h-alterations" className={styles.smallHeading}>
-                  Complimentary sleeve and hem alterations within {policies.alterationDays} days
-                </h2>
-                <p className={styles.muted}>Book a fitting at our {contact.atelier.city} atelier, or by video from anywhere in India.</p>
-                <Link href="/services/fittings" className={styles.textLink}>
-                  Book a fitting
-                </Link>
-              </div>
-            </section>
-          ) : null}
         </aside>
       </div>
 
@@ -436,7 +415,7 @@ async function NotCompleted({ number, reason }: { number: string; reason: 'expir
           {reason === 'cancelled' ? (
             <>
               Order {number} has been cancelled. Anything you paid is refunded to your original payment method within {refundWindow}.
-              Questions? Call client services on <a href={phoneHref}>{cs.phone}</a>,{' '}
+              Questions? Call customer care on <a href={phoneHref}>{cs.phone}</a>,{' '}
               {cs.hours}.
             </>
           ) : (
@@ -457,24 +436,6 @@ async function NotCompleted({ number, reason }: { number: string; reason: 'expir
         </div>
       </div>
     </div>
-  )
-}
-
-/** The coat's technical flat with the sleeve and hem lines in chalk, from the OrderConfirmation board. */
-function CoatFlat() {
-  return (
-    <svg viewBox="0 0 340 440" width="84" height="109" aria-hidden="true" className={styles.flat}>
-      <path d="M146 34 C152 40 188 40 194 34 L232 52 C248 58 256 70 260 92 L284 262 L254 268 L238 140 L240 404 L100 404 L102 140 L86 268 L56 262 L80 92 C84 70 92 58 108 52 Z" />
-      <path d="M146 34 L136 46 L128 74 L142 78 L166 132 L170 404" />
-      <path d="M194 34 L204 46 L212 74 L198 78 L172 132" />
-      <path d="M112 262 L150 262 L152 312 L114 312 Z" />
-      <path d="M188 262 L226 262 L228 312 L190 312 Z" />
-      <g className={styles.flatChalk}>
-        <path d="M56 246 L90 253" />
-        <path d="M284 246 L250 253" />
-        <path d="M96 386 L244 386" />
-      </g>
-    </svg>
   )
 }
 

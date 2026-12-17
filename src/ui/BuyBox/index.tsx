@@ -53,7 +53,7 @@ export interface BuyBoxProps {
   stock: Readonly<Record<number, number>> | null
   /** Whether the piece is in the viewer's wishlist (`WishlistSync` corrects it either way). */
   inWishlist?: boolean
-  /** The size guide's WhatsApp link and alterations promise, from the store's settings. */
+  /** The size guide's WhatsApp link and size charts, from the store's settings. */
   help: SizeHelp
   className?: string
 }

@@ -131,7 +131,7 @@ async function toCustomer(to: OrderRecipient, template: string, message: { subje
   await queue(to.whatsapp ? 'whatsapp' : 'sms', to.mobile, template, message.mobile ?? message.email, undefined, via)
 }
 
-const callUs = (s: SiteSettings) => `If you have any questions, please call client services on ${s.contact.clientServices.phone}.`
+const callUs = (s: SiteSettings) => `If you have any questions, please call customer care on ${s.contact.clientServices.phone}.`
 
 /** The GST tax invoice as the dispatch email carries it: the facts of the printed invoice, in plain text. */
 export interface InvoiceForMessage {
@@ -179,7 +179,7 @@ export function invoiceText(invoice: InvoiceForMessage): string {
 }
 
 /**
- * The parcel has left the atelier (help: "As soon as the courier collects it, we send you the
+ * The parcel has left us (help: "As soon as the courier collects it, we send you the
  * tracking number (AWB) by email, and by SMS or on WhatsApp"; the invoice page: "we will email it
  * to you"). The email carries the GST tax invoice itself, so a guest without an account has it
  * too; a customer with an account also gets the link to view and print it. The delivery code goes
@@ -249,8 +249,8 @@ export async function sendOutForDelivery(input: OrderRecipient & { carrier: stri
 
 /**
  * Delivered, with the return window. A customer with an account returns from it; a guest
- * books the pickup with client services (help: "If you checked out as a guest, call or message a
- * client advisor").
+ * books the pickup with customer care (help: "If you checked out as a guest, call or message us
+ * with your order number").
  */
 export async function sendOrderDelivered(
   input: OrderRecipient & {
@@ -265,7 +265,7 @@ export async function sendOrderDelivered(
   const s = await getSettings()
   const returns = input.hasAccount
     ? `If anything is not right, you can return it until ${input.returnUntil}, with free doorstep pickup: ${absoluteUrl(`/account/orders/${input.orderNumber}`)}`
-    : `If anything is not right, you can return it until ${input.returnUntil}, with free doorstep pickup: call client services on ${s.contact.clientServices.phone} and we will book it for you.`
+    : `If anything is not right, you can return it until ${input.returnUntil}, with free doorstep pickup: call customer care on ${s.contact.clientServices.phone} and we will book it for you.`
   const text = `Your ${s.store.name} order ${input.orderNumber} was delivered on ${input.deliveredOn}. ${returns}`
   await toCustomer(input, 'order-delivered', { subject: `Your order ${input.orderNumber} has been delivered`, email: text }, via)
 }
@@ -282,7 +282,7 @@ function cancelledBecause(reason: CancelReason, s: SiteSettings): string {
   return because[reason]
 }
 
-/** An order cancelled before it left the atelier, with the refund to come when it was paid. */
+/** An order cancelled before it was dispatched, with the refund to come when it was paid. */
 export async function sendOrderCancelled(
   input: OrderRecipient & {
     reason: CancelReason
@@ -356,7 +356,7 @@ export async function sendReturnPickedUp(input: {
   await queue('sms', input.mobile, 'return-picked-up', text, undefined, via)
 }
 
-/** The return has reached the atelier; the refund follows the check. */
+/** The return has reached us; the refund follows the check. */
 export async function sendReturnReceived(input: {
   email: string
   mobile: string

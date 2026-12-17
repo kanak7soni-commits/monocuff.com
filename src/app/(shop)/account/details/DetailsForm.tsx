@@ -22,11 +22,11 @@ export interface DetailsValue {
  * The customer's name and email address (saved together), and the two communication choices,
  * each saved as soon as it is switched. Consent is never on until the customer turns it on.
  */
-/** What the form states from the store's settings: client services' number and the newsletter. */
+/** What the form states from the store's settings: customer care's number and the newsletter. */
 export interface DetailsWords {
   phone: string
   phoneHref: string
-  /** "Letters from the atelier" and its line (Site, Menus and footer). */
+  /** "New shirts, once a month" and its line (Site, Menus and footer). */
   newsletter: { title: string; text: string }
 }
 
@@ -96,8 +96,8 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
               ? 'Order updates will come on WhatsApp.'
               : 'Order updates will come by SMS.'
             : on
-              ? `You are subscribed to ${words.newsletter.title}.`
-              : `You are unsubscribed from ${words.newsletter.title}.`,
+              ? 'You will get our newsletter by email.'
+              : 'You will no longer get our newsletter.',
         )
       } else {
         setSaved((current) => ({ ...current, [key]: before }))
@@ -155,7 +155,7 @@ export function DetailsForm({ initial, mobile, words }: { initial: DetailsValue;
             <span className={styles.readOnlyLabel}>Mobile number</span>
             <span className={`${styles.readOnlyValue} num`}>{mobile ?? 'Not added'}</span>
             <span className={styles.hint}>
-              You sign in with this number. To change it, please call client services on{' '}
+              You sign in with this number. To change it, please call customer care on{' '}
               <a href={words.phoneHref}>{words.phone}</a>.
             </span>
           </div>

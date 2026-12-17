@@ -11,16 +11,16 @@ import styles from './ContentPage.module.css'
 export { ContentBlocks, FigureView, InlineText, shopLabel, slugify, type ContentBlocksProps, type FigureViewProps, type InlineTextProps } from './Blocks'
 
 export interface SectionNav {
-  /** "Client services", "The house", "Legal" */
+  /** "Customer care", "The house", "Legal" */
   title: string
   links: readonly { label: string; href: string }[]
 }
 
-/** The first part of an address: "help" for /help/returns, "about" for /about/atelier and /about. */
+/** The first part of an address: "help" for /help/returns, "about" for /about/team and /about. */
 const sectionOf = (href: string) => href.split(/[/?#]/).filter(Boolean)[0] ?? ''
 
 /**
- * The footer column a page belongs to ("Client services", "The house", "Legal"), used as the
+ * The footer column a page belongs to ("Customer care", "The house", "Legal"), used as the
  * page's section: its title sits above the H1 and its links become the side list. The columns are
  * the live footer (Site, Menus and footer: `getSettings().menus.footer.columns`); the starting
  * content's when none are given. A page the footer does not list (one just added in the office)

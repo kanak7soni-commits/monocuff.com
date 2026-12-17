@@ -1,5 +1,5 @@
 /**
- * How the shop reads words that hold facts ({{alterationDays}}) or links ([Orders & returns](/account)),
+ * How the shop reads words that hold facts ({{returnDays}}) or links ([Orders & returns](/account)),
  * for the line under an office field: staff see the words as customers will, next to what they
  * type. Pure, so the editors and the unit tests share it.
  */
@@ -17,7 +17,7 @@ const tidy = (text: string) => plainText(text).replace(/\s+/g, ' ').trim()
 /**
  * The words as the shop shows them, facts filled in and links as their words; null when they read
  * as typed. In longer words only the sentences that hold a fact or a link are given ("… Free
- * alterations within 14 days. …"), so the line stays short.
+ * returns within 15 days. …"), so the line stays short.
  */
 export function shopReading(text: string, values: FactValues, max = 240): string | null {
   if (!readsDifferently(text)) return null

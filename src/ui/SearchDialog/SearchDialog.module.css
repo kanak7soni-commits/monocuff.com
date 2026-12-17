@@ -431,14 +431,14 @@
   }
 
   .seeAll,
-  .advisorLink {
+  .askLink {
     display: inline-flex;
     align-items: center;
     min-height: var(--target-min);
   }
 }
 
-.advisor {
+.ask {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -451,11 +451,11 @@
   border-top: 1px solid var(--hairline);
 }
 
-.advisorText {
+.askText {
   color: var(--ink-muted);
 }
 
-.advisorLink {
+.askLink {
   align-self: flex-start;
   font-weight: 500;
 }
@@ -475,7 +475,7 @@
 
 /*
  * No results (Search board): 20 px from the heading to the hint, 32 px to the popular searches
- * and 36 px to the advisor's line; from 1080 px the heading sits 40 px under the bar.
+ * and 36 px to the line about asking us; from 1080 px the heading sits 40 px under the bar.
  */
 .noResults > .aside {
   gap: 20px;

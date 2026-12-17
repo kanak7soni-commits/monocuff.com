@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { collectionIntroduction, lookRowFor, showsFittingsTile } from '@/content/collections'
+import { collectionIntroduction, emptyWordsOf, lookRowFor } from '@/content/collections'
 import { plainText } from '@/content/text'
 import { withFacts } from '@/lib/site/facts'
 import { draftLine } from '@/lib/site/versions'
@@ -28,8 +28,8 @@ function excerpt(text: string, length = 110): string {
 
 /**
  * /admin/site/collections: every collection of the shop (its categories, New in and Sale) with
- * its introduction, its shop-the-look row and whether the fittings tile shows there, each opening
- * its editor; and the words every collection shares (the fittings tile, the empty-collection words).
+ * its introduction and its shop-the-look row, each opening its editor; and the words every
+ * collection shares (what an empty collection says).
  * One document holds them all, so one draft: the list says which collections it changes.
  */
 export default function CollectionsScreen() {
@@ -47,12 +47,13 @@ async function Collections() {
   await requireStaff('content.view', PATH)
   const [{ document, collections, waiting }, facts] = await Promise.all([loadCollectionsOverview(), currentFacts()])
   const words = document.value
-  const named = waiting.map((key) => (key === 'shared' ? 'the fittings tile and empty collections' : (collections.find((c) => c.key === key)?.name ?? key)))
+  const named = waiting.map((key) => (key === 'shared' ? 'the empty collections’ words' : (collections.find((c) => c.key === key)?.name ?? key)))
+  const empty = emptyWordsOf(words)
   return (
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          Open a collection to change the words beside its heading, its shop-the-look row and whether the fittings tile shows in it. Changes are kept as one draft for every collection: preview it, then
+          Open a collection to change the words beside its heading and its shop-the-look row. Changes are kept as one draft for every collection: preview it, then
           publish.
         </p>
         {document.info.hasDraft ? (
@@ -103,7 +104,6 @@ async function Collections() {
                 return row ? withFacts(row.title, facts) : <span className={styles.muted}>None</span>
               },
             },
-            { key: 'tile', header: 'Fittings tile', cell: (c) => (showsFittingsTile(c.kind, c.slug, c.side, words) ? 'Shown' : <span className={styles.muted}>Not shown</span>) },
             {
               key: 'state',
               header: 'Where it stands',
@@ -116,11 +116,11 @@ async function Collections() {
 
       <AdminSection
         title="Across every collection"
-        description="The fittings tile that fills a short last row, and what a collection says when it has nothing in it."
-        actions={<Link href={`${PATH}/shared`}>Change the fittings tile and empty collections</Link>}
+        description="What a collection says when it has nothing in it."
+        actions={<Link href={`${PATH}/shared`}>Change the empty collections’ words</Link>}
       >
         <p>
-          <strong>{withFacts(words.fittingsTile.title, facts)}</strong>. {withFacts(words.fittingsTile.text, facts)}
+          <strong>{withFacts(empty.title, facts)}</strong>. {withFacts(empty.newIn, facts)}
         </p>
         {waiting.includes('shared') ? <p className={styles.note}>Changes to these are waiting in the draft.</p> : null}
       </AdminSection>

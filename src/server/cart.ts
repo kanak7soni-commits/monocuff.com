@@ -173,7 +173,7 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     ok: false,
     message:
       allowed === MAX_PER_LINE
-        ? 'You can add up to 5 of each item. For larger orders, please contact client services.'
+        ? 'You can add up to 5 of each item. For larger orders, please contact customer care.'
         : `Only ${variant.stock} left in ${variant.size}, and your bag already holds ${held}.`,
   })
   if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)

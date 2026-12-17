@@ -280,20 +280,33 @@ describe('two people, versions and the history', () => {
     expect((await getSettings()).contact.clientServices.phone).toBe(startingSettings.contact.clientServices.phone)
   })
 
-  it('reads, saves and restores a Policies document stored before EMI, gift notes and gift cards were taken out, keeping its other values', async () => {
-    // As the office stored it then (MONOCUFF.md §5): the EMI terms, the gift note's length and the gift cards' values beside an owner's own return window.
+  it('reads, saves and restores a Policies document stored before EMI, gift notes, gift cards, alterations, fittings and careers were taken out, keeping its other values', async () => {
+    // As the office stored it then (MONOCUFF.md §5, §8): the EMI terms, the gift note's length, the
+    // gift cards' values, the alteration window and time, a fitting's length and the careers address
+    // beside an owner's own return window.
     const current = await readDocument('settings.policies')
     const older = {
       ...current.value,
       returnDays: 21,
+      alterationDays: 30,
       giftCardFrom: 5_000_00,
       emiMinOrder: 15_000_00,
       emiNoCostMonths: [3, 6],
       emiInterestMonths: [9, 12],
       emiAnnualInterestRate: 0.15,
-      promises: { ...current.value.promises, noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI', giftNoteCharacters: 200, giftCardValidityMonths: 12 },
+      promises: {
+        ...current.value.promises,
+        noCostEmiBanks: 'HDFC Bank, ICICI Bank, Axis Bank and SBI',
+        giftNoteCharacters: 200,
+        giftCardValidityMonths: 12,
+        alterationTurnaround: 'seven working days',
+        fittingLength: 'about half an hour',
+        careersEmail: 'careers@monocuff.com',
+      },
     }
-    const removedKeys = (value: object) => Object.keys(value).filter((key) => /emi|gift/i.test(key))
+    const removedKeys = (value: object) => Object.keys(value).filter((key) => /emi|gift|alteration|fitting|careers/i.test(key))
+    expect(removedKeys(older)).toHaveLength(6)
+    expect(removedKeys(older.promises)).toHaveLength(6)
     await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.policies'))
     // The shop reads it as stored (not the starting content in its place), without the values taken out.
     const { policies } = await getSettings()
@@ -311,13 +324,34 @@ describe('two people, versions and the history', () => {
     // A version saved back then restores the same way.
     const [revision] = await db
       .insert(contentRevisions)
-      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: { ...older, returnDays: 18 }, state: 'published', note: 'Saved before EMI, gift notes and gift cards were taken out' })
+      .values({ kind: 'document', ref: 'settings.policies', version: 1, snapshot: { ...older, returnDays: 18 }, state: 'published', note: 'Saved before EMI, gift notes, gift cards and alterations were taken out' })
       .returning({ id: contentRevisions.id })
     const latest = await readDocument('settings.policies')
     const restored = await asBrowser(office.owner!, () => restoreDocumentAction(null, formOf({ key: 'settings.policies', version: String(latest.info.version), revision: String(revision!.id) })))
     expect(restored).toMatchObject({ ok: true })
     expect((await getSettings()).policies.returnDays).toBe(18)
     expect(removedKeys(await stored())).toEqual([])
+  })
+
+  it('reads and saves a contact document stored with the atelier, saving it again without it (MONOCUFF.md §8)', async () => {
+    const current = await readDocument('settings.contact')
+    const older = {
+      ...current.value,
+      atelier: { name: 'monocuff Atelier', address: '14 Rampart Row, Kala Ghoda, Mumbai 400001', shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai', area: 'Kala Ghoda, Mumbai', city: 'Mumbai' },
+    }
+    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.contact'))
+    const stored = async () => (await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.contact')))[0]!.published as Record<string, unknown>
+    try {
+      // The shop reads it as stored, the rest of it unchanged, with no atelier.
+      const { contact } = await getSettings()
+      expect(contact).not.toHaveProperty('atelier')
+      expect(contact.clientServices).toEqual(current.value.clientServices)
+      expect((await saveSettings('owner', 'contact', { 'clientServices.hours': 'Monday to Saturday, 9 am to 7 pm IST' })).ok).toBe(true)
+      expect(await stored()).not.toHaveProperty('atelier')
+      expect((await stored()).clientServices).toMatchObject({ hours: 'Monday to Saturday, 9 am to 7 pm IST' })
+    } finally {
+      await db.update(siteDocuments).set({ published: current.value }).where(eq(siteDocuments.key, 'settings.contact'))
+    }
   })
 
   it('keeps an audit entry with what changed, and expires the settings for the shop', async () => {
@@ -331,12 +365,15 @@ describe('two people, versions and the history', () => {
 
 describe('Pages that state this', () => {
   it('lists the stored pages whose words state a value, through its facts', async () => {
-    const stated = await whereSettingsStated('policies', ['returnDays', 'expressFee', 'codMaxOrder', 'promises.careersEmail'])
+    const stated = await whereSettingsStated('policies', ['returnDays', 'expressFee', 'codMaxOrder', 'promises.faultMonths'])
     expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(['returnDays'])
     expect(stated.returnDays!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
     expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['codMax'])
-    expect(stated['promises.careersEmail']!.places.length).toBeGreaterThan(0)
+    expect(stated['promises.faultMonths']!.places.length).toBeGreaterThan(0)
+    // Returns sent by courier go to the registered office, now that there is no atelier (MONOCUFF.md §8).
+    const contact = await whereSettingsStated('contact', ['registeredOffice'])
+    expect(contact.registeredOffice!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     // The delivery days follow into the phrase that states them all.
     const delivery = await whereSettingsStated('delivery', ['standardDays.metro'])
     expect(delivery['standardDays.metro']!.facts.map((f) => f.name)).toEqual(['standardDaysMetro', 'standardTimes'])

@@ -257,7 +257,7 @@ export function AppearanceEditor({ value: stored, version, book, history, readOn
               <p className={styles.pPanel}>Order summary on a panel, with a link that turns to the alert colour.</p>
             </div>
             <div className={styles.pFooter}>
-              <p className={styles.pFooterTitle}>Client services</p>
+              <p className={styles.pFooterTitle}>Customer care</p>
               <p className={styles.pFooterText}>Monday to Saturday, 10 am to 7 pm</p>
               <p className={styles.pFooterSmall}>Prices in ₹, including GST.</p>
             </div>

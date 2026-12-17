@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { emptyCollection, showsFittingsTile, withEmptyWords } from '@/content/collections'
+import { emptyCollection, withEmptyWords } from '@/content/collections'
 import type { CollectionsDocument } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { collectionsFields } from '@/lib/site/copy-fields'
@@ -21,7 +21,6 @@ import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
-import { Checkbox } from '@/ui/Checkbox'
 import { Icon } from '@/ui/Icon'
 import { pieceList } from '@/ui/ShopTheLook/words'
 import { toast } from '@/ui/Toast'
@@ -60,8 +59,8 @@ export interface CollectionEditorProps {
 
 /**
  * One collection's words (Site, Collections, a collection): the introduction beside its heading,
- * its shop-the-look row (eyebrow, title, caption, pieces, photograph) and whether the fittings tile
- * shows in it, with what it says when it has nothing in it. The collection words are one document
+ * its shop-the-look row (eyebrow, title, caption, pieces, photograph), with what it says when it
+ * has nothing in it. The collection words are one document
  * kept as one draft, so the editor holds it whole and shows this collection's part; Preview shows
  * this collection's page with the draft.
  */
@@ -87,7 +86,6 @@ export function CollectionEditor(props: CollectionEditorProps) {
   const row = rowIndex >= 0 ? value.lookRows[rowIndex]! : null
   const at = `lookRows.${rowIndex}`
   const intro = value.introductions[key] ?? ''
-  const tileShown = showsFittingsTile(collection.kind, collection.slug, collection.side, value)
   const shown = useMemo(() => new Set(props.shownProducts), [props.shownProducts])
 
   const notes = useMemo(() => {
@@ -118,11 +116,6 @@ export function CollectionEditor(props: CollectionEditorProps) {
     edit((current) => ({ ...current, lookRows: current.lookRows.filter((_, i) => i !== rowIndex) }))
     if (removed) toast({ message: 'Shop-the-look row removed. Nothing is saved until you save the draft or publish.', action: { label: 'Undo', onClick: () => edit((current) => ({ ...current, lookRows: [...current.lookRows, removed] })) } })
   }
-  const setTile = (show: boolean) =>
-    edit((current) => {
-      const hidden = current.fittingsTileHiddenIn.filter((k) => k !== key)
-      return { ...current, fittingsTileHiddenIn: show ? hidden : [...hidden, key] }
-    })
 
   const empty = emptyCollection(collection, resolveFacts(value, values), MEN_ONLY)
   const piecesShown = row ? shownPicks(row.productSlugs, shown).map((slug) => productFor(known, slug).name) : []
@@ -217,24 +210,11 @@ export function CollectionEditor(props: CollectionEditorProps) {
               )}
             </Part>
 
-            <Part id={`${uid}tile`} title="The fittings tile">
-              <Checkbox
-                label="Show the fittings tile in this collection"
-                hint="It fills a short last row of the grid. Leave it off where nothing is altered, such as gloves and bags."
-                checked={tileShown}
-                onChange={(e) => setTile(e.target.checked)}
-                disabled={Boolean(readOnly)}
-              />
-              <p className={styles.note}>
-                Its words and photograph are the same in every collection: <EditorLink href="/admin/site/collections/shared">The fittings tile and empty collections</EditorLink>.
-              </p>
-            </Part>
-
             <Part id={`${uid}empty`} title="When it has nothing in it" hint="What the page says while no item is on sale in it.">
               <p className={styles.preview}>{empty.title}</p>
               <p>{empty.text}</p>
               <p className={styles.note}>
-                These words are shared by every collection: <EditorLink href="/admin/site/collections/shared">The fittings tile and empty collections</EditorLink>.
+                These words are shared by every collection: <EditorLink href="/admin/site/collections/shared">Empty collections</EditorLink>.
               </p>
             </Part>
           </fieldset>

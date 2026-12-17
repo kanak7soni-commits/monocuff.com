@@ -142,8 +142,8 @@
 }
 
 /*
- * Touch screens: the one link of a row or a table cell (a phone number, "Chat with a client
- * advisor", a photographer's name) gets a 44 px target. Vertical padding on an inline box widens
+ * Touch screens: the one link of a row or a table cell (a phone number, "Chat with us", a
+ * photographer's name) gets a 44 px target. Vertical padding on an inline box widens
  * what can be tapped without moving a line.
  */
 @media (pointer: coarse) {

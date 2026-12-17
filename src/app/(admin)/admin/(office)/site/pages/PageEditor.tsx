@@ -316,7 +316,7 @@ export function PageEditor(props: PageEditorProps) {
                     paths={paths}
                     facts={facts}
                     labelMax={60}
-                    labelHint="Say where it goes, for example Book a fitting."
+                    labelHint="Say where it goes, for example Read our returns policy."
                     errors={{ label: errors[`actions.${i}.label`], href: errors[`actions.${i}.href`] }}
                   />
                 )}

@@ -168,25 +168,6 @@ export function lookModelLine(models: readonly (ModelFacts | null | undefined)[]
 
 /* ───────────────────────── Layouts by count ───────────────────────── */
 
-/** The gifts band shows the first two gifts on sale (SIDES.md §5.1); there is no gift card (MONOCUFF.md §5). */
-export const GIFTS_SHOWN = 2
-
-/**
- * The gifts band's form for the number of gifts shown (SIDES.md §5.1): `two`, two equal halves of
- * the row (each full width on phones); `one`, the heading and its lines beside the gift from 768 px;
- * `none`, no band at all, and no row for it under Shop by category, as nothing is left to show.
- */
-export type GiftsForm = 'two' | 'one' | 'none'
-export function giftsForm(count: number): GiftsForm {
-  return count >= 2 ? 'two' : count === 1 ? 'one' : 'none'
-}
-
-/** Who a gift is for, above its name ("Women and men", "Men", "Women"); none while the shop sells one side, where it only told the sides apart (§5.1). */
-export function giftKicker(side: 'women' | 'men' | 'unisex', scope: ShopScope): string | null {
-  if (scope.only) return null
-  return side === 'unisex' ? 'Women and men' : side === 'men' ? 'Men' : 'Women'
-}
-
 /**
  * The Shop by fabric band's form for the number of swatches (SIDES.md §5.2): `grid` for four or
  * more (as built); `beside` for two or three, the heading and a note taking the columns the

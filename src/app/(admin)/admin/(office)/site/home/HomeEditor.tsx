@@ -6,7 +6,7 @@ import type { HomeDocument } from '@/lib/site/content'
 import { checkCopy, META_MAX } from '@/lib/site/copy-checks'
 import { homeFields } from '@/lib/site/copy-fields'
 import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
-import { GIFTS_SHOWN, homeKey, shownPicks } from '@/lib/site/home'
+import { homeKey } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
 import type { StoryChoice } from '@/server/admin/site/home-editors'
@@ -23,7 +23,6 @@ import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
 import { toast } from '@/ui/Toast'
-import { pieceList } from '@/ui/ShopTheLook/words'
 import { useShiftingErrors } from '../pages/editor-parts'
 import { Between, ChalkChoice, EditorLink, HeadlinePreview, JournalPicks, markEdited, OneSideDisclosure, Part, SearchPreview } from './parts'
 import styles from './editor.module.css'
@@ -50,7 +49,6 @@ const LABELS: Record<string, string> = {
 function labelFor(path: string): string {
   if (LABELS[path]) return LABELS[path]
   if (path.startsWith('look')) return 'The look'
-  if (path.startsWith('gifts')) return 'Gifts'
   if (path.startsWith('journal')) return 'Stories in the journal band'
   if (path.startsWith('secondaryOneSide')) return 'The second link while the shop sells one side'
   return path
@@ -82,8 +80,6 @@ export interface HomeEditorProps {
   facts: readonly FactOption[]
   paths: readonly string[]
   products: Record<string, PickedProduct>
-  /** The products shown on the shop now. */
-  shownProducts: readonly string[]
   stories: readonly StoryChoice[]
   /** The season, as the woven label shows it. */
   season: string
@@ -98,7 +94,8 @@ export interface HomeEditorProps {
  * A side's home page (Site, Home pages, Women or Men): its parts in the order the page shows them,
  * the photograph and the look, the headline with its chalk-marked word, the paragraph and links
  * (with their words while the shop sells this side only), the photograph beside Shop by category,
- * the gifts, the journal band's stories, and the words search engines show. Kept as a draft until
+ * the journal band's stories, and the words search engines show. monocuff has no gifting season
+ * (MONOCUFF.md §8), so there are no gifts to choose. Kept as a draft until
  * published; Preview shows the real home page with the draft.
  */
 export function HomeEditor(props: HomeEditorProps) {
@@ -126,10 +123,8 @@ export function HomeEditor(props: HomeEditorProps) {
     markEdited(FORM)
   }
   const remember = (list: readonly PickedProduct[]) => setKnown((current) => ({ ...current, ...Object.fromEntries(list.map((p) => [p.slug, p])) }))
-  const shown = useMemo(() => new Set(props.shownProducts), [props.shownProducts])
   const sideName = side === 'men' ? 'men' : 'women'
   const descriptionLength = withFacts(value.description, values).length
-  const giftsShown = shownPicks(value.gifts, shown, GIFTS_SHOWN).map((slug) => productFor(known, slug).name)
   const feature = value.categoryFeature.slug ? productFor(known, value.categoryFeature.slug) : null
   const linkErrors = (path: string) => ({ label: errors[`${path}.label`], href: errors[`${path}.href`] })
 
@@ -293,31 +288,6 @@ export function HomeEditor(props: HomeEditorProps) {
 
             <Between name="New in">shows the newest shirts as they arrive, from the catalogue.</Between>
 
-            <Part id={`${uid}gifts`} title="Gifts" hint="The gifting band shows two gifts; its row under Shop by category leads to it.">
-              <ProductPicker
-                legend="Gifts, in order"
-                hint="Add more than two, so a gift that sells out or leaves the shop has another to take its place."
-                value={value.gifts.map((slug) => productFor(known, slug))}
-                onChange={(list, order) => {
-                  reorder('gifts', order)
-                  remember(list)
-                  set({ gifts: list.map((p) => p.slug) })
-                }}
-                max={6}
-                error={errors.gifts}
-                itemErrors={itemErrors(errors, 'gifts')}
-              />
-              <p className={styles.note}>The band shows the first two on sale.</p>
-              <p className={styles.shows} aria-live="polite">
-                {giftsShown.length ? `On the shop now: ${pieceList(giftsShown)}.` : 'On the shop now: nothing, so the band and its row are left out.'}
-              </p>
-              <p className={styles.note}>
-                The band’s title, first line and note, and whether it shows, are shared with the other home page: <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>
-                {props.bandsHasDraft ? ' (a draft is waiting there)' : ''}.
-              </p>
-            </Part>
-
-            <Between name="The atelier band">is changed in <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>.</Between>
             <Between name="Shop by fabric">shows the fabrics with pieces in the shop, from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>.</Between>
 
             <Part id={`${uid}journal`} title="From the journal" hint="A story leads the band, with up to three beside it.">
@@ -335,7 +305,8 @@ export function HomeEditor(props: HomeEditorProps) {
             </Part>
 
             <Between name="Our services">
-              has its words changed in <EditorLink href="/admin/site/home/bands">Gifting and atelier bands</EditorLink>. The days it states follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
+              has its words changed in <EditorLink href="/admin/site/home/bands">Our services</EditorLink>
+              {props.bandsHasDraft ? ' (a draft is waiting there)' : ''}. The days it states follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
             </Between>
 
             <Part id={`${uid}search`} title="In search results and link previews" hint="Not on the page itself: the browser tab’s title, and what search engines and shared links show.">
@@ -386,7 +357,7 @@ export function HomeEditor(props: HomeEditorProps) {
   )
 }
 
-/** A list's problems by row ("gifts.2" → { "2": … }), for ProductPicker. */
+/** A list's problems by row ("look.2" → { "2": … }), for ProductPicker. */
 function itemErrors(errors: Record<string, string>, prefix: string): Record<string, string> {
   return Object.fromEntries(Object.entries(errors).flatMap(([path, message]) => (new RegExp(`^${prefix}\\.(\\d+)$`).exec(path) ? [[path.split('.')[1]!, message]] : [])))
 }

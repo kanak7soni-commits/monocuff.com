@@ -896,8 +896,8 @@ export const siteDocuments = pgTable('site_documents', {
 })
 
 /**
- * The help, legal and house pages (/help/delivery, /legal/terms, /about/atelier, and the fixed
- * pages /about, /services/fittings, /credits). `href` is the page's address and never
+ * The help, legal and house pages (/help/delivery, /legal/terms, /about/<slug>, and the fixed
+ * pages /about and /credits). `href` is the page's address and never
  * changes; `status` is whether it is on the shop (`published`) or not yet, or no longer (`draft`).
  */
 export const contentPages = pgTable(
@@ -907,7 +907,7 @@ export const contentPages = pgTable(
     href: text('href').notNull().unique(),
     section: contentSectionEnum('section').notNull(),
     slug: text('slug').notNull(),
-    /** /about, /services/fittings and /credits: editable, never removed or moved. */
+    /** /about and /credits: editable, never removed or moved. */
     fixed: boolean('fixed').notNull().default(false),
     sort: integer('sort').notNull().default(0),
     published: jsonb('published').$type<unknown>(),
@@ -983,7 +983,7 @@ export const media = pgTable(
     width: integer('width').notNull(),
     height: integer('height').notNull(),
     bytes: integer('bytes').notNull(),
-    /** A name staff search by ("Atelier work table, October"). */
+    /** A name staff search by ("Oxford shirt cuff, October"). */
     name: text('name').notNull(),
     /** The description offered when the photograph is chosen; each use keeps its own. */
     alt: text('alt').notNull(),

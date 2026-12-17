@@ -110,9 +110,11 @@ const RULES: [RegExp, string][] = [
   [/[A-Za-z]'[a-z]/, 'straight apostrophe: use ’'],
   [/\btext message\b/i, 'glossary: SMS, as in "by SMS"'],
   [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],
-  // MONOCUFF.md §8: "Free" replaces "Complimentary" in prose. The alteration sentences that still say
-  // it go with the alterations themselves in the content step.
-  [/\bcomplimentary (returns?|delivery|exchanges?|pickups?)\b/i, 'Free, not Complimentary, for returns and delivery'],
+  // MONOCUFF.md §2.5, §8: "Free" is the word for anything without a charge, in price cells and prose.
+  [/\bcomplimentary\b/i, 'Free, not Complimentary'],
+  // MONOCUFF.md §8: no fittings, alterations, repairs, atelier, careers, gifting band or client
+  // advisor, and Customer care, not Client services. "Altered" stays: it is a condition of a return.
+  [/\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b/i, 'offers what monocuff does not'],
 ]
 
 const strings = SCANNED.flatMap(filesIn)
@@ -152,10 +154,17 @@ describe('copy rules in the code', () => {
       'S selected',
       'We will send you a text message when size L is back in stock.',
       'Complimentary returns across India. Prices include GST.',
+      'Complimentary gift wrapping on every order.',
+      'Book a fitting at our atelier, or by video from anywhere in India.',
+      'Chat with a client advisor on WhatsApp',
+      'Please call client services on X.',
+      'Diwali gifts',
     ]
     for (const t of bad) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(true)
     const good = [
-      'Order by Tuesday 3 November for delivery before Diwali.',
+      'Order by Tuesday 3 November for delivery on Wednesday 4 November.',
+      'Chat with us on WhatsApp',
+      'Items that have been altered cannot be returned.',
       'UPI is available on orders up to ₹1,00,000.',
       'Add the Ink Coat to your wishlist',
       'Shop women’s coats',

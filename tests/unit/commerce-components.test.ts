@@ -283,8 +283,15 @@ describe('SizeGuideDrawer', () => {
     measurements,
     model: { heightCm: 180, size: 'M' },
     garment: 'Shirt',
-    help: { whatsappHref: 'https://wa.me/918049000418', alterationDays: 30 },
+    help: { whatsappHref: 'https://wa.me/918049000418' },
   }
+
+  it('ends with a chat with us on WhatsApp, and offers no video fitting, client advisor or alterations (MONOCUFF.md §8)', () => {
+    const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: 'M' }))
+    expect(html).toContain('Chat with us on WhatsApp')
+    expect(html).toContain('href="https://wa.me/918049000418"')
+    expect(html).not.toMatch(/fitting|advisor|alteration|complimentary/i)
+  })
 
   it('charts the sizes with the shirt laid flat, in inches, and marks the size chosen', () => {
     const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: 'M' }))

@@ -232,7 +232,7 @@ export function notFoundLinks(scope: ShopScope, firstCategory?: { name: string; 
     { label: 'New in', href: `/${side}/new-in` },
     firstCategory ? { label: firstCategory.name, href: `/${side}/${firstCategory.slug}` } : { label: 'Sale', href: `/${side}/sale` },
     { label: 'Track an order', href: '/track' },
-    { label: 'Contact client services', href: '/help/contact' },
+    { label: 'Contact customer care', href: '/help/contact' },
   ]
 }
 

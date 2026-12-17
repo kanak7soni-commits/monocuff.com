@@ -32,9 +32,9 @@ describe('words that hold a fact or a link', () => {
   })
 
   it('in longer words, gives only the sentences that hold a fact or a link, marking what is left out', () => {
-    const text = 'Every coat is cut by hand. Free alterations within {{alterationDays}} days. We press it before it leaves.'
-    expect(shopReading(text, startingFacts)).toBe(`… Free alterations within ${startingFacts.alterationDays} days. …`)
-    expect(shopReading('Free alterations within {{alterationDays}} days. We press it.', startingFacts)).toBe(`Free alterations within ${startingFacts.alterationDays} days. …`)
+    const text = 'Every shirt is cut by hand. Free returns within {{returnDays}} days. We press it before it leaves.'
+    expect(shopReading(text, startingFacts)).toBe(`… Free returns within ${startingFacts.returnDays} days. …`)
+    expect(shopReading('Free returns within {{returnDays}} days. We press it.', startingFacts)).toBe(`Free returns within ${startingFacts.returnDays} days. …`)
   })
 
   it('keeps the line short', () => {

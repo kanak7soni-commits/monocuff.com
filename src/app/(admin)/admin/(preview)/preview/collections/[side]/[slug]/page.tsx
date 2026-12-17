@@ -18,7 +18,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
 /**
  * /admin/preview/collections/women/coats-jackets: the real collection page (the shop's
  * CollectionView, with no filters chosen) with the draft of the collection words, facts filled in
- * from the settings now. `?from=shared` returns to the fittings tile and empty collections' editor.
+ * from the settings now. `?from=shared` returns to the empty collections' editor.
  */
 export default function CollectionPreview({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (

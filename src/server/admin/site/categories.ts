@@ -108,7 +108,6 @@ export async function menuLinksTo(path: string): Promise<string[]> {
   const { value } = await readDocument('settings.menus')
   const where: string[] = []
   if (value.nav.men.some((l) => l.href === path)) where.push('the menu')
-  if (value.services.some((l) => l.href === path)) where.push('the services column')
   if (value.menuLinks.some((l) => l.href === path)) where.push('the phone menu')
   if (value.footer.columns.some((c) => c.links.some((l) => l.href === path))) where.push('the footer')
   return where
@@ -171,7 +170,6 @@ function menusWithoutLink(menus: MenusSettings, path: string): MenusSettings {
   return {
     ...menus,
     nav: { women: open(menus.nav.women), men: open(menus.nav.men) },
-    services: open(menus.services),
     menuLinks: open(menus.menuLinks),
     footer: { ...menus.footer, columns: menus.footer.columns.map((c) => ({ ...c, links: open(c.links) })).filter((c) => c.links.length > 0) },
   }

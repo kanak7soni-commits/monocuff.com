@@ -10,7 +10,7 @@ import images from '@/data/images.json'
 import { altSchema, line } from './fields'
 
 export const mediaDetailsSchema = z.object({
-  /** What staff find it by ("Atelier work table, October"). */
+  /** What staff find it by ("Oxford shirt cuff, October"). */
   name: line('a name for the photograph', 80),
   /** The description offered when it is chosen; each use keeps its own. */
   alt: altSchema,
@@ -44,7 +44,7 @@ export interface LibraryPhoto {
 
 const table = images as Record<string, { credit?: string; width: number; height: number }>
 
-/** "/images/editorial/atelier-tools.jpg" → "Atelier tools"; "/images/products/the-oxford-shirt/sky-back.jpg" → "The oxford shirt, sky back". */
+/** "/images/editorial/wool-flannel.jpg" → "Wool flannel"; "/images/products/the-oxford-shirt/sky-back.jpg" → "The oxford shirt, sky back". */
 export function builtInName(src: string): string {
   const parts = src.replace(/^\/images\//, '').replace(/\.[a-z]+$/i, '').split('/')
   const words = (s: string) => s.replace(/^\d+-/, '').replace(/-/g, ' ')

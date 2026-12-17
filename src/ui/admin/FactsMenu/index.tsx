@@ -12,8 +12,8 @@ import styles from './FactsMenu.module.css'
 export { addressReading, onTheShop, readsDifferently, shopReading } from './reading'
 
 /**
- * A field's hint with, under it, how the shop reads what is typed ("On the shop: Free alterations
- * within 14 days.", "WhatsApp address: https://wa.me/…"), from onTheShop or addressReading. Part of
+ * A field's hint with, under it, how the shop reads what is typed ("On the shop: Free returns
+ * within 15 days.", "WhatsApp address: https://wa.me/…"), from onTheShop or addressReading. Part of
  * the hint, so it is read out with the field.
  */
 export function hintWithReading(hint: ReactNode, reading: string | null): ReactNode {

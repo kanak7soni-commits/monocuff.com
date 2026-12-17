@@ -160,7 +160,7 @@ describe('the announcement (the worked example)', () => {
     const opened = await versionOf('settings.announcement')
     const first = await as('owner', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Free size exchanges on every order' })))
     expect(first.ok).toBe(true)
-    const second = await as('manager', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Book a fitting in Mumbai' })))
+    const second = await as('manager', () => saveAnnouncementAction(null, announcementForm(opened, { shortText: 'Find your size in a minute' })))
     expect(second).toMatchObject({ ok: false, conflict: true })
     expect(second.message).toMatch(/^Priya Nair saved this (at|today).*Open the latest version to see their changes\.$/)
     expect((await readStoredDocument('settings.announcement')).shortText).toBe('Free size exchanges on every order')
@@ -358,7 +358,7 @@ describe('two people editing a page', () => {
     const [row] = await db.select().from(contentPages).where(eq(contentPages.href, '/help/delivery'))
     const opened = row!.version
     const document = row!.published as Record<string, unknown>
-    const first = await savePage(await actor('owner'), row!.id, { ...document, intro: `${document.intro as string} Delivery is tracked from the atelier to your door.` }, opened, { publish: false })
+    const first = await savePage(await actor('owner'), row!.id, { ...document, intro: `${document.intro as string} Delivery is tracked from our door to yours.` }, opened, { publish: false })
     expect(first.ok).toBe(true)
     const second = await savePage(await actor('manager'), row!.id, { ...document, title: 'Delivery times' }, opened, { publish: false })
     expect(second).toMatchObject({ ok: false, conflict: true })

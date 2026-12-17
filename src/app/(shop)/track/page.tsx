@@ -36,7 +36,7 @@ export default async function TrackPage() {
         <div className={styles.main}>
           <noscript>
             <p className={styles.noscript}>
-              Tracking an order needs JavaScript. Please turn it on in your browser and reload this page, or call client services on{' '}
+              Tracking an order needs JavaScript. Please turn it on in your browser and reload this page, or call customer care on{' '}
               {cs.phone}.
             </p>
           </noscript>
@@ -55,10 +55,10 @@ export default async function TrackPage() {
               Cannot find your order number?
             </h2>
             <p className={styles.noteText}>
-              It begins with {ORDER_PREFIX} and is in your order confirmation email. A client advisor can also find it for you, {cs.hours}.
+              It begins with {ORDER_PREFIX} and is in your order confirmation email. We can also find it for you, {cs.hours}.
             </p>
             <p className={styles.noteText}>
-              <a href={whatsappHref}>Chat with a client advisor on WhatsApp</a> or call{' '}
+              <a href={whatsappHref}>Chat with us on WhatsApp</a> or call{' '}
               <a href={phoneHref}>{cs.phone}</a>
             </p>
           </section>

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { asc, desc, eq, inArray } from 'drizzle-orm'
-import { firstSentence, servicesWith } from '@/content/campaign'
+import { servicesWith } from '@/content/campaign'
 import { collectionKey, withEmptyWords } from '@/content/collections'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues, tokenFacts, withFacts } from '@/lib/site/facts'
@@ -40,36 +40,29 @@ export interface HomeEditorData {
   document: EditableDocument<'home.women' | 'home.men'>
   history: Revision[]
   context: EditorContext
-  /** The products the look, the gifts and the category photograph name, by address. */
+  /** The products the look and the category photograph name, by address. */
   products: Record<string, PickedProduct>
-  /** The addresses of the products shown on the shop now (a pick not among them takes its stand-in). */
-  shownProducts: string[]
   /** The stories on the journal now, newest first. */
   stories: StoryChoice[]
   /** What the shop sells now. */
   state: ShopState
-  /** The bands both pages share: whether a draft of them is waiting. */
+  /** Our services, the band both pages share: whether a draft of it is waiting. */
   bandsHasDraft: boolean
 }
 
 /*
  * A value stored before a field was editable has none: the editors start from what the shop shows
- * in its place (the side's title, the gifting band on and opening with the announcement's first
- * sentence, the starting words of Our services, the starting empty-collection words), so saving
- * keeps the page as it is.
+ * in its place (the side's title, the starting words of Our services, the starting
+ * empty-collection words), so saving keeps the page as it is.
  */
 
 export function homeWithDefaults(side: Side, value: HomeDocument): HomeDocument {
   return { ...value, title: value.title ?? defaultHomeTitle() }
 }
 
-export function bandsWithDefaults(value: HomeBandsDocument, announcementText: string): HomeBandsDocument {
-  return {
-    ...value,
-    gifting: { ...value.gifting, on: value.gifting.on ?? true, line: value.gifting.line ?? firstSentence(announcementText) },
-    // Our services as the shop shows it, its facts kept as facts.
-    services: value.services ?? servicesWith(tokenFacts),
-  }
+export function bandsWithDefaults(value: HomeBandsDocument): HomeBandsDocument {
+  // Our services as the shop shows it, its facts kept as facts.
+  return { ...value, services: value.services ?? servicesWith(tokenFacts) }
 }
 
 export function collectionsWithDefaults(value: CollectionsDocument): CollectionsDocument {
@@ -111,7 +104,7 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
   const key = homeKey(side)
   const document = await readDocument(key)
   const value = document.value as HomeDocument
-  const slugs = [...(value.look ?? []), ...(value.gifts ?? []), value.categoryFeature?.slug].filter((s): s is string => Boolean(s))
+  const slugs = [...(value.look ?? []), value.categoryFeature?.slug].filter((s): s is string => Boolean(s))
   const [history, context, picked, stories, settings, bands] = await Promise.all([
     documentHistory(key),
     editorContext(),
@@ -127,17 +120,16 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
     history,
     context,
     products: picked,
-    shownProducts: await shownProductSlugsNow(scope),
     stories,
     state: scope.state,
     bandsHasDraft: bands.info.hasDraft,
   }
 }
 
-/** The bands both home pages share, for their editor. */
+/** Our services, the band both home pages share, for its editor. */
 export async function loadBandsEditor() {
-  const [document, history, context, settings] = await Promise.all([readDocument('home.bands'), documentHistory('home.bands'), editorContext(), readStoredSettings()])
-  return { document: { ...document, value: bandsWithDefaults(document.value, settings.announcement.text) }, history, context }
+  const [document, history, context] = await Promise.all([readDocument('home.bands'), documentHistory('home.bands'), editorContext()])
+  return { document: { ...document, value: bandsWithDefaults(document.value) }, history, context }
 }
 
 /** The collection words with the starting empty-collection words filled in where missing, draft and published alike. */
@@ -185,17 +177,17 @@ export async function officeCollections(): Promise<OfficeCollection[]> {
   ])
 }
 
-/** Which parts of the collection words differ between two values: each collection's key, and "shared" for the tile and the empty words. */
+/** Which parts of the collection words differ between two values: each collection's key, and "shared" for the empty words. */
 export function collectionsChanged(a: CollectionsDocument, b: CollectionsDocument): Set<string> {
   const changed = new Set<string>()
-  const keys = new Set([...Object.keys(a.introductions), ...Object.keys(b.introductions), ...a.lookRows.map((r) => `${r.side}/${r.slug}`), ...b.lookRows.map((r) => `${r.side}/${r.slug}`), ...a.fittingsTileHiddenIn, ...b.fittingsTileHiddenIn])
+  const keys = new Set([...Object.keys(a.introductions), ...Object.keys(b.introductions), ...a.lookRows.map((r) => `${r.side}/${r.slug}`), ...b.lookRows.map((r) => `${r.side}/${r.slug}`)])
   // Compared by value, never as JSON text: the database keeps an object's keys in its own order.
   const same = (x: unknown, y: unknown) => changedPaths(x ?? null, y ?? null).length === 0
   const rowOf = (doc: CollectionsDocument, key: string) => doc.lookRows.find((r) => `${r.side}/${r.slug}` === key) ?? null
   for (const key of keys) {
-    if ((a.introductions[key] ?? null) !== (b.introductions[key] ?? null) || !same(rowOf(a, key), rowOf(b, key)) || a.fittingsTileHiddenIn.includes(key) !== b.fittingsTileHiddenIn.includes(key)) changed.add(key)
+    if ((a.introductions[key] ?? null) !== (b.introductions[key] ?? null) || !same(rowOf(a, key), rowOf(b, key))) changed.add(key)
   }
-  if (!same(a.fittingsTile, b.fittingsTile) || !same(a.empty, b.empty)) changed.add('shared')
+  if (!same(a.empty, b.empty)) changed.add('shared')
   return changed
 }
 
@@ -227,7 +219,7 @@ export interface CollectionEditorData {
 /** Names the collections whose changes wait in the draft, as staff read them. */
 function waitingLabels(keys: readonly string[], collections: readonly OfficeCollection[]): { key: string; label: string }[] {
   return keys.map((key) => {
-    if (key === 'shared') return { key, label: 'The fittings tile and empty collections' }
+    if (key === 'shared') return { key, label: 'Empty collections' }
     const found = collections.find((c) => c.key === key)
     return { key, label: found ? found.name : key }
   })
@@ -253,7 +245,7 @@ export async function loadCollectionEditor(side: string, slug: string): Promise<
   }
 }
 
-/** The fittings tile and the empty-collection words, for their editor. */
+/** The empty-collection words, for their editor. */
 export async function loadCollectionsSharedEditor() {
   const [document, history, context, collections] = await Promise.all([readCollections(), documentHistory('collections'), editorContext(), officeCollections()])
   const waiting = document.info.hasDraft ? [...collectionsChanged(document.published, document.value)].filter((key) => key !== 'shared') : []

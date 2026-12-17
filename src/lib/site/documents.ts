@@ -60,14 +60,14 @@ export const DOCUMENTS = {
   }),
   'settings.contact': settings('contact', {
     label: 'Contact and legal',
-    changes: 'The telephone, email and opening hours, the atelier’s address, the company’s legal details and the Grievance Officer, wherever the site states them.',
+    changes: 'The telephone, email and opening hours, the company’s legal details and the Grievance Officer, wherever the site states them.',
     shopHref: '/help/contact',
     edit: 'settings.edit',
     officeHref: '/admin/settings/contact',
   }),
   'settings.policies': settings('policies', {
     label: 'Policies',
-    changes: 'Return and alteration windows, delivery and cash on delivery fees, free delivery, express, payment limits and every service promise, wherever the site states them.',
+    changes: 'The return window, delivery and cash on delivery fees, free delivery, express, payment limits and every service promise, wherever the site states them.',
     shopHref: '/help/returns',
     // The money rules are owners' and managers' to change (MONOCUFF.md §5).
     edit: 'settings.policies',
@@ -132,7 +132,7 @@ export const DOCUMENTS = {
   },
   'home.men': {
     label: 'Home page',
-    changes: 'The photograph, headline, paragraph, look and gifts at the top of the home page.',
+    changes: 'The photograph, headline, paragraph and look at the top of the home page.',
     shopHref: '/',
     drafts: true,
     facts: true,
@@ -142,8 +142,8 @@ export const DOCUMENTS = {
     officeHref: '/admin/site/home',
   },
   'home.bands': {
-    label: 'Gifting and atelier bands',
-    changes: 'The gifting band, the atelier band and Our services on the home page.',
+    label: 'Our services',
+    changes: 'Our services, at the foot of the home page.',
     shopHref: '/',
     drafts: true,
     facts: true,
@@ -154,7 +154,7 @@ export const DOCUMENTS = {
   },
   collections: {
     label: 'Collections',
-    changes: 'The introductions beside collection headings, the shop-the-look rows and the fittings tile.',
+    changes: 'The introductions beside collection headings, the shop-the-look rows and what an empty collection says.',
     shopHref: '/men/oxford-shirts',
     drafts: true,
     facts: true,

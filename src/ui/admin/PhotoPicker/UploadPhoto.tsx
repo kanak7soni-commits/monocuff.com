@@ -91,7 +91,7 @@ export function UploadPhoto({ onUploaded, submitLabel = 'Upload photograph' }: {
       <Field id={`${id}-file`} label="Photograph" hint="A JPEG, PNG or WebP photograph up to 15 MB, at least 1,000 pixels wide. It is made 2,000 pixels wide for the shop." error={errors.file}>
         {(p) => <input {...p} ref={fileRef} data-upload="file" type="file" accept={IMAGE_TYPES.join(',')} className={styles.file} />}
       </Field>
-      <Field id={`${id}-name`} label="Name" hint="What staff find it by, for example Atelier work table, October." error={errors.name}>
+      <Field id={`${id}-name`} label="Name" hint="What staff find it by, for example Oxford shirt cuff, October." error={errors.name}>
         {(p) => (
           <TextInput
             {...p}

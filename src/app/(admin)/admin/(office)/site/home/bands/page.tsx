@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import { BandsScreen } from '../HomeScreen'
 
-export const metadata: Metadata = { title: 'Gifting and atelier bands' }
+export const metadata: Metadata = { title: 'Our services' }
 
-/** /admin/site/home/bands: the gifting band and the atelier band, shared by both home pages. */
+/** /admin/site/home/bands: Our services, the band both home pages share. */
 export default function HomeBandsScreen() {
   return <BandsScreen />
 }

@@ -9,7 +9,7 @@ import styles from './SiteFooter.module.css'
 const subscribeNothing = () => () => {}
 
 /**
- * "Letters from the atelier": a labelled email field and Subscribe. The consent line sits under
+ * The newsletter ("New shirts, once a month"): a labelled email field and Subscribe. The consent line sits under
  * the field (opt-in, nothing pre-ticked). The result is announced: the thank-you politely, an
  * error at once with the field marked invalid.
  *
@@ -17,7 +17,7 @@ const subscribeNothing = () => () => {}
  * address in the URL (a GET to the page), and a POST to a prerendered page is not answered with
  * the page under Cache Components, so there is no useful way to send it before then.
  */
-export function NewsletterForm({ title, text }: { /** "Letters from the atelier" (Site, Menus and footer). */ title: string; text: string }) {
+export function NewsletterForm({ title, text }: { /** "New shirts, once a month" (Site, Menus and footer). */ title: string; text: string }) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const interactive = useSyncExternalStore(

@@ -154,7 +154,7 @@ describe('Button', () => {
 
 describe('Choices', () => {
   it('Checkbox links its hint and is never ticked unless asked', () => {
-    const markup = html(h(Checkbox, { id: 'letters', label: 'Send me Letters from the atelier.', hint: 'You can unsubscribe at any time.' }))
+    const markup = html(h(Checkbox, { id: 'letters', label: 'New shirts, once a month', hint: 'You can unsubscribe at any time.' }))
     expect(markup).toContain('type="checkbox"')
     expect(markup).toContain('aria-describedby="letters-hint"')
     expect(markup).toContain('<label for="letters"')

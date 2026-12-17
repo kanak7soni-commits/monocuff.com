@@ -308,7 +308,9 @@ describe('packing, sending and delivering an order', () => {
     expect(await markDelivered(neha, { number: order.number })).toMatchObject({ ok: false })
     // The customer sees it packed, done, on Track an order (not as a step still to come).
     const packed = await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))
-    expect(packed.ok && packed.order.events.map((e) => e.label)).toEqual(['Order placed', 'Packed at the atelier'])
+    // Packed, with no place: monocuff has no atelier to name (MONOCUFF.md §8).
+    expect(packed.ok && packed.order.events.map((e) => e.label)).toEqual(['Order placed', 'Packed'])
+    expect(packed.ok && packed.order.events.every((e) => !e.location)).toBe(true)
     expect(packed.ok && packed.order.upcoming).toEqual(['Shipped', 'Out for delivery', 'Delivered'])
 
     // The AWB and the date are checked, beside their fields.
@@ -327,7 +329,8 @@ describe('packing, sending and delivering an order', () => {
     const [shipment] = await db.select().from(shipments).where(eq(shipments.orderId, order.id))
     expect(shipment).toMatchObject({ carrier: 'Delhivery', awb: '77312045999' })
     expect(shipment!.deliveryCode).toMatch(/^\d{4}$/)
-    expect(shipment!.events.map((e) => e.label)).toEqual(['Packed at the atelier', 'Shipped with Delhivery'])
+    expect(shipment!.events).toEqual([expect.objectContaining({ label: 'Packed' }), expect.objectContaining({ label: 'Shipped with Delhivery' })])
+    expect(shipment!.events.every((e) => !e.location)).toBe(true)
     expect((await orderOf(order.number)).status).toBe('shipped')
 
     // The customer is sent the AWB, the tracking link and the GST invoice by email, and the code to the mobile only (on WhatsApp, as chosen).
@@ -383,12 +386,12 @@ describe('packing, sending and delivering an order', () => {
     expect((await orderOf(order.number)).status).toBe('delivered')
     const [delivered] = await sent(order.email, 'order-delivered')
     expect(delivered!.body).toMatch(/was delivered on \w+day \d+ \w+\. If anything is not right, you can return it until \w+day \d+ \w+/)
-    expect(delivered!.body).toContain('call client services')
+    expect(delivered!.body).toContain('call customer care')
     const done = await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))
     expect(done.ok && done.order.headline).toMatch(/^Delivered on /)
     expect(done.ok && done.order.events.map((e) => e.label)).toEqual([
       'Order placed',
-      'Packed at the atelier',
+      'Packed',
       'Shipped with Delhivery',
       'In transit',
       'Out for delivery',

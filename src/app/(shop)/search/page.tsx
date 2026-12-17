@@ -197,7 +197,7 @@ async function matchingCategories(q: string, scope: ShopScope) {
   )
 }
 
-/** Popular searches, a client advisor, the categories and what is new: for an empty or unmatched search. */
+/** Popular searches, the line about asking us, the categories and what is new: for an empty or unmatched search. */
 async function Suggestions({ query, scope }: { query: string | null; scope: ShopScope }) {
   const [lists, newIn, settings] = await Promise.all([
     Promise.all(scope.open.map((side) => getCategories(side, scope))),
@@ -271,10 +271,10 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
           )}
         </section>
 
-        <div className={styles.advisor}>
-          <p className={styles.advisorText}>Looking for something specific? A client advisor can help, {hours}.</p>
-          <a href={whatsappHref} className={styles.advisorLink}>
-            Chat with a client advisor on WhatsApp
+        <div className={styles.ask}>
+          <p className={styles.askText}>Looking for something specific? We can help, {hours}.</p>
+          <a href={whatsappHref} className={styles.askLink}>
+            Chat with us on WhatsApp
           </a>
         </div>
       </div>

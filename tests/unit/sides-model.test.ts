@@ -231,12 +231,12 @@ describe('words that name a side in a search (searchTerms, §8.1)', () => {
 
 describe('the 404 page (§10.3)', () => {
   // One 404 page in every state: /women addresses are unknown ones (MONOCUFF.md §3).
-  it('offers New in, the first category with items, Track an order and client services', () => {
+  it('offers New in, the first category with items, Track an order and customer care', () => {
     expect(notFoundLinks(men, { name: 'Oxford shirts', slug: 'oxford-shirts' })).toEqual([
       { label: 'New in', href: '/men/new-in' },
       { label: 'Oxford shirts', href: '/men/oxford-shirts' },
       { label: 'Track an order', href: '/track' },
-      { label: 'Contact client services', href: '/help/contact' },
+      { label: 'Contact customer care', href: '/help/contact' },
     ])
     expect(notFoundLinks(men, null).map((l) => l.href)).toEqual(['/men/new-in', '/men/sale', '/track', '/help/contact'])
     // With both open (never, while women stays off) the links are still the men's.

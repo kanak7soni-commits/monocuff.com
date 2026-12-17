@@ -47,7 +47,6 @@ async function SideEditor({ side }: { side: Side }) {
       facts={data.context.facts}
       paths={data.context.paths}
       products={data.products}
-      shownProducts={data.shownProducts}
       stories={data.stories}
       season={settings.store.season}
       storeName={settings.store.name}
@@ -62,7 +61,7 @@ async function SideEditor({ side }: { side: Side }) {
 export function BandsScreen() {
   return (
     <>
-      <SiteScreenHeader section="site-home" title="Gifting and atelier bands" trail={[{ label: 'Home pages', href: '/admin/site/home' }, { label: 'Gifting and atelier bands' }]} shopHref="/#home-gifts" />
+      <SiteScreenHeader section="site-home" title="Our services" trail={[{ label: 'Home pages', href: '/admin/site/home' }, { label: 'Our services' }]} shopHref="/#home-services" />
       <Suspense fallback={<Skeleton lines={14} />}>
         <Bands />
       </Suspense>

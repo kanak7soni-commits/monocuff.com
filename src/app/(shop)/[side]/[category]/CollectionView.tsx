@@ -26,7 +26,7 @@ export interface CollectionViewProps {
  * collection words' draft (/admin/preview/collections/…): the breadcrumb, the heading, its count
  * and introduction, then the view the address asks for (filters, sort, "Load more"), which reads
  * searchParams and streams in behind a placeholder of the same shape, with the "shop the look" row
- * after the first full row and the fittings tile in a short last row.
+ * after the first full row.
  */
 export async function CollectionView({ collection, words, settings, searchParams }: CollectionViewProps) {
   const scope = scopeOf(settings.sides)

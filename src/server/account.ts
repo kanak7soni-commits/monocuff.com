@@ -42,7 +42,7 @@ export interface AccountDetails {
   mobile: string | null
   /** Order and delivery updates on WhatsApp instead of SMS. */
   whatsappUpdates: boolean
-  /** "Letters from the atelier" by email. */
+  /** The newsletter by email ("New shirts, once a month"). */
   newsletter: boolean
   /** Signs in with an email address and password as well as by code. */
   hasPassword: boolean

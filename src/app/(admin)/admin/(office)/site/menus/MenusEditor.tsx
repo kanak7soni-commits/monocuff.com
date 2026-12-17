@@ -50,7 +50,6 @@ function labelFor(path: string): string {
   const n = (i: number) => Number(parts[i]) + 1
   const what = parts.at(-1) === 'href' ? 'address' : parts.at(-1) === 'label' ? 'words' : ''
   if (parts[0] === 'nav') return `Menu, link ${n(2)}${what ? `: ${what}` : ''}`
-  if (parts[0] === 'services') return `Services column, link ${n(1)}${what ? `: ${what}` : ''}`
   if (parts[0] === 'menuLinks') return `Phone menu, link ${n(1)}${what ? `: ${what}` : ''}`
   if (parts[0] === 'popularSearches') return `Popular search ${n(1)}`
   if (path === 'footer.newsletter.title') return 'Newsletter’s name'
@@ -62,9 +61,8 @@ function labelFor(path: string): string {
 }
 
 /**
- * Site, Menus and footer: the menu (with the Sale colour and the order), the
- * services column of the desktop menu, the phone menu's links, popular searches, and the footer's
- * newsletter, columns, payment marks and lines. Every link is checked as it is typed (LinkField) and
+ * Site, Menus and footer: the menu (with the Sale colour and the order), the phone menu's links,
+ * popular searches, and the footer's newsletter, columns, payment marks and lines. Every link is checked as it is typed (LinkField) and
  * again on saving; words may hold facts ({{name}}). Saved as a whole with saveDocumentAction, on the
  * shop at once (the header's navigation and its placeholder included).
  */
@@ -132,7 +130,7 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
     />
   )
 
-  const linkList = (path: 'services' | 'menuLinks', legend: string, hint: string, max: number, labelMax: number) => (
+  const linkList = (path: 'menuLinks', legend: string, hint: string, max: number, labelMax: number) => (
     <RepeatList<Link>
       legend={legend}
       hint={hint}
@@ -187,12 +185,11 @@ export function MenusEditor({ value: stored, version, state, facts, paths, histo
             <div className={styles.columns}>{navList('men')}</div>
           </section>
 
-          <section aria-labelledby="menus-services" className={styles.section}>
-            <h2 id="menus-services" className={styles.title}>
-              Services and the phone menu
+          <section aria-labelledby="menus-phone" className={styles.section}>
+            <h2 id="menus-phone" className={styles.title}>
+              The phone menu
             </h2>
             <p className={styles.text}>{ADDRESSES}</p>
-            {linkList('services', 'Services column', 'The last column of each desktop menu panel. Up to 6 links.', 6, 60)}
             {linkList('menuLinks', 'Phone menu links', 'Under the categories in the phone menu, after Sign in, Wishlist and Track an order. Up to 10 links.', 10, 48)}
           </section>
 

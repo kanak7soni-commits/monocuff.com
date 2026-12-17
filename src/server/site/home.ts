@@ -3,7 +3,7 @@ import 'server-only'
 import { photoCredit } from '@/content/campaign'
 import type { JournalStory } from '@/content/types'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
-import { GIFTS_SHOWN, introFor, journalBand, primaryLink, secondaryLink, shownPicks, type HomeLink } from '@/lib/site/home'
+import { introFor, journalBand, primaryLink, secondaryLink, shownPicks, type HomeLink } from '@/lib/site/home'
 import { photographCreditLine } from '@/lib/site/media'
 import type { ShopScope, Side } from '@/lib/sides'
 import { store } from '@/theme/store'
@@ -26,7 +26,7 @@ export async function homeContent(): Promise<{ women: HomeDocument; men: HomeDoc
 }
 
 /**
- * The credit under a photograph on the home pages (the hero, the atelier band): for one from the
+ * The credit under a photograph on the home pages (the hero): for one from the
  * library, the "Photograph by" written in Site, Photographs; for a built-in one, its photographer
  * from src/data/images.json, or "An illustration until photography is ready." for a generated
  * stand-in (`photoCredit`). None for generic stock or the store's own photographs. Cached reads
@@ -47,8 +47,6 @@ export async function photographCredit(src: string, storeName: string): Promise<
 export interface HomePicks {
   /** The look's pieces shown, in order: none leaves the caption alone. */
   look: string[]
-  /** The first two gifts shown (the band's form follows how many). */
-  gifts: string[]
   /** The product beside Shop by category: the editor's, its stand-in, or none (the index then takes the full width). */
   feature: { slug: string; position?: string; standIn: boolean } | null
   /** The page's one filled button: the editor's, or "Shop new in" when its address is not shown. */
@@ -87,7 +85,6 @@ export async function homePicks(side: Side, home: HomeDocument, scope: ShopScope
   const standIn = featureShown ? null : await featureStandIn(side, shown, scope)
   return {
     look: shownPicks(home.look, shown),
-    gifts: shownPicks(home.gifts, shown, GIFTS_SHOWN),
     feature: featureShown
       ? { slug: home.categoryFeature.slug, position: home.categoryFeature.position, standIn: false }
       : standIn

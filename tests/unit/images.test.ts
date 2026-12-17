@@ -82,7 +82,7 @@ describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', (
     expect(isIllustration('/images/fabrics/denim.jpg')).toBe(true)
     // The technical drawing is a drawing by design; the journal's stand-ins are photographs.
     expect(isIllustration('/images/products/the-oxford-shirt/flat.svg')).toBe(false)
-    expect(isIllustration('/images/editorial/atelier-threading.jpg')).toBe(false)
+    expect(isIllustration('/images/editorial/reading-coat-seated.jpg')).toBe(false)
     // A photograph uploaded in the office is not in the built-in list.
     expect(isIllustration('/uploads/products/oxford-sky.jpg')).toBe(false)
     expect(isIllustration('https://abc.public.blob.vercel-storage.com/oxford.jpg')).toBe(false)
@@ -91,7 +91,7 @@ describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', (
   it('ends a built-in picture’s caption with the note, or with its photographer', () => {
     expect(ILLUSTRATION_NOTE).toBe('An illustration until photography is ready.')
     expect(photoCredit('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(ILLUSTRATION_NOTE)
-    expect(photoCredit('/images/editorial/atelier-threading.jpg')).toBe('Photograph by cottonbro studio.')
+    expect(photoCredit('/images/editorial/reading-coat-seated.jpg')).toBe('Photograph by cottonbro studio.')
     expect(photoCredit('/images/products/the-oxford-shirt/flat.svg')).toBeNull()
   })
 })

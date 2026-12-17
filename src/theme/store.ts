@@ -158,7 +158,7 @@ export const store = {
     },
     columns: [
       {
-        title: 'Client services',
+        title: 'Customer care',
         links: [
           { label: 'Contact us', href: '/help/contact' },
           { label: 'Delivery', href: '/help/delivery' },

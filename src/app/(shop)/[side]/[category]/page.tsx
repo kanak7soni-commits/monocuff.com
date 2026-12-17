@@ -13,8 +13,8 @@ import { CollectionView } from './CollectionView'
  *
  * The static shell holds the breadcrumb, the heading and introduction, and the "shop the look"
  * row; the view the address asks for (filters, sort, "Load more") reads searchParams and streams
- * in behind a placeholder of the same shape. The words (introduction, look row, fittings tile,
- * empty collection) are the published collection words (Site, Collections), read cached with
+ * in behind a placeholder of the same shape. The words (introduction, look row, empty
+ * collection) are the published collection words (Site, Collections), read cached with
  * their facts filled in, together with the address (see below). An unknown side or category is
  * answered with a 404 before anything streams (see src/proxy.ts for the first request to an address
  * that was not prerendered).

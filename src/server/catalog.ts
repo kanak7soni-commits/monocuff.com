@@ -230,8 +230,7 @@ export async function getProduct(slug: string, scope?: ShopScope): Promise<Produ
 
 /**
  * The after-sales read (SIDES.md §2.5, §15): an active product whatever the sides open, for what a
- * customer bought (exchange sizes on a return request, the alterations an order offers, invoices
- * and the office). Null only for a product archived, made a draft again or removed.
+ * customer bought (exchange sizes on a return request, invoices and the office). Null only for a product archived, made a draft again or removed.
  */
 export async function getProductForOrder(slug: string): Promise<ProductData | null> {
   return productIn(slug, 'any')

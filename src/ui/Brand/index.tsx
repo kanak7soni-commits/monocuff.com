@@ -4,9 +4,9 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import type { Brand } from '@/lib/site/settings'
 
 /*
- * The store's name and wordmark, and client services' telephone and WhatsApp links, for Client
+ * The store's name and wordmark, and customer care's telephone and WhatsApp links, for Client
  * Components deep inside the page that state them ("New to monocuff?", "Welcome to monocuff.", the
- * error page's "contact client services on +91 22 6900 0418"), from the live settings (Settings,
+ * error page's "contact customer care on +91 22 6900 0418"), from the live settings (Settings,
  * Store details and Contact and legal). The root layout reads them with getSettings() (cached, so
  * every page keeps its static shell) and provides them once, so the sign-in drawer and form, opened
  * from the header, checkout, the wishlist or the track page, never need them passed through each
@@ -15,7 +15,7 @@ import type { Brand } from '@/lib/site/settings'
  * Components with a server parent close by take them as props instead (`brandOf(settings)`).
  */
 
-/** Client services, as links: "+91 22 6900 0418", "tel:+912269000418", "https://wa.me/912269000418". */
+/** Customer care, as links: "+91 22 6900 0418", "tel:+912269000418", "https://wa.me/912269000418". */
 export interface ClientServicesLinks {
   phone: string
   phoneHref: string
@@ -55,7 +55,7 @@ export function useBrand(): Brand {
   return useKnown().brand
 }
 
-/** Client services' telephone and WhatsApp links now. */
+/** Customer care's telephone and WhatsApp links now. */
 export function useClientServices(): ClientServicesLinks {
   return useKnown().contact
 }

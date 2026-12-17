@@ -15,14 +15,12 @@ import { getShopScope } from '@/server/site/sides'
 import { derivedSettings } from '@/lib/site/settings'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
-import { PatternPaper } from '@/ui/PatternPaper'
 import { formatINR } from '@/lib/money'
 import { Price } from '@/ui/Price'
 import { Selvedge } from '@/ui/Selvedge'
 import { Skeleton } from '@/ui/Skeleton'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { AccountFrame, Greeting } from './AccountFrame'
-import { CoatFlat } from './CoatFlat'
 import { accountOrder, isActiveReturn, type AccountOrder } from './orders-data'
 import { ReturnProgress } from './ReturnProgress'
 import { helpHref, isSwatchImage, LineItem, placedLabel, requireAccount, shortName } from './shared'
@@ -42,8 +40,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Orders & returns (Account board): the order on its way with its tracking and delivery code,
- * other orders in progress, returns and refunds, earlier orders with their invoices, and
- * alterations. Signed-out visitors are sent to sign in and brought back here.
+ * other orders in progress, returns and refunds, and earlier orders with their invoices. The
+ * board's Fittings and repairs section is left out: monocuff offers no fittings, alterations or
+ * repairs (MONOCUFF.md §8). Signed-out visitors are sent to sign in and brought back here.
  */
 export default function AccountPage() {
   return (
@@ -68,7 +67,6 @@ async function Overview() {
   const others = inProgress.filter((v) => v !== featured)
   const earlier = views.filter((v) => !isInProgress(v.status))
   const active = returns.filter((r) => isActiveReturn(r, now))
-  const fitting = views.find((v) => v.sleeveAndHem && v.alterationsOpen && v.status !== 'cancelled') ?? null
   const mobile = user.mobile ? formatMobile(user.mobile) : null
 
   return (
@@ -91,8 +89,6 @@ async function Overview() {
       ) : null}
 
       {earlier.length ? <EarlierOrders orders={earlier} now={now} /> : null}
-
-      <Fittings piece={fitting?.sleeveAndHem ?? null} />
     </>
   )
 }
@@ -127,7 +123,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
           {order.headline === 'Running late' ? (
             <p className={shared.muted}>
               We expected to deliver it on {arrivalLabel(order.estimatedDelivery)}. For the latest news,{' '}
-              <a href={helpHref(whatsappHref, order.number)}>chat with a client advisor</a>.
+              <a href={helpHref(whatsappHref, order.number)}>chat with us</a>.
             </p>
           ) : null}
         </div>
@@ -317,10 +313,6 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
                         </Link>
                         <span className={styles.statusNote}>Returns open until {formatDayMonth(order.returnsCloseOn!)}</span>
                       </>
-                    ) : order.status === 'delivered' && order.alterable ? (
-                      <Link href="/services/fittings#repairs">
-                        Book a repair<span className="visually-hidden"> for order {order.number}</span>
-                      </Link>
                     ) : null}
                     {isDispatched(order.status) ? (
                       <Link href={`/invoice/${order.number}`} prefetch={false} className={styles.invoiceLink}>
@@ -334,37 +326,6 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
           })}
         </tbody>
       </table>
-    </section>
-  )
-}
-
-/** Fittings and repairs (Account board), for the latest piece that can still be altered at no charge. */
-async function Fittings({ piece }: { piece: string | null }) {
-  const { policies, contact } = await getSettings()
-  const name = piece ? shortName(piece) : null
-  return (
-    <section aria-labelledby="h-fit" className={styles.fit}>
-      <PatternPaper className={styles.fitArt}>
-        <CoatFlat />
-      </PatternPaper>
-      <div className={styles.fitText}>
-        <p className={shared.kicker}>Fittings and repairs</p>
-        <h2 id="h-fit" className={shared.h2}>
-          {name ? `Alterations for your ${name}` : 'We alter and repair what we make'}
-        </h2>
-        <p className={styles.body}>
-          {name
-            ? `Your ${name} comes with complimentary sleeve and hem alterations within ${policies.alterationDays} days of delivery. Book a fitting at our atelier in ${contact.atelier.area}, or by video from anywhere in India.`
-            : `Sleeve and hem alterations are complimentary within ${policies.alterationDays} days of delivery. Book a fitting at our atelier in ${contact.atelier.area}, or by video from anywhere in India.`}
-        </p>
-        <p className={styles.small}>Relining, new buttons and other repairs are booked the same way.</p>
-        <div className={styles.fitButtons}>
-          <Button href="/services/fittings#book">Book a fitting</Button>
-          <Button href="/services/fittings#repairs" variant="secondary">
-            Book a repair
-          </Button>
-        </div>
-      </div>
     </section>
   )
 }

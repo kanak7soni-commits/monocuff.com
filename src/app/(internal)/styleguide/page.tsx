@@ -128,7 +128,7 @@ export default function StyleguidePage() {
           </div>
           <div className={`${styles.inversePanel} inverse`}>
             <div className={styles.inverseRow}>
-              <p className={styles.inverseText}>Letters from the atelier, a monthly letter about fabric, making and new arrivals.</p>
+              <p className={styles.inverseText}>New shirts, once a month. One email when new shirts and colours arrive, and nothing in between.</p>
               <Button variant="inverse" className={styles.forceFocusInverse}>
                 Subscribe
               </Button>
@@ -302,7 +302,7 @@ export default function StyleguidePage() {
               <div className={`${styles.stack} ${styles.ruled}`}>
                 <Checkbox
                   name="sg-letters"
-                  label="Send me Letters from the atelier, a monthly email about fabric, making and new arrivals."
+                  label="New shirts, once a month"
                   hint="You can unsubscribe at any time."
                 />
                 <Checkbox name="sg-whatsapp" label="Send me order updates on WhatsApp" />
@@ -638,10 +638,10 @@ const iconMeaning: Record<IconName, string> = {
   truck: 'Delivery',
   return: 'Returns',
   ruler: 'Size guide',
-  scissors: 'Alterations',
+  scissors: 'Cutting',
   whatsapp: 'WhatsApp',
   phone: 'Call us',
-  'map-pin': 'Visit the atelier',
+  'map-pin': 'Address',
   info: 'Information',
   alert: 'Error',
   filter: 'Filter',
@@ -652,8 +652,8 @@ const iconMeaning: Record<IconName, string> = {
   clock: 'Opening hours',
   gift: 'Gift',
   parcel: 'Parcel',
-  calendar: 'Fitting',
-  needle: 'Repairs',
+  calendar: 'Date',
+  needle: 'Sewing',
   share: 'Share',
   star: 'Rating',
   expand: 'Enlarge',

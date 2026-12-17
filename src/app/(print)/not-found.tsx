@@ -39,7 +39,7 @@ export default async function PrintNotFound() {
             <Link href="/track">Track an order</Link>
           </li>
           <li>
-            <a href={derivedSettings(settings).whatsappHref}>Chat with a client advisor on WhatsApp</a>
+            <a href={derivedSettings(settings).whatsappHref}>Chat with us on WhatsApp</a>
           </li>
         </ul>
       </div>

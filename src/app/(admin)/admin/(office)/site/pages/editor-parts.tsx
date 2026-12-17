@@ -40,7 +40,7 @@ type Action = (previous: AdminResult | null, form: FormData) => Promise<AdminRes
 export interface TakeOffProps {
   /** "page" or "story". */
   what: 'page' | 'story'
-  /** Its address on the shop ("/help/alterations", "/journal/wool-that-lasts"). */
+  /** Its address on the shop ("/help/delivery", "/journal/wool-that-lasts"). */
   href: string
   /** Where customers find it: "the shop" or "the journal". */
   where: string

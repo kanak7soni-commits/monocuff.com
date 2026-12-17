@@ -47,8 +47,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /**
  * One order in the account: where it is (tracking and the delivery code), returns while the
- * order's own return window is open and repairs after it, the order summary, delivery address, payment and
- * the GST invoice. Only the customer who placed it can open it; anyone else gets the 404 page.
+ * order's own return window is open, the order summary, delivery address, payment and the GST
+ * invoice. Only the customer who placed it can open it; anyone else gets the 404 page.
  */
 export default function OrderPage({ params }: { params: Params }) {
   return (
@@ -116,7 +116,7 @@ async function OrderContent({ params }: { params: Params }) {
 
       <section aria-labelledby="h-returns" className={styles.section}>
         <h2 id="h-returns" className={shared.h2}>
-          Returns and repairs
+          Returns
         </h2>
         <ReturnsBlock view={view} />
         {active.length ? (
@@ -254,7 +254,7 @@ async function OrderContent({ params }: { params: Params }) {
       </div>
 
       <p className={styles.help}>
-        Questions about this order? <a href={helpHref(whatsappHref, order.number)}>Chat with a client advisor on WhatsApp</a>, or call{' '}
+        Questions about this order? <a href={helpHref(whatsappHref, order.number)}>Chat with us on WhatsApp</a>, or call{' '}
         <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
       </p>
     </div>
@@ -273,7 +273,7 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
             {view.headline}
           </h2>
           {view.status === 'cancelled' ? (
-            <p>This order was cancelled. If you have a question about it, please chat with a client advisor.</p>
+            <p>This order was cancelled. If you have a question about it, please chat with us.</p>
           ) : view.carrier && view.awb ? (
             <p>
               {view.status === 'delivered' ? 'Delivered by' : view.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
@@ -327,7 +327,7 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
   )
 }
 
-/** Return or exchange while the window is open (with its closing date); repairs once it has closed. */
+/** Return or exchange while the window is open (with its closing date), and the day it closed once it has. */
 function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.status === 'cancelled') return null
   if (!view.deliveredAt) {
@@ -351,19 +351,7 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.returnsOpen) {
     return <p className={styles.body}>Every item in this order has been returned or is on its way back to us.</p>
   }
-  return (
-    <div className={styles.returnOpen}>
-      <p className={styles.body}>
-        The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}. We alter and repair what we make for as long as you wear
-        it, charging only for materials and the tailor&rsquo;s time.
-      </p>
-      {view.alterable ? (
-        <Button href="/services/fittings#repairs" variant="secondary">
-          Book a repair
-        </Button>
-      ) : null}
-    </div>
-  )
+  return <p className={styles.body}>The return window closed on {formatWeekdayDate(view.returnsCloseOn!)}.</p>
 }
 
 function HeadingPlaceholder() {

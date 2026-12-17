@@ -16,7 +16,7 @@ type Params = Promise<{ side: string; slug: string }>
 
 /**
  * /admin/site/collections/women/coats-jackets: one collection's words (its introduction, its
- * shop-the-look row and whether the fittings tile shows), read at request time inside Suspense.
+ * shop-the-look row), read at request time inside Suspense.
  * Everyone in the office can read them; managers and owners change them.
  */
 export default function CollectionScreen({ params }: { params: Params }) {

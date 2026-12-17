@@ -145,7 +145,7 @@ export interface ContentPage {
   blocks: Block[]
 }
 
-export type JournalCategory = 'Making' | 'Care' | 'Fittings' | 'Travel'
+export type JournalCategory = 'Making' | 'Care' | 'Travel'
 
 /**
  * Seasonal grounds a story may borrow from its photographs (design/DESIGN.md §4.5). These are

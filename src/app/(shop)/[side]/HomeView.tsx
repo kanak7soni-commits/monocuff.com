@@ -1,13 +1,12 @@
 import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
-import { firstSentence, servicesWith } from '@/content/campaign'
+import { servicesWith } from '@/content/campaign'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
-import { formatINR, type Paise } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues } from '@/lib/site/facts'
-import { FABRICS_NOTE, fabricsForm, giftKicker, giftsForm, heroModelLine, splitHeadline } from '@/lib/site/home'
+import { FABRICS_NOTE, fabricsForm, heroModelLine, splitHeadline } from '@/lib/site/home'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { scopeOf } from '@/lib/sides'
 import { siteJsonLd } from '@/lib/structured-data'
@@ -17,13 +16,11 @@ import { homePicks, photographCredit } from '@/server/site/home'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
-import { InlineText } from '@/ui/ContentPage/Blocks'
 import { FabricCard } from '@/ui/FabricCard'
 import { Icon } from '@/ui/Icon'
 import { JsonLd } from '@/ui/JsonLd'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
-import { Selvedge } from '@/ui/Selvedge'
 import { ShopTheLook } from '@/ui/ShopTheLook'
 import { inSentence, pieceList } from '@/ui/ShopTheLook/words'
 import { StoryCard } from '@/ui/StoryCard'
@@ -38,20 +35,18 @@ import styles from './home.module.css'
  * read is cached, so the shop's page is prerendered with the static shell. The viewer's own state
  * (wishlist hearts, the bag) is filled in by the shop frame.
  *
- * Bands follow how much they hold (spec/SIDES.md §5): the gifts in their two, one and none forms,
- * Shop by fabric beside its heading with one to three swatches, the journal's lead across the band
- * when no row is left beside it, the look with pieces left out, and the stand-ins of §5.4 for a
- * pick that is no longer shown.
+ * Bands follow how much they hold (spec/SIDES.md §5): Shop by fabric beside its heading with one
+ * to three swatches, the journal's lead across the band when no row is left beside it, the look
+ * with pieces left out, and the stand-ins of §5.4 for a pick that is no longer shown. monocuff has
+ * no gifting season, no atelier and no fittings, alterations or repairs (MONOCUFF.md §8): the
+ * gifting band and its row under Shop by category, the atelier band, and the fitting link and the
+ * alterations and repairs rows of Our services are gone.
  */
 
 const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
 
 /** Our services' rows and the fixed page each opens; the words are the bands document's. */
-const SERVICE_ROWS = [
-  { key: 'delivery', href: '/help/delivery' },
-  { key: 'alterations', href: '/services/fittings#alterations' },
-  { key: 'repairs', href: '/services/fittings#repairs' },
-] as const
+const SERVICE_ROWS = [{ key: 'delivery', href: '/help/delivery' }] as const
 
 export interface HomeViewProps {
   side: Side
@@ -67,11 +62,10 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   const scope = scopeOf(settings.sides)
   const { whatsappHref } = derivedSettings(settings)
   const picks = await homePicks(side, home, scope)
-  const giftsOn = bands.gifting.on !== false
 
   // Every catalogue read takes the page's scope: the live one on the shop, the proposed one in the
   // office's preview of a side turned off or on (spec/SIDES.md §20.8).
-  const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, gifts, heroCredit, atelierCredit] = await Promise.all([
+  const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, heroCredit] = await Promise.all([
     getCategories(side, scope),
     listProducts({ side, isNew: true, limit: 4 }, scope),
     countNewArrivals(side, scope),
@@ -79,14 +73,12 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
     getLookPieces(picks.look, scope),
     picks.look[0] ? getProduct(picks.look[0], scope) : null,
     picks.feature ? getProduct(picks.feature.slug, scope) : null,
-    giftsOn && picks.gifts.length ? listProducts({ slugs: picks.gifts, limit: picks.gifts.length }, scope) : ([] as ProductCardData[]),
     // "Photograph by …": the library's credit for an uploaded photograph, the photographer's for a built-in one.
     photographCredit(home.hero.src, settings.store.name),
-    photographCredit(bands.atelier.image.src, settings.store.name),
   ])
   // A single new arrival is shown beside a second photograph of it, so the row reads as a feature.
   const [stock, newFeature] = await Promise.all([
-    getCardStock([...newShown, ...gifts].map((p) => p.id)),
+    getCardStock(newShown.map((p) => p.id)),
     newShown.length === 1 ? getProduct(newShown[0]!.slug, scope) : null,
   ])
   const featureImage = newFeature?.images.find((i) => i.role === 'gallery') ?? null
@@ -96,11 +88,6 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   const shownCategories = categories.filter((c) => c.count > 0)
   const shownFabrics = fabrics.filter((f) => f.count > 0)
   const fabricForm = fabricsForm(shownFabrics.length)
-  const giftForm = giftsForm(gifts.length)
-  // No gift cards (MONOCUFF.md §5): with no gift on sale the band has nothing to show, and its row goes with it.
-  const giftsShown = giftsOn && giftForm !== 'none'
-  const giftFrom = Math.min(...gifts.map((g) => g.price)) as Paise
-  const giftLine = bands.gifting.line ?? firstSentence(settings.announcement.text)
   // A bands value stored before Our services was editable reads as the starting words.
   const services = bands.services ?? servicesWith(factValues(settings))
 
@@ -123,17 +110,6 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           </Link>
         </li>
       ))}
-      {giftsShown ? (
-        <li>
-          <a href="#home-gifts" className={styles.categoryRow}>
-            <span className={styles.categoryName}>{bands.gifting.categoryLabel}</span>
-            <span className={styles.categoryMeta}>
-              <span className="price">From {formatINR(giftFrom)}</span>
-              <Icon name="chevron-right" size={16} className={styles.chevron} />
-            </span>
-          </a>
-        </li>
-      ) : null}
     </ul>
   )
 
@@ -195,7 +171,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         </h2>
         <div
           className={feature ? styles.categories : `${styles.categories} ${styles.categoriesAlone}`}
-          style={{ '--category-rows': shownCategories.length + (giftsShown ? 1 : 0) } as CSSProperties}
+          style={{ '--category-rows': shownCategories.length } as CSSProperties}
         >
           {categoryIndex}
           {feature ? <CategoryFeature product={feature} position={picks.feature?.position} /> : null}
@@ -264,81 +240,6 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           Shop by category
         </h2>
         {categoryIndex}
-      </section>
-
-      {/* ───────── Gifts: the first two on sale (SIDES.md §5.1), and no gift card (MONOCUFF.md §5) ───────── */}
-      {giftsShown ? (
-        <section
-          aria-labelledby="home-gifts-title"
-          id="home-gifts"
-          className={['page-width', styles.section, styles.gifts, giftForm === 'one' ? styles.giftsAlone : null].filter(Boolean).join(' ')}
-        >
-          <div className={styles.sectionHead}>
-            <div className={styles.giftsHead}>
-              <h2 id="home-gifts-title" className={styles.h2}>
-                {bands.gifting.title}
-              </h2>
-              <p className={styles.giftsText}>
-                <span>{giftLine}</span>
-                <span className={styles.muted}>{bands.gifting.note}</span>
-              </p>
-            </div>
-          </div>
-          <ul role="list" className={styles.giftGrid} aria-label={bands.gifting.title}>
-            {gifts.map((product) => (
-              <li key={product.id}>
-                <ProductCard
-                  product={product}
-                  kicker={giftKicker(product.side, scope)}
-                  stockLine={lineFor(product)}
-                  className={styles.wideCard}
-                  frameAspect={3 / 2}
-                  // Half the row from 768 px (two halves, or one beside the band's words), the full width before.
-                  sizes="(min-width: 1440px) 644px, (min-width: 768px) 45vw, 92vw"
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* ───────── The atelier ───────── */}
-      <section aria-labelledby="home-atelier" className={`inverse ${styles.atelier}`}>
-        <Selvedge inverse />
-        <div className={`page-width ${styles.atelierInner}`}>
-          <figure className={styles.atelierFigure}>
-            <AtelierImage image={bands.atelier.image} />
-            <figcaption className={styles.atelierCaption}>
-              {bands.atelier.caption} {atelierCredit}
-            </figcaption>
-          </figure>
-          <div className={styles.atelierText}>
-            <p className={styles.atelierKicker}>The atelier</p>
-            <h2 id="home-atelier" className={styles.h2}>
-              {bands.atelier.title}
-            </h2>
-            <p className={styles.atelierIntro}>{bands.atelier.intro}</p>
-            <dl className={styles.atelierList}>
-              {bands.atelier.details.map((d) => (
-                <div key={d.term} className={styles.atelierRow}>
-                  <dt>{d.term}</dt>
-                  <dd>{d.text}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className={styles.atelierServices}>
-              <InlineText text={bands.atelier.services} />
-            </p>
-            <div className={styles.atelierActions}>
-              <Button href="/about/atelier" variant="secondary" className={styles.atelierButton}>
-                Inside the atelier
-              </Button>
-              <Link href="/services/fittings" className={styles.textLink}>
-                Book a fitting
-              </Link>
-            </div>
-          </div>
-        </div>
       </section>
 
       {/* ───────── Shop by fabric (SIDES.md §5.2) ───────── */}
@@ -422,7 +323,6 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
         <div className={styles.servicesWide}>
           <p className={styles.servicesSentence}>{services.sentence}</p>
           <p className={styles.servicesLinks}>
-            <Link href="/services/fittings">{services.fittingLink}</Link>
             <a href={whatsappHref}>{services.whatsappLink}</a>
           </p>
         </div>
@@ -545,21 +445,5 @@ function CategoryFeature({ product, position }: { product: NonNullable<Awaited<R
         </Link>
       </figcaption>
     </figure>
-  )
-}
-
-function AtelierImage({ image }: { image: HomeBandsDocument['atelier']['image'] }) {
-  const { src, width, height } = editorialImage(image)
-  return (
-    <Image
-      src={src}
-      width={width}
-      height={height}
-      alt={image.alt}
-      // Beside the text once the band is wide enough for both (home.module.css), full width before.
-      sizes="(min-width: 1440px) 680px, (min-width: 972px) 48vw, (min-width: 768px) 92vw, 100vw"
-      className={styles.atelierImage}
-      style={image.position ? ({ '--atelier-position': image.position } as CSSProperties) : undefined}
-    />
   )
 }

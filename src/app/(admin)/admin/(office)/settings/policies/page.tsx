@@ -20,7 +20,7 @@ const STATED = [
 ]
 
 /**
- * /admin/settings/policies: the return and alteration windows, the delivery and cash on delivery
+ * /admin/settings/policies: the return window, the delivery and cash on delivery
  * fees, free delivery, express, the payment limits and every service promise the site states. Under
  * each value, the pages whose words state it. Owners and managers change it; everyone in the office
  * can see it. Saved, the shop states and follows the new values at once (checkout and order

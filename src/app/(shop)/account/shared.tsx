@@ -51,7 +51,7 @@ export function shortName(name: string): string {
   return name.replace(/^The /, '')
 }
 
-/** A WhatsApp chat with client services (`whatsappHref`, from the settings) that opens with the order number already written. */
+/** A WhatsApp chat with customer care (`whatsappHref`, from the settings) that opens with the order number already written. */
 export function helpHref(whatsappHref: string, orderNumber?: string): string {
   if (!orderNumber) return whatsappHref
   return `${whatsappHref}?text=${encodeURIComponent(`Hello, I have a question about order ${orderNumber}.`)}`

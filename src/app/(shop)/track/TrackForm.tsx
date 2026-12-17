@@ -148,7 +148,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
                 Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange one, sign in to your account or{' '}
-                <a href={whatsappHref}>chat with a client advisor</a>.
+                <a href={whatsappHref}>chat with us</a>.
               </p>
             ) : null}
 

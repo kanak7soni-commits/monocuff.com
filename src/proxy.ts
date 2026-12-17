@@ -11,6 +11,13 @@ import { store } from '@/theme/store'
  * before rendering starts: once a page has begun streaming its static shell (as the /[side] route
  * does for an unknown value), the status is already 200 and can no longer become 404. The shop
  * sells men only (MONOCUFF.md §3), so /women and its addresses are ordinary unknown addresses.
+ *
+ * The pages of what monocuff does not offer (MONOCUFF.md §8) answer 404 in the same way, never a
+ * redirect: /services (fittings, alterations and repairs) is no longer a section, and /about/atelier,
+ * /about/careers and the fitting story are gone from the written pages, so the section check below
+ * finds no page there. monocuff never published them, so no link outside leads to them, and moving
+ * someone looking for a fitting or a job to another page would show them something they did not
+ * ask for.
  */
 const KNOWN_FIRST_SEGMENTS = new Set([
   'men',
@@ -30,7 +37,6 @@ const KNOWN_FIRST_SEGMENTS = new Set([
   'help',
   'legal',
   'about',
-  'services',
   'credits',
   'styleguide',
   // The staff office (src/app/(admin)), answered by adminResponse below.
@@ -119,13 +125,13 @@ async function productSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, Pr
 
 /*
  * The journal, the fabrics and the help, legal and house pages are prerendered too, and any other
- * address in those sections (/help/nothing-here, /services/kids) would likewise be served a shell
+ * address in those sections (/help/nothing-here, /about/kids) would likewise be served a shell
  * with a 200 first, so the whole path is checked here against the pages that exist (the written
  * pages and stories on the shop, src/server/site, and the catalogue's fabrics), kept for a minute
  * in the same way: read again at once after a change in the office on this server, and looked up
  * again (at most once a second) for an address missing from it.
  */
-const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'services', 'credits'])
+const EDITORIAL_SECTIONS = new Set(['journal', 'fabrics', 'help', 'legal', 'about', 'credits'])
 /** Each address with the side it belongs to (a story for one side, a fabric only one side's pieces use), or null. */
 let editorial: { at: number; paths: Map<string, Side | null> } | null = null
 let loadingEditorial: Promise<Map<string, Side | null> | null> | null = null

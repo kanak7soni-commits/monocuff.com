@@ -31,7 +31,7 @@ export interface LinkFieldProps {
   errors?: { label?: string; href?: string }
   /** The words' limit (32 for the announcement's link, 60 for a button). */
   labelMax?: number
-  /** A line under the words ("Say where it goes: Book a fitting"). */
+  /** A line under the words ("Say where it goes: Shop Oxford shirts"). */
   labelHint?: string
   /** Only the address (a link whose words are fixed elsewhere). */
   addressOnly?: boolean

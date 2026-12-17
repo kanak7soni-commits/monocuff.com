@@ -1,31 +1,72 @@
 /**
- * Facts that the copy states in one place and the code decides in another must agree: the pieces
- * that come with complimentary sleeve and hem alterations, the fabrics a collection's
- * introduction promises, and what the money rules make free.
+ * Facts that the copy states in one place and the code decides in another must agree: what the
+ * shop does not offer (fittings, alterations, repairs, an atelier, careers, gifting), the fabrics a
+ * collection's introduction promises, and what the money rules make free.
  */
 import { describe, expect, it } from 'vitest'
-import { atelier, campaigns } from '@/content/campaign'
-import { collectionDescription } from '@/content/collections'
-import { factValues, startingFacts } from '@/lib/site/facts'
+import { housePagesWith } from '@/content/about'
+import { campaigns, campaignsWith, services, servicesWith } from '@/content/campaign'
+import { collectionDescription, collectionWordsWith } from '@/content/collections'
+import { buildJournalStories, journalIndexWith } from '@/content/journal'
+import { FIXED_PAGES, JOURNAL_CATEGORIES } from '@/lib/site/content'
+import { FACTS, factValues, startingFacts } from '@/lib/site/facts'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { helpPagesWith } from '@/content/help'
 import { legalPagesWith } from '@/content/legal'
-import { offersSleeveAndHemAlterations } from '@/lib/product-page'
+import * as productPage from '@/lib/product-page'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 
-describe('complimentary sleeve and hem alterations', () => {
-  it('are offered on coats and trousers, never on shirts, knitwear or accessories', () => {
-    expect(offersSleeveAndHemAlterations('coats-jackets', 'one-size')).toBe(true)
-    expect(offersSleeveAndHemAlterations('trousers', 'one-size')).toBe(true)
-    expect(offersSleeveAndHemAlterations('oxford-shirts', 'shirt')).toBe(false)
-    // A piece sized as a shirt is a shirt, whatever its category's address.
-    expect(offersSleeveAndHemAlterations('coats-jackets', 'shirt')).toBe(false)
-    expect(offersSleeveAndHemAlterations('knitwear', 'one-size')).toBe(false)
-    expect(offersSleeveAndHemAlterations('accessories', 'one-size')).toBe(false)
+describe('what monocuff does not offer (MONOCUFF.md §8)', () => {
+  const f = startingFacts
+  const starting = JSON.stringify([
+    housePagesWith(f),
+    helpPagesWith(f),
+    legalPagesWith(f),
+    buildJournalStories(),
+    journalIndexWith(f),
+    campaignsWith(f),
+    servicesWith(f),
+    collectionWordsWith(f),
+    startingSettings,
+  ])
+  // The offers, not the words around them: "unaltered" and "Items that have been altered" are
+  // conditions of a return, "than to repair" is advice, and the editorial photographs' files keep
+  // their names (atelier-cutting.jpg) until the content step replaces them.
+  const OFFERED = /\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b(?!-)|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b|\bcomplimentary\b/i
+
+  it('is offered nowhere in the starting content: no fitting, alteration, repair, atelier, careers page, gifting band or client advisor', () => {
+    const found = [...starting.matchAll(new RegExp(`[^"]{0,40}(?:${OFFERED.source})[^"]{0,40}`, 'gi'))].map((m) => m[0])
+    expect(found).toEqual([])
+    // The check finds what it is for.
+    for (const offer of ['Book a fitting', 'Complimentary sleeve and hem alterations', 'We repair what we make', 'Visit the atelier', 'Careers', 'Chat with a client advisor', 'Diwali gifts', 'the gifting band']) {
+      expect(OFFERED.test(offer), offer).toBe(true)
+    }
+    for (const kept of ['Items that have been altered.', 'unworn, unwashed and unaltered', 'easier to prevent than to repair', '/images/editorial/atelier-tools.jpg', 'Returning a gift']) {
+      expect(OFFERED.test(kept), kept).toBe(false)
+    }
   })
 
-  it('go with no piece in the catalogue: the shop sells shirts, which the pages never promise to alter', () => {
-    for (const p of PRODUCTS) expect(offersSleeveAndHemAlterations(p.category, p.sizeSystem), p.name).toBe(false)
+  it('leaves no page, fact, setting or rule behind them', () => {
+    const pages = [...housePagesWith(f), ...helpPagesWith(f), ...legalPagesWith(f)].map((page) => page.href)
+    for (const href of ['/services/fittings', '/about/atelier', '/about/careers']) expect(pages).not.toContain(href)
+    expect(FIXED_PAGES).toEqual(['/about', '/credits'])
+    expect(JOURNAL_CATEGORIES).not.toContain('Fittings')
+    const names = FACTS.map((fact) => fact.name as string)
+    for (const name of ['alterationDays', 'alterationTurnaround', 'fittingLength', 'careersEmail', 'atelierName', 'atelierAddress', 'atelierShortAddress', 'atelierArea', 'atelierCity']) {
+      expect(names).not.toContain(name)
+    }
+    expect(startingSettings.policies).not.toHaveProperty('alterationDays')
+    for (const key of ['alterationTurnaround', 'fittingLength', 'careersEmail']) expect(startingSettings.policies.promises).not.toHaveProperty(key)
+    expect(startingSettings.contact).not.toHaveProperty('atelier')
+    expect(startingSettings.menus).not.toHaveProperty('services')
+    // The rule that decided which pieces came with free sleeve and hem alterations is gone with them.
+    expect(productPage).not.toHaveProperty('offersSleeveAndHemAlterations')
+  })
+
+  it('names Customer care where the footer and the help pages said Client services', () => {
+    expect(startingSettings.menus.footer.columns.map((column) => column.title)).toContain('Customer care')
+    const contact = helpPagesWith(f).find((page) => page.slug === 'contact')!
+    expect(contact.blocks).toContainEqual({ type: 'h2', text: 'Customer care', id: 'customer-care' })
   })
 })
 
@@ -68,9 +109,9 @@ describe('the brand package’s sample facts', () => {
     for (const c of CATEGORIES) expect(JSON.stringify(c), c.slug).not.toMatch(UNCONFIRMED)
   })
 
-  it('stay out of the home page’s starting words: the campaign and the making band', () => {
+  it('stay out of the home page’s starting words: the campaign and Our services', () => {
     expect(JSON.stringify(campaigns)).not.toMatch(UNCONFIRMED)
-    expect(JSON.stringify(atelier)).not.toMatch(UNCONFIRMED)
+    expect(JSON.stringify(services)).not.toMatch(UNCONFIRMED)
   })
 })
 

@@ -1,7 +1,7 @@
 /**
  * The starting content of the collection pages (the office's Site, Collections edits the live words,
  * stored as the document `collections`): the introduction beside each heading, the editorial
- * rows, the fittings tile and the words of an empty collection. Facts (counts, prices, the model's
+ * rows and the words of an empty collection. Facts (counts, prices, the model's
  * height and size) come from the catalogue; policies and the season are facts
  * (src/lib/site/facts.ts), so `collectionWordsWith(f)` builds the words from a value for each, for
  * the starting content the office stores. The helpers below read the words the shop is given (the
@@ -28,16 +28,6 @@ export interface LookRow {
   caption: string
   /** The pieces in the photograph, in the order listed. */
   productSlugs: string[]
-  /** A built-in photograph, or one from the library with its size. */
-  image: { src: string; alt: string; width?: number; height?: number }
-}
-
-/** The tile that fills a short last row of a collection, the size of a card. */
-export interface FittingsTileWords {
-  eyebrow: string
-  title: string
-  text: string
-  link: { label: string; href: string }
   /** A built-in photograph, or one from the library with its size. */
   image: { src: string; alt: string; width?: number; height?: number }
 }
@@ -92,19 +82,6 @@ export function collectionWordsWith(f: FactValues) {
         },
       },
     ] as LookRow[],
-    /** The fittings tile that fills a short last row, the size of a card. */
-    fittingsTile: {
-      eyebrow: 'Fittings at the atelier',
-      title: `Complimentary sleeve and hem alterations within ${f.alterationDays} days`,
-      text: `In person at our ${f.atelierCity} atelier, or by video from anywhere in India.`,
-      link: { label: 'Book a fitting', href: '/services/fittings' },
-      image: {
-        src: '/images/editorial/atelier-tools.jpg',
-        alt: 'Hands pinning a paper pattern to black fabric, beside gold tailor’s shears, a tape measure, a box of pins and a tray of pins',
-      },
-    } as FittingsTileWords,
-    /** Collections where the fittings tile is not relevant (gloves and bags are not altered). */
-    fittingsTileHiddenIn: ['men/accessories'],
     /** What an empty collection says. */
     empty: {
       title: 'Nothing here at the moment',
@@ -137,8 +114,6 @@ const words = collectionWordsWith(startingFacts)
 
 export const LOOK_ROWS: LookRow[] = words.lookRows
 
-export const FITTINGS_TILE = words.fittingsTile
-
 /** The paragraph beside the collection's heading (`from`: the words with the live facts; the starting ones by default). */
 export function collectionIntroduction(side: Side, kind: CollectionKind, slug: string, description: string | null, from: CollectionWords = words): string | null {
   return from.introductions[collectionKey(side, kind, slug)] ?? description
@@ -156,12 +131,6 @@ export function collectionDescription(intro: string | null, title: string, store
 export function lookRowFor(side: Side, kind: CollectionKind, slug: string, from: CollectionWords = words): LookRow | null {
   const at = kind === 'category' ? slug : kind
   return from.lookRows.find((row) => row.side === side && row.slug === at) ?? null
-}
-
-/** Whether the fittings tile shows in a collection (gloves and bags are not altered). */
-export function showsFittingsTile(kind: CollectionKind, slug: string, side?: Side, from: CollectionWords = words): boolean {
-  const at = kind === 'category' ? slug : kind
-  return !from.fittingsTileHiddenIn.some((key) => (side ? key === `${side}/${at}` : key.endsWith(`/${at}`)))
 }
 
 /** The empty-collection words to use: the document's, or the starting ones for a document stored before they were editable. */

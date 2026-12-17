@@ -111,7 +111,7 @@ function sizeList(line: ReturnLineOption): string {
   return labels.length <= 1 ? (labels[0] ?? '') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`
 }
 
-/** "the Pinafore", "the Pinafore and the Atelier Shirt" */
+/** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt" */
 function names(list: string[]): string {
   const lowered = list.map((n) => `the ${n}`)
   return lowered.length <= 1 ? (lowered[0] ?? '') : `${lowered.slice(0, -1).join(', ')} and ${lowered.at(-1)}`
@@ -195,7 +195,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
         <div className={styles.closedActions}>
           <Button href={`/account/orders/${props.orderNumber}`}>Back to order {props.orderNumber}</Button>
           <a href={props.helpHref} className={styles.textLink}>
-            Chat with a client advisor on WhatsApp
+            Chat with us on WhatsApp
           </a>
         </div>
       </div>
@@ -399,7 +399,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                         id={`${uid}-comment-${line.orderLineId}`}
                         label="Comments"
                         optional
-                        hint="Your notes on fit help our atelier improve the size guide."
+                        hint="Your notes on fit help us improve the size guide."
                       >
                         {(p) => (
                           <Textarea
@@ -494,7 +494,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
               {props.address.landmark ? `Landmark: ${props.address.landmark}. ` : ''}Mobile <span className="num">{props.address.mobile}</span>.
             </p>
             <p className={styles.muted}>
-              To be collected from another address, <a href={props.helpHref}>chat with a client advisor</a>.
+              To be collected from another address, <a href={props.helpHref}>chat with us</a>.
             </p>
           </div>
 
@@ -693,7 +693,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
         </section>
         <p className={styles.policy}>
           Free returns within {props.returnDays} days, with doorstep pickup. <Link href="/help/returns">Read our returns policy</Link> or{' '}
-          <a href={props.helpHref}>chat with a client advisor on WhatsApp</a>.
+          <a href={props.helpHref}>chat with us on WhatsApp</a>.
         </p>
       </aside>
     </form>

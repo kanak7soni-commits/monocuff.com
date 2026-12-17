@@ -45,7 +45,7 @@ export interface SearchDialogProps {
   words: SearchWords
 }
 
-/** What the dialog says that the office changes: the wordmark, the popular searches and the client advisor line. */
+/** What the dialog says that the office changes: the wordmark, the popular searches and the line about asking us. */
 export interface SearchWords {
   brand: Brand
   /** Product searches offered before typing and when nothing matches (Site, Menus and footer). */
@@ -339,7 +339,7 @@ export function SearchButton({ className }: { className?: string }) {
 /* ───────────────────────── States ───────────────────────── */
 
 /**
- * Before anything is typed: popular searches and the client advisor, and Shop by category. With both
+ * Before anything is typed: popular searches and the line about asking us, and Shop by category. With both
  * sides open, the two sides' lists side by side from 768 px. With one (`oneList`, spec/SIDES.md
  * §4.6), one list without the side's name: from 768 px it flows into two columns when it has four
  * rows or more; with three or fewer it stays one column, each row ruled, so it never reads 2 + 1.
@@ -350,7 +350,7 @@ function Idle({ categories, onPick, oneList = false }: { categories: SearchCateg
       <div className={styles.split}>
         <div className={styles.aside}>
           <PopularSearches onPick={onPick} />
-          <Advisor />
+          <AskUs />
         </div>
         <section aria-labelledby="search-categories" className={styles.section}>
           <h2 id="search-categories" className={styles.sectionTitle}>
@@ -367,7 +367,7 @@ function Idle({ categories, onPick, oneList = false }: { categories: SearchCateg
     <div className={styles.split}>
       <div className={styles.aside}>
         <PopularSearches onPick={onPick} />
-        <Advisor />
+        <AskUs />
       </div>
       <section aria-labelledby="search-categories" className={styles.section}>
         <h2 id="search-categories" className={styles.sectionTitle}>
@@ -475,7 +475,7 @@ function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCard
         <h2 className={styles.noResultsTitle}>No results for “{query}”</h2>
         <p className={styles.lede}>Check the spelling, or try a broader word such as shirt or linen.</p>
         <PopularSearches onPick={onPick} />
-        <Advisor ruled />
+        <AskUs ruled />
       </div>
       {newIn.length > 0 ? (
         <section aria-labelledby="search-new-in" className={styles.section}>
@@ -546,15 +546,16 @@ function PopularSearches({ onPick }: { onPick: (q: string) => void }) {
   )
 }
 
-function Advisor({ ruled = false }: { ruled?: boolean }) {
+/** "Looking for something specific?": customer care's hours and a chat on WhatsApp. */
+function AskUs({ ruled = false }: { ruled?: boolean }) {
   const { hours, whatsappHref } = useWords()
   return (
-    <div className={ruled ? `${styles.advisor} ${styles.ruled}` : styles.advisor}>
-      <p className={styles.advisorText}>
-        Looking for something specific? A client advisor can help, {hours}.
+    <div className={ruled ? `${styles.ask} ${styles.ruled}` : styles.ask}>
+      <p className={styles.askText}>
+        Looking for something specific? We can help, {hours}.
       </p>
-      <a href={whatsappHref} className={styles.advisorLink}>
-        Chat with a client advisor on WhatsApp
+      <a href={whatsappHref} className={styles.askLink}>
+        Chat with us on WhatsApp
       </a>
     </div>
   )

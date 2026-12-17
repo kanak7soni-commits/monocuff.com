@@ -118,7 +118,7 @@ export type ReturnStatus = 'requested' | 'pickup_scheduled' | 'picked_up' | 'rec
 export type ReturnStep = 'pick_up' | 'receive' | 'refund' | 'exchange'
 
 /**
- * The next step for a return: collect it, receive it at the atelier, then refund it (or, when
+ * The next step for a return: collect it, receive it, then refund it (or, when
  * nothing in it is refunded, close it as exchanged).
  */
 export function nextReturnStep(status: ReturnStatus, refundAmount: number): ReturnStep | null {

@@ -101,8 +101,8 @@ export function menuWithCategory(items: MenusSettings['nav']['men'], link: { lab
 
 /**
  * The menus as the shop shows them while some categories are hidden: every link to a hidden
- * category's collection is left out (the menu, the services column, the phone menu and the
- * footer's columns; the dormant second menu too, so it never brings one back). The stored menus keep the links, so showing the category again brings
+ * category's collection is left out (the menu, the phone menu and the footer's columns; the
+ * dormant second menu too, so it never brings one back). The stored menus keep the links, so showing the category again brings
  * them back. A footer column left with no link is left out too.
  */
 export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<string>): MenusSettings {
@@ -111,7 +111,6 @@ export function menusWithout(menus: MenusSettings, hiddenPaths: ReadonlySet<stri
   return {
     ...menus,
     nav: { women: open(menus.nav.women), men: open(menus.nav.men) },
-    services: open(menus.services),
     menuLinks: open(menus.menuLinks),
     footer: {
       ...menus.footer,

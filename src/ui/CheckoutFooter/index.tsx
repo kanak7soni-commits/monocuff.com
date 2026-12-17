@@ -12,7 +12,7 @@ async function copyrightYear(): Promise<number> {
 
 /**
  * The compact footer for checkout and the payment pages: the company and GSTIN, the policies
- * that matter at the point of paying, WhatsApp and the client services number with its hours.
+ * that matter at the point of paying, WhatsApp and customer care's number with its hours.
  */
 export async function CheckoutFooter() {
   const [year, settings] = await Promise.all([copyrightYear(), getSettings()])

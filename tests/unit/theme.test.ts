@@ -126,7 +126,6 @@ describe('the store’s name and order numbers', () => {
       store.registeredOffice,
       store.gstin,
       store.upiPayee,
-      store.atelier.address,
       store.clientServices.email,
       store.grievanceOfficer.email,
       store.grievanceOfficer.name,

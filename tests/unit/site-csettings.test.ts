@@ -18,6 +18,7 @@ import {
   contactSettingsSchema,
   deliverySettingsSchema,
   derivedSettings,
+  menusSettingsSchema,
   officeNameUnderWordmark,
   policiesSettingsSchema,
   sellerStateCode,
@@ -245,7 +246,7 @@ function omit<T extends object>(value: T, keys: readonly string[]): Record<strin
   return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 }
 
-describe('a Policies document stored before EMI, gift notes and gift cards were taken out (MONOCUFF.md §5)', () => {
+describe('a Policies document stored before EMI, gift notes, gift cards, alterations, fittings and careers were taken out (MONOCUFF.md §5, §8)', () => {
   /** As the office saved it then, with an owner's own values beside the starting ones. */
   const older = {
     returnDays: 21,
@@ -280,8 +281,8 @@ describe('a Policies document stored before EMI, gift notes and gift cards were 
       inactiveAccountYears: 3,
     },
   }
-  const REMOVED = ['giftCardFrom', 'emiMinOrder', 'emiNoCostMonths', 'emiInterestMonths', 'emiAnnualInterestRate']
-  const REMOVED_PROMISES = ['noCostEmiBanks', 'giftNoteCharacters', 'giftCardValidityMonths']
+  const REMOVED = ['alterationDays', 'giftCardFrom', 'emiMinOrder', 'emiNoCostMonths', 'emiInterestMonths', 'emiAnnualInterestRate']
+  const REMOVED_PROMISES = ['noCostEmiBanks', 'giftNoteCharacters', 'giftCardValidityMonths', 'alterationTurnaround', 'fittingLength', 'careersEmail']
 
   it('still parses, keeps every other value and leaves out the ones taken out', () => {
     const parsed = policiesSettingsSchema.parse(older)
@@ -298,9 +299,46 @@ describe('a Policies document stored before EMI, gift notes and gift cards were 
   })
 
   it('is judged only on the values it keeps', () => {
-    // EMI lengths both no-cost and with interest were refused before; they are no longer read.
+    // EMI lengths both no-cost and with interest were refused before; they are no longer read. Nor is
+    // an alteration window, an alteration time, a fitting's length or a careers address, however written.
     expect(policiesSettingsSchema.safeParse({ ...older, emiInterestMonths: [3, 6] }).success).toBe(true)
+    expect(policiesSettingsSchema.safeParse({ ...older, alterationDays: -1, promises: { ...older.promises, fittingLength: '', careersEmail: 'not an address' } }).success).toBe(true)
     expect(policiesSettingsSchema.safeParse({ ...older, returnDays: 2 }).success).toBe(false)
+  })
+
+  it('offers none of them in the office’s form, and saves the form without them', () => {
+    const form = policiesToForm(policiesSettingsSchema.parse(older))
+    for (const key of ['alterationDays', 'promises.alterationTurnaround', 'promises.fittingLength', 'promises.careersEmail']) expect(form).not.toHaveProperty(key)
+    const saved = policiesSettingsSchema.parse(policiesFromForm(form))
+    expect(saved).not.toHaveProperty('alterationDays')
+    for (const key of ['alterationTurnaround', 'fittingLength', 'careersEmail']) expect(saved.promises).not.toHaveProperty(key)
+  })
+})
+
+describe('contact and menus documents stored before the atelier and the services column were taken out (MONOCUFF.md §8)', () => {
+  it('still parse, keep every other value and leave out the atelier', () => {
+    const older = {
+      ...startingSettings.contact,
+      atelier: { name: 'monocuff Atelier', address: '14 Rampart Row, Kala Ghoda, Mumbai 400001', shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai', area: 'Kala Ghoda, Mumbai', city: 'Mumbai' },
+    }
+    const parsed = contactSettingsSchema.parse(older)
+    expect(parsed).not.toHaveProperty('atelier')
+    expect(parsed).toEqual(startingSettings.contact)
+    // The office's form offers no field for it.
+    expect(Object.keys(contactToForm(parsed)).filter((key) => key.startsWith('atelier'))).toEqual([])
+  })
+
+  it('still parse a menus document with the desktop menu’s services column, and leave the column out', () => {
+    const older = {
+      ...startingSettings.menus,
+      services: [
+        { label: 'Free sleeve and hem alterations', href: '/services/fittings#alterations' },
+        { label: 'Book a fitting', href: '/services/fittings#book' },
+      ],
+    }
+    const parsed = menusSettingsSchema.parse(older)
+    expect(parsed).not.toHaveProperty('services')
+    expect(parsed).toEqual(startingSettings.menus)
   })
 })
 

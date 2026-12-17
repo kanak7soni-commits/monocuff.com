@@ -93,7 +93,7 @@ function to24h(hour: string, minutes: string | undefined, meridiem: string): str
 }
 
 /**
- * Opening hours from the house-style sentence in the settings' client services hours:
+ * Opening hours from the house-style sentence in the settings' customer care hours:
  * "Monday to Saturday, 10 am to 7 pm IST" → Monday…Saturday, 10:00 to 19:00.
  * Returns null when the sentence is in another form, so the hours are simply left out.
  */
@@ -142,7 +142,7 @@ function organizationRef(name: string): JsonLdNode {
   return { '@type': 'Organization', '@id': organizationId(), name }
 }
 
-/** The business: names, address, GSTIN, client services and the Grievance Officer. */
+/** The business: names, address, GSTIN, customer care and the Grievance Officer. */
 export function organizationNode(settings: OrganizationSettings): JsonLdNode {
   const { contact } = settings
   const cs = contact.clientServices

@@ -57,8 +57,8 @@ export function problemsElsewhere(
     } else if (path.startsWith('lookRows.')) {
       const row = value.lookRows[Number(path.split('.')[1])]
       issues.push({ path: row ? `The shop-the-look row of ${labelForKey(`${row.side}/${row.slug}`, collections)}` : 'A shop-the-look row', message })
-    } else if (path.startsWith('fittingsTile') || path.startsWith('empty') || path.startsWith('fittingsTileHiddenIn')) {
-      issues.push({ path: 'The fittings tile and empty collections', message })
+    } else if (path.startsWith('empty')) {
+      issues.push({ path: 'Empty collections', message })
     } else if (path !== 'form') {
       issues.push({ path: 'The collection words', message })
     }

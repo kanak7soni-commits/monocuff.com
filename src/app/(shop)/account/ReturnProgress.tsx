@@ -24,7 +24,7 @@ function pickupDay(date: string | null): Date | null {
   return date ? new Date(`${date}T12:00:00+05:30`) : null
 }
 
-/** "the Atelier Shirt", "the Pinafore and the Atelier Shirt", for the middle of a sentence. */
+/** "the Oxford Shirt", "the Oxford Shirt and the Linen Shirt", for the middle of a sentence. */
 function items(ret: AccountReturn): string {
   return piecesInSentence(ret.lines.map((l) => l.name))
 }

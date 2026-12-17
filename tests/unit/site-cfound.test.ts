@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contentPages, journalIndex, journalStories } from '@/content'
-import { atelier, campaigns, gifting, services } from '@/content/campaign'
-import { collectionIntroduction, collectionWordsWith, FITTINGS_TILE, LOOK_ROWS, showsFittingsTile } from '@/content/collections'
+import { campaigns, services } from '@/content/campaign'
+import { collectionIntroduction, collectionWordsWith, LOOK_ROWS } from '@/content/collections'
 import type { CollectionKind } from '@/lib/listing'
 import { sizeCharts } from '@/content/size-charts'
 import { readingMinutes } from '@/content/text'
@@ -91,10 +91,10 @@ describe('the schemas', () => {
     for (const href of ['{{whatsappHref}}', '{{phoneHref}}', '/help/{{season}}', 'https://wa.me/{{phone}}', 'mailto:{{email}}', '/help/returns#refunds']) {
       expect(hrefShapeAllowed(href), href).toBe(true)
     }
-    expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Book a fitting', href: '{{whatsappHref}}' } }).success).toBe(true)
+    expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Ask about your size', href: '{{whatsappHref}}' } }).success).toBe(true)
     for (const href of ['javascript:alert(1)//{{name}}', 'JavaScript:{{name}}', 'data:text/html,{{name}}', '//other.example/{{name}}', 'http://{{name}}.example', ' javascript:{{name}}', '/\\other.example/{{name}}']) {
       expect(hrefShapeAllowed(href), href).toBe(false)
-      expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Book a fitting', href } }).success, href).toBe(false)
+      expect(announcementSettingsSchema.safeParse({ ...startingSettings.announcement, link: { label: 'Ask about your size', href } }).success, href).toBe(false)
     }
   })
 
@@ -155,20 +155,21 @@ describe('the starting content, stored with facts', () => {
       expect(journal).toEqual([])
       expect(home).toStrictEqual(campaigns[side])
     }
-    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ gifting, atelier, services })
+    // Our services alone: the gifting band and the atelier band are gone (MONOCUFF.md §8).
+    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ services })
     expect(resolveFacts(startingDocument('collections'), startingFacts)).toStrictEqual(collectionWordsWith(startingFacts))
   })
 
-  it('is exactly what the collection pages show today: introductions, look rows, the fittings tile and where it hides', () => {
+  it('is exactly what the collection pages show today: introductions and look rows, with no fittings tile', () => {
     const words = resolveFacts(startingDocument('collections'), startingFacts)
     expect(words.lookRows).toStrictEqual(LOOK_ROWS)
-    expect(words.fittingsTile).toStrictEqual(FITTINGS_TILE)
+    expect(words).not.toHaveProperty('fittingsTile')
+    expect(words).not.toHaveProperty('fittingsTileHiddenIn')
     for (const side of ['women', 'men'] as const) {
       const keys: [CollectionKind, string][] = [['new-in', 'new-in'], ['sale', 'sale'], ...CATEGORIES.filter((c) => c.side === side).map((c): [CollectionKind, string] => ['category', c.slug])]
       for (const [kind, slug] of keys) {
         const key = `${side}/${kind === 'category' ? slug : kind}`
         expect(words.introductions[key] ?? 'DESCRIPTION', key).toBe(collectionIntroduction(side, kind, slug, 'DESCRIPTION'))
-        expect(!words.fittingsTileHiddenIn.includes(key), key).toBe(showsFittingsTile(kind, slug, side))
       }
     }
   })
@@ -191,7 +192,8 @@ describe('the starting content, stored with facts', () => {
     })
     expect(settings.contact.gstin).toBe(store.gstin)
     expect(settings.contact.clientServices).toStrictEqual({ phone: store.clientServices.phone, email: store.clientServices.email, hours: store.clientServices.hours })
-    expect(settings.contact.atelier).toStrictEqual({ ...store.atelier })
+    // No atelier (MONOCUFF.md §8): its name and addresses are not kept.
+    expect(settings.contact).not.toHaveProperty('atelier')
     expect(settings.contact.grievanceOfficer).toStrictEqual({ ...store.grievanceOfficer })
     for (const [name, value] of Object.entries(store.policies)) expect((settings.policies as Record<string, unknown>)[name], name).toStrictEqual(Array.isArray(value) ? [...value] : value)
     expect(settings.delivery.standardDays).toStrictEqual({ ...store.delivery.standardDays })
@@ -372,15 +374,15 @@ describe('the copy checks', () => {
       [
         { path: 'a', text: '{{whatsappHref}}', kind: 'href' },
         { path: 'b', text: '{{phoneHref}}', kind: 'href' },
-        { path: 'c', text: 'mailto:{{careersEmail}}', kind: 'href' },
+        { path: 'c', text: 'mailto:{{email}}', kind: 'href' },
         { path: 'd', text: '{{whatsappHref}}?text=Hello', kind: 'href' },
-        field('Write to [careers](mailto:{{careersEmail}}), [WhatsApp]({{whatsappHref}}) or {{phoneLink}}, about {{season}}.', { path: 'e' }),
+        field('Write to [us](mailto:{{email}}), [WhatsApp]({{whatsappHref}}) or {{phoneLink}}, about {{season}}.', { path: 'e' }),
       ],
       { facts, sitePaths: { paths: ['/about'] } },
     )
     expect(accepted.problems).toEqual([])
     // Only the facts marked for addresses may be part of one.
-    expect(FACTS.filter((f) => 'address' in f).map((f) => f.name).sort()).toEqual(['careersEmail', 'email', 'phoneHref', 'whatsappHref'])
+    expect(FACTS.filter((f) => 'address' in f).map((f) => f.name).sort()).toEqual(['email', 'phoneHref', 'whatsappHref'])
     // The editor's own check says the same as the address is typed.
     expect(addressProblem('/{{season}}', ['/about'])).toMatch(/“Season” cannot be part of an address/)
     expect(addressProblem('mailto:{{email}}', ['/about'])).toBeNull()

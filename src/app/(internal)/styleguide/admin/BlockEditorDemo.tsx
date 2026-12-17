@@ -9,7 +9,7 @@ import { BlockEditor } from '@/ui/admin/BlockEditor'
 import type { PickedProduct } from '@/ui/admin/ProductPicker'
 
 const FACTS = factOptions(startingFacts)
-const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/legal/cookies', '/services/fittings', '/products/the-oxford-shirt']
+const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/legal/cookies', '/help/size-guide', '/products/the-oxford-shirt']
 
 const PRODUCTS: Record<string, PickedProduct> = {
   'the-oxford-shirt': { slug: 'the-oxford-shirt', name: 'The Oxford Shirt', fabricLine: 'in Oxford cotton', price: 999_00 as PickedProduct['price'], side: 'men', image: { src: '/images/products/the-oxford-shirt/white-front.jpg', width: 1600, height: 2000, alt: '' }, inShop: true },
@@ -18,7 +18,7 @@ const PRODUCTS: Record<string, PickedProduct> = {
 /** A page's sections in each state: conditions, one-side wording, a table, questions, a photograph and a product, with a problem and house-style notes. */
 const BLOCKS: Block[] = [
   { type: 'h2', text: 'Women’s clothing', id: 'women', oneSide: { women: 'Clothing sizes' }, shownWhen: ['both', 'women'] },
-  { type: 'p', text: 'Free returns within {{returnDays}} days. [Book a fitting](/services/fittings) if you are between sizes!', shownWhen: ['both', 'women'] },
+  { type: 'p', text: 'Free returns within {{returnDays}} days. [Read the size guide](/help/size-guide) if you are between sizes!', shownWhen: ['both', 'women'] },
   {
     type: 'table',
     caption: 'Delivery times in working days',
@@ -28,7 +28,7 @@ const BLOCKS: Block[] = [
   },
   { type: 'list', items: ['Chest: around the fullest part.', { text: 'Sleeve: from the shoulder seam to the end of the cuff.', shownWhen: ['both', 'men'] }] },
   { type: 'faq', items: [{ question: 'How long do I have to return an item?', answer: '{{returnDays}} days from delivery.' }] },
-  { type: 'image', src: '/images/editorial/atelier-threading.jpg', alt: 'A tailor threads a needle at a work table, a tape measure around the neck', title: 'The atelier.', layout: 'wide' },
+  { type: 'image', src: '/images/editorial/wool-flannel.jpg', alt: 'Close-up of grey woven wool flannel, gathered in soft folds', title: 'Wool flannel, up close.', layout: 'wide' },
   { type: 'quote', text: 'You can see how a shirt was made by looking inside it. That is why we fell every seam.', cite: 'Ana Ribeiro, head cutter' },
   { type: 'product', slug: 'the-oxford-shirt' },
   { type: 'sizeChart', chart: 'shirts', unit: 'cm' },

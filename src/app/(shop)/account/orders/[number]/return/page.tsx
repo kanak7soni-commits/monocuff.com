@@ -89,7 +89,7 @@ async function ReturnContent({ params }: { params: Params }) {
         <div className={styles.closedActions}>
           <Button href={`/account/orders/${order.number}`}>{order.status === 'cancelled' ? 'View the order' : 'Track your order'}</Button>
           <a href={help} className={styles.textLink}>
-            Chat with a client advisor on WhatsApp
+            Chat with us on WhatsApp
           </a>
         </div>
       </div>
@@ -107,14 +107,12 @@ async function ReturnContent({ params }: { params: Params }) {
             {formatWeekdayDate(info.closesOn)}, so these items can no longer be returned.
           </p>
           <p className={styles.body}>
-            We alter and repair what we make for as long as you wear it, charging only for materials and the tailor&rsquo;s time. If an
-            item has a fault in the making, it is covered for {promises.faultMonths} months from delivery: please chat with a client advisor.
+            If an item has a fault in the making, it is covered for {promises.faultMonths} months from delivery: please chat with us.
           </p>
         </div>
         <div className={styles.closedActions}>
-          <Button href="/services/fittings#repairs">Book a repair</Button>
           <a href={help} className={styles.textLink}>
-            Chat with a client advisor on WhatsApp
+            Chat with us on WhatsApp
           </a>
         </div>
       </div>
@@ -249,7 +247,7 @@ function refundRoute(paid: PaidWith | null | undefined, mobile: string, promises
     case 'cod':
       return {
         destination: 'a UPI ID or bank account in your name',
-        detail: `A client advisor will call you on ${mobile} for the details before the pickup. Arrives ${fast} to a UPI ID.`,
+        detail: `We will call you on ${mobile} for the details before the pickup. Arrives ${fast} to a UPI ID.`,
         timing: fast,
       }
     default:

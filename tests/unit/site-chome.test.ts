@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { atelier, campaigns, firstSentence, gifting, services } from '@/content/campaign'
+import { campaigns, services } from '@/content/campaign'
 import { collectionFieldLabel } from '@/app/(admin)/admin/(office)/site/collections/labels'
-import { collectionWordsWith, emptyCollection, emptySentence, lookRowFor, showsFittingsTile, withEmptyWords } from '@/content/collections'
+import { collectionWordsWith, emptyCollection, emptySentence, lookRowFor, withEmptyWords } from '@/content/collections'
 import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema } from '@/lib/site/content'
 import { checkCopy, problemsByField } from '@/lib/site/copy-checks'
-import { homeBandsFields, homeFields } from '@/lib/site/copy-fields'
+import { collectionsFields, homeBandsFields, homeFields } from '@/lib/site/copy-fields'
 import { factValues, resolveFacts, startingFacts, tokenFacts, withFacts } from '@/lib/site/facts'
 import {
   addressShown,
   chalkProblem,
   defaultHomeTitle,
   fabricsForm,
-  giftKicker,
-  giftsForm,
   headlineWords,
   heroModelLine,
   journalBand,
@@ -51,7 +49,7 @@ describe('the stored home pages and collection words', () => {
     expect(collectionsDocumentSchema.safeParse(collectionWordsWith(startingFacts)).success).toBe(true)
   })
 
-  it('still accept a value stored before the title, one-side words, gifting line and empty words were editable', () => {
+  it('still accept a value stored before the title, one-side words, Our services and empty words were editable', () => {
     const { title, ...older } = startingDocument('home.women')
     expect(title).toBeTruthy()
     expect(homeDocumentSchema.safeParse(older).success).toBe(true)
@@ -59,9 +57,6 @@ describe('the stored home pages and collection words', () => {
     const oneSide = { introOneSide: { women: 'Our coats.' }, secondaryOneSide: { women: { label: 'How a coat is cut', href: '/journal/why-we-cut-one-layer-at-a-time' } } }
     expect(homeDocumentSchema.safeParse({ ...older, ...oneSide }).success).toBe(true)
     const bands = startingDocument('home.bands')
-    const { on, line, ...gift } = bands.gifting
-    expect([on, line].every((v) => v !== undefined)).toBe(true)
-    expect(homeBandsSchema.safeParse({ ...bands, gifting: gift }).success).toBe(true)
     // Our services became editable later: a value stored before it reads as the starting words.
     const { services: band, ...withoutServices } = bands
     expect(band).toBeTruthy()
@@ -73,76 +68,78 @@ describe('the stored home pages and collection words', () => {
     expect(withEmptyWords(parsed).empty).toStrictEqual(collectionWordsWith(startingFacts).empty)
   })
 
-  it('keep Our services in the bands, its words exactly as the home pages have always shown them', () => {
-    // The approved shop (main) wrote these in HomeView; the days follow Settings, Policies as facts.
+  it('still accept a value stored with the gifting band, the atelier band and the gifts, and save it again without them (MONOCUFF.md §8)', () => {
+    const bands = {
+      ...startingDocument('home.bands'),
+      gifting: { on: true, title: 'Diwali gifts', line: 'Order by Tuesday 3 November.', categoryLabel: 'Diwali gifts', note: 'Exchanged at no charge.' },
+      atelier: { image: { src: '/images/editorial/atelier-tools.jpg', alt: 'A pattern laid out with tailor’s tools' }, caption: 'Threading a needle.', title: 'Finished by hand', intro: 'Three details.', details: [], services: 'Fittings at our atelier.' },
+      services: { ...startingDocument('home.bands').services!, fittingLink: 'Book a fitting', alterations: { name: 'Alterations', text: 'Within 30 days.' }, repairs: { name: 'Repairs', text: 'For as long as you own it.' } },
+    }
+    const parsed = homeBandsSchema.safeParse(bands)
+    expect(parsed.success).toBe(true)
+    expect(parsed.data).toStrictEqual(startingDocument('home.bands'))
+    const home = { ...startingDocument('home.men'), gifts: ['the-chambray-shirt', 'the-cuban-collar-shirt'] }
+    const page = homeDocumentSchema.safeParse(home)
+    expect(page.success).toBe(true)
+    expect(page.data).not.toHaveProperty('gifts')
+    expect(homeFields(page.data!).some((f) => f.path.startsWith('gifts'))).toBe(false)
+  })
+
+  it('keep Our services in the bands, with what monocuff offers: help with size, delivery and returns (MONOCUFF.md §8)', () => {
+    // The days and the delivery promise follow Settings, Policies as facts. The fitting link and the
+    // alterations and repairs rows are gone with the services they offered.
     expect(services).toStrictEqual({
       title: 'Our services',
-      sentence: 'Returns are complimentary across India, as are sleeve and hem alterations within 30\u00a0days. We repair what we make for as long as you wear\u00a0it.',
-      fittingLink: 'Book a fitting',
-      whatsappLink: 'Chat with a client advisor on WhatsApp',
+      sentence: 'If you are between two sizes, ask us before you order and we will help you choose.',
+      whatsappLink: 'Chat with us on WhatsApp',
       // Delivery is free from ₹999 (MONOCUFF.md §5), said in the row, in the shop face.
       delivery: { name: 'Delivery and returns', text: 'Free delivery on orders of ₹999 or more. Free returns within 15\u00a0days, with doorstep pickup.' },
-      alterations: { name: 'Alterations', text: 'Complimentary sleeve and hem alterations within 30\u00a0days.' },
-      repairs: { name: 'Repairs', text: 'For everything we make, for as long as you own it.' },
     })
     const stored = startingDocument('home.bands').services!
-    expect(stored.sentence).toContain('within {{alterationDays}}\u00a0days')
     expect(stored.delivery.text).toContain('within {{returnDays}}\u00a0days')
     // The promise words itself from the money rules: "Free delivery across India" once delivery costs nothing.
     expect(stored.delivery.text).toContain('{{freeDeliveryPromise}}')
-    expect(resolveFacts(stored, { ...startingFacts, returnDays: '21', alterationDays: '7', freeDeliveryPromise: 'Free delivery on orders of ₹1,499 or more' }).delivery.text).toBe(
+    expect(resolveFacts(stored, { ...startingFacts, returnDays: '21', freeDeliveryPromise: 'Free delivery on orders of ₹1,499 or more' }).delivery.text).toBe(
       'Free delivery on orders of ₹1,499 or more. Free returns within 21\u00a0days, with doorstep pickup.',
     )
     const free = factValues({ ...startingSettings, policies: { ...startingSettings.policies, standardFee: 0 } })
     expect(resolveFacts(stored, free).delivery.text).toBe('Free delivery across India. Free returns within 15\u00a0days, with doorstep pickup.')
     // Every word of it is checked before saving: the title and sentence are in the house serif.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('services.'))
-    expect(fields.map((f) => f.path)).toEqual([
-      'services.title',
-      'services.sentence',
-      'services.fittingLink',
-      'services.whatsappLink',
-      'services.delivery.name',
-      'services.delivery.text',
-      'services.alterations.name',
-      'services.alterations.text',
-      'services.repairs.name',
-      'services.repairs.text',
-    ])
+    expect(fields.map((f) => f.path)).toEqual(['services.title', 'services.sentence', 'services.whatsappLink', 'services.delivery.name', 'services.delivery.text'])
     expect(fields.filter((f) => f.face === 'serif').map((f) => f.path)).toEqual(['services.title', 'services.sentence'])
-    const amount = { ...stored, sentence: 'Alterations from {{expressFee}}.' }
+    const amount = { ...stored, sentence: 'Delivery from {{deliveryFee}}.' }
     expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.sentence']).toMatch(/house typeface/)
   })
 
-  it('carry monocuff’s starting values (MONOCUFF.md §3): the men’s page, a dormant women’s page with the same neutral words, the atelier alt, the gifting line', () => {
+  it('carry monocuff’s starting values (MONOCUFF.md §3, §8): the men’s page, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
     expect(campaigns.men.title).toBe('Men’s shirts')
     expect(campaigns.men.look).toEqual(['the-oxford-shirt'])
-    expect(campaigns.men.gifts).toEqual(['the-chambray-shirt', 'the-cuban-collar-shirt'])
+    expect(campaigns.men).not.toHaveProperty('gifts')
+    expect(startingDocument('home.men')).not.toHaveProperty('gifts')
+    expect(Object.keys(startingDocument('home.bands'))).toEqual(['services'])
     expect(campaigns.men.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts' })
     expect(campaigns.women).toStrictEqual(campaigns.men)
     expect(startingDocument('home.women')).toStrictEqual(startingDocument('home.men'))
     expect(startingDocument('home.men').intro).toContain('within {{returnDays}} days')
     expect(campaigns.men.introOneSide).toBeUndefined()
     expect(campaigns.men.secondaryOneSide).toBeUndefined()
-    expect(atelier.image.alt).toBe('A tailor threads a needle at a work table, a tape measure around the neck')
     // The announcement states the money rules (MONOCUFF.md §5, §8), its amount and days as facts.
-    expect(gifting.line).toBe('Free delivery on orders of ₹999 or more, and free returns within 15 days.')
-    expect(gifting.line).toBe(withFacts(firstSentence(store.announcement.text), startingFacts))
+    expect(withFacts(store.announcement.text, startingFacts)).toBe('Free delivery on orders of ₹999 or more, and free returns within 15 days.')
     expect(store.announcement.text).toContain('{{freeDeliveryPromise}}')
     // From ₹0, the announcement on every page never says "orders of ₹0 or more".
     const fromNothing = factValues({ ...startingSettings, policies: { ...startingSettings.policies, freeDeliveryFrom: 0 } })
     expect(withFacts(store.announcement.text, fromNothing)).toBe('Free delivery across India, and free returns within 15 days.')
     expect(withFacts(store.announcement.shortText, fromNothing)).toBe('Free delivery across India')
-    expect(gifting.on).toBe(true)
     expect(defaultHomeTitle()).toBe(campaigns.men.title)
     expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'We have no', after: 'in the shop yet.' })
   })
 
-  it('refuse a piece, a gift or a story twice, a fifth story, and a second shop-the-look row for one collection', () => {
+  it('refuse a piece or a story twice, a fifth story, and a second shop-the-look row for one collection', () => {
     const home = startingDocument('home.women')
-    const twice = homeDocumentSchema.safeParse({ ...home, gifts: ['the-oxford-shirt', 'the-oxford-shirt'] })
+    const twice = homeDocumentSchema.safeParse({ ...home, look: ['the-oxford-shirt', 'the-oxford-shirt'] })
     expect(twice.success).toBe(false)
-    expect(twice.error?.issues[0]).toMatchObject({ path: ['gifts', 1], message: 'This piece is in the list already.' })
+    expect(twice.error?.issues[0]).toMatchObject({ path: ['look', 1], message: 'This piece is in the list already.' })
     expect(homeDocumentSchema.safeParse({ ...home, journal: ['a-story', 'a-story'] }).error?.issues[0]?.message).toBe('This story is in the list already.')
     expect(homeDocumentSchema.safeParse({ ...home, journal: ['a1', 'b1', 'c1', 'd1', 'e1'] }).success).toBe(false)
     const collections = startingDocument('collections')
@@ -272,15 +269,6 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
 })
 
 describe('band forms by count', () => {
-  it('lays out the gifts band for two, one and no gifts on sale (§5.1), with kickers only while both sides sell', () => {
-    expect([3, 2, 1, 0].map(giftsForm)).toEqual(['two', 'two', 'one', 'none'])
-    expect(giftKicker('unisex', both)).toBe('Women and men')
-    expect(giftKicker('men', both)).toBe('Men')
-    expect(giftKicker('women', both)).toBe('Women')
-    expect(giftKicker('unisex', womenOnly)).toBeNull()
-    expect(giftKicker('men', menOnly)).toBeNull()
-  })
-
   it('lays out Shop by fabric for one, two or three, and four or more swatches (§5.2)', () => {
     expect([1, 2, 3, 4, 5, 6].map(fabricsForm)).toEqual(['one', 'beside', 'beside', 'grid', 'grid', 'grid'])
   })
@@ -305,15 +293,25 @@ describe('the collection words', () => {
     expect(emptySentence({ before: 'We are still making', after: '.' }, 'Tailoring')).toBe('We are still making tailoring.')
   })
 
-  it('find a look row for New in and Sale as well as a category, and the fittings tile where the words say', () => {
+  it('find a look row for New in and Sale as well as a category', () => {
     expect(lookRowFor('men', 'category', 'denim-shirts', words)?.title).toBe('Denim, dark and light')
     const withNewIn = { ...words, lookRows: [...words.lookRows, { ...words.lookRows[0]!, slug: 'new-in' }] }
     expect(lookRowFor('men', 'new-in', 'new-in', withNewIn)?.slug).toBe('new-in')
     expect(lookRowFor('men', 'sale', 'sale', withNewIn)).toBeNull()
     expect(lookRowFor('women', 'new-in', 'new-in', withNewIn)).toBeNull()
-    expect(showsFittingsTile('category', 'accessories', 'men', words)).toBe(false)
-    expect(showsFittingsTile('category', 'oxford-shirts', 'men', words)).toBe(true)
-    expect(showsFittingsTile('sale', 'sale', 'men', { ...words, fittingsTileHiddenIn: ['men/sale'] })).toBe(false)
+  })
+
+  it('have no fittings tile: a value stored with one still parses, and is saved again without it (MONOCUFF.md §8)', () => {
+    const stored = {
+      ...startingDocument('collections'),
+      fittingsTile: { eyebrow: 'Fittings at the atelier', title: 'Free alterations', text: 'In person or by video.', link: { label: 'Book a fitting', href: '/services/fittings' }, image: { src: '/images/editorial/atelier-tools.jpg', alt: 'A pattern laid out with tailor’s tools' } },
+      fittingsTileHiddenIn: ['men/accessories'],
+    }
+    const parsed = collectionsDocumentSchema.safeParse(stored)
+    expect(parsed.success).toBe(true)
+    expect(parsed.data).not.toHaveProperty('fittingsTile')
+    expect(parsed.data).not.toHaveProperty('fittingsTileHiddenIn')
+    expect(collectionsFields(parsed.data!).some((f) => f.path.startsWith('fittingsTile'))).toBe(false)
   })
 
   it('store facts as facts, so the season and windows follow the settings', () => {

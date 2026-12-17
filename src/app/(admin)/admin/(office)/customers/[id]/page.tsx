@@ -190,7 +190,7 @@ function consentItems(customer: CustomerDetail) {
       hint: whatsappUpdates ? `Since ${formatFullDate(whatsappUpdates.since)}` : undefined,
     },
     {
-      label: 'Letters from the atelier by email',
+      label: 'The newsletter by email',
       value: <span className={detail.chipLine}>{newsletter.subscribed ? <Chip tone="positive">Subscribed</Chip> : <Chip tone="neutral">Not subscribed</Chip>}</span>,
       hint: newsletter.subscribed
         ? `Since ${formatFullDate(newsletter.since)}, ${newsletterSource(newsletter.source)}`

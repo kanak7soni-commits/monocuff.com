@@ -1,7 +1,8 @@
 /**
- * The house pages: /about, /about/atelier, /about/careers, /services/fittings and /credits. The
- * making story (a family workshop in Guimarães since 2014) and the Mumbai atelier are stand-ins
- * from design/DESIGN.md §16.
+ * The house pages: /about and /credits. The making story (a family workshop in Guimarães since
+ * 2014) is a stand-in from design/DESIGN.md §16, until the content step writes monocuff's own.
+ * monocuff has no atelier to visit and offers no fittings, alterations or repairs, and has no
+ * careers page (MONOCUFF.md §8): their pages are gone, and an old address of one answers 404.
  */
 
 import images from '@/data/images.json'
@@ -27,7 +28,6 @@ interface ImageEntry {
  */
 const NAMED: Record<string, string> = {
   '/images/editorial/atelier-cutting.jpg': 'Cutting wool with shears',
-  '/images/editorial/atelier-threading.jpg': 'Threading a needle',
   '/images/editorial/atelier-tools.jpg': 'A pattern laid out with tailor’s tools',
   '/images/editorial/driving-gloves-still-life.jpg': 'Leather gloves, still life',
   '/images/editorial/lambswool-knit.jpg': 'Lambswool, up close',
@@ -39,7 +39,7 @@ const NAMED: Record<string, string> = {
   '/images/editorial/wool-flannel.jpg': 'Wool flannel, up close',
 }
 
-/** "Threading a needle" for "/images/editorial/atelier-threading.jpg"; the address itself for a photograph not named here. */
+/** "Wool flannel, up close" for "/images/editorial/wool-flannel.jpg"; the address itself for a photograph not named here. */
 export function photographLabel(src: string): string {
   return NAMED[src] ?? src
 }
@@ -62,9 +62,6 @@ export const creditedPhotographs = Object.entries(images as Record<string, Image
 
 /** The house pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function housePagesWith(f: FactValues): ContentPage[] {
-  const s = f
-  const whatsapp = (label: string) => `[${label}](${f.whatsappHref})`
-
   /* ------------------------------------------------------------------------------------------ */
 
   const aboutPage: ContentPage = {
@@ -73,9 +70,9 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     section: 'house',
     title: `About ${f.name}`,
     description:
-      'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal, Italy and Scotland, and looked after in Mumbai.',
+      'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal, Italy and Scotland.',
     intro:
-      `${f.name} makes coats, knitwear and the pieces worn with them, for winter in India and travel abroad. We are based in Mumbai, at an atelier in Kala Ghoda.`,
+      `${f.name} makes coats, knitwear and the pieces worn with them, for winter in India and travel abroad. We are based in Mumbai.`,
     blocks: [
       {
         type: 'p',
@@ -109,164 +106,13 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'After you buy', id: 'service' },
       {
         type: 'p',
-        text: `${f.freeDeliveryPromise}. Returns are complimentary across India, as are sleeve and hem alterations within ${f.alterationDays} days. We repair what we make for as long as you wear it, at [our atelier](/about/atelier) or by courier from anywhere in India.`,
+        text: `${f.freeDeliveryPromise}. Returns are free across India within ${f.returnDays} days, collected from your door.`,
       },
 
       { type: 'h2', text: 'What the label tells you', id: 'labels' },
       {
         type: 'p',
         text: 'Every product page names the country where the piece was made, the fabric and where it was woven, and the care instructions exactly as they appear on the label sewn inside.',
-      },
-    ],
-  }
-
-  /* ------------------------------------------------------------------------------------------ */
-
-  const atelierPage: ContentPage = {
-    slug: 'atelier',
-    href: '/about/atelier',
-    section: 'house',
-    title: 'The atelier',
-    description:
-      `Our atelier on Rampart Row, Kala Ghoda, Mumbai, where we fit, alter and repair ${f.name} pieces, and the family workshop in Guimarães that makes our coats.`,
-    intro: `${f.atelierName} at ${f.atelierShortAddress} is where we fit, alter and repair ${f.name} pieces, and where you can try the season’s coats before you buy.`,
-    actions: [{ label: 'Book a fitting', href: '/services/fittings' }],
-    blocks: [
-      { type: 'h2', text: 'In Mumbai', id: 'mumbai' },
-      {
-        type: 'p',
-        text: 'The atelier is on Rampart Row in Kala Ghoda, a short walk from Churchgate and Chhatrapati Shivaji Maharaj Terminus. Our tailors fit and alter coats, shorten sleeves and hems, replace buttons and linings, and mend moth holes and worn pockets. Our client advisors look after orders and returns.',
-      },
-      {
-        type: 'dl',
-        items: [
-          { term: 'Address', text: `${f.atelierName}, ${f.atelierAddress}` },
-          { term: 'Opening hours', text: 'Monday to Saturday, 10 am to 7 pm. Closed on Sundays.' },
-          { term: 'Phone', text: f.phoneLink },
-          { term: 'WhatsApp', text: whatsapp('Chat with a client advisor') },
-        ],
-      },
-      {
-        type: 'p',
-        text: 'You are welcome to visit without an appointment. To be sure a tailor is free for a fitting, please book ahead.',
-      },
-
-      { type: 'h2', text: 'In Guimarães', id: 'guimaraes' },
-      {
-        type: 'image',
-        layout: 'aside',
-        src: '/images/editorial/atelier-tools.jpg',
-        alt: 'Hands pinning a paper pattern to black cloth, beside gold shears, tape measures and a tray of pins',
-        title: 'Before the chalk.',
-        caption: 'The pattern is laid flat on the cloth and checked against the direction of the nap.',
-      },
-      {
-        type: 'p',
-        text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by a family workshop that has made them since 2014. The Ave valley around the town is the centre of Portugal’s textile industry, and the workshop’s cutters still lay out each coat by hand on a long table, chalk around a card pattern and cut with shears.',
-      },
-      {
-        type: 'p',
-        text: `Every inside seam of a ${f.name} coat is bound in cotton tape, buttons are sewn on a thread shank tall enough to sit clear of the fabric, and hems are felled by hand. Each coat is steamed, hung overnight and checked against its pattern before it is sent to Mumbai.`,
-      },
-
-      { type: 'h2', text: 'Fittings and repairs', id: 'services' },
-      {
-        type: 'p',
-        text: `Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery. After that, we alter and repair ${f.name} pieces for as long as you wear them, charging only for materials and the tailor’s time. Read about [fittings and repairs](/services/fittings).`,
-      },
-    ],
-  }
-
-  /* ------------------------------------------------------------------------------------------ */
-
-  const careersPage: ContentPage = {
-    slug: 'careers',
-    href: '/about/careers',
-    section: 'house',
-    title: 'Careers',
-    description: `Working at ${f.name}: tailors, client advisors and the team in our Mumbai atelier, and how to apply.`,
-    intro: 'We are a small team in Mumbai, working closely with the workshop in Portugal that makes our coats.',
-    blocks: [
-      {
-        type: 'p',
-        text: 'We hire tailors with experience of coats and outerwear, client advisors who enjoy looking after people, and colleagues for our studio, packing and dispatch. We hire a few people each year, and we are always glad to hear from good tailors.',
-      },
-      { type: 'h2', text: 'How to apply', id: 'apply' },
-      {
-        type: 'p',
-        text: `Send a short letter and your CV to [${s.careersEmail}](mailto:${s.careersEmail}), and tell us which kind of work you are looking for. For tailoring roles, please include photographs of garments you have made or altered.`,
-      },
-      {
-        type: 'p',
-        text: 'We read every application and reply to each one. Your application is used only to consider you for work with us; see our [privacy policy](/legal/privacy).',
-      },
-    ],
-  }
-
-  /* ------------------------------------------------------------------------------------------ */
-
-  const fittingsPage: ContentPage = {
-    slug: 'fittings',
-    href: '/services/fittings',
-    section: 'house',
-    title: 'Fittings & repairs',
-    description: `Fittings at our Mumbai atelier, or by video anywhere in India. Sleeve and hem alterations are complimentary within ${f.alterationDays} days, and we repair what we make.`,
-    intro: `Fittings at our Mumbai atelier, or by video from anywhere in India. Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery, and we repair what we make for as long as you wear it.`,
-    actions: [
-      { label: 'Book on WhatsApp', href: f.whatsappHref },
-      { label: `Call ${f.phone}`, href: f.phoneHref },
-    ],
-    blocks: [
-      { type: 'h2', text: 'Book a fitting', id: 'book' },
-      {
-        type: 'p',
-        text: `Call ${f.phoneLink} or message us on ${whatsapp('WhatsApp')}, ${f.hours}. Tell us which pieces you would like to fit, and whether you would like to come to the atelier or see us by video, and we will find a time.`,
-      },
-
-      { type: 'h2', text: 'At the atelier', id: 'in-person' },
-      {
-        type: 'p',
-        text: `A fitting at ${f.atelierShortAddress} takes ${s.fittingLength}. Bring the piece, and the clothes and shoes you mean to wear with it: a jumper under a coat changes where the sleeve falls, and a thicker sole changes where the hem should end. A tailor checks the fit, pins the sleeves and hem, and tells you plainly what can be changed and what cannot.`,
-      },
-      {
-        type: 'p',
-        text: 'If you have not yet bought and are between sizes, tell us when you book and we will have both ready.',
-      },
-
-      { type: 'h2', text: 'By video', id: 'video' },
-      {
-        type: 'p',
-        text: 'If you are not in Mumbai, we fit by video call on WhatsApp. You will need good daylight, a phone propped at chest height, a tape measure and, if possible, someone to help. The tailor watches you turn, sit and reach forward, then guides you as you fold the sleeves and hem to the right length and pin them with safety pins. We collect the piece from your door, alter it and send it back. Video fittings are not recorded.',
-      },
-
-      { type: 'h2', text: 'Alterations', id: 'alterations' },
-      {
-        type: 'p',
-        text: `Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery. Other alterations, such as taking in the waist of a coat, are quoted before we begin. Most are ready within ${s.alterationTurnaround}, and we return them by courier at no charge, or you can collect them from the atelier.`,
-      },
-      {
-        type: 'note',
-        text: 'An altered item cannot be returned. If you are unsure of the size, please exchange it before it is altered.',
-      },
-
-      { type: 'h2', text: 'Repairs', id: 'repairs' },
-      {
-        type: 'p',
-        text: `We repair ${f.name} pieces for as long as you wear them, and charge only for the materials and the tailor’s time. The repairs we are most often asked for are:`,
-      },
-      {
-        type: 'list',
-        items: [
-          'Relining a coat, or just its sleeves',
-          'Replacing lost or broken buttons',
-          'Mending moth holes and worn edges by reweaving',
-          'Replacing worn pocket bags',
-          'Re-sewing a hem or a seam binding that has come loose',
-        ],
-      },
-      {
-        type: 'p',
-        text: 'We look at each piece and send you a quote before we begin, and nothing is done until you approve it. To book a repair, contact a client advisor or start from the order in [your account](/account). If you are outside Mumbai, we collect the piece from your door and return it by courier.',
       },
     ],
   }
@@ -312,7 +158,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     ],
   }
 
-  return [aboutPage, atelierPage, careersPage, fittingsPage, creditsPage]
+  return [aboutPage, creditsPage]
 }
 
 export const housePages: ContentPage[] = housePagesWith(startingFacts)

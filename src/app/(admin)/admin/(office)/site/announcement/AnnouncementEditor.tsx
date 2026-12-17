@@ -135,7 +135,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, paths
               paths={paths}
               facts={facts}
               labelMax={32}
-              labelHint="Say where it goes, for example Book a fitting. Up to 32 characters."
+              labelHint="Say where it goes, for example Find your size. Up to 32 characters."
               errors={{ label: form.errors['link.label'], href: form.errors['link.href'] }}
             />
             {isSitePath(value.link.href) || !value.link.href ? null : <p className={styles.note}>This link leaves the shop or starts a call or an email.</p>}

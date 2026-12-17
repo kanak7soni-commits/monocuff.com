@@ -156,29 +156,13 @@ export function homeFields(home: HomeDocument): CopyField[] {
     ...oneSideLinks,
     ...home.look.map((slug, i): CopyField => ({ path: `look.${i}`, text: slug, kind: 'product' })),
     { path: 'categoryFeature.slug', text: home.categoryFeature.slug, kind: 'product' },
-    ...home.gifts.map((slug, i): CopyField => ({ path: `gifts.${i}`, text: slug, kind: 'product' })),
     // The journal band's stories must be on the journal.
     ...home.journal.map((slug, i): CopyField => ({ path: `journal.${i}`, text: slug, kind: 'story' })),
   ]
 }
 
 export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
-  return [
-    { path: 'gifting.title', text: bands.gifting.title, kind: 'text', face: 'serif' },
-    ...(bands.gifting.line ? [{ path: 'gifting.line', text: bands.gifting.line, kind: 'text' as const, face: 'shop' as const }] : []),
-    { path: 'gifting.categoryLabel', text: bands.gifting.categoryLabel, kind: 'text', face: 'serif' },
-    { path: 'gifting.note', text: bands.gifting.note, kind: 'text', face: 'shop' },
-    ...photoFields(bands.atelier.image, 'atelier.image'),
-    { path: 'atelier.caption', text: bands.atelier.caption, kind: 'text', face: 'shop' },
-    { path: 'atelier.title', text: bands.atelier.title, kind: 'text', face: 'serif' },
-    { path: 'atelier.intro', text: bands.atelier.intro, kind: 'text', face: 'shop' },
-    ...bands.atelier.details.flatMap((detail, i): CopyField[] => [
-      { path: `atelier.details.${i}.term`, text: detail.term, kind: 'text', face: 'serif' },
-      { path: `atelier.details.${i}.text`, text: detail.text, kind: 'text', face: 'shop' },
-    ]),
-    { path: 'atelier.services', text: bands.atelier.services, kind: 'text', face: 'shop', links: true },
-    ...(bands.services ? servicesBandFields(bands.services) : []),
-  ]
+  return bands.services ? servicesBandFields(bands.services) : []
 }
 
 /** Our services: the title and the sentence (from 768 px) are in the house face. */
@@ -186,12 +170,9 @@ function servicesBandFields(band: NonNullable<HomeBandsDocument['services']>): C
   return [
     { path: 'services.title', text: band.title, kind: 'text', face: 'serif' },
     { path: 'services.sentence', text: band.sentence, kind: 'text', face: 'serif' },
-    { path: 'services.fittingLink', text: band.fittingLink, kind: 'text', face: 'shop' },
     { path: 'services.whatsappLink', text: band.whatsappLink, kind: 'text', face: 'shop' },
-    ...(['delivery', 'alterations', 'repairs'] as const).flatMap((row): CopyField[] => [
-      { path: `services.${row}.name`, text: band[row].name, kind: 'text', face: 'shop' },
-      { path: `services.${row}.text`, text: band[row].text, kind: 'text', face: 'shop' },
-    ]),
+    { path: 'services.delivery.name', text: band.delivery.name, kind: 'text', face: 'shop' },
+    { path: 'services.delivery.text', text: band.delivery.text, kind: 'text', face: 'shop' },
   ]
 }
 
@@ -210,11 +191,6 @@ export function collectionsFields(collections: CollectionsDocument): CopyField[]
       ...photoFields(row.image, `lookRows.${i}.image`),
       ...row.productSlugs.map((slug, p): CopyField => ({ path: `lookRows.${i}.productSlugs.${p}`, text: slug, kind: 'product' })),
     ]),
-    { path: 'fittingsTile.eyebrow', text: collections.fittingsTile.eyebrow, kind: 'text', face: 'shop' },
-    { path: 'fittingsTile.title', text: collections.fittingsTile.title, kind: 'text', face: 'serif' },
-    { path: 'fittingsTile.text', text: collections.fittingsTile.text, kind: 'text', face: 'shop' },
-    ...linkFields(collections.fittingsTile.link, 'fittingsTile.link'),
-    ...photoFields(collections.fittingsTile.image, 'fittingsTile.image'),
     ...(empty
       ? [
           { path: 'empty.title', text: empty.title, kind: 'text' as const, face: 'serif' as const },
@@ -243,7 +219,6 @@ export function menusFields(menus: MenusSettings): CopyField[] {
   return [
     ...list(menus.nav.women, 'nav.women'),
     ...list(menus.nav.men, 'nav.men'),
-    ...list(menus.services, 'services'),
     ...list(menus.menuLinks, 'menuLinks'),
     ...menus.popularSearches.map((search, i): CopyField => ({ path: `popularSearches.${i}.label`, text: search.label, kind: 'text', face: 'shop' })),
     { path: 'footer.newsletter.title', text: menus.footer.newsletter.title, kind: 'text', face: 'serif' },

@@ -26,7 +26,7 @@ import { AnnouncementBar } from './Announcement'
 import { MenuSignInLink } from './MenuSignInLink'
 import styles from './SiteHeader.module.css'
 
-/** "Track an order" goes where the footer's Client services column sends it (Site, Menus and footer). */
+/** "Track an order" goes where the footer's Customer care column sends it (Site, Menus and footer). */
 function trackOrderHref(menus: SiteSettings['menus']): string {
   return menus.footer.columns.flatMap((column) => column.links).find((link) => link.label === 'Track an order')?.href ?? '/track'
 }
@@ -142,7 +142,6 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
   const { whatsappHref } = derivedSettings(settings)
   const trackHref = trackOrderHref(settings.menus)
   const menuLinks: MobileMenuEntry[] = settings.menus.menuLinks.map(({ label, href }) => ({ label, href }))
-  const services: MegaMenuLink[] = settings.menus.services.map(({ label, href }) => ({ label, href }))
 
   return (
     <header className={styles.header}>
@@ -223,7 +222,7 @@ export async function SiteHeader({ scope: given }: { scope?: ShopScope } = {}) {
 
       <div className={styles.desktopOnly}>
         <Suspense fallback={<NavPlaceholder items={data.sides[shown]?.items ?? []} />}>
-          <MegaMenu sides={data.sides} fabrics={data.fabrics} services={services} />
+          <MegaMenu sides={data.sides} fabrics={data.fabrics} />
         </Suspense>
       </div>
 

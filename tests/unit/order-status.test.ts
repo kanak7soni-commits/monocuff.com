@@ -62,7 +62,7 @@ describe('order status wording', () => {
 
 describe('the tracking timeline for an order', () => {
   const placed = ist('2026-10-25T11:00:00')
-  const base = { placedAt: placed, createdAt: placed, estimatedDelivery: '2026-10-29', atelierCity: 'Mumbai' }
+  const base = { placedAt: placed, createdAt: placed, estimatedDelivery: '2026-10-29' }
 
   it('leads with the order being placed and shows packing and shipping ahead before dispatch', () => {
     const t = timelineFor({ ...base, status: 'confirmed', shipmentEvents: null })!
@@ -74,9 +74,10 @@ describe('the tracking timeline for an order', () => {
   it('shows a packed order as packed, done, when it knows when it was packed', () => {
     const packedAt = ist('2026-10-26T15:30:00')
     const t = timelineFor({ ...base, status: 'packed', shipmentEvents: null, packedAt })!
+    // Packed, with no place: monocuff has no atelier to name (MONOCUFF.md §8).
     expect(t.events).toEqual([
       { at: placed.toISOString(), label: 'Order placed' },
-      { at: packedAt.toISOString(), label: 'Packed at the atelier', location: 'Mumbai' },
+      { at: packedAt.toISOString(), label: 'Packed' },
     ])
     expect(t.upcoming).toEqual(['Shipped', 'Out for delivery', 'Delivered'])
     // Only while it is packed: a confirmed order is not packed yet.

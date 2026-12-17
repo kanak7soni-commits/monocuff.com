@@ -6,8 +6,8 @@ import { getPage, getSettings, listPages } from '@/server/site'
 import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
 /*
- * The house's pages under /about (Site, Pages in the office): the atelier, careers and any page
- * added to The house. Prerendered; a page published later renders on its first visit (dynamic
+ * The house's pages under /about (Site, Pages in the office): any page added to The house (it
+ * starts with none: monocuff has no atelier and no careers page, MONOCUFF.md §8). Prerendered; a page published later renders on its first visit (dynamic
  * params); an address with no page on the shop is a 404.
  */
 export const instant = false

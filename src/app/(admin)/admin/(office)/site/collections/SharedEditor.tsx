@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction } from '@/app/actions/admin/site/documents'
-import { emptySentence, showsFittingsTile, withEmptyWords, type EmptySentence } from '@/content/collections'
+import { emptySentence, withEmptyWords, type EmptySentence } from '@/content/collections'
 import type { CollectionsDocument } from '@/lib/site/content'
 import { checkCopy } from '@/lib/site/copy-checks'
 import { collectionsFields } from '@/lib/site/copy-fields'
@@ -14,15 +14,13 @@ import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ToolsContext, WordsField } from '@/ui/admin/BlockEditor'
 import { CopyNotes } from '@/ui/admin/CopyNotes'
 import { ConflictNotice, DraftBar, useDocumentState, type DraftIntent } from '@/ui/admin/DraftBar'
-import { LinkField } from '@/ui/admin/LinkField'
-import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
 import { markEdited, Part } from '../home/parts'
 import { useShiftingErrors } from '../pages/editor-parts'
-import { collectionLabel, problemsElsewhere } from './labels'
+import { problemsElsewhere } from './labels'
 import styles from '../home/editor.module.css'
 
 const KEY = 'collections'
@@ -30,11 +28,6 @@ const KEY = 'collections'
 type Empty = NonNullable<CollectionsDocument['empty']>
 
 const LABELS: Record<string, string> = {
-  'fittingsTile.eyebrow': 'The tile’s small line',
-  'fittingsTile.title': 'The tile’s title',
-  'fittingsTile.text': 'The tile’s line',
-  'fittingsTile.link.label': 'The tile’s link',
-  'fittingsTile.link.href': 'The tile’s link',
   'empty.title': 'The heading of an empty collection',
   'empty.newIn': 'New in, when it is empty',
   'empty.saleTitle': 'The Sale’s heading between sales',
@@ -72,7 +65,7 @@ function SentenceField({ legend, sample, value, onChange, errors }: { legend: st
 
 export interface SharedEditorProps {
   collections: readonly OfficeCollection[]
-  /** A collection that shows the tile, to preview the draft in. */
+  /** A collection to preview the draft in. */
   previewHref: string
   value: CollectionsDocument
   version: number
@@ -87,10 +80,10 @@ export interface SharedEditorProps {
 }
 
 /**
- * The words every collection shares (Site, Collections, The fittings tile and empty collections):
- * the fittings tile (its small line, title, line, link and photograph; where it shows is chosen in
- * each collection) and what a collection says when it has nothing in it: the heading, the sentence
- * around a category's name, New in's line and the Sale's heading and line between sales.
+ * The words every collection shares (Site, Collections, Empty collections): what a collection says
+ * when it has nothing in it: the heading, the sentence around a category's name, New in's line and
+ * the Sale's heading and line between sales. The fittings tile that was edited here went with the
+ * fittings (MONOCUFF.md §8).
  *
  * The shop sells men only, and while one side is open it reads that side's "one side" sentence
  * (`categoryOneSide.men`), not the main one. So the one sentence offered here is written to both:
@@ -112,24 +105,21 @@ export function SharedEditor(props: SharedEditorProps) {
   const { errors } = useShiftingErrors(form.errors, form.result)
   const failed = form.result && !form.result.ok ? form.result : null
   const values = useMemo(() => Object.fromEntries(facts.map((f) => [f.name, f.value])) as FactValues, [facts])
-  const notes = useMemo(() => checkCopy(collectionsFields(value), { facts: values, sitePaths: { paths } }).notes.filter((n) => n.path.startsWith('fittingsTile') || n.path.startsWith('empty')), [value, values, paths])
-  const tile = value.fittingsTile
+  const notes = useMemo(() => checkCopy(collectionsFields(value), { facts: values, sitePaths: { paths } }).notes.filter((n) => n.path.startsWith('empty')), [value, values, paths])
   const empty = value.empty!
   const edit = (next: (current: CollectionsDocument) => CollectionsDocument) => {
     setValue(next)
     markEdited(FORM)
   }
-  const setTile = (next: Partial<CollectionsDocument['fittingsTile']>) => edit((current) => ({ ...current, fittingsTile: { ...current.fittingsTile, ...next } }))
   const setEmpty = (next: Partial<Empty>) => edit((current) => ({ ...current, empty: { ...current.empty!, ...next } }))
   // An example category to show the sentence with: linen shirts where there are some.
   const sample = (() => {
     const own = collections.filter((c) => c.side === 'men' && c.kind === 'category')
     return (own.find((c) => c.slug === 'linen-shirts') ?? own[0])?.name ?? 'Linen shirts'
   })()
-  const notShown = collections.filter((c) => !showsFittingsTile(c.kind, c.slug, c.side, value)).map(collectionLabel)
   // Problems these fields cannot show (in a collection's own words) are listed with where they are.
   const placeholder: OfficeCollection = { side: 'men', kind: 'category', slug: '', key: '', name: '', path: '', description: null, hidden: false }
-  const elsewhere = problemsElsewhere(errors, placeholder, -1, collections, value).filter((p) => p.path !== 'The fittings tile and empty collections')
+  const elsewhere = problemsElsewhere(errors, placeholder, -1, collections, value).filter((p) => p.path !== 'Empty collections')
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
@@ -147,25 +137,7 @@ export function SharedEditor(props: SharedEditorProps) {
         <input type="hidden" name="value" value={JSON.stringify(value)} />
         <ToolsContext.Provider value={tools}>
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
-            <legend className="visually-hidden">The fittings tile and empty collections</legend>
-
-            <Part id={`${uid}tile`} title="The fittings tile" hint="The size of a product card, it fills a short last row of a collection’s grid. Each collection says whether it shows there.">
-              <div className={styles.pair}>
-                <WordsField id={`${uid}tile-eyebrow`} name="fittingsTile.eyebrow" label="Small line" hint="Over the photograph, above the title." value={tile.eyebrow} onChange={(eyebrow) => setTile({ eyebrow })} error={errors['fittingsTile.eyebrow']} max={40} />
-                <WordsField id={`${uid}tile-title`} name="fittingsTile.title" label="Title" hint="Over the photograph, in the house typeface: no amounts." value={tile.title} onChange={(title) => setTile({ title })} error={errors['fittingsTile.title']} max={100} serif />
-              </div>
-              <WordsField id={`${uid}tile-text`} name="fittingsTile.text" label="Line" hint="Under the photograph." value={tile.text} onChange={(text) => setTile({ text })} error={errors['fittingsTile.text']} max={160} />
-              <LinkField legend="Link" value={tile.link} onChange={(link) => setTile({ link })} paths={paths} facts={facts} errors={{ label: errors['fittingsTile.link.label'], href: errors['fittingsTile.link.href'] }} labelMax={60} />
-              <PhotoPicker
-                legend="Photograph"
-                value={tile.image.src ? tile.image : null}
-                onChange={(photo) => setTile({ image: { src: photo?.src ?? '', width: photo?.width, height: photo?.height, alt: photo?.alt ?? '' } })}
-                errors={{ src: errors['fittingsTile.image.src'], alt: errors['fittingsTile.image.alt'] }}
-                canUpload={canUpload && !readOnly}
-                name="fittingsTile.image"
-              />
-              <p className={styles.note}>{notShown.length ? `Not shown in ${notShown.join(', ')}.` : 'Shown in every collection.'} Change this in each collection.</p>
-            </Part>
+            <legend className="visually-hidden">Empty collections</legend>
 
             <Part id={`${uid}empty`} title="When a collection has nothing in it" hint="A new category before its pieces arrive, New in between arrivals, the Sale between sales. The page shows these words, then the other categories.">
               <WordsField id={`${uid}empty-title`} name="empty.title" label="Heading" hint="For a category or New in. In the house typeface: no amounts." value={empty.title} onChange={(title) => setEmpty({ title })} error={errors['empty.title']} max={60} serif />

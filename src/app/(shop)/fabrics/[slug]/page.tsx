@@ -152,7 +152,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
         ) : (
           <p className={styles.empty}>
             We have nothing in {nameInSentence(fabric.name)} in the collection at the moment.{' '}
-            <Link href="/fabrics">See the other fabrics</Link>, or <Link href="/help/contact">ask a client advisor</Link>.
+            <Link href="/fabrics">See the other fabrics</Link>, or <Link href="/help/contact">ask us</Link>.
           </p>
         )}
       </section>

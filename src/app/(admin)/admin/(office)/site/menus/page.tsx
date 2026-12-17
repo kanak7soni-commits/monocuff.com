@@ -13,7 +13,7 @@ import { getShopScope } from '@/server/site/sides'
 export const metadata: Metadata = { title: 'Menus and footer' }
 
 /**
- * /admin/site/menus: the menu, the services column, the phone menu's links,
+ * /admin/site/menus: the menu, the phone menu's links,
  * popular searches and the footer. Everyone in the office can see it; managers and owners change it.
  * Saved, the header (its static placeholder included), the phone menu, search and the footer show
  * it on the next page load.

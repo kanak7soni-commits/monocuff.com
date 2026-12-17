@@ -113,7 +113,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
   )
   if (!allowed.ok) {
     const minutes = Math.max(1, Math.ceil(allowed.retryInSeconds / 60))
-    const wait = `Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call client services on ${settings.contact.clientServices.phone}.`
+    const wait = `Please try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or call customer care on ${settings.contact.clientServices.phone}.`
     return {
       ok: false,
       limited: true,

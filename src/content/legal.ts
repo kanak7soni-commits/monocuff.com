@@ -27,7 +27,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     section: 'legal',
     title: 'Terms of sale',
     description:
-      `The terms on which ${f.name} sells to you: prices and GST, payment, delivery, returns, refunds, alterations and how disputes are resolved.`,
+      `The terms on which ${f.name} sells to you: prices and GST, payment, delivery, returns, refunds and how disputes are resolved.`,
     intro: `These terms apply to every order you place with ${f.legalName} on this website, by phone or on WhatsApp. Please read them before you order. Nothing in them affects your rights under the Consumer Protection Act, 2019.`,
     updated: UPDATED,
     blocks: [
@@ -78,7 +78,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Changing or cancelling an order', id: 'cancelling' },
       {
         type: 'p',
-        text: 'You can change or cancel an order free of charge until it is dispatched. Orders are usually dispatched on the next working day, so please contact a client advisor as soon as you can. We never charge a cancellation fee, and a cancelled order is refunded in full, delivery included. Once an order has been dispatched, you can refuse the delivery or return it under our returns policy.',
+        text: 'You can change or cancel an order free of charge until it is dispatched. Orders are usually dispatched on the next working day, so please contact us as soon as you can. We never charge a cancellation fee, and a cancelled order is refunded in full, delivery included. Once an order has been dispatched, you can refuse the delivery or return it under our returns policy.',
       },
 
       { type: 'h2', text: 'Payment', id: 'payment' },
@@ -135,17 +135,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Faulty items', id: 'faults' },
       {
         type: 'p',
-        text: `If an item arrives damaged or faulty, or is not what you ordered, please tell us within ${s.damageReportHours} hours of delivery. We will collect it, and replace it or refund you in full, including any delivery charge and cash on delivery fee. If a fault in the making appears within ${s.faultMonths} months of delivery, we will repair the item free of charge or, if it cannot be repaired, replace it or refund you. This does not cover normal wear, accidental damage, moth damage or damage from care that does not follow the label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
-      },
-
-      { type: 'h2', text: 'Alterations and repairs', id: 'alterations' },
-      {
-        type: 'p',
-        text: `Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery, at our Mumbai atelier or after a video fitting. Other alterations are quoted and agreed before we begin. An item that has been altered cannot be returned unless it is faulty.`,
-      },
-      {
-        type: 'p',
-        text: `We repair ${f.name} pieces for as long as you own them, charging only for materials and labour. We send a quote before any repair and begin only when you approve it. If we damage a piece while altering or repairing it, we will put it right at our cost or, if that is not possible, compensate you up to the price you paid for it.`,
+        text: `If an item arrives damaged or faulty, or is not what you ordered, please tell us within ${s.damageReportHours} hours of delivery. We will collect it, and replace it or refund you in full, including any delivery charge and cash on delivery fee. If a fault in the making appears within ${s.faultMonths} months of delivery, we will replace the item or refund you. This does not cover normal wear, accidental damage, moth damage or damage from care that does not follow the label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
       },
 
 
@@ -232,9 +222,8 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         items: [
           'Contact details: your name, mobile number and email address.',
           'Delivery and billing addresses and, if you add them, your GSTIN and business name.',
-          'Your orders, returns, exchanges and repairs, with any reasons and notes on fit you give us.',
+          'Your orders, returns and exchanges, with any reasons and notes on fit you give us.',
           'Payment details: the method you used, the last four digits of a card or your UPI ID, and the transaction reference. Your bank and our payment partner handle your full card number; we never see it.',
-          'Measurements and notes from a fitting, if you have one.',
           'Messages you send us by phone, WhatsApp or email.',
           // The shop sells men only (MONOCUFF.md §3), so there is no side to remember.
           'Your wishlist and bag.',
@@ -243,7 +232,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'We do not record video fittings, and we do not knowingly collect personal data from anyone under 18.',
+        text: 'We do not knowingly collect personal data from anyone under 18.',
       },
 
       { type: 'h2', text: 'Why we use it', id: 'purposes' },
@@ -269,12 +258,12 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
             'You give it to us for this purpose',
           ],
           [
-            'Returns, refunds, alterations and repairs',
-            'Order details, measurements, payment details',
+            'Returns and refunds',
+            'Order details, payment details',
             'You give it to us for this purpose',
           ],
           ['Answering your questions and complaints', 'Contact details and messages', 'You give it to us for this purpose'],
-          ['Letters from the atelier and news of new arrivals', 'Email address', 'Your consent'],
+          ['Our monthly email about new shirts', 'Email address', 'Your consent'],
           ['Keeping tax and accounting records', 'Invoices and payment records', 'Required by law'],
         ],
       },
@@ -307,7 +296,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Our workshop in Portugal does not receive your personal data. Measurements from a fitting stay with our atelier in Mumbai.',
+        text: 'Our workshop in Portugal does not receive your personal data.',
       },
 
       { type: 'h2', text: 'Data stored outside India', id: 'transfers' },
@@ -330,9 +319,8 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
             'Orders, invoices and payment records',
             '8 years from the end of the financial year, as company and tax law require',
           ],
-          ['Returns, alterations and repairs', '3 years after the work is finished'],
-          ['Measurements from a fitting', 'Until you ask us to delete them, or 3 years after your last fitting'],
-          ['Messages with client advisors', '2 years'],
+          ['Returns and exchanges', '3 years after the return is completed'],
+          ['Messages with customer care', '2 years'],
           [
             'Marketing consent',
             'Until you withdraw it. We then keep a note that you have opted out, so that we do not contact you again.',
@@ -474,7 +462,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Known limitations', id: 'limitations' },
       {
         type: 'p',
-        text: `Some payment steps take place on pages run by your bank, your UPI app or our payment partner, which we do not control. If you have difficulty paying, a client advisor can take your order by phone on ${f.phoneLink}.`,
+        text: `Some payment steps take place on pages run by your bank, your UPI app or our payment partner, which we do not control. If you have difficulty paying, call us on ${f.phoneLink} and we will help.`,
       },
 
       { type: 'h2', text: 'Tell us about a barrier', id: 'report' },
@@ -525,13 +513,13 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Questions about an order, a delivery or a return are usually answered fastest by our [client advisors](/help/contact), who can also pass your complaint to the Grievance Officer.',
+        text: 'Questions about an order, a delivery or a return are usually answered fastest by [customer care](/help/contact), who can also pass your complaint to the Grievance Officer.',
       },
 
       { type: 'h2', text: 'What this covers', id: 'scope' },
       {
         type: 'p',
-        text: 'Any complaint about an order, a payment, delivery, a return or refund, the products we sell, an alteration or repair, or the way we handle your personal data. We follow the Consumer Protection (E-Commerce) Rules, 2020 and the Digital Personal Data Protection Act, 2023.',
+        text: 'Any complaint about an order, a payment, delivery, a return or refund, the products we sell, or the way we handle your personal data. We follow the Consumer Protection (E-Commerce) Rules, 2020 and the Digital Personal Data Protection Act, 2023.',
       },
 
       { type: 'h2', text: 'If you are not satisfied', id: 'escalation' },

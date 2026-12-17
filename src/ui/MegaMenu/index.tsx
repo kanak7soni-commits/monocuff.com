@@ -42,7 +42,6 @@ export interface MegaMenuProps {
   /** The menu of each side open (one side only while the shop sells one, spec/SIDES.md §4.3). */
   sides: Partial<Record<Side, { items: MegaMenuItem[]; categories: MegaMenuLink[] }>>
   fabrics: MegaMenuLink[]
-  services: MegaMenuLink[]
 }
 
 const OPEN_DELAY = 180
@@ -57,7 +56,7 @@ const CLOSE_DELAY = 260
  * behind. The current section carries aria-current="page" and the thread's underline; Sale is
  * in red. Uses the path, so render it inside <Suspense>.
  */
-export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
+export function MegaMenu({ sides, fabrics }: MegaMenuProps) {
   const side = useSide()
   const only = useOnlySide()
   const pathname = useShopPathname()
@@ -179,7 +178,6 @@ export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
                   <div className={styles.columns}>
                     <Column id={`${id}-categories`} title="Shop by category" links={categories} />
                     <Column id={`${id}-fabrics`} title="Shop by fabric" links={fabrics} />
-                    <Column id={`${id}-services`} title="Services" links={services} nowrap />
                   </div>
                   {item.panel.feature ? <Feature feature={item.panel.feature} /> : null}
                 </div>
@@ -193,10 +191,10 @@ export function MegaMenu({ sides, fabrics, services }: MegaMenuProps) {
   )
 }
 
-function Column({ id, title, links, nowrap = false }: { id: string; title: string; links: MegaMenuLink[]; nowrap?: boolean }) {
+function Column({ id, title, links }: { id: string; title: string; links: MegaMenuLink[] }) {
   return (
     // A group, not a region: the page itself may have "Shop by category" and "Shop by fabric" sections.
-    <div role="group" aria-labelledby={id} className={nowrap ? `${styles.column} ${styles.fixed}` : styles.column}>
+    <div role="group" aria-labelledby={id} className={styles.column}>
       <h2 id={id} className={styles.columnTitle}>
         {title}
       </h2>

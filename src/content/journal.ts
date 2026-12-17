@@ -22,16 +22,19 @@ const modelLine = (cm: number, size: string) => `The model is ${heightLabel(cm)}
 export function journalIndexWith(f: FactValues) {
   return {
     title: 'Journal',
-    description: `Stories from ${f.name} about how our clothes are made, fitted, worn and looked after.`,
-    intro: 'How our clothes are made, fitted, worn and looked after.',
+    description: `Stories from ${f.name} about how our clothes are made, worn and looked after.`,
+    intro: 'How our clothes are made, worn and looked after.',
   }
 }
 
 export const journalIndex = journalIndexWith(startingFacts)
 
-/** The journal's stories, newest first, with each fact's value from `f` (src/lib/site/facts.ts). */
-export function journalStoriesWith(f: FactValues): JournalStory[] {
-const s = f
+/**
+ * The journal's stories, newest first. Their words hold no facts now that the fitting story and the
+ * atelier's alteration promises are gone (MONOCUFF.md §8), so the same stories serve as today's and
+ * as the starting content stored for the office.
+ */
+export function buildJournalStories(): JournalStory[] {
 
 /* ------------------------------------------------------------------------------------------ */
 /* Notes from the cutting table: making the Reading Coat                                        */
@@ -103,7 +106,7 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'The hem is turned up and felled by hand. Each stitch catches only a few fibres of the outer cloth, so nothing shows on the outside, and the hem can be let down or taken up at a fitting years from now. The fly front hides the buttons behind a strip of loden, so nothing catches on a bag strap, and a long vent at the back opens when you walk or sit. The patch pockets, deep enough for a paperback, are held at each top corner with a small bar of stitches, where a hand pushed in every day would otherwise pull them away.',
+    text: 'The hem is turned up and felled by hand. Each stitch catches only a few fibres of the outer cloth, so nothing shows on the outside, and the hem can be let down or taken up years from now. The fly front hides the buttons behind a strip of loden, so nothing catches on a bag strap, and a long vent at the back opens when you walk or sit. The patch pockets, deep enough for a paperback, are held at each top corner with a small bar of stitches, where a hand pushed in every day would otherwise pull them away.',
   },
   {
     type: 'p',
@@ -119,32 +122,18 @@ const readingCoatBlocks: Block[] = [
   },
   {
     type: 'p',
-    text: 'Loden is made for cold, damp air rather than deep frost: a Delhi December, with fog in the morning and single figures at night, a week in the hills in January, or a winter abroad. We make the Reading Coat in chest sizes 36 to 46, cut with room for a jacket underneath, so most people take their usual chest size. If you are between two sizes, a client advisor can help you choose, and the sleeves can be adjusted at a fitting.',
-  },
-  {
-    type: 'p',
-    text: `Once the coat is yours, our atelier on Rampart Row in Kala Ghoda looks after it. Sleeve and hem alterations are complimentary within ${f.alterationDays} days, in person or after a video fitting from another city, and we repair the coat for as long as you wear it.`,
+    text: 'Loden is made for cold, damp air rather than deep frost: a Delhi December, with fog in the morning and single figures at night, a week in the hills in January, or a winter abroad. We make the Reading Coat in chest sizes 36 to 46, cut with room for a jacket underneath, so most people take their usual chest size. If you are between two sizes, we can help you choose.',
   },
   {
     type: 'p',
     text: 'Loden asks for little in return. Brush it after wearing, hang it on a broad hanger overnight before it goes back in the wardrobe, and have it dry cleaned once a season at most. A shower is no reason to clean it: let it dry at room temperature, away from direct heat, and brush it once it has. Through the monsoon, keep it in a cotton bag rather than plastic; [our guide to caring for wool](/journal/wool-that-lasts) covers the rest.',
   },
   {
-    type: 'gallery',
-    images: [
-      {
-        src: '/images/editorial/reading-coat-seated.jpg',
-        alt: 'A man seated in the loden Reading Coat, one arm across his chest, the fabric falling in heavy folds',
-        title: 'Worn in.',
-        caption: 'Loden softens and takes the shape of the wearer over a season.',
-      },
-      {
-        src: '/images/editorial/atelier-threading.jpg',
-        alt: 'Hands threading a needle at a worktable, a tape measure around the neck and pins in a tweed pincushion',
-        title: 'By hand.',
-        caption: 'Each horn button is sewn on with a thread shank, so it sits clear of the cloth.',
-      },
-    ],
+    type: 'image',
+    src: '/images/editorial/reading-coat-seated.jpg',
+    alt: 'A man seated in the loden Reading Coat, one arm across his chest, the fabric falling in heavy folds',
+    title: 'Worn in.',
+    caption: 'Loden softens and takes the shape of the wearer over a season.',
   },
 ]
 
@@ -216,10 +205,6 @@ const oneLayerBlocks: Block[] = [
   {
     type: 'p',
     text: 'You can check any coat in a minute, ours or anyone else’s. Stand by a window and compare the sleeves with the front: they should be the same shade. Then look inside. A coat that has been cut with care has usually been sewn with care too.',
-  },
-  {
-    type: 'p',
-    text: 'The season’s coats are at our atelier in Kala Ghoda, and our tailors are always happy to show you the inside of one.',
   },
 ]
 
@@ -322,10 +307,10 @@ const woolBlocks: Block[] = [
       },
     ],
   },
-  { type: 'h2', text: 'If the damage is done', id: 'repairs' },
+  { type: 'h2', text: 'If the damage is done', id: 'damage' },
   {
     type: 'p',
-    text: `Mould spots on wool can often be brushed away outdoors once the coat is dry and has been aired in the shade; bring it to us if a mark remains. Moth holes in a ${f.name} coat can be mended at the atelier by reweaving, and a lining spoiled by damp can be replaced, at the cost of the work. [Book a repair](/services/fittings#repairs) by phone or on WhatsApp.`,
+    text: 'Mould spots on wool can often be brushed away outdoors once the coat is dry and has been aired in the shade.',
   },
 ]
 
@@ -351,96 +336,14 @@ const wool: JournalStory = {
   theme: 'slate',
   blocks: woolBlocks,
   productSlugs: ['the-linen-shirt', 'the-poplin-shirt', 'the-chambray-shirt'],
-  readNext: 'what-happens-at-a-fitting',
-}
-
-/* ------------------------------------------------------------------------------------------ */
-/* What happens at a fitting                                                                    */
-/* ------------------------------------------------------------------------------------------ */
-
-const fittingBlocks: Block[] = [
-  {
-    type: 'p',
-    text: `Most people who book a fitting with us have bought a coat and want the sleeves right. Some come before they buy, to choose between two sizes. Either way, a fitting takes ${s.fittingLength}, and sleeve and hem alterations on anything bought from us are complimentary within ${f.alterationDays} days of delivery.`,
-  },
-  { type: 'h2', text: 'What to bring', id: 'bring' },
-  {
-    type: 'p',
-    text: 'Bring the piece, if you have it, and wear or bring what you mean to wear with it. A thick jumper changes where a coat sleeve falls, a thicker sole changes where a hem should end, and a coat fitted over a shirt in October will feel tight over knitwear in December. If you are between sizes, tell us when you book and we will have both ready.',
-  },
-  { type: 'h2', text: 'What the tailor looks at', id: 'fit' },
-  {
-    type: 'p',
-    text: 'The tailor starts with the shoulders, because they are the one part of a coat that cannot really be changed. The seam should sit at the edge of your shoulder, and the cloth should fall straight from it, without a dent at the top of the sleeve. If the shoulders are wrong, we will say so, and suggest the other size rather than an alteration.',
-  },
-  {
-    type: 'p',
-    text: 'Then the sleeves. With your arms relaxed, a coat sleeve should cover the cuff of a shirt or jumper and end around the base of your thumb. The tailor asks you to reach forward, as if for a steering wheel or a bag, and checks that your wrist stays covered. Then the length: for a long coat, we look at it with you standing and sitting, in the shoes you will wear.',
-  },
-  {
-    type: 'p',
-    text: 'Everything is marked with pins and chalk on the coat itself. Before you leave, the tailor goes through what will change and by how much, and you agree the marks together.',
-  },
-  { type: 'h2', text: 'What can be changed', id: 'changes' },
-  {
-    type: 'list',
-    items: [
-      'Sleeves can be shortened, or lengthened by up to 2 cm where there is cloth turned in at the cuff.',
-      'Hems can be taken up, or let down where the turn allows.',
-      'A coat can be taken in at the waist or the back seam, and buttons can be moved.',
-      'Shoulders, and the size of a coat overall, cannot be changed well. For those, we suggest another size.',
-    ],
-  },
-  { type: 'h2', text: 'By video', id: 'video' },
-  {
-    type: 'p',
-    text: 'If you are not in Mumbai, we do the same over a WhatsApp video call. You will need daylight, a phone propped at chest height and, ideally, someone to hold it while you turn. The tailor watches you move, then talks you through folding the sleeves and hem to the right length and pinning them with safety pins. A courier collects the coat from your door, we alter it to your pins, and send it back.',
-  },
-  { type: 'h2', text: 'Afterwards', id: 'afterwards' },
-  {
-    type: 'p',
-    text: `Most alterations are ready within ${s.alterationTurnaround}. You can collect from the atelier, or we send the piece back by courier at no charge. An altered piece cannot be returned, so if you have any doubt about the size, exchange it first and alter it after.`,
-  },
-  {
-    type: 'p',
-    text: `To book, call ${f.phoneLink} or message us on [WhatsApp](${f.whatsappHref}), ${f.hours}. Our page on [fittings and repairs](/services/fittings) has the details.`,
-  },
-]
-
-const fitting: JournalStory = {
-  slug: 'what-happens-at-a-fitting',
-  href: '/journal/what-happens-at-a-fitting',
-  title: 'What happens at a fitting',
-  description:
-    'Half an hour with a tailor at our Mumbai atelier or by video: what to bring, what we check, and what can and cannot be changed.',
-  standfirst:
-    'Half an hour with a tailor, at the atelier in Kala Ghoda or by video. What to bring, what we look at, and what can and cannot be changed.',
-  category: 'Fittings',
-  side: 'both',
-  readMinutes: readingMinutes(fittingBlocks),
-  author: AUTHOR,
-  photographer: COTTONBRO,
-  date: '2026-10-02',
-  hero: {
-    src: '/images/editorial/atelier-threading.jpg',
-    alt: 'A tailor threading a needle at a worktable, a tape measure around the neck and pins in a tweed pincushion',
-    title: 'At the worktable.',
-    caption: 'Pins, chalk, thread and a tape measure are most of what a fitting needs.',
-  },
-  teaser: {
-    src: '/images/editorial/atelier-tools.jpg',
-    alt: 'Hands pinning a paper pattern beside gold shears and tape measures on black fabric',
-  },
-  blocks: fittingBlocks,
-  productSlugs: ['the-poplin-shirt', 'the-pinstripe-shirt', 'the-oxford-shirt'],
   readNext: 'why-we-cut-one-layer-at-a-time',
 }
 
-return [readingCoat, oneLayer, fitting, wool].sort((a, b) => b.date.localeCompare(a.date))
+return [readingCoat, oneLayer, wool].sort((a, b) => b.date.localeCompare(a.date))
 }
 
 /** Newest first. */
-export const journalStories: JournalStory[] = journalStoriesWith(startingFacts)
+export const journalStories: JournalStory[] = buildJournalStories()
 
 export function getStory(slug: string): JournalStory | undefined {
   return journalStories.find((s) => s.slug === slug)

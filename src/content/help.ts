@@ -1,5 +1,5 @@
 /**
- * Client services pages: /help/delivery, /help/returns, /help/size-guide, /help/contact and
+ * The help pages: /help/delivery, /help/returns, /help/size-guide, /help/contact and
  * /help/faqs. Policy figures are facts (src/lib/site/facts.ts): `helpPagesWith(f)` builds the pages
  * from a value for each fact, so the same words serve as today's pages (`helpPages`, the starting
  * facts) and as the starting content stored for the office (each fact written {{name}}).
@@ -82,7 +82,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'How long it takes', id: 'times' },
       {
         type: 'p',
-        text: 'Orders leave our atelier on the next working day: an order placed on a Saturday or a Sunday leaves on Monday. Delivery times are counted in working days from dispatch, Monday to Saturday.',
+        text: 'Orders leave us on the next working day: an order placed on a Saturday or a Sunday leaves on Monday. Delivery times are counted in working days from dispatch, Monday to Saturday.',
       },
       {
         type: 'table',
@@ -109,7 +109,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Dispatch and tracking', id: 'tracking' },
       {
         type: 'p',
-        text: `Every order is folded in tissue and packed in a ${f.name} box at our atelier in Mumbai, then sent with ${f.carrier}. As soon as the courier collects it, we send you the tracking number (AWB) by email, and by SMS or on WhatsApp. You can also follow your order in [Orders & returns](/account).`,
+        text: `Every order is folded in tissue and packed in a ${f.name} box, then sent with ${f.carrier}. As soon as the courier collects it, we send you the tracking number (AWB) by email, and by SMS or on WhatsApp. You can also follow your order in [Orders & returns](/account).`,
       },
 
       { type: 'h2', text: 'On the day of delivery', id: 'handover' },
@@ -165,7 +165,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'We confirm the pickup by email and on your mobile. If you checked out as a guest, call or message a client advisor with your order number and we will book the pickup for you.',
+        text: 'We confirm the pickup by email and on your mobile. If you checked out as a guest, call or message us with your order number and we will book the pickup for you.',
       },
 
       { type: 'h2', text: 'What can be returned', id: 'conditions' },
@@ -177,7 +177,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       {
         type: 'list',
         items: [
-          'Items that have been altered, including complimentary sleeve and hem alterations. If you are unsure of the size, exchange it before it is altered.',
+          'Items that have been altered.',
           'Items that have been worn or washed, or marked with make-up or perfume.',
           'Items returned without their tags.',
         ],
@@ -222,7 +222,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'If doorstep pickup is not available', id: 'self-ship' },
       {
         type: 'p',
-        text: `Doorstep pickup is available at most PIN codes, and we tell you when you request the return. Where it is not, please send the item by a tracked courier to ${f.atelierName}, ${f.atelierAddress}, with your order number inside. We pay the courier charge back, up to ${s.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name: please email us a photograph of the receipt.`,
+        text: `Doorstep pickup is available at most PIN codes, and we tell you when you request the return. Where it is not, please send the item by a tracked courier to ${f.legalName}, ${f.registeredOffice}, with your order number inside. We pay the courier charge back, up to ${s.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name: please email us a photograph of the receipt.`,
       },
 
       { type: 'h2', text: 'Faulty or incorrect items', id: 'faulty' },
@@ -232,13 +232,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `If a fault in the making appears within ${s.faultMonths} months of delivery, we repair it free of charge, or replace or refund the item if it cannot be repaired. This does not cover normal wear, accidental damage or moth damage.`,
-      },
-
-      { type: 'h2', text: `After ${f.returnDays} days`, id: 'after' },
-      {
-        type: 'p',
-        text: 'Once the return window has closed, we can still look after the piece. We alter and repair what we make for as long as you wear it: see [Fittings & repairs](/services/fittings).',
+        text: `If a fault in the making appears within ${s.faultMonths} months of delivery, we replace the item or refund you. This does not cover normal wear, accidental damage or moth damage.`,
       },
 
       { type: 'h2', text: 'Returning a gift', id: 'gifts' },
@@ -268,32 +262,22 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/contact',
     section: 'help',
     title: 'Contact us',
-    description: `Speak to a client advisor by phone, WhatsApp or email, ${f.hours}, or visit our atelier in Kala Ghoda, Mumbai.`,
-    intro: `Our client advisors can help with sizing, orders, delivery, returns and fittings, ${f.hours}.`,
+    description: `Speak to us by phone, WhatsApp or email, ${f.hours}, about sizes, orders, delivery and returns.`,
+    intro: `We can help with sizing, orders, delivery and returns, ${f.hours}.`,
     actions: [
-      { label: 'Chat with a client advisor on WhatsApp', href: f.whatsappHref },
+      { label: 'Chat with us on WhatsApp', href: f.whatsappHref },
       { label: `Call ${f.phone}`, href: f.phoneHref },
     ],
     blocks: [
-      { type: 'h2', text: 'Client services', id: 'client-services' },
+      { type: 'h2', text: 'Customer care', id: 'customer-care' },
       {
         type: 'dl',
         items: [
           { term: 'Phone', text: f.phoneLink },
-          { term: 'WhatsApp', text: `${whatsapp('Chat with a client advisor')}. We reply ${s.whatsappReply}.` },
+          { term: 'WhatsApp', text: `${whatsapp('Chat with us')}. We reply ${s.whatsappReply}.` },
           { term: 'Email', text: `${f.emailLink}. We reply ${s.emailReply}.` },
           { term: 'Opening hours', text: `${f.hours}. Closed on Sundays.` },
         ],
-      },
-
-      { type: 'h2', text: 'Visit the atelier', id: 'atelier' },
-      {
-        type: 'p',
-        text: `${f.atelierName}, ${f.atelierAddress}. Open Monday to Saturday, 10 am to 7 pm. You are welcome without an appointment, but for a fitting please book ahead so that a tailor is free.`,
-      },
-      {
-        type: 'p',
-        text: '[Book a fitting](/services/fittings) at the atelier, or by video from anywhere in India.',
       },
 
       { type: 'h2', text: 'About an order', id: 'orders' },
@@ -328,7 +312,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     section: 'help',
     title: 'Frequently asked questions',
     description:
-      'Answers on GST invoices, UPI, cash on delivery, delivery times, returns, alterations, sizing and caring for wool.',
+      'Answers on GST invoices, UPI, cash on delivery, delivery times, returns, sizing and caring for cotton and linen shirts.',
     blocks: [
       { type: 'h2', text: 'Orders and payment', id: 'orders' },
       {
@@ -349,7 +333,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Can I change or cancel my order?',
-            answer: `Yes, until it is dispatched. Orders usually leave the atelier on the next working day, so please contact a client advisor as soon as you can. Before dispatch we can change the size, colour or delivery address, or cancel the order for a full refund. Once it has been dispatched, you can return it free of charge within ${f.returnDays} days of delivery.`,
+            answer: `Yes, until it is dispatched. Orders usually leave us on the next working day, so please contact us as soon as you can. Before dispatch we can change the size, colour or delivery address, or cancel the order for a full refund. Once it has been dispatched, you can return it free of charge within ${f.returnDays} days of delivery.`,
           },
         ],
       },
@@ -369,7 +353,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         ],
       },
 
-      { type: 'h2', text: 'Returns, sizing and alterations', id: 'returns' },
+      { type: 'h2', text: 'Returns and sizing', id: 'returns' },
       {
         type: 'faq',
         items: [
@@ -380,11 +364,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           {
             question: 'How do I find my size?',
             answer:
-              'Each product page gives the garment’s measurements and the model’s height and size, and our [size guide](/help/size-guide) explains how to measure. If you are between sizes, a client advisor can help on WhatsApp, or you can book a video fitting.',
-          },
-          {
-            question: 'Can you alter what I buy?',
-            answer: `Yes. Sleeve and hem alterations are complimentary within ${f.alterationDays} days of delivery, at our Mumbai atelier or after a video fitting. Other alterations and repairs are quoted before we begin. An altered item cannot be returned, so please try it at home first. [Book a fitting](/services/fittings).`,
+              'Each product page gives the garment’s measurements and the model’s height and size, and our [size guide](/help/size-guide) explains how to measure. If you are between sizes, we can help on WhatsApp.',
           },
           {
             question: 'How should I care for a cotton or linen shirt?',

@@ -39,7 +39,7 @@ async function Preview({ params, searchParams }: { params: Params; searchParams:
   const facts = factValues(stored)
   const current = !home.info.hasDraft && !bands.info.hasDraft
   const page = 'the home page'
-  const what = current ? page : home.info.hasDraft && bands.info.hasDraft ? `the drafts of ${page} and of the gifting and atelier bands` : home.info.hasDraft ? `the draft of ${page}` : `${page} with the draft of the gifting and atelier bands`
+  const what = current ? page : home.info.hasDraft && bands.info.hasDraft ? `the drafts of ${page} and of Our services` : home.info.hasDraft ? `the draft of ${page}` : `${page} with the draft of Our services`
   return (
     <PreviewFrame what={what} current={current} backHref={fromBands ? '/admin/site/home/bands' : `/admin/site/home/${side}`} shopHref="/">
       <HomeView side={side} home={resolveFacts(home.value, facts)} bands={resolveFacts(bands.value, facts)} settings={settingsWithFacts(stored, facts)} />

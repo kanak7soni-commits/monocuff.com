@@ -451,7 +451,7 @@ const receiveSchema = z.object({
 export type ReceiveInput = z.input<typeof receiveSchema>
 
 /**
- * Mark received: the return has reached the atelier and been checked. Each piece goes back into
+ * Mark received: the return has reached us and been checked. Each piece goes back into
  * stock or not (a damaged piece stays out), with a note of its condition; sizes that come back
  * send their Notify me messages. The customer is told the refund follows. Needs returns.process.
  */

@@ -166,7 +166,7 @@ export const SECTION_PATHS: Record<ContentSection, { prefix: string; label: stri
 }
 
 /** Pages whose address is their own (not /about/…): editable, never removed or moved. */
-export const FIXED_PAGES = ['/about', '/services/fittings', '/credits'] as const
+export const FIXED_PAGES = ['/about', '/credits'] as const
 
 /** A written page as stored: its words and sections. Its address, section and order are the row's. */
 export const pageDocumentSchema = z.object({
@@ -199,7 +199,17 @@ export function pageDocumentOf(page: ContentPage): PageDocument {
 
 /* ───────────────────────── Journal ───────────────────────── */
 
-export const JOURNAL_CATEGORIES = ['Making', 'Care', 'Fittings', 'Travel'] as const
+export const JOURNAL_CATEGORIES = ['Making', 'Care', 'Travel'] as const
+
+/*
+ * monocuff offers no fittings (MONOCUFF.md §8), so the journal has no Fittings kind: a story stored
+ * under it (or an earlier version of one, restored) reads as Care, the kind nearest to it, rather
+ * than failing its checks and dropping off the journal, and is saved again as Care.
+ */
+const storyCategorySchema = z.preprocess(
+  (value) => (value === 'Fittings' ? 'Care' : value),
+  z.enum(JOURNAL_CATEGORIES, { error: 'Choose the story’s kind.' }),
+)
 export const JOURNAL_THEMES = ['slate', 'sage', 'rust'] as const
 
 export const storyDocumentSchema = z.object({
@@ -207,7 +217,7 @@ export const storyDocumentSchema = z.object({
   description: line('the description for search engines', 300, { min: 50 }),
   /** The italic line under the title. */
   standfirst: line('the standfirst', 300),
-  category: z.enum(JOURNAL_CATEGORIES, { error: 'Choose the story’s kind.' }),
+  category: storyCategorySchema,
   /** Which journal it belongs to: Women, Men or both. */
   side: z.enum(['women', 'men', 'both'], { error: 'Choose Women, Men or both.' }),
   author: line('the author’s name', 60),
@@ -247,7 +257,7 @@ export type JournalIndexDocument = z.output<typeof journalIndexSchema>
 
 /* ───────────────────────── Home pages ───────────────────────── */
 
-/** Each address once in a list: a second time is refused at its place ("gifts.2"). */
+/** Each address once in a list: a second time is refused at its place ("look.2"). */
 function onlyOnce(message: string) {
   return (list: readonly string[], ctx: z.RefinementCtx) => {
     list.forEach((item, index) => {
@@ -278,7 +288,9 @@ const linkOneSideSchema = z
 /**
  * One side's home page (home.women, home.men): the campaign of src/content/campaign.ts. Fields added
  * after the starting content was first loaded (`title`, the one-side words) may be missing from a
- * stored value: the shop then uses the side's own title and the main words.
+ * stored value: the shop then uses the side's own title and the main words. The gifting band's
+ * pieces (`gifts`) went with the band (MONOCUFF.md §8): a value stored with them still parses (the
+ * key is dropped) and is saved again without them.
  */
 export const homeDocumentSchema = z
   .object({
@@ -308,8 +320,6 @@ export const homeDocumentSchema = z
     secondaryOneSide: linkOneSideSchema,
     /** The product beside Shop by category. */
     categoryFeature: z.object({ slug: productSlugSchema, position: cropSchema }),
-    /** The gifting band's pieces, in order: the band shows the first two on sale. */
-    gifts: pieces('gifts', 6),
     /** The journal stories the band shows (their addresses), in order; none: the newest four. */
     journal: z
       .array(addressPart('the story'))
@@ -329,46 +339,25 @@ const serviceRowSchema = z.object({
 })
 
 /**
- * The bands both home pages share (home.bands): gifting, the atelier and the services band.
- * `gifting.on` and `gifting.line` may be missing from a value stored before they were editable: the
- * band then shows, opening with the announcement's first sentence, as it did; `services` likewise,
- * and the band then reads as the starting content (`servicesWith` in src/content/campaign.ts).
+ * The band both home pages share (home.bands): Our services. It may be missing from a value stored
+ * before it was editable: the band then reads as the starting content (`servicesWith` in
+ * src/content/campaign.ts). monocuff has no gifting season, no atelier and no fittings, alterations
+ * or repairs (MONOCUFF.md §8): the gifting band, the atelier band, the fitting link and the
+ * alterations and repairs rows are gone, and a value stored with them still parses (their keys are
+ * dropped) and is saved again without them.
  */
 export const homeBandsSchema = z.object({
-  gifting: z.object({
-    /** The band, and its row under Shop by category, show on both home pages. */
-    on: z.boolean().optional(),
-    title: line('the gifting band’s title', 40),
-    /** The band's first line, under its title. */
-    line: line('the first line', 140).optional(),
-    /** The row under Shop by category that leads to the band. */
-    categoryLabel: line('the row’s words', 48),
-    note: prose('the note', 240),
-  }),
-  atelier: z.object({
-    image: framedPhotoSchema,
-    caption: line('the caption', 120),
-    title: line('the title', 60),
-    intro: prose('the paragraph', 600),
-    details: z
-      .array(z.object({ term: line('the detail', 40), text: prose('the description', 200) }))
-      .length(3, 'The atelier band shows three details.'),
-    services: prose('the line about services', 300),
-  }),
   /**
-   * Our services, at the foot of both pages: its words only. Its links open fixed addresses (Book a
-   * fitting /services/fittings, the chat the store's WhatsApp address, the rows /help/delivery,
-   * /services/fittings#alterations and #repairs); the sentence is set in the house face from 768 px.
+   * Our services, at the foot of both pages: its words only. Its links open fixed addresses (the
+   * chat the store's WhatsApp address, the row /help/delivery); the sentence is set in the house
+   * face from 768 px.
    */
   services: z
     .object({
       title: line('the band’s title', 40),
       sentence: prose('the sentence', 240),
-      fittingLink: line('the fitting link’s words', 48),
       whatsappLink: line('the WhatsApp link’s words', 48),
       delivery: serviceRowSchema,
-      alterations: serviceRowSchema,
-      repairs: serviceRowSchema,
     })
     .optional(),
 })
@@ -409,6 +398,11 @@ export const emptyWordsSchema = z.object({
   sale: line('the line for the Sale', 160),
 })
 
+/*
+ * The collections' words. The fittings tile that filled a short last row, and the list of
+ * collections it was hidden in, went with the fittings (MONOCUFF.md §8): a value stored with them
+ * still parses (their keys are dropped) and is saved again without them.
+ */
 export const collectionsDocumentSchema = z.object({
   /** The paragraph beside a collection's heading, by collection; a collection without one shows its category's description. */
   introductions: z.record(collectionKeySchema, prose('the introduction', 400)),
@@ -423,16 +417,6 @@ export const collectionsDocumentSchema = z.object({
         }
       })
     }),
-  /** The tile that fills a short last row. */
-  fittingsTile: z.object({
-    eyebrow: line('the small line', 40),
-    title: line('the title', 100),
-    text: line('the line', 160),
-    link: linkSchema,
-    image: framedPhotoSchema.omit({ position: true }),
-  }),
-  /** Collections where the fittings tile does not show (gloves and bags are not altered). */
-  fittingsTileHiddenIn: z.array(collectionKeySchema).max(80),
   /** What an empty collection says; missing from a value stored before it was editable (the starting words stand in). */
   empty: emptyWordsSchema.optional(),
 })

@@ -67,8 +67,8 @@ export interface CheckoutFormProps {
 export interface CheckoutWords {
   /** "Free returns within 15 days" */
   returnDays: number
-  /** "Send me Letters from the atelier" */
-  newsletterTitle: string
+  /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them. */
+  newsletter: { title: string; text: string }
 }
 
 /** Server field error keys in the order the fields appear, with the element each one focuses and its label. */
@@ -464,7 +464,8 @@ export function CheckoutForm({
                 />
                 <Checkbox
                   id="co-newsletter"
-                  label={`Send me ${words.newsletterTitle}`}
+                  label={words.newsletter.title}
+                  hint={words.newsletter.text}
                   checked={newsletter}
                   onChange={(event) => setNewsletter(event.currentTarget.checked)}
                 />

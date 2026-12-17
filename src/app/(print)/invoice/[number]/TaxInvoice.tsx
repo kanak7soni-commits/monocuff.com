@@ -79,7 +79,7 @@ export type InvoiceOrder = Pick<
  * when it was placed, so a GSTIN changed later in the office never rewrites an invoice; an order
  * placed before sellers were kept names the starting content's (src/theme/store.ts), which every
  * deployment stores with it (scripts/setup-db.ts). The store's name and the ways to
- * reach client services are the live settings.
+ * reach customer care are the live settings.
  */
 export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: string }) {
   const settings = await getSettings()
@@ -298,7 +298,7 @@ export async function TaxInvoice({ order, back }: { order: InvoiceOrder; back: s
         <footer className={styles.footer}>
           <p>This is a computer-generated invoice and needs no signature.</p>
           <p>
-            {sold.legalName}, {sold.registeredOffice}. Client services {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
+            {sold.legalName}, {sold.registeredOffice}. Customer care {contact.clientServices.phone}, {contact.clientServices.email}. Grievance
             Officer: {contact.grievanceOfficer.name}, {contact.grievanceOfficer.email}.
           </p>
         </footer>

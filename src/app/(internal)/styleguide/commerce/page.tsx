@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The shipment of order MC-0396 in the seeded data, as the account page shows it. */
 const SHIPMENT: TrackingEvent[] = [
   { at: '2026-10-21T13:10:00Z', label: 'Order placed' },
-  { at: '2026-10-22T10:00:00Z', label: 'Packed at the atelier', location: 'Mumbai' },
+  { at: '2026-10-22T10:00:00Z', label: 'Packed', location: 'Mumbai' },
   { at: '2026-10-23T11:35:00Z', label: 'Shipped with Delhivery', location: 'Mumbai' },
   { at: '2026-10-23T17:10:00Z', label: 'Left the sorting centre', location: 'Bhiwandi' },
   { at: '2026-10-26T02:42:00Z', label: 'Arrived at the Mumbai hub', location: 'Andheri East' },
@@ -486,8 +486,8 @@ function firstColourGallery(product: ProductData, colours: Record<string, number
   return galleryForColour(photos, product.colours[0]?.id ?? 0, product.colours.map((colour) => colour.id)).images
 }
 
-/** The atelier's landscape photograph, for the gallery's full-width cell (the shirts are photographed upright). */
-const LANDSCAPE = '/images/editorial/atelier-threading.jpg'
+/** A landscape editorial photograph, for the gallery's full-width cell (the shirts are photographed upright). */
+const LANDSCAPE = '/images/editorial/reading-coat-newspaper.jpg'
 
 /**
  * A product's gallery as the Product board lays it out: the photographs in cells, then a landscape
@@ -506,9 +506,9 @@ function boardGallery(product: ProductData, colours: Record<string, number | nul
     {
       src: LANDSCAPE,
       width: 1600,
-      height: 1068,
-      alt: 'A tailor threads a needle at a work table, a tape measure around the neck',
-      caption: 'Finished by hand.',
+      height: 1067,
+      alt: 'A young man in a loden overcoat reads a newspaper against an amber wall',
+      caption: 'An editorial photograph across both columns.',
       role: 'gallery',
     },
     ...byRole('flat'),

@@ -23,7 +23,7 @@ import styles from './admin-styleguide.module.css'
 type DemoAction = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
 
 const FACTS = factOptions(startingFacts)
-const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/services/fittings', '/women/coats-jackets']
+const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/help/size-guide', '/women/coats-jackets']
 
 const HISTORY: HistoryRow[] = [
   { id: 4, version: 4, label: 'Published', when: 'Today, 3:40 pm', by: 'Priya Nair', sentence: 'Version 4, published today at 3:40 pm by Priya Nair', current: true },
@@ -42,10 +42,10 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
   const [links, setLinks] = useState<LinkValue[]>([
     { label: 'Delivery', href: '/help/delivery' },
     { label: 'Returns & exchanges', href: '/help/returns' },
-    { label: 'Book a fitting', href: '/services/fittings#book' },
+    { label: 'Size guide', href: '/help/size-guide' },
   ])
-  const [link, setLink] = useState<LinkValue>({ label: 'Book a fitting', href: '/help/fitings' })
-  const [photo, setPhoto] = useState<PickedPhoto | null>({ src: '/images/editorial/atelier-threading.jpg', alt: 'A tailor threads a needle at a work table by the window.' })
+  const [link, setLink] = useState<LinkValue>({ label: 'Size guide', href: '/help/size-guid' })
+  const [photo, setPhoto] = useState<PickedPhoto | null>({ src: '/images/products/the-oxford-shirt/sky-front.jpg', alt: 'The Oxford Shirt in sky, laid flat, seen from the front' })
   const [products, setProducts] = useState<PickedProduct[]>(PRODUCTS)
   const [line, setLine] = useState('Free returns within {{returnDays}} days. Click here to read more!')
   const notes = useMemo(() => checkCopy(announcementFields({ on: true, text: line, shortText: 'Free returns', link: { label: 'Returns', href: '/help/returns' } }), { facts: startingFacts }).notes, [line])
@@ -81,7 +81,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
       </AdminSection>
 
       <AdminSection title="PhotoPicker" description="Choose from the library or upload in place (signed-in staff only), with this use's description.">
-        <PhotoPicker legend="Atelier band photograph" value={photo} onChange={setPhoto} canUpload optional errors={{ alt: photo && photo.alt.length < 15 ? 'Describe the photograph in a little more detail: who or what, the colour and the view.' : undefined }} />
+        <PhotoPicker legend="Hero photograph" value={photo} onChange={setPhoto} canUpload optional errors={{ alt: photo && photo.alt.length < 15 ? 'Describe the photograph in a little more detail: who or what, the colour and the view.' : undefined }} />
       </AdminSection>
 
       <AdminSection title="ProductPicker" description="An ordered list of products from the shop; a product no longer in the shop is marked.">

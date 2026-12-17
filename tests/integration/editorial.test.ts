@@ -7,7 +7,7 @@ import { stockLine } from '@/lib/product-display'
 import { getProduct, getStock } from '@/server/catalog'
 import { PRODUCTS } from '@/server/data/catalogue'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, fabrics, products, siteDocuments, variants } from '@/server/db/schema'
+import { contentPages, contentRevisions, fabrics, journalStories, products, siteDocuments, variants } from '@/server/db/schema'
 import { countNewArrivals, getCardStock, getLookPieces, getVariantStock, MAX_PRODUCTS_PER_READ } from '@/server/editorial'
 import { readEditorialPaths } from '@/server/editorial-paths'
 
@@ -141,14 +141,12 @@ describe('readEditorialPaths', () => {
       '/help/faqs',
       '/legal/terms',
       '/about',
-      '/about/atelier',
-      '/services/fittings',
       '/credits',
     ]) {
       expect(paths).toContain(path)
     }
-    // Gift cards are not offered (MONOCUFF.md §5): no page for them.
-    expect(paths).not.toContain('/gift-cards')
+    // Gift cards are not offered (MONOCUFF.md §5), nor fittings, the atelier or careers (§8): no page for them.
+    for (const path of ['/gift-cards', '/services/fittings', '/about/atelier', '/about/careers', '/journal/what-happens-at-a-fitting']) expect(paths).not.toContain(path)
     const rows = await db.select({ slug: fabrics.slug }).from(fabrics)
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) expect(paths).toContain(`/fabrics/${row.slug}`)
@@ -189,6 +187,74 @@ describe('a database loaded before gift cards were taken out (MONOCUFF.md §5)',
     }
     expect(await readEditorialPaths()).not.toContain('/gift-cards')
     expect(await db.select().from(contentPages).where(eq(contentPages.href, '/credits'))).toHaveLength(1)
+  })
+})
+
+describe('a database loaded before fittings, the atelier and careers were taken out (MONOCUFF.md §8)', () => {
+  it('loses those pages, the fitting story, their versions and the menus’ links to them with migration 0012, and names Customer care', async () => {
+    type Link = { label: string; href: string }
+    type Menus = { nav: { men: Link[] }; services?: Link[]; menuLinks: Link[]; footer: { newsletter: { title: string; text: string }; columns: { title: string; links: Link[] }[] } }
+    // As the earlier starting content stored them: the fixed fittings page, the atelier and careers
+    // pages, the fitting story, each with a version, and the links to them.
+    const [credits] = await db.select().from(contentPages).where(eq(contentPages.href, '/credits'))
+    const pages = await db
+      .insert(contentPages)
+      .values([
+        { href: '/services/fittings', section: 'house', slug: 'fittings', fixed: true, sort: 97, published: credits!.published, status: 'published' },
+        { href: '/about/atelier', section: 'house', slug: 'atelier', sort: 98, published: credits!.published, status: 'published' },
+        { href: '/about/careers', section: 'house', slug: 'careers', sort: 99, published: credits!.published, status: 'published' },
+      ])
+      .returning({ id: contentPages.id })
+    const [wool] = await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))
+    const [story] = await db
+      .insert(journalStories)
+      .values({ slug: 'what-happens-at-a-fitting', published: wool!.published, status: 'published', storyDate: '2026-10-02', publishedAt: new Date() })
+      .returning({ id: journalStories.id })
+    await db.insert(contentRevisions).values([
+      ...pages.map((page) => ({ kind: 'page' as const, ref: String(page.id), version: 1, snapshot: credits!.published, state: 'published' as const, note: 'Starting content' })),
+      { kind: 'story' as const, ref: String(story!.id), version: 1, snapshot: wool!.published, state: 'published' as const, note: 'Starting content' },
+    ])
+    const menus = async () => (await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.menus')))[0]!.published as Menus
+    const before = await menus()
+    const atelier = { label: 'The atelier', href: '/about/atelier' }
+    const fittings = { label: 'Fittings & repairs', href: '/services/fittings' }
+    const careers = { label: 'Careers', href: '/about/careers' }
+    const book = { label: 'Book a fitting', href: '/services/fittings#book' }
+    const older: Menus = {
+      ...before,
+      nav: { ...before.nav, men: [...before.nav.men, book] },
+      services: [{ label: 'Free sleeve and hem alterations', href: '/services/fittings#alterations' }, book],
+      menuLinks: [before.menuLinks[0]!, book, ...before.menuLinks.slice(1)],
+      footer: {
+        ...before.footer,
+        newsletter: { title: 'Letters from the atelier', text: 'A monthly letter about fabric, making and new arrivals.' },
+        columns: [
+          ...before.footer.columns.map((c, i) => (i === 0 ? { ...c, title: 'Client services' } : i === 1 ? { ...c, links: [c.links[0]!, atelier, ...c.links.slice(1), fittings, careers] } : c)),
+          // A column of nothing but removed pages goes with them.
+          { title: 'Visit us', links: [atelier, fittings] },
+        ],
+      },
+    }
+    await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.menus'))
+    expect(await readEditorialPaths()).toEqual(expect.arrayContaining(['/services/fittings', '/about/atelier', '/about/careers', '/journal/what-happens-at-a-fitting']))
+
+    // The migration's statements, as scripts/migrate.ts runs them; a second run changes nothing.
+    const statements = readFileSync('drizzle/0012_remove_fittings_atelier_careers.sql', 'utf8').split('--> statement-breakpoint')
+    for (const run of [1, 2]) {
+      for (const statement of statements) await db.execute(sql.raw(statement))
+      for (const href of ['/services/fittings', '/about/atelier', '/about/careers']) {
+        expect(await db.select().from(contentPages).where(eq(contentPages.href, href)), `${href}, run ${run}`).toEqual([])
+      }
+      expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'what-happens-at-a-fitting'))).toEqual([])
+      for (const page of pages) expect(await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'page'), eq(contentRevisions.ref, String(page.id))))).toEqual([])
+      expect(await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'story'), eq(contentRevisions.ref, String(story!.id))))).toEqual([])
+      // Every other link stays where it was; the column is Customer care and the newsletter is monocuff's.
+      expect(await menus(), `run ${run}`).toEqual(before)
+    }
+    const paths = await readEditorialPaths()
+    for (const path of ['/services/fittings', '/about/atelier', '/about/careers', '/journal/what-happens-at-a-fitting']) expect(paths).not.toContain(path)
+    expect(await db.select().from(contentPages).where(eq(contentPages.href, '/credits'))).toHaveLength(1)
+    expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'wool-that-lasts'))).toHaveLength(1)
   })
 })
 
