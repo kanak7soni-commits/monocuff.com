@@ -11,7 +11,7 @@ import { NotFoundBody } from './index'
 
 const NOT_FOUND: Metadata = {
   title: 'Page not found',
-  description: 'The link may be out of date, or the page may have moved.',
+  description: 'The link may be out of date, or the page may have moved. Every shirt is still here.',
 }
 
 /** The 404's title and description. Next.js adds noindex to 404s. */

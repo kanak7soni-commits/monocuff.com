@@ -22,9 +22,10 @@ async function helpfulLinks(scope: ShopScope) {
 }
 
 /**
- * The body of the 404 page: a pattern piece on pattern paper (illustration only, no text on
- * it), "We can’t find that page", a site search and four helpful links. Self-contained, so it
- * can sit between any header and footer; the page supplies `<main>`.
+ * The body of the 404 page: a drawing on marker paper (illustration only, no text on it; the
+ * pictures to come replace the pattern piece with a shirt's), "We can’t find that page" with the
+ * voice's line (design/brand/voice.md: every shirt is still here), a site search and four helpful
+ * links. Self-contained, so it can sit between any header and footer; the page supplies `<main>`.
  */
 export async function NotFoundBody({ className, scope: given }: NotFoundBodyProps) {
   const scope = given ?? (await getShopScope())
@@ -40,7 +41,7 @@ export async function NotFoundBody({ className, scope: given }: NotFoundBodyProp
       <div className={styles.text}>
         <div className={styles.heading}>
           <h1 className={styles.title}>We can’t find that page</h1>
-          <p className={styles.lede}>The link may be out of date, or the page may have moved.</p>
+          <p className={styles.lede}>The link may be out of date, or the page may have moved. Every shirt is still here.</p>
         </div>
 
         <Form action="/search" role="search" className={styles.search}>

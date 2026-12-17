@@ -8,7 +8,7 @@ test.describe('page not found', () => {
     expect(response?.status()).toBe(404)
     await expect(page).toHaveTitle('Page not found | monocuff')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
-    await expect(page.getByText('The link may be out of date, or the page may have moved.')).toBeVisible()
+    await expect(page.getByText('The link may be out of date, or the page may have moved. Every shirt is still here.')).toBeVisible()
 
     const links = page.getByRole('navigation', { name: 'Helpful links' }).getByRole('link')
     // New in, the first category with shirts in it, tracking and customer care.
