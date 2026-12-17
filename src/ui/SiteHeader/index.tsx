@@ -96,7 +96,7 @@ async function headerData(menus: SiteSettings['menus'], scope: ShopScope) {
         count: counts.get(item.href),
       }))
 
-    // "Women’s coats & jackets" while both sides are open; "Coats & jackets" with one, where the side's
+    // "Men’s linen shirts" while both sides are open; "Linen shirts" with one, where the side's
     // name only told the sides apart (§3).
     const owner = side === 'men' ? 'Men’s' : 'Women’s'
     for (const c of categories) {

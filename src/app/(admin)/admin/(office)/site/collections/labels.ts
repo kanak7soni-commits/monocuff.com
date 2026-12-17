@@ -29,7 +29,7 @@ const LOOK_ROW_LABELS: Record<string, string> = {
 
 /**
  * What a collection's editor calls a field in its notes and problems ("Words beside the heading",
- * "Caption"), by the field's path in the collection words ("introductions.women/coats-jackets",
+ * "Caption"), by the field's path in the collection words ("introductions.men/oxford-shirts",
  * "lookRows.0.caption"); a label already written for staff (problemsElsewhere) is kept as it is.
  */
 export function collectionFieldLabel(path: string): string {

@@ -12,7 +12,7 @@ export interface ProductPath {
 }
 
 /**
- * The product addresses the shop answers to (/products/the-ink-coat…): every active product, each
+ * The product addresses the shop answers to (/products/the-oxford-shirt…): every active product, each
  * with its side, whatever the sides open, so src/proxy.ts can tell a product of a side that is off
  * (the closed-side page, spec/SIDES.md §18.2) from an unknown or archived one (the ordinary 404).
  * Read straight from the database, without 'use cache', because src/proxy.ts calls it before any

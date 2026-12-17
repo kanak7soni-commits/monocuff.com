@@ -96,7 +96,7 @@ export function ProductCard({
           />
         ) : null}
       </div>
-      {/* Named by its words, in reading order: "New season The Ink Coat in double-faced wool ₹68,500 3 colours". */}
+      {/* Named by its words, in reading order: "New season The Oxford Shirt in Oxford cotton ₹999 4 colours". */}
       <Link href={product.href} className={styles.link}>
         {label ? (
           <span className={styles.label}>

@@ -22,7 +22,7 @@ export interface CollectionViewProps {
 }
 
 /**
- * A collection page's body, shared by the shop (/women/coats-jackets) and the staff preview of the
+ * A collection page's body, shared by the shop (/men/oxford-shirts) and the staff preview of the
  * collection words' draft (/admin/preview/collections/…): the breadcrumb, the heading, its count
  * and introduction, then the view the address asks for (filters, sort, "Load more"), which reads
  * searchParams and streams in behind a placeholder of the same shape, with the "shop the look" row

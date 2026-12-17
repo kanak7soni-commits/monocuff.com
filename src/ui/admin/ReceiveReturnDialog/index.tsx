@@ -10,7 +10,7 @@ import styles from './ReceiveReturnDialog.module.css'
 
 export interface ReceiveLine {
   id: number
-  /** "The Moss Crew in Moss, size S" */
+  /** "The Denim Shirt in Indigo, size S" */
   title: string
   quantity: number
   /** Why the customer sent it back. */

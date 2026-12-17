@@ -43,7 +43,7 @@ export interface Campaign {
   hero: CampaignImage
   /** The phone's photograph (about 1 : 1.08), when a different frame suits a narrow screen. */
   phoneHero: CampaignImage
-  /** The italic line under the photograph: "The Ink Coat in double-faced wool." The model's height and size come from the first piece of the look. */
+  /** The italic line under the photograph: "The Oxford Shirt in sky." The model's height and size come from the first piece of the look. */
   heroTitle: string
   /** Catalogue slugs of the pieces worn in the photograph, in order. */
   look: string[]

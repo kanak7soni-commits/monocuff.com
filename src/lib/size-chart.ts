@@ -160,7 +160,7 @@ export interface SizeGuideColumn {
 export interface SizeGuideTable {
   /** "All measurements in centimetres" */
   caption: string
-  /** Column groups over the header ("Body measurements", "Coat, laid flat"); null when there is one group. */
+  /** Column groups over the header ("Body measurements", "Shirt, laid flat"); null when there is one group. */
   groups: { label: string; span: number }[] | null
   columns: SizeGuideColumn[]
   rows: { size: string; cells: string[] }[]
@@ -421,10 +421,11 @@ function lengthIn(cm: number, unit: Unit): string {
 }
 
 /**
- * Where a long garment will fall on someone of this height: "It will fall about 23 cm below
- * your knee, at the lower calf.", "It will finish about 6 cm above your knee.", "It will reach
- * your ankle. We suggest shortening the hem by about 4 cm." Null for pieces that finish well
- * above the knee (jackets, knitwear), where the knee is no guide.
+ * Where a long garment will fall on someone of this height: "It will finish just below your knee.",
+ * "It will fall about 23 cm below your knee, at the lower calf.", "It will reach your ankle. We
+ * suggest shortening the hem by about 4 cm." Null for a shirt, which finishes well above the knee,
+ * where the knee is no guide: the size guide asks for a height only for a garment long enough (a
+ * kurta, say, should the owner add one).
  */
 export function lengthNote({ lengthCm, heightCm, unit }: { lengthCm: number; heightCm: number; unit: Unit }): string | null {
   const hem = NECK_BASE * heightCm - lengthCm

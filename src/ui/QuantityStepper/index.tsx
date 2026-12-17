@@ -7,7 +7,7 @@ export interface QuantityStepperProps {
   min?: number
   max: number
   onChange: (value: number) => void
-  /** Names the quantity, including the item: "Quantity of the Ink Coat". */
+  /** Names the quantity, including the item: "Quantity of the Oxford Shirt". */
   label: string
   disabled?: boolean
   className?: string
@@ -16,7 +16,7 @@ export interface QuantityStepperProps {
 /**
  * − value + with 44 px targets on touch. The buttons stay focusable at the limits (they are
  * `aria-disabled`, not removed from the tab order) so keyboard users keep their place, and each
- * change is announced: "Quantity of the Ink Coat: 2".
+ * change is announced: "Quantity of the Oxford Shirt: 2".
  */
 export function QuantityStepper({ value, min = 1, max, onChange, label, disabled = false, className }: QuantityStepperProps) {
   const atMin = disabled || value <= min

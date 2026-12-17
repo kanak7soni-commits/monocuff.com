@@ -51,7 +51,7 @@ export interface EmptyWords {
   sale: string
 }
 
-/** The key of a collection's words: "women/coats-jackets", "men/new-in", "women/sale". */
+/** The key of a collection's words: "men/oxford-shirts", "men/new-in", "men/sale". */
 export function collectionKey(side: Side, kind: CollectionKind, slug: string): string {
   return `${side}/${kind === 'category' ? slug : kind}`
 }

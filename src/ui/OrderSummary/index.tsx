@@ -10,10 +10,10 @@ import styles from './OrderSummary.module.css'
 export interface SummaryLine {
   id: number | string
   name: string
-  /** "in double-faced wool" */
+  /** "in Oxford cotton" */
   fabricLine: string
   colourName: string
-  /** "Size S (UK 8)", "Size 40", "One size" (from sizeLabel in src/lib/sizes). */
+  /** "Size S (38)", "Size 4XL", "One size" (from sizeLabel in src/lib/sizes). */
   sizeLabel: string
   quantity: number
   unitPrice: Paise
@@ -59,7 +59,7 @@ function wholeRupees(amount: Paise): Paise {
   return Math.round(amount / 100) * 100
 }
 
-/** "Ink, size S (UK 8)" from the colour and the size label. */
+/** "Sky, size S (38)" from the colour and the size label. */
 export function lineDetail(line: Pick<SummaryLine, 'colourName' | 'sizeLabel'>): string {
   const size = line.sizeLabel.charAt(0).toLowerCase() + line.sizeLabel.slice(1)
   return `${line.colourName}, ${size}`

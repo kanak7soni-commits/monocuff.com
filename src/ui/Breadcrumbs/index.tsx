@@ -11,7 +11,7 @@ export interface BreadcrumbsProps {
   className?: string
 }
 
-/** "Women / Coats & jackets". The last item is the current page (`aria-current="page"`). */
+/** "Home / Oxford shirts". The last item is the current page (`aria-current="page"`). */
 export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
   if (items.length === 0) return null
   const last = items.length - 1

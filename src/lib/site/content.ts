@@ -402,7 +402,7 @@ export type HomeMakingBand = NonNullable<HomeBandsDocument['making']>
 
 /* ───────────────────────── Collections ───────────────────────── */
 
-/** A collection's key: "women/coats-jackets", "men/new-in", "women/sale". */
+/** A collection's key: "men/oxford-shirts", "men/new-in", "men/sale". */
 export const collectionKeySchema = z
   .string()
   .trim()

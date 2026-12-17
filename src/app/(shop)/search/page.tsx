@@ -24,7 +24,7 @@ import { SearchField } from './SearchField'
 import styles from './search.module.css'
 
 /*
- * The search results page (/search?q=trench), from the Search board: the search form, the query
+ * The search results page (/search?q=linen), from the Search board: the search form, the query
  * and how many items it found, the results as product cards, and when nothing matches, a hint,
  * popular searches, the categories and what is new. The address carries the query, so the whole
  * view streams in behind a placeholder of the same shape. Kept out of search engines.
@@ -178,15 +178,15 @@ function SearchForm({ query }: { query: string }) {
   )
 }
 
-/** A category's label in search: "Women’s coats & jackets" with both sides open, "Coats & jackets" with one (§3). */
+/** A category's label in search: "Men’s linen shirts" with both sides open, "Linen shirts" with one (§3). */
 function categoryLabel(side: Side, name: string, scope: ShopScope): string {
   return scope.only ? name : `${side === 'men' ? 'Men’s' : 'Women’s'} ${name.toLowerCase()}`
 }
 
 /**
  * Categories whose names match the search, on the sides open, with how many items each holds. With
- * one side open the side's own words are dropped from the query first (§8.1), so "women’s coats"
- * still finds Coats & jackets in a women's shop, and a query of nothing else lists them all.
+ * one side open the side's own words are dropped from the query first (§8.1), so "men’s linen"
+ * still finds Linen shirts in a men's shop, and a query of nothing else lists them all.
  */
 async function matchingCategories(q: string, scope: ShopScope) {
   const terms = searchTerms(q, scope)

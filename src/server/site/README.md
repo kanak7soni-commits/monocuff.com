@@ -469,7 +469,7 @@ Besides store.ts, these are fixed in code on purpose:
   confirmation and delivery emails help with size first (an exchange or a return, both free, within
   the return window).
 - **The size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): which chart a product's size
-  guide, size finder and conversion line ("S is UK 8 and EU 36.") use. The charts' measurements are
+  guide, size finder and conversion line ("M (40) fits a 38 to 40 in (97 to 102 cm) chest.") use. The charts' measurements are
   edited in Catalogue, Size guide, and a product may be sold in any size typed, but a new kind of
   sizing needs its own chart, finder rules and conversion in code.
 - **The woven labels** (`PRODUCT_LABELS`: New season, Bestseller): a DESIGN.md component (the neck
@@ -561,7 +561,7 @@ side is closed, a story for a closed side only, are not shown) and every pick be
 
 | Pick or band | When it is not shown, or holds fewer | Function |
 |---|---|---|
-| The look | pieces not shown leave it; one left: "Shop the Ink Coat"; none: the caption stands alone. The caption's model line comes from the first piece shown | `shownPicks`, `heroModelLine` |
+| The look | pieces not shown leave it; one left: "Shop the Oxford Shirt"; none: the caption stands alone. The caption's model line comes from the first piece shown | `shownPicks`, `heroModelLine` |
 | The primary button | "Shop new in" to the side's New in, so the page keeps its one filled button | `primaryLink` |
 | The secondary link | left out (the button stands alone); with one side open, the one-side link when written | `secondaryLink` |
 | The photograph beside Shop by category | the newest piece shown in the first category of the index that holds one, cropped at the centre; with none, the index takes the full width | `homePicks` (`featureStandIn`) |
@@ -627,7 +627,7 @@ from prefetching the shop (`keepOfficeOffShop`) so the shop's visit after Publis
 **Data** (migration drizzle/0007_catalogue_lists.sql): `categories.version`, `updated_at`,
 `updated_by` (the version a form was opened at is checked, as for documents); `fabrics.swatch_width`,
 `swatch_height` (an uploaded swatch's size; a built-in one's is in src/data/images.json),
-`swatch_alt` (null reads "Loden, close up", as the shop always said), `one_side` (`FabricOneSide`:
+`swatch_alt` (null reads "Oxford cotton, close up", as the shop always said), `one_side` (`FabricOneSide`:
 "Wording for one side" for "Used for" and the description, SIDES.md §9, §12.2), `version`,
 `updated_at`, `updated_by`; an index on `newsletter_subscribers.consent_at`. The migration also
 gives Irish linen its Men-only "Used for" ("Shirts", SIDES.md §9), as the seed does
@@ -642,7 +642,7 @@ gives Irish linen its Men-only "Used for" ("Shirts", SIDES.md §9), as the seed 
 | `readCollectionSlugs()`, `readHiddenCollectionPaths()` (src/server/listing-paths.ts, uncached) | The proxy's collections list leaves hidden categories out, so their addresses answer a real 404 at once; a category added answers 200 at once (the collection page renders on its first visit: `generateStaticParams` lists the categories at build time, dynamic params do the rest). |
 | `getSettings()` (tags `site:settings`, `site:categories`) | The menus without any link to a hidden category's collection (`menusWithout`, src/lib/site/catalogue.ts); the stored menus keep the links, so showing it again brings them back. |
 | `getFabrics()` (tags `catalog`, `site:settings`) | Order, words, swatch (built-in or from the library, with its size and description) and "Used for" and the description in the wording for the sides open now (`fabricWording`; as stored with both open). /fabrics, /fabrics/[slug] (a fabric added renders on its first visit), Shop by fabric, the mega menu and search read it. |
-| `readEditorialPathsWithSides()` | Each fabric page with the side of all its active products (Loden: men; Irish linen, with nothing on sale, and a fabric with pieces on both sides: null), so the proxy answers a fabric only a closed side uses with the closed-side page. |
+| `readEditorialPathsWithSides()` | Each fabric page with the side of all its active products (Oxford cotton: men; a fabric with nothing on sale, and a fabric with pieces on both sides: null), so the proxy answers a fabric only a closed side uses with the closed-side page. |
 | `getSizeCharts()` | The size guide page (`sizeChart` sections) and, through the product page (`SizeHelp.charts`), the size guide drawer, its size finder and the lines under the size buttons (`conversionLine`, `sizeRangeLine`, `usualSizeOptions`, `sizeGuideTable` take the charts; `STARTING_BODY_CHARTS` for the styleguide and tests). The product page reads them together with its address (`Promise.all([params, getSizeCharts()])`), so the shared shell `/products/[slug]` carries `site:doc:size-charts` and the drawer shows a saved chart on the first visit after it (read after the address, the first visit drew the old chart; see "Publishing shows at once: the route's shared shell" above). |
 | Root layout (src/app/layout.tsx) | `appearanceStyle(settings.appearance, getDyeBook())` on `<html style>`: only the named colours, house face and wordmark spacing that differ from tokens.css, so the starting appearance sets nothing (no `style` attribute) and every page is exactly as before. `generateViewport` gives `themeColor` the page background (`themeColourOf`). |
 
@@ -693,10 +693,10 @@ the tags and path lists):
 | `updateCategory(actor, id, input, version)` | content.edit | Rename, describe; a menu link that read the old name follows; a stale form is refused with who saved |
 | `setCategoryHidden(actor, id, hidden)` | content.edit | Hide or show (no version: pressing twice does no harm) |
 | `moveCategory(actor, id, 'up' \| 'down')` | content.edit | Within its side; the side keeps the places in the shared order it had |
-| `removeCategory(actor, id, version)` | content.edit | Refused while products use it ("Coats & jackets cannot be removed: 5 products are in it…", counted again inside the transaction under the category's lock) or a page, story or home page links to it; its menu links go with it |
+| `removeCategory(actor, id, version)` | content.edit | Refused while products use it ("Oxford shirts cannot be removed: 2 products are in it…", counted again inside the transaction under the category's lock) or a page, story or home page links to it; its menu links go with it |
 | `listOfficeFabrics()`, `getOfficeFabric(id)`, `fabricFormValue(fabric)` | content.view | Every fabric in order with the products made in it |
 | `addFabric`, `updateFabric(…, version)`, `moveFabric`, `removeFabric(…, version)` | content.edit | `fabricSchema` (name, origin, weight, description, used for, swatch with its description, wording for one side) and the copy checks; the address checked (`fabricAddressProblem`); removal refused while a product is made in it (naming them) or a page links to it; expires `catalog` and the proxy's `editorial` |
-| `photographUsage()` (usage.ts) | | Counts each fabric's swatch ("Loden (fabric swatch)"), so the library says where and refuses to remove it |
+| `photographUsage()` (usage.ts) | | Counts each fabric's swatch ("Oxford cotton (fabric swatch)"), so the library says where and refuses to remove it |
 | `listSubscribers(filter)`, `subscriberCounts()`, `exportSubscribers(filter)` | newsletter.manage (the screen and route check) | Search by part of the address and by the day they signed up (India), who receives it, who left, everyone; counts (receive it, last 30 days, left) |
 | `removeSubscriber(actor, email)` | newsletter.manage | Deletes the address, audited masked ("pr•••@example.in") |
 

@@ -45,7 +45,7 @@ export interface DrawerProps {
    * visually hidden but still names the dialog; the custom header must offer its own close button.
    */
   header?: ReactNode
-  /** A muted line under the title ("The Ink Coat" under "Size guide"); it also describes the dialog. */
+  /** A muted line under the title ("The Oxford Shirt" under "Size guide"); it also describes the dialog. */
   subtitle?: string
   className?: string
   /** Extra class on the title row (for example the size guide's wider padding). */

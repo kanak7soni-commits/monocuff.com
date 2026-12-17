@@ -348,7 +348,7 @@ export function productJsonLd(product: ProductLdInput, settings: OfferSettings, 
 
 /* ───────────────────────── Breadcrumbs ───────────────────────── */
 
-/** The same items as the <Breadcrumbs> component: "Women / Coats & jackets / The Ink Coat". */
+/** The same items as the <Breadcrumbs> component: "Home / Oxford shirts / The Oxford Shirt". */
 export function breadcrumbJsonLd(items: readonly { label: string; href?: string }[]): JsonLdDocument {
   return {
     '@context': SCHEMA,

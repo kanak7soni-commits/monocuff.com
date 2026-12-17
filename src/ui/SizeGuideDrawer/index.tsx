@@ -40,7 +40,7 @@ export interface SizeHelp {
 export interface SizeGuideDrawerProps {
   open: boolean
   onClose: () => void
-  /** "The Ink Coat", shown under the title. */
+  /** "The Oxford Shirt", shown under the title. */
   productName: string
   system: SizeSystem
   /** The product's sizes in order; the chart shows these rows. */
@@ -53,7 +53,7 @@ export interface SizeGuideDrawerProps {
   fitNote?: string | null
   /** The model's height and size (`product.details.model`). */
   model?: { heightCm: number; size: string } | null
-  /** What the garment is called in "Coat, laid flat". Default "Garment". */
+  /** What the garment is called in "Shirt, laid flat". Default "Garment". */
   garment?: string
   /**
    * Live stock by size for the colour shown. The size finder then never recommends a sold-out

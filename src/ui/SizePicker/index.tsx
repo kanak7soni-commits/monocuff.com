@@ -46,7 +46,7 @@ export interface SizePickerProps {
 /**
  * Size buttons in a fieldset ("Size: S"), as on the Product and Components boards: "Only 2 left"
  * under a low size with a corner in the thread's colour, a sold-out size dashed and struck through with "Sold
- * out", the conversion line under the row ("S is UK 8 and EU 36.") and the size guide beside it.
+ * out", the conversion line under the row ("M (40) fits a 38 to 40 in (97 to 102 cm) chest.") and the size guide beside it.
  * Choosing a sold-out size opens Notify me in place.
  */
 export function SizePicker({

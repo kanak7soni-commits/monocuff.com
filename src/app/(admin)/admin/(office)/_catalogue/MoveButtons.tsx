@@ -8,7 +8,7 @@ import { toast } from '@/ui/Toast'
 import styles from './catalogue.module.css'
 
 export interface MoveButtonsProps {
-  /** What the row is called: "Move Knitwear up". */
+  /** What the row is called: "Move Linen shirts up". */
   name: string
   first: boolean
   last: boolean
@@ -19,7 +19,7 @@ export interface MoveButtonsProps {
 
 /**
  * Up and Down for a row of a saved list (Categories, Fabrics): each press saves the new order at
- * once, says where the row went ("Knitwear moved to position 2 of 6.") and keeps the keyboard on
+ * once, says where the row went ("Linen shirts moved to position 2 of 5.") and keeps the keyboard on
  * the button pressed, which moves with its row when the page refreshes.
  */
 export function MoveButtons({ name, first, last, action, hidden }: MoveButtonsProps) {

@@ -118,8 +118,8 @@ export function deliveryRowLabel(method: 'standard' | 'express', arrives: string
 }
 
 /**
- * Product names as a phrase: "The Ink Coat", "The Ink Coat and the Bias Slip", "The Ink Coat, the
- * Bias Slip and the Roll-neck". A leading "The" is lowered after the first name.
+ * Product names as a phrase: "The Oxford Shirt", "The Oxford Shirt and the Linen Shirt", "The Oxford Shirt, the
+ * Linen Shirt and the Denim Shirt". A leading "The" is lowered after the first name.
  */
 export function itemNames(names: readonly string[]): string {
   const lowered = names.map((n, i) => (i > 0 ? n.replace(/^The /, 'the ') : n))

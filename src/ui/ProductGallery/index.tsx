@@ -16,14 +16,14 @@ export interface GalleryImage {
   height: number
   /** What is in the frame. */
   alt: string
-  /** "From the back. The dropped shoulder leaves room for knitwear underneath." */
+  /** "From the back, with the box pleat below the yoke." */
   caption?: string | null
   /** main, gallery, detail, alternate or flat (the technical drawing). */
   role?: string
 }
 
 export interface ProductGalleryProps {
-  /** "The Ink Coat": names the gallery and the enlarged view ("Photographs of the Ink Coat"). */
+  /** "The Oxford Shirt": names the gallery and the enlarged view ("Photographs of the Oxford Shirt"). */
   productName: string
   /** A different name for the gallery and the enlarged view, where a page shows two for one product. */
   label?: string

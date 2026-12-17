@@ -92,7 +92,7 @@ async function collectionSlugs(maxAge = COLLECTIONS_TTL_MS): Promise<Record<'wom
 }
 
 /*
- * Products (/products/the-ink-coat) are prerendered too, and an unknown one would likewise be
+ * Products (/products/the-oxford-shirt) are prerendered too, and an unknown one would likewise be
  * served the shared shell with a 200 first, so it is answered here from the products on sale,
  * kept for a minute in the same way. A change made in the office on this server (a product
  * published, archived or moved to draft) makes the list be read again at once

@@ -54,10 +54,10 @@ const upiLimit = (rules: Pick<ShopRules, 'upiMaxPerTransaction'>) => `UPI is ava
 /** Raised inside the order transaction when stock ran out or the bag changed; rolls the transaction back. */
 class StockShortage extends Error {}
 
-/** Raised inside the order transaction when a piece stopped being on sale between the check and the transaction (a side turned off). */
+/** Raised inside the order transaction when a shirt stopped being on sale between the check and the transaction (a side turned off). */
 class BecameUnavailable extends Error {
   constructor(readonly variantIds: number[]) {
-    super('A piece is no longer available')
+    super('An item is no longer available')
   }
 }
 

@@ -19,7 +19,7 @@ export interface EditorialPath {
  * /about, /credits…), from the database (src/server/site/stored.ts; the
  * starting content until it has been loaded). The side lets the proxy tell an address of a side
  * that is closed from an unknown one (spec/SIDES.md §2.5, §18.2). A fabric carries the side of all
- * its active products when they are all on one side (Loden: men), and null otherwise (both sides,
+ * its active products when they are all on one side (Oxford cotton: men), and null otherwise (both sides,
  * a unisex piece, or nothing on sale: Irish linen), so it leaves with that side (SIDES.md §9). Read
  * without 'use cache', because src/proxy.ts calls it before any page renders.
  */

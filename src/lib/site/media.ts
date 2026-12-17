@@ -44,7 +44,7 @@ export interface LibraryPhoto {
 
 const table = images as Record<string, { credit?: string; width: number; height: number }>
 
-/** "/images/editorial/wool-flannel.jpg" → "Wool flannel"; "/images/products/the-oxford-shirt/sky-back.jpg" → "The oxford shirt, sky back". */
+/** "/images/fabrics/oxford-cotton.jpg" → "Oxford cotton"; "/images/products/the-oxford-shirt/sky-back.jpg" → "The oxford shirt, sky back". */
 export function builtInName(src: string): string {
   const parts = src.replace(/^\/images\//, '').replace(/\.[a-z]+$/i, '').split('/')
   const words = (s: string) => s.replace(/^\d+-/, '').replace(/-/g, ' ')

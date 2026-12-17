@@ -136,7 +136,7 @@ export function normaliseShownWhen(when: readonly ShopState[] | undefined | null
 
 /* ───────────────────────── Addresses (§12.5, §17) ───────────────────────── */
 
-/** The path of an address, without its query and fragment ("/men/knitwear?sort=new" → "/men/knitwear"). */
+/** The path of an address, without its query and fragment ("/men/linen-shirts?sort=new" → "/men/linen-shirts"). */
 function pathOf(href: string): string {
   return href.trim().split(/[?#]/)[0] ?? ''
 }
@@ -191,9 +191,9 @@ const normaliseWord = (word: string) =>
 
 /**
  * What a search looks for (§8.1). With both sides open: the query as typed. With one side open, the
- * open side's own words are dropped ("Women’s coats" looks for "coats" in a women's shop); a query
+ * open side's own words are dropped ("Men’s linen" looks for "linen" in a men's shop); a query
  * made only of them (`everything`) lists every piece on sale. The closed side's words stay, so
- * "men’s coats" in a women's shop finds nothing.
+ * "women’s shirts" in a men's shop finds nothing.
  */
 export function searchTerms(query: string, scope: ShopScope): { text: string; everything: boolean } {
   const text = query.trim()

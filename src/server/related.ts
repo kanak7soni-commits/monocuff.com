@@ -12,7 +12,7 @@ import { getShopScope } from './site/sides'
 /**
  * The product page's rails, read for one product: "Complete the look" (the pieces chosen to wear
  * with it, from `details.completeTheLook`) and "You may also like" (the rest of its category),
- * with the category's link and real count ("All coats & jackets (5)"). Cached like the cards
+ * with the category's link and real count ("All Oxford shirts (2)"). Cached like the cards
  * themselves (a minute, tags "catalog" and "stock"), so both rails are part of the static shell.
  *
  * Both follow the sellable rule (spec/SIDES.md §2.4, §7): a piece whose side is off leaves them.
@@ -70,7 +70,7 @@ async function completeTheLookIn(slug: string, state: ShopState): Promise<Produc
 }
 
 export interface CategoryLink {
-  /** "All coats & jackets (5)" */
+  /** "All Oxford shirts (2)" */
   label: string
   href: string
   /** Every product on sale in the collection, this one included (as the collection page counts them). */

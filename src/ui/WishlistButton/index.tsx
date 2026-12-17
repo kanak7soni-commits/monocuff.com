@@ -63,7 +63,7 @@ export function WishlistSync({ productIds }: WishlistSyncProps) {
 
 export interface WishlistButtonProps {
   productId: number
-  /** As the product is named: "The Ink Coat". */
+  /** As the product is named: "The Oxford Shirt". */
   productName: string
   /** Whether it was in the wishlist when the page was rendered. */
   initiallySaved: boolean

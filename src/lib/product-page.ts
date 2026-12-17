@@ -65,7 +65,7 @@ export function careSummary(care: readonly CareInstruction[]): string | null {
   return (dry ?? care.find((c) => c.symbol === 'hand-wash') ?? care[0])?.label ?? null
 }
 
-/** The fibre lines on the satin care label: "100% virgin wool", "Lining 100% cupro". */
+/** The fibre lines on the satin care label: "100% cotton", and a lining's as "Lining 100% cotton". */
 export function careLabelLines(details: { outer?: string; composition: string; lining?: string }): string[] {
   const outer = (details.outer ?? details.composition.replace(/^Outer:\s*/i, '')).split(/[,.]/)[0]?.trim()
   const lines = outer ? [outer] : []

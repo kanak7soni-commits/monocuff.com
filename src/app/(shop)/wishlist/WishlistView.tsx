@@ -57,12 +57,12 @@ function itemCount(count: number): string {
   return count === 1 ? '1 item' : `${count} items`
 }
 
-/** "the Ink Coat", for sentences. */
+/** "the Oxford Shirt", for sentences. */
 function shortName(name: string): string {
   return name.replace(/^The /, 'the ')
 }
 
-/** "The Ink Coat has", "The Driving Gloves have" */
+/** "The Oxford Shirt has"; a name ending in s "have" */
 function hasOrHave(name: string): string {
   return /s$/.test(name) ? `${name} have` : `${name} has`
 }

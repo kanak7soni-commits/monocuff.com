@@ -24,7 +24,7 @@ import { getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 
 /**
- * Collection pages (/women/coats-jackets, /men/new-in, /women/sale) and the search results count.
+ * Collection pages (/men/oxford-shirts, /men/new-in, /men/sale) and the search results count.
  * Kept apart from catalog.ts: the collection's products are read once, cached for a minute under
  * the "catalog" and "stock" tags like the cards, and filtered, counted and sorted by the pure
  * rules in src/lib/listing.ts.
@@ -35,7 +35,7 @@ export interface Collection {
   kind: CollectionKind
   /** The address segment: a category slug, "new-in" or "sale". */
   slug: string
-  /** The heading: "Coats & jackets", "New in", "Sale". */
+  /** The heading: "Oxford shirts", "New in", "Sale". */
   name: string
   /** The category's description from the catalogue, when it is a category. */
   description: string | null
@@ -221,7 +221,7 @@ async function countSearchResultsIn(query: string, state: ShopState): Promise<nu
   return row?.count ?? 0
 }
 
-/** "Women’s coats & jackets", "New in for men", "Women’s sale": the document title of a collection. */
+/** "Men’s Oxford shirts", "New in for men", "Men’s sale": the document title of a collection. */
 export function collectionTitle(collection: Pick<Collection, 'side' | 'kind' | 'name'>): string {
   const owner = collection.side === 'men' ? 'Men’s' : 'Women’s'
   if (collection.kind === 'new-in') return `New in for ${collection.side}`

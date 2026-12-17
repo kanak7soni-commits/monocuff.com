@@ -25,7 +25,7 @@ export function wishlistGroupSentence(count: number): string {
   return count === 1 ? 'This item is no longer available. It stays in your wishlist until you remove it.' : 'These items are no longer available. They stay in your wishlist until you remove them.'
 }
 
-/** Checkout's note under the order summary: "Not included: the Reading Coat, which is no longer available. It stays in your bag until you remove it." */
+/** Checkout's note under the order summary: "Not included: the Linen Shirt, which is no longer available. It stays in your bag until you remove it." */
 export function notIncludedNote(names: readonly string[]): string {
   const list = pieceList(names.map(inSentence))
   return names.length === 1

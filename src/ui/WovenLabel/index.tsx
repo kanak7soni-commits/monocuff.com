@@ -1,7 +1,7 @@
 import styles from './WovenLabel.module.css'
 
 export interface WovenLabelProps {
-  /** A short fact in sentence case ("New season", "Made in Portugal"); it is set in capitals. */
+  /** A short fact in sentence case ("New season", "Made in India"); it is set in capitals. */
   children: string
   /** `sm` for compact cards and small tiles (10 px caps). */
   size?: 'sm' | 'md'

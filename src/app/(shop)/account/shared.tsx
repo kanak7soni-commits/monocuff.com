@@ -46,7 +46,7 @@ export async function requireAccount(next: string): Promise<AccountUser> {
   }
 }
 
-/** "The Pinafore" → "Pinafore", for "Return the Pinafore" and "Pinafore returned". */
+/** "The Oxford Shirt" → "Oxford Shirt", for "Return the Oxford Shirt" and "Oxford Shirt returned". */
 export function shortName(name: string): string {
   return name.replace(/^The /, '')
 }

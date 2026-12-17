@@ -694,7 +694,7 @@ export function CheckoutForm({
 }
 
 
-/** "The Reading Coat is no longer available, so it is not part of this order. Your total is now ₹68,500. No money has been taken." */
+/** "The Linen Shirt is no longer available, so it is not part of this order. Your total is now ₹999. No money has been taken." */
 function UnavailableRefusal({ names, total }: { names: string[]; total: number | null }) {
   const words = unavailableRefusal(names, total)
   return (

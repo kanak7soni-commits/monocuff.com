@@ -19,7 +19,7 @@ export interface UnavailableRow {
   key: number
   name: string
   fabricLine: string
-  /** "Loden, size 40" in a bag, the colour alone in a wishlist (null when none was saved). */
+  /** "Sky, size M (40)" in a bag, the colour alone in a wishlist (null when none was saved). */
   detail: string | null
   image: { src: string; width: number; height: number }
 }
@@ -43,7 +43,7 @@ export interface NoLongerAvailableProps {
   className?: string
 }
 
-/** "the Reading Coat", for the Remove button's spoken name. */
+/** "the Linen Shirt", for the Remove button's spoken name. */
 function inSentence(name: string): string {
   return name.replace(/^The /, 'the ')
 }

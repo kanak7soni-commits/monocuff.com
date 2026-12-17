@@ -178,7 +178,7 @@ export const cropSchema = z
   .regex(/^\d{1,3}% \d{1,3}%$/, 'Choose where the photograph is cropped.')
   .optional()
 
-/** A catalogue product's address ("the-ink-coat"); the office checks it exists. */
+/** A catalogue product's address ("the-oxford-shirt"); the office checks it exists. */
 export const productSlugSchema = z.string({ error: 'Choose a product.' }).trim().regex(ADDRESS_PART, 'Choose a product from the list.')
 
 /** A colour in the dye book: #rrggbb. */

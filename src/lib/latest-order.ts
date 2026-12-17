@@ -18,7 +18,7 @@ export interface LatestOrderInput {
 
 export interface LatestOrderNote {
   number: string
-  /** "The Field Trench in Loden, size S (UK 8)", with "and 1 more item" when there are others. */
+  /** "The Oxford Shirt in Sky, size M (40)", with "and 1 more item" when there are others. */
   item: string
   /** "Order MC-0396, placed 21 October. Arrives Tuesday 27 October." */
   meta: string

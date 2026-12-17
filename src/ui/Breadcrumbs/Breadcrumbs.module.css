@@ -16,7 +16,7 @@
   align-items: baseline;
 }
 
-/* The separator is drawn, not read: "Women, link. Coats & jackets, current page." */
+/* The separator is drawn, not read: "Home, link. Oxford shirts, current page." */
 .item + .item::before {
   content: '/' / '';
   padding: 0 8px;

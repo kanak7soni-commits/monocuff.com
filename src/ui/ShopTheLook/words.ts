@@ -2,19 +2,19 @@
 
 const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
-/** "The Moss Crew" → "the Moss Crew" inside a sentence. */
+/** "The Denim Shirt" → "the Denim Shirt" inside a sentence. */
 export function inSentence(name: string): string {
   return name.startsWith('The ') ? `the ${name.slice(4)}` : name
 }
 
-/** "The Reading Coat, the Moss Crew and the Driving Gloves" */
+/** "The Linen Shirt, the Denim Shirt and the Chambray Shirt" */
 export function pieceList(names: readonly string[]): string {
   const words = names.map((n, i) => (i === 0 ? n : inSentence(n)))
   if (words.length < 2) return words.join('')
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
 }
 
-/** "Add to bag", "Add both to bag", "Add all three to bag", "Add the Moss Crew to bag". */
+/** "Add to bag", "Add both to bag", "Add all three to bag", "Add the Denim Shirt to bag". */
 export function addAllLabel(pending: readonly { name: string }[], total: number): string {
   if (pending.length === 0) return 'Add to bag'
   if (pending.length === 1) return total === 1 ? 'Add to bag' : `Add ${inSentence(pending[0]!.name)} to bag`

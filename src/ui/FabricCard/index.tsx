@@ -15,7 +15,7 @@ export interface FabricCardData {
   swatchHeight?: number | null
   /** What the swatch shows; "<name>, close up" when none is written. */
   swatchAlt?: string | null
-  /** What we make from it: "Coats", "Shirts and dresses". */
+  /** What we make from it: "Oxford shirts", "Cuban collar and formal shirts". */
   usedFor: string | null
   /** Products made in it. */
   count: number
@@ -32,7 +32,7 @@ export interface FabricCardProps {
   className?: string
 }
 
-/** "Biella, Italy. 620 g per metre" */
+/** "Ahmedabad, Gujarat. 140 g per square metre" */
 export function fabricFacts(fabric: Pick<FabricCardData, 'origin' | 'weight'>): string {
   return fabric.weight ? `${fabric.origin}. ${fabric.weight}` : fabric.origin
 }

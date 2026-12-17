@@ -20,7 +20,7 @@ export { ProductChoiceProvider, useProductChoice, type ProductChoice } from './c
 
 export interface BuyBoxProduct {
   id: number
-  /** "The Ink Coat" */
+  /** "The Oxford Shirt" */
   name: string
   price: Paise
   sizeSystem: SizeSystem
@@ -36,7 +36,7 @@ export interface BuyBoxProduct {
   guideNote: string | null
   model: { heightCm: number; size: string } | null
   measurements: GarmentMeasurement[] | null
-  /** "Coat", for "Coat, laid flat" in the size guide. */
+  /** "Shirt", for "Shirt, laid flat" in the size guide. */
   garment: string
   /** Colours with photographs of their own. A colour without any is shown in the first of these. */
   photographedColourIds: number[]

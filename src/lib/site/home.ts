@@ -55,8 +55,8 @@ export function chalkProblem(text: string, chalk: string): string | null {
 const isWordCharacter = (character: string | undefined) => Boolean(character && /[\p{L}\p{N}]/u.test(character))
 
 /**
- * The headline split around its chalk-marked word: the first place the word stands whole ("travel"
- * in "Coats for winter and travel", never inside "travelling"). Null when it is not there, and the
+ * The headline split around its stitched word: the first place the word stands whole ("make" in
+ * "We only make shirts.", never inside "making"). Null when it is not there, and the
  * headline is then shown without a mark.
  */
 export function splitHeadline(text: string, chalk: string): { before: string; word: string; after: string } | null {
@@ -90,7 +90,7 @@ export function shownPicks(slugs: readonly string[], shown: ReadonlySet<string>,
 export interface ShownAddresses {
   products: ReadonlySet<string>
   stories: ReadonlySet<string>
-  /** Each side's collections that answer ("/women/coats-jackets", "/men/new-in"); left out, collections are not looked up. */
+  /** Each side's collections that answer ("/men/oxford-shirts", "/men/new-in"); left out, collections are not looked up. */
   collections?: ReadonlySet<string>
   /** The sides open: an address of a side that is off (its home, any collection) is not shown. Left out, every side counts as open. */
   sides?: readonly Side[]

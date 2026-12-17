@@ -19,7 +19,7 @@ import styles from './return.module.css'
 export interface ReturnLineOption {
   orderLineId: number
   name: string
-  /** "Pinafore", for "Pack the Pinafore…" */
+  /** "Oxford Shirt", for "Pack the Oxford Shirt…" */
   shortName: string
   fabricLine: string
   colourName: string
@@ -124,7 +124,7 @@ function itemCount(n: number): string {
 export function ReturnRequest(props: ReturnRequestProps) {
   const { lines, refund, pickupDates } = props
   const uid = useId()
-  // With one item left to return (the customer followed "Return the Pinafore"), it starts chosen.
+  // With one item left to return (the customer followed "Return the Oxford Shirt"), it starts chosen.
   const [chosen, setChosen] = useState<Record<number, Choice>>(() => {
     const returnable = lines.filter((l) => l.available > 0)
     const only = returnable.length === 1 ? returnable[0]! : null

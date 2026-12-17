@@ -9,7 +9,7 @@ import { getShopScope } from '@/server/site/sides'
 import { CollectionView } from './CollectionView'
 
 /*
- * A collection: /women/coats-jackets, /men/knitwear, /women/new-in, /men/sale.
+ * A collection: /men/oxford-shirts, /men/linen-shirts, /men/new-in, /men/sale.
  *
  * The static shell holds the breadcrumb, the heading and introduction, and the "shop the look"
  * row; the view the address asks for (filters, sort, "Load more") reads searchParams and streams

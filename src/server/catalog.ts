@@ -434,9 +434,9 @@ async function fabricsIn(state: ShopState) {
 
 /**
  * What a search's words are matched against (SIDES.md §8.1): a piece's name, fabric line and
- * summary; with one side open, its category's name too. "Women’s coats" in a women's shop looks for
- * "coats" once its side word is dropped, and finds the coats & jackets, as the category row
- * "Women’s coats & jackets" answered it while both sides were open. With both open: as always.
+ * summary; with one side open, its category's name too. "Men’s linen" in a men's shop looks for
+ * "linen" once its side word is dropped, and finds the linen shirts, as the category row "Men’s
+ * linen shirts" answered it while both sides were open. With both open: as always.
  */
 export function searchVector(scope: ShopScope): SQL {
   if (!scope.only) return sql`${products.search}`
@@ -446,7 +446,7 @@ export function searchVector(scope: ShopScope): SQL {
 /**
  * Full-text search across names, fabric lines and summaries, with a substring fallback, among the
  * pieces on sale. With one side open, the open side's own words are dropped from the query first
- * ("women’s coats" looks for "coats"), and a query made only of them lists every piece on sale,
+ * ("men’s linen" looks for "linen"), and a query made only of them lists every shirt on sale,
  * newest first (SIDES.md §8.1).
  */
 export async function searchProducts(query: string, limit = 24, scope?: ShopScope): Promise<ProductCardData[]> {
@@ -489,8 +489,8 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
         ),
       ),
     )
-    // Pieces named for the words come first ("coat" lists the coats before a roll-neck "to wear
-    // under a coat"), then the closest matches in their names, fabric lines and summaries.
+    // Shirts named for the words come first ("denim" lists the Denim Shirt before a shirt "to wear
+    // with denim"), then the closest matches in their names, fabric lines and summaries.
     .orderBy(sql`${products.name} ilike ${like} desc`, sql`ts_rank(${searchVector(scope)}, ${tsQuery}) desc`, asc(products.sort))
     .limit(limit)
   return withCardExtras(rows)

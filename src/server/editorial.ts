@@ -57,7 +57,7 @@ export async function getCardStock(productIds: number[]): Promise<Record<number,
 
 /**
  * How many new arrivals a side has, unisex pieces included, counted as its "New in" collection
- * (/women/new-in) lists them: for "Shop all new arrivals (18)" on the home page, which shows only
+ * (/men/new-in) lists them: for "Shop all new arrivals (18)" on the home page, which shows only
  * the first few. Cached for a minute under the "catalog" tag, like the cards.
  */
 export async function countNewArrivals(side: Side, scope?: ShopScope): Promise<number> {

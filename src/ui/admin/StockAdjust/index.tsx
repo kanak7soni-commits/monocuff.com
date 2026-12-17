@@ -16,7 +16,7 @@ export interface StockAdjustProps {
   variantId: number
   /** The stock now (a count is refused if it has changed by the time it is saved). */
   stock: number
-  /** "The Ink Coat in Ink, size M": names the buttons for screen readers. */
+  /** "The Oxford Shirt in Sky, size M": names the buttons for screen readers. */
   title: string
   /** Notify me requests waiting for this size. */
   waiting: number

@@ -22,7 +22,7 @@ import styles from './SearchDialog.module.css'
 export { openSearch, closeSearch } from './store'
 
 export interface SearchCategory {
-  /** "Women's coats & jackets" */
+  /** "Men’s linen shirts" */
   label: string
   href: string
   count: number
@@ -633,7 +633,7 @@ function ResultRow({ product, words }: { product: ProductCardData; words: string
 function Colours({ colours, words }: { colours: ProductCardData['colours']; words: string[] }) {
   if (!colours.length) return null
   const names = colours.map((c) => c.name)
-  // Name the colours when they explain a match ("Ink, Loden and Tobacco" for "loden"); otherwise count them.
+  // Name the colours when they explain a match ("Blue stripe and Green stripe" for "stripe"); otherwise count them.
   const text =
     names.length > 3 || (names.length > 2 && !words.length)
       ? `${names.length} colours`
@@ -673,7 +673,7 @@ function tokens(query: string): string[] {
     .filter((word) => word.length >= MIN_QUERY)
 }
 
-/** True when every query word starts a word in the text ("coat" matches "coats & jackets"). */
+/** True when every query word starts a word in the text ("shirt" matches "Oxford shirts"). */
 function matchesWords(text: string, words: string[]): boolean {
   if (!words.length) return false
   const targets = text.toLowerCase().split(/[^\p{L}\p{N}]+/u)

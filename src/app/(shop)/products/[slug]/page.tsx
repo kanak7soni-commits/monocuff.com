@@ -50,7 +50,7 @@ import { OpenOnDesktop, ProductPhotos, type ProductPhoto } from './ProductPhotos
 import styles from './product.module.css'
 
 /*
- * A product page: /products/the-ink-coat (Product and MProduct boards).
+ * A product page: /products/the-oxford-shirt (Product and MProduct boards).
  *
  * Every product is prerendered. The static shell holds the gallery, the name and price, the buy
  * box (sizes without stock notes), the delivery and returns rows, the accordions and both rails.

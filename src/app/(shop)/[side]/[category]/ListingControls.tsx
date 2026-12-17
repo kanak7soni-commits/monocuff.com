@@ -82,7 +82,7 @@ function useListing(): ListingContextValue {
 }
 
 export interface ListingFrameProps {
-  /** The collection's address without a query: "/women/coats-jackets". */
+  /** The collection's address without a query: "/men/oxford-shirts". */
   path: string
   query: ListingQuery
   /** Read out after each change: "Showing 12 of 18 items". */

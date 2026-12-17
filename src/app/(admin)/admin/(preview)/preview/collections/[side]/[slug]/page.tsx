@@ -16,7 +16,7 @@ type Params = Promise<{ side: string; slug: string }>
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
 /**
- * /admin/preview/collections/women/coats-jackets: the real collection page (the shop's
+ * /admin/preview/collections/men/oxford-shirts: the real collection page (the shop's
  * CollectionView, with no filters chosen) with the draft of the collection words, facts filled in
  * from the settings now. `?from=shared` returns to the empty collections' editor.
  */

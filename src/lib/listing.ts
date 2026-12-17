@@ -72,7 +72,7 @@ export interface ListingQuery {
   sizes: string[]
   /** Colour slugs ("brown-check"). */
   colours: string[]
-  /** Fabric slugs ("double-faced-wool"). */
+  /** Fabric slugs ("oxford-cotton"). */
   fabrics: string[]
   /** Price band ids ("40000-60000"). */
   prices: string[]
@@ -285,7 +285,7 @@ export interface FacetOption {
   /** Items the view would show with this value instead of the others in its filter. */
   count: number
   selected: boolean
-  /** A muted line beside the label: "UK 8, EU 36". */
+  /** A muted line beside the label: "38". */
   note?: string
   /** The colour's swatch. */
   hex?: string
@@ -543,8 +543,8 @@ export function searchWords(query: string): string[] {
 }
 
 /**
- * True when every word of the search starts a word of the text, allowing a plural: "coat" and
- * "coats" both match "Women’s coats & jackets"; "knit" matches "Knitwear".
+ * True when every word of the search starts a word of the text, allowing a plural: "shirt" and
+ * "shirts" both match "Men’s linen shirts"; "lin" matches "Linen shirts".
  */
 export function matchesSearch(text: string, query: string): boolean {
   const words = searchWords(query)

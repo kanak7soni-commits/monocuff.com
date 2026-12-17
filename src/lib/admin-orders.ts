@@ -213,7 +213,7 @@ export function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 }
 
-/** "The Ink Coat in Ink, size M": an order line or return line for staff. */
+/** "The Oxford Shirt in Sky, size M": an order line or return line for staff. */
 export function lineTitle(line: { name: string; colourName: string; size: string }): string {
   return `${line.name} in ${line.colourName}, size ${line.size}`
 }

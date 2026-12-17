@@ -14,7 +14,7 @@
   color: var(--positive);
 }
 
-/* "The Ink Coat has been removed from your bag." with Undo: poplin, a madras-green rule on its leading edge. */
+/* "The Oxford Shirt has been removed from your bag." with Undo: poplin, a madras-green rule on its leading edge. */
 .notice {
   display: flex;
   align-items: center;

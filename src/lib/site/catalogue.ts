@@ -138,7 +138,7 @@ function oneSideVersion(what: string, max: number) {
 
 export const fabricSchema = z.object({
   name: line('the fabric’s name', 40),
-  /** "Biella, Italy": where it is woven. */
+  /** "Ahmedabad, Gujarat": where it is woven. */
   origin: line('where it is woven', 60),
   /** "620 g per metre" */
   weight: z
@@ -153,7 +153,7 @@ export const fabricSchema = z.object({
     .trim()
     .min(20, 'Describe the fabric in a sentence or two.')
     .max(400, 'Keep the description to 400 characters.'),
-  /** What we make from it: "Coats", "Shirts and dresses". Shown once a piece in it is on sale. */
+  /** What we make from it: "Oxford shirts", "Cuban collar and formal shirts". Shown once a piece in it is on sale. */
   usedFor: line('what we make from it', 60),
   swatch: z.object({
     src: photoSrcSchema,
@@ -193,7 +193,7 @@ export function fabricAddressProblem(address: string, taken: readonly string[]):
   return null
 }
 
-/** The description of a swatch when none is written: "Loden, close up" (as the shop has always said). */
+/** The description of a swatch when none is written: "Oxford cotton, close up" (as the shop has always said). */
 export function swatchAlt(fabric: { name: string; swatchAlt?: string | null }): string {
   return fabric.swatchAlt?.trim() || `${fabric.name}, close up`
 }

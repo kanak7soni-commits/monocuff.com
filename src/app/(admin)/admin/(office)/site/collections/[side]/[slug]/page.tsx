@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Collection' }
 type Params = Promise<{ side: string; slug: string }>
 
 /**
- * /admin/site/collections/women/coats-jackets: one collection's words (its introduction, its
+ * /admin/site/collections/men/oxford-shirts: one collection's words (its introduction, its
  * shop-the-look row), read at request time inside Suspense.
  * Everyone in the office can read them; managers and owners change them.
  */

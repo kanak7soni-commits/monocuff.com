@@ -20,7 +20,7 @@ export interface RepeatListProps<T> {
   onChange: (items: T[], order: number[]) => void
   /** The row's fields. `update` replaces the row. */
   render: (item: T, index: number, update: (next: T) => void) => ReactNode
-  /** What the row is called in buttons and announcements ("Coats & jackets"); "Link 3" when empty. */
+  /** What the row is called in buttons and announcements ("Oxford shirts"); "Link 3" when empty. */
   itemLabel: (item: T, index: number) => string
   /** A fresh row for "Add". Leave it out for a list that cannot grow (three details). */
   newItem?: () => T

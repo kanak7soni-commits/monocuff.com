@@ -65,7 +65,7 @@ export interface ContentBlocksProps {
   className?: string
 }
 
-/** "The Reading Coat" → "Shop the Reading Coat" */
+/** "The Linen Shirt" → "Shop the Linen Shirt" */
 export function shopLabel(name: string): string {
   return `Shop ${name.startsWith('The ') ? `the ${name.slice(4)}` : name}`
 }

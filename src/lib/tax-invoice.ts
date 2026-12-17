@@ -18,7 +18,7 @@ export const DELIVERY_SAC = '996812'
 
 export interface InvoiceLineInput {
   description: string
-  /** "Loden, size S (UK 8)" */
+  /** "Oxford cotton, Sky, size M (40)" */
   detail?: string
   hsn: string
   quantity: number

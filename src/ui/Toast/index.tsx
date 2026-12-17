@@ -17,7 +17,7 @@ export interface ToastAction {
 export interface ToastOptions {
   /** The confirmation itself: "Added to your bag". */
   message: string
-  /** A second line naming the item: "The Ink Coat, Ink, size S (UK 8)". */
+  /** A second line naming the item: "The Oxford Shirt, Sky, size M (40)". */
   detail?: string
   /** A small photograph of the item (44 × 66). Decorative: the detail line names the item. */
   image?: { src: string }

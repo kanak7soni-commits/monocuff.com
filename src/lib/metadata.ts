@@ -10,7 +10,7 @@
  *
  *   export const metadata = pageMetadata({
  *     title: 'Oxford shirts',
- *     description: 'Oxford cotton shirts for men, cut and sewn in Bengaluru, in sizes S to 3XL.',
+ *     description: 'Oxford cotton shirts for men, made in India, in sizes S to 3XL.',
  *     path: '/men/oxford-shirts',
  *   })
  *
@@ -57,7 +57,7 @@ export function siteUrl(): string {
 }
 
 /**
- * An absolute address on this site: "/women/coats-jackets" → "https://www.monocuff.com/women/coats-jackets".
+ * An absolute address on this site: "/men/oxford-shirts" → "https://www.monocuff.com/men/oxford-shirts".
  * Addresses that are already absolute (http, https) are returned unchanged.
  */
 export function absoluteUrl(path = '/'): string {
@@ -68,7 +68,7 @@ export function absoluteUrl(path = '/'): string {
 
 /**
  * The canonical form of a site path: no query string or fragment, no repeated slashes and no
- * trailing slash (except the home page). "/women/coats-jackets/?sort=new#top" → "/women/coats-jackets".
+ * trailing slash (except the home page). "/men/oxford-shirts/?sort=new#top" → "/men/oxford-shirts".
  * Filtered and sorted collection views therefore all point at the one indexable page.
  */
 export function canonicalPath(path: string): string {
@@ -83,7 +83,7 @@ export function canonicalUrl(path: string): string {
 }
 
 /**
- * A full document title: "The Ink Coat in double-faced wool | monocuff". Use it where the root
+ * A full document title: "The Oxford Shirt in Oxford cotton | monocuff". Use it where the root
  * layout's template does not apply (`title.absolute`, the global error page). Without a title,
  * or when the title is already the store name, it returns the store name alone.
  */

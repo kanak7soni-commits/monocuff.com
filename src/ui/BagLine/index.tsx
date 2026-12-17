@@ -13,7 +13,7 @@ import styles from './BagLine.module.css'
 
 export interface BagLineChange {
   kind: 'quantity' | 'removed' | 'moved'
-  /** The line as it was before the change (for "The Ink Coat has been removed" and Undo). */
+  /** The line as it was before the change (for "The Oxford Shirt has been removed" and Undo). */
   line: CartLineView
 }
 
@@ -25,7 +25,7 @@ export interface BagLineProps {
   variant?: 'drawer' | 'page'
 }
 
-/** "The Ink Coat" → "the Ink Coat", for use inside a sentence. */
+/** "The Oxford Shirt" → "the Oxford Shirt", for use inside a sentence. */
 export function inSentence(name: string): string {
   return name.replace(/^The /, 'the ')
 }
