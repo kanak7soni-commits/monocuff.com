@@ -9,22 +9,22 @@ monocuff talks like the best assistant in a good shirt shop: someone who knows t
 | Where | Line |
 |---|---|
 | Announcement bar | Free delivery on orders of ₹999 or more, and free returns within 15 days, collected from your door. *Link:* Find your size |
-| Home hero | **We only make shirts.** Oxford, linen, poplin, chambray and a Cuban collar, in collar sizes 38 to 46, all cut and sewn in Bengaluru. *Link:* Shop all shirts |
-| Oxford button-down, product summary | A button-down collar with a soft roll, a single-button cuff and a box pleat at the back. Two-ply cotton Oxford at 140 g per square metre, washed before cutting so it keeps its size and gets softer with every wash. Regular fit: take your usual collar size. |
-| Offer | Any three shirts for ₹2,799. The price changes in your bag, with no code to enter. |
+| Home hero | **We only make shirts.** Oxford, linen, poplin, denim and chambray, in sizes S to 3XL, each named for the chest it fits in inches (38 to 48), all made in India. *Links:* Shop Oxford shirts, Find your size |
+| Oxford button-down, product summary | A button-down collar with a soft roll, a single-button cuff and a box pleat at the back. Oxford cotton at 140 g per square metre, thick enough to wear without a vest, and softer with every wash. Regular fit. Take your usual size. |
+| Offer | Any 2 shirts for ₹1,799. The price changes in your bag, with no code to enter. |
 | Delivery promise (after a PIN code) | Arrives Monday 14 December. Free delivery on orders of ₹999 or more. |
-| Returns promise | Free returns within 15 days, collected from your door. Exchanging for another size is free too, and the new shirt is dispatched when we collect the first. |
-| Empty bag | **Your bag is empty.** The Oxford button-down is where most people start, in white or sky blue. *Link:* Shop Oxford shirts |
+| Returns promise | Free returns within 15 days, collected from your door. Exchanging for another size is free too: the courier brings the new size when they collect the first. |
+| Empty bag | **Your bag is empty.** Free delivery on orders of ₹999 or more, and free returns within 15 days, with doorstep pickup. *Link:* Shop new in |
 | Newsletter | **New shirts, once a month** One email when new shirts and colours arrive, and nothing in between. |
-| 404 | **We can't find that page.** Every shirt is still here. *Links:* Shop all shirts, Find your size, Track an order, Contact us |
+| 404 | **We can’t find that page.** The link may be out of date, or the page may have moved. Every shirt is still here. *Links:* New in, Oxford shirts, Track an order, Contact customer care |
 
 ## Small rules that keep it consistent
 
-- Name the shirt by what it is, then the cloth: "Oxford button-down" over "in two-ply cotton Oxford"; "Cuban collar" over "in cotton-linen, half sleeve". No invented model names.
-- Sizes: collar size first, letter second where both exist ("40, or M"). Fit advice is a sentence, not an adjective: "If you are between sizes, take the larger one."
+- Name the shirt by what it is, then the cloth: "The Oxford Shirt" over "in Oxford cotton"; "The Cuban Collar Shirt" over "in cotton poplin". No invented model names.
+- Sizes: the letter, then the chest in inches it is named for ("M (40)"; MONOCUFF.md §4.4). Fit advice is a sentence, not an adjective: "If you are between sizes, take the larger one."
 - Money: ₹ before the figure, Indian grouping, no paise, set in the shop face. A sale price reads "₹799, was ₹999". Totals say "Includes GST of ₹…".
 - "Free" in price cells and in short policy lines (as Selvedge does: "Free returns within 30 days, with doorstep pickup"), and in prose too (MONOCUFF.md §8). Not "complimentary": monocuff offers no extras such as gift wrapping (MONOCUFF.md §5).
 - Low stock is a fact, not a nudge: "Only 2 left in M". Never "selling fast" or a timer.
 - Write for people arriving from an Instagram ad: the first screen they see says what the shirt is, what it costs and when it arrives.
 
-Facts in these samples (140 g per square metre, Bengaluru, collar sizes, ₹2,799) are stand-ins to confirm with the client before launch. The delivery and returns lines follow the money rules (MONOCUFF.md §5: free delivery from ₹999, 15-day returns, standard orders dispatched the next working day), which the owner changes in the office.
+The samples' facts follow MONOCUFF.md, which wins where the brand package first said otherwise (it had collar sizes 38 to 46, shirts sewn in Bengaluru and "any three for ₹2,799"): sizes S to 3XL by chest, made in India with no city named, the starting offer "Any 2 shirts for ₹1,799" and the catalogue's 140 g per square metre. All are stand-ins to confirm with the owner before launch. The delivery and returns lines follow the money rules (MONOCUFF.md §5: free delivery from ₹999, 15-day returns, standard orders dispatched the next working day), which the owner changes in the office.

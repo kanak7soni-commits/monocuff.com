@@ -351,8 +351,7 @@ The Components board on the canvas is the reference; build from it.
   - The wordmark is the drawing (src/ui/Wordmark): 27 px tall from 1080 px, 21 px below (18 px on the narrowest phones), in a 44 px target; inside the link home, which is named "monocuff, home". The footer, the office header, the checkout header, the invoice and the care label draw it too (never under 18 px).
   - With one side open, Search takes the switch's place at the start of the header row, 200 px wide, and Account, Wishlist and Bag stay at the end. The wordmark does not move.
   - The navigation row below is opaque. The current section is underlined with the thread (madras green) and carries `aria-current`. Sale is the last item, in bengal red.
-  - **Women nav:** New in, Coats & jackets, Knitwear, Shirts & blouses, Dresses, Trousers & skirts, Accessories, Fabrics, Journal, Sale.
-  - **Men nav:** New in, Coats & jackets, Tailoring, Knitwear, Shirts, Trousers, Accessories, Fabrics, Journal, Sale.
+  - **The boards' navigation** (drawn for Tenter, a clothing shop for women and men): a row for each side, from New in to Sale, with the clothing categories, Fabrics and Journal between.
   - **monocuff's nav (the only one):** New in, Oxford shirts, Linen shirts, Cuban collar shirts, Formal shirts, Denim shirts, Fabrics, Journal, Sale (MONOCUFF.md §4.1).
 - **Women / Men switch** (Tenter only; monocuff has none):
   - Shown only while both sides are open: never as a single segment.
@@ -384,9 +383,9 @@ The Components board on the canvas is the reference; build from it.
   - Applied chips with "Clear all". Filters always agree with the grid shown.
   - On phones: a sticky "Filter and sort (1)" button that opens a sheet with sort, size, colour, fabric, price bands, a "Sale only" switch, and "Show 6 items".
 - **Size selector:**
-  - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("S is UK 8 and EU 36").
+  - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("M (40) fits a 38 to 40 in (97 to 102 cm) chest."; before a size is chosen, "Sizes S (38) to 3XL (48) fit a 36 to 49½ in chest.").
   - Low stock: "Only 2 left". Sold out: dashed and struck, with "Notify me" (no account needed).
-  - "Add to bag" is always a filled button. Pressed without a size, it shows "Please select a size" by the size legend and moves focus there.
+  - "Add to bag" is always a filled button. Pressed without a size, it shows "Choose a size first." by the size legend and moves focus there; with a sold-out size chosen, "That size is sold out. Choose another."
 - **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and "Chat with us on WhatsApp" (no alterations line: monocuff offers none, MONOCUFF.md §8).
 - **Buttons:**
   - Primary: ink fill, 52–56 px tall, one per view.
@@ -422,7 +421,7 @@ The Components board on the canvas is the reference; build from it.
   - "Load more" with a tape-measure progress bar. No infinite scroll.
 - **Product:**
   - Breadcrumb.
-  - Gallery: front, full length, back, "The fabric, up close", a film tile, and the technical flat.
+  - Gallery: front, back, the collar and the cuff close up, then the technical flat (the board adds a full-length frame and a film tile, which wait for photography of shirts on the body).
   - Sticky buy box:
     - name and fabric;
     - price and "Inclusive of all taxes" (the board adds "No-cost EMI from ₹11,417 a month"; monocuff offers no EMI);
@@ -431,11 +430,11 @@ The Components board on the canvas is the reference; build from it.
     - size buttons with the conversion line and the guide;
     - "Add to bag" and "Add to wishlist";
     - the PIN delivery check;
-    - "Made in Portugal".
+    - "Made in India".
   - Accordions: Description, Fabric & care (care label), Size & fit, Delivery & returns, and Product details (country of origin, marketer and address, MRP inclusive of all taxes, net quantity, style code, customer care).
   - Then "Complete the look" and "You may also like".
   - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and monocuff has no fittings tile).
-- **Size guide drawer:** cm / in switch, chart with UK/India and EU sizes, garment measurements linked to the flat drawing, a size finder, how to measure, and a link to WhatsApp ("Chat with us on WhatsApp"; the boards' video fitting is not offered, MONOCUFF.md §8).
+- **Size guide drawer:** cm / in switch, the shirt chart with each size's chest in inches, garment measurements linked to the flat drawing, a size finder, how to measure, and a link to WhatsApp ("Chat with us on WhatsApp"; the boards' video fitting is not offered, MONOCUFF.md §8).
 - **Bag drawer:**
   - "Added to your bag", then the order summary with quantity controls, the delivery row (Free, or ₹79 below ₹999 of shirts) with its date, total and GST, and while delivery costs something, "Add ₹150 more for free delivery." in a polite live region (the board's gift wrap option is not offered in monocuff).
   - "Go to checkout", plus "Pay with UPI" when the total is within the UPI limit.
@@ -445,11 +444,11 @@ The Components board on the canvas is the reference; build from it.
   2. Delivery: Indian address with PIN autofill, GSTIN option, Standard (free from ₹999 of shirts, ₹79 below), and Express (₹149) only while the office has switched it on (it starts off in monocuff).
   3. Payment: UPI, card, net banking, cash on delivery with its fee stated (₹49; shown disabled, with its limit, above ₹3,000 of shirts and delivery). Choosing cash on delivery adds a "Cash on delivery fee" row to the order summary. The board's EMI option is not offered in monocuff.
 
-  The button reads "Pay ₹88,300". The order summary sits alongside.
+  The button reads "Pay ₹2,198". The order summary sits alongside.
 - **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: monocuff offers no EMI), confirming your payment, and payment failed (with "No money has been taken").
 - **Order confirmation:** "Thank you, Ananya", the order number, delivery date, address, payment, order summary, what happens next, "Track your order", and the GST invoice.
 - **Sign in:** mobile number and a 6-digit one-time code; email and password as the alternative; "Continue as a guest".
-- **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist" (not built yet; when it is, it shares the pieces on sale only), then "You may also like". Pieces that can no longer be ordered sit below the cards in a quiet "No longer available" group (SIDES.md §14).
+- **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist" (not built yet; when it is, it shares the shirts on sale only), then "You may also like". Shirts that can no longer be ordered sit below the cards in a quiet "No longer available" group (SIDES.md §14).
 - **Account:**
   - Orders & returns first. Tracking shows the date, progress, carrier and AWB, history, contents and actions.
   - The refund status.
@@ -576,7 +575,7 @@ Everything else:
 | Order identifier | "Order MC-0419"; "Order summary" | Docket |
 | Product rails | Complete the look; You may also like; Shop the story | Wear it with, Other shirts to consider |
 | Category index | Shop by category | The wardrobe |
-| Search | Search | Search coats, cloth… |
+| Search | Search | Search shirts, cloth… |
 | Sending goods | Delivery, arrives | Shipping |
 | Account | Sign in, Create an account, Continue as a guest | Log in (mixed) |
 | A piece that cannot be ordered at all (side off, archived) | "No longer available" (heading); "This item is no longer available." (sentence) | Unavailable, Discontinued, Out of stock (stock is "Sold out") |
@@ -653,17 +652,18 @@ Example prices on the canvas, in rupees:
 - Grievance Officer: Rohan Desai, grievance@monocuff.com, +91 22 6900 0419.
 - Customer care: care@monocuff.com, +91 22 6900 0418, and WhatsApp on the same number.
 - UPI ID: monocuff@icici.
-- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The making band's three facts are true of the starting catalogue; the brand package's (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner. The journal's cloth guide repeats the catalogue's cloth weights and blend. The atelier, its address and its pages are gone; the Tenter-round editorial photographs (atelier-cutting.jpg, atelier-tools.jpg and the coat, glove and knitwear photographs) are stand-ins no page shows.
+- The office's name, "monocuff office", and the names of the cookies and browser storage the shop keeps (`monocuff_session`, `monocuff_pin`, `monocuff_staff`; the cookie policy lists them).
+- About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The making band's three facts are true of the starting catalogue; the brand package's (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner. The journal's cloth guide repeats the catalogue's cloth weights and blend. The atelier, its address and its pages are gone; the Tenter-round editorial photographs (atelier-cutting.jpg, atelier-tools.jpg and the coat, glove and knitwear photographs) are stand-ins no page shows, credited on /credits and offered in the office's photograph library until the shop's own photographs replace them (MONOCUFF.md §4.5).
 
 **Sample people:**
 - Customers: Ananya Rao (Bandra West, Mumbai) and Kabir Mehta (Panchsheel Park, New Delhi).
 - Their emails and mobile numbers.
-- Staff: priya@, arjun@ and neha@monocuff.com.
+- Staff: priya@ (owner), arjun@ (manager) and neha@monocuff.com (assistant), seeded with a sample password.
 - Journal author: Meera Iyer, the byline of the three shirt guides.
 
 **Orders and dates:**
 - Dates (late October 2026).
-- Order numbers (MC-0287 to MC-0396; new orders from MC-0419, returns from RT-0120).
+- Order numbers (MC-0287 to MC-0396; new orders from MC-0419, invoiced as MC/2026-27/0419; returns from RT-0120).
 - AWB numbers and the carrier (Delhivery).
 
 ## 17. Open decisions
