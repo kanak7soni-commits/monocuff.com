@@ -14,7 +14,9 @@ import {
   garmentWord,
   leadPhotographs,
   madeInLabel,
+  genericName,
   netQuantity,
+  sizesDeclaration,
   productCrumbs,
   withIllustrationNotes,
   withModelNote,
@@ -224,6 +226,22 @@ describe('deliveryParagraphs', () => {
 describe('netQuantity', () => {
   it('writes a count as the Legal Metrology rules do', () => {
     expect(netQuantity()).toBe('1 N')
+  })
+})
+
+describe('the Legal Metrology declarations beside the net quantity', () => {
+  it('names what the goods are, as a name such as "The Striped Oxford" does not', () => {
+    expect(genericName('men', 'Shirt')).toBe('Men’s shirt')
+    expect(genericName('unisex', 'Shirt')).toBe('Shirt')
+  })
+
+  it('declares the sizes sold, each with the chest in inches it is named for', () => {
+    expect(sizesDeclaration('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48), named for the chest in inches')
+    expect(sizesDeclaration('shirt', ['M'])).toBe('M (40), named for the chest in inches')
+    // A size staff add later reads by its name alone.
+    expect(sizesDeclaration('shirt', ['M', '4XL'])).toBe('M (40) and 4XL, named for the chest in inches')
+    expect(sizesDeclaration('shirt', ['4XL'])).toBe('4XL')
+    expect(sizesDeclaration('one-size', [])).toBe('One size')
   })
 })
 

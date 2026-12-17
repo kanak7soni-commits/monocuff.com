@@ -1,20 +1,28 @@
 /**
  * Legal pages: /legal/terms, /legal/privacy, /legal/cookies, /legal/accessibility and
- * /legal/grievance. Written for India: the Consumer Protection Act, 2019, the Consumer
- * Protection (E-Commerce) Rules, 2020, the Legal Metrology (Packaged Commodities) Rules, 2011
- * and the Digital Personal Data Protection Act, 2023. The terms themselves are stand-ins for
- * the client and their lawyer to confirm (see README.md).
+ * /legal/grievance, written for monocuff and for what India asks of an online seller of its own goods
+ * (an inventory e-commerce entity): the Consumer Protection Act, 2019 and the Consumer Protection
+ * (E-Commerce) Rules, 2020 (the seller's legal name, address and contacts, a Grievance Officer who
+ * acknowledges a complaint within 48 hours and resolves it within one month, the return, refund,
+ * exchange, delivery and payment terms, no cancellation charge, consent never pre-ticked, a refund
+ * for goods delivered late), the Legal Metrology (Packaged Commodities) Rules, 2011 (what a product
+ * page declares), and the Digital Personal Data Protection Act, 2023 with the Digital Personal Data
+ * Protection Rules, 2025 (what is collected and why, consent and its withdrawal, the person's rights,
+ * the contact for questions, breach notice and the Data Protection Board). Every money and time fact
+ * is a fact (src/lib/site/facts.ts). The terms are for the owner's lawyer to confirm before launch
+ * (MONOCUFF.md §11), with the stand-ins of DESIGN.md §16 (the company, its address, GSTIN and
+ * Grievance Officer) replaced, and the payment partner named once one is connected.
  */
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
+import { store } from '@/theme/store'
 import { telHref } from './facts'
 import type { ContentPage, IsoDate } from './types'
 
-const UPDATED: IsoDate = '2026-10-26'
+const UPDATED: IsoDate = '2026-12-17'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function legalPagesWith(f: FactValues): ContentPage[] {
-  const s = f
   const whatsapp = (label: string) => `[${label}](${f.whatsappHref})`
 
   const grievanceContact = `${f.grievanceName}, Grievance Officer, at ${f.grievanceEmailLink} or ${f.grievancePhoneLink}, or by post to ${f.legalName}, ${f.registeredOffice}`
@@ -26,59 +34,58 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     href: '/legal/terms',
     section: 'legal',
     title: 'Terms of sale',
-    description:
-      `The terms on which ${f.name} sells to you: prices and GST, payment, delivery, returns, refunds and how disputes are resolved.`,
-    intro: `These terms apply to every order you place with ${f.legalName} on this website, by phone or on WhatsApp. Please read them before you order. Nothing in them affects your rights under the Consumer Protection Act, 2019.`,
+    description: `The terms on which ${f.name} sells you shirts: prices and GST, payment, delivery, returns, exchanges, refunds and how complaints are resolved.`,
+    intro: `These terms apply to every order you place with ${f.legalName} on this website, by phone or on WhatsApp. Please read them before you order. Nothing in them takes away your rights under the Consumer Protection Act, 2019.`,
     updated: UPDATED,
     blocks: [
       { type: 'h2', text: 'About us', id: 'about-us' },
       {
         type: 'p',
-        text: `This website is run by ${f.legalName}, a company registered in India, with its registered office at ${f.registeredOffice}. Our GSTIN is ${f.gstin}. In these terms, “we” and “us” mean ${f.legalName}, and “you” means the person placing the order.`,
+        text: `This website is run by ${f.legalName}, a company registered in India, with its registered office at ${f.registeredOffice}. Our GSTIN is ${f.gstin}. We sell the shirts we make, under our own name. In these terms, “we” and “us” mean ${f.legalName}, and “you” means the person placing the order.`,
       },
       {
         type: 'p',
-        text: `You can reach us on ${f.phoneLink}, on ${whatsapp('WhatsApp')} or at ${f.emailLink}, ${f.hours}.`,
+        text: `You can reach customer care on ${f.phoneLink}, on ${whatsapp('WhatsApp')} or at ${f.emailLink}, ${f.hours}.`,
       },
 
       { type: 'h2', text: 'Prices and GST', id: 'prices' },
       {
         type: 'p',
-        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay. Standard delivery is ${f.deliveryCharges}. ${f.cashOnDelivery}. Any delivery charge and cash on delivery fee are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
+        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay; a sale price shows the MRP it is reduced from. Standard delivery is ${f.deliveryCharges}. ${f.cashOnDelivery}. Any delivery charge and cash on delivery fee are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
       },
       {
         type: 'p',
-        text: 'GST on clothing is charged at 5% where the value of a piece before tax is ₹2,500 or less, and at 18% where it is more, at the rates in force from 22 September 2025. Other goods carry the rate that applies to them. Your order summary shows the GST included in the total, and your GST invoice sets it out in full.',
+        text: 'GST on clothing is 5% where the value of a piece before tax is ₹2,500 or less, and 18% where it is more, at the rates in force from 22 September 2025. Every shirt we sell is at 5%. Your order summary shows the GST included in the total, and your GST invoice sets it out in full.',
       },
       {
         type: 'p',
-        text: 'If we have shown a wrong price, we will tell you before your order is dispatched, and you can either confirm the order at the correct price or cancel it for a full refund.',
+        text: 'If we have shown a wrong price, we tell you before your order leaves us, and you can confirm the order at the correct price or cancel it for a full refund.',
       },
 
       { type: 'h2', text: 'GST invoices', id: 'invoices' },
       {
         type: 'p',
-        text: 'We issue a GST invoice for every order once it is dispatched. You can download it from [Orders & returns](/account). If you are buying for a registered business, enter your GSTIN and business name at checkout so that the invoice carries them. We cannot add or change a GSTIN once an invoice has been issued.',
+        text: 'We issue a GST invoice for every order once it leaves us, and you can download it from [Orders & returns](/account). If you are buying for a registered business, enter your GSTIN and business name at checkout so that the invoice carries them. We cannot add or change a GSTIN once an invoice has been issued.',
       },
 
       { type: 'h2', text: 'Your order', id: 'orders' },
       {
         type: 'p',
-        text: 'You must be 18 or over to place an order. When you place an order, we send a confirmation by email and to your mobile. The confirmation means we have received your order; the contract between us is made when we dispatch it.',
+        text: 'You must be 18 or over to place an order. When you place an order, we send a confirmation by email and to your mobile. The confirmation means we have received your order; the contract between us is made when we send it.',
       },
       {
         type: 'p',
-        text: `We may decline or cancel an order before dispatch if an item is no longer available, if a price or description was shown in error, if we cannot deliver to the address given, or if we have reason to believe a payment is not authorised. If we do, we tell you and refund any payment in full within ${s.refundWindow}.`,
+        text: `We may decline or cancel an order before it leaves us if a shirt is no longer available, if a price or description was shown in error, if we cannot deliver to the address given, or if we have reason to believe a payment is not authorised. If we do, we tell you and refund any payment in full within ${f.refundWindow}, and we never charge you for it.`,
       },
       {
         type: 'p',
-        text: 'We sell to individual customers, for their own use and as gifts. We may limit the number of any item in a single order.',
+        text: 'We sell to individual customers, for their own use and as gifts. We may limit the number of any shirt in a single order.',
       },
 
-      { type: 'h2', text: 'Changing or cancelling an order', id: 'cancelling' },
+      { type: 'h2', text: 'Cancelling an order', id: 'cancelling' },
       {
         type: 'p',
-        text: 'You can change or cancel an order free of charge until it is dispatched. Orders are usually dispatched on the next working day, so please contact us as soon as you can. We never charge a cancellation fee, and a cancelled order is refunded in full, delivery included. Once an order has been dispatched, you can refuse the delivery or return it under our returns policy.',
+        text: 'You can cancel an order free until it leaves us, usually on the next working day, so please call or message us as soon as you can. We never charge a cancellation fee, and a cancelled order is refunded in full, delivery included. Once an order has left us, you can refuse the delivery or return it under our returns policy.',
       },
 
       { type: 'h2', text: 'Payment', id: 'payment' },
@@ -94,83 +101,85 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Card payments are confirmed with a one-time password from your bank. If you choose to store a card for future orders, it is tokenised, as the Reserve Bank of India requires, and we never see or keep your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India.',
+        text: 'Card payments are confirmed with a one-time password from your bank. If you choose to save a card for future orders, it is tokenised, as the Reserve Bank of India requires, and we never see or keep your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India. We take each payment once, for one order: we never take recurring payments.',
       },
-
       {
         type: 'p',
-        text: `If a payment fails but your account has been debited, your bank reverses the amount within ${s.refundWindow}. Except for cash on delivery, an order is placed only once payment is confirmed.`,
+        text: `If a payment fails but your account has been debited, your bank reverses the amount within ${f.refundWindow}. Except for cash on delivery, an order is placed only once payment is confirmed. If you dispute a card payment with your bank, please tell us too, so that we can help put it right.`,
       },
 
       { type: 'h2', text: 'Delivery', id: 'delivery' },
       {
         type: 'p',
-        text: `We deliver within India only. Standard delivery is ${f.deliveryCharges}. The delivery date shown at checkout is our estimate for your PIN code; if your order is going to arrive later, we will tell you. Our [Delivery](/help/delivery) page gives the details.`,
+        text: `We deliver within India only. Standard delivery is ${f.deliveryCharges}. Orders leave us on the next working day, and the delivery date shown at checkout is our date for your PIN code; if your order is going to arrive later, we tell you. Our [Delivery](/help/delivery) page gives the details.`,
       },
       {
         type: 'p',
-        text: 'On the day of delivery we send a one-time delivery code to the mobile number on your order, and the courier hands over the parcel when you share it. The items are your responsibility from the moment they are delivered to you, or to someone you have authorised, at the delivery address. They become yours once we have received payment in full.',
+        text: 'If your order reaches you later than the date we gave you, for a reason within our control, you can return it for a full refund, delivery included: tell customer care when you request the return.',
+      },
+      {
+        type: 'p',
+        text: 'When your order leaves us, we send a delivery code to the mobile number on the order, and the courier hands over the parcel when you share it. The shirts are your responsibility from the moment they are delivered to you, or to someone you have authorised, at the delivery address. They become yours once we have received payment in full.',
       },
 
       { type: 'h2', text: 'Returns and exchanges', id: 'returns' },
       {
         type: 'p',
-        text: `You can return any item within ${f.returnDays} days of delivery, with free doorstep pickup where it is available, if it is unworn, unwashed and unaltered, with its tags attached and in its original bag. You can exchange an item for another size of the same piece at no charge. Items that have been altered, worn or washed cannot be returned unless they are faulty. Our [Returns & exchanges](/help/returns) page sets out the full policy, which forms part of these terms.`,
+        text: `You can return any shirt within ${f.returnDays} days of delivery, with free doorstep pickup where it is available, if it is unworn, unwashed and unaltered, with its tags on and in its original bag. You can exchange a shirt for another size of the same shirt, free. Shirts that have been altered, worn or washed cannot be returned unless they are faulty. Our [Returns & exchanges](/help/returns) page sets out the full policy, which forms part of these terms.`,
       },
       {
         type: 'p',
-        text: `Where doorstep pickup is not available at your PIN code, you can return the item by a tracked courier, and we pay the courier charge back, up to ${s.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
+        text: `Where doorstep pickup is not available at your PIN code, you can return the shirt by a tracked courier, and we pay the courier charge back, up to ${f.selfShipCap}, separately from your refund, to a UPI ID or bank account in your name.`,
       },
 
       { type: 'h2', text: 'Refunds', id: 'refunds' },
       {
         type: 'p',
-        text: `We inspect returned items within ${s.returnCheckDays} working days of receiving them and then refund your original payment method. Counted from the day the item reaches us, a refund reaches you within ${s.fastRefundWindow} for UPI, and within ${s.refundWindow} for cards and net banking, depending on your bank. Refunds for cash-on-delivery orders are paid to a UPI ID or bank account in your name.`,
+        text: `We check returned shirts within ${f.returnCheckDays} working days of receiving them, and then refund the way you paid, never as credit to spend with us. Counted from the day the shirt reaches us, a refund reaches you within ${f.fastRefundWindow} for UPI, and within ${f.refundWindow} for cards and net banking, depending on your bank. Refunds for cash on delivery orders are paid to a UPI ID or bank account in your name.`,
       },
       {
         type: 'p',
-        text: 'A refund for a return is what you paid for the items returned. The delivery charge and the cash on delivery fee are not refunded on a return, unless an item was faulty or incorrect.',
+        text: 'A refund for a return is what you paid for the shirts returned. Any delivery charge and the cash on delivery fee are not refunded on a return, unless the item is faulty or not what you ordered.',
       },
 
       { type: 'h2', text: 'Faulty items', id: 'faults' },
       {
         type: 'p',
-        text: `If an item arrives damaged or faulty, or is not what you ordered, please tell us within ${s.damageReportHours} hours of delivery. We will collect it, and replace it or refund you in full, including any delivery charge and cash on delivery fee. If a fault in the making appears within ${s.faultMonths} months of delivery, we will replace the item or refund you. This does not cover normal wear, accidental damage, moth damage or damage from care that does not follow the label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
+        text: `If a shirt arrives damaged or faulty, is not as described, or is not what you ordered, please tell us within ${f.damageReportHours} hours of delivery. We collect it, and replace it or refund you in full, including any delivery charge and cash on delivery fee. If a fault in the making shows within ${f.faultMonths} months of delivery, we replace the shirt or refund you. This does not cover normal wear, accidental damage or damage from care that does not follow the label. Your rights under the Consumer Protection Act, 2019 are not affected.`,
       },
-
 
       { type: 'h2', text: 'Product information', id: 'products' },
       {
         type: 'p',
-        text: 'We describe and photograph our products as accurately as we can. Colours vary a little from one screen to another, and natural fibres such as wool, silk and linen vary slightly from one roll of fabric to the next. Garment measurements may differ from those listed by up to 1 cm.',
+        text: 'We describe our shirts as accurately as we can. Until our photographs are ready, the pictures of our shirts and cloths are illustrations drawn to match each colour; colours also look a little different from one screen to another. Cotton and linen vary slightly from one roll of cloth to the next, and a shirt’s measurements may differ from those listed by up to 1 cm.',
       },
       {
         type: 'p',
-        text: 'As the Legal Metrology (Packaged Commodities) Rules, 2011 require, every product page gives the country of origin, the name and address of the marketer, the MRP inclusive of all taxes, the net quantity and our customer care contact details.',
+        text: 'As the Legal Metrology (Packaged Commodities) Rules, 2011 require, every product page gives what the goods are, the name and address of the manufacturer, the country of origin, the MRP inclusive of all taxes, the net quantity, the sizes, the month and year of manufacture and our customer care contact details.',
       },
 
       { type: 'h2', text: 'Our responsibility to you', id: 'liability' },
       {
         type: 'p',
-        text: 'We are responsible for loss or damage you suffer that is a foreseeable result of our breaking these terms or failing to use reasonable care and skill. We are not responsible for loss that was not foreseeable when you placed your order. Our products are sold for personal use, and we are not responsible for business losses. Nothing in these terms limits our responsibility where the law does not allow it to be limited.',
+        text: 'We are responsible for loss or damage you suffer that is a foreseeable result of our breaking these terms or failing to use reasonable care and skill. We are not responsible for loss that was not foreseeable when you placed your order. Our shirts are sold for personal use, and we are not responsible for business losses. Nothing in these terms limits our responsibility where the law does not allow it to be limited.',
       },
 
       { type: 'h2', text: 'Events outside our control', id: 'events' },
       {
         type: 'p',
-        text: 'We are not responsible for delays or failures caused by events outside our reasonable control, such as floods, severe weather, strikes, epidemics or disruption to courier networks. If such an event affects your order, we will tell you, and you can cancel it for a full refund.',
+        text: 'We are not responsible for delays or failures caused by events outside our reasonable control, such as floods, severe weather, strikes, epidemics or disruption to courier networks. If such an event affects your order, we tell you, and you can cancel it for a full refund.',
       },
 
       { type: 'h2', text: 'Your account', id: 'account' },
       {
         type: 'p',
-        text: 'We sign you in with a one-time code sent to your mobile, or with your email address and password. Please keep them private. We will never ask you for a sign-in code, a UPI PIN or a card one-time password, by phone, WhatsApp or email.',
+        text: 'We sign you in with a one-time code sent to your mobile, or with your email address and password. Please keep them private. We never ask you for a sign-in code, a UPI PIN or a card one-time password, by phone, on WhatsApp or by email.',
       },
 
       { type: 'h2', text: 'Website content', id: 'content' },
       {
         type: 'p',
-        text: 'The text, photographs and designs on this website belong to us or to those who have licensed them to us, and may not be copied for commercial use without permission. Photograph and typeface credits are on our [Credits](/credits) page.',
+        text: 'The words, pictures and designs on this website belong to us or to those who have licensed them to us, and may not be copied for commercial use without permission. Photograph and typeface credits are on our [Credits](/credits) page.',
       },
 
       { type: 'h2', text: 'Governing law and disputes', id: 'law' },
@@ -204,16 +213,15 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     href: '/legal/privacy',
     section: 'legal',
     title: 'Privacy policy',
-    description:
-      `What personal data ${f.name} collects, why, who we share it with and for how long, and your rights under the Digital Personal Data Protection Act, 2023.`,
+    description: `What personal data ${f.name} collects and why, who we share it with, how long we keep it, and your rights under the Digital Personal Data Protection Act, 2023.`,
     intro:
-      'This policy explains what personal data we collect when you shop with us, why we need it, who we share it with, how long we keep it and the rights you have over it, under the Digital Personal Data Protection Act, 2023 and the rules made under it.',
+      'This policy explains, item by item, what personal data we collect when you shop with us, why we need it, who we share it with, how long we keep it, and the rights you have over it under the Digital Personal Data Protection Act, 2023 and the rules made under it.',
     updated: UPDATED,
     blocks: [
       { type: 'h2', text: 'Who we are', id: 'who' },
       {
         type: 'p',
-        text: `${f.legalName}, ${f.registeredOffice}, decides how and why your personal data is used, and is its data fiduciary under the Act. Questions about this policy or your data go to our Grievance Officer, ${f.grievanceName}, at ${f.grievanceEmailLink} or ${f.grievancePhoneLink}.`,
+        text: `${f.legalName}, ${f.registeredOffice}, decides how and why your personal data is used, and is its data fiduciary under the Act. Our Grievance Officer, ${f.grievanceName}, answers questions about how we use your data and handles requests about it, at ${f.grievanceEmailLink} or ${f.grievancePhoneLink}.`,
       },
 
       { type: 'h2', text: 'What we collect', id: 'collect' },
@@ -224,15 +232,15 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Delivery and billing addresses and, if you add them, your GSTIN and business name.',
           'Your orders, returns and exchanges, with any reasons and notes on fit you give us.',
           'Payment details: the method you used, the last four digits of a card or your UPI ID, and the transaction reference. Your bank and our payment partner handle your full card number; we never see it.',
-          'Messages you send us by phone, WhatsApp or email.',
-          // The shop sells men only (MONOCUFF.md §3), so there is no side to remember.
-          'Your wishlist and bag.',
+          'For a cash on delivery refund, the UPI ID or bank account you give us to receive it.',
+          'Messages you send us by phone, on WhatsApp or by email.',
+          'Your wishlist and bag, and any request to be told when a sold-out size is back.',
           'Technical data: your IP address, browser and device type, and the times you visit, which we use to keep the site and your account secure.',
         ],
       },
       {
         type: 'p',
-        text: 'We do not knowingly collect personal data from anyone under 18.',
+        text: 'We do not knowingly collect personal data from anyone under 18, and we do not track or profile children.',
       },
 
       { type: 'h2', text: 'Why we use it', id: 'purposes' },
@@ -241,27 +249,12 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         caption: 'How we use your personal data',
         head: ['Purpose', 'Data we use', 'Basis'],
         rows: [
-          [
-            'Taking, delivering and invoicing your order, and checking that payments are genuine',
-            'Contact details, addresses, order and payment details',
-            'You give it to us for this purpose',
-          ],
-          [
-            'Order, delivery and return updates by email and SMS',
-            'Name, mobile number, email address',
-            'You give it to us for this purpose',
-          ],
+          ['Taking, delivering and invoicing your order, and checking that payments are genuine', 'Contact details, addresses, order and payment details', 'You give it to us for this purpose'],
+          ['Order, delivery and return updates by email and SMS', 'Name, mobile number, email address', 'You give it to us for this purpose'],
           ['Order updates on WhatsApp', 'Name, mobile number', 'Your consent'],
-          [
-            'Signing you in and keeping your account secure',
-            'Mobile number, email address, technical data',
-            'You give it to us for this purpose',
-          ],
-          [
-            'Returns and refunds',
-            'Order details, payment details',
-            'You give it to us for this purpose',
-          ],
+          ['Signing you in and keeping your account secure', 'Mobile number, email address, technical data', 'You give it to us for this purpose'],
+          ['Returns, exchanges and refunds', 'Order details, payment details, the account for a cash on delivery refund', 'You give it to us for this purpose'],
+          ['Telling you when a sold-out size is back', 'Email address or mobile number', 'You give it to us for this purpose'],
           ['Answering your questions and complaints', 'Contact details and messages', 'You give it to us for this purpose'],
           ['Our monthly email about new shirts', 'Email address', 'Your consent'],
           ['Keeping tax and accounting records', 'Invoices and payment records', 'Required by law'],
@@ -275,7 +268,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Your consent, and withdrawing it', id: 'consent' },
       {
         type: 'p',
-        text: 'You can withdraw your consent at any time, as easily as you gave it: use the unsubscribe link in any letter, reply STOP to any WhatsApp message from us, change your communication preferences in [your account](/account), or write to us. Withdrawing consent stops that use from then on. It does not affect what we did before, or your orders.',
+        text: 'You can withdraw your consent at any time, as easily as you gave it: use the unsubscribe link in any email from us, reply STOP to any WhatsApp message from us, change your choices in [your account](/account), or write to us. Withdrawing consent stops that use from then on. It does not affect what we did before, or your orders. Once consent managers registered with the Data Protection Board of India are available, you may also give, manage and withdraw your consent through one.',
       },
 
       { type: 'h2', text: 'Who we share it with', id: 'sharing' },
@@ -294,10 +287,6 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Government authorities, courts and regulators, where the law requires it.',
         ],
       },
-      {
-        type: 'p',
-        text: 'Our workshop in Portugal does not receive your personal data.',
-      },
 
       { type: 'h2', text: 'Data stored outside India', id: 'transfers' },
       {
@@ -311,21 +300,12 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         caption: 'How long we keep your personal data',
         head: ['Data', 'How long we keep it'],
         rows: [
-          [
-            'Your account',
-            `Until you ask us to close it. If you have not signed in or ordered for ${s.inactiveAccountYears} years, we delete it, after giving you 48 hours’ notice.`,
-          ],
-          [
-            'Orders, invoices and payment records',
-            '8 years from the end of the financial year, as company and tax law require',
-          ],
+          ['Your account', `Until you ask us to close it. If you have not signed in or ordered for ${f.inactiveAccountYears} years, we delete it, after giving you 48 hours’ notice.`],
+          ['Orders, invoices and payment records', '8 years from the end of the financial year, as company and tax law require'],
           ['Returns and exchanges', '3 years after the return is completed'],
           ['Messages with customer care', '2 years'],
-          [
-            'Marketing consent',
-            'Until you withdraw it. We then keep a note that you have opted out, so that we do not contact you again.',
-          ],
-          ['Security and access logs', '1 year'],
+          ['Marketing consent', 'Until you withdraw it. We then keep a note that you have opted out, so that we do not contact you again.'],
+          ['Security and access logs', '1 year, as the rules require'],
         ],
       },
       { type: 'p', text: 'When we no longer need data, we delete it or remove anything that identifies you.' },
@@ -333,7 +313,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Keeping it safe', id: 'security' },
       {
         type: 'p',
-        text: 'Your data travels over encrypted connections and is stored with access limited to the people who need it. Sign-in codes expire after 10 minutes. We keep your password, and the code that keeps you signed in, only in a form that cannot be turned back into the original. If a breach affects your data, we will tell you and the Data Protection Board of India without delay, as the Act requires.',
+        text: 'Your data travels over encrypted connections and is stored with access limited to the people who need it, and every change our staff make to an order or an account is recorded. Sign-in codes expire after 10 minutes. We keep your password, and the code that keeps you signed in, only in a form that cannot be turned back into the original. If a breach affects your data, we tell you and the Data Protection Board of India without delay, as the Act requires: what happened, what it may mean for you, what we are doing about it and what you can do.',
       },
 
       { type: 'h2', text: 'Your rights', id: 'rights' },
@@ -351,11 +331,11 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `You can correct most details yourself in [your account](/account). For anything else, write to ${f.grievanceEmailLink} or call ${f.grievancePhoneLink}. We may ask you to confirm your identity with a one-time code before we act. We acknowledge requests within 48 hours and respond within one month.`,
+        text: `You can correct most details yourself in [your account](/account). For anything else, write to ${f.grievanceEmailLink} or call ${f.grievancePhoneLink}, giving the mobile number or email address on your account. We may ask you to confirm it is you with a one-time code before we act. We acknowledge requests within 48 hours and respond within one month.`,
       },
       {
         type: 'p',
-        text: 'If you are not satisfied with our response, you can complain to the Data Protection Board of India once you have used our grievance process.',
+        text: 'If you are not satisfied with our response, you can complain to the Data Protection Board of India once you have used our grievance process. The Act also asks you to give accurate details and not to impersonate anyone when you use these rights.',
       },
 
       { type: 'h2', text: 'Cookies', id: 'cookies' },
@@ -367,7 +347,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Changes to this policy', id: 'changes' },
       {
         type: 'p',
-        text: 'If we change this policy in a way that affects how we use your data, we will email you before the change takes effect, and ask for your consent again where it is needed.',
+        text: 'If we change this policy in a way that affects how we use your data, we email you before the change takes effect, and ask for your consent again where it is needed.',
       },
     ],
   }
@@ -379,28 +359,26 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     href: '/legal/cookies',
     section: 'legal',
     title: 'Cookie settings',
-    // One cookie: the shop sells men only (MONOCUFF.md §3), so no side is remembered.
     description: `${f.name} uses only the cookie the site needs to work, for your bag and sign-in. No advertising or analytics cookies.`,
-    intro:
-      'We use only the cookies the site needs to work. We do not use advertising or analytics cookies, so there is nothing to switch on or off.',
+    intro: 'We use only the cookie the site needs to work. We do not use advertising or analytics cookies, so there is nothing to switch on or off.',
     updated: UPDATED,
     blocks: [
-      { type: 'h2', text: 'Cookies we use', id: 'essential' },
+      { type: 'h2', text: 'The cookie we use', id: 'essential' },
       {
         type: 'table',
         caption: 'Cookies set by this website',
         head: ['Cookie', 'What it does', 'How long it lasts'],
-        rows: [
-          [
-            f.sessionCookie,
-            'Keeps your bag, wishlist and sign-in as you move between pages, and keeps checkout secure.',
-            '90 days',
-          ],
-        ],
+        rows: [[f.sessionCookie, 'Keeps your bag, wishlist and sign-in as you move between pages, and keeps checkout secure.', '90 days']],
       },
       {
         type: 'p',
         text: 'It is needed for the site to work, so it is always on. It is set by us alone, holds no personal details, and is not used to follow you around other websites.',
+      },
+
+      { type: 'h2', text: 'Storage in your browser', id: 'storage' },
+      {
+        type: 'p',
+        text: `When you check delivery to a PIN code, we remember it in your browser’s own storage, under ${store.storageKeys.pin}, so that delivery dates and checkout can use it again. It stays on your device until you clear it.`,
       },
 
       { type: 'h2', text: 'Optional cookies', id: 'optional' },
@@ -420,10 +398,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: 'You can delete cookies in your browser settings at any time. You will then be signed out, and a bag or wishlist you filled without signing in will be emptied. Your orders, and the bag and wishlist in your account, are kept and will be there when you sign in again.',
       },
-      {
-        type: 'p',
-        text: 'Our [privacy policy](/legal/privacy) explains how we use personal data.',
-      },
+      { type: 'p', text: 'Our [privacy policy](/legal/privacy) explains how we use personal data.' },
     ],
   }
 
@@ -434,15 +409,14 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     href: '/legal/accessibility',
     section: 'legal',
     title: 'Accessibility statement',
-    description:
-      'We aim to meet WCAG 2.2 at level AA. What we do to make the site accessible, its known limits, and how to tell us about a barrier.',
+    description: 'We aim to meet WCAG 2.2 at level AA. What we do to make the site accessible, its known limits, and how to tell us about a barrier.',
     intro: 'We want everyone to be able to shop with us comfortably, whatever device or assistive technology they use.',
     updated: UPDATED,
     blocks: [
       { type: 'h2', text: 'Our standard', id: 'standard' },
       {
         type: 'p',
-        text: 'We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA across the site. We design for it as we build, and check new pages with automated accessibility tests, with a keyboard alone, with screen readers on computers and phones, and at up to 400% zoom.',
+        text: 'We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA across the site. We design for it as we build, and check new pages with automated accessibility tests, with a keyboard alone, and on small screens and at high zoom.',
       },
 
       { type: 'h2', text: 'What this means for you', id: 'features' },
@@ -452,10 +426,10 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           'Every page can be used with a keyboard alone, with a clear outline showing where you are.',
           'Text and controls meet the AA contrast standard, and colour is never the only way information is given: a size that has sold out says Sold out, and a reduced price is followed by the word “was” and the earlier price.',
           'Every form field has a visible label, and mistakes are explained in words and announced to screen readers.',
-          'Photographs have text descriptions, and the care symbols on our labels are also written out.',
+          'Pictures have text descriptions, and the care symbols on our labels are also written out.',
           'Pages reflow to a single column on small screens and at high zoom, without sideways scrolling.',
           'Links and controls are at least 44 pixels high on touch screens.',
-          'Movement is kept to a minimum and switched off when your device asks for reduced motion. Videos never play with sound and always have a play control, and image galleries never move on their own.',
+          'Movement is kept to a minimum and switched off when your device asks for reduced motion, and picture galleries never move on their own.',
         ],
       },
 
@@ -468,7 +442,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Tell us about a barrier', id: 'report' },
       {
         type: 'p',
-        text: `If anything on the site is difficult to use, please tell us. Email ${f.emailLink} with “Accessibility” in the subject, call ${f.phoneLink}, or message us on ${whatsapp('WhatsApp')}. Let us know the page, what you were trying to do, and the device and any assistive technology you use. We reply within ${s.accessibilityReplyDays} working days and tell you what we will do about it.`,
+        text: `If anything on the site is difficult to use, please tell us. Email ${f.emailLink} with “Accessibility” in the subject, call ${f.phoneLink}, or message us on ${whatsapp('WhatsApp')}. Let us know the page, what you were trying to do, and the device and any assistive technology you use. We reply within ${f.accessibilityReplyDays} working days and tell you what we will do about it.`,
       },
       {
         type: 'p',
@@ -485,8 +459,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     section: 'legal',
     title: 'Grievance redressal',
     description: `How to raise a complaint with our Grievance Officer, ${f.grievanceName}. We acknowledge it within 48 hours and resolve it within one month.`,
-    intro:
-      'If something has gone wrong and we have not put it right, you can raise a complaint with our Grievance Officer. This page explains how, and how long each step takes.',
+    intro: 'If something has gone wrong and we have not put it right, you can raise a complaint with our Grievance Officer. This page explains how, and how long each step takes.',
     updated: UPDATED,
     blocks: [
       { type: 'h2', text: 'Grievance Officer', id: 'officer' },
@@ -519,7 +492,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'What this covers', id: 'scope' },
       {
         type: 'p',
-        text: 'Any complaint about an order, a payment, delivery, a return or refund, the products we sell, or the way we handle your personal data. We follow the Consumer Protection (E-Commerce) Rules, 2020 and the Digital Personal Data Protection Act, 2023.',
+        text: 'Any complaint about an order, a payment, delivery, a return, an exchange or a refund, the shirts we sell, or the way we handle your personal data. We follow the Consumer Protection (E-Commerce) Rules, 2020 and the Digital Personal Data Protection Act, 2023.',
       },
 
       { type: 'h2', text: 'If you are not satisfied', id: 'escalation' },

@@ -401,6 +401,20 @@ Listed in DESIGN.md §16: legal name, address, GSTIN, phone numbers, emails, UPI
 grievance officer, generated product images, editorial photographs, sample reviews, sample offer
 and code, carrier.
 
+- **The legal pages need the owner's lawyer before launch.** Terms of sale, privacy, cookies,
+  accessibility and grievance redressal were written against the Consumer Protection (E-Commerce)
+  Rules 2020, the Digital Personal Data Protection Act 2023 and its Rules of 2025, and the Legal
+  Metrology (Packaged Commodities) Rules 2011, but are not legal advice. Before launch the lawyer
+  confirms them with the real company, address, GSTIN and Grievance Officer in place, names the
+  payment partner and its contact details in the terms once a gateway is connected (§10; the
+  E-Commerce Rules ask for them), and checks the retention periods, the governing courts (Mumbai,
+  from the stand-in registered office) and the refund for an order delivered late (the terms promise
+  it, delivery included; the return page offers "arrived late" as a reason for express orders only,
+  so staff refund the fees of a late standard order by hand).
+- **Words written as plain words, not facts:** the price range on About (₹699 to ₹1,199) and in the
+  store's description, and the catalogue's facts the journal's cloth guide repeats (the weights and
+  the 55 to 45 blend). Change them with the range.
+
 ## 12. Status
 
 | Part | Status |

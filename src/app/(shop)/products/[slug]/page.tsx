@@ -13,9 +13,11 @@ import {
   careSummary,
   deliveryParagraphs,
   garmentWord,
+  genericName,
   madeInLabel,
   netQuantity,
   productCrumbs,
+  sizesDeclaration,
   withIllustrationNotes,
 } from '@/lib/product-page'
 import { modelNote } from '@/lib/size-chart'
@@ -455,6 +457,10 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       content: (
         <dl className={styles.details}>
           <div>
+            <dt>Product</dt>
+            <dd>{genericName(product.side, garment)}</dd>
+          </div>
+          <div>
             <dt>Country of origin</dt>
             <dd>{d.countryOfOrigin}</dd>
           </div>
@@ -475,6 +481,10 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
             <dt>Net quantity</dt>
             <dd>{netQuantity()}</dd>
           </div>
+          <div>
+            <dt>Sizes</dt>
+            <dd>{sizesDeclaration(product.sizeSystem, product.sizes)}</dd>
+          </div>
           {d.manufactureMonth ? (
             <div>
               <dt>Month and year of manufacture</dt>
@@ -493,7 +503,8 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           <div>
             <dt>Customer care</dt>
             <dd>
-              <a href={derivedSettings(settings).phoneHref}>{contact.clientServices.phone}</a>, {contact.clientServices.hours}
+              <a href={derivedSettings(settings).phoneHref}>{contact.clientServices.phone}</a>,{' '}
+              <a href={`mailto:${contact.clientServices.email}`}>{contact.clientServices.email}</a>, {contact.clientServices.hours}
             </dd>
           </div>
           <div>

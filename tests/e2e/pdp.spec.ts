@@ -69,6 +69,10 @@ test.describe('product page', () => {
     await expect(main.getByText('Month and year of manufacture')).toBeVisible()
     await expect(main.getByText('October 2026')).toBeVisible()
     await expect(main.getByText('₹999 inclusive of all taxes')).toBeVisible()
+    // What the goods are, the sizes sold and how to reach customer care (Legal Metrology).
+    await expect(main.getByText('Men’s shirt', { exact: true })).toBeVisible()
+    await expect(main.getByText('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48), named for the chest in inches')).toBeVisible()
+    await expect(main.getByRole('link', { name: 'care@monocuff.com' })).toHaveAttribute('href', 'mailto:care@monocuff.com')
 
     // Rails: no Complete the look for a starting shirt; the rest of the category with its real count.
     await expect(page.getByRole('list', { name: 'Complete the look' })).toHaveCount(0)

@@ -11,7 +11,7 @@ import { formatINR } from './money'
 import { totals } from './pricing'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
-import type { SizeSystem } from './sizes'
+import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
 import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
 
 /** The woven label on the buy box: "Made in Portugal", "Made in the UK". */
@@ -168,6 +168,28 @@ export function withIllustrationNotes<T extends { src: string; role?: string | n
 /** The net quantity for "Product details", as the Legal Metrology rules write a count: "1 N" (one number). */
 export function netQuantity(): string {
   return '1 N'
+}
+
+/**
+ * The common or generic name of the goods, which "Product details" declares under the Legal
+ * Metrology rules beside the product's own name (a name such as "The Striped Oxford" does not say
+ * what it is): "Men’s shirt" for a men's piece, the garment word otherwise.
+ */
+export function genericName(side: 'women' | 'men' | 'unisex', garment: string): string {
+  return side === 'men' ? `Men’s ${garment.toLowerCase()}` : garment
+}
+
+/**
+ * The sizes a product is sold in, for "Product details" (the Legal Metrology rules count a garment's
+ * size among its declarations): "S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48), named for the
+ * chest in inches", each with the Indian size where the chart has one; "One size" when there is
+ * nothing to choose.
+ */
+export function sizesDeclaration(system: SizeSystem, sizes: readonly string[]): string {
+  if (system === 'one-size' || sizes.length === 0) return 'One size'
+  const named = sizes.map((size) => (SHIRT_INDIAN_SIZES[size] ? `${size} (${SHIRT_INDIAN_SIZES[size]})` : size))
+  const list = named.length === 1 ? named[0]! : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`
+  return sizes.some((size) => SHIRT_INDIAN_SIZES[size]) ? `${list}, named for the chest in inches` : list
 }
 
 /**
