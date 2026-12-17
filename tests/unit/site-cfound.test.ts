@@ -400,7 +400,7 @@ describe('the copy checks', () => {
   })
 
   it('note house style without blocking', () => {
-    const report = checkCopy([field('Click here to shop now! [SALE] Coats · Knitwear. Free shipping on your favorite color.')], ctx)
+    const report = checkCopy([field('Click here to shop now! [SALE] Oxford · Linen. Free shipping on your favorite color.')], ctx)
     expect(report.problems).toEqual([])
     const notes = report.notes.map((n) => n.message).join(' ')
     for (const word of ['exclamation', 'square brackets', 'phrase', 'describes the screen', 'Delivery', 'American spelling']) expect(notes).toContain(word)

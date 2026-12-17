@@ -383,7 +383,7 @@ describe('copy rules', () => {
       'UPI is available on orders up to ₹1,00,000.',
       'Sign in to see your orders.',
       'Free returns within 30 days, with doorstep pickup.',
-      'Glove size 7.5 fits a hand measuring 7.5 in around the knuckles.',
+      'Size M (40) fits a 38 to 40 in (97 to 102 cm) chest.',
       'Read our [returns policy](/help/returns).',
       'Items that have been altered cannot be returned.',
       'Both are far easier to prevent than to repair.',
