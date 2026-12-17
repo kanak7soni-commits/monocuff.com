@@ -155,10 +155,10 @@ test('two editors: the second save over a newer version is refused, saying who s
   await priya.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(toast(priya, 'Announcement: saved and on the shop now.')).toBeVisible()
 
-  await arjun.getByLabel('Short line for phones').fill('Book a fitting in Mumbai')
+  await arjun.getByLabel('Short line for phones').fill('Find your size in a minute')
   await arjun.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(arjun.getByText(/Priya Nair saved this at .*\. Open the latest version to see their changes\./)).toBeVisible()
-  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Book a fitting in Mumbai')
+  await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Find your size in a minute')
   await arjun.getByRole('button', { name: 'Open the latest version' }).click()
   await expect(arjun.getByLabel('Short line for phones')).toHaveValue('Free size exchanges on every order')
 
@@ -170,9 +170,9 @@ test('two editors: the second save over a newer version is refused, saying who s
 })
 
 test('photographs: uploaded to the library, chosen in the photograph picker, and removed once unused', async ({ page }, testInfo) => {
-  const name = `E2E atelier window ${testInfo.project.name}`
+  const name = `E2E cuff close-up ${testInfo.project.name}`
   const folder = await mkdtemp(join(tmpdir(), 'monocuff-e2e-photo-'))
-  const file = join(folder, 'atelier-window.jpg')
+  const file = join(folder, 'cuff-close-up.jpg')
   await writeFile(file, await sharp({ create: { width: 2400, height: 1600, channels: 3, background: { r: 120, g: 110, b: 96 } } }).jpeg().toBuffer())
 
   try {
@@ -180,7 +180,7 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
     await expect(page.getByRole('heading', { level: 1, name: 'Photographs' })).toBeVisible()
     await page.getByLabel('Photograph', { exact: true }).setInputFiles(file)
     await page.getByLabel('Name').fill(name)
-    await page.getByLabel('Description').fill('A tailor pins a sleeve at a table by the atelier window.')
+    await page.getByLabel('Description').fill('The cuff of a sky blue Oxford shirt, its button done up, on a table by the window.')
     await page.getByRole('button', { name: 'Upload photograph' }).click()
     await expect(toast(page, `${name} is in the library.`)).toBeVisible()
     await expect(page.getByRole('link', { name })).toBeVisible()
@@ -189,20 +189,20 @@ test('photographs: uploaded to the library, chosen in the photograph picker, and
     uploadedFiles.push(row!.url)
 
     // Found by the library's search.
-    await page.getByLabel('Search').fill('atelier window')
+    await page.getByLabel('Search').fill('cuff close-up')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page.getByText(/^1 photograph match\.$/)).toBeVisible()
 
     // Chosen in an editor's photograph picker (the style guide's, on this local test build).
     await page.goto('/styleguide/admin')
-    const picker = page.getByRole('group', { name: 'Atelier band photograph' })
+    const picker = page.getByRole('group', { name: 'Hero photograph' })
     await picker.getByRole('button', { name: 'Change photograph' }).click()
     const panel = page.getByRole('dialog', { name: 'Change photograph' })
-    await panel.getByLabel('Find a photograph').fill('atelier window')
+    await panel.getByLabel('Find a photograph').fill('cuff close-up')
     await panel.getByRole('button', { name: new RegExp(name) }).click()
     await expect(panel).toBeHidden()
     await expect(picker.getByLabel('Description')).toBeFocused()
-    await expect(picker.getByLabel('Description')).toHaveValue('A tailor pins a sleeve at a table by the atelier window.')
+    await expect(picker.getByLabel('Description')).toHaveValue('The cuff of a sky blue Oxford shirt, its button done up, on a table by the window.')
 
     // Not used anywhere, so it can be removed.
     await page.goto('/admin/site/photographs')

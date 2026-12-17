@@ -112,8 +112,6 @@ const GUEST_PAGES = [
   '/journal',
   '/journal/making-the-reading-coat',
   '/about',
-  '/about/atelier',
-  '/services/fittings',
   '/help/faqs',
   '/help/delivery',
   '/help/returns',
@@ -527,7 +525,10 @@ test('links on dark grounds stay readable under the pointer', async ({ page }) =
   test.skip(isPhone(page), 'Hover needs a pointer.')
   await page.goto('/')
   await settled(page)
-  const links = [page.locator('section.inverse a').first(), page.getByRole('contentinfo').getByRole('link').first()]
+  // The footer is the shop's dark ground now that the home page's atelier band is gone (MONOCUFF.md §8):
+  // a link in its columns and one in its contact row.
+  const footer = page.getByRole('contentinfo')
+  const links = [footer.getByRole('link').first(), footer.getByRole('link', { name: 'Chat with us', exact: true })]
   for (const link of links) {
     await link.scrollIntoViewIfNeeded()
     await link.hover()

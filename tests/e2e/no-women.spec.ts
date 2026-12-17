@@ -205,7 +205,7 @@ test('the shop, walked: no word or link of women, no switch, no empty column, no
     await expectNoWomen(page, path, found)
     await expectNoSwitch(page)
     await expectNoOverflow(page, path)
-    for (const id of ['complete-the-look', 'you-may-also-like', 'home-gifts-title', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
+    for (const id of ['complete-the-look', 'you-may-also-like', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
       await expectNoEmptyColumn(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id}`)
       await expectSharpPhotographs(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id}`)
     }
@@ -252,7 +252,7 @@ test('the header, the menu and the search dialog hold men’s shirts only', asyn
     await expect(nav).toBeVisible()
     for (const name of ['New in', 'Oxford shirts', 'Linen shirts', 'Cuban collar shirts', 'Formal shirts', 'Denim shirts', 'Sale']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
     await expectNoWomen(page.getByRole('banner'), 'header and mega menu')
-    // A panel opened: the shirt types, the fabrics and the services.
+    // A panel opened: the shirt types and the fabrics.
     await nav.locator('button[aria-controls]').first().click()
     const panel = page.locator(`#${await nav.locator('button[aria-controls]').first().getAttribute('aria-controls')}`)
     await expect(panel).toBeVisible()
@@ -358,7 +358,7 @@ test('no row is left with an empty column at 834 and 1080 px, and every photogra
     await page.setViewportSize({ width, height: 900 })
     for (const path of paths) {
       await open(page, path)
-      for (const id of ['complete-the-look', 'you-may-also-like', 'home-gifts-title', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
+      for (const id of ['complete-the-look', 'you-may-also-like', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
         await expectNoEmptyColumn(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id} at ${width}`)
         await expectSharpPhotographs(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id} at ${width}`)
       }

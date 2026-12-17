@@ -94,7 +94,6 @@ describe('MegaMenu', () => {
       men: { categories: [], items: [] },
     },
     fabrics: [{ label: 'Loden', href: '/fabrics/loden' }],
-    services: [{ label: 'Book a fitting', href: '/services/fittings#book' }],
   }
 
   it('names the navigation by side, marks the current section and keeps panels closed', () => {
@@ -105,6 +104,14 @@ describe('MegaMenu', () => {
     expect(html).toMatch(/aria-expanded="false" aria-controls="mega-women-coats-jackets" aria-label="Coats &amp; jackets menu"/)
     expect(html).toMatch(/id="mega-women-coats-jackets"[^>]*hidden/)
     expect(html).toContain('5<span class="visually-hidden"> items</span>')
+  })
+
+  it('holds the categories and the fabrics in a panel, and no services column (MONOCUFF.md §8)', () => {
+    pathname = '/women/coats-jackets'
+    const html = renderToStaticMarkup(h(MegaMenu, props))
+    expect(html).toContain('Shop by category')
+    expect(html).toContain('Shop by fabric')
+    expect(html).not.toMatch(/Services|fitting|alteration|repair/i)
   })
 })
 

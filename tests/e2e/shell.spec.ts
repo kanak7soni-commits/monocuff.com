@@ -117,7 +117,7 @@ test.describe('header', () => {
     await nav.getByRole('link', { name: 'Linen shirts', exact: true }).hover()
     await expect(chevron).toHaveAttribute('aria-expanded', 'true')
     const panel = page.locator(`#${await chevron.getAttribute('aria-controls')}`)
-    await panel.getByRole('link', { name: 'Book a fitting' }).hover()
+    await panel.getByRole('group', { name: 'Shop by fabric' }).getByRole('link').first().hover()
     await expect(chevron).toHaveAttribute('aria-expanded', 'true')
     await page.mouse.move(700, 880)
     await expect(chevron).toHaveAttribute('aria-expanded', 'false')

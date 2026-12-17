@@ -99,6 +99,14 @@ export function housePagesWith(f: FactValues): ContentPage[] {
 
       { type: 'h2', text: 'How it is made', id: 'making' },
       {
+        type: 'image',
+        layout: 'aside',
+        src: '/images/editorial/atelier-tools.jpg',
+        alt: 'Hands pinning a paper pattern to black cloth, beside gold shears, tape measures and a tray of pins',
+        title: 'Before the chalk.',
+        caption: 'The pattern is laid flat on the cloth and checked against the direction of the nap.',
+      },
+      {
         type: 'p',
         text: 'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand. [Notes from the cutting table](/journal/making-the-reading-coat) follows one coat from the mill to Mumbai.',
       },

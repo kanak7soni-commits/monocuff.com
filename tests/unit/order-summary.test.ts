@@ -79,10 +79,10 @@ describe('order summary helpers', () => {
   })
 
   it('names a return’s pieces in the middle of a sentence, as the return card and the Account board do', () => {
-    // "Return RT-0119: ₹12,800 refunded for the Atelier Shirt on 24 October."
-    expect(piecesInSentence(['The Atelier Shirt'])).toBe('the Atelier Shirt')
-    // "exchanged the Pinafore and the Atelier Shirt"
-    expect(piecesInSentence(['The Pinafore', 'The Atelier Shirt'])).toBe('the Pinafore and the Atelier Shirt')
+    // "Return RT-0119: ₹949 refunded for the Madras Check Shirt on 24 October."
+    expect(piecesInSentence(['The Madras Check Shirt'])).toBe('the Madras Check Shirt')
+    // "exchanged the Oxford Shirt and the Linen Shirt"
+    expect(piecesInSentence(['The Oxford Shirt', 'The Linen Shirt'])).toBe('the Oxford Shirt and the Linen Shirt')
     expect(piecesInSentence(['The Ink Coat', 'The Bias Slip', 'The Roll-neck'])).toBe('the Ink Coat, the Bias Slip and the Roll-neck')
     // A name without "The" stays as it is.
     expect(piecesInSentence(['Driving Gloves'])).toBe('Driving Gloves')

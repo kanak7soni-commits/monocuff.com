@@ -26,16 +26,20 @@ src/ui/README.md ("Site editors") first.
 | The shop's rules from the settings (delivery, payment limits, the seller's GST state) | `src/lib/shop-rules.ts` (`shopRules(settings)`, `ShopRules`) |
 | The settings screens' forms, both ways, and which facts follow a setting | `src/lib/site/settings-forms.ts`, `src/lib/site/setting-facts.ts` |
 | The settings screens' shared form | `src/app/(admin)/admin/(office)/settings/_form/*` (`SettingsForm`, `loadSettingsScreen`) |
-| The store's name, wordmark and client services' links for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`) |
+| The store's name, wordmark and customer care's links for Client Components | `src/ui/Brand` (`BrandProvider` in the root layout, `useBrand`, `useClientServices`) |
 
 ## Data (src/server/db/schema.ts, migration drizzle/0005_site_content.sql)
 
 - `site_documents` (key, published, draft, version, updated_at/by, published_at/by): one row per
   `DOCUMENTS` key. Settings and lists keep `draft` null (they publish on save).
 - `content_pages` (href unique, section `help | legal | house`, slug, fixed, sort, published, draft,
-  status `draft | published`, version, created/updated/published at and by). The three fixed pages
-  (`FIXED_PAGES`: /about, /services/fittings, /credits) can be edited, never removed or moved. The
-  gift cards page went with gift cards (MONOCUFF.md §5): migration 0010 removes a stored copy of it.
+  status `draft | published`, version, created/updated/published at and by). The two fixed pages
+  (`FIXED_PAGES`: /about, /credits) can be edited, never removed or moved. The gift cards page went
+  with gift cards (MONOCUFF.md §5): migration 0010 removes a stored copy of it. The fittings page
+  (/services/fittings, once a fixed page), /about/atelier, /about/careers and the story "What happens
+  at a fitting" went with what they offered (§8): migration 0012 removes stored copies of them and
+  their versions, every menu and footer link to them and the menus' services column, and renames
+  the footer's Client services column Customer care. An old address of any of them answers 404.
 - `journal_stories` (slug unique, published, draft, status, version, story_date for ordering, …).
 - `content_revisions` (kind `document | page | story`, ref = key or id, version, snapshot, state,
   staff_id, created_at, note): every version saved, newest last. Index `(kind, ref, created_at)`.
@@ -84,7 +88,7 @@ delivery on orders of ₹999 or more", and `{{deliveryCharges}}`, "free on order
 words never need arithmetic on a fact, and never read "₹0 or more". `unknownFacts(text)` lists names that are not facts (refused when saving); `strayBraces(text)`
 finds braces that make no fact. **Inside a link's address** only the facts marked `address` in
 `FACTS` may stand: `{{phoneHref}}` and `{{whatsappHref}}` (addresses of their own, worked out from the
-checked telephone), and an email fact straight after `mailto:` (`mailto:{{careersEmail}}`);
+checked telephone), and an email fact straight after `mailto:` (`mailto:{{email}}`);
 `addressFactsProblem(href)` refuses any other when saving and in LinkField, judging the address as
 written, since a fact's value may change after the check ("/{{season}}" read /about when saved and
 "//other.example", another site, once the season was changed). The read-time schema keeps the
@@ -264,7 +268,7 @@ frame (`current` when nothing is waiting to be published, so the band does not c
 | Route | Reads | Notes |
 |---|---|---|
 | `/help/[slug]`, `/legal/[slug]`, `/about/[slug]` | `getPage(href)`; `generateStaticParams` from `listPages(section)` | A page published later renders on its first visit (dynamic params, no rebuild); `notFound()` when there is none. `instant = false`, as the side home. |
-| `/about`, `/services/fittings`, `/credits` | `getPage(href)` | The three fixed pages (`FIXED_PAGES`): never removed or moved. |
+| `/about`, `/credits` | `getPage(href)` | The two fixed pages (`FIXED_PAGES`): never removed or moved. |
 | `/journal` | `getDocument('journal.index')`, `listStories()` | `JournalIndexView` (shared with the journal page's preview) |
 | `/journal/[slug]` | `getStory(slug)`, `listStories()` for Read next; `generateStaticParams` from `listStories()` | `StoryArticle` (shared with the story preview); Read next is `readNextFor(story, stories)` (read-next.ts): the story chosen, or the newest other story on the journal when it has gone |
 | home page journal band (`[side]/HomeView.tsx`) | `shownStories()` through `homePicks()`: the stories chosen in Site, Home pages, or this side's newest leading, then the next three | see "Home pages and collections" below |
@@ -360,7 +364,7 @@ name, settings)` (product-page.ts), the structured-data builders (`organizationN
 Components receive values as props from their server parent (the header passes the menus, the
 brand and the WhatsApp link to MegaMenu, MobileMenu and SearchDialog; checkout passes the rules to
 CheckoutForm and PaymentOptions; the product page passes them to BuyBox and PinCheck) and never
-import src/server. Components deep in the page that state the store's name or client services
+import src/server. Components deep in the page that state the store's name or customer care
 (the sign-in form and drawer, the error pages) read `useBrand()` / `useClientServices()` from the
 `BrandProvider` the root layout renders with the live values. `STARTING_RULES` and
 `startingSettings` are for tests and the styleguide only.
@@ -391,7 +395,7 @@ them too), so no later edit of store.ts can move an issued invoice or an open re
 helpers give the same values for an order placed by the previous build while a deployment was under
 way, until the next one fills it in. Gift wrap and gift notes are not offered (MONOCUFF.md §5): the
 bag and orders have no columns for them (drizzle/0009_no_gift_wrap.sql), and a note sent with an
-order is not read. Messages (src/server/messages.ts) name the store, client services and
+order is not read. Messages (src/server/messages.ts) name the store, customer care and
 the courier as they are now; their wording is fixed in code (below).
 
 **The screens** (every one `SiteScreenHeader`: what it changes, View on the shop, last change):
@@ -399,10 +403,10 @@ the courier as they are now; their wording is fixed in code (below).
 | Screen | Document | Who changes it | What it holds |
 |---|---|---|---|
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; description and the words after the name in the browser tab, with a search-result preview; the season; the wording while one side is closed |
-| `/admin/settings/contact` | `settings.contact` | owners | Client services (telephone, with the call and WhatsApp links it gives; email; hours), the atelier, the company (legal name, registered office, GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID payments go to), the Grievance Officer |
-| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and alterations; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…) |
+| `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone, with the call and WhatsApp links it gives; email; hours), the company (legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID payments go to), the Grievance Officer |
+| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: monocuff offers none of them (MONOCUFF.md §8) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
-| `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the services column, the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
+| `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
 
 Owners edit the four Settings screens; managers edit Policies (`settings.policies`: the money rules
 are theirs to change too, MONOCUFF.md §5) and see the other three read-only ("You can see these
@@ -464,8 +468,9 @@ Besides store.ts, these are fixed in code on purpose:
   sizing needs its own chart, finder rules and conversion in code.
 - **The woven labels** (`PRODUCT_LABELS`: New season, Bestseller): a DESIGN.md component (the neck
   label) with its own capitals and sky colouring, each word checked to fit the label.
-- **The kinds of journal story** (`JOURNAL_CATEGORIES`: Making, Care, Fittings, Travel, in
-  src/lib/site/content.ts): the journal's kickers and, with one side open, every story's label.
+- **The kinds of journal story** (`JOURNAL_CATEGORIES`: Making, Care, Travel, in
+  src/lib/site/content.ts): the journal's kickers and, with one side open, every story's label. A
+  story stored under Fittings, which went with the fittings (MONOCUFF.md §8), reads as Care.
 - **The five house typefaces** (`HOUSE_FACES`, src/theme/faces.ts: Albert Sans, then the four serifs of
   the Reskin board) and the interface face: next/font must name each face in code, and each was
   checked at the house sizes (amounts are never set in it, so none needs the rupee sign); Settings,
@@ -475,7 +480,7 @@ Besides store.ts, these are fixed in code on purpose:
   (scripts/brand/icons.mjs): the drawing shows while the wordmark in Settings, Store details is the
   word it spells; a wordmark typed instead is set as text, so changing the name never leaves an old
   drawing in the header. A new drawing, mark or share image means editing those files.
-- **The three fixed pages** (`FIXED_PAGES`: /about, /services/fittings, /credits): the
+- **The two fixed pages** (`FIXED_PAGES`: /about, /credits): the
   header, footer and other pages link to them by address, so they can be edited but never removed or
   moved.
 
@@ -495,7 +500,7 @@ filters).
 | Route | Reads | Notes |
 |---|---|---|
 | `/` (`(shop)/page.tsx`, drawn by `HomeView.tsx`; `/men` answers 308 to it) | `getDocument('home.men')`, `getDocument('home.bands')`, `getSettings()`; `homePicks(side, home, scope)` (src/server/site/home.ts) | Static shell (every read cached; nothing reads the request). The title and description for search engines and the share image are the document's (`title` falls back to `defaultHomeTitle()`, "Men’s shirts", for a value stored before it was editable). `HomeView` is shared with the staff preview. |
-| `/{side}/{category}`, New in, Sale (`[category]/page.tsx`, drawn by `CollectionView.tsx`) | `getDocument('collections')`: `collectionIntroduction`, `lookRowFor`, `showsFittingsTile`, `emptyCollection` (src/content/collections.ts, each taking the words given) | The introduction of any collection by its key (`collectionKey(side, kind, slug)`: "men/denim-shirts", "men/new-in", "men/sale"; a category without one shows its catalogue description); one shop-the-look row per collection; the fittings tile's words and the collections it leaves out; the empty-collection words. `CollectionView` is shared with the staff preview. |
+| `/{side}/{category}`, New in, Sale (`[category]/page.tsx`, drawn by `CollectionView.tsx`) | `getDocument('collections')`: `collectionIntroduction`, `lookRowFor`, `emptyCollection` (src/content/collections.ts, each taking the words given) | The introduction of any collection by its key (`collectionKey(side, kind, slug)`: "men/denim-shirts", "men/new-in", "men/sale"; a category without one shows its catalogue description); one shop-the-look row per collection; the empty-collection words (no fittings tile: a short last row stays short). `CollectionView` is shared with the staff preview. |
 
 **What the documents hold** (schemas in src/lib/site/content.ts, starting values from
 src/content/campaign.ts and collections.ts):
@@ -505,31 +510,28 @@ src/content/campaign.ts and collections.ts):
   (product addresses, up to four, none allowed); `headline.text` and `headline.chalk` (the marked
   word: one of the headline's words as written, `chalkProblem`); `intro` and `introOneSide`;
   `primary`, `secondary` and `secondaryOneSide` (links); `categoryFeature` (`slug`, `position`);
-  `gifts` (an ordered list, up to six: the band shows the first two shown); `journal` (story
-  addresses, up to four, in order; empty: the newest four).
-- `home.bands`: `gifting` (`on`, `title`, `line`, `categoryLabel`, `note`), `services` (Our services
-  at the foot of both pages: `title`, `sentence`, `fittingLink` and `whatsappLink` (the links'
-  words), and `delivery`, `alterations`, `repairs`, each a `name` and `text`; its links open fixed
-  addresses: /services/fittings, the store's WhatsApp address, /help/delivery and
-  /services/fittings#alterations and #repairs; the days are `{{returnDays}}` and
-  `{{alterationDays}}`; a value stored before it existed reads as the starting words, `servicesWith`
-  in src/content/campaign.ts) and `atelier` (`image`,
-  `caption`, `title`, `intro`, `details` (three), `services`). `gifting.line` is the band's first
-  line, which used to be the announcement's first sentence: its starting value is that sentence
-  (`firstSentence(store.announcement.text)`); a value stored before it existed falls back to the live
-  announcement's first sentence, so nothing changes until staff write their own. `gifting.on: false`
-  leaves out the band and its row under Shop by category on both pages.
+  `journal` (story addresses, up to four, in order; empty: the newest four). The gifting band's
+  `gifts` went with the band (MONOCUFF.md §8): a value stored with them parses and drops them.
+- `home.bands`: `services` (Our services at the foot of both pages: `title`, `sentence`,
+  `whatsappLink` (the link's words) and `delivery` (a `name` and `text`); its links open fixed
+  addresses: the store's WhatsApp address and /help/delivery; the days are `{{returnDays}}` and
+  the delivery rule `{{freeDeliveryPromise}}`; a value stored before it existed reads as the
+  starting words, `servicesWith` in src/content/campaign.ts). The gifting band (`gifting`), the
+  atelier band (`atelier`), the fitting link (`fittingLink`) and the alterations and repairs rows
+  went with what they offered (MONOCUFF.md §8): a value stored with them parses, drops them and is
+  saved again without them.
 - `collections`: `introductions` (by collection key), `lookRows` (side, collection, eyebrow, title,
-  caption, `productSlugs` (one to four), image; one row per collection), `fittingsTile` (eyebrow,
-  title, line, link, image), `fittingsTileHiddenIn` (collection keys), `empty` (the heading, each
+  caption, `productSlugs` (one to four), image; one row per collection), `empty` (the heading, each
   side's sentence around a category's name, the one-side sentence of SIDES.md §6, New in's line, the
   Sale's heading and line; `emptyWordsOf` gives the starting words for a value stored before it).
+  The fittings tile (`fittingsTile`, `fittingsTileHiddenIn`) went with the fittings: a value stored
+  with it parses and drops it.
 
 Every check before saving applies (schema limits, facts, the house serif with no amounts, links, alt
 text, the description's 160 characters); besides: each product address must be in the shop
 (`shopProductSlugs()`), each journal pick must be a published story (copy check kind `story`), a
-piece, gift or story only once, one look row per collection, and the chalk word must be one of the
-headline's words. Problems come back by path (`gifts.1`, `journal.0`, `headline.chalk`,
+piece or story only once, one look row per collection, and the chalk word must be one of the
+headline's words. Problems come back by path (`look.1`, `journal.0`, `headline.chalk`,
 `lookRows.2.productSlugs.0`).
 
 **"Shown", in one function each** (src/lib/site/shown.ts, pure): `isProductShown(product, scope)`
@@ -550,7 +552,6 @@ side is closed, a story for a closed side only, are not shown) and every pick be
 | The primary button | "Shop new in" to the side's New in, so the page keeps its one filled button | `primaryLink` |
 | The secondary link | left out (the button stands alone); with one side open, the one-side link when written | `secondaryLink` |
 | The photograph beside Shop by category | the newest piece shown in the first category of the index that holds one, cropped at the centre; with none, the index takes the full width | `homePicks` (`featureStandIn`) |
-| The gifts | the first two shown; 2: two equal halves (each full width on phones); 1: the heading and lines beside the gift; 0: no band and no row for it (there is no gift card, MONOCUFF.md §5). No "Women and men" above a card while one side sells | `giftsForm`, `giftKicker` |
 | Shop by fabric | 4 or more: as built; 2 or 3: the heading and a note in the columns the swatches leave from 768 px; 1: the same, the note beside the swatch on phones | `fabricsForm`, `FABRICS_NOTE` |
 | The journal band | chosen stories shown, in order (one not shown is skipped, so the next leads), topped up with the newest to four; none chosen: this side's newest leads, then the next three; one story alone takes the band's width beside its words from 1080 px. While one side sells, every kicker is the story's category | `journalBand` |
 | A collection's look row | pieces not shown leave it; none left: no row, the grid runs on; the model line from the pieces left | `LookRow` with `shownPicks`, `lookModelLine` |
@@ -566,11 +567,11 @@ no new actions were needed):
 | Screen | What it does |
 |---|---|
 | `/admin/site/home` | The two home pages and the bands they share, each with where it stands (on the shop, draft waiting), its last change and View |
-| `/admin/site/home/men` (`HomeEditor`; the dormant women's home has no editor) | The page's parts in the order the shop shows them: the photograph at the top and the phone's (PhotoPicker, `CropPicker` with the frames it is shown in, "Use the photograph above on phones too"), the line under it, the look (ProductPicker); the headline, its chalk-marked word chosen from the headline's words (`ChalkChoice`, refused when the word has gone) with the headline drawn as the shop marks it, the paragraph and its one-side version, the button and second link (LinkField) and its one-side version (`OneSideDisclosure`, "While the shop sells women only"); the photograph beside Shop by category with its crop; the gifts with "The band shows the first two on sale." and what the band shows now; the journal band ("The newest four" or chosen stories, up to four, from the published stories, with what the band shows now, `JournalPicks`); the title and description with a search-result likeness and the description's count. The bands edited elsewhere are named in their place, linked. FactsMenu and CopyNotes; DraftBar with Preview; VersionHistory |
-| `/admin/site/home/bands` (`BandsEditor`) | The gifting band (shown or not, title, first line, the row's words, note), the atelier band (photograph with crop, caption, title, paragraph, the three details, the services line) and Our services (title, sentence, the two links' words, the three rows' names and lines, each saying the page it opens); Preview opens the home page with the draft |
-| `/admin/site/collections` | Every collection of each side (its categories from the database, hidden ones marked, then New in and Sale) with its introduction's first words, whether it has a look row and the fittings tile; what a waiting draft changes; the shared words |
-| `/admin/site/collections/[side]/[slug]` (`CollectionEditor`) | One collection: its introduction (links allowed), its shop-the-look row (add, remove; eyebrow, title, caption, pieces, photograph, what shows now), the fittings tile here or not, and its empty words as the shop would say them. The collection words are one document, so the draft is shared: the editor names the other collections whose changes wait in it, and problems that belong to another collection (a piece taken off the shop) are listed with where to change them (`problemsElsewhere`) |
-| `/admin/site/collections/shared` (`SharedEditor`) | The fittings tile's words, link and photograph, and the empty-collection words (with each side's one-side sentence) |
+| `/admin/site/home/men` (`HomeEditor`; the dormant women's home has no editor) | The page's parts in the order the shop shows them: the photograph at the top and the phone's (PhotoPicker, `CropPicker` with the frames it is shown in, "Use the photograph above on phones too"), the line under it, the look (ProductPicker); the headline, its chalk-marked word chosen from the headline's words (`ChalkChoice`, refused when the word has gone) with the headline drawn as the shop marks it, the paragraph and its one-side version, the button and second link (LinkField) and its one-side version (`OneSideDisclosure`, "While the shop sells women only"); the photograph beside Shop by category with its crop; the journal band ("The newest four" or chosen stories, up to four, from the published stories, with what the band shows now, `JournalPicks`); the title and description with a search-result likeness and the description's count. The bands edited elsewhere are named in their place, linked. FactsMenu and CopyNotes; DraftBar with Preview; VersionHistory |
+| `/admin/site/home/bands` (`BandsEditor`, "Our services") | Our services (title, sentence, the WhatsApp link's words, the row's name and line, saying the page it opens); Preview opens the home page with the draft. No gifting or atelier band to edit (MONOCUFF.md §8) |
+| `/admin/site/collections` | Every collection of each side (its categories from the database, hidden ones marked, then New in and Sale) with its introduction's first words and whether it has a look row; what a waiting draft changes; the shared words (what an empty collection says) |
+| `/admin/site/collections/[side]/[slug]` (`CollectionEditor`) | One collection: its introduction (links allowed), its shop-the-look row (add, remove; eyebrow, title, caption, pieces, photograph, what shows now), and its empty words as the shop would say them. The collection words are one document, so the draft is shared: the editor names the other collections whose changes wait in it, and problems that belong to another collection (a piece taken off the shop) are listed with where to change them (`problemsElsewhere`) |
+| `/admin/site/collections/shared` (`SharedEditor`, "Empty collections") | The empty-collection words (with each side's one-side sentence) |
 | `/admin/preview/home/[side]` (`?from=bands`), `/admin/preview/collections/[side]/[slug]` (`?from=shared`) | The shop's `HomeView` and `CollectionView` with the drafts (home page and bands together), facts from `readStoredSettings()`, shown as the shop sells now |
 
 The editors are fed by src/server/admin/site/home-editors.ts: `loadHomeEditor(side)`,
@@ -747,7 +748,7 @@ run also stores the starting seller and return window with any order that has no
 | store.ts / src/content | Edited in | Notes |
 |---|---|---|
 | `name`, `wordmark`, `description`, `titleLine`, `oneSide` (the description and title words while one side is open), `season`, `office.name` | Settings, Store details | |
-| `legalName`, `registeredOffice`, `gstin`, `upiPayee`, `clientServices` (phone, email, hours), `grievanceOfficer`, `atelier` | Settings, Contact and legal | the call and WhatsApp links follow the telephone, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
+| `legalName`, `registeredOffice`, `gstin`, `upiPayee`, `clientServices` (customer care: phone, email, hours), `grievanceOfficer` | Settings, Contact and legal | the call and WhatsApp links follow the telephone, written once (`telHref`, `whatsappHref`; the phone menu's WhatsApp link in store.ts too); the seller's GST state follows the GSTIN's first two digits (`sellerStateCode`) |
 | `policies.*` (the return window; the money rules: `freeDeliveryFrom`, `standardFee`, `expressOn`, `expressFee`, `expressCutoffHour`, `upiMaxPerTransaction`, `codMaxOrder`, `codFee`) and every `standIn` promise in src/content/facts.ts | Settings, Policies | amounts in paise, GST inclusive; the fees, threshold and switch have defaults, so a document saved before them parses with the starting values (only a key missing altogether is filled in: a field the form sends empty is refused under its name) |
 | `delivery.*`, the express cities phrase | Settings, Delivery | |
 | `announcement` | Site, Announcement | live on the shop |
@@ -755,7 +756,7 @@ run also stores the starting seller and return window with any order that has no
 | tokens.css named colours, `--tracking-wordmark`, the house face; `themeColor` follows the ground | Settings, Appearance | |
 | src/content help, legal, house pages | Site, Pages | |
 | src/content/journal.ts, `journalIndex` | Site, Journal | |
-| src/content/campaign.ts (campaigns, gifting, atelier, services) | Site, Home pages | Our services was written in the home page's code on main; its words are now `home.bands.services` |
+| src/content/campaign.ts (campaigns, services) | Site, Home pages | Our services was written in the home page's code on main; its words are now `home.bands.services` |
 | src/content/collections.ts | Site, Collections | |
 | src/content/size-charts.ts | Catalogue, Size guide | the size guide page (`sizeChart` sections) and the size guide drawer on product pages; measurements of the shop's own are added in the office |
 | the catalogue's categories and fabrics (seeded from src/server/data/catalogue.ts) | Catalogue, Categories and Fabrics | tables of their own, not documents |
@@ -832,12 +833,12 @@ is left with an empty column:
 | Header from 1080 px | no Women / Men switch; Search at the start of the row (200 px), the end keeps Account, Wishlist, Bag; the wordmark is a plain link to /, also in the static shell; the navigation placeholder holds the menu | src/ui/SiteHeader |
 | Navigation row, mega menu, phone menu | the one menu, labelled "Shop"; the fabric column lists the fabrics /fabrics shows; the phone menu's sections start 12 px under the search field | src/ui/MegaMenu, src/ui/MobileMenu |
 | Search dialog and /search | one category list: two columns from four rows, one ruled column for three or fewer (`searchCategoryForm`); "New this week" below three pieces as compact rows (`newThisWeekForm`); popular searches that find nothing left out (`searchesThatFind`) | src/ui/SearchDialog, src/app/(shop)/search, src/lib/rails.ts |
-| Home | category kickers; gifts, fabrics, New in and journal bands by count (four to six swatches share one row from 768 px; on phones an odd number of swatches or new arrivals keeps to full rows of two, the last left to the band's link); stand-ins for hidden picks | src/app/(shop)/[side]/HomeView.tsx, src/lib/site/home.ts |
+| Home | category kickers; fabrics, New in and journal bands by count (four to six swatches share one row from 768 px; on phones an odd number of swatches or new arrivals keeps to full rows of two, the last left to the band's link); stand-ins for hidden picks | src/app/(shop)/[side]/HomeView.tsx, src/lib/site/home.ts |
 | Collections | "Home" as the first crumb; the empty sentence names the category alone ("We have no overshirts in the shop yet.") | src/app/(shop)/[side]/[category], `breadcrumbRoot`, `emptyCollection` |
 | Product rails, wishlist and confirmation rails, Shop the story | the short-row rule: `railPlan(kind, count)` gives each width's form, the heading's span and the cards' `sizes`; `railSection(plan)` (src/ui/RailForms) gives the section its classes | src/lib/rails.ts, src/ui/RailForms |
 | Journal | the category as every kicker (`journalLabel`, `storyKicker`); the index's tiles by count (`journalGrid`, with each width's frame for the photograph's `sizes`) | src/ui/StoryCard, src/lib/journal-grid.ts, src/app/(shop)/journal |
 | Fabrics | /fabrics by count (`fabricIndexForm`: five in one row from 768 px); "Other fabrics" in the short form for one to three and four columns from 768 px for four (`otherFabricsForm(n, { designed })`) | src/lib/site/catalogue.ts, src/app/(shop)/fabrics |
-| 404 | New in, the first category with items, Track an order, client services | src/app/not-found.tsx, src/ui/NotFoundBody, `notFoundLinks` |
+| 404 | New in, the first category with items, Track an order, customer care | src/app/not-found.tsx, src/ui/NotFoundBody, `notFoundLinks` |
 | Bag, checkout, wishlist, account | a piece that cannot be sold (a women's row of an older database, or one archived) in a quiet "No longer available" group, never counted or charged; Pay refused with the new total | src/ui/NoLongerAvailable, src/ui/BagDrawer/parts.tsx, src/app/(checkout)/checkout/CheckoutForm.tsx |
 
 ## Tests
@@ -850,13 +851,13 @@ is left with an empty column:
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; a photograph uploaded, picked and removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
 | `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (MONOCUFF.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
 | `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers for Policies only; assistants refused) and the menus (managers and owners); a manager changing the fees and the express switch, audited; express refused while off and charged at the fee set once on; the delivery and cash on delivery fees set charged to new orders only; problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that state this; a Policies document stored before EMI was taken out read, saved and restored with its other values; checkout and order placement following a changed cash-on-delivery and UPI limit, EMI refused whatever the form sends, the express fee; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); messages with the store's name and courier now |
-| `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); client services' telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; express switched on with its fee changed and followed by the product page's delivery check and words and checkout's order summary, the fee then put back while the shopper is paying, and Pay refused with the new total, and express switched off again with nothing promising it; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager changes the Policies and reads the other settings without changing them; everything restored afterwards |
+| `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); customer care's telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; express switched on with its fee changed and followed by the product page's delivery check and words and checkout's order summary, the fee then put back while the shopper is paying, and Pay refused with the new total, and express switched off again with nothing promising it; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager changes the Policies and reads the other settings without changing them; everything restored afterwards |
 | `tests/unit/site-cpages.test.ts` | The shop's state (`scopeOf`, `shownIn`, `oneSide`, `shownWhenLine`, `normaliseShownWhen`); the starting content read as stored with both sides open, and the size guide's parts per side; a gallery left with one photograph; the side notes (headings left empty, photographs paired badly, words that pair the sides); the section editor's helpers (every kind fresh and refused until filled in, heading addresses, names and excerpts, plain storage of points and rows, table columns, products); Read next |
 | `tests/integration/site-cpages.test.ts` | Pages and stories through the actions per role: a page added and published at once (facts filled in, the proxy's list, the office list), a second at the same address refused, a draft kept off the shop, the conflict refusal, restore as the draft, discard, removal and taking off refused while linked (saying where), then allowed; fixed pages never removed or unpublished; problems by section (a condition with nothing ticked, an amount in a heading, a missing page, an unknown fact); the shop's reads in each state (Women only, Men only: one-side words, parts left out, reading times); every starting page with its facts filled in; a story added as a draft, published, its side in the proxy's list, taken off and removed; the journal page's draft; the starting content's side settings |
 | `tests/e2e/site-cpages.spec.ts` | On a production build, at 1440 and 390 px: a help page added and published (200 at once), linked from the footer through Menus and footer, refused while linked, unlinked, taken off (404 at once) and removed; a journal story with an uploaded photograph and a product, previewed as a draft, published onto the journal and its page, taken off and removed; the returns page given a fact from the facts menu and the live value seen on the shop, then restored; a legal page and a story changed and seen on the shop's very first visit after Publish (the office page kept from prefetching the shop), then restored; the journal's introduction changed on its own screen and seen on /journal, then restored; an assistant reads the pages and stories but cannot change them |
-| `tests/unit/site-chome.test.ts` | The home and collection schemas accept the starting content (stored with facts and as shown) and values stored before the newer fields; the starting values (the men's home and its dormant women's copy, the atelier alt, the gifting line); a piece, gift or story twice refused, one look row per collection; the chalk word (one of the headline's words, refused otherwise, marked where it stands whole); `isProductShown` and `isStoryShown`; the picks shown, `addressShown`, the primary stand-in and the second link by state; the journal band (default, chosen, skipped, topped up); the model lines; the gifts and fabric band forms by count; the empty-collection words by state; look rows for New in and Sale |
-| `tests/integration/site-chome.test.ts` | The home pages, bands and collection words through the actions per role (an assistant refused; a manager's draft kept off the shop, published with its facts filled in, audited and its tag expired; the conflict refusal naming who saved; discard; restore as the draft); a product or story that does not exist and a chalk word not in the headline refused by field; a story the band offers kept from removal; the gifting line and switch for an older stored value; `homePicks` with the starting picks and with picks no longer shown (the look, the gifts topped up, "Shop new in", the second link left out, the photograph's stand-in or none, the journal band skipped and topped up); collection words drafted, listed as waiting, published, refused (a piece not in the shop, a second row, no pieces), the empty words with their one-side sentence, restored |
-| `tests/e2e/site-chome.spec.ts` | On a production build, at 1440 and 390 px, every change seen on the shop's first visit after Publish (the office page kept from prefetching the shop): the home page's headline and chalk word changed in a draft, previewed while the shop is unchanged, published onto /; a journal story published in the office leading the home band at once; a collection's introduction and look row drafted, previewed and published onto /men/denim-shirts (the introduction is in the page but not shown on phones); the gifts list left with one gift and the band in two halves (stacked on phones); the empty-collection words changed in the collections' shared words and shown by a new category with nothing in it; an assistant reads but cannot change; everything restored afterwards through the office |
+| `tests/unit/site-chome.test.ts` | The home and collection schemas accept the starting content (stored with facts and as shown) and values stored before the newer fields; the starting values (the men's home and its dormant women's copy, no gifts, Our services alone in the bands); values stored with the gifting and atelier bands, the gifts and the fittings tile parsed without them; a piece or story twice refused, one look row per collection; the chalk word (one of the headline's words, refused otherwise, marked where it stands whole); `isProductShown` and `isStoryShown`; the picks shown, `addressShown`, the primary stand-in and the second link by state; the journal band (default, chosen, skipped, topped up); the model lines; the fabric band forms by count; the empty-collection words by state; look rows for New in and Sale |
+| `tests/integration/site-chome.test.ts` | The home pages, bands and collection words through the actions per role (an assistant refused; a manager's draft kept off the shop, published with its facts filled in, audited and its tag expired; the conflict refusal naming who saved; discard; restore as the draft); a product or story that does not exist and a chalk word not in the headline refused by field; a story the band offers kept from removal; a bands value stored with the gifting and atelier bands opened and saved without them; `homePicks` with the starting picks and with picks no longer shown (the look, "Shop new in", the second link left out, the photograph's stand-in or none, the journal band skipped and topped up); collection words drafted, listed as waiting, published, refused (a piece not in the shop, a second row, no pieces), the empty words with their one-side sentence, restored |
+| `tests/e2e/site-chome.spec.ts` | On a production build, at 1440 and 390 px, every change seen on the shop's first visit after Publish (the office page kept from prefetching the shop): the home page's headline and chalk word changed in a draft, previewed while the shop is unchanged, published onto /; a journal story published in the office leading the home band at once; a collection's introduction and look row drafted, previewed and published onto /men/denim-shirts (the introduction is in the page but not shown on phones); no gifting band on the home page and no gifts or gifting band in the editors; the empty-collection words changed in the collections' shared words and shown by a new category with nothing in it; an assistant reads but cannot change; everything restored afterwards through the office |
 | `tests/unit/site-ccatalog.test.ts` | The size charts' checks in plain words on the cell that shows them ("Bust for size M must be larger than for size S.", ranges, each size once, numbers and whole numbers), the editor's cells both ways, measurements of the shop's own (named once, not after the chart's own columns, a number for every size, on the size guide page and in the drawer in the unit shown, removed and put back); the size lines, table and size finder following an edited chart; a category's address rules (its form, New in and Sale, the side's own) and its menu link's place; the menus without a hidden category's links, and a product page's breadcrumb without it; a fabric's form, its wording for one side, its address and swatch description; the fabric grids by count; the dye book read from tokens.css, every colour named with where it shows; the contrast refusal's wording by colour and pair; nothing set on `<html>` for the starting appearance, each change as a custom property, `themeColor` from the ground; the four house faces, only the starting one preloaded; the CSV file safe in a spreadsheet, the source in words, the masked address |
 | `tests/integration/site-ccatalog.test.ts` | Each screen's permission per role and every action refused to an assistant (the appearance to a manager too); categories added (address refused as reserved, taken, malformed; an amount in the name refused), in the menu, the proxy's list, Shop by category and the product form at once, renamed (the menu link following, a stale form refused), hidden (404, menus, lists; products still on sale, their breadcrumb without it) and shown, reordered, removal refused while products use it and allowed with its menu links; fabrics added (address and fields checked), edited with one-side wording, reordered, their side in the proxy's list, a library swatch in use not removable from the library, removal refused while products use it, the page off the proxy's list at once; size charts refused out of order beside the cell, measurements of the shop's own checked, saved for the drawer, restored; the appearance refusing a faint palette beside its colour, refusing to restore a faint version, limited to the four faces and a sensible spacing, saved and audited; the newsletter searched by address and dates, counted, exported as a safe CSV by managers and owners (403 for assistants, 401 signed out, the download audited), a subscriber removed and audited masked; the audit entries and cache tags of each |
 | `tests/e2e/site-ccatalog.spec.ts` | On a production build, at 1440 and 390 px: a category added with its menu link (New in's address refused as typed), given a product in the product editor, open on the shop (200) with its header link, hidden (404, the link gone, the product still on sale with its breadcrumb leaving the category out), its product moved back and the category removed (404); a fabric added with a swatch from the library, on /fabrics and its page (200), removed (404); a size chart's measurement out of order explained, a change and a measurement of the shop's own saved and seen in the size guide on a product page and the size guide page, restored; a colour and the page background changed and seen on the shop and in the browser bar's colour while the office keeps its own, a faint pair explained and refused, the house typeface changed and seen in the headline, the starting appearance restored (nothing set on the page); a manager reads the appearance but cannot change it; the newsletter list downloaded as a CSV file with a formula kept as text |

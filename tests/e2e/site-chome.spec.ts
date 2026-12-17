@@ -6,9 +6,9 @@ import postgres from 'postgres'
  * a production build: the home page's headline and its chalk-marked word changed in a draft,
  * previewed in the shop's own page while the shop stays as it was, then published onto /; a journal
  * story published in the office leading the home page's journal band at once; a collection's
- * introduction and its shop-the-look row changed and followed by /men/denim-shirts; the gifts list
- * left with one gift, and the band drawn as two halves (one above the other on phones); an
- * assistant reads the editors but cannot change them. Every test puts back what it changed through
+ * introduction and its shop-the-look row changed and followed by /men/denim-shirts; no gifting
+ * band on the home page and no gifts in its editor (MONOCUFF.md §8); an assistant reads the editors
+ * but cannot change them. Every test puts back what it changed through
  * the office (the "Starting content" version restored and published), so the shop's cache follows
  * and the other specs see the starting content.
  */
@@ -205,7 +205,7 @@ test('a journal story published in the office leads the home page’s journal ba
     // The newest story leads; the three newest of the rest follow.
     await shop.goto('/')
     await expect(band.getByRole('heading', { level: 3 }).first()).toHaveText(title)
-    await expect(band.getByRole('heading', { level: 3 })).toHaveText([title, 'Notes from the cutting table: making the Reading Coat', 'Wool that lasts: brushing, airing and storing a coat through the monsoon', 'What happens at a fitting'])
+    await expect(band.getByRole('heading', { level: 3 })).toHaveText([title, 'Notes from the cutting table: making the Reading Coat', 'Wool that lasts: brushing, airing and storing a coat through the monsoon', 'Why we still cut one layer at a time'])
     await band.getByRole('link', { name: title, exact: true }).first().click()
     await expect(shop).toHaveURL(new RegExp(`/journal/${slug}$`))
     await shop.close()
@@ -272,61 +272,23 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
   await check.close()
 })
 
-test('the gifts band: two gifts in two halves, one gift beside its words, and never a gift card', async ({ page, browser }, testInfo) => {
-  const isPhone = testInfo.project.name === 'phone'
-  await keepOfficeOffShop(page)
-  try {
-    // As the shop starts: two gifts on sale, in two halves of the row (one above the other on
-    // phones), and no gift card beside them (MONOCUFF.md §5).
-    const start = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-    await start.goto('/')
-    const startBand = start.getByRole('list', { name: 'Diwali gifts' })
-    await startBand.scrollIntoViewIfNeeded()
-    await expect(startBand.locator(':scope > li')).toHaveCount(2)
-    await expect(start.getByRole('link', { name: /Gift cards?/ })).toHaveCount(0)
-    const [first, second] = await Promise.all([startBand.locator(':scope > li').nth(0).boundingBox(), startBand.locator(':scope > li').nth(1).boundingBox()])
-    const list = (await startBand.boundingBox())!
-    if (isPhone) {
-      // Each full width, the second under the first.
-      expect(Math.abs(first!.width - list.width)).toBeLessThanOrEqual(1)
-      expect(Math.abs(second!.width - list.width)).toBeLessThanOrEqual(1)
-      expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1)
-    } else {
-      // Two equal halves of the row, side by side.
-      expect(Math.abs(first!.width - second!.width)).toBeLessThanOrEqual(1)
-      expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(1)
-      expect(first!.width).toBeGreaterThan(list.width * 0.45)
-      expect(second!.x).toBeGreaterThan(first!.x + first!.width)
-    }
-    await start.close()
+test('no gifting band: the home page shows none, and its editors offer no gifts or gifting band (MONOCUFF.md §8)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('list', { name: /gifts/i })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /gifts|finished by hand/i })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /gift/i })).toHaveCount(0)
+  await expect(page.locator('#home-gifts')).toHaveCount(0)
 
-    // One gift left: beside the band's words from 768 px, under them on phones.
-    await signIn(page, 'manager', '/admin/site/home/men')
-    const gifts = page.getByRole('group', { name: 'Gifts, in order' })
-    await expect(page.getByText('The band shows the first two on sale.')).toBeVisible()
-    await gifts.getByRole('button', { name: 'Remove The Cuban Collar Shirt' }).click()
-    await expect(page.getByText(/^On the shop now: the Chambray Shirt\.$/i)).toBeVisible()
-    await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, 'Home page: saved and on the shop now.')).toBeVisible()
+  await signIn(page, 'manager', '/admin/site/home/men')
+  await expect(page.getByRole('textbox', { name: 'Headline', exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: /gifts/i })).toHaveCount(0)
+  await expect(page.getByText(/gifting|atelier band/i)).toHaveCount(0)
 
-    const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
-    await shop.goto('/')
-    const band = shop.getByRole('list', { name: 'Diwali gifts' })
-    await band.scrollIntoViewIfNeeded()
-    await expect(band.locator(':scope > li')).toHaveCount(1)
-    await expect(band.getByRole('link', { name: /The Chambray Shirt/ }).first()).toBeVisible()
-    const title = (await shop.getByRole('heading', { level: 2, name: 'Diwali gifts' }).boundingBox())!
-    const gift = (await band.locator(':scope > li').first().boundingBox())!
-    if (isPhone) expect(gift.y).toBeGreaterThan(title.y + title.height - 1)
-    else expect(gift.x).toBeGreaterThan(title.x + title.width)
-    // The row under Shop by category still leads to the band, from the gift's price.
-    await expect(shop.getByRole('link', { name: /^Diwali gifts\s+From ₹/ }).first()).toBeVisible()
-    await expect(shop.getByRole('link', { name: /Gift cards?/ })).toHaveCount(0)
-    await expectNoOverflow(shop)
-    await shop.close()
-  } finally {
-    await restoreStarting(browser, '/admin/site/home/men')
-  }
+  // The band both pages share is Our services, and nothing else.
+  await page.goto('/admin/site/home/bands')
+  await expect(page.getByRole('heading', { level: 1, name: 'Our services' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: /gifting/i })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /gifting|atelier/i })).toHaveCount(0)
 })
 
 test('an assistant reads the home pages and collection words but cannot change them', async ({ page }, testInfo) => {

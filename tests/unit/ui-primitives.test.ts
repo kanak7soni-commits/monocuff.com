@@ -89,8 +89,8 @@ describe('Field with TextInput', () => {
 
 describe('Textarea', () => {
   it('counts characters against the limit and links the counter', () => {
-    const markup = html(h(Textarea, { id: 'note', maxLength: 200, defaultValue: 'Happy Diwali. With love, Ananya.' }))
-    expect(text(markup)).toContain('32 of 200 characters')
+    const markup = html(h(Textarea, { id: 'note', maxLength: 200, defaultValue: 'Please leave the parcel with the guard at the gate.' }))
+    expect(text(markup)).toContain('51 of 200 characters')
     expect(markup).toContain('aria-describedby="note-count"')
     expect(markup).toContain('maxLength="200"')
     expect(markup).toContain('aria-live="polite"')

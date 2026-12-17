@@ -107,9 +107,10 @@ test.describe('a collection', () => {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
     await expect(page.locator('#collection-grid article')).toHaveCount(2)
     await expect(page.getByRole('heading', { name: 'Denim, dark and light' })).toBeVisible()
-    // The fittings tile fills a short last row: two shirts leave one on a desktop's three columns,
-    // and fill a phone's two.
-    await expect(page.getByRole('heading', { name: /Complimentary sleeve and hem alterations/ })).toHaveCount(isPhone(page) ? 0 : 1)
+    // A short last row is left short: there is no fittings tile to fill it (MONOCUFF.md §8).
+    await expect(page.locator('#collection-grid aside')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /alterations|fitting/i })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Book a fitting' })).toHaveCount(0)
     await expect(page.getByText('Showing 2 of 2 items').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0)
 
@@ -238,7 +239,7 @@ test.describe('a collection', () => {
     await axe(page)
   })
 
-  test('on a tablet the look row sets its words under the photograph, and the fittings tile stays legible', async ({ page }) => {
+  test('on a tablet the look row sets its words under the photograph', async ({ page }) => {
     test.skip(isPhone(page), 'A tablet-width check, run once from the desktop project.')
     await page.setViewportSize({ width: 820, height: 1180 })
     await page.goto('/men/denim-shirts', { waitUntil: 'networkidle' })
@@ -246,14 +247,9 @@ test.describe('a collection', () => {
     const photo = await look.getByRole('img').first().boundingBox()
     const heading = await look.getByRole('heading', { name: 'Denim, dark and light' }).boundingBox()
     expect(heading!.y).toBeGreaterThan(photo!.y + photo!.height)
-    // The tile's heading keeps to the photograph's lower part rather than covering it.
-    const tile = page.locator('aside', { has: page.getByRole('heading', { name: /Complimentary sleeve/ }) })
-    const tilePhoto = await tile.getByRole('img').boundingBox()
-    const tileHeading = await tile.getByRole('heading').boundingBox()
-    expect(tileHeading!.height).toBeLessThan(tilePhoto!.height / 3)
   })
 
-  test('on a phone the trail, the grid and the fittings tile follow the MCollection board', async ({ page }) => {
+  test('on a phone the trail and the grid follow the MCollection board', async ({ page }) => {
     test.skip(!isPhone(page), 'A phone layout check.')
     await page.goto('/men/oxford-shirts', { waitUntil: 'networkidle' })
     // The trail sits in its own row under the header, clear of the heading.
@@ -264,12 +260,10 @@ test.describe('a collection', () => {
     const cards = page.locator('#collection-grid article')
     const [first, second, third] = await Promise.all([0, 1, 2].map(async (n) => (await cards.nth(n).boundingBox())!))
     expect(Math.round(third!.y - Math.max(first!.y + first!.height, second!.y + second!.height))).toBe(32)
-    // The tile's heading is set at the compact card name's size, its words at 13 px (New in's three
-    // shirts leave a short last row for it).
+    // New in's three shirts leave a short last row, which stays short: no fittings tile fills it.
     await page.goto('/men/new-in', { waitUntil: 'networkidle' })
-    const tile = page.locator('aside', { has: page.getByRole('heading', { name: /Complimentary sleeve/ }) })
-    await expect(tile.getByRole('heading')).toHaveCSS('font-size', '17px')
-    await expect(tile.getByText(/^In person at our Mumbai atelier/)).toHaveCSS('font-size', '13px')
+    await expect(page.locator('#collection-grid article').first()).toBeVisible()
+    await expect(page.locator('#collection-grid aside')).toHaveCount(0)
   })
 
   test('the Sale collection shows only reduced pieces', async ({ page }) => {

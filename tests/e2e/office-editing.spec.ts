@@ -294,7 +294,7 @@ test('facts and links in the menus read in plain words beside the fields that ho
 
   // Typed now, read at once.
   const newsletter = page.getByRole('textbox', { name: 'Line about the newsletter' })
-  await newsletter.fill('A letter from {{atelierName}} each month, with [our fabrics](/fabrics).')
+  await newsletter.fill('A letter from {{name}} each month, with [our fabrics](/fabrics).')
   await expect(newsletter).toHaveAccessibleDescription(/On the shop: A letter from .+ each month, with our fabrics\./)
   await expect(newsletter).not.toHaveAccessibleDescription(/\{\{|\]\(/)
 })

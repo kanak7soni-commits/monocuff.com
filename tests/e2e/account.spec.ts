@@ -128,13 +128,16 @@ test.describe('Orders & returns', () => {
       await expect(refund).toContainText('We have refunded ₹949 for the Madras Check Shirt. It will reach your card ending 4417 by 2 November.')
     }
 
-    // Earlier orders, with returns while the window is open and repairs after it.
+    // Earlier orders, with returns while the window is open, and no repairs after it (MONOCUFF.md §8).
     const earlier = main(page).getByRole('table', { name: 'Earlier orders' })
     for (const number of ['MC-0371', 'MC-0322', 'MC-0287']) {
       await expect(earlier.getByRole('link', { name: number, exact: true })).toHaveAttribute('href', `/account/orders/${number}`)
     }
     await expect(earlier.getByRole('link', { name: 'Download GST invoice for order MC-0322' })).toHaveAttribute('href', '/invoice/MC-0322')
-    await expect(earlier.getByRole('link', { name: 'Book a repair for order MC-0322' })).toBeVisible()
+    await expect(earlier.getByRole('link', { name: /repair/i })).toHaveCount(0)
+    // No Fittings and repairs section: monocuff offers no fittings, alterations or repairs.
+    await expect(main(page).getByRole('heading', { name: /fittings|alterations|repair/i })).toHaveCount(0)
+    await expect(main(page).getByRole('link', { name: /Book a (fitting|repair)/ })).toHaveCount(0)
     if (Date.now() < MC0371_RETURNS_CLOSE) {
       await expect(earlier.getByRole('link', { name: 'Return the Seersucker Shirt' })).toHaveAttribute('href', '/account/orders/MC-0371/return')
       await expect(earlier).toContainText('Returns open until 21 October')
@@ -232,12 +235,15 @@ test.describe('Orders & returns', () => {
     await expect(main(page)).toContainText('Paid ₹778 by UPI')
   })
 
-  test('returns follow the 15-day window, and repairs come after it', async ({ page }) => {
+  test('returns follow the 15-day window, and no repair is offered after it (MONOCUFF.md §8)', async ({ page }) => {
     await resetMC0371()
     await signIn(page, ANANYA, '/account/orders/MC-0322/return')
     await expect(page.getByRole('heading', { level: 1, name: 'Return items' })).toBeVisible()
     await expect(main(page)).toContainText('Order MC-0322 was delivered on 18 August. The 15-day return window closed on Wednesday 2 September')
-    await expect(main(page).getByRole('link', { name: 'Book a repair' })).toHaveAttribute('href', '/services/fittings#repairs')
+    await expect(main(page)).toContainText('If an item has a fault in the making, it is covered for 12 months from delivery: please chat with us.')
+    await expect(main(page).getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
+    await expect(main(page).getByRole('link', { name: /repair|fitting/i })).toHaveCount(0)
+    await expect(main(page)).not.toContainText(/alter or repair|alter and repair/)
     await check(page)
 
     await page.goto('/account/orders/MC-0371')
@@ -351,7 +357,7 @@ test.describe('details and addresses', () => {
     await expect(form).toContainText('+91 98200 41873')
     // Consent is never on until the customer turns it on.
     const whatsapp = form.getByRole('switch', { name: 'Order updates on WhatsApp' })
-    const letters = form.getByRole('switch', { name: 'Letters from the atelier' })
+    const letters = form.getByRole('switch', { name: 'New shirts, once a month' })
     await expect(whatsapp).toHaveAttribute('aria-checked', 'false')
     await expect(letters).toHaveAttribute('aria-checked', 'false')
     await check(page)
@@ -371,12 +377,12 @@ test.describe('details and addresses', () => {
     await expect(whatsapp).toHaveAttribute('aria-checked', 'true')
     await letters.click()
     await expect(letters).toHaveAttribute('aria-checked', 'true')
-    await expect(form.getByRole('status').filter({ hasText: 'You are subscribed to Letters from the atelier.' })).toBeAttached()
+    await expect(form.getByRole('status').filter({ hasText: 'You will get our newsletter by email.' })).toBeAttached()
 
     await page.reload()
     await expect(form.getByRole('textbox', { name: 'Full name' })).toHaveValue('Ananya S. Rao')
     await expect(form.getByRole('switch', { name: 'Order updates on WhatsApp' })).toHaveAttribute('aria-checked', 'true')
-    await expect(form.getByRole('switch', { name: 'Letters from the atelier' })).toHaveAttribute('aria-checked', 'true')
+    await expect(form.getByRole('switch', { name: 'New shirts, once a month' })).toHaveAttribute('aria-checked', 'true')
     await page.goto('/account')
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, Ananya' })).toBeVisible()
     await resetAnanya()

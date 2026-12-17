@@ -346,7 +346,7 @@ The Components board on the canvas is the reference; build from it.
 
 - **Header:**
   - Selvedge edge.
-  - A single static announcement line (no carousel). Currently the money rules, as facts: "Free delivery on orders of ₹999 or more, and free returns within 15 days.", followed by "Delivery and returns" (the boards' line was a Diwali cut-off with "Book a fitting" and "Gift wrapping is complimentary."; monocuff does not wrap gifts, and its words come with the content step, MONOCUFF.md §8).
+  - A single static announcement line (no carousel). Currently the money rules, as facts: "Free delivery on orders of ₹999 or more, and free returns within 15 days.", followed by "Delivery and returns" (the boards' line was a Diwali cut-off with "Book a fitting" and "Gift wrapping is complimentary."; monocuff has no gifting season, no fittings and no gift wrap, MONOCUFF.md §5 and §8).
   - Header row: the Women / Men switch on the left, the wordmark in the centre. On the right: a Search button with a visible label, Account, Wishlist and a filled "Bag (2)".
   - The wordmark is the drawing (src/ui/Wordmark): 27 px tall from 1080 px, 21 px below (18 px on the narrowest phones), in a 44 px target; inside the link home, which is named "monocuff, home". The footer, the office header, the checkout header, the invoice and the care label draw it too (never under 18 px).
   - With one side open, Search takes the switch's place at the start of the header row, 200 px wide, and Account, Wishlist and Bag stay at the end. The wordmark does not move.
@@ -367,7 +367,7 @@ The Components board on the canvas is the reference; build from it.
   - A dialog with the field focused and the query kept.
   - Suggestions, a Fabrics group, and results across the sides that are open.
   - "See all 7 results".
-  - A no-results state with a spelling hint, popular searches and a client advisor link.
+  - A no-results state with a spelling hint, popular searches and a line about asking us, with a WhatsApp link (the boards' "client advisor" is not a role monocuff has, MONOCUFF.md §8).
 - **Product card:** exactly two variants.
 
   | Variant | Name / fabric line | Wishlist button | Where |
@@ -387,7 +387,7 @@ The Components board on the canvas is the reference; build from it.
   - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("S is UK 8 and EU 36").
   - Low stock: "Only 2 left". Sold out: dashed and struck, with "Notify me" (no account needed).
   - "Add to bag" is always a filled button. Pressed without a size, it shows "Please select a size" by the size legend and moves focus there.
-- **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and the WhatsApp advisor link.
+- **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and "Chat with us on WhatsApp" (no alterations line: monocuff offers none, MONOCUFF.md §8).
 - **Buttons:**
   - Primary: ink fill, 52–56 px tall, one per view.
   - Secondary: pencil or ink outline, 44–48 px.
@@ -400,7 +400,7 @@ The Components board on the canvas is the reference; build from it.
   - Correct `autocomplete` and `inputmode` attributes.
 - **Accordions** (product details): vertical, never tabs. The first section is open.
 - **Messages:** a madras-green success panel (`role=status`); a toast "Added to your bag". Empty states put the text on poplin, with marker paper only behind the drawing.
-- **Icons:** 1.3 px strokes on a 20 px grid, square ends, beside a word in the header. Set: search, account, wishlist (heart), bag, size guide, delivery, returns, secure, alterations, repairs, fitting, filter.
+- **Icons:** 1.3 px strokes on a 20 px grid, square ends, beside a word in the header. Set: search, account, wishlist (heart), bag, size guide, delivery, returns, secure, filter (the boards' alterations, repairs and fitting icons stay in the set as scissors, needle and calendar, but nothing in monocuff offers those services).
 
 ## 9. Page blueprints
 
@@ -409,17 +409,17 @@ The Components board on the canvas is the reference; build from it.
   - Then an editorial band: woven label "Winter 2026", display headline "Coats for winter and travel", a short factual paragraph, one full-scope call to action ("Shop women's coats"), and a shop-the-look caption with the model's size.
   - "Shop by category": a typographic index with counts.
   - "New this week".
-  - One inverse atelier band (bound seams, shanked buttons, hand-felled hems).
+  - One inverse atelier band (bound seams, shanked buttons, hand-felled hems). Not in monocuff: it has no atelier (MONOCUFF.md §8); the making band of §7 is for the content step to build.
   - "Shop by fabric", as photographed swatches.
-  - "Diwali gifts", with still lifes and the gifting cut-off (the boards add the gift card; monocuff sells none, so two gifts share the row).
+  - "Diwali gifts", with still lifes and the gifting cut-off. Not in monocuff: it has no gifting season, and no gift cards (MONOCUFF.md §5, §8).
   - Journal teasers.
-  - Services as one plain sentence with inline links.
-  - With one side open there is no switch under the phone header; Diwali gifts and Shop by fabric have designed forms for short rows (SIDES.md §5).
+  - Services as one plain sentence with inline links. In monocuff, Our services: help with size and a WhatsApp link from 768 px, the delivery and returns row on phones (the boards' fitting link and alterations and repairs rows are not offered).
+  - With one side open there is no switch under the phone header; Shop by fabric has designed forms for short rows (SIDES.md §5).
 - **Collection:**
   - Breadcrumb, H1 with count.
   - Filter toolbar and applied chips.
-  - Three-column grid of full cards, with one full-width "shop the look" row on the standard ground. Where a row would otherwise be short, an editorial tile ("Fittings at the atelier") fills the slot at the same size as a card, with no price.
-  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing and keeps the fittings tile.
+  - Three-column grid of full cards, with one full-width "shop the look" row on the standard ground. Where a row would otherwise be short, the boards fill the slot with an editorial tile ("Fittings at the atelier"); monocuff offers no fittings (MONOCUFF.md §8), so a short last row stays short.
+  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and monocuff has no fittings tile).
   - "Load more" with a tape-measure progress bar. No infinite scroll.
 - **Product:**
   - Breadcrumb.
@@ -435,8 +435,8 @@ The Components board on the canvas is the reference; build from it.
     - "Made in Portugal".
   - Accordions: Description, Fabric & care (care label), Size & fit, Delivery & returns, and Product details (country of origin, marketer and address, MRP inclusive of all taxes, net quantity, style code, customer care).
   - Then "Complete the look" and "You may also like".
-  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing and keeps the fittings tile.
-- **Size guide drawer:** cm / in switch, chart with UK/India and EU sizes, garment measurements linked to the flat drawing, a size finder, how to measure, and links to WhatsApp and a video fitting.
+  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and monocuff has no fittings tile).
+- **Size guide drawer:** cm / in switch, chart with UK/India and EU sizes, garment measurements linked to the flat drawing, a size finder, how to measure, and a link to WhatsApp ("Chat with us on WhatsApp"; the boards' video fitting is not offered, MONOCUFF.md §8).
 - **Bag drawer:**
   - "Added to your bag", then the order summary with quantity controls, the delivery row (Free, or ₹79 below ₹999 of shirts) with its date, total and GST, and while delivery costs something, "Add ₹150 more for free delivery." in a polite live region (the board's gift wrap option is not offered in monocuff).
   - "Go to checkout", plus "Pay with UPI" when the total is within the UPI limit.
@@ -454,10 +454,10 @@ The Components board on the canvas is the reference; build from it.
 - **Account:**
   - Orders & returns first. Tracking shows the date, progress, carrier and AWB, history, contents and actions.
   - The refund status.
-  - Earlier orders with "Download GST invoice". "Return" appears only inside the return window (15 days in monocuff); "Book a repair" appears outside it.
+  - Earlier orders with "Download GST invoice". "Return" appears only inside the return window (15 days in monocuff). The boards' "Book a repair" outside it, and their Fittings and repairs section, are not in monocuff, which offers neither (MONOCUFF.md §8).
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
 - **404:** "We can't find that page", search, and four routes back.
-- **Closed-side page** (Tenter only; in monocuff every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services.
+- **Closed-side page** (Tenter only; in monocuff every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services (monocuff's 404 offers New in, the first category with items, Track an order and Contact customer care).
 - **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 20 px with a drop cap, a pull quote with a running stitch down its side, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
   - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
 - **Phone:**
@@ -531,9 +531,9 @@ Everything else:
 - **monocuff:** one shirt system, S, M, L, XL, XXL, 3XL, each with the chest in inches it is named for: S (38), M (40), L (42), XL (44), XXL (46), 3XL (48); the chart in MONOCUFF.md §4.4, editable in the office.
 - Model heights in feet and inches, with cm in brackets.
 
-**Client services:**
-- Phone and WhatsApp with hours in IST.
-- Fittings at the Mumbai atelier or by video.
+**Customer care** (the boards' "Client services"):
+- Phone, WhatsApp and email with hours in IST.
+- The boards' fittings at the Mumbai atelier or by video are not offered in monocuff, which has no atelier and offers no fittings, alterations or repairs (MONOCUFF.md §8). Returns sent by courier go to the registered office.
 
 **Legal** (Consumer Protection (E-Commerce) Rules 2020 and Legal Metrology):
 - The footer carries the seller's legal name, registered address, GSTIN and a Grievance Officer with contact details.
@@ -542,7 +542,7 @@ Everything else:
 
 **Season:**
 - The canvas is dated late October 2026, in the run-up to Diwali (8 November).
-- The announcement line states the money rules (free delivery from ₹999, 15-day returns) as facts; the gifts band's first line follows it until the content step.
+- The announcement line states the money rules (free delivery from ₹999, 15-day returns) as facts. monocuff has no gifting band (MONOCUFF.md §8).
 
 ## 13. Voice and copy
 
@@ -644,7 +644,7 @@ Example prices on the canvas, in rupees:
 
 **Products, prices and policies:**
 - Every product name, price, colour, size range, fabric fact and garment measurement: the 10 shirts in 28 colourways of MONOCUFF.md §4.2, from ₹699 to ₹1,199, and the two off-catalogue shirts in Ananya Rao's order MC-0371. The product images and swatches are generated illustrations (§14).
-- The money rules of MONOCUFF.md §5 (free delivery threshold, delivery and cash-on-delivery fees and limits, the return window), the express price, cut-off times and the gifting date; all are editable in the office.
+- The money rules of MONOCUFF.md §5 (free delivery threshold, delivery and cash-on-delivery fees and limits, the return window), the express price and cut-off times; all are editable in the office.
 - The sample offer and code (MONOCUFF.md §6) and the sample reviews (§7), once built.
 
 **Company details:**
@@ -654,7 +654,7 @@ Example prices on the canvas, in rupees:
 - Grievance Officer: Rohan Desai, grievance@monocuff.com, +91 22 6900 0419.
 - Customer care: care@monocuff.com, +91 22 6900 0418, and WhatsApp on the same number.
 - UPI ID: monocuff@icici.
-- The atelier and the making story still in the content from the Tenter round, until MONOCUFF.md §8.
+- The making story (a family workshop in Guimarães) and the coat, glove and knitwear words still in the about page and the journal from the Tenter round, until the content step rewrites them (MONOCUFF.md §8). The atelier, its address and its pages are gone; the editorial photographs' file names (atelier-cutting.jpg, atelier-tools.jpg) are stand-ins too.
 
 **Sample people:**
 - Customers: Ananya Rao (Bandra West, Mumbai) and Kabir Mehta (Panchsheel Park, New Delhi).
@@ -670,10 +670,10 @@ Example prices on the canvas, in rupees:
 ## 17. Open decisions
 
 - Photography: the generated product images and the Tenter-round editorial photographs stand in (§14). The brand name, logo and palette are decided (design/brand).
-- **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band. If the client sells festive or occasion wear, the home campaign should lead with it during October and November. The system already supports this through the seasonal themes.
+- **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band, which monocuff does not have (MONOCUFF.md §8). If the client later sells festive or occasion shirts, the home campaign can lead with them during October and November through the season and the home page's words, without a gifting band.
 - Cash on delivery: offered to ₹3,000 with a ₹49 fee to start with (MONOCUFF.md §5); raise, lower or remove the fee in the office.
 - Whether international orders are accepted. The footer currently says "Delivering across India".
-- The atelier, fittings, alterations and repairs: decided, not offered (MONOCUFF.md §5 and §8). The content step removes the pages, links, services and the alteration window that still assume them.
+- The atelier, fittings, alterations and repairs: decided, not offered (MONOCUFF.md §5 and §8), and taken out: their pages, links, bands, settings and facts are gone, and an old address answers 404.
 - The payment gateway, which decides the exact UPI and card screens.
 - **To confirm with the owner's accountant before launch** (MONOCUFF.md §5; src/lib/pricing.ts and src/lib/tax-invoice.ts point here):
   - GST on the delivery and cash on delivery fees: charged by the seller with the goods, so taken as part of the value of the supply (CGST Act s.15(2)(c)) and taxed at the goods' rate, the highest GST rate among the order's lines (5% for shirts), rather than as a separate service at 18%.

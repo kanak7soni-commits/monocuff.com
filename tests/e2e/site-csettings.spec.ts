@@ -3,8 +3,8 @@ import postgres from 'postgres'
 
 /*
  * The store's settings in the browser, at 1440 px (desktop) and 390 px (phone): a value changed in
- * the office and followed by the shop at once. The cash-on-delivery limit at checkout; client
- * services' telephone in the footer, the contact page and the WhatsApp links; a link added to the
+ * the office and followed by the shop at once. The cash-on-delivery limit at checkout; customer
+ * care's telephone in the footer, the contact page and the WhatsApp links; a link added to the
  * menu in the header and the phone menu (and the header's static placeholder); the express
  * fee on the product page and in checkout's order summary; and a manager who can read the settings
  * but not change them. Every test puts back what it changed by restoring the starting version
@@ -123,7 +123,7 @@ test('the cash-on-delivery limit: lowered in Policies, and checkout refuses it o
   await shopper.close()
 })
 
-test('client services’ telephone: changed in Contact and legal, followed by the footer, the contact page and the WhatsApp links', async ({ page, browser }, testInfo) => {
+test('customer care’s telephone: changed in Contact and legal, followed by the footer, the contact page and the WhatsApp links', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
   await signIn(page, 'owner', '/admin/settings/contact')
   const phone = page.getByLabel('Telephone', { exact: true }).first()
@@ -139,7 +139,7 @@ test('client services’ telephone: changed in Contact and legal, followed by th
   const footer = shop.getByRole('contentinfo')
   if (isPhone) {
     await expect(footer.getByRole('link', { name: 'Call us' })).toHaveAttribute('href', 'tel:+912240001234')
-    await expect(footer.getByText('Client advisors: +91 22 4000 1234,', { exact: false })).toBeVisible()
+    await expect(footer.getByText('Customer care: +91 22 4000 1234,', { exact: false })).toBeVisible()
   } else {
     await expect(footer.getByRole('link', { name: '+91 22 4000 1234' })).toHaveAttribute('href', 'tel:+912240001234')
   }
@@ -149,7 +149,7 @@ test('client services’ telephone: changed in Contact and legal, followed by th
   await shop.goto('/help/contact')
   const main = shop.getByRole('main')
   await expect(main.getByRole('link', { name: 'Call +91 22 4000 1234' })).toHaveAttribute('href', 'tel:+912240001234')
-  await expect(main.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' }).first()).toHaveAttribute('href', 'https://wa.me/912240001234')
+  await expect(main.getByRole('link', { name: 'Chat with us on WhatsApp' }).first()).toHaveAttribute('href', 'https://wa.me/912240001234')
   await expect(main.getByText('+91 22 6900 0418')).toHaveCount(0)
 
   await restoreStarting(page)

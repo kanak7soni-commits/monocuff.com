@@ -12,7 +12,7 @@ test.describe('page not found', () => {
 
     const links = page.getByRole('navigation', { name: 'Helpful links' }).getByRole('link')
     // New in, the first category with shirts in it, tracking and customer care.
-    await expect(links).toHaveText(['New in', 'Oxford shirts', 'Track an order', 'Contact client services'])
+    await expect(links).toHaveText(['New in', 'Oxford shirts', 'Track an order', 'Contact customer care'])
     await expect(links.nth(0)).toHaveAttribute('href', '/men/new-in')
     await expect(links.nth(1)).toHaveAttribute('href', '/men/oxford-shirts')
     await expect(links.nth(3)).toHaveAttribute('href', '/help/contact')

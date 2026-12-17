@@ -132,7 +132,7 @@ test.describe('checkout', () => {
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
     // Marketing consent is never ticked for the shopper.
     await expect(page.getByRole('checkbox', { name: 'Send me order updates on WhatsApp' })).not.toBeChecked()
-    await expect(page.getByRole('checkbox', { name: 'Send me Letters from the atelier' })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'New shirts, once a month' })).not.toBeChecked()
     await expect(page.getByRole('radio', { name: 'UPI' })).toBeChecked()
     await expect(placeButton(page)).toHaveText('Pay ₹999')
     if ((page.viewportSize()?.width ?? 1440) < 1080) {

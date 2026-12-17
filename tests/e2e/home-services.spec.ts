@@ -3,11 +3,13 @@ import postgres from 'postgres'
 
 /*
  * Our services, at the foot of the home page, in the browser at 1440 px (desktop) and 390 px
- * (phone), on a production build: every word of it is the bands document's (Site, Home pages,
- * Gifting and atelier bands), so a manager changes the sentence (seen from 768 px), the WhatsApp
- * link's words and the repairs row (seen on phones), publishes, and the home page shows the new
- * words at once, the days still following Settings, Policies; an amount in the sentence, set in the
- * house serif, is refused beside it. The starting content is put back through the office.
+ * (phone), on a production build: every word of it is the bands document's (Site, Home pages, Our
+ * services), so a manager changes the sentence (seen from 768 px), the WhatsApp link's words and
+ * its row (seen on phones), publishes, and the home page shows the new words at once, the days
+ * still following Settings, Policies; an amount in the sentence, set in the house face, is refused
+ * beside it. The starting content is put back through the office. monocuff offers no fittings,
+ * alterations or repairs and has no atelier or gifting season (MONOCUFF.md §8): the band and the
+ * page around it offer none of them.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -66,54 +68,70 @@ function servicesBand(page: Page) {
   return page.getByRole('region', { name: 'Our services', exact: true })
 }
 
+/** Words that offer what monocuff does not (MONOCUFF.md §8). */
+const NOT_OFFERED = /\b(fittings?|alterations?|repairs?|atelier|careers|diwali|gifts?|gifting|client advisors?|client services|complimentary)\b/i
+
+test('the home page offers no fitting, alteration, repair, atelier, gifting band or client advisor', async ({ page }) => {
+  await page.goto('/')
+  await expect(servicesBand(page)).toBeAttached()
+  const words = await page.evaluate(() => document.body.innerText)
+  expect(words.match(NOT_OFFERED)?.[0] ?? null).toBeNull()
+  await expect(page.locator('#home-gifts')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /fitting|repair|atelier/i })).toHaveCount(0)
+  await expect(page.locator('a[href^="/services"], a[href^="/about/atelier"], a[href^="/about/careers"]')).toHaveCount(0)
+})
+
 test('Our services: every word changed in the office and on the home page at once', async ({ page, browser }, testInfo) => {
   const phone = testInfo.project.name === 'phone'
   await keepOfficeOffShop(page)
   try {
-    // The shop as it has always read.
+    // The shop as it reads to start with: help with size, and the delivery and returns row.
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/')
     const band = servicesBand(shop)
     if (phone) {
       await expect(band.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
-      await expect(band.getByRole('link', { name: /^Repairs/ })).toContainText('For everything we make, for as long as you own it.')
+      await expect(band.getByRole('link', { name: /^Delivery and returns/ })).toContainText('Free delivery on orders of ₹999 or more. Free returns within 15 days, with doorstep pickup.')
+      await expect(band.getByRole('link')).toHaveCount(1)
     } else {
-      await expect(band).toContainText('Returns are complimentary across India, as are sleeve and hem alterations within 30 days. We repair what we make for as long as you wear it.')
-      await expect(band.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
+      await expect(band).toContainText('If you are between two sizes, ask us before you order and we will help you choose.')
+      await expect(band.getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
+      await expect(band.getByRole('link', { name: 'Book a fitting' })).toHaveCount(0)
     }
 
     await signIn(page, 'manager', PATH)
     const part = page.getByRole('region', { name: 'Our services' })
     await expect(part).toBeVisible()
     const sentence = part.getByRole('textbox', { name: 'The sentence' })
-    await expect(sentence).toHaveValue(/within \{\{alterationDays\}\}\s+days/)
+    await expect(sentence).toHaveValue('If you are between two sizes, ask us before you order and we will help you choose.')
+    // Only its own words: no gifting or atelier band, no fitting link, no alterations or repairs rows.
+    await expect(page.getByRole('region', { name: /gifting|atelier/i })).toHaveCount(0)
+    await expect(part.getByRole('textbox', { name: /fitting/i })).toHaveCount(0)
+    await expect(part.getByRole('group', { name: /second row|third row/i })).toHaveCount(0)
 
     // The sentence is set in the house face, where amounts never go.
-    await sentence.fill('Alterations from ₹500, and delivery and returns cost nothing across India.')
+    await sentence.fill('Delivery from ₹79, and returns cost nothing across India.')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(part.getByText(/This is set in the house typeface, and amounts never are/).first()).toBeVisible()
 
-    await sentence.fill('Delivery and returns cost nothing across India, and sleeve and hem alterations are complimentary within {{alterationDays}} days.')
-    await part.getByRole('textbox', { name: 'The WhatsApp link’s words' }).fill('Write to a client advisor on WhatsApp')
-    const repairs = part.getByRole('group', { name: 'The third row' })
-    await repairs.getByRole('textbox', { name: 'Name' }).fill('Repairs for life')
-    await repairs.getByRole('textbox', { name: 'Line' }).fill('We mend what we make, for as long as it lasts.')
+    await sentence.fill('Delivery and returns cost nothing across India, and you can return a shirt within {{returnDays}} days.')
+    await part.getByRole('textbox', { name: 'The WhatsApp link’s words' }).fill('Write to us on WhatsApp')
+    const row = part.getByRole('group', { name: 'The row' })
+    await row.getByRole('textbox', { name: 'Name' }).fill('Returns from your door')
+    await row.getByRole('textbox', { name: 'Line' }).fill('We collect a return from your door within {{returnDays}} days.')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(toast(page, /Gifting and atelier bands: saved and on the shop now\./)).toBeVisible()
+    await expect(toast(page, /Our services: saved and on the shop now\./)).toBeVisible()
 
     // The home page, at once, with the days filled in from the policies.
     for (const path of ['/']) {
       await shop.goto(path)
       const after = servicesBand(shop)
       if (phone) {
-        await expect(after.getByRole('link', { name: /^Repairs for life/ })).toContainText('We mend what we make, for as long as it lasts.')
-        await expect(after.getByRole('link', { name: /^Repairs for life/ })).toHaveAttribute('href', '/services/fittings#repairs')
-        // Free delivery from ₹999 and 15 days to return (MONOCUFF.md §5), filled in from the policies.
-        await expect(after.getByRole('link', { name: /^Delivery and returns/ })).toContainText('Free delivery on orders of ₹999 or more. Free returns within 15 days, with doorstep pickup.')
+        await expect(after.getByRole('link', { name: /^Returns from your door/ })).toContainText('We collect a return from your door within 15 days.')
+        await expect(after.getByRole('link', { name: /^Returns from your door/ })).toHaveAttribute('href', '/help/delivery')
       } else {
-        await expect(after).toContainText('Delivery and returns cost nothing across India, and sleeve and hem alterations are complimentary within 30 days.')
-        await expect(after.getByRole('link', { name: 'Write to a client advisor on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
-        await expect(after.getByRole('link', { name: 'Book a fitting' })).toHaveAttribute('href', '/services/fittings')
+        await expect(after).toContainText('Delivery and returns cost nothing across India, and you can return a shirt within 15 days.')
+        await expect(after.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
       }
       const overflow = await shop.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(overflow).toBeLessThanOrEqual(0)
@@ -126,7 +144,7 @@ test('Our services: every word changed in the office and on the home page at onc
   }
   const check = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   await check.goto('/')
-  if (phone) await expect(servicesBand(check).getByRole('link', { name: /^Repairs/ })).toContainText('For everything we make, for as long as you own it.')
-  else await expect(servicesBand(check)).toContainText('We repair what we make for as long as you wear it.')
+  if (phone) await expect(servicesBand(check).getByRole('link', { name: /^Delivery and returns/ })).toContainText('Free delivery on orders of ₹999 or more.')
+  else await expect(servicesBand(check)).toContainText('If you are between two sizes, ask us before you order and we will help you choose.')
   await check.close()
 })

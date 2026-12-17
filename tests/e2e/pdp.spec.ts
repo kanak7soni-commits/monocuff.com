@@ -242,7 +242,9 @@ test.describe('product page', () => {
     // The money rules (MONOCUFF.md §5): free delivery from ₹999, and 15 days to return.
     await expect(delivery.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
     await expect(delivery.getByText('Free returns within 15 days, with doorstep pickup.')).toBeVisible()
-    await expect(delivery.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
+    await expect(delivery.getByRole('link', { name: 'Chat with us on WhatsApp' })).toBeVisible()
+    // No alterations promised, and no client advisor (MONOCUFF.md §8).
+    await expect(delivery).not.toContainText(/alteration|advisor|complimentary/i)
 
     // Not 'networkidle': after a reload the header's prefetches can stay queued for about 30 s.
     await page.reload()

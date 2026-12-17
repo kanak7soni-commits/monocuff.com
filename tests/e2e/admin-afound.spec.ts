@@ -118,7 +118,7 @@ test.describe('signing in to the office', () => {
   test('the password can be shown while typing', async ({ page }) => {
     await page.goto('/admin/sign-in')
     const password = page.getByLabel('Password', { exact: true })
-    await password.fill('atelier')
+    await password.fill('selvedge')
     const show = page.getByRole('button', { name: 'Show password' })
     await expect(show).toHaveAttribute('aria-pressed', 'false')
     await show.click()
@@ -170,7 +170,7 @@ test.describe('signing in to the office', () => {
     await expect(page.getByLabel('New password')).toBeFocused()
 
     await page.getByLabel('Temporary password').fill('kq7m-x3pt-9wnc-h2fd')
-    await page.getByLabel('New password').fill('a quiet morning in the atelier')
+    await page.getByLabel('New password').fill('a quiet morning in the cutting room')
     await page.getByRole('button', { name: 'Save new password' }).click()
     await expect(page.getByRole('main').getByRole('status')).toContainText('Your new password is saved.')
     await page.getByRole('link', { name: 'Continue to the office' }).click()

@@ -41,7 +41,7 @@ test.beforeEach(async () => {
 test.afterAll(async ({ browser }) => {
   // A test that stopped half way leaves things behind: put them back.
   const [menus] = await db<{ published: unknown }[]>`select published from site_documents where key = 'settings.menus'`
-  if (JSON.stringify(menus?.published ?? '').includes('/help/alterations-')) await restoreStarting(browser, '/admin/site/menus')
+  if (JSON.stringify(menus?.published ?? '').includes('/help/shirt-care-')) await restoreStarting(browser, '/admin/site/menus')
   const [returns] = await db<{ id: number; version: number }[]>`select id, version from content_pages where href = '/help/returns'`
   if (returns && returns.version > 1) await restoreStarting(browser, `/admin/site/pages/${returns.id}`, { publish: true })
   for (const href of ['/legal/terms']) {
@@ -50,9 +50,9 @@ test.afterAll(async ({ browser }) => {
   }
   const [journal] = await db<{ version: number }[]>`select version from site_documents where key = 'journal.index'`
   if (journal && journal.version > 1) await restoreStarting(browser, '/admin/site/journal/intro', { publish: true })
-  const [fitting] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'what-happens-at-a-fitting'`
-  if (fitting && fitting.version > 1) await restoreStarting(browser, `/admin/site/journal/${fitting.id}`, { publish: true })
-  await db`delete from content_pages where href like '/help/alterations-%'`
+  const [wool] = await db<{ id: number; version: number }[]>`select id, version from journal_stories where slug = 'wool-that-lasts'`
+  if (wool && wool.version > 1) await restoreStarting(browser, `/admin/site/journal/${wool.id}`, { publish: true })
+  await db`delete from content_pages where href like '/help/shirt-care-%'`
   await db`delete from journal_stories where slug like 'mending-a-favourite-shirt-%'`
   const leftover = await db<{ url: string }[]>`select url from media where name like 'E2E %'`
   await db`delete from media where name like 'E2E %'`
@@ -117,10 +117,10 @@ function section(page: Page, place: number | 'last'): Locator {
 
 test('a help page: added and published, opened on the shop, linked from the footer, taken off once unlinked and removed', async ({ page, browser }, testInfo) => {
   const isPhone = testInfo.project.name === 'phone'
-  const slug = `alterations-${testInfo.project.name}`
+  const slug = `shirt-care-${testInfo.project.name}`
   const href = `/help/${slug}`
-  const [policies] = await db<{ published: { alterationDays: number } }[]>`select published from site_documents where key = 'settings.policies'`
-  const days = policies!.published.alterationDays
+  const [policies] = await db<{ published: { returnDays: number } }[]>`select published from site_documents where key = 'settings.policies'`
+  const days = policies!.published.returnDays
 
   await signIn(page, 'manager', '/admin/site/pages')
   await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible()
@@ -131,38 +131,38 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await expect(page.getByLabel('Part of the site')).toHaveValue('help')
 
   // The address follows the title until staff type their own.
-  await page.getByLabel('Title', { exact: true }).fill('Alterations')
-  await expect(page.getByLabel('Address, after /help/')).toHaveValue('alterations')
+  await page.getByLabel('Title', { exact: true }).fill('Shirt care')
+  await expect(page.getByLabel('Address, after /help/')).toHaveValue('shirt-care')
   await page.getByLabel('Address, after /help/').fill(slug)
-  await page.getByLabel('Description for search engines', { exact: true }).fill('How we alter a piece you bought from us: what can change, how long it takes and what it costs, at the atelier or by post.')
-  await expect(page.getByText(/^121 of 160 characters with the facts filled in\.$/)).toBeVisible()
-  await page.getByRole('textbox', { name: 'Introduction (optional)', exact: true }).fill('Bring or send a piece within {{alterationDays}} days of delivery.')
+  await page.getByLabel('Description for search engines', { exact: true }).fill('How to wash, dry and iron a cotton or linen shirt so that it keeps its size and colour, and what the symbols on its label mean.')
+  await expect(page.getByText(/^127 of 160 characters with the facts filled in\.$/)).toBeVisible()
+  await page.getByRole('textbox', { name: 'Introduction (optional)', exact: true }).fill('Return any shirt unworn within {{returnDays}} days of delivery.')
 
   // The blank page's first section: an empty paragraph, open and ready for its words.
   await expect(section(page, 1).getByRole('button', { name: /^Paragraph Not filled in yet/ })).toHaveAttribute('aria-expanded', 'true')
-  await section(page, 1).getByLabel('Words', { exact: true }).fill('Sleeves, hems and waists. [Book a fitting](/services/fittings) to have a tailor pin the piece.')
+  await section(page, 1).getByLabel('Words', { exact: true }).fill('At 30 Â°C with similar colours. [Read the size guide](/help/size-guide) to see how each shirt is measured.')
   await expectNoOverflow(page)
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(toast(page, `${href} is added and on the shop now.`)).toBeVisible()
   await expect(page).toHaveURL(/\/admin\/site\/pages\/\d+$/)
   const editorUrl = page.url()
-  await expect(page.getByRole('heading', { level: 1, name: 'Alterations' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Shirt care' })).toBeVisible()
 
   // On the shop at once, with the fact filled in from the live settings.
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   const opened = await shop.goto(href)
   expect(opened?.status()).toBe(200)
-  await expect(shop.getByRole('heading', { level: 1, name: 'Alterations' })).toBeVisible()
-  await expect(shop.getByText(`Bring or send a piece within ${days} days of delivery.`)).toBeVisible()
-  await expect(shop.locator('#main').getByRole('link', { name: 'Book a fitting' })).toHaveAttribute('href', '/services/fittings')
+  await expect(shop.getByRole('heading', { level: 1, name: 'Shirt care' })).toBeVisible()
+  await expect(shop.getByText(`Return any shirt unworn within ${days} days of delivery.`)).toBeVisible()
+  await expect(shop.locator('#main').getByRole('link', { name: 'Read the size guide' })).toHaveAttribute('href', '/help/size-guide')
 
   // Linked from the footer's first column, through Menus and footer.
   await page.goto('/admin/site/menus')
-  const column = page.getByRole('group', { name: 'Links under Client services' })
+  const column = page.getByRole('group', { name: 'Links under Customer care' })
   await column.getByRole('button', { name: 'Add a link' }).click()
   // The column's six starting links (no Gift cards since MONOCUFF.md Â§5), then this one.
   const link = column.getByRole('group', { name: 'Link 7' })
-  await link.getByLabel('Words').fill('Alterations')
+  await link.getByLabel('Words').fill('Shirt care')
   await link.getByLabel('Address').fill(href)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(toast(page, /saved and on the shop now/)).toBeVisible()
@@ -171,9 +171,9 @@ test('a help page: added and published, opened on the shop, linked from the foot
   // The footer is in the page (twice on phones: its columns open from their headings there).
   await expect(shop.locator(`footer a[href="${href}"]`).first()).toBeAttached()
   if (!isPhone) {
-    await shop.locator('footer').getByRole('link', { name: 'Alterations' }).click()
+    await shop.locator('footer').getByRole('link', { name: 'Shirt care' }).click()
     await expect(shop).toHaveURL(new RegExp(`${href}$`))
-    await expect(shop.getByRole('heading', { level: 1, name: 'Alterations' })).toBeVisible()
+    await expect(shop.getByRole('heading', { level: 1, name: 'Shirt care' })).toBeVisible()
   }
 
   // While the footer links to it, the page cannot be taken off the shop: the editor says where it is linked from.
@@ -186,7 +186,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   // Unlinked again: the footer is as it was.
   await takeOff.getByRole('link', { name: 'Menus and footer' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/menus$/)
-  await page.getByRole('group', { name: 'Links under Client services' }).getByRole('button', { name: 'Remove Alterations' }).click()
+  await page.getByRole('group', { name: 'Links under Customer care' }).getByRole('button', { name: 'Remove Shirt care' }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(toast(page, /saved and on the shop now/)).toBeVisible()
   await shop.goto('/help/delivery')
@@ -207,7 +207,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await page.getByRole('dialog', { name: `Remove ${href}?` }).getByRole('button', { name: 'Remove the page' }).click()
   await expect(page).toHaveURL(/\/admin\/site\/pages$/)
   await expect(toast(page, `${href} is removed.`)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Alterations', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Shirt care', exact: true })).toHaveCount(0)
   expect((await shop.goto(href))?.status()).toBe(404)
   await shop.close()
 })
@@ -371,9 +371,9 @@ test('a page and a story changed in the office show their new words on the shopâ
   // /journal, and it must not answer that visit with the words of before.
   await page.route((url) => /^\/(help|legal|about|journal)(\/|$)/.test(url.pathname), (route) => route.abort())
   const [terms] = await db<{ id: number }[]>`select id from content_pages where href = '/legal/terms'`
-  const [story] = await db<{ id: number }[]>`select id from journal_stories where slug = 'what-happens-at-a-fitting'`
+  const [story] = await db<{ id: number }[]>`select id from journal_stories where slug = 'wool-that-lasts'`
   const intro = 'These terms were brought up to date in the office this morning.'
-  const title = 'What happens at a fitting, from the first pin to the last'
+  const title = 'Wool that lasts, from the first brush to the last'
   try {
     await signIn(page, 'manager', `/admin/site/pages/${terms!.id}`)
     await page.getByRole('textbox', { name: /^Introduction/ }).fill(intro)
@@ -387,7 +387,7 @@ test('a page and a story changed in the office show their new words on the shopâ
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title)
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, 'The story is saved and on the journal now.')).toBeVisible()
-    await shop.goto('/journal/what-happens-at-a-fitting')
+    await shop.goto('/journal/wool-that-lasts')
     await expect(shop.getByRole('heading', { level: 1 })).toHaveText(title)
     await shop.close()
   } finally {
@@ -397,15 +397,15 @@ test('a page and a story changed in the office show their new words on the shopâ
   const check = await browser.newPage()
   await check.goto('/legal/terms')
   await expect(check.getByText(intro)).toHaveCount(0)
-  await check.goto('/journal/what-happens-at-a-fitting')
-  await expect(check.getByRole('heading', { level: 1 })).toHaveText('What happens at a fitting')
+  await check.goto('/journal/wool-that-lasts')
+  await expect(check.getByRole('heading', { level: 1 })).toHaveText('Wool that lasts: brushing, airing and storing a coat through the monsoon')
   await check.close()
 })
 
 test('the journalâ€™s introduction: changed on its own screen, published, and shown on the journal', async ({ page, browser }) => {
   // The office page must not load the journal itself, so the shop's visit after Publish is the first.
   await page.route((url) => /^\/journal(\/|$)/.test(url.pathname), (route) => route.abort())
-  const intro = 'Notes from the atelier and the cutting table, written as the season turns.'
+  const intro = 'Notes from the cutting table and the shop, written as the season turns.'
   try {
     await signIn(page, 'manager', '/admin/site/journal/intro')
     const field = page.getByRole('textbox', { name: /^Introduction/ })
@@ -463,18 +463,18 @@ test('an assistant reads the pages and stories but cannot change them', async ({
 test('moving between page editors leaves each field its own label and the bar on its own page', async ({ page }) => {
   // The office keeps an editor it has left mounted but hidden (Cache Components), so two editors can be in the page at once.
   await signIn(page, 'manager', '/admin/site/pages')
-  await page.getByRole('link', { name: 'Careers', exact: true }).click()
+  await page.getByRole('link', { name: 'Contact us', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/site\/pages\/\d+$/)
-  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Careers')
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Contact us')
   await page.goBack()
   await expect(page).toHaveURL(/\/admin\/site\/pages$/)
-  await page.getByRole('link', { name: 'The atelier', exact: true }).click()
+  await page.getByRole('link', { name: 'Credits', exact: true }).click()
   await expect(page).toHaveURL(/\/admin\/site\/pages\/\d+$/)
-  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('The atelier')
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Credits')
 
   // Save draft and Publish send this page's form, and no field shares its id with the hidden editor's.
   const sent = await page.getByRole('button', { name: 'Save draft', exact: true }).evaluate((button) => (button as HTMLButtonElement).form?.querySelector<HTMLInputElement>('input[name="value"]')?.value ?? '{}')
-  expect((JSON.parse(sent) as { title?: string }).title).toBe('The atelier')
+  expect((JSON.parse(sent) as { title?: string }).title).toBe('Credits')
   const shared = await page.evaluate(() => {
     const ids = [...document.querySelectorAll('form [id], section[aria-labelledby] > h2[id]')].map((element) => element.id)
     return ids.filter((id, index) => ids.indexOf(id) !== index)

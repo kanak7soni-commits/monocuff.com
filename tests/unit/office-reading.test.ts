@@ -1,6 +1,6 @@
 /**
  * The office reads facts and links in plain words (own-4): under a field whose words hold a fact
- * ({{alterationDays}}) or a link ([Orders & returns](/account)), the line "On the shop: …" gives
+ * ({{returnDays}}) or a link ([Orders & returns](/account)), the line "On the shop: …" gives
  * them as customers read them; an address written as a fact names the fact and its value.
  */
 import { describe, expect, it } from 'vitest'
@@ -11,9 +11,9 @@ const facts = factOptions(startingFacts)
 
 describe('words that hold a fact or a link', () => {
   it('reads plain words as typed, with no line under them', () => {
-    expect(readsDifferently('Complimentary alterations, always.')).toBe(false)
-    expect(shopReading('Complimentary alterations, always.', startingFacts)).toBeNull()
-    expect(onTheShop('Complimentary alterations, always.', startingFacts)).toBeNull()
+    expect(readsDifferently('Free returns, always.')).toBe(false)
+    expect(shopReading('Free returns, always.', startingFacts)).toBeNull()
+    expect(onTheShop('Free returns, always.', startingFacts)).toBeNull()
     expect(onTheShop('', startingFacts)).toBeNull()
   })
 

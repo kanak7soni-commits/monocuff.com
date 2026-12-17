@@ -254,7 +254,7 @@ test.describe('staff', () => {
     await expect(ravi).toHaveURL(/\/admin\/password/)
     await expect(ravi.getByRole('heading', { level: 1, name: 'Choose your password' })).toBeVisible()
     await ravi.getByLabel('Temporary password').fill(password)
-    await ravi.getByLabel('New password').fill('a quiet morning at the atelier')
+    await ravi.getByLabel('New password').fill('a quiet morning in the cutting room')
     await ravi.getByRole('button', { name: 'Save new password' }).click()
     await ravi.getByRole('link', { name: 'Continue to the office' }).click()
     await expect(ravi.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()

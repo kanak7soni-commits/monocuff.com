@@ -74,9 +74,11 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   const main = page.locator('main')
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Shirts for every day')
   await expect(page).toHaveTitle('Men’s shirts | monocuff')
-  for (const name of ['Shop by category', 'New in', 'Diwali gifts', 'Finished by hand', 'Shop by fabric', 'From the journal']) {
+  for (const name of ['Shop by category', 'New in', 'Shop by fabric', 'From the journal']) {
     await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
   }
+  // No gifting band and no atelier band: monocuff has neither (MONOCUFF.md §8).
+  for (const name of [/gifts/i, 'Finished by hand']) await expect(main.getByRole('heading', { level: 2, name })).toHaveCount(0)
 
   // Shop by category: each category with its real count, linking to its collection.
   const categories = main.getByRole('region', { name: 'Shop by category' })
@@ -84,8 +86,9 @@ test('the home page shows the real catalogue, and every link in it resolves', as
     const link = categories.getByRole('link', { name: new RegExp(`^${escape(c.name)}\\s+${items(c.count)}$`) })
     await expect(link).toHaveAttribute('href', `/men/${c.slug}`)
   }
-  // From the lowest price among the gifts shown (the Cuban Collar Shirt).
-  await expect(categories.getByRole('link', { name: /^Diwali gifts\s+From ₹699$/ })).toHaveAttribute('href', '#home-gifts')
+  // The categories alone: no row leads to a gifting band.
+  await expect(categories.locator('a[href="#home-gifts"]')).toHaveCount(0)
+  await expect(categories.getByRole('link', { name: /gifts/i })).toHaveCount(0)
   // One index is shown: after New in on phones (MHome), before it from 768 px (Home).
   await expect(main.getByRole('region', { name: 'Shop by category' })).toHaveCount(1)
   const categoriesTop = (await categories.boundingBox())!.y
@@ -124,13 +127,13 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   await expect(main.locator('figcaption').first()).toContainText('The Oxford Shirt in sky. An illustration until photography is ready.')
   await expect(main.getByRole('link', { name: 'Shop Oxford shirts' })).toHaveAttribute('href', '/men/oxford-shirts')
 
-  // Services: a list of three rows on phones (MHome), one sentence with two links from 768 px (Home).
+  // Services: its row on phones (MHome), one sentence with its link from 768 px (Home).
   if (isPhone(page)) {
     await expect(main.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
-    await expect(main.getByRole('link', { name: /^Repairs/ })).toHaveAttribute('href', '/services/fittings#repairs')
+    await expect(main.getByRole('link', { name: /^Delivery and returns/ })).toHaveAttribute('href', '/help/delivery')
   } else {
-    await expect(main.getByText(/^Returns are complimentary across India/)).toBeVisible()
-    await expect(main.getByRole('link', { name: 'Chat with a client advisor on WhatsApp' })).toBeVisible()
+    await expect(main.getByText(/^If you are between two sizes, ask us before you order/)).toBeVisible()
+    await expect(main.getByRole('link', { name: 'Chat with us on WhatsApp' })).toBeVisible()
   }
 
   // Structured data for the site.
@@ -176,7 +179,8 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   // The kicker is the story's category: the shop sells men only, so no story is the other side's.
   await expect(main.getByRole('link', { name: 'Making', exact: true })).toHaveAttribute('href', '/journal')
   await expect(main.getByText('Words by Meera Iyer. Photographs by cottonbro studio.')).toBeVisible()
-  await expect(main.getByText('8-minute read').first()).toBeVisible()
+  // Seven minutes since the atelier's paragraph and its photograph of hands went (the board's eight).
+  await expect(main.getByText('7-minute read').first()).toBeVisible()
   await expect(main.locator('blockquote')).toContainText('That is why we bind every seam.')
   await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' })).toHaveAttribute('href', '/products/the-oxford-shirt')
 
@@ -241,11 +245,11 @@ test('every help, legal and house page loads with its title', async ({ page }) =
   test.setTimeout(240_000)
   const paths = (await sitemapPaths(page)).filter(isContentPage)
   // Every page the footer links to (other than order tracking) is among them.
-  for (const path of ['/help/contact', '/help/delivery', '/help/returns', '/help/size-guide', '/help/faqs', '/about', '/about/atelier', '/about/careers', '/services/fittings', '/legal/terms', '/legal/privacy', '/legal/cookies', '/legal/accessibility', '/legal/grievance', '/credits']) {
+  for (const path of ['/help/contact', '/help/delivery', '/help/returns', '/help/size-guide', '/help/faqs', '/about', '/legal/terms', '/legal/privacy', '/legal/cookies', '/legal/accessibility', '/legal/grievance', '/credits']) {
     expect(paths).toContain(path)
   }
-  // Gift cards are not offered (MONOCUFF.md §5): no page for them in the sitemap.
-  expect(paths).not.toContain('/gift-cards')
+  // Gift cards are not offered (MONOCUFF.md §5), nor fittings, the atelier or careers (§8): no page for them in the sitemap.
+  for (const path of ['/gift-cards', '/services/fittings', '/about/atelier', '/about/careers']) expect(paths).not.toContain(path)
   for (const path of paths) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
     expect(response?.status(), path).toBe(200)
@@ -262,7 +266,7 @@ test('every help, legal and house page loads with its title', async ({ page }) =
 
 test('help pages list the other help pages, and an unknown page is a 404', async ({ page }) => {
   await page.goto('/help/returns')
-  const nav = page.getByRole('navigation', { name: 'Client services pages' }).filter({ visible: true })
+  const nav = page.getByRole('navigation', { name: 'Customer care pages' }).filter({ visible: true })
   await expect(nav.getByRole('link', { name: 'Returns & exchanges' })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Delivery' })).toHaveAttribute('href', '/help/delivery')
   await expect(nav.getByRole('link', { name: 'FAQs' })).toHaveAttribute('href', '/help/faqs')
@@ -278,9 +282,15 @@ test('help pages list the other help pages, and an unknown page is a 404', async
     `/fabrics/${fresh}`,
     `/about/${fresh}`,
     `/services/${fresh}`,
-    // The gift cards page went with gift cards (MONOCUFF.md §5).
+    // The gift cards page went with gift cards (MONOCUFF.md §5); the fittings, atelier and careers
+    // pages and the fitting story went with them (§8): their old addresses answer 404, never a redirect.
     '/gift-cards',
     `/gift-cards/${fresh}`,
+    '/services',
+    '/services/fittings',
+    '/about/atelier',
+    '/about/careers',
+    '/journal/what-happens-at-a-fitting',
     '/help',
     '/fabrics/OXFORD-COTTON',
   ]) {
@@ -317,7 +327,7 @@ async function smallTouchTargets(page: Page): Promise<string[]> {
 
 test('links and buttons are at least 44 px tall on a touch screen', async ({ page }) => {
   test.skip(!isPhone(page), 'The phone project is the touch screen.')
-  for (const path of ['/', '/men/oxford-shirts', '/journal/making-the-reading-coat', '/fabrics/cotton-linen', '/about/atelier', '/help/contact', '/credits']) {
+  for (const path of ['/', '/men/oxford-shirts', '/journal/making-the-reading-coat', '/fabrics/cotton-linen', '/about', '/help/contact', '/credits']) {
     await page.goto(path, { waitUntil: 'networkidle' })
     expect(await smallTouchTargets(page), path).toEqual([])
   }
@@ -396,9 +406,9 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
   }
 
   // A photograph set aside on a house page sits beside the text that follows it from 1080 px.
-  await page.goto('/about/atelier', { waitUntil: 'networkidle' })
+  await page.goto('/about', { waitUntil: 'networkidle' })
   const aside = page.locator('main figure').filter({ hasText: 'Before the chalk.' })
-  const next = page.locator('main p').filter({ hasText: /^Our coats are cut and sewn in Guimarães/ })
+  const next = page.locator('main p').filter({ hasText: /^Each coat is cut one layer at a time/ })
   const [figureBox, textBox] = [(await aside.boundingBox())!, (await next.boundingBox())!]
   if (isPhone(page)) {
     expect(figureBox.y + figureBox.height).toBeLessThanOrEqual(textBox.y)
@@ -407,15 +417,15 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
     expect(figureBox.x).toBeGreaterThan(textBox.x + 300)
     expect(figureBox.y).toBeLessThan(textBox.y + 40)
     // The next heading clears the photograph.
-    const heading = (await page.getByRole('heading', { level: 2, name: 'Fittings and repairs' }).boundingBox())!
+    const heading = (await page.getByRole('heading', { level: 2, name: 'After you buy' }).boundingBox())!
     expect(heading.y).toBeGreaterThan(figureBox.y + figureBox.height)
   }
 
-  // On the atelier band (an inverse ground) the focus ring of its button is sprig, not ink.
+  // On an inverse ground (the footer, now that the atelier band is gone) the focus ring is sprig, not ink.
   await page.goto('/', { waitUntil: 'networkidle' })
-  const atelierButton = page.getByRole('link', { name: 'Inside the atelier' })
-  await atelierButton.focus()
-  expect(await atelierButton.evaluate((a) => getComputedStyle(a).outlineColor)).toBe('rgb(134, 200, 166)')
+  const footerLink = page.getByRole('contentinfo').getByRole('link').filter({ visible: true }).first()
+  await footerLink.focus()
+  expect(await footerLink.evaluate((a) => getComputedStyle(a).outlineColor)).toBe('rgb(134, 200, 166)')
 })
 
 test('the shop frame and the editorial pages reflow at 320 px without scrolling sideways', async ({ page }) => {
