@@ -171,7 +171,7 @@ describe('the section editor’s helpers', () => {
   })
 
   it('lists the products a page’s sections show, once each', () => {
-    expect(productSlugsIn([{ type: 'product', slug: 'the-ink-coat' }, { type: 'p', text: 'x' }, { type: 'product', slug: 'the-ink-coat' }, { type: 'product', slug: '' }])).toEqual(['the-ink-coat'])
+    expect(productSlugsIn([{ type: 'product', slug: 'the-oxford-shirt' }, { type: 'p', text: 'x' }, { type: 'product', slug: 'the-oxford-shirt' }, { type: 'product', slug: '' }])).toEqual(['the-oxford-shirt'])
   })
 })
 

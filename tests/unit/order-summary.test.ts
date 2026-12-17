@@ -15,29 +15,29 @@ import {
 
 const line = {
   id: 7,
-  name: 'The Ink Coat',
+  name: 'The Pinstripe Shirt',
   fabricLine: 'in double-faced wool',
   colourName: 'Ink',
   sizeLabel: 'Size S (UK 8)',
   quantity: 2,
   unitPrice: 68_500_00,
-  productSlug: 'the-ink-coat',
-  imageSrc: '/images/products/ink-coat/main.jpg',
-  imageAlt: 'Woman in the Ink Coat',
+  productSlug: 'the-pinstripe-shirt',
+  imageSrc: '/images/products/pinstripe-shirt/main.jpg',
+  imageAlt: 'Woman in the Pinstripe Shirt',
 }
 
 describe('order summary helpers', () => {
   it('turns stored lines into summary rows, linked or not', () => {
     expect(orderSummaryRows([line])[0]).toEqual({
       id: 7,
-      name: 'The Ink Coat',
+      name: 'The Pinstripe Shirt',
       fabricLine: 'in double-faced wool',
       colourName: 'Ink',
       sizeLabel: 'Size S (UK 8)',
       quantity: 2,
       unitPrice: 68_500_00,
-      href: '/products/the-ink-coat',
-      image: { src: '/images/products/ink-coat/main.jpg', alt: 'Woman in the Ink Coat' },
+      href: '/products/the-pinstripe-shirt',
+      image: { src: '/images/products/pinstripe-shirt/main.jpg', alt: 'Woman in the Pinstripe Shirt' },
     })
     expect(orderSummaryRows([line], { link: false })[0]).not.toHaveProperty('href')
   })
@@ -73,9 +73,9 @@ describe('order summary helpers', () => {
 
   it('lists product names as a phrase', () => {
     expect(itemNames([])).toBe('')
-    expect(itemNames(['The Ink Coat'])).toBe('The Ink Coat')
-    expect(itemNames(['The Ink Coat', 'The Bias Slip'])).toBe('The Ink Coat and the Bias Slip')
-    expect(itemNames(['The Ink Coat', 'The Bias Slip', 'The Roll-neck'])).toBe('The Ink Coat, the Bias Slip and the Roll-neck')
+    expect(itemNames(['The Pinstripe Shirt'])).toBe('The Pinstripe Shirt')
+    expect(itemNames(['The Pinstripe Shirt', 'The Poplin Shirt'])).toBe('The Pinstripe Shirt and the Poplin Shirt')
+    expect(itemNames(['The Pinstripe Shirt', 'The Poplin Shirt', 'The Roll-neck'])).toBe('The Pinstripe Shirt, the Poplin Shirt and the Roll-neck')
   })
 
   it('names a return’s pieces in the middle of a sentence, as the return card and the Account board do', () => {
@@ -83,9 +83,9 @@ describe('order summary helpers', () => {
     expect(piecesInSentence(['The Madras Check Shirt'])).toBe('the Madras Check Shirt')
     // "exchanged the Oxford Shirt and the Linen Shirt"
     expect(piecesInSentence(['The Oxford Shirt', 'The Linen Shirt'])).toBe('the Oxford Shirt and the Linen Shirt')
-    expect(piecesInSentence(['The Ink Coat', 'The Bias Slip', 'The Roll-neck'])).toBe('the Ink Coat, the Bias Slip and the Roll-neck')
+    expect(piecesInSentence(['The Pinstripe Shirt', 'The Poplin Shirt', 'The Roll-neck'])).toBe('the Pinstripe Shirt, the Poplin Shirt and the Roll-neck')
     // A name without "The" stays as it is.
-    expect(piecesInSentence(['Driving Gloves'])).toBe('Driving Gloves')
+    expect(piecesInSentence(['Chambray Shirt'])).toBe('Chambray Shirt')
     expect(piecesInSentence([])).toBe('')
   })
 

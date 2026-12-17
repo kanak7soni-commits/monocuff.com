@@ -75,7 +75,7 @@ describe('the short-row rule (railPlan, §7.1)', () => {
     expect([two.phone, two.tablet, two.desktop]).toEqual(['built', 'built', 'spread'])
     expect(two.head.desktop).toBe(2)
 
-    // The Ink Coat on the gloves' page: New in's single form from 1080 px (heading, second photograph, card).
+    // The Oxford Shirt on the gloves' page: New in's single form from 1080 px (heading, second photograph, card).
     const single = railPlan('alsoLike', 1, { secondPhoto: true })
     expect([single.phone, single.tablet, single.desktop]).toEqual(['firstWide', 'halves', 'single'])
     expect(single.head).toEqual({ tablet: 1, desktop: 1 })

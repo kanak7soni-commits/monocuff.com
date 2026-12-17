@@ -251,17 +251,17 @@ describe('what is shown (src/lib/site/shown.ts)', () => {
 })
 
 describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
-  const shown = { products: new Set(['the-ink-coat', 'the-driving-gloves', 'the-roll-neck']), stories: new Set(['caring-for-cotton-and-linen']), collections: new Set(['/women/coats-jackets', '/women/new-in']) }
+  const shown = { products: new Set(['the-oxford-shirt', 'the-chambray-shirt', 'the-roll-neck']), stories: new Set(['caring-for-cotton-and-linen']), collections: new Set(['/women/coats-jackets', '/women/new-in']) }
 
   it('keeps the picks shown, in order, at most as many as the band holds', () => {
-    expect(shownPicks(['the-driving-gloves', 'the-merino-crew', 'the-roll-neck'], shown.products, 2)).toEqual(['the-driving-gloves', 'the-roll-neck'])
+    expect(shownPicks(['the-chambray-shirt', 'the-merino-crew', 'the-roll-neck'], shown.products, 2)).toEqual(['the-chambray-shirt', 'the-roll-neck'])
     expect(shownPicks(['the-merino-crew'], shown.products, 2)).toEqual([])
-    expect(shownPicks(['the-ink-coat', 'the-ink-coat'], shown.products)).toEqual(['the-ink-coat'])
+    expect(shownPicks(['the-oxford-shirt', 'the-oxford-shirt'], shown.products)).toEqual(['the-oxford-shirt'])
   })
 
   it('knows which addresses lead somewhere shown', () => {
-    expect(addressShown('/products/the-ink-coat', shown)).toBe(true)
-    expect(addressShown('/products/the-reading-coat', shown)).toBe(false)
+    expect(addressShown('/products/the-oxford-shirt', shown)).toBe(true)
+    expect(addressShown('/products/the-linen-shirt', shown)).toBe(false)
     expect(addressShown('/journal/how-a-shirt-should-fit', shown)).toBe(false)
     expect(addressShown('/journal/caring-for-cotton-and-linen#care', shown)).toBe(true)
     expect(addressShown('/women/coats-jackets?colour=ink', shown)).toBe(true)
@@ -272,7 +272,7 @@ describe('picks and their stand-ins (spec/SIDES.md §5.4)', () => {
 
   it('keeps one filled button: "Shop new in" stands in for a button whose page is not shown', () => {
     expect(primaryLink({ label: 'Shop women’s coats', href: '/women/coats-jackets' }, 'women', shown)).toEqual({ label: 'Shop women’s coats', href: '/women/coats-jackets', standIn: false })
-    expect(primaryLink({ label: 'Shop the Reading Coat', href: '/products/the-reading-coat' }, 'men', shown)).toEqual({ label: 'Shop new in', href: '/men/new-in', standIn: true })
+    expect(primaryLink({ label: 'Shop the Linen Shirt', href: '/products/the-linen-shirt' }, 'men', shown)).toEqual({ label: 'Shop new in', href: '/men/new-in', standIn: true })
   })
 
   it('takes the second link’s words for the state, and leaves it out when its page is not shown', () => {

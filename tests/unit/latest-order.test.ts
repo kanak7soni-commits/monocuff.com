@@ -11,14 +11,14 @@ const trench: LatestOrderInput = {
   createdAt: ist('2026-10-21T18:19:00'),
   estimatedDelivery: '2026-10-27',
   deliveredAt: null,
-  lines: [{ name: 'The Field Trench', colourName: 'Loden', sizeLabel: 'Size S (UK 8)', quantity: 1 }],
+  lines: [{ name: 'The Striped Oxford', colourName: 'Loden', sizeLabel: 'Size S (UK 8)', quantity: 1 }],
 }
 
 describe('"Your latest order" after signing in (SignIn board)', () => {
   it('reads as on the board: the piece, the order and when it arrives', () => {
     expect(latestOrderNote(trench, monday)).toEqual({
       number: 'MC-0396',
-      item: 'The Field Trench in Loden, size S (UK 8)',
+      item: 'The Striped Oxford in Loden, size S (UK 8)',
       meta: 'Order MC-0396, placed 21 October. Arrives Tuesday 27 October.',
       href: '/account/orders/MC-0396',
       linkLabel: 'Track this order',
@@ -27,9 +27,9 @@ describe('"Your latest order" after signing in (SignIn board)', () => {
 
   it('counts the other pieces in the order', () => {
     const two = { ...trench, lines: [...trench.lines, { name: 'The Roll-neck', colourName: 'Ink', sizeLabel: 'Size M (UK 10)', quantity: 2 }] }
-    expect(latestOrderNote(two, monday)?.item).toBe('The Field Trench in Loden, size S (UK 8), and 2 more items')
+    expect(latestOrderNote(two, monday)?.item).toBe('The Striped Oxford in Loden, size S (UK 8), and 2 more items')
     const pair = { ...trench, lines: [{ ...trench.lines[0]!, quantity: 2 }] }
-    expect(latestOrderNote(pair, monday)?.item).toBe('The Field Trench in Loden, size S (UK 8), and 1 more item')
+    expect(latestOrderNote(pair, monday)?.item).toBe('The Striped Oxford in Loden, size S (UK 8), and 1 more item')
   })
 
   it('says when a delivered order arrived, and offers to view it rather than track it', () => {

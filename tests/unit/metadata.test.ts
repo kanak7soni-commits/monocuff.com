@@ -48,10 +48,10 @@ describe('absoluteUrl and canonical URLs', () => {
   })
   it('drops query strings, fragments, repeated and trailing slashes', () => {
     expect(canonicalPath('/women/coats-jackets/?sort=new&size=S#grid')).toBe('/women/coats-jackets')
-    expect(canonicalPath('//products//the-ink-coat/')).toBe('/products/the-ink-coat')
+    expect(canonicalPath('//products//the-oxford-shirt/')).toBe('/products/the-oxford-shirt')
     expect(canonicalPath('/?side=men')).toBe('/')
     expect(canonicalPath('journal')).toBe('/journal')
-    expect(canonicalUrl('/products/the-ink-coat?colour=loden')).toBe('https://www.monocuff.com/products/the-ink-coat')
+    expect(canonicalUrl('/products/the-oxford-shirt?colour=loden')).toBe('https://www.monocuff.com/products/the-oxford-shirt')
   })
 })
 
@@ -116,20 +116,20 @@ describe('pageMetadata', () => {
   })
   it('uses the page photograph when given', () => {
     const m = pageMetadata({
-      title: 'The Ink Coat in double-faced wool',
+      title: 'The Oxford Shirt in double-faced wool',
       description: 'A long, single-breasted coat in double-faced wool.',
-      path: '/products/the-ink-coat',
-      image: { src: '/images/products/ink-coat/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Ink Coat, full length' },
+      path: '/products/the-oxford-shirt',
+      image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Oxford Shirt, full length' },
       siteName: 'monocuff',
     })
     expect(m.openGraph).toMatchObject({
-      images: [{ url: 'https://www.monocuff.com/images/products/ink-coat/1-full-length.jpg', width: 1200, height: 1800 }],
+      images: [{ url: 'https://www.monocuff.com/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800 }],
     })
   })
   it('describes journal stories as articles', () => {
     const m = pageMetadata({
       title: 'Notes from the cutting table',
-      description: 'Making the Reading Coat.',
+      description: 'Making the Linen Shirt.',
       path: '/journal/how-a-shirt-should-fit',
       type: 'article',
       article: { publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making' },

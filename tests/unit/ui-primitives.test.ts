@@ -202,18 +202,18 @@ describe('Choices', () => {
 
 describe('QuantityStepper', () => {
   it('names both buttons after the item and keeps a limit focusable but inactive', () => {
-    const markup = html(h(QuantityStepper, { value: 1, max: 3, onChange: () => undefined, label: 'Quantity of the Ink Coat' }))
+    const markup = html(h(QuantityStepper, { value: 1, max: 3, onChange: () => undefined, label: 'Quantity of the Oxford Shirt' }))
     expect(markup).toContain('role="group"')
-    expect(markup).toContain('aria-label="Quantity of the Ink Coat"')
-    expect(markup).toMatch(/aria-label="Decrease quantity of the Ink Coat" aria-disabled="true"/)
-    expect(markup).toMatch(/aria-label="Increase quantity of the Ink Coat"(?! aria-disabled)/)
+    expect(markup).toContain('aria-label="Quantity of the Oxford Shirt"')
+    expect(markup).toMatch(/aria-label="Decrease quantity of the Oxford Shirt" aria-disabled="true"/)
+    expect(markup).toMatch(/aria-label="Increase quantity of the Oxford Shirt"(?! aria-disabled)/)
     expect(markup).toContain('aria-live="polite"')
-    expect(text(markup)).toContain('Quantity of the Ink Coat: 1')
+    expect(text(markup)).toContain('Quantity of the Oxford Shirt: 1')
   })
 
   it('stops at the stock limit', () => {
-    const markup = html(h(QuantityStepper, { value: 2, max: 2, onChange: () => undefined, label: 'Quantity of the Bias Slip' }))
-    expect(markup).toMatch(/aria-label="Increase quantity of the Bias Slip" aria-disabled="true"/)
+    const markup = html(h(QuantityStepper, { value: 2, max: 2, onChange: () => undefined, label: 'Quantity of the Poplin Shirt' }))
+    expect(markup).toMatch(/aria-label="Increase quantity of the Poplin Shirt" aria-disabled="true"/)
   })
 })
 
@@ -313,9 +313,9 @@ describe('Signals and finishing', () => {
 
   it('ToastCard shows the message, the item and the action', () => {
     const markup = html(
-      h(ToastCard, { message: 'Added to your bag', detail: 'The Ink Coat, Ink, size S (UK 8)', action: { label: 'View bag', href: '/bag' } }),
+      h(ToastCard, { message: 'Added to your bag', detail: 'The Oxford Shirt, Ink, size S (UK 8)', action: { label: 'View bag', href: '/bag' } }),
     )
-    expect(text(markup)).toBe('Added to your bag The Ink Coat, Ink, size S (UK 8) View bag')
+    expect(text(markup)).toBe('Added to your bag The Oxford Shirt, Ink, size S (UK 8) View bag')
     expect(markup).toContain('href="/bag"')
   })
 })

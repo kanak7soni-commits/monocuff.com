@@ -22,16 +22,16 @@ const { SizeGuideDrawer } = await import('@/ui/SizeGuideDrawer')
 
 const inkCoat = {
   id: 1,
-  slug: 'the-ink-coat',
-  href: '/products/the-ink-coat',
-  name: 'The Ink Coat',
+  slug: 'the-pinstripe-shirt',
+  href: '/products/the-pinstripe-shirt',
+  name: 'The Pinstripe Shirt',
   fabricLine: 'in double-faced wool',
   side: 'women' as const,
   price: 68_500_00,
   compareAtPrice: null,
   label: 'New season',
-  image: { src: '/images/products/ink-coat/1-full-length.jpg', width: 1600, height: 2400, alt: 'A woman in a long ink-black wool coat' },
-  hoverImage: { src: '/images/products/ink-coat/6-fog-full-length.jpg', width: 1600, height: 2400, alt: 'The Ink Coat in the fog' },
+  image: { src: '/images/products/pinstripe-shirt/1-full-length.jpg', width: 1600, height: 2400, alt: 'A woman in a long ink-black wool coat' },
+  hoverImage: { src: '/images/products/pinstripe-shirt/6-fog-full-length.jpg', width: 1600, height: 2400, alt: 'The Pinstripe Shirt in the fog' },
   colours: [
     { name: 'Ink', hex: '#22273A' },
     { name: 'Loden', hex: '#5B5E45' },
@@ -46,18 +46,18 @@ describe('ProductCard', () => {
 
   it('is one link to the product, named by its words, with the heart outside it', () => {
     expect(count(html, /<a /g)).toBe(1)
-    expect(html).toContain('href="/products/the-ink-coat"')
+    expect(html).toContain('href="/products/the-pinstripe-shirt"')
     const link = html.slice(html.indexOf('<a '), html.indexOf('</a>'))
     // The link holds the words in reading order; the photograph and the heart are outside it.
-    expect(link.replace(/<[^>]+>/g, '')).toMatch(/^New season\s*The Ink Coat in double-faced wool\s*₹68,500\s*3 colours\s*Only 2 left in M$/)
+    expect(link.replace(/<[^>]+>/g, '')).toMatch(/^New season\s*The Pinstripe Shirt in double-faced wool\s*₹68,500\s*3 colours\s*Only 2 left in M$/)
     expect(link).not.toContain('<img')
     expect(link).not.toContain('<button')
-    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add the Ink Coat to your wishlist"/)
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*aria-label="Add the Pinstripe Shirt to your wishlist"/)
   })
 
   it('shows the label, name, fabric, price, colours and stock line', () => {
     expect(html).toContain('New season')
-    expect(html).toContain('The Ink Coat')
+    expect(html).toContain('The Pinstripe Shirt')
     expect(html).toContain('in double-faced wool')
     expect(html).toContain('₹68,500')
     expect(html).toContain('3 colours')
@@ -79,7 +79,7 @@ describe('ProductCard', () => {
 
   it('shows the saved state when it is in the wishlist', () => {
     const saved = renderToStaticMarkup(h(ProductCard, { product: inkCoat, inWishlist: true }))
-    expect(saved).toMatch(/aria-pressed="true"[^>]*aria-label="Remove the Ink Coat from your wishlist"/)
+    expect(saved).toMatch(/aria-pressed="true"[^>]*aria-label="Remove the Pinstripe Shirt from your wishlist"/)
   })
 })
 
@@ -101,16 +101,16 @@ describe('ProductGrid', () => {
 
 describe('WishlistButton', () => {
   it('as the square beside Add to bag, is named after the product and pressed when saved', () => {
-    const html = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Reading Coat', initiallySaved: true, variant: 'square' }))
-    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Remove the Reading Coat from your wishlist"/)
+    const html = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Linen Shirt', initiallySaved: true, variant: 'square' }))
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*aria-label="Remove the Linen Shirt from your wishlist"/)
     expect(html).toContain('width="20"')
   })
 
   it('as the buy box button, names itself by its visible words', () => {
-    const off = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Ink Coat', initiallySaved: false, variant: 'button' }))
+    const off = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Pinstripe Shirt', initiallySaved: false, variant: 'button' }))
     expect(off).toContain('aria-pressed="false"')
     expect(off).toContain('Add to wishlist')
-    const on = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Ink Coat', initiallySaved: true, variant: 'button' }))
+    const on = renderToStaticMarkup(h(WishlistButton, { productId: 1, productName: 'The Pinstripe Shirt', initiallySaved: true, variant: 'button' }))
     expect(on).toContain('aria-pressed="true"')
     expect(on).toContain('In your wishlist')
   })
@@ -212,10 +212,10 @@ describe('TrackingTimeline', () => {
 
 describe('ProductGallery', () => {
   const photo = (name: string, caption: string | null, role = 'gallery') => ({
-    src: `/images/products/ink-coat/${name}.jpg`,
+    src: `/images/products/pinstripe-shirt/${name}.jpg`,
     width: 1600,
     height: 2400,
-    alt: `The Ink Coat, ${name}`,
+    alt: `The Pinstripe Shirt, ${name}`,
     caption,
     role,
   })
@@ -225,7 +225,7 @@ describe('ProductGallery', () => {
   it('sets what the frame shows in ink and the model note after it in muted', () => {
     const html = renderToStaticMarkup(
       h(ProductGallery, {
-        productName: 'The Ink Coat',
+        productName: 'The Pinstripe Shirt',
         modelNote: note,
         images: [photo('front', 'From the front.', 'main'), photo('length', 'Full length. On the model, it falls to the lower calf.')],
       }),
@@ -237,22 +237,22 @@ describe('ProductGallery', () => {
 
   it('keeps the model note muted on a photograph with no caption of its own', () => {
     const html = renderToStaticMarkup(
-      h(ProductGallery, { productName: 'The Reading Coat', modelNote: note, images: [photo('main', null, 'main'), photo('front', 'From the front.')] }),
+      h(ProductGallery, { productName: 'The Linen Shirt', modelNote: note, images: [photo('main', null, 'main'), photo('front', 'From the front.')] }),
     )
     expect(captions(html)[0]).toBe(note)
   })
 
   it('gives a single photograph the whole gallery, with no thumbnails or count beside it', () => {
     const single = renderToStaticMarkup(
-      h(ProductGallery, { productName: 'The Moss Crew', images: [{ ...photo('main', 'Full length.', 'main'), width: 1600, height: 2000 }] }),
+      h(ProductGallery, { productName: 'The Denim Shirt', images: [{ ...photo('main', 'Full length.', 'main'), width: 1600, height: 2000 }] }),
     )
-    expect(single).toMatch(/<section aria-label="Photographs of the Moss Crew" class="[^"]*single/)
+    expect(single).toMatch(/<section aria-label="Photographs of the Denim Shirt" class="[^"]*single/)
     expect(single).not.toContain('role="group"')
     expect(single).toContain('--frame-ratio:1600 / 2000')
     // Requested at the width it is shown: the whole phone screen, both columns from 1080 px.
     expect(single).toContain('sizes="(min-width: 1440px) 760px, (min-width: 1080px) 54vw, (min-width: 768px) 48vw, 100vw"')
 
-    const two = renderToStaticMarkup(h(ProductGallery, { productName: 'The Ink Coat', images: [photo('front', null, 'main'), photo('back', null)] }))
+    const two = renderToStaticMarkup(h(ProductGallery, { productName: 'The Pinstripe Shirt', images: [photo('front', null, 'main'), photo('back', null)] }))
     expect(two).not.toMatch(/class="[^"]*single/)
     expect(two).toContain('role="group" aria-label="Photographs"')
     expect(two).not.toContain('--frame-ratio')

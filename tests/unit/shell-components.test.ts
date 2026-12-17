@@ -38,9 +38,9 @@ const inkCoatLine = {
   id: 7,
   variantId: 3,
   productId: 1,
-  productSlug: 'the-ink-coat',
-  href: '/products/the-ink-coat',
-  name: 'The Ink Coat',
+  productSlug: 'the-oxford-shirt',
+  href: '/products/the-oxford-shirt',
+  name: 'The Oxford Shirt',
   fabricLine: 'in double-faced wool',
   colourName: 'Ink',
   size: 'S',
@@ -50,7 +50,7 @@ const inkCoatLine = {
   stock: 6,
   unitPrice: 68_500_00,
   lineTotal: 1_37_000_00,
-  image: { src: '/images/products/ink-coat/1-full-length.jpg', width: 1600, height: 2400, alt: 'The Ink Coat' },
+  image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1600, height: 2400, alt: 'The Oxford Shirt' },
 }
 
 describe('side helpers', () => {
@@ -58,7 +58,7 @@ describe('side helpers', () => {
     expect(sideFromPath('/women')).toBe('women')
     expect(sideFromPath('/men/coats-jackets')).toBe('men')
     expect(sideFromPath('/menswear')).toBeNull()
-    expect(sideFromPath('/products/the-ink-coat')).toBeNull()
+    expect(sideFromPath('/products/the-oxford-shirt')).toBeNull()
     expect(sideFromPath(null)).toBeNull()
     expect(isSideHome('/men')).toBe(true)
     expect(isSideHome('/men/sale')).toBe(false)
@@ -149,7 +149,7 @@ describe('OrderSummary', () => {
     expect(lineDetail({ colourName: 'Chestnut', sizeLabel: 'One size' })).toBe('Chestnut, one size')
     expect(itemCountLabel(1)).toBe('1 item')
     expect(itemCountLabel(2)).toBe('2 items')
-    expect(inSentence('The Ink Coat')).toBe('the Ink Coat')
+    expect(inSentence('The Oxford Shirt')).toBe('the Oxford Shirt')
   })
 
   it('shows the totals and GST in whole rupees, with no EMI or gift wrap line (MONOCUFF.md §5)', () => {
@@ -187,9 +187,9 @@ describe('OrderSummary', () => {
 describe('BagLine', () => {
   it('names each action after the item and shows the price for each when there are several', () => {
     const html = renderToStaticMarkup(h(BagLine, { line: inkCoatLine, onChange: () => {} }))
-    expect(html).toContain('aria-label="Move to wishlist: the Ink Coat"')
-    expect(html).toContain('aria-label="Remove the Ink Coat"')
-    expect(html).toContain('aria-label="Quantity of the Ink Coat"')
+    expect(html).toContain('aria-label="Move to wishlist: the Oxford Shirt"')
+    expect(html).toContain('aria-label="Remove the Oxford Shirt"')
+    expect(html).toContain('aria-label="Quantity of the Oxford Shirt"')
     expect(html).toContain('₹1,37,000')
     expect(html).toContain('each')
   })

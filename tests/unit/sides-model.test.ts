@@ -150,13 +150,13 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
     expect(sideOfPath('/men/coats-jackets?sort=new#top')).toBe('men')
     expect(sideOfPath('/men/kids')).toBe('men')
     expect(sideOfPath('/menswear')).toBeNull()
-    expect(sideOfPath('/products/the-reading-coat')).toBeNull()
+    expect(sideOfPath('/products/the-linen-shirt')).toBeNull()
     expect(sideOfPath('/')).toBeNull()
     expect(sideOfPath('https://example.com/men')).toBeNull()
   })
 
   const lists = {
-    products: new Set(['the-ink-coat', 'the-driving-gloves']),
+    products: new Set(['the-oxford-shirt', 'the-chambray-shirt']),
     stories: new Set(['caring-for-cotton-and-linen', 'packing-for-a-winter-city-break']),
     hiddenFabrics: new Set(['loden', 'lambswool']),
   }
@@ -165,8 +165,8 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
     expect(linkIsOpen('/men', women)).toBe(false)
     expect(linkIsOpen('/men/knitwear?sort=new', women)).toBe(false)
     expect(linkIsOpen('/women/new-in', women)).toBe(true)
-    expect(linkIsOpen('/products/the-reading-coat', women, lists)).toBe(false)
-    expect(linkIsOpen('/products/the-ink-coat#size', women, lists)).toBe(true)
+    expect(linkIsOpen('/products/the-linen-shirt', women, lists)).toBe(false)
+    expect(linkIsOpen('/products/the-oxford-shirt#size', women, lists)).toBe(true)
     expect(linkIsOpen('/journal/how-a-shirt-should-fit', women, lists)).toBe(false)
     expect(linkIsOpen('/journal/caring-for-cotton-and-linen', women, lists)).toBe(true)
     expect(linkIsOpen('/fabrics/loden', women, lists)).toBe(false)
@@ -176,20 +176,20 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
       expect(linkIsOpen(href, women, lists), href).toBe(true)
     }
     // A list left out is not looked up.
-    expect(linkIsOpen('/products/the-reading-coat', women)).toBe(true)
+    expect(linkIsOpen('/products/the-linen-shirt', women)).toBe(true)
   })
 
   it('opens everything while both sides are open', () => {
     expect(linkIsOpen('/men', both)).toBe(true)
     expect(linkIsOpen('/women/knitwear', both)).toBe(true)
-    expect(linkIsOpen('/products/the-ink-coat', both, { products: new Set(['the-ink-coat']) })).toBe(true)
+    expect(linkIsOpen('/products/the-oxford-shirt', both, { products: new Set(['the-oxford-shirt']) })).toBe(true)
   })
 
   it('leaves an editor’s link to the closed side out of the home page’s picks (addressShown)', () => {
-    const shown = { products: new Set(['the-ink-coat']), stories: new Set(['caring-for-cotton-and-linen']), sides: women.open }
+    const shown = { products: new Set(['the-oxford-shirt']), stories: new Set(['caring-for-cotton-and-linen']), sides: women.open }
     expect(addressShown('/men/new-in', shown)).toBe(false)
     expect(addressShown('/women/new-in', shown)).toBe(true)
-    expect(addressShown('/products/the-reading-coat', shown)).toBe(false)
+    expect(addressShown('/products/the-linen-shirt', shown)).toBe(false)
     expect(addressShown('/journal/caring-for-cotton-and-linen', shown)).toBe(true)
     // Without the sides, every side counts as open (as before).
     expect(addressShown('/men/new-in', { products: shown.products, stories: shown.stories })).toBe(true)
@@ -283,21 +283,21 @@ describe('pieces no longer available (§13, §14)', () => {
     expect(bagGroupSentence(2)).toBe('These items are no longer available, so they are not included in your total.')
     expect(wishlistGroupSentence(1)).toBe('This item is no longer available. It stays in your wishlist until you remove it.')
     expect(wishlistGroupSentence(3)).toBe('These items are no longer available. They stay in your wishlist until you remove them.')
-    expect(justUnavailable('The Reading Coat')).toBe('The Reading Coat is no longer available, so it is not included in your total.')
+    expect(justUnavailable('The Linen Shirt')).toBe('The Linen Shirt is no longer available, so it is not included in your total.')
   })
 
   it('notes at checkout what it leaves out', () => {
-    expect(notIncludedNote(['The Reading Coat'])).toBe('Not included: the Reading Coat, which is no longer available. It stays in your bag until you remove it.')
-    expect(notIncludedNote(['The Reading Coat', 'The Moss Crew'])).toBe('Not included: the Reading Coat and the Moss Crew, which are no longer available. They stay in your bag until you remove them.')
+    expect(notIncludedNote(['The Linen Shirt'])).toBe('Not included: the Linen Shirt, which is no longer available. It stays in your bag until you remove it.')
+    expect(notIncludedNote(['The Linen Shirt', 'The Striped Cuban Shirt'])).toBe('Not included: the Linen Shirt and the Striped Cuban Shirt, which are no longer available. They stay in your bag until you remove them.')
   })
 
   it('refuses Pay with the new total, the amount kept apart for its price span', () => {
-    const one = unavailableRefusal(['The Reading Coat'], 6_850_000)
-    expect(one.text).toBe('The Reading Coat is no longer available, so it is not part of this order. Your total is now ₹68,500. No money has been taken.')
+    const one = unavailableRefusal(['The Linen Shirt'], 6_850_000)
+    expect(one.text).toBe('The Linen Shirt is no longer available, so it is not part of this order. Your total is now ₹68,500. No money has been taken.')
     expect(one.total).toBe(6_850_000)
     expect(`${one.lead}${one.tail}`).not.toMatch(/₹/)
-    expect(unavailableRefusal(['The Reading Coat', 'The Moss Crew'], 6_850_000).text).toBe(
-      'The Reading Coat and the Moss Crew are no longer available, so they are not part of this order. Your total is now ₹68,500. No money has been taken.',
+    expect(unavailableRefusal(['The Linen Shirt', 'The Striped Cuban Shirt'], 6_850_000).text).toBe(
+      'The Linen Shirt and the Striped Cuban Shirt are no longer available, so they are not part of this order. Your total is now ₹68,500. No money has been taken.',
     )
     expect(unavailableRefusal([], null).text).toBe('The items in your bag are no longer available, so there is nothing to order. No money has been taken.')
     expect(unavailableRefusal([], null).total).toBeNull()

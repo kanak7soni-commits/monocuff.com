@@ -1,7 +1,10 @@
 """
-House grade for product and editorial photography (design/DESIGN.md §14):
-desaturate about 10%, lift blacks, soft highlight roll-off, split-tone shadows toward
-loden-black and highlights toward calico, fine luminance grain.
+The grade of the editorial stand-in photographs in public/images/editorial, which came with the
+shop it was made from (Tenter): desaturate about 10%, lift blacks, soft highlight roll-off,
+split-tone shadows toward that shop's dark green-black and highlights toward its warm white,
+fine luminance grain. monocuff's own house grade (design/DESIGN.md §14: neutral white balance,
+about 5% less saturation, no split tone) is for its own photographs, which replace these
+(design/MONOCUFF.md §4.5); this script and manifest.json reproduce the stand-ins until then.
 
 Usage:
   python3 scripts/images/grade.py               # download sources and grade into public/images
@@ -25,8 +28,8 @@ MANIFEST = os.path.join(ROOT, 'scripts', 'images', 'manifest.json')
 PUBLIC = os.path.join(ROOT, 'public', 'images')
 DIMENSIONS = os.path.join(ROOT, 'src', 'data', 'images.json')
 
-SHADOW = np.array([0x1F, 0x23, 0x1C], dtype=np.float32) / 255.0  # loden-black
-HIGHLIGHT = np.array([0xF4, 0xEF, 0xE6], dtype=np.float32) / 255.0  # calico
+SHADOW = np.array([0x1F, 0x23, 0x1C], dtype=np.float32) / 255.0  # the old shop's green-black
+HIGHLIGHT = np.array([0xF4, 0xEF, 0xE6], dtype=np.float32) / 255.0  # the old shop's warm white
 
 
 def grade(im: Image.Image, width: int, seed: int) -> Image.Image:

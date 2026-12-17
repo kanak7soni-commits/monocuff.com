@@ -23,19 +23,19 @@ const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToSta
 
 describe('look and story wording', () => {
   it('lists pieces as a sentence', () => {
-    expect(pieceList(['The Reading Coat'])).toBe('The Reading Coat')
-    expect(pieceList(['The Ink Coat', 'The Roll-neck'])).toBe('The Ink Coat and the Roll-neck')
-    expect(pieceList(['The Reading Coat', 'The Moss Crew', 'The Driving Gloves'])).toBe(
-      'The Reading Coat, the Moss Crew and the Driving Gloves',
+    expect(pieceList(['The Linen Shirt'])).toBe('The Linen Shirt')
+    expect(pieceList(['The Oxford Shirt', 'The Roll-neck'])).toBe('The Oxford Shirt and the Roll-neck')
+    expect(pieceList(['The Linen Shirt', 'The Denim Shirt', 'The Chambray Shirt'])).toBe(
+      'The Linen Shirt, the Denim Shirt and the Chambray Shirt',
     )
-    expect(inSentence('The Moss Crew')).toBe('the Moss Crew')
+    expect(inSentence('The Denim Shirt')).toBe('the Denim Shirt')
     expect(inSentence('Size guide')).toBe('Size guide')
   })
 
   it('names the add-all button by how many pieces are left to add', () => {
     const piece = (name: string) => ({ name })
-    expect(addAllLabel([piece('The Ink Coat')], 1)).toBe('Add to bag')
-    expect(addAllLabel([piece('The Moss Crew')], 3)).toBe('Add the Moss Crew to bag')
+    expect(addAllLabel([piece('The Oxford Shirt')], 1)).toBe('Add to bag')
+    expect(addAllLabel([piece('The Denim Shirt')], 3)).toBe('Add the Denim Shirt to bag')
     expect(addAllLabel([piece('A'), piece('B')], 2)).toBe('Add both to bag')
     expect(addAllLabel([piece('A'), piece('B'), piece('C')], 3)).toBe('Add all three to bag')
     expect(addAllLabel([piece('A'), piece('B'), piece('C'), piece('D')], 4)).toBe('Add all four to bag')
@@ -46,7 +46,7 @@ describe('look and story wording', () => {
     expect(shopAllLabel(3)).toBe('Shop all three')
     expect(shopAllLabel(4)).toBe('Shop all four')
     expect(shopAllLabel(12)).toBe('Shop all 12')
-    expect(shopLabel('The Reading Coat')).toBe('Shop the Reading Coat')
+    expect(shopLabel('The Linen Shirt')).toBe('Shop the Linen Shirt')
   })
 })
 

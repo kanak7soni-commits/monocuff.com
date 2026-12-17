@@ -30,8 +30,8 @@ beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.monocuff.com'))
 afterEach(() => vi.unstubAllEnvs())
 
 const inkCoat: ProductLdInput = {
-  slug: 'the-ink-coat',
-  name: 'The Ink Coat',
+  slug: 'the-oxford-shirt',
+  name: 'The Oxford Shirt',
   fabricLine: 'in double-faced wool',
   summary: 'A long, single-breasted coat in double-faced wool, with no lining at the front.',
   side: 'women',
@@ -44,9 +44,9 @@ const inkCoat: ProductLdInput = {
   colours: [{ name: 'Ink' }, { name: 'Loden' }, { name: 'Tobacco' }],
   details: { styleCode: '0412-09', countryOfOrigin: 'Portugal' },
   images: [
-    { src: '/images/products/ink-coat/2-front.jpg', role: 'gallery' },
-    { src: '/images/products/ink-coat/1-full-length.jpg', role: 'main' },
-    { src: '/images/products/ink-coat/flat.svg', role: 'flat' },
+    { src: '/images/products/oxford-shirt/2-front.jpg', role: 'gallery' },
+    { src: '/images/products/oxford-shirt/1-full-length.jpg', role: 'main' },
+    { src: '/images/products/oxford-shirt/flat.svg', role: 'flat' },
   ],
 }
 
@@ -192,8 +192,8 @@ describe('productJsonLd', () => {
     expect(doc).toMatchObject({
       '@context': 'https://schema.org',
       '@type': 'Product',
-      name: 'The Ink Coat',
-      url: 'https://www.monocuff.com/products/the-ink-coat',
+      name: 'The Oxford Shirt',
+      url: 'https://www.monocuff.com/products/the-oxford-shirt',
       sku: '0412-09',
       brand: { '@type': 'Brand', name: 'monocuff' },
       material: 'Double-faced wool',
@@ -202,7 +202,7 @@ describe('productJsonLd', () => {
       audience: { suggestedGender: 'female' },
       offers: {
         '@type': 'Offer',
-        url: 'https://www.monocuff.com/products/the-ink-coat',
+        url: 'https://www.monocuff.com/products/the-oxford-shirt',
         priceCurrency: 'INR',
         price: '68500.00',
         availability: 'https://schema.org/InStock',
@@ -224,8 +224,8 @@ describe('productJsonLd', () => {
   })
   it('lists photographs only, main image first, as absolute URLs', () => {
     expect(get(productJsonLd(inkCoat, S), 'image')).toEqual([
-      'https://www.monocuff.com/images/products/ink-coat/1-full-length.jpg',
-      'https://www.monocuff.com/images/products/ink-coat/2-front.jpg',
+      'https://www.monocuff.com/images/products/oxford-shirt/1-full-length.jpg',
+      'https://www.monocuff.com/images/products/oxford-shirt/2-front.jpg',
     ])
   })
   it('includes the rating out of five when there are reviews', () => {
@@ -268,12 +268,12 @@ describe('breadcrumbJsonLd', () => {
     const doc = breadcrumbJsonLd([
       { label: 'Women', href: '/women' },
       { label: 'Coats & jackets', href: '/women/coats-jackets' },
-      { label: 'The Ink Coat' },
+      { label: 'The Oxford Shirt' },
     ])
     expect(get(doc, 'itemListElement')).toEqual([
       { '@type': 'ListItem', position: 1, name: 'Women', item: 'https://www.monocuff.com/women' },
       { '@type': 'ListItem', position: 2, name: 'Coats & jackets', item: 'https://www.monocuff.com/women/coats-jackets' },
-      { '@type': 'ListItem', position: 3, name: 'The Ink Coat', item: undefined },
+      { '@type': 'ListItem', position: 3, name: 'The Oxford Shirt', item: undefined },
     ])
   })
 })

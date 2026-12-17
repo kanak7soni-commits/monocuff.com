@@ -208,7 +208,7 @@ describe('journal stories', () => {
   it('holds exactly three shirt guides, one of each kind, newest first, in place of the coat and knitwear stories (MONOCUFF.md §8)', () => {
     expect(journalStories.map((s) => s.slug)).toEqual(['how-a-shirt-should-fit', 'caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
     expect(journalStories.map((s) => s.category)).toEqual(['Fit', 'Care', 'Fabric'])
-    for (const old of ['making-the-reading-coat', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time', 'what-happens-at-a-fitting']) expect(getStory(old), old).toBeUndefined()
+    for (const old of ['making-the-linen-shirt', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time', 'what-happens-at-a-fitting']) expect(getStory(old), old).toBeUndefined()
     // Written properly: 600 to 1,000 words each, under headings.
     for (const s of journalStories) {
       expect(wordCount(s.blocks), s.slug).toBeGreaterThanOrEqual(600)

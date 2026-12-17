@@ -21,7 +21,7 @@ describe('the proxy matcher', () => {
   it('leaves out only Next’s own files and the two photograph upload routes', () => {
     expect(reachesProxy('/_next/static/chunks/main.js')).toBe(false)
     expect(reachesProxy('/admin/site/photographs/upload')).toBe(false)
-    expect(reachesProxy('/admin/products/the-ink-coat/photographs')).toBe(false)
+    expect(reachesProxy('/admin/products/the-oxford-shirt/photographs')).toBe(false)
   })
 
   it('sends every other office address through the proxy, including ones that start like an upload route', () => {
@@ -32,15 +32,15 @@ describe('the proxy matcher', () => {
       '/admin/site/photographs/uploads',
       '/admin/site/photographs/upload1',
       '/admin/site/photographs/upload/more',
-      '/admin/products/the-ink-coat',
-      '/admin/products/the-ink-coat/photographsX',
-      '/admin/products/the-ink-coat/photographs/1',
+      '/admin/products/the-oxford-shirt',
+      '/admin/products/the-oxford-shirt/photographsX',
+      '/admin/products/the-oxford-shirt/photographs/1',
     ]) {
       expect(reachesProxy(path), path).toBe(true)
     }
   })
 
   it('sends the shop’s pages through the proxy', () => {
-    for (const path of ['/', '/women', '/products/the-ink-coat', '/women/coats-jackets.rsc']) expect(reachesProxy(path), path).toBe(true)
+    for (const path of ['/', '/women', '/products/the-oxford-shirt', '/women/coats-jackets.rsc']) expect(reachesProxy(path), path).toBe(true)
   })
 })

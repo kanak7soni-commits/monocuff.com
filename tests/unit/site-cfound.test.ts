@@ -339,7 +339,7 @@ describe('the copy checks', () => {
         { path: 'h', text: '/uploads/site/2026/a.jpg', kind: 'photo' },
         { path: 'i', text: '/images/editorial/atelier-tools.jpg', kind: 'photo' },
       ],
-      { ...ctx, sitePaths, productSlugs: new Set(['the-ink-coat']) },
+      { ...ctx, sitePaths, productSlugs: new Set(['the-oxford-shirt']) },
     )
     const errors = problemsByField(report)
     expect(Object.keys(errors).sort()).toEqual(['a', 'b', 'd', 'e', 'g', 'h'])
