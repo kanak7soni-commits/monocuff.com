@@ -18,9 +18,12 @@ import { getSettings } from './site'
 /**
  * Every message to a customer goes through the outbox. With MESSAGE_PROVIDER=outbox nothing
  * leaves the building; a real SMS, WhatsApp or email sender reads unsent rows and delivers them.
- * Wording follows design/DESIGN.md §13: plain, specific, no marketing tone in service messages.
- * The store's name, courier, telephone and promises are its live settings at the moment a message
- * is written (Settings in the office), read with getSettings().
+ * Wording follows monocuff's voice (design/MONOCUFF.md §2.5, design/DESIGN.md §13): plain, warm and
+ * specific, the facts of the order first, help with size before anything else, no marketing tone in
+ * service messages. Each message names the shop in its first words; an email also ends with how to
+ * reach customer care and who wrote it (`signOff`), while an SMS or WhatsApp message stays short.
+ * The store's name, courier, telephone, return window and promises are its live settings at the
+ * moment a message is written (Settings in the office), read with getSettings().
  */
 
 type Channel = 'sms' | 'whatsapp' | 'email'
@@ -34,6 +37,28 @@ export type MessageWriter = Pick<typeof db, 'insert'>
 
 async function queue(channel: Channel, recipient: string, template: string, body: string, subject?: string, via: MessageWriter = db) {
   await via.insert(outbox).values({ channel, recipient, template, body, subject })
+}
+
+/**
+ * How every email ends: customer care's telephone (WhatsApp is the same number), its hours and its
+ * address, then who wrote it. An SMS or WhatsApp message names the shop in its first words instead.
+ */
+function signOff(s: SiteSettings): string {
+  const care = s.contact.clientServices
+  return `If you have a question, call or WhatsApp us on ${care.phone} (${care.hours}), or write to ${care.email}.\n\n${s.store.name} customer care`
+}
+
+/** An email: its paragraphs, then the sign-off. */
+const emailOf = (s: SiteSettings, ...paragraphs: string[]) => [...paragraphs, signOff(s)].join('\n\n')
+
+/**
+ * Help with size, then the return window from the settings (Settings, Policies): what a customer
+ * most wants to know once a shirt is ordered or delivered. `until` dates the window when it has
+ * started ("until Saturday 13 November"); before delivery it is counted in days.
+ */
+function sizeHelp(s: SiteSettings, until?: string): string {
+  const window = until ? `until ${until}` : `within ${s.policies.returnDays} days of delivery`
+  return `If a shirt does not fit, you can exchange it for another size or return it ${window}. Both are free, with doorstep pickup.`
 }
 
 export async function sendSignInCode(mobile: string, code: string) {
@@ -68,7 +93,7 @@ export async function sendOrderConfirmation(input: {
     ? `Your ${s.store.name} order ${input.orderNumber} is confirmed. It arrives ${input.arrives}; please keep ${amount} ready in cash for the courier (${fees}).`
     : `Your ${s.store.name} order ${input.orderNumber} is confirmed (${amount}, ${fees}). It arrives ${input.arrives}.`
   const text = `Thank you, ${first}. ${confirmed} We will send the tracking number as soon as ${s.delivery.carrier} collects your parcel.`
-  await queue('email', input.email, 'order-confirmed', text, `Your order ${input.orderNumber} is confirmed`)
+  await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s)), `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
 }
 
@@ -90,11 +115,11 @@ export async function sendReturnScheduled(input: {
   const kind = input.exchangeOnly && sizes.length ? 'exchange' : 'return'
   const handOver = sizes.length === 1 ? `, and hand over size ${sizes[0]} at the same visit` : sizes.length > 1 ? ', and hand over the new sizes at the same visit' : ''
   const text = `Your ${s.store.name} ${kind} ${input.returnNumber} is booked. A courier will collect it on ${input.pickup}, ${s.policies.promises.pickupHours}${handOver}. Please pack each item in its original bag with the tags attached.`
-  await queue('email', input.email, 'return-scheduled', text, `Your ${kind} ${input.returnNumber} is booked`)
+  await queue('email', input.email, 'return-scheduled', emailOf(s, text), `Your ${kind} ${input.returnNumber} is booked`)
   await queue('sms', input.mobile, 'return-scheduled', text)
 }
 
-/** "The Ink Coat in Loden, size M" (the colour is left out when the caller has none). */
+/** "The Oxford Shirt in Sky, size M" (the colour is left out when the caller has none). */
 function variantName(productName: string, size: string, colourName: string | null): string {
   return `${productName}${colourName ? ` in ${colourName}` : ''}, size ${size}`
 }
@@ -102,13 +127,8 @@ function variantName(productName: string, size: string, colourName: string | nul
 export async function sendBackInStockRequestConfirmed(contact: string, productName: string, size: string, colourName: string | null = null) {
   const s = await getSettings()
   const channel: Channel = contact.includes('@') ? 'email' : 'sms'
-  await queue(
-    channel,
-    contact,
-    'notify-me',
-    `Thank you for asking about ${inSentence(variantName(productName, size, colourName))}. ${s.store.name} will let you know once, as soon as it is back in stock.`,
-    channel === 'email' ? variantName(productName, size, colourName) : undefined,
-  )
+  const text = `Thank you for asking about ${inSentence(variantName(productName, size, colourName))}. ${s.store.name} will let you know once, as soon as it is back in stock.`
+  await queue(channel, contact, 'notify-me', channel === 'email' ? emailOf(s, text) : text, channel === 'email' ? variantName(productName, size, colourName) : undefined)
 }
 
 /* ───────────────────────── Delivery, cancellation, returns and refunds (sent from the office) ───────────────────────── */
@@ -125,13 +145,17 @@ export interface OrderRecipient {
   orderNumber: string
 }
 
-/** The same update by email and to the mobile number; the mobile's may differ (a delivery code goes only there). */
-async function toCustomer(to: OrderRecipient, template: string, message: { subject: string; email: string; mobile?: string }, via: MessageWriter) {
-  await queue('email', to.email, template, message.email, message.subject, via)
+/**
+ * The same update by email and to the mobile number. The mobile's may differ (a delivery code goes
+ * only there, and it may end with `callUs`); the email ends with the sign-off.
+ */
+async function toCustomer(s: SiteSettings, to: OrderRecipient, template: string, message: { subject: string; email: string; mobile?: string }, via: MessageWriter) {
+  await queue('email', to.email, template, emailOf(s, message.email), message.subject, via)
   await queue(to.whatsapp ? 'whatsapp' : 'sms', to.mobile, template, message.mobile ?? message.email, undefined, via)
 }
 
-const callUs = (s: SiteSettings) => `If you have any questions, please call customer care on ${s.contact.clientServices.phone}.`
+/** How an SMS or WhatsApp message offers help; an email has its sign-off instead. */
+const callUs = (s: SiteSettings) => `If you have a question, call or WhatsApp us on ${s.contact.clientServices.phone}.`
 
 /** The GST tax invoice as the dispatch email carries it: the facts of the printed invoice, in plain text. */
 export interface InvoiceForMessage {
@@ -215,7 +239,7 @@ export async function sendOrderDispatched(
     invoiceText(input.invoice),
   ].join('\n\n')
   const mobile = `Your ${s.store.name} order ${input.orderNumber} is on its way with ${input.carrier}, AWB ${input.awb}.${arrives} Your delivery code is ${input.deliveryCode}: share it with the courier only when they are at your door. Follow your order at ${track}`
-  await toCustomer(input, 'order-dispatched', { subject: `Your order ${input.orderNumber} is on its way`, email, mobile }, via)
+  await toCustomer(s, input, 'order-dispatched', { subject: `Your order ${input.orderNumber} is on its way`, email, mobile }, via)
 }
 
 /**
@@ -236,7 +260,7 @@ export async function sendDeliveryDateChanged(
   const text = input.later
     ? `We are sorry: your ${s.store.name} order ${input.orderNumber} will arrive later than we said. It now arrives ${input.arrives}, not ${input.was}. Follow your order at ${absoluteUrl('/track')}`
     : `Your ${s.store.name} order ${input.orderNumber} now arrives ${input.arrives}, earlier than the ${input.was} we gave you. Follow your order at ${absoluteUrl('/track')}`
-  await toCustomer(input, 'delivery-date-changed', { subject: `A new delivery date for your order ${input.orderNumber}`, email: text }, via)
+  await toCustomer(s, input, 'delivery-date-changed', { subject: `A new delivery date for your order ${input.orderNumber}`, email: text }, via)
 }
 
 /** On the day of delivery (help: "we send a one-time delivery code to the mobile number on your order"). */
@@ -244,7 +268,7 @@ export async function sendOutForDelivery(input: OrderRecipient & { carrier: stri
   const s = await getSettings()
   const email = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today with ${input.carrier} (AWB ${input.awb}). We have sent your delivery code to your mobile number ending ${mobileEnding(input.mobile)}: please share it with the courier when they are at your door. Follow your order at ${absoluteUrl('/track')}`
   const mobile = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today with ${input.carrier}. Your delivery code is ${input.deliveryCode}: share it with the courier when they are at your door, and they will hand over your parcel.`
-  await toCustomer(input, 'out-for-delivery', { subject: `Your order ${input.orderNumber} arrives today`, email, mobile }, via)
+  await toCustomer(s, input, 'out-for-delivery', { subject: `Your order ${input.orderNumber} arrives today`, email, mobile }, via)
 }
 
 /**
@@ -263,11 +287,11 @@ export async function sendOrderDelivered(
   via: MessageWriter = db,
 ) {
   const s = await getSettings()
-  const returns = input.hasAccount
-    ? `If anything is not right, you can return it until ${input.returnUntil}, with free doorstep pickup: ${absoluteUrl(`/account/orders/${input.orderNumber}`)}`
-    : `If anything is not right, you can return it until ${input.returnUntil}, with free doorstep pickup: call customer care on ${s.contact.clientServices.phone} and we will book it for you.`
-  const text = `Your ${s.store.name} order ${input.orderNumber} was delivered on ${input.deliveredOn}. ${returns}`
-  await toCustomer(input, 'order-delivered', { subject: `Your order ${input.orderNumber} has been delivered`, email: text }, via)
+  const book = input.hasAccount
+    ? `Book the pickup from your account: ${absoluteUrl(`/account/orders/${input.orderNumber}`)}`
+    : `To book the pickup, call customer care on ${s.contact.clientServices.phone} and we will arrange it for you.`
+  const text = `Your ${s.store.name} order ${input.orderNumber} was delivered on ${input.deliveredOn}. ${sizeHelp(s, input.returnUntil)} ${book}`
+  await toCustomer(s, input, 'order-delivered', { subject: `Your order ${input.orderNumber} has been delivered`, email: text }, via)
 }
 
 /** Why the order was cancelled, for the middle of the sentence (the courier is the store's now). */
@@ -299,8 +323,8 @@ export async function sendOrderCancelled(
   const money = input.refund
     ? `We are refunding ${formatINR(input.refund.amount)} to ${input.refund.destination}, and will email you when the refund is on its way.`
     : 'No payment was taken for it.'
-  const text = `${opening} ${money} ${callUs(s)}`
-  await toCustomer(input, 'order-cancelled', { subject: `Your order ${input.orderNumber} has been cancelled`, email: text }, via)
+  const text = `${opening} ${money}`
+  await toCustomer(s, input, 'order-cancelled', { subject: `Your order ${input.orderNumber} has been cancelled`, email: text, mobile: `${text} ${callUs(s)}` }, via)
 }
 
 /**
@@ -324,10 +348,11 @@ export async function sendRefundIssued(input: {
 }, via: MessageWriter = db) {
   const s = await getSettings()
   const what = input.returnNumber ? `your return ${input.returnNumber} (order ${input.orderNumber})` : `order ${input.orderNumber}`
-  const text = `We have refunded ${formatINR(input.amount)} for ${what} to ${input.destination}. It should reach you by ${input.expectedBy}, within ${input.window}${input.dependsOnBank ? ' depending on your bank' : ''}. ${callUs(s)}`
+  const text = `We have refunded ${formatINR(input.amount)} for ${what} to ${input.destination}. It should reach you by ${input.expectedBy}, within ${input.window}${input.dependsOnBank ? ' depending on your bank' : ''}.`
   const template = input.returnNumber ? 'return-refunded' : 'refund-issued'
-  await queue('email', input.email, template, text, 'Your refund is on its way', via)
-  await queue('sms', input.mobile, template, text, undefined, via)
+  const subject = input.returnNumber ? `Your refund for return ${input.returnNumber} is on its way` : `Your refund for order ${input.orderNumber} is on its way`
+  await queue('email', input.email, template, emailOf(s, text), subject, via)
+  await queue('sms', input.mobile, template, `${text} ${callUs(s)}`, undefined, via)
 }
 
 /** "return" or "exchange", as the customer's account page calls it. */
@@ -352,7 +377,7 @@ export async function sendReturnPickedUp(input: {
     ? ` Once it reaches us, we check it within ${s.policies.promises.returnCheckDays} working days and refund ${formatINR(input.refund.amount)} to ${input.refund.destination}.`
     : ''
   const text = `We have collected your ${s.store.name} ${kind} ${input.returnNumber}${handedOver}.${next}`
-  await queue('email', input.email, 'return-picked-up', text, `We have collected your ${kind} ${input.returnNumber}`, via)
+  await queue('email', input.email, 'return-picked-up', emailOf(s, text), `We have collected your ${kind} ${input.returnNumber}`, via)
   await queue('sms', input.mobile, 'return-picked-up', text, undefined, via)
 }
 
@@ -370,7 +395,7 @@ export async function sendReturnReceived(input: {
   const text = input.refund
     ? `Your ${s.store.name} return ${input.returnNumber} has reached us. We check it within ${s.policies.promises.returnCheckDays} working days, then refund ${formatINR(input.refund.amount)} to ${input.refund.destination} and email you when the refund is on its way.`
     : `Your ${s.store.name} ${kind} ${input.returnNumber} has reached us. Thank you for sending it back.`
-  await queue('email', input.email, 'return-received', text, `Your ${kind} ${input.returnNumber} has reached us`, via)
+  await queue('email', input.email, 'return-received', emailOf(s, text), `Your ${kind} ${input.returnNumber} has reached us`, via)
   await queue('sms', input.mobile, 'return-received', text, undefined, via)
 }
 
@@ -394,9 +419,9 @@ export async function sendReturnCancelled(input: {
     ? `Your ${s.store.name} ${kind} ${input.returnNumber} has been cancelled, as you asked, and the courier will not call.`
     : `We have cancelled your ${s.store.name} ${kind} ${input.returnNumber}, and the courier will not call.`
   const again = input.returnUntil ? ` You can still return the items until ${input.returnUntil}.` : ''
-  const text = `${opening}${again} ${callUs(s)}`
-  await queue('email', input.email, 'return-cancelled', text, `Your ${kind} ${input.returnNumber} has been cancelled`, via)
-  await queue('sms', input.mobile, 'return-cancelled', text, undefined, via)
+  const text = `${opening}${again}`
+  await queue('email', input.email, 'return-cancelled', emailOf(s, text), `Your ${kind} ${input.returnNumber} has been cancelled`, via)
+  await queue('sms', input.mobile, 'return-cancelled', `${text} ${callUs(s)}`, undefined, via)
 }
 
 /* ───────────────────────── Back in stock (sent from the office) ───────────────────────── */
@@ -414,12 +439,12 @@ export async function sendBackInStock(
   const channel: Channel = input.contact.includes('@') ? 'email' : 'sms'
   const name = input.size === 'One size' ? `${input.productName}${input.colourName ? ` in ${input.colourName}` : ''}` : variantName(input.productName, input.size, input.colourName)
   const separator = input.size === 'One size' ? '' : ','
-  const body = `${name}${separator} is back in stock at ${s.store.name}. You can order it at ${absoluteUrl(`/products/${input.slug}`)}. As promised, this is the only message we will send about it.`
+  const text = `${name}${separator} is back in stock at ${s.store.name}. You can order it at ${absoluteUrl(`/products/${input.slug}`)}. As promised, this is the only message we will send about it.`
   await tx.insert(outbox).values({
     channel,
     recipient: input.contact,
     template: 'back-in-stock',
-    body,
+    body: channel === 'email' ? emailOf(s, text) : text,
     subject: channel === 'email' ? `${name}${separator} is back in stock` : undefined,
   })
 }
@@ -428,9 +453,9 @@ export async function sendBackInStock(
 
 /**
  * The messages a sender may deliver now, oldest first: every unsent row, except a back-in-stock
- * message for a piece that is not on sale any more (its side was turned off, or it was archived,
- * after the message was written). That message stays queued, unsent, and goes once the piece is
- * on sale again (spec/SIDES.md §16). A real SMS, WhatsApp or email sender reads its work here and
+ * message for a shirt that is not on sale any more (it was archived after the message was
+ * written). That message stays queued, unsent, and goes once the shirt is on sale again
+ * (spec/SIDES.md §16). A real SMS, WhatsApp or email sender reads its work here and
  * marks each row's `sent_at` once it has gone.
  */
 export async function messagesReadyToSend(limit = 100): Promise<(typeof outbox.$inferSelect)[]> {

@@ -71,6 +71,9 @@ async function withLimits(limits: { upiMaxPerTransaction: number; codMaxOrder: n
   }
 }
 
+/** How every email ends (src/server/messages.ts signOff): customer care's telephone, hours and address, then who wrote it. */
+const SIGN_OFF = 'If you have a question, call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST), or write to care@monocuff.com.\n\nmonocuff customer care'
+
 /** Rules every message follows (design/DESIGN.md §12–13). */
 function expectHouseStyle(text: string) {
   expect(text).not.toMatch(/!|·|\b(ship|ships|shipping|shipped|cart|basket)\b/i)
@@ -102,13 +105,43 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'order-confirmed')
     const whatsapp = await latest('+919820041873', 'order-confirmed')
     expect(email.subject).toBe('Your order MC-0418 is confirmed')
-    // The total and the fees in it (MONOCUFF.md §5).
+    // The total and the fees in it (MONOCUFF.md §5); then help with size, with the return window from
+    // the settings (15 days), and the sign-off.
+    const confirmed =
+      'Thank you, Ananya. Your monocuff order MC-0418 is confirmed (₹778, with ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.'
     expect(email.body).toBe(
-      'Thank you, Ananya. Your monocuff order MC-0418 is confirmed (₹778, with ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.',
+      [confirmed, 'If a shirt does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.', SIGN_OFF].join('\n\n'),
     )
+    // WhatsApp and SMS keep to the order itself.
     expect(whatsapp.channel).toBe('whatsapp')
-    expect(whatsapp.body).toBe(email.body)
+    expect(whatsapp.body).toBe(confirmed)
     expectHouseStyle(email.body)
+  })
+
+  it('counts the return window in the confirmation from the store’s policies', async () => {
+    const [policies] = await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.policies'))
+    await db
+      .update(siteDocuments)
+      .set({ published: { ...(policies!.published as Record<string, unknown>), returnDays: 30 } })
+      .where(eq(siteDocuments.key, 'settings.policies'))
+    try {
+      await sendOrderConfirmation({
+        email: 'kabir.mehta@example.in',
+        mobile: '+919811022334',
+        whatsapp: false,
+        name: 'Kabir Mehta',
+        orderNumber: 'MC-0420',
+        total: 1_149_00,
+        deliveryFee: 0,
+        codFee: 0,
+        arrives: 'Monday 2 November',
+      })
+    } finally {
+      await db.update(siteDocuments).set({ published: policies!.published }).where(eq(siteDocuments.key, 'settings.policies'))
+    }
+    const email = await latest('kabir.mehta@example.in', 'order-confirmed')
+    expect(email.body).toContain('return it within 30 days of delivery.')
+    expect(email.body.endsWith(SIGN_OFF)).toBe(true)
   })
 
   it('books a return pickup in the shop’s name, for every item in the parcel', async () => {
@@ -153,11 +186,11 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
     expect(email.subject).toBe('Your exchange RT-0121 is booked')
     expect(email.body).toBe(
-      'Your monocuff exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.',
+      `Your monocuff exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.\n\n${SIGN_OFF}`,
     )
     expectHouseStyle(email.body)
 
-    // A return that refunds one piece and exchanges two: still a return, with the new sizes.
+    // A return that refunds one shirt and exchanges two: still a return, with the new sizes.
     await sendReturnScheduled({
       mobile: '+919820041873',
       email: 'ananya.rao@gmail.com',
@@ -172,13 +205,13 @@ describe('customer messages', () => {
     )
   })
 
-  it('confirms Notify me with the piece, its colour when it comes in several, and the size', async () => {
+  it('confirms Notify me with the shirt, its colour when it comes in several, and the size', async () => {
     const sky = await variantOf('the-oxford-shirt', 'Sky', 'L')
     expect(await notifyMeAction(sky, 'ananya.rao@gmail.com')).toMatchObject({ ok: true })
     const email = await latest('ananya.rao@gmail.com', 'notify-me')
     expect(email.channel).toBe('email')
     expect(email.subject).toBe('The Oxford Shirt in Sky, size L')
-    expect(email.body).toBe('Thank you for asking about the Oxford Shirt in Sky, size L. monocuff will let you know once, as soon as it is back in stock.')
+    expect(email.body).toBe(`Thank you for asking about the Oxford Shirt in Sky, size L. monocuff will let you know once, as soon as it is back in stock.\n\n${SIGN_OFF}`)
     expectHouseStyle(email.body)
 
     // One colour only: the colour would add nothing. A mobile number gets an SMS.
@@ -235,7 +268,7 @@ describe('checkout messages', () => {
     })
   })
 
-  it('names the piece in the sentence when stock runs out at checkout', async () => {
+  it('names the shirt in the sentence when stock runs out at checkout', async () => {
     const shirt = await variantOf('the-poplin-shirt', 'Grey', 'L')
     expect((await addToBag(shirt, 2)).ok).toBe(true)
     await db.update(variants).set({ stock: 1 }).where(eq(variants.id, shirt))

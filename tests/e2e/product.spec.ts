@@ -197,10 +197,12 @@ test.describe('commerce components', () => {
     await section.getByRole('button', { name: 'Notify me' }).click()
     await expect(section.getByRole('status').filter({ hasText: 'Thank you. We will email you when size L is back in stock.' })).toBeVisible()
     await expect(field).toHaveCount(0)
-    // The email names the piece, its colour (the shirt comes in four) and the size, in a sentence.
+    // The email names the shirt, its colour (the shirt comes in four) and the size, in a sentence,
+    // and ends with how to reach customer care.
     const message = await latestMessage('ananya.rao@gmail.com', 'notify-me')
     expect(message.subject).toBe('The Oxford Shirt in White, size L')
-    expect(message.body).toBe('Thank you for asking about the Oxford Shirt in White, size L. monocuff will let you know once, as soon as it is back in stock.')
+    expect(message.body.split('\n\n')[0]).toBe('Thank you for asking about the Oxford Shirt in White, size L. monocuff will let you know once, as soon as it is back in stock.')
+    expect(message.body).toMatch(/\n\nmonocuff customer care$/)
   })
 
   test('the size finder recommends a size in stock and chooses it in the buy box', async ({ page }) => {

@@ -462,8 +462,12 @@ Besides store.ts, these are fixed in code on purpose:
   dispatched, a new delivery date, out for delivery, delivered, cancelled, refund issued, the return
   steps, back in stock, the sign-in code; the tax invoice's headings and legal lines in
   src/app/(print)/invoice). They are transactional and legal wording built around each order's data
-  (numbers, amounts, dates, the carrier), written to DESIGN.md §13; the store's name, client
-  services, the courier and the seller in them follow the settings.
+  (numbers, amounts, dates, the carrier), written in monocuff's voice (MONOCUFF.md §2.5, DESIGN.md
+  §13); the store's name, customer care, the courier, the return window and the seller in them
+  follow the settings. Every email ends with the same sign-off (customer care's telephone, which is
+  also its WhatsApp, its hours and its address, then "monocuff customer care"); the order
+  confirmation and delivery emails help with size first (an exchange or a return, both free, within
+  the return window).
 - **The size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): which chart a product's size
   guide, size finder and conversion line ("S is UK 8 and EU 36.") use. The charts' measurements are
   edited in Catalogue, Size guide, and a product may be sold in any size typed, but a new kind of
