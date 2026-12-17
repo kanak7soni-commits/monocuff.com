@@ -1,8 +1,12 @@
 /**
- * The house pages: /about and /credits. The making story (a family workshop in Guimarães since
- * 2014) is a stand-in from design/DESIGN.md §16, until the content step writes monocuff's own.
- * monocuff has no atelier to visit and offers no fittings, alterations or repairs, and has no
- * careers page (MONOCUFF.md §8): their pages are gone, and an old address of one answers 404.
+ * The house pages: /about and /credits. About says what monocuff makes and how it works, in the
+ * voice (MONOCUFF.md §2.5, §8): shirts only, for men, in five cloths and two fits, the price range,
+ * how cloth is chosen, the sizes and the help with them, delivery and returns (facts from the
+ * settings), and made in India. It names no city of making, no workshop and no founders, as none is
+ * known yet (DESIGN.md §16). The price range is written as words, not a fact: change it here, or in
+ * the office, if the prices move outside it. monocuff has no atelier to visit and offers no
+ * fittings, alterations or repairs, and has no careers page (MONOCUFF.md §8): their pages are gone,
+ * and an old address of one answers 404.
  */
 
 import images from '@/data/images.json'
@@ -69,58 +73,59 @@ export function housePagesWith(f: FactValues): ContentPage[] {
     href: '/about',
     section: 'house',
     title: `About ${f.name}`,
-    description:
-      'Coats, knitwear and the pieces worn with them, for winter in India and travel abroad. Made in Portugal, Italy and Scotland.',
-    intro:
-      `${f.name} makes coats, knitwear and the pieces worn with them, for winter in India and travel abroad. We are based in Mumbai.`,
+    description: `We make men’s shirts and nothing else: five cloths, two fits and six sizes, made in India, with free returns within ${f.returnDays} days.`,
+    intro: `${f.name} makes shirts for men, and nothing else. We sell them here, online, to anywhere in India we can deliver.`,
     blocks: [
-      {
-        type: 'p',
-        text: 'Our coats are cut and sewn in Guimarães, in the north of Portugal, by the family workshop that has made them since 2014. The fabric comes from mills that each do one thing well, such as the loden from the Tyrol that our overcoats are cut from. Our knitwear is made in Italy and the Scottish Borders, and our gloves in Italy.',
-      },
-      {
-        type: 'image',
-        layout: 'wide',
-        src: '/images/editorial/reading-coat-wide.jpg',
-        alt: 'A man in a long loden overcoat sits on a rock among dried grasses, in front of a rust-coloured wall',
-        title: 'The Reading Coat in loden wool.',
-        caption: 'Cut and sewn in Guimarães, Portugal.',
-      },
-
       { type: 'h2', text: 'What we make', id: 'range' },
-      {
-        type: 'p',
-        text: 'Coats are the centre of the range: long loden and wool coats for a Delhi December or a winter abroad. Around them are the pieces we wear with them: fine merino and lambswool knits, cotton and linen shirts, and leather gloves.',
-      },
-      {
-        type: 'p',
-        text: '[Shop by fabric](/fabrics) to see where each fabric is woven, its weight and what we make from it.',
-      },
-
-      { type: 'h2', text: 'How it is made', id: 'making' },
       {
         type: 'image',
         layout: 'aside',
-        src: '/images/editorial/atelier-tools.jpg',
-        alt: 'Hands pinning a paper pattern to black cloth, beside gold shears, tape measures and a tray of pins',
-        title: 'Before the chalk.',
-        caption: 'The pattern is laid flat on the cloth and checked against the direction of the nap.',
+        src: '/images/products/the-oxford-shirt/white-front.jpg',
+        alt: 'The Oxford Shirt in white, laid flat, seen from the front',
+        title: 'The Oxford Shirt in white.',
+        caption: 'Oxford cotton, with a button-down collar.',
       },
       {
         type: 'p',
-        text: 'Each coat is cut one layer at a time, so that the nap of the fabric runs the same way on every piece. Inside seams are bound in cotton tape, buttons are sewn on a thread shank so they sit clear of the fabric, and hems are finished by hand.',
+        text: 'Oxford shirts for every day, linen shirts for the heat, Cuban collar shirts for the weekend, poplin shirts for the office, and denim and chambray for everything in between. Every shirt costs between ₹699 and ₹1,199, GST included.',
       },
-
-      { type: 'h2', text: 'After you buy', id: 'service' },
       {
         type: 'p',
-        text: `${f.freeDeliveryPromise}. Returns are free across India within ${f.returnDays} days, collected from your door.`,
+        text: 'There are two fits. Most of our shirts are a regular fit, with a curved hem that works tucked in or left out. The Cuban collar shirts are relaxed and boxy, with a straight hem, made to be worn untucked.',
       },
 
-      { type: 'h2', text: 'What the label tells you', id: 'labels' },
+      { type: 'h2', text: 'How we choose cloth', id: 'cloth' },
       {
         type: 'p',
-        text: 'Every product page names the country where the piece was made, the fabric and where it was woven, and the care instructions exactly as they appear on the label sewn inside.',
+        text: 'We choose a cloth for how it wears in Indian weather: how it breathes in the heat, how it washes at 30 °C, how much it creases and how it looks after many washes. There are five: Oxford cotton, cotton poplin, cotton-linen, denim and chambray. Every shirt is cotton, or cotton and linen, with no synthetic fibres.',
+      },
+      {
+        type: 'p',
+        text: '[Fabrics](/fabrics) gives each cloth’s weight, where it is woven and the shirts we make from it, and [Oxford, poplin or linen](/journal/oxford-poplin-or-linen) explains how they differ.',
+      },
+
+      { type: 'h2', text: 'Sizes, and help with them', id: 'sizes' },
+      {
+        type: 'p',
+        text: `Six sizes, S to 3XL, each named for the chest it fits in inches, from S (38) to 3XL (48). Every product page gives the shirt’s own measurements, and the [size guide](/help/size-guide) shows how to measure yourself and a shirt you own. If you are between two sizes, [ask us on WhatsApp](${f.whatsappHref}) before you order.`,
+      },
+
+      { type: 'h2', text: 'Delivery and returns', id: 'service' },
+      {
+        type: 'p',
+        text: `${f.freeDeliveryPromise}. Orders leave us on the next working day, and you can pay by UPI, card, net banking or cash on delivery. Returns are free within ${f.returnDays} days of delivery, collected from your door, and exchanging a shirt for another size is free too. [Delivery](/help/delivery) and [Returns & exchanges](/help/returns) have the details.`,
+      },
+
+      { type: 'h2', text: 'Made in India', id: 'made' },
+      {
+        type: 'p',
+        text: 'Every shirt is made in India. Its product page gives the country of origin and the month and year it was made, with its composition and care instructions.',
+      },
+
+      { type: 'h2', text: 'Who we are', id: 'who' },
+      {
+        type: 'p',
+        text: `${f.name} is run by ${f.legalName}, ${f.registeredOffice}. You can [contact us](/help/contact) by phone, WhatsApp or email, ${f.hours}.`,
       },
     ],
   }
@@ -138,7 +143,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Photography', id: 'photography' },
       {
         type: 'p',
-        text: 'Photographs by cottonbro studio and other photographers on Pexels, used under the [Pexels licence](https://www.pexels.com/license/). Each has been colour-graded for this site.',
+        text: `The pictures of our shirts and fabrics are illustrations made by ${f.name}, until photography is ready. Other photographs are by cottonbro studio and other photographers on Pexels, used under the [Pexels licence](https://www.pexels.com/license/), and colour-graded for this site.`,
       },
       {
         type: 'table',

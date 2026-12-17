@@ -189,6 +189,8 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   // The technical drawing with the four points every product page measures, served as it is.
   const drawing = main.getByRole('img', { name: /^Technical drawing of the Oxford Shirt/ })
   await expect(drawing).toHaveAttribute('src', '/images/products/the-oxford-shirt/flat.svg')
+  // It loads as it nears the screen.
+  await drawing.scrollIntoViewIfNeeded()
   await expect.poll(() => drawing.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
   await expect(main.locator('figure').filter({ has: drawing })).not.toContainText('An illustration until photography is ready.')
 
@@ -415,8 +417,8 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
 
   // A photograph set aside on a house page sits beside the text that follows it from 1080 px.
   await page.goto('/about', { waitUntil: 'networkidle' })
-  const aside = page.locator('main figure').filter({ hasText: 'Before the chalk.' })
-  const next = page.locator('main p').filter({ hasText: /^Each coat is cut one layer at a time/ })
+  const aside = page.locator('main figure').filter({ hasText: 'The Oxford Shirt in white.' })
+  const next = page.locator('main p').filter({ hasText: /^Oxford shirts for every day/ })
   const [figureBox, textBox] = [(await aside.boundingBox())!, (await next.boundingBox())!]
   if (isPhone(page)) {
     expect(figureBox.y + figureBox.height).toBeLessThanOrEqual(textBox.y)
@@ -425,7 +427,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
     expect(figureBox.x).toBeGreaterThan(textBox.x + 300)
     expect(figureBox.y).toBeLessThan(textBox.y + 40)
     // The next heading clears the photograph.
-    const heading = (await page.getByRole('heading', { level: 2, name: 'After you buy' }).boundingBox())!
+    const heading = (await page.getByRole('heading', { level: 2, name: 'How we choose cloth' }).boundingBox())!
     expect(heading.y).toBeGreaterThan(figureBox.y + figureBox.height)
   }
 
