@@ -154,14 +154,14 @@ export function CollectionEditor(props: CollectionEditorProps) {
               <WordsField id={`${uid}intro-text`} name={`introductions.${key}`} label="Words beside the heading" hint={introHint} value={intro} onChange={setIntro} error={errors[`introductions.${key}`]} multiline rows={4} max={400} links optional />
             </Part>
 
-            <Part id={`${uid}look`} title="Shop the look" hint="A photograph across the grid after the first full row of products, with the pieces in it, their prices and Shop the look.">
+            <Part id={`${uid}look`} title="Shop the look" hint="A photograph across the grid after the first full row of products, with the shirts in it, their prices and Shop the look.">
               {row ? (
                 <>
                   <div className={styles.pair}>
                     <WordsField id={`${uid}eyebrow`} name={`${at}.eyebrow`} label="Small line above the title" hint="For example the season, as a fact." value={row.eyebrow} onChange={(eyebrow) => setRow({ eyebrow })} error={errors[`${at}.eyebrow`]} max={40} />
                     <WordsField id={`${uid}look-title`} name={`${at}.title`} label="Title" hint="In the house typeface: no amounts." value={row.title} onChange={(title) => setRow({ title })} error={errors[`${at}.title`]} max={60} serif />
                   </div>
-                  <WordsField id={`${uid}caption`} name={`${at}.caption`} label="Caption" hint="What the photograph shows. The model’s height and size follow it when the pieces were worn in one size." value={row.caption} onChange={(caption) => setRow({ caption })} error={errors[`${at}.caption`]} max={160} />
+                  <WordsField id={`${uid}caption`} name={`${at}.caption`} label="Caption" hint="What the photograph shows. The model’s height and size follow it when the shirts were worn in one size." value={row.caption} onChange={(caption) => setRow({ caption })} error={errors[`${at}.caption`]} max={160} />
                   <ProductPicker
                     legend="The pieces"
                     hint="The pieces in the photograph, in order, up to four. A piece no longer on sale leaves the row; with none left the row is not shown."
@@ -177,7 +177,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
                   />
                   {row.productSlugs.length ? (
                     <p className={styles.shows} aria-live="polite">
-                      {piecesShown.length ? `On the shop now: ${pieceList(piecesShown)}.` : 'None of these pieces is on sale now, so the row is not shown.'}
+                      {piecesShown.length ? `On the shop now: ${pieceList(piecesShown)}.` : 'None of these shirts is on sale now, so the row is not shown.'}
                     </p>
                   ) : null}
                   <PhotoPicker

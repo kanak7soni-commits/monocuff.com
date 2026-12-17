@@ -145,7 +145,7 @@ export function SectionForm({ block, index, blocks, update, errors, id, anchorFo
             id={`${id}-cite`}
             name={`${path}.cite`}
             label="Who said it"
-            hint="Name and role, for example Ana Ribeiro, head cutter, Guimarães."
+            hint="Name and role, for example Meera Iyer, who writes our guides."
             value={block.cite ?? ''}
             onChange={(cite) => update({ ...block, cite: cite || undefined })}
             error={err('cite')}

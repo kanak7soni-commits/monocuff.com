@@ -131,17 +131,17 @@ export function FabricEditor({ id, slug: storedSlug, value: stored, version, tak
 
           <div className={styles.group}>
             <div className={styles.pair}>
-              <Field id={`${formId}-origin`} label="Woven in" hint="Where the mill is: Biella, Italy. Up to 60 characters." error={errors.origin}>
+              <Field id={`${formId}-origin`} label="Woven in" hint="Where the mill is, for example Ahmedabad, Gujarat. Up to 60 characters." error={errors.origin}>
                 {(p) => <TextInput {...p} name="origin" value={value.origin} maxLength={60} onChange={(e) => set('origin', e.target.value)} />}
               </Field>
-              <Field id={`${formId}-weight`} label="Weight" optional hint="For example 620 g per metre. Up to 40 characters." error={errors.weight}>
+              <Field id={`${formId}-weight`} label="Weight" optional hint="For example 140 g per square metre. Up to 40 characters." error={errors.weight}>
                 {(p) => <TextInput {...p} name="weight" value={value.weight ?? ''} maxLength={40} onChange={(e) => set('weight', e.target.value || null)} />}
               </Field>
             </div>
             <Field id={`${formId}-description`} label="Description" hint="What it is like and how it is made, in a sentence or two, set in the house typeface on its page. Facts over adjectives. Up to 400 characters." error={errors.description}>
               {(p) => <Textarea {...p} name="description" value={value.description} maxLength={400} rows={4} onChange={(e) => set('description', e.target.value)} />}
             </Field>
-            <Field id={`${formId}-usedfor`} label="What we make from it" hint="Under its swatch and on its page, once a piece made in it is on sale: Coats, Shirts and dresses. Up to 60 characters." error={errors.usedFor}>
+            <Field id={`${formId}-usedfor`} label="What we make from it" hint="Under its swatch and on its page, once a shirt made in it is on sale, for example Oxford shirts. Up to 60 characters." error={errors.usedFor}>
               {(p) => <TextInput {...p} name="usedFor" value={value.usedFor} maxLength={60} onChange={(e) => set('usedFor', e.target.value)} />}
             </Field>
           </div>

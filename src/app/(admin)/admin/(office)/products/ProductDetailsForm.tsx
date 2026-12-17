@@ -412,7 +412,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
           </div>
         </Section>
 
-        <Section title="Complete the look" description="Up to four pieces shown under the product, in this order.">
+        <Section title="Complete the look" description="Up to four shirts shown under the product, in this order.">
           <div className={styles.grid}>
             {Array.from({ length: LOOK_SLOTS }, (_, index) => (
               <Field key={index} id={`${id}-look-${index}`} label={`Piece ${index + 1}`} optional error={e[`look.${index}`]}>

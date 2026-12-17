@@ -186,7 +186,7 @@ describe('the stored home pages and collection words', () => {
     const home = startingDocument('home.women')
     const twice = homeDocumentSchema.safeParse({ ...home, look: ['the-oxford-shirt', 'the-oxford-shirt'] })
     expect(twice.success).toBe(false)
-    expect(twice.error?.issues[0]).toMatchObject({ path: ['look', 1], message: 'This piece is in the list already.' })
+    expect(twice.error?.issues[0]).toMatchObject({ path: ['look', 1], message: 'This shirt is in the list already.' })
     expect(homeDocumentSchema.safeParse({ ...home, journal: ['a-story', 'a-story'] }).error?.issues[0]?.message).toBe('This story is in the list already.')
     expect(homeDocumentSchema.safeParse({ ...home, journal: ['a1', 'b1', 'c1', 'd1', 'e1'] }).success).toBe(false)
     const collections = startingDocument('collections')
@@ -209,7 +209,7 @@ describe('the chalk-marked word', () => {
     expect(chalkProblem('Coats for winter and travel', 'travel')).toBeNull()
     expect(chalkProblem('Coats for winter and travel', 'Travel')).toMatch(/from the headline’s words/)
     expect(chalkProblem('Coats for winter and travel', 'trav')).toMatch(/from the headline’s words/)
-    expect(chalkProblem('Coats for winter and travel', '')).toBe('Choose the word the chalk mark goes under.')
+    expect(chalkProblem('Coats for winter and travel', '')).toBe('Choose the word the running stitch goes under.')
   })
 
   it('is refused by the schema when it is not a word of the headline', () => {

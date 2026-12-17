@@ -139,7 +139,7 @@ export function SharedEditor(props: SharedEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">Empty collections</legend>
 
-            <Part id={`${uid}empty`} title="When a collection has nothing in it" hint="A new category before its pieces arrive, New in between arrivals, the Sale between sales. The page shows these words, then the other categories.">
+            <Part id={`${uid}empty`} title="When a collection has nothing in it" hint="A new category before its shirts arrive, New in between arrivals, the Sale between sales. The page shows these words, then the other categories.">
               <WordsField id={`${uid}empty-title`} name="empty.title" label="Heading" hint="For a category or New in. In the house typeface: no amounts." value={empty.title} onChange={(title) => setEmpty({ title })} error={errors['empty.title']} max={60} serif />
               <div className={styles.group}>
                 <SentenceField

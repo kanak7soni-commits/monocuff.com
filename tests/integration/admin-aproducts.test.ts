@@ -348,7 +348,7 @@ describe('adding a product', () => {
       slug: 'This address is used by the office. Choose another, for example the product’s name.',
       salePrice: 'The sale price must be lower than the price.',
       colourName: 'Enter the colour’s name, for example Sky.',
-      colourHex: 'Choose the colour, or type it as # and six figures, for example #22273A.',
+      colourHex: 'Choose the colour, or type it as # and six figures, for example #BFD3E6.',
       sizes: 'Enter each size once.',
     })
     // A category the shop does not sell (a women's one, kept in an older database) is caught by

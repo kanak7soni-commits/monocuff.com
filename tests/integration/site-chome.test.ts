@@ -370,7 +370,7 @@ describe('Site, Collections: the collection words through the actions', () => {
     expect(missing.fieldErrors?.['lookRows.0.productSlugs.0']).toBe('That product is not in the shop. Pick a product from the list.')
     const none = await save('manager', 'collections', { ...words, lookRows: [{ ...row, productSlugs: [] }] }, v, 'draft')
     if (none.ok) throw new Error('saved a row without pieces')
-    expect(none.fieldErrors?.['lookRows.0.productSlugs']).toBe('Choose at least one piece.')
+    expect(none.fieldErrors?.['lookRows.0.productSlugs']).toBe('Choose at least one shirt.')
   })
 
   it('changes the empty-collection words the shop shows, and restores the starting words', async () => {

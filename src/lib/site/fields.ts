@@ -183,7 +183,7 @@ export const productSlugSchema = z.string({ error: 'Choose a product.' }).trim()
 
 /** A colour in the dye book: #rrggbb. */
 export const hexSchema = z
-  .string({ error: 'Enter the colour as # and six letters or numbers, for example #1a2238.' })
+  .string({ error: 'Enter the colour as # and six letters or numbers, for example #1a6047.' })
   .trim()
-  .regex(/^#[0-9a-f]{6}$/i, 'Enter the colour as # and six letters or numbers, for example #1a2238.')
+  .regex(/^#[0-9a-f]{6}$/i, 'Enter the colour as # and six letters or numbers, for example #1a6047.')
   .transform((value) => value.toLowerCase())

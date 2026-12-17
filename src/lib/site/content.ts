@@ -270,8 +270,8 @@ function onlyOnce(message: string) {
   }
 }
 
-const pieces = (what: string, max: number) =>
-  z.array(productSlugSchema).max(max, `Choose ${max} ${what} at most.`).superRefine(onlyOnce('This piece is in the list already.'))
+const shirts = (max: number) =>
+  z.array(productSlugSchema).max(max, `Choose ${max} shirts at most.`).superRefine(onlyOnce('This shirt is in the list already.'))
 
 /** A link that may be left empty (both its words and address blank): kept only when written. */
 const optionalLinkSchema = z.preprocess((value) => {
@@ -309,7 +309,7 @@ export const homeDocumentSchema = z
     /** The italic line under the photograph. */
     heroTitle: line('the line under the photograph', 100),
     /** The pieces worn in the photograph, in order (none: the caption stands alone). */
-    look: pieces('pieces', 4),
+    look: shirts(4),
     /**
      * The neck label above the headline: one short fact, "Made in India" (DESIGN.md §7). Left out (a
      * value stored before it was editable), the label names the season, as it used to.
@@ -415,7 +415,7 @@ export const lookRowSchema = z.object({
   eyebrow: line('the small line above the title', 40),
   title: line('the title', 60),
   caption: line('the caption', 160),
-  productSlugs: pieces('pieces', 4).refine((list) => list.length > 0, 'Choose at least one piece.'),
+  productSlugs: shirts(4).refine((list) => list.length > 0, 'Choose at least one shirt.'),
   image: framedPhotoSchema.omit({ position: true }),
 })
 

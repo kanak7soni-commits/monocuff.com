@@ -23,7 +23,7 @@ const PATH = '/admin/site/pages'
 const SECTION_LINES = {
   help: 'Delivery, returns, sizes and how to reach us. Their addresses start /help/.',
   legal: 'Terms, privacy, cookies and the other legal pages. Their addresses start /legal/.',
-  house: 'About the house, and the two fixed pages: About and Credits. Their addresses start /about/, except those two.',
+  house: 'More about the shop, and the two fixed pages: About and Credits. Their addresses start /about/, except those two.',
 } as const
 
 /** Where a page stands, in words, with its chip's tone. */

@@ -188,7 +188,7 @@ export function fabricAddressProblem(address: string, taken: readonly string[]):
   if (!value) return 'Enter the address.'
   if (value.length < 2) return 'Make the address at least 2 characters long.'
   if (value.length > CATEGORY_ADDRESS_MAX) return `Keep the address to ${CATEGORY_ADDRESS_MAX} characters.`
-  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example harris-tweed.'
+  if (!ADDRESS_PART.test(value)) return 'Write the address in lower-case letters, numbers and hyphens, for example cotton-seersucker.'
   if (taken.includes(value)) return `There is already a fabric at /fabrics/${value}.`
   return null
 }

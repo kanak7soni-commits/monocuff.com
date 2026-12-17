@@ -39,7 +39,7 @@ const LABELS: Record<string, string> = {
   heroTitle: 'The line under the photograph',
   label: 'The neck label',
   'headline.text': 'Headline',
-  'headline.chalk': 'The word with the chalk mark',
+  'headline.chalk': 'The word with the running stitch',
   intro: 'Paragraph',
   'introOneSide.men': 'Paragraph while the shop sells men only',
   'primary.label': 'The button’s words',
@@ -207,7 +207,7 @@ export function HomeEditor(props: HomeEditorProps) {
               />
               <ProductPicker
                 legend="The look"
-                hint="The pieces worn in the photograph, in order, up to four. The caption offers Shop the look, and the first piece on sale gives the model’s height and size. Leave it empty for a photograph without pieces from the shop."
+                hint="The shirts worn in the photograph, in order, up to four. The caption offers Shop the look, and the first shirt on sale gives the model’s height and size. Leave it empty for a photograph without shirts from the shop."
                 value={value.look.map((slug) => productFor(known, slug))}
                 onChange={(list, order) => {
                   reorder('look', order)
@@ -280,7 +280,7 @@ export function HomeEditor(props: HomeEditorProps) {
             >
               <ProductPicker
                 legend="The photograph beside it"
-                hint="One product: its main photograph. Should it leave the shop, the newest piece of the first category takes its place. To change it, remove it and add another."
+                hint="One product: its main photograph. Should it leave the shop, the newest shirt of the first category takes its place. To change it, remove it and add another."
                 value={feature ? [feature] : []}
                 onChange={(list) => {
                   remember(list)

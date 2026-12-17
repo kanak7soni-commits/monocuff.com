@@ -312,7 +312,7 @@ export function StoryEditor(props: StoryEditorProps) {
           <div className={styles.group}>
             <ProductPicker
               legend="Shop the story"
-              hint="Up to six pieces, in order, under the story with Shop all. Leave it empty for a story without products."
+              hint="Up to six shirts, in order, under the story with Shop all. Leave it empty for a story without products."
               value={picked}
               onChange={(products, order) => {
                 reorder('productSlugs', order)

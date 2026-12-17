@@ -110,7 +110,7 @@ const amountField = z
   .transform((value, ctx) => {
     const paise = parseRupees(value)
     if (paise === null || paise <= 0) {
-      ctx.addIssue({ code: 'custom', message: 'Enter the amount in rupees, for example 12800 or 12,800.' })
+      ctx.addIssue({ code: 'custom', message: 'Enter the amount in rupees, for example 1149 or 1,149.' })
       return z.NEVER
     }
     return paise

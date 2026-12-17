@@ -83,19 +83,19 @@ export function OneSideDisclosure({ side, what, written, problem, children }: { 
 }
 
 /**
- * The word of the headline with the tailor's chalk mark: one of the headline's words, chosen as a
+ * The word of the headline with the running stitch under it: one of the headline's words, chosen as a
  * radio button (arrow keys move between them), with the headline drawn as the shop marks it.
  */
 export function ChalkChoice({ text, value, onChange, error, disabled }: { text: string; value: string; onChange: (word: string) => void; error?: string; disabled?: boolean }) {
   const id = useId()
   const words = headlineWords(text)
   const missing = value && !words.includes(value)
-  const problem = error ?? (missing ? `“${value}” is no longer in the headline. Choose the word to mark again.` : !value ? 'Choose the word the chalk mark goes under.' : undefined)
+  const problem = error ?? (missing ? `“${value}” is no longer in the headline. Choose the word to mark again.` : !value ? 'Choose the word the running stitch goes under.' : undefined)
   return (
     <fieldset className={styles.chalk} aria-describedby={problem ? `${id}-problem` : `${id}-hint`}>
-      <legend className={styles.chalkLegend}>The word with the chalk mark</legend>
+      <legend className={styles.chalkLegend}>The word with the running stitch</legend>
       <p id={`${id}-hint`} className={styles.note}>
-        The tailor’s chalk line goes under one word of the headline.
+        The running stitch goes under one word of the headline.
       </p>
       <div className={styles.words}>
         {words.map((word) => (

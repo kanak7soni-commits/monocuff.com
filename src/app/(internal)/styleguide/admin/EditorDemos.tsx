@@ -85,7 +85,7 @@ export function EditorDemos({ demoAction }: { demoAction: DemoAction }) {
       </AdminSection>
 
       <AdminSection title="ProductPicker" description="An ordered list of products from the shop; a product no longer in the shop is marked.">
-        <ProductPicker legend="The look" hint="The pieces worn in the photograph, in order. Up to 4." value={products} onChange={(next) => setProducts(next)} min={1} max={4} />
+        <ProductPicker legend="The look" hint="The shirts worn in the photograph, in order. Up to 4." value={products} onChange={(next) => setProducts(next)} min={1} max={4} />
       </AdminSection>
 
       <AdminSection title="VersionHistory" description="Every version kept; Restore asks first and keeps the version it replaces.">

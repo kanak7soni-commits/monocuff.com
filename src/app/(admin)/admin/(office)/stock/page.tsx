@@ -36,7 +36,7 @@ const VIEWS: { state: StockState | null; label: string }[] = [
 export default function StockPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
   return (
     <>
-      <PageHeader title="Stock" description="Every size in the shop. Adjust a size when a delivery arrives, after a count, or when a piece is damaged." />
+      <PageHeader title="Stock" description="Every size in the shop. Adjust a size when a delivery arrives, after a count, or when a shirt is damaged." />
       <Suspense fallback={<Skeleton lines={10} />}>
         <StockList searchParams={searchParams} />
       </Suspense>

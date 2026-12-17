@@ -130,7 +130,7 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
     await expect(page.getByRole('link', { name: /View on the shop/ })).toHaveAttribute('href', '/')
 
     // The chalk word is chosen from the headline's words; a word no longer there is pointed out.
-    const chalk = page.getByRole('group', { name: 'The word with the chalk mark' })
+    const chalk = page.getByRole('group', { name: 'The word with the running stitch' })
     await expect(chalk.getByRole('radio', { name: 'only', exact: true })).toBeChecked()
     await page.getByRole('textbox', { name: 'Headline', exact: true }).fill('Cotton for the heat and for work')
     await expect(chalk.getByText('“only” is no longer in the headline. Choose the word to mark again.')).toBeVisible()

@@ -194,7 +194,7 @@ export const colourSchema = z.object({
   hex: z
     .string()
     .trim()
-    .regex(HEX_PATTERN, 'Choose the colour, or type it as # and six figures, for example #22273A.')
+    .regex(HEX_PATTERN, 'Choose the colour, or type it as # and six figures, for example #BFD3E6.')
     .transform((v) => v.toUpperCase()),
 })
 
@@ -377,7 +377,7 @@ export const productDetailsSchema = z
       .optional()
       .transform((v) => v || null),
     isNew: z.boolean(),
-    completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a piece from the list.')).max(4, 'Choose 4 pieces at most.'),
+    completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a shirt from the list.')).max(4, 'Choose 4 shirts at most.'),
   })
   .superRefine((value, ctx) => {
     if (value.gstKind === 'fixed' && (value.gstRate === undefined || !Number.isInteger(value.gstRate) || value.gstRate < 0 || value.gstRate > 40)) {
@@ -394,7 +394,7 @@ export const productDetailsSchema = z
       if (points.indexOf(point) !== index) ctx.addIssue({ code: 'custom', path: ['measurements', index, 'point'], message: `Point ${point} is used twice.` })
     })
     if (new Set(value.completeTheLook).size !== value.completeTheLook.length) {
-      ctx.addIssue({ code: 'custom', path: ['completeTheLook'], message: 'Choose each piece once.' })
+      ctx.addIssue({ code: 'custom', path: ['completeTheLook'], message: 'Choose each shirt once.' })
     }
     // Legal Metrology: goods made in India declare the month of manufacture, imported goods the
     // month of import; one product is one or the other.

@@ -57,7 +57,7 @@ export function NewCategoryForm({ taken }: NewCategoryFormProps) {
       <fieldset className={styles.fields}>
         <legend className="visually-hidden">The new category</legend>
         <div className={styles.group}>
-          <Field id={`${id}-name`} label="Name" hint="In the menu, Shop by category and as the collection’s heading, for example Flannel shirts. Up to 32 characters." error={form.errors.name}>
+          <Field id={`${id}-name`} label="Name" hint="In the menu, Shop by category and as the collection’s heading, for example Linen shirts. Up to 32 characters." error={form.errors.name}>
             {(p) => <TextInput {...p} name="name" value={name} maxLength={32} autoComplete="off" onChange={(e) => setName(e.target.value)} />}
           </Field>
           <Field
