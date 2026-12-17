@@ -543,8 +543,8 @@ src/content/campaign.ts and collections.ts):
 Every check before saving applies (schema limits, facts, the house serif with no amounts, links, alt
 text, the description's 160 characters); besides: each product address must be in the shop
 (`shopProductSlugs()`), each journal pick must be a published story (copy check kind `story`), a
-piece or story only once, one look row per collection, and the chalk word must be one of the
-headline's words. Problems come back by path (`look.1`, `journal.0`, `headline.chalk`,
+piece or story only once, one look row per collection, and the word with the running stitch
+(stored as `headline.chalk`) must be one of the headline's words. Problems come back by path (`look.1`, `journal.0`, `headline.chalk`,
 `lookRows.2.productSlugs.0`).
 
 **"Shown", in one function each** (src/lib/site/shown.ts, pure): `isProductShown(product, scope)`

@@ -15,7 +15,7 @@ still changes every page that states it. Write a policy as `f.returnDays`, never
 facts are listed in src/lib/site/facts.ts. `tests/unit/site-cfound.test.ts` proves the stored
 content, resolved with the starting settings, is exactly these pages.
 
-Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks the copy rules, links, photographs, reading times and size charts (and `tests/unit/copy-rules.test.ts` the lines in `campaign.ts` and `collections.ts`). Run it after any edit with `npx vitest run tests/unit/content.test.ts`.
+Copy follows `design/DESIGN.md` §12–13. `tests/unit/content.test.ts` checks the copy rules, links, photographs, reading times and size charts (and `tests/unit/copy-rules.test.ts` the lines in `campaign.ts` and `collections.ts`). Run it after any edit with `npx vitest run tests/unit/content.test.ts`. `tests/unit/starting-words.test.ts` is the guard on every customer word a test reaches without a database: everything here with its facts filled in, `src/theme/store.ts` and every starting setting, the catalogue and the message templates; it refuses exclamation marks, "complimentary", the services monocuff does not offer, hype words and the old shop's names, with the rules in `tests/voice.ts` that `tests/e2e/voice.spec.ts` also applies to the rendered pages.
 
 ## Files
 
