@@ -53,10 +53,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     {
       type: 'image',
       layout: 'aside',
-      src: '/images/products/the-oxford-shirt/flat.svg',
-      alt: 'Technical drawing of the Oxford Shirt from the front, marked A for chest, B for length, C for sleeve and D for shoulder',
+      // The tape across A, as in the size guide on every product page (src/lib/drawings/shirt-flat.ts).
+      src: '/images/drawings/measuring-a-shirt.svg',
+      alt: 'Drawing of a shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder',
       title: 'Four points.',
-      caption: 'A for chest, B for length, C for sleeve and D for shoulder.',
+      caption: 'The tape lies across A, the chest, from armpit to armpit.',
     },
     {
       type: 'p',

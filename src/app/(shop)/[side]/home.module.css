@@ -583,7 +583,8 @@
 
 /*
  * On madras green deep: the title and three plain facts in the house face, with the marker paper
- * beside them that will carry the band's drawing. Words never sit on the paper.
+ * beside them carrying the band's drawing, the lay plan of a shirt's pieces. Words never sit on the
+ * paper.
  */
 .making {
   margin-top: var(--home-gap);
@@ -635,6 +636,7 @@
 
 .makingPaper {
   min-height: 240px;
+  padding: clamp(20px, 3vw, 36px);
 }
 
 @media (min-width: 768px) {

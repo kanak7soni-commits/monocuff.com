@@ -20,6 +20,7 @@ import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
 import { Icon } from '@/ui/Icon'
 import { JsonLd } from '@/ui/JsonLd'
+import { LayPlan } from '@/ui/LayPlan'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
@@ -45,9 +46,9 @@ import styles from './home.module.css'
  * lead across the band when no row is left beside it, the look with pieces left out, the stand-ins
  * of §5.4 for a pick that is no longer shown, and no fabric story while no fabric has a shirt on
  * sale. monocuff has no gifting season, no atelier and no fittings, alterations or repairs
- * (MONOCUFF.md §8): no band offers them. The drawn cuff of the hero and the making band's drawing
- * are for the pictures to come: the hero shows a generated close-up of a cuff until then, and the
- * making band's marker paper is left empty.
+ * (MONOCUFF.md §8): no band offers them. The hero's starting picture is the brand's drawn cuff
+ * (src/lib/drawings/cuff.ts), and the making band's marker paper carries the lay plan of a shirt's
+ * pieces (src/ui/LayPlan).
  */
 
 const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
@@ -292,7 +293,9 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
             </ul>
           </div>
           {/* The band's drawing goes on this marker paper once it is drawn (DESIGN.md §7); never text on it. */}
-          <PatternPaper className={styles.makingPaper} />
+          <PatternPaper className={styles.makingPaper}>
+            <LayPlan />
+          </PatternPaper>
         </div>
       </section>
 
@@ -384,7 +387,8 @@ const PHONE_HERO_FRAME = 390 / 230
  * The picture beside the headline: a 4 : 5 frame from 768 px, in the first column, and, on phones, a
  * wide crop across the page under the header (art direction with <picture>). Only the frame that fits
  * is fetched. A portrait picture in the phone's wide frame is cropped top and bottom, so it is fetched
- * wide enough for the part that shows to stay sharp.
+ * wide enough for the part that shows to stay sharp. A drawing (SVG) is served as it is, with no set
+ * of widths, so its address stands for the set.
  */
 function HeroPicture({ home }: { home: HomeDocument }) {
   const wide = editorialImage(home.hero)
@@ -399,7 +403,7 @@ function HeroPicture({ home }: { home: HomeDocument }) {
   } = getImageProps({ ...common, sizes: '100vw', src: tall.src, width: tall.width, height: tall.height })
   return (
     <picture className={styles.heroPicture}>
-      <source media="(min-width: 768px)" srcSet={wideSet} sizes={coverSizes(wideSizes, wide, 4 / 5)} />
+      <source media="(min-width: 768px)" srcSet={wideSet ?? wide.src} sizes={coverSizes(wideSizes, wide, 4 / 5)} />
       {/* eslint-disable-next-line jsx-a11y/alt-text -- art direction from getImageProps; the alt is in the props */}
       <img
         {...img}

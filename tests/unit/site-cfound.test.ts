@@ -114,9 +114,15 @@ describe('the schemas', () => {
     for (const src of ['https://other.example/photo.jpg', 'http://abc.public.blob.vercel-storage.com/x.jpg', '//other.example/x.jpg', '/uploads/../.env', '/images\\x.jpg', 'javascript:alert(1)']) {
       expect(isPhotoAddress(src), src).toBe(false)
     }
-    // The library offers photographs, not the drawing shown for a product without one.
+    // The library offers photographs and the shop's own drawings (the home page's cuff), so a picture
+    // changed for a photograph can be changed back; never a product's technical drawing or the
+    // drawing shown for a product without a photograph.
     const library = builtInPhotos()
-    expect(library.some((p) => p.src.endsWith('.svg') || p.src.includes('/placeholders/'))).toBe(false)
+    expect(library.some((p) => p.src.startsWith('/images/products/') && (p.src.endsWith('.svg') || p.src.includes('/placeholders/')))).toBe(false)
+    expect(library.some((p) => p.src === '/images/products/the-oxford-shirt/flat.svg')).toBe(false)
+    expect(library.find((p) => p.src === '/images/drawings/shirt-cuff.svg')).toMatchObject({ name: 'Shirt cuff', width: 1600, height: 2000 })
+    // A photograph starts from the description images.json keeps with it.
+    expect(library.find((p) => p.src === '/images/editorial/folded-shirts-on-shelves.jpg')?.alt).toMatch(/^Folded shirts stacked on wooden shelves/)
     expect(library.some((p) => p.src === '/images/editorial/linen-shirts-on-wooden-hangers.jpg')).toBe(true)
   })
 

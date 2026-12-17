@@ -53,8 +53,13 @@ export function builtInName(src: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-/** Drawings the shop stands in for a missing product photograph: never offered as a photograph. */
-const STAND_INS = /^\/images\/products\/placeholders\/|\.svg$/
+/**
+ * Pictures never offered in the library: the drawing the shop stands in for a missing product
+ * photograph and each product's technical drawing, which belong to their product. The shop's own
+ * drawings (/images/drawings: the home page's cuff, the shirt with the tape) are offered, so a
+ * picture changed for a photograph can be changed back.
+ */
+const STAND_INS = /^\/images\/products\/(placeholders\/|[^/]+\/[^/]+\.svg$)/
 
 /**
  * The built-in photographs, as library entries. `alts` gives a description already used with each,

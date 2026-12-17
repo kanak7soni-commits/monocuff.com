@@ -126,7 +126,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(discarded).toMatchObject({ ok: true })
     const after = await readDocument('home.men')
     expect(after.info.hasDraft).toBe(false)
-    expect(after.value.heroTitle).toBe('The Chambray Shirt in light blue, the cuff closed.')
+    expect(after.value.heroTitle).toBe('The Oxford Shirt in sky, the cuff closed.')
     const kept = await db.select({ state: contentRevisions.state }).from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.men')))
     expect(kept.map((r) => r.state)).toContain('draft')
   })
@@ -254,7 +254,7 @@ describe('Site, Home pages: the bands both pages share', () => {
 describe('the shop’s read of the home page: picks shown, and stand-ins for those that are not', () => {
   it('shows the starting picks', async () => {
     const picks = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
-    expect(picks.look).toEqual(['the-chambray-shirt'])
+    expect(picks.look).toEqual(['the-oxford-shirt'])
     expect(picks).not.toHaveProperty('gifts')
     expect(picks.feature).toEqual({ slug: 'the-linen-shirt', position: '50% 30%', standIn: false })
     expect(picks.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts', standIn: false })
@@ -304,8 +304,8 @@ describe('the shop’s read of the home page: picks shown, and stand-ins for tho
       // piece in the first category that still holds one, Linen shirts, so it stands in beside the index.
       await db.update(products).set({ status: 'archived' }).where(inArray(products.slug, ['the-oxford-shirt', 'the-striped-oxford', 'the-linen-shirt']))
       const some = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
-      // The Chambray Shirt in the picture is still on sale.
-      expect(some.look).toEqual(['the-chambray-shirt'])
+      // The Oxford Shirt the picture shows is off sale too, so the picture links to no shirt.
+      expect(some.look).toEqual([])
       expect(some.feature).toEqual({ slug: 'the-band-collar-linen', standIn: true })
 
       // Nothing at all on sale: the index takes the full width.

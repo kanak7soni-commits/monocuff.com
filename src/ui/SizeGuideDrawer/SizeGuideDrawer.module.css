@@ -228,6 +228,19 @@
   font-family: var(--font-shop-stack);
 }
 
+/* The tape across the chest: the neck label's sky, ink ticks and a metal end in ink. */
+.tape {
+  stroke: var(--ink);
+}
+
+.tapeBody {
+  fill: var(--tag);
+}
+
+.tapeEnd {
+  fill: var(--ink);
+}
+
 .howText {
   display: flex;
   flex-direction: column;

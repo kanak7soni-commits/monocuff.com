@@ -22,10 +22,10 @@ async function helpfulLinks(scope: ShopScope) {
 }
 
 /**
- * The body of the 404 page: a drawing on marker paper (illustration only, no text on it; the
- * pictures to come replace the pattern piece with a shirt's), "We can’t find that page" with the
- * voice's line (design/brand/voice.md: every shirt is still here), a site search and four helpful
- * links. Self-contained, so it can sit between any header and footer; the page supplies `<main>`.
+ * The body of the 404 page: a drawing on marker paper (illustration only, no text on it: a shirt's
+ * collar pieces and a loose button), "We can’t find that page" with the voice's line
+ * (design/brand/voice.md: every shirt is still here), a site search and four helpful links.
+ * Self-contained, so it can sit between any header and footer; the page supplies `<main>`.
  */
 export async function NotFoundBody({ className, scope: given }: NotFoundBodyProps) {
   const scope = given ?? (await getShopScope())
@@ -34,7 +34,7 @@ export async function NotFoundBody({ className, scope: given }: NotFoundBodyProp
     <div className={className ? `${styles.body} ${className}` : styles.body}>
       <div className={styles.figure} aria-hidden="true">
         <PatternPaper className={styles.paper}>
-          <PatternPiece />
+          <CollarPieces />
         </PatternPaper>
       </div>
 
@@ -86,35 +86,34 @@ export async function NotFoundBody({ className, scope: given }: NotFoundBodyProp
 }
 
 /**
- * A front bodice pattern piece as it lies on the cutting table: the cutting line, the dashed
- * seam allowance, the grain arrow, a dart, notches, button marks and a tailor's chalk cross.
+ * A shirt's collar as it lies on the cutting table: the collar and its band, cut out, with their
+ * dashed seam allowances, grain lines, notches at the centre back and the band's buttonhole and
+ * button marks, and a loose four-hole button beside them, its thread still through it. Every line is
+ * ink or pencil; the thread is the madras green the cuff button is sewn with (design/brand/motifs.md).
  */
-function PatternPiece() {
+function CollarPieces() {
   return (
     <svg className={styles.piece} viewBox="0 0 420 460" focusable="false">
-      <defs>
-        <filter id="not-found-chalk">
-          <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves={2} result="noise" />
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale={4} />
-        </filter>
-      </defs>
-      <path
-        className={styles.cut}
-        d="M150 28 L300 60 C292 106 298 158 328 194 L348 432 C262 440 172 442 86 438 L76 172 C104 144 132 92 150 28 Z"
-      />
-      <path
-        className={styles.seam}
-        d="M156 46 L284 73 C278 116 284 164 312 200 L330 418 C252 425 174 427 101 423 L92 178 C118 152 142 104 156 46 Z"
-      />
-      <path className={styles.mark} d="M206 148 V376" />
-      <path className={styles.mark} d="M198 162 206 146 214 162M198 362 206 378 214 362" />
-      <path className={styles.dart} d="M244 214 249 382 254 214" />
-      <path className={styles.notch} d="M336 300 324 301M332 330 320 331M84 300 96 300M302 104 290 106" />
-      <circle className={styles.mark} cx="116" cy="230" r="6" />
-      <circle className={styles.mark} cx="116" cy="300" r="6" />
-      <circle className={styles.mark} cx="116" cy="370" r="6" />
-      <path className={styles.chalk} d="M270 252 C282 263 296 277 308 290" filter="url(#not-found-chalk)" />
-      <path className={styles.chalk} d="M308 250 C296 263 282 278 270 292" filter="url(#not-found-chalk)" />
+      <path className={styles.cut} d="M48 74 C140 52 280 52 372 74 L398 150 C296 178 124 178 22 150 Z" />
+      <path className={styles.seam} d="M58 86 C146 66 274 66 362 86 L382 142 C292 166 128 166 38 142 Z" />
+      <path className={styles.cut} d="M58 230 C140 214 280 214 362 230 C378 233 384 246 376 258 C280 276 140 276 44 258 C36 246 42 233 58 230 Z" />
+      <path className={styles.seam} d="M66 240 C146 226 274 226 354 240 C364 242 368 249 363 256 C274 270 146 270 57 256 C52 249 56 242 66 240 Z" />
+      {/* Grain lines along each piece. */}
+      <path className={styles.mark} d="M150 118 L270 118 M158 112 L150 118 L158 124 M262 112 L270 118 L262 124" />
+      <path className={styles.mark} d="M168 248 L252 248 M176 243 L168 248 L176 253 M244 243 L252 248 L244 253" />
+      {/* Notches at the centre back, the buttonhole and the button mark on the band. */}
+      <path className={styles.notch} d="M210 57 L210 67 M210 219 L210 229" />
+      <path className={styles.mark} d="M328 248 L350 248 M328 244 L328 252 M350 244 L350 252" />
+      <circle className={styles.mark} cx="74" cy="248" r="5" />
+      <path className={styles.mark} d="M70.5 244.5 L77.5 251.5 M77.5 244.5 L70.5 251.5" />
+      {/* The loose button, its thread through two holes and trailing away. */}
+      <circle className={styles.button} cx="286" cy="370" r="36" />
+      <circle className={styles.rim} cx="286" cy="370" r="28" />
+      <circle className={styles.hole} cx="276.5" cy="360.5" r="4.2" />
+      <circle className={styles.hole} cx="295.5" cy="360.5" r="4.2" />
+      <circle className={styles.hole} cx="276.5" cy="379.5" r="4.2" />
+      <circle className={styles.hole} cx="295.5" cy="379.5" r="4.2" />
+      <path className={styles.thread} d="M276.5 360.5 L276.5 379.5 C254 404 220 412 204 393 C189 375 166 381 158 405" />
     </svg>
   )
 }

@@ -139,11 +139,12 @@ describe('the stored home pages and collection words', () => {
   it('carry monocuff’s starting values (MONOCUFF.md §3, §8): the brand mock’s words, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
     expect(campaigns.men.title).toBe('Men’s shirts')
     // The brand's mock: the neck label, "We only make shirts." with the stitch under one word, and
-    // the cuff where the drawn cuff will go (design/brand/mock-desktop.png).
+    // the drawn cuff, the same drawing cropped two ways (design/brand/mock-desktop.png, mock-phone.png).
     expect(campaigns.men.label).toBe('Made in India')
     expect(campaigns.men.headline).toEqual({ text: 'We only make shirts.', chalk: 'only' })
-    expect(campaigns.men.hero.src).toBe('/images/products/the-chambray-shirt/light-blue-cuff.jpg')
-    expect(campaigns.men.look).toEqual(['the-chambray-shirt'])
+    expect(campaigns.men.hero.src).toBe('/images/drawings/shirt-cuff.svg')
+    expect(campaigns.men.phoneHero.src).toBe(campaigns.men.hero.src)
+    expect(campaigns.men.look).toEqual(['the-oxford-shirt'])
     expect(campaigns.men.fabric).toBe('oxford-cotton')
     // The paragraph states facts a buyer can check, and none the shop cannot: no city of making.
     expect(campaigns.men.intro).toMatch(/S to 3XL/)

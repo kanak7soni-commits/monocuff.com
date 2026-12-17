@@ -1,5 +1,5 @@
 /*
- * 404 body. Desktop (from 1080 px) follows the NotFound board: the pattern piece in a
+ * 404 body. Desktop (from 1080 px) follows the NotFound board: the collar pieces in a
  * 520 px square on the left, the text column (at most 600 px) 104 px to its right.
  * Tablet keeps the two columns, narrower. Phones stack them, illustration first in a
  * shorter 3:2 panel so the heading, search and links stay near the top of the screen.
@@ -82,13 +82,7 @@
   stroke: var(--ink);
   stroke-width: 1.2;
   stroke-linejoin: round;
-}
-
-.dart {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.1;
-  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
 .notch {
@@ -97,13 +91,32 @@
   stroke-width: 1.6;
 }
 
-/* The tailor's chalk cross, blue on a light ground. */
-.chalk {
+/* The loose button: white, its rim and holes in ink. */
+.button {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.rim {
   fill: none;
-  stroke: var(--chalk);
-  stroke-width: 7;
+  stroke: var(--ink);
+  stroke-width: 0.9;
+}
+
+.hole {
+  fill: var(--pattern-paper);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+/* Its thread, in the madras green the cuff button is sewn with. */
+.thread {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 2.4;
   stroke-linecap: round;
-  opacity: 0.82;
+  stroke-linejoin: round;
 }
 
 /* Text column */

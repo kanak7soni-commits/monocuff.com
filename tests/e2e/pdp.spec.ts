@@ -208,7 +208,7 @@ test.describe('product page', () => {
     await guide.getByRole('button', { name: 'cm', exact: true }).click()
     const centimetres = guide.getByRole('table', { name: 'All measurements in centimetres' })
     await expect(centimetres.getByRole('row', { name: /^S / })).toContainText(/38\s*91–96\s*51\s*72\s*62\s*43/)
-    await expect(guide.getByRole('img', { name: 'Drawing of the shirt laid flat, marked A for chest, B for length, C for sleeve and D for shoulder' })).toBeVisible()
+    await expect(guide.getByRole('img', { name: 'Drawing of the shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder' })).toBeVisible()
     await expect(guide.getByRole('status')).toContainText('We recommend size L.')
 
     if (!isPhone(page)) {

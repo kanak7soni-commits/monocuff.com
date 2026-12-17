@@ -9,11 +9,13 @@
  * monocuff has no gifting season, no atelier and no fittings, alterations or repairs (MONOCUFF.md §8):
  * no band offers them.
  *
- * The pictures are generated stand-ins until the pictures are drawn and photographed (MONOCUFF.md
- * §2.7, §4.5): the hero shows the Chambray Shirt's cuff where the drawn cuff will go, and the making
- * band leaves its marker paper empty for its drawing.
+ * The picture beside the headline is the brand's drawn hero (MONOCUFF.md §2.7, src/lib/drawings/cuff.ts):
+ * the cuff of the Oxford Shirt in sky, closed with its white button, one drawing cropped two ways (the
+ * whole 4 : 5 drawing from 768 px, a wide crop around the cuff on phones). It is a drawing, so its
+ * caption says what it shows and no more; staff can change it for a photograph in the office.
  */
 
+import { CUFF_ALT } from '@/lib/drawings/cuff'
 import { startingFacts, type FactValues } from '@/lib/site/facts'
 import type { Side } from '@/theme/store'
 
@@ -74,23 +76,16 @@ export { photoCredit } from '@/lib/images'
  * flat-lays until the editorial photographs arrive.
  */
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
-  // The Chambray Shirt's cuff stands in for the drawn cuff of the brand's hero (design/brand/imagery.md).
-  const cuff = '/images/products/the-chambray-shirt/light-blue-cuff.jpg'
+  // The drawn cuff of the brand's hero (design/brand/imagery.md): on phones, the band around the cuff
+  // and the placket's button, which keeps the cuff's button whole.
+  const cuff = '/images/drawings/shirt-cuff.svg'
   const shirts: Campaign = {
     title: 'Men’s shirts',
     description: `Men’s shirts and nothing else: Oxford, linen, poplin, denim and chambray, in sizes S to 3XL, made in India. Free returns within ${f.returnDays} days.`,
-    hero: {
-      src: cuff,
-      alt: 'The cuff of the Chambray Shirt in light blue, close up, with its single button',
-      position: '50% 50%',
-    },
-    phoneHero: {
-      src: cuff,
-      alt: 'The cuff of the Chambray Shirt in light blue, close up, with its single button',
-      position: '50% 55%',
-    },
-    heroTitle: 'The Chambray Shirt in light blue, the cuff closed.',
-    look: ['the-chambray-shirt'],
+    hero: { src: cuff, alt: CUFF_ALT, position: '50% 50%' },
+    phoneHero: { src: cuff, alt: CUFF_ALT, position: '50% 86%' },
+    heroTitle: 'The Oxford Shirt in sky, the cuff closed.',
+    look: ['the-oxford-shirt'],
     label: 'Made in India',
     headline: { text: 'We only make shirts.', chalk: 'only' },
     intro:

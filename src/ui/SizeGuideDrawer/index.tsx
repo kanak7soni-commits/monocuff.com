@@ -129,7 +129,9 @@ export function SizeGuideDrawer({
   const points = (measurements ?? []).filter((m) => sizes?.some((s) => m.bySize[s] != null) ?? true)
   const notes = bodyMeasureNotes(system)
   const model_ = modelNote(model)
-  const flatLabel = `Drawing of the ${garment.toLowerCase()} laid flat, marked ${points
+  // The tape lies across the chest when the product gives A (src/lib/drawings/shirt-flat.ts).
+  const tape = points.some((p) => p.point === 'A') ? ' with a tape measure across the chest' : ''
+  const flatLabel = `Drawing of the ${garment.toLowerCase()} laid flat${tape}, marked ${points
     .map((p) => `${p.point} for ${p.label.split(/[,\s]/)[0]?.toLowerCase()}`)
     .join(', ')
     .replace(/, ([^,]*)$/, ' and $1')}`

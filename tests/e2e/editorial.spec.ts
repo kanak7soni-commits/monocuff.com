@@ -128,13 +128,19 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   await expect(fabric.getByRole('link', { name: `Shop shirts in ${storyFabric!.name} (${storyFabric!.count})` })).toHaveAttribute('href', `/fabrics/${storyFabric!.slug}`)
   await expect(fabric.getByRole('link', { name: `All fabrics (${fabricCount!.count})` })).toHaveAttribute('href', '/fabrics')
 
-  // The making band: three plain facts on the dark ground, with the marker paper for its drawing.
+  // The making band: three plain facts on the dark ground, with the lay plan of a shirt's pieces on its marker paper.
   const making = main.getByRole('region', { name: 'How our shirts are made' })
   await expect(making.getByRole('heading', { level: 3 })).toHaveText(['Cotton and linen only', 'One size chart', 'Made in India'])
+  await expect(making.getByRole('img', { name: /^Drawing of a shirt’s pattern pieces laid out on cloth for cutting/ })).toBeVisible()
 
-  // The picture: a generated close-up of a cuff where the drawn cuff will go, and its caption says so (MONOCUFF.md §2.7).
-  await expect(main.getByRole('link', { name: 'Shop the Chambray Shirt' }).first()).toHaveAttribute('href', '/products/the-chambray-shirt')
-  await expect(main.locator('figcaption').first()).toContainText('The Chambray Shirt in light blue, the cuff closed. An illustration until photography is ready.')
+  // The picture: the brand's drawn cuff (MONOCUFF.md §2.7), whole beside the headline and cropped
+  // around the cuff on phones. A drawing, so its caption says what it shows and no more.
+  const hero = main.getByRole('img', { name: 'Drawing of the cuff of a sky blue Oxford shirt, closed with a single white button' })
+  await expect(hero).toBeVisible()
+  await expect(hero).toHaveAttribute('src', '/images/drawings/shirt-cuff.svg')
+  await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' }).first()).toHaveAttribute('href', '/products/the-oxford-shirt')
+  await expect(main.locator('figcaption').first()).toContainText('The Oxford Shirt in sky, the cuff closed.')
+  await expect(main.locator('figcaption').first()).not.toContainText('An illustration until photography is ready.')
 
   // Our services: delivery and returns as the settings have them, and help with size, at every width.
   const services = main.getByRole('region', { name: 'Delivery and returns' })
@@ -426,7 +432,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
 
   // A photograph set aside on a house page sits beside the text that follows it from 1080 px.
   await page.goto('/about', { waitUntil: 'networkidle' })
-  const aside = page.locator('main figure').filter({ hasText: 'The Oxford Shirt in white.' })
+  const aside = page.locator('main figure').filter({ hasText: 'Shirts, folded.' })
   const next = page.locator('main p').filter({ hasText: /^Oxford shirts for every day/ })
   const [figureBox, textBox] = [(await aside.boundingBox())!, (await next.boundingBox())!]
   if (isPhone(page)) {
