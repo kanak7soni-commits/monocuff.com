@@ -98,7 +98,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(draft).toMatchObject({ ok: true, version: v + 1 })
     expect(draft.message).toMatch(/draft saved/)
     expect(tagsExpired()).toEqual([])
-    expect((await getDocument('home.men')).headline.text).toBe('Shirts for every day')
+    expect((await getDocument('home.men')).headline.text).toBe('We only make shirts.')
     expect((await lastAudit('home.men'))?.action).toBe('document.draft_saved')
 
     const published = await as('manager', () => publishDocumentAction(null, form({ key: 'home.men', version: v + 1 })))
@@ -126,7 +126,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(discarded).toMatchObject({ ok: true })
     const after = await readDocument('home.men')
     expect(after.info.hasDraft).toBe(false)
-    expect(after.value.heroTitle).toBe('The Oxford Shirt in sky.')
+    expect(after.value.heroTitle).toBe('The Chambray Shirt in light blue, the cuff closed.')
     const kept = await db.select({ state: contentRevisions.state }).from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.men')))
     expect(kept.map((r) => r.state)).toContain('draft')
   })
@@ -142,11 +142,11 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(restored.message).toMatch(/restored as the draft/)
     const document = await readDocument('home.men')
     expect(document.info.hasDraft).toBe(true)
-    expect((document.value as HomeDocument).headline.text).toBe('Shirts for every day')
+    expect((document.value as HomeDocument).headline.text).toBe('We only make shirts.')
     // Still the published change on the shop until it is published.
     expect((await getDocument('home.men')).headline.text).toBe('Shirts for the heat and for work')
     expect(await as('owner', () => publishDocumentAction(null, form({ key: 'home.men', version: v + 1 })))).toMatchObject({ ok: true })
-    expect((await getDocument('home.men')).headline.text).toBe('Shirts for every day')
+    expect((await getDocument('home.men')).headline.text).toBe('We only make shirts.')
   })
 
   it('refuses a product or a story that does not exist, and a chalk word not in the headline, each by its field', async () => {
@@ -185,7 +185,7 @@ describe('Site, Home pages: the bands both pages share', () => {
       atelier: { image: { src: '/images/editorial/atelier-tools.jpg', alt: 'A pattern laid out with tailor’s tools' }, caption: 'Before the chalk.', title: 'Finished by hand', intro: 'Every shirt is finished with care.', details: [], services: 'Fittings at our atelier.' },
     }
     await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'home.bands'))
-    expect(Object.keys(await getDocument('home.bands'))).toEqual(['services'])
+    expect(Object.keys(await getDocument('home.bands'))).toEqual(['making', 'services'])
     const { document } = await loadBandsEditor()
     expect(document.value).toStrictEqual(bands)
     expect(await save('manager', 'home.bands', document.value, v, 'publish')).toMatchObject({ ok: true })
@@ -193,41 +193,60 @@ describe('Site, Home pages: the bands both pages share', () => {
     expect(row!.published).toStrictEqual(bands)
   })
 
-  it('saves every word of Our services, its days following the policies, and refuses an amount in its sentence', async () => {
+  it('saves every word of the bands, the amounts and days following the policies, and refuses an amount in the house face', async () => {
     const v = await versionOf('home.bands')
     const bands = startingDocument('home.bands')
     const services = {
       ...bands.services!,
-      sentence: 'Delivery and returns cost you nothing across India, and you can return a shirt within {{returnDays}} days.',
+      sentence: 'Not sure of your size? Ask us and we will help you choose.',
       whatsappLink: 'Write to us on WhatsApp',
       delivery: { name: 'Delivery for all', text: '{{freeDeliveryPromise}}.' },
+      returns: { name: 'Returns', text: 'You can return a shirt within {{returnDays}} days.' },
     }
-    const amount = await save('manager', 'home.bands', { ...bands, services: { ...services, sentence: 'Delivery from ₹79, returns free.' } }, v, 'publish')
+    const making = { title: 'How we make them', facts: [{ title: 'Cotton only', text: 'Every shirt is woven cotton.' }] }
+    // The title and the rows' names, and every word of the making band, are set in the house face, where amounts never go.
+    const amount = await save('manager', 'home.bands', { ...bands, making: { ...making, facts: [{ title: 'From ₹699', text: 'Shirts from {{deliveryFee}}.' }] }, services: { ...services, title: 'Delivery from ₹79' } }, v, 'publish')
     expect(amount).toMatchObject({ ok: false })
-    if (!amount.ok) expect(amount.fieldErrors?.['services.sentence']).toMatch(/house typeface/)
+    if (!amount.ok) {
+      expect(amount.fieldErrors?.['services.title']).toMatch(/house typeface/)
+      expect(amount.fieldErrors?.['making.facts.0.title']).toMatch(/house typeface/)
+      expect(amount.fieldErrors?.['making.facts.0.text']).toMatch(/house typeface/)
+    }
 
-    expect(await save('manager', 'home.bands', { ...bands, services }, v, 'publish')).toMatchObject({ ok: true })
+    expect(await save('manager', 'home.bands', { ...bands, making, services }, v, 'publish')).toMatchObject({ ok: true })
     expect(tagsExpired()).toContain('site:doc:home.bands')
-    expect((await getDocument('home.bands')).services).toStrictEqual({
-      title: 'Our services',
-      sentence: 'Delivery and returns cost you nothing across India, and you can return a shirt within 15 days.',
+    const shop = await getDocument('home.bands')
+    expect(shop.services).toStrictEqual({
+      title: 'Delivery and returns',
+      sentence: 'Not sure of your size? Ask us and we will help you choose.',
       whatsappLink: 'Write to us on WhatsApp',
       delivery: { name: 'Delivery for all', text: 'Free delivery on orders of ₹999 or more.' },
+      returns: { name: 'Returns', text: 'You can return a shirt within 15 days.' },
     })
+    expect(shop.making).toStrictEqual(making)
     expect(await save('manager', 'home.bands', bands, v + 1, 'publish')).toMatchObject({ ok: true })
     expect((await getDocument('home.bands')).services).toStrictEqual(resolveFacts(bands.services, startingFacts))
   })
 
-  it('gives the editor Our services’ starting words for a value stored before they were editable, and the shop reads it as stored', async () => {
+  it('gives the editor the bands’ starting words for a value stored before they were editable, and the shop reads it as stored', async () => {
     const bands = startingDocument('home.bands')
     const { services, ...older } = bands
     await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'home.bands'))
     const { document } = await loadBandsEditor()
-    // The facts stay facts, so saving it keeps the days following the policies.
+    // The facts stay facts, so saving it keeps the amounts and days following the policies.
     expect(document.value.services).toStrictEqual(services)
-    expect(document.value.services?.delivery.text).toContain('{{returnDays}}')
+    expect(document.value.services?.delivery.text).toContain('{{deliveryCharges}}')
+    expect(document.value.services?.returns?.text).toContain('{{returnDays}}')
     // The shop has no stored words: HomeView shows the starting words in their place.
     expect((await getDocument('home.bands')).services).toBeUndefined()
+
+    // Stored before the making band and the returns row: the editor starts from the starting words for both.
+    const { returns, ...firstServices } = services!
+    await db.update(siteDocuments).set({ published: { services: firstServices } }).where(eq(siteDocuments.key, 'home.bands'))
+    const first = (await loadBandsEditor()).document.value
+    expect(first.making).toStrictEqual(bands.making)
+    expect(first.services?.returns).toStrictEqual(returns)
+    expect((await getDocument('home.bands')).making).toBeUndefined()
     await db.update(siteDocuments).set({ published: bands }).where(eq(siteDocuments.key, 'home.bands'))
   })
 })
@@ -235,11 +254,11 @@ describe('Site, Home pages: the bands both pages share', () => {
 describe('the shop’s read of the home page: picks shown, and stand-ins for those that are not', () => {
   it('shows the starting picks', async () => {
     const picks = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
-    expect(picks.look).toEqual(['the-oxford-shirt'])
+    expect(picks.look).toEqual(['the-chambray-shirt'])
     expect(picks).not.toHaveProperty('gifts')
     expect(picks.feature).toEqual({ slug: 'the-linen-shirt', position: '50% 30%', standIn: false })
     expect(picks.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts', standIn: false })
-    expect(picks.secondary).toEqual({ label: 'See what is new', href: '/men/new-in' })
+    expect(picks.secondary).toEqual({ label: 'Find your size', href: '/help/size-guide' })
     expect(picks.intro).toContain('Every shirt is made in India')
     // No stories chosen: the newest for men or for everyone leads, then the next three.
     expect([picks.journal.lead?.slug, ...picks.journal.rows.map((s) => s.slug)]).toEqual(['how-a-shirt-should-fit', 'caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
@@ -285,7 +304,8 @@ describe('the shop’s read of the home page: picks shown, and stand-ins for tho
       // piece in the first category that still holds one, Linen shirts, so it stands in beside the index.
       await db.update(products).set({ status: 'archived' }).where(inArray(products.slug, ['the-oxford-shirt', 'the-striped-oxford', 'the-linen-shirt']))
       const some = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
-      expect(some.look).toEqual([])
+      // The Chambray Shirt in the picture is still on sale.
+      expect(some.look).toEqual(['the-chambray-shirt'])
       expect(some.feature).toEqual({ slug: 'the-band-collar-linen', standIn: true })
 
       // Nothing at all on sale: the index takes the full width.

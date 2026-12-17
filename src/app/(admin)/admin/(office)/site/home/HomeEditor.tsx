@@ -9,7 +9,7 @@ import { withFacts, type FactOption, type FactValues } from '@/lib/site/facts'
 import { homeKey } from '@/lib/site/home'
 import type { Side } from '@/lib/sides'
 import type { HistoryRow } from '@/lib/site/versions'
-import type { StoryChoice } from '@/server/admin/site/home-editors'
+import type { FabricChoice, StoryChoice } from '@/server/admin/site/home-editors'
 import type { PickedProduct } from '@/server/admin/site/products'
 import type { SiteResult } from '@/server/admin/site/engine'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
@@ -22,6 +22,8 @@ import { PhotoPicker } from '@/ui/admin/PhotoPicker'
 import { ProductPicker } from '@/ui/admin/ProductPicker'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
 import { Button } from '@/ui/Button'
+import { Field } from '@/ui/Field'
+import { Select } from '@/ui/Select'
 import { toast } from '@/ui/Toast'
 import { useShiftingErrors } from '../pages/editor-parts'
 import { Between, ChalkChoice, EditorLink, HeadlinePreview, JournalPicks, markEdited, OneSideDisclosure, Part, SearchPreview } from './parts'
@@ -35,6 +37,7 @@ const LABELS: Record<string, string> = {
   'phoneHero.src': 'Photograph on phones',
   'phoneHero.alt': 'Description of the phone photograph',
   heroTitle: 'The line under the photograph',
+  label: 'The neck label',
   'headline.text': 'Headline',
   'headline.chalk': 'The word with the chalk mark',
   intro: 'Paragraph',
@@ -44,6 +47,7 @@ const LABELS: Record<string, string> = {
   'secondary.label': 'The second link’s words',
   'secondary.href': 'The second link’s address',
   'categoryFeature.slug': 'The photograph beside Shop by category',
+  fabric: 'The fabric story',
 }
 
 function labelFor(path: string): string {
@@ -59,13 +63,14 @@ function productFor(known: Record<string, PickedProduct>, slug: string): PickedP
   return known[slug] ?? { slug, name: slug, fabricLine: '', price: 0 as PickedProduct['price'], side: 'unisex', image: null, inShop: false }
 }
 
-/** The value as sent: the one-side words left out where nothing is written. */
+/** The value as sent: the one-side words, and a neck label left empty (it then names the season), left out where nothing is written. */
 function cleaned(value: HomeDocument): HomeDocument {
   const intro = value.introOneSide
   const link = value.secondaryOneSide
   const hasLink = (l?: { label: string; href: string }) => Boolean(l && (l.label.trim() || l.href.trim()))
   return {
     ...value,
+    label: value.label?.trim() ? value.label : undefined,
     introOneSide: intro?.women?.trim() || intro?.men?.trim() ? intro : undefined,
     secondaryOneSide: hasLink(link?.women) || hasLink(link?.men) ? link : undefined,
   }
@@ -81,7 +86,9 @@ export interface HomeEditorProps {
   paths: readonly string[]
   products: Record<string, PickedProduct>
   stories: readonly StoryChoice[]
-  /** The season, as the woven label shows it. */
+  /** Every fabric, for the fabric story. */
+  fabrics: readonly FabricChoice[]
+  /** The season, which the neck label names while it is left empty. */
   season: string
   storeName: string
   bandsHasDraft: boolean
@@ -92,14 +99,15 @@ export interface HomeEditorProps {
 
 /**
  * A side's home page (Site, Home pages, Women or Men): its parts in the order the page shows them,
- * the photograph and the look, the headline with its chalk-marked word, the paragraph and links
- * (with their words while the shop sells this side only), the photograph beside Shop by category,
- * the journal band's stories, and the words search engines show. monocuff has no gifting season
- * (MONOCUFF.md §8), so there are no gifts to choose. Kept as a draft until
- * published; Preview shows the real home page with the draft.
+ * the picture beside the headline and the look, the neck label, the headline with its
+ * stitch-marked word, the paragraph and links (with their words while the shop sells this side
+ * only), the photograph beside Shop by category, the fabric the fabric story tells, the journal
+ * band's stories, and the words search engines show. monocuff has no gifting season (MONOCUFF.md
+ * §8), so there are no gifts to choose. Kept as a draft until published; Preview shows the real home
+ * page with the draft.
  */
 export function HomeEditor(props: HomeEditorProps) {
-  const { side, facts, paths, stories, readOnly, canUpload } = props
+  const { side, facts, paths, stories, fabrics, readOnly, canUpload } = props
   const key = homeKey(side)
   const uid = useId()
   const FORM = `${uid}form`
@@ -146,7 +154,7 @@ export function HomeEditor(props: HomeEditorProps) {
           <fieldset disabled={Boolean(readOnly)} className={styles.fields}>
             <legend className="visually-hidden">The home page</legend>
 
-            <Part id={`${uid}hero`} title="The photograph at the top" hint="Across the page on tablets and computers, with a taller frame on phones. The line under it, the model’s height and size and the photographer’s name follow.">
+            <Part id={`${uid}hero`} title="The picture beside the headline" hint="In a 4 : 5 frame beside the headline on tablets and computers, and across the page in a wide crop on phones. The line under it, the model’s height and size and the photographer’s name follow.">
               <PhotoPicker
                 legend="Photograph on tablets and computers"
                 value={value.hero.src ? value.hero : null}
@@ -160,10 +168,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 photo={value.hero.src ? value.hero : null}
                 value={value.hero.position}
                 onChange={(position) => set({ hero: { ...value.hero, position } })}
-                frames={[
-                  { label: 'Computers', aspect: 1.75 },
-                  { label: 'Tablets', aspect: 1.48 },
-                ]}
+                frames={[{ label: 'Tablets and computers', aspect: 4 / 5 }]}
                 error={errors['hero.position']}
               />
               <PhotoPicker
@@ -186,7 +191,7 @@ export function HomeEditor(props: HomeEditorProps) {
                 photo={value.phoneHero.src ? value.phoneHero : null}
                 value={value.phoneHero.position}
                 onChange={(position) => set({ phoneHero: { ...value.phoneHero, position } })}
-                frames={[{ label: 'Phones', aspect: 390 / 420 }]}
+                frames={[{ label: 'Phones', aspect: 390 / 230 }]}
                 error={errors['phoneHero.position']}
               />
               <WordsField
@@ -215,7 +220,18 @@ export function HomeEditor(props: HomeEditorProps) {
               />
             </Part>
 
-            <Part id={`${uid}headline`} title="The headline and paragraph" hint={`Above the headline, the woven label shows the season from Settings, Store details: ${props.season}.`}>
+            <Part id={`${uid}headline`} title="The headline and paragraph" hint="Beside the picture on tablets and computers, under it on phones.">
+              <WordsField
+                id={`${uid}label`}
+                name="label"
+                label="The neck label"
+                hint={`Above the headline, in small capitals: one short fact, for example Made in India. Left empty, it names the season from Settings, Store details: ${props.season}.`}
+                value={value.label ?? ''}
+                onChange={(label) => set({ label })}
+                error={errors.label}
+                max={30}
+                optional
+              />
               <WordsField id={`${uid}headline-text`} name="headline.text" label="Headline" hint="Set large in the house typeface, where amounts never go." value={value.headline.text} onChange={(text) => set({ headline: { ...value.headline, text } })} error={errors['headline.text']} max={60} serif />
               <ChalkChoice text={value.headline.text} value={value.headline.chalk} onChange={(chalk) => set({ headline: { ...value.headline, chalk } })} error={errors['headline.chalk']} disabled={Boolean(readOnly)} />
               <HeadlinePreview text={value.headline.text} chalk={value.headline.chalk} />
@@ -236,8 +252,8 @@ export function HomeEditor(props: HomeEditorProps) {
                   optional
                 />
               </OneSideDisclosure>
-              <LinkField legend="The button" value={value.primary} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint="The page’s one filled button, for example Shop Oxford shirts. Should its page leave the shop, it reads Shop new in." />
-              <LinkField legend="The second link" value={value.secondary} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors('secondary')} labelHint="Beside the button: the story behind the season. Should its page leave the shop, the button stands alone." />
+              <LinkField legend="The button" value={value.primary} onChange={(primary) => set({ primary })} paths={paths} facts={facts} errors={linkErrors('primary')} labelHint="The page’s button, for example Shop Oxford shirts. Should its page leave the shop, it reads Shop new in." />
+              <LinkField legend="The second link" value={value.secondary} onChange={(secondary) => set({ secondary })} paths={paths} facts={facts} errors={linkErrors('secondary')} labelHint="Beside the button, for example Find your size. Should its page leave the shop, the button stands alone." />
               <OneSideDisclosure side={side} what="second link" written={Boolean(value.secondaryOneSide?.[side])} problem={Boolean(errors[`secondaryOneSide.${side}.label`] || errors[`secondaryOneSide.${side}.href`])}>
                 <LinkField
                   legend={`The second link while the shop sells ${sideName} only`}
@@ -250,6 +266,8 @@ export function HomeEditor(props: HomeEditorProps) {
                 />
               </OneSideDisclosure>
             </Part>
+
+            <Between name="New in">shows the three newest shirts beside the headline, from the catalogue.</Between>
 
             <Part
               id={`${uid}categories`}
@@ -286,9 +304,37 @@ export function HomeEditor(props: HomeEditorProps) {
               ) : null}
             </Part>
 
-            <Between name="New in">shows the newest shirts as they arrive, from the catalogue.</Between>
+            <Part
+              id={`${uid}fabric`}
+              title="The fabric story"
+              hint={
+                <>
+                  One fabric, told by its swatch and its own words from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>: where it is woven, its weight and what we make from it. Should no shirt be on sale in it, the first fabric that has one is told instead.
+                </>
+              }
+            >
+              <Field id={`${uid}fabric-slug`} label="The fabric" error={errors.fabric}>
+                {(p) => (
+                  <Select {...p} name="fabric" value={value.fabric ?? ''} onChange={(e) => set({ fabric: e.target.value || undefined })}>
+                    <option value="">The first fabric with shirts on sale</option>
+                    {fabrics.map((fabric) => (
+                      <option key={fabric.slug} value={fabric.slug}>
+                        {fabric.shirts ? `${fabric.name} (${fabric.shirts === 1 ? '1 shirt' : `${fabric.shirts} shirts`})` : `${fabric.name} (no shirts on sale)`}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </Part>
 
-            <Between name="Shop by fabric">shows the fabrics with pieces in the shop, from <EditorLink href="/admin/fabrics">Catalogue, Fabrics</EditorLink>.</Between>
+            <Between name="The making band">
+              has its title and facts changed in <EditorLink href="/admin/site/home/bands">Our services</EditorLink>, with the band below it.
+            </Between>
+
+            <Between name="Our services">
+              (delivery, returns and help with size) has its words changed in <EditorLink href="/admin/site/home/bands">Our services</EditorLink>
+              {props.bandsHasDraft ? ' (a draft is waiting there)' : ''}. The amounts and days it states follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
+            </Between>
 
             <Part id={`${uid}journal`} title="From the journal" hint="A story leads the band, with up to three beside it.">
               <JournalPicks
@@ -303,11 +349,6 @@ export function HomeEditor(props: HomeEditorProps) {
                 disabled={Boolean(readOnly)}
               />
             </Part>
-
-            <Between name="Our services">
-              has its words changed in <EditorLink href="/admin/site/home/bands">Our services</EditorLink>
-              {props.bandsHasDraft ? ' (a draft is waiting there)' : ''}. The days it states follow <EditorLink href="/admin/settings/policies">Settings, Policies</EditorLink>.
-            </Between>
 
             <Part id={`${uid}search`} title="In search results and link previews" hint="Not on the page itself: the browser tab’s title, and what search engines and shared links show.">
               <WordsField id={`${uid}title`} name="title" label="Title" hint={`In the browser tab and search results, before | ${props.storeName}.`} value={value.title ?? ''} onChange={(title) => set({ title })} error={errors.title} max={60} />

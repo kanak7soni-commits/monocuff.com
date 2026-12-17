@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contentPages, journalIndex, journalStories } from '@/content'
-import { campaigns, services } from '@/content/campaign'
+import { campaigns, MAKING_BAND, services } from '@/content/campaign'
 import { collectionIntroduction, collectionWordsWith, LOOK_ROWS } from '@/content/collections'
 import type { CollectionKind } from '@/lib/listing'
 import { sizeCharts } from '@/content/size-charts'
@@ -155,8 +155,8 @@ describe('the starting content, stored with facts', () => {
       expect(journal).toEqual([])
       expect(home).toStrictEqual(campaigns[side])
     }
-    // Our services alone: the gifting band and the atelier band are gone (MONOCUFF.md §8).
-    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ services })
+    // The making band and Our services: the gifting band and the atelier band are gone (MONOCUFF.md §8).
+    expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ making: MAKING_BAND, services })
     expect(resolveFacts(startingDocument('collections'), startingFacts)).toStrictEqual(collectionWordsWith(startingFacts))
   })
 

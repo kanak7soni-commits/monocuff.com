@@ -2,14 +2,14 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import postgres from 'postgres'
 
 /*
- * Our services, at the foot of the home page, in the browser at 1440 px (desktop) and 390 px
- * (phone), on a production build: every word of it is the bands document's (Site, Home pages, Our
- * services), so a manager changes the sentence (seen from 768 px), the WhatsApp link's words and
- * its row (seen on phones), publishes, and the home page shows the new words at once, the days
- * still following Settings, Policies; an amount in the sentence, set in the house face, is refused
- * beside it. The starting content is put back through the office. monocuff offers no fittings,
- * alterations or repairs and has no atelier or gifting season (MONOCUFF.md §8): the band and the
- * page around it offer none of them.
+ * The bands both home pages share, in the browser at 1440 px (desktop) and 390 px (phone), on a
+ * production build: every word of them is the bands document's (Site, Home pages, Our services), so a
+ * manager changes Our services' rows, help with size, the WhatsApp link's words and a fact of the
+ * making band, publishes, and the home page shows the new words at once, the amounts and days still
+ * following Settings, Policies; an amount in the title, set in the house face, is refused beside it.
+ * The starting content is put back through the office. monocuff offers no fittings, alterations or
+ * repairs and has no atelier or gifting season (MONOCUFF.md §8): the bands and the page around them
+ * offer none of them.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -63,9 +63,9 @@ async function restoreStarting(browser: Browser) {
   await context.close()
 }
 
-/** Our services as a visitor reads it at this width: the sentence and links from 768 px, the rows on phones. */
+/** Our services as a visitor reads it: delivery, returns and help with size, at every width. */
 function servicesBand(page: Page) {
-  return page.getByRole('region', { name: 'Our services', exact: true })
+  return page.getByRole('region', { name: 'Delivery and returns', exact: true })
 }
 
 /** Words that offer what monocuff does not (MONOCUFF.md §8). */
@@ -81,61 +81,63 @@ test('the home page offers no fitting, alteration, repair, atelier, gifting band
   await expect(page.locator('a[href^="/services"], a[href^="/about/atelier"], a[href^="/about/careers"]')).toHaveCount(0)
 })
 
-test('Our services: every word changed in the office and on the home page at once', async ({ page, browser }, testInfo) => {
-  const phone = testInfo.project.name === 'phone'
+test('Our services and the making band: every word changed in the office and on the home page at once', async ({ page, browser }) => {
   await keepOfficeOffShop(page)
   try {
-    // The shop as it reads to start with: help with size, and the delivery and returns row.
+    // The shop as it reads to start with: delivery and returns as the settings have them, and help with size.
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/')
     const band = servicesBand(shop)
-    if (phone) {
-      await expect(band.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
-      await expect(band.getByRole('link', { name: /^Delivery and returns/ })).toContainText('Free delivery on orders of ₹999 or more. Free returns within 15 days, with doorstep pickup.')
-      await expect(band.getByRole('link')).toHaveCount(1)
-    } else {
-      await expect(band).toContainText('If you are between two sizes, ask us before you order and we will help you choose.')
-      await expect(band.getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
-      await expect(band.getByRole('link', { name: 'Book a fitting' })).toHaveCount(0)
-    }
+    await expect(band.getByRole('heading', { level: 2, name: 'Delivery and returns' })).toBeVisible()
+    await expect(band.getByRole('link', { name: /^Delivery / })).toContainText('Standard delivery is free on orders of ₹999 or more, and ₹79 below that.')
+    await expect(band.getByRole('link', { name: /^Delivery / })).toHaveAttribute('href', '/help/delivery')
+    await expect(band.getByRole('link', { name: /^Returns and exchanges/ })).toContainText('Free returns within 15\u00a0days of delivery, collected from your door.')
+    await expect(band.getByRole('link', { name: /^Returns and exchanges/ })).toHaveAttribute('href', '/help/returns')
+    await expect(band).toContainText('If you are between two sizes, ask us before you order and we will help you choose.')
+    await expect(band.getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
+    await expect(band.getByRole('link', { name: 'Book a fitting' })).toHaveCount(0)
+    const making = shop.getByRole('region', { name: 'How our shirts are made' })
+    await expect(making.getByRole('heading', { level: 3 }).first()).toHaveText('Cotton and linen only')
 
     await signIn(page, 'manager', PATH)
     const part = page.getByRole('region', { name: 'Our services' })
     await expect(part).toBeVisible()
-    const sentence = part.getByRole('textbox', { name: 'The sentence' })
-    await expect(sentence).toHaveValue('If you are between two sizes, ask us before you order and we will help you choose.')
     // Only its own words: no gifting or atelier band, no fitting link, no alterations or repairs rows.
     await expect(page.getByRole('region', { name: /gifting|atelier/i })).toHaveCount(0)
     await expect(part.getByRole('textbox', { name: /fitting/i })).toHaveCount(0)
-    await expect(part.getByRole('group', { name: /second row|third row/i })).toHaveCount(0)
+    await expect(part.getByRole('group', { name: /alteration|repair/i })).toHaveCount(0)
 
-    // The sentence is set in the house face, where amounts never go.
-    await sentence.fill('Delivery from ₹79, and returns cost nothing across India.')
+    // The title is set in the house face, where amounts never go.
+    const title = part.getByRole('textbox', { name: 'Title', exact: true })
+    await title.fill('Delivery from ₹79')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(part.getByText(/This is set in the house typeface, and amounts never are/).first()).toBeVisible()
+    await title.fill('Delivery and returns')
 
-    await sentence.fill('Delivery and returns cost nothing across India, and you can return a shirt within {{returnDays}} days.')
+    const delivery = part.getByRole('group', { name: 'The delivery row' })
+    await delivery.getByRole('textbox', { name: 'Name' }).fill('Delivery to your door')
+    await delivery.getByRole('textbox', { name: 'Line' }).fill('Standard delivery is {{deliveryCharges}}.')
+    const returns = part.getByRole('group', { name: 'The returns row' })
+    await returns.getByRole('textbox', { name: 'Name' }).fill('Returns from your door')
+    await returns.getByRole('textbox', { name: 'Line' }).fill('We collect a return from your door within {{returnDays}} days.')
+    await part.getByRole('textbox', { name: 'Help with size' }).fill('Ask us about your size before you order.')
     await part.getByRole('textbox', { name: 'The WhatsApp link’s words' }).fill('Write to us on WhatsApp')
-    const row = part.getByRole('group', { name: 'The row' })
-    await row.getByRole('textbox', { name: 'Name' }).fill('Returns from your door')
-    await row.getByRole('textbox', { name: 'Line' }).fill('We collect a return from your door within {{returnDays}} days.')
+    await page.getByRole('region', { name: 'The making band' }).getByRole('group', { name: 'The first fact' }).getByRole('textbox', { name: 'Heading' }).fill('Woven cotton and linen')
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
     await expect(toast(page, /Our services: saved and on the shop now\./)).toBeVisible()
 
-    // The home page, at once, with the days filled in from the policies.
-    for (const path of ['/']) {
-      await shop.goto(path)
-      const after = servicesBand(shop)
-      if (phone) {
-        await expect(after.getByRole('link', { name: /^Returns from your door/ })).toContainText('We collect a return from your door within 15 days.')
-        await expect(after.getByRole('link', { name: /^Returns from your door/ })).toHaveAttribute('href', '/help/delivery')
-      } else {
-        await expect(after).toContainText('Delivery and returns cost nothing across India, and you can return a shirt within 15 days.')
-        await expect(after.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
-      }
-      const overflow = await shop.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      expect(overflow).toBeLessThanOrEqual(0)
-    }
+    // The home page, at once, with the amounts and days filled in from the policies.
+    await shop.goto('/')
+    const after = servicesBand(shop)
+    await expect(after.getByRole('link', { name: /^Delivery to your door/ })).toContainText('Standard delivery is free on orders of ₹999 or more, and ₹79 below that.')
+    await expect(after.getByRole('link', { name: /^Delivery to your door/ })).toHaveAttribute('href', '/help/delivery')
+    await expect(after.getByRole('link', { name: /^Returns from your door/ })).toContainText('We collect a return from your door within 15 days.')
+    await expect(after.getByRole('link', { name: /^Returns from your door/ })).toHaveAttribute('href', '/help/returns')
+    await expect(after).toContainText('Ask us about your size before you order.')
+    await expect(after.getByRole('link', { name: 'Write to us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
+    await expect(shop.getByRole('region', { name: 'How our shirts are made' }).getByRole('heading', { level: 3 }).first()).toHaveText('Woven cotton and linen')
+    const overflow = await shop.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
     await shop.close()
   } finally {
     // Only when something was saved: the first version has nothing to restore.
@@ -144,7 +146,7 @@ test('Our services: every word changed in the office and on the home page at onc
   }
   const check = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   await check.goto('/')
-  if (phone) await expect(servicesBand(check).getByRole('link', { name: /^Delivery and returns/ })).toContainText('Free delivery on orders of ₹999 or more.')
-  else await expect(servicesBand(check)).toContainText('If you are between two sizes, ask us before you order and we will help you choose.')
+  await expect(servicesBand(check).getByRole('link', { name: /^Delivery / })).toContainText('Standard delivery is free on orders of ₹999 or more')
+  await expect(check.getByRole('region', { name: 'How our shirts are made' }).getByRole('heading', { level: 3 }).first()).toHaveText('Cotton and linen only')
   await check.close()
 })

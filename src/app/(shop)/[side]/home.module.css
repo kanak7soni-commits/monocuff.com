@@ -60,10 +60,22 @@
   }
 }
 
-/* ───────── Campaign ───────── */
+/* ───────── The picture, the headline and New in (design/brand/mock-desktop.png, mock-phone.png) ───────── */
 
+/*
+ * Phones: the picture across the page right under the header, cropped wide around its detail, then
+ * the neck label, the headline, the paragraph, the links and New in. From 768 px the 4 : 5 picture
+ * sits in the first column with the words beside it; New in runs under both on tablets and, from
+ * 1080 px, under the words in the second column, so the picture and the words with the first shirts
+ * fill the first screen, as on the mock.
+ */
 .hero {
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.heroFigure {
+  margin: 0 calc(-1 * var(--gutter));
 }
 
 .heroPicture {
@@ -72,9 +84,10 @@
 }
 
 .heroImage {
+  display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 390 / 420;
+  aspect-ratio: 390 / 230;
   object-fit: cover;
   object-position: var(--hero-position-phone, 50% 50%);
 }
@@ -85,7 +98,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 2px 24px;
-  padding-top: 8px;
+  padding: 8px var(--gutter) 0;
   font-size: var(--fs-small);
   line-height: 1.5;
   color: var(--ink-muted);
@@ -104,18 +117,12 @@
   text-decoration: underline;
 }
 
-.intro {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding-top: 22px;
-}
-
-.headline {
+.heroText {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
+  padding-top: 24px;
 }
 
 .display {
@@ -123,124 +130,96 @@
   font-weight: var(--fw-heading);
   line-height: 1;
   letter-spacing: -0.028em;
-}
-
-/* Phones (MHome): the button comes straight after the headline, then the paragraph and the story. */
-.introText {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  text-wrap: balance;
 }
 
 .introParagraph {
-  order: 2;
-  max-width: 31em;
+  max-width: 34em;
   font-size: var(--fs-body-long);
   line-height: 1.6;
 }
 
 .introActions {
-  display: contents;
-}
-
-.introActions .primary {
-  order: 1;
-  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
   margin-top: 4px;
 }
 
-.introActions .textLink {
-  order: 3;
-  align-self: flex-start;
-  margin-top: -6px;
+.introActions .primary {
+  padding-inline: 24px;
 }
 
 @media (min-width: 768px) {
-  /*
-   * 520 px tall on tablets, then the board's proportion (820 px at 1440, the office's "Computers"
-   * crop at 1.75) at every wider screen: a 1920 px screen shows the same picture as the board,
-   * not a thinner slice of it with the model's head cut off.
-   */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
+    column-gap: clamp(32px, 3.9vw, 56px);
+    align-items: start;
+    padding-top: 24px;
+  }
+
+  .heroFigure {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+
   .heroImage {
-    aspect-ratio: auto;
-    height: max(520px, 57vw);
+    aspect-ratio: 4 / 5;
     object-position: var(--hero-position, 50% 50%);
   }
 
   .heroCaption {
     gap: 8px 24px;
-    padding-top: 14px;
+    padding: 12px 0 0;
   }
 
   .heroTitle {
     font-size: 16px;
   }
 
-  .intro {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 40px 64px;
-    padding-top: 72px;
-  }
-
-  .headline {
-    flex: 7 1 520px;
-    min-width: 0;
+  .heroText {
+    grid-column: 2;
+    grid-row: 1;
     gap: 20px;
-  }
-
-  .introText {
-    flex: 5 1 340px;
-    min-width: 0;
-    gap: 28px;
-    padding-bottom: 6px;
+    padding-top: 8px;
   }
 
   .introParagraph {
-    order: 0;
     line-height: 1.65;
   }
 
   .introActions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px 28px;
+    margin-top: 8px;
   }
 
-  .introActions .primary {
-    order: 0;
-    width: auto;
-    margin-top: 0;
-    padding-inline: 28px;
+  .hero > .newIn {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (min-width: 1080px) {
+  .hero {
+    grid-template-rows: auto 1fr;
   }
 
-  .introActions .textLink {
-    order: 0;
-    align-self: center;
-    margin-top: 0;
+  .heroFigure {
+    grid-row: 1 / span 2;
+  }
+
+  .hero > .newIn {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 32px;
+    padding-top: 32px;
+    border-top: 1px solid var(--hairline);
   }
 }
 
 /* ───────── Shop by category ───────── */
-
-/*
- * The index is rendered twice and one copy is shown: on phones after "New in" (MHome), from
- * 768 px before it, beside the photograph (Home). The hidden copy is out of the reading and tab
- * order, so the order a screen reader or the keyboard follows is the order on screen.
- */
-@media (max-width: 767.98px) {
-  .categoriesWide {
-    display: none;
-  }
-}
-
-@media (min-width: 768px) {
-  .categoriesPhone {
-    display: none;
-  }
-}
 
 .categoriesTitle {
   margin-bottom: 16px;
@@ -397,24 +376,30 @@
 
 /* ───────── New in ───────── */
 
+/*
+ * Three shirts beside the headline (two columns on phones, three from 768 px). Fewer than three
+ * leave no column empty (SIDES.md §5.1): a single new arrival sits beside a second photograph of
+ * it, as tall as its own 4 : 5 one; otherwise the heading and its note take the columns the cards
+ * leave.
+ */
+.newIn {
+  padding-top: 48px;
+}
+
 .newNote {
   display: none;
 }
 
-/*
- * The second photograph beside a lone new arrival spans two columns and is as tall as the card's
- * 2 : 3 photograph: three quarters of one column, measured from its own width (two columns and
- * the 24 px gap).
- */
 .newFeature {
   display: none;
   container-type: inline-size;
 }
 
+/* Two columns and the 24 px gap: each column is half of the rest, and its photograph 5 : 4 of that. */
 .newFeatureImage {
   display: block;
   width: 100%;
-  height: calc((100cqi - 24px) * 0.75);
+  height: calc((100cqi - 24px) * 0.625);
   object-fit: cover;
   object-position: 50% 25%;
 }
@@ -450,29 +435,18 @@
   .newOne .newCards {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-/*
- * Phones: three or five new arrivals would leave the last alone beside an empty column. The rows
- * of two stay full, and "Shop all new arrivals" in the heading row leads to every one.
- */
-@media (max-width: 767.98px) {
+  /* Three would leave the last alone beside an empty column: the rows of two stay full, and "Shop all new arrivals" leads to every one. */
   .newOdd .newCards > li:last-child {
     display: none;
   }
 }
 
 @media (min-width: 768px) {
-  .newCards {
-    row-gap: 48px;
+  .newIn {
+    padding-top: 56px;
   }
-}
 
-/*
- * Tablets (three columns): two new arrivals leave the first column to the heading and its note;
- * a single one sits beside a second photograph of it, under the usual heading row.
- */
-@media (min-width: 768px) and (max-width: 1079.98px) {
   .newShort {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -496,37 +470,7 @@
     background: var(--surface-sunk);
   }
 
-  .newTwo .sectionHead {
-    grid-column: span 1;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-    margin: 0;
-    padding-top: 2px;
-  }
-
-  .newTwo .newNote {
-    display: block;
-    font-family: var(--font-house-stack);
-    font-size: var(--fs-editorial);
-    line-height: 1.5;
-    color: var(--ink-muted);
-  }
-}
-
-/*
- * Fewer than four new arrivals: from 1080 px the heading takes the columns the cards leave, so
- * the row reads as a designed spread rather than a half-empty grid.
- */
-@media (min-width: 1080px) {
-  .newShort {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: 24px;
-    align-items: start;
-  }
-
-  .newShort .sectionHead {
+  .newBeside .sectionHead {
     grid-column: span var(--new-head);
     flex-direction: column;
     align-items: flex-start;
@@ -535,176 +479,173 @@
     padding-top: 2px;
   }
 
-  .newShort .newNote {
+  .newBeside .newNote {
     display: block;
-    max-width: 24em;
     font-family: var(--font-house-stack);
     font-size: var(--fs-editorial);
     line-height: 1.5;
     color: var(--ink-muted);
   }
-
-  .newShort .newCards {
-    grid-column: span var(--new-count);
-    grid-template-columns: repeat(var(--new-count), minmax(0, 1fr));
-  }
-
-  .newShort .newFeature {
-    display: block;
-    grid-column: span 2;
-    overflow: hidden;
-    background: var(--surface-sunk);
-  }
-
 }
 
-/* ───────── Shop by fabric ───────── */
+/* ───────── The fabric story ───────── */
 
-.fabricGrid {
+/*
+ * One cloth, told by its swatch and its own words from the catalogue (Catalogue, Fabrics): where it
+ * is woven, its weight and what we make from it, with its shirts one link away. The swatch is the
+ * catalogue's picture, never text on it.
+ */
+.fabricStory {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px 12px;
+  gap: 24px;
+}
+
+.fabricSwatch {
+  overflow: hidden;
+  background: var(--surface-sunk);
+}
+
+.fabricImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.fabricWords {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.eyebrow {
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+
+.fabricText {
+  max-width: 32em;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-editorial);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.fabricFacts {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 34em;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+}
+
+.fabricFacts > div {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr);
+  gap: 16px;
+}
+
+.fabricFacts dt {
+  color: var(--ink-muted);
+}
+
+.fabricLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
+
+@media (min-width: 768px) {
+  .fabricStory {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: clamp(32px, 4.4vw, 64px);
+    align-items: center;
+  }
+
+  .fabricWords {
+    gap: 18px;
+  }
+}
+
+/* ───────── The making band (DESIGN.md §7) ───────── */
+
+/*
+ * On madras green deep: the title and three plain facts in the house face, with the marker paper
+ * beside them that will carry the band's drawing. Words never sit on the paper.
+ */
+.making {
+  margin-top: var(--home-gap);
+  padding-block: clamp(56px, 32px + 6vw, 112px);
+  background: var(--inverse);
+  color: var(--inverse-text);
+}
+
+.makingInner {
+  display: grid;
+  gap: 40px;
+}
+
+.makingTitle {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-heading);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-heading);
+}
+
+.makingFacts {
+  display: grid;
+  gap: 28px;
+  margin-top: 32px;
   list-style: none;
 }
 
-.fabricGrid > li {
-  min-width: 0;
-  /* A subgrid of three rows for the card inside (the swatch, the words and the count). */
-  display: grid;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  row-gap: 14px;
+.makingFacts > li {
+  padding-top: 20px;
+  border-top: 1px solid var(--inverse-hairline);
+}
+
+.makingFact {
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-name);
+  line-height: 1.2;
+  letter-spacing: var(--tracking-h3);
+}
+
+.makingText {
+  max-width: 28em;
+  margin-top: 8px;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-editorial);
+  line-height: 1.5;
+  color: var(--inverse-body);
+}
+
+.makingPaper {
+  min-height: 240px;
 }
 
 @media (min-width: 768px) {
-  .fabricGrid {
-    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-    gap: 40px 24px;
+  .makingFacts {
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 32px;
+    margin-top: 40px;
   }
 }
 
 @media (min-width: 1080px) {
-  .fabricGrid {
-    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
-  }
-}
-
-/*
- * Four to six swatches (the shop's five cloths) share one row from 768 px, so none is left alone
- * on a row of its own; more fill the rows as they fit. On phones an odd number would leave the last
- * swatch alone in the second column's place: the band keeps to full rows, and "All fabrics" leads
- * to every one.
- */
-@media (min-width: 768px) {
-  .fabricsRow .fabricGrid {
-    grid-template-columns: repeat(var(--fabric-count), minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 767.98px) {
-  .fabricsOdd .fabricGrid > li:last-child {
-    display: none;
-  }
-}
-
-/*
- * One to three fabrics (SIDES.md §5.2): the swatches keep their size, one column each of a
- * three-column grid from 768 px and a four-column grid from 1080 px, at the right; the heading and
- * a note in the house face take the columns they leave. On phones two columns as with more, and a
- * single swatch has the note and the link beside it.
- */
-.fabricsNote {
-  display: none;
-}
-
-@media (max-width: 767.98px) {
-  .fabricsOne {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto 1fr;
-    column-gap: 12px;
+  .makingInner {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+    gap: 64px;
+    align-items: stretch;
   }
 
-  .fabricsOne .sectionHead {
-    display: contents;
-  }
-
-  .fabricsOne .sectionHead .h2 {
-    grid-column: 1 / -1;
-    margin-bottom: 20px;
-  }
-
-  .fabricsOne .fabricsNote {
-    display: block;
-    grid-column: 2;
-    grid-row: 2;
-    font-family: var(--font-house-stack);
-    font-size: var(--fs-editorial);
-    line-height: 1.5;
-    color: var(--ink-muted);
-  }
-
-  .fabricsOne .sectionHead .textLink {
-    grid-column: 2;
-    grid-row: 3;
-    align-self: start;
-    margin-top: 8px;
-  }
-
-  .fabricsOne .fabricGrid {
-    grid-column: 1;
-    grid-row: 2 / span 2;
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (min-width: 768px) {
-  .fabricsShort {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 24px;
-    align-items: start;
-  }
-
-  .fabricsShort .sectionHead {
-    grid-column: span calc(3 - var(--fabric-count));
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-    margin: 0;
-    padding-top: 2px;
-  }
-
-  /* Three swatches fill a tablet's three columns: the heading stays above them. */
-  .fabricsThree .sectionHead {
-    grid-column: 1 / -1;
-    margin-bottom: 28px;
-  }
-
-  .fabricsShort .fabricGrid {
-    grid-column: span var(--fabric-count);
-    grid-template-columns: repeat(var(--fabric-count), minmax(0, 1fr));
-  }
-
-  .fabricsShort .fabricsNote {
-    display: block;
-    max-width: 22em;
-    font-family: var(--font-house-stack);
-    font-size: var(--fs-editorial);
-    line-height: 1.5;
-    color: var(--ink-muted);
-  }
-}
-
-@media (min-width: 1080px) {
-  .fabricsShort {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .fabricsShort .sectionHead,
-  .fabricsThree .sectionHead {
-    grid-column: span calc(4 - var(--fabric-count));
-    margin-bottom: 0;
+  .makingPaper {
+    min-height: 0;
   }
 }
 
@@ -761,28 +702,28 @@
   border-bottom: 0;
 }
 
-/* ───────── Services ───────── */
+/* ───────── Our services: delivery, returns and help with size ───────── */
 
+/*
+ * Three plain columns from 768 px, rows on phones: delivery and returns as the settings have them,
+ * each opening its help page, and help with size with the WhatsApp link. Their lines are in the shop
+ * face, so the amounts the settings decide can be stated.
+ */
 .services {
-  padding-top: var(--home-gap);
-  padding-bottom: 64px;
+  padding-bottom: clamp(64px, 40px + 6vw, 136px);
 }
 
-.servicesTitle {
-  margin-bottom: 16px;
-  font-size: var(--fs-h2);
-  font-weight: var(--fw-heading);
-  letter-spacing: var(--tracking-heading);
-  line-height: 1.1;
-}
-
-.servicesWide {
-  display: none;
+.services .h2 {
+  margin-bottom: 20px;
 }
 
 .servicesList {
   list-style: none;
   border-top: 1px solid var(--ink);
+}
+
+.servicesList > li {
+  border-bottom: 1px solid var(--hairline);
 }
 
 .serviceRow {
@@ -791,8 +732,7 @@
   align-items: center;
   gap: 16px;
   min-height: 56px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--hairline);
+  padding: 16px 0;
   font-size: var(--fs-body);
   line-height: 1.45;
   text-decoration: none;
@@ -804,82 +744,68 @@
 
 .serviceRow:hover .serviceName {
   text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
 }
 
 .serviceText {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .serviceName {
-  font-weight: 500;
+  font-family: var(--font-house-stack);
+  font-size: var(--fs-card);
+  font-weight: var(--fw-name);
+  line-height: 1.25;
 }
 
 .serviceDetail {
   font-size: var(--fs-ui);
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink-muted);
   text-wrap: pretty;
 }
 
-/* From 768 px: services as one plain sentence with inline links (Home board). */
+.serviceChevron {
+  flex: none;
+}
+
+.serviceHelp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px 0 8px;
+}
+
 @media (min-width: 768px) {
-  .services {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-top: 144px;
-    padding-bottom: 144px;
-    text-align: center;
-  }
-
-  .servicesTitle {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .servicesWide {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 36px;
-  }
-
-  .servicesSentence {
-    max-width: 24em;
-    font-family: var(--font-house-stack);
-    font-size: clamp(28px, 3.06vw, 44px);
-    line-height: 1.24;
-    letter-spacing: -0.01em;
-    text-wrap: balance;
-  }
-
-  .servicesLinks {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px 40px;
-    font-size: var(--fs-body);
-  }
-
-  .servicesLinks a {
-    text-underline-offset: 0.2em;
-  }
-
-  @media (pointer: coarse) {
-    .servicesLinks a {
-      display: inline-flex;
-      align-items: center;
-      min-height: var(--target-min);
-    }
+  .services .h2 {
+    margin-bottom: 28px;
   }
 
   .servicesList {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: clamp(24px, 3vw, 48px);
+  }
+
+  .servicesList > li {
+    border-bottom: 0;
+  }
+
+  .serviceRow {
+    align-items: flex-start;
+    height: 100%;
+    padding: 24px 0 0;
+  }
+
+  .serviceChevron {
+    margin-top: 4px;
+  }
+
+  .serviceHelp {
+    padding: 24px 0 0;
   }
 }

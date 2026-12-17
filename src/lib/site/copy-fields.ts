@@ -148,6 +148,7 @@ export function homeFields(home: HomeDocument): CopyField[] {
     ...photoFields(home.hero, 'hero'),
     ...photoFields(home.phoneHero, 'phoneHero'),
     { path: 'heroTitle', text: home.heroTitle, kind: 'text', face: 'serif' },
+    ...(home.label !== undefined ? [{ path: 'label', text: home.label, kind: 'text' as const, face: 'shop' as const }] : []),
     { path: 'headline.text', text: home.headline.text, kind: 'text', face: 'serif' },
     { path: 'intro', text: home.intro, kind: 'text', face: 'serif' },
     ...oneSideFields(home.introOneSide, 'introOneSide', { kind: 'text', face: 'serif' }),
@@ -162,17 +163,32 @@ export function homeFields(home: HomeDocument): CopyField[] {
 }
 
 export function homeBandsFields(bands: HomeBandsDocument): CopyField[] {
-  return bands.services ? servicesBandFields(bands.services) : []
+  return [...(bands.making ? makingBandFields(bands.making) : []), ...(bands.services ? servicesBandFields(bands.services) : [])]
 }
 
-/** Our services: the title and the sentence (from 768 px) are in the house face. */
+/** The making band: every word is in the house face, where amounts never go. */
+function makingBandFields(band: NonNullable<HomeBandsDocument['making']>): CopyField[] {
+  return [
+    { path: 'making.title', text: band.title, kind: 'text', face: 'serif' },
+    ...band.facts.flatMap((fact, i): CopyField[] => [
+      { path: `making.facts.${i}.title`, text: fact.title, kind: 'text', face: 'serif' },
+      { path: `making.facts.${i}.text`, text: fact.text, kind: 'text', face: 'serif' },
+    ]),
+  ]
+}
+
+/** Our services: the title is in the house face; the rows, the sentence and the link in the shop face, so the rows can state amounts. */
 function servicesBandFields(band: NonNullable<HomeBandsDocument['services']>): CopyField[] {
+  const row = (name: 'delivery' | 'returns', value: { name: string; text: string }): CopyField[] => [
+    { path: `services.${name}.name`, text: value.name, kind: 'text', face: 'serif' },
+    { path: `services.${name}.text`, text: value.text, kind: 'text', face: 'shop' },
+  ]
   return [
     { path: 'services.title', text: band.title, kind: 'text', face: 'serif' },
-    { path: 'services.sentence', text: band.sentence, kind: 'text', face: 'serif' },
+    { path: 'services.sentence', text: band.sentence, kind: 'text', face: 'shop' },
     { path: 'services.whatsappLink', text: band.whatsappLink, kind: 'text', face: 'shop' },
-    { path: 'services.delivery.name', text: band.delivery.name, kind: 'text', face: 'shop' },
-    { path: 'services.delivery.text', text: band.delivery.text, kind: 'text', face: 'shop' },
+    ...row('delivery', band.delivery),
+    ...(band.returns ? row('returns', band.returns) : []),
   ]
 }
 

@@ -1,7 +1,7 @@
 import 'server-only'
 
-import { asc, desc, eq, inArray } from 'drizzle-orm'
-import { servicesWith } from '@/content/campaign'
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { collectionKey, withEmptyWords } from '@/content/collections'
 import type { CollectionsDocument, HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues, tokenFacts, withFacts } from '@/lib/site/facts'
@@ -10,7 +10,7 @@ import { isProductShown, isStoryShown } from '@/lib/site/shown'
 import { SPECIAL_COLLECTIONS, type CollectionKind } from '@/lib/listing'
 import { scopeOf, type ShopState, type Side } from '@/lib/sides'
 import { db } from '../../db/client'
-import { categories, journalStories, products } from '../../db/schema'
+import { categories, fabrics, journalStories, products } from '../../db/schema'
 import { readStoredSettings } from '../../site/stored'
 import { documentHistory, readDocument, type EditableDocument } from './documents'
 import { editorContext, type EditorContext } from './editor'
@@ -24,6 +24,13 @@ import { pickedProducts, type PickedProduct } from './products'
  * shown on the shop now, src/lib/site/shown.ts), the stories the journal band can offer, and every
  * collection of each side (its categories, New in and Sale). Client components get plain data.
  */
+
+/** A fabric the fabric story can tell, with how many shirts are on sale in it (none: the band tells another). */
+export interface FabricChoice {
+  slug: string
+  name: string
+  shirts: number
+}
 
 /** A story the journal band can show: on the journal now. */
 export interface StoryChoice {
@@ -48,6 +55,8 @@ export interface HomeEditorData {
   state: ShopState
   /** Our services, the band both pages share: whether a draft of it is waiting. */
   bandsHasDraft: boolean
+  /** Every fabric, in the catalogue's order, for the fabric story. */
+  fabrics: FabricChoice[]
 }
 
 /*
@@ -61,8 +70,11 @@ export function homeWithDefaults(side: Side, value: HomeDocument): HomeDocument 
 }
 
 export function bandsWithDefaults(value: HomeBandsDocument): HomeBandsDocument {
-  // Our services as the shop shows it, its facts kept as facts.
-  return { ...value, services: value.services ?? servicesWith(tokenFacts) }
+  // The bands as the shop shows them, their facts kept as facts: a part or row stored before it was
+  // editable reads as the starting words.
+  const starting = servicesWith(tokenFacts)
+  const services = value.services ? { ...value.services, returns: value.services.returns ?? starting.returns } : starting
+  return { ...value, making: value.making ?? structuredClone(MAKING_BAND), services }
 }
 
 export function collectionsWithDefaults(value: CollectionsDocument): CollectionsDocument {
@@ -105,13 +117,14 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
   const document = await readDocument(key)
   const value = document.value as HomeDocument
   const slugs = [...(value.look ?? []), value.categoryFeature?.slug].filter((s): s is string => Boolean(s))
-  const [history, context, picked, stories, settings, bands] = await Promise.all([
+  const [history, context, picked, stories, settings, bands, fabricChoices] = await Promise.all([
     documentHistory(key),
     editorContext(),
     productsFor(slugs),
     journalBandChoices(),
     readStoredSettings(),
     readDocument('home.bands'),
+    fabricStoryChoices(),
   ])
   const scope = scopeOf(settings.sides)
   return {
@@ -123,7 +136,20 @@ export async function loadHomeEditor(side: Side): Promise<HomeEditorData> {
     stories,
     state: scope.state,
     bandsHasDraft: bands.info.hasDraft,
+    fabrics: fabricChoices,
   }
+}
+
+/** Every fabric with the number of shirts on sale in it, in the catalogue's order (uncached: the office reads fresh). */
+async function fabricStoryChoices(): Promise<FabricChoice[]> {
+  return db
+    .select({
+      slug: fabrics.slug,
+      name: fabrics.name,
+      shirts: sql<number>`(select count(*)::int from ${products} p where p.fabric_id = ${fabrics}.${sql.identifier('id')} and p.status = 'active')`,
+    })
+    .from(fabrics)
+    .orderBy(asc(fabrics.sort), asc(fabrics.id))
 }
 
 /** Our services, the band both home pages share, for its editor. */

@@ -181,6 +181,21 @@ export function fabricsForm(count: number): FabricsForm {
 /** The note beside two or three swatches (SIDES.md §5.2). */
 export const FABRICS_NOTE = 'Where each fabric is woven, what it weighs, and what we make from it.'
 
+/* ───────────────────────── New in and the fabric story ───────────────────────── */
+
+/** New in shows the three newest shirts beside the headline, as the brand's mock does; the link leads to every one. */
+export const NEW_IN_SHOWN = 3
+
+/**
+ * The fabric the fabric story tells: the one chosen in the office while a shirt is on sale in it,
+ * otherwise the first fabric (in the catalogue's order) that has one, so the band never tells a
+ * cloth the shop does not sell. None when no fabric has a shirt on sale: the band is left out.
+ */
+export function fabricStoryFor<F extends { slug: string; count: number }>(chosen: string | undefined, fabrics: readonly F[]): F | null {
+  const sold = fabrics.filter((fabric) => fabric.count > 0)
+  return sold.find((fabric) => fabric.slug === chosen) ?? sold[0] ?? null
+}
+
 /* ───────────────────────── The journal band ───────────────────────── */
 
 /** The stories the band can hold. */

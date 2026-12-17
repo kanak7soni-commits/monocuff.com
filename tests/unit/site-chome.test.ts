@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { campaigns, services } from '@/content/campaign'
+import { campaigns, MAKING_BAND, services } from '@/content/campaign'
 import { collectionFieldLabel } from '@/app/(admin)/admin/(office)/site/collections/labels'
 import { collectionWordsWith, emptyCollection, emptySentence, lookRowFor, withEmptyWords } from '@/content/collections'
 import { collectionsDocumentSchema, homeBandsSchema, homeDocumentSchema } from '@/lib/site/content'
@@ -10,11 +10,13 @@ import {
   addressShown,
   chalkProblem,
   defaultHomeTitle,
+  fabricStoryFor,
   fabricsForm,
   headlineWords,
   heroModelLine,
   journalBand,
   lookModelLine,
+  NEW_IN_SHOWN,
   primaryLink,
   secondaryLink,
   shownPicks,
@@ -85,43 +87,77 @@ describe('the stored home pages and collection words', () => {
     expect(homeFields(page.data!).some((f) => f.path.startsWith('gifts'))).toBe(false)
   })
 
-  it('keep Our services in the bands, with what monocuff offers: help with size, delivery and returns (MONOCUFF.md §8)', () => {
-    // The days and the delivery promise follow Settings, Policies as facts. The fitting link and the
-    // alterations and repairs rows are gone with the services they offered.
+  it('keep Our services in the bands, with what monocuff offers: delivery, returns and help with size (MONOCUFF.md §8)', () => {
+    // The amounts and days follow Settings, Policies as facts. The fitting link and the alterations
+    // and repairs rows are gone with the services they offered.
     expect(services).toStrictEqual({
-      title: 'Our services',
+      title: 'Delivery and returns',
       sentence: 'If you are between two sizes, ask us before you order and we will help you choose.',
       whatsappLink: 'Chat with us on WhatsApp',
       // Delivery is free from ₹999 (MONOCUFF.md §5), said in the row, in the shop face.
-      delivery: { name: 'Delivery and returns', text: 'Free delivery on orders of ₹999 or more. Free returns within 15\u00a0days, with doorstep pickup.' },
+      delivery: { name: 'Delivery', text: 'Standard delivery is free on orders of ₹999 or more, and ₹79 below that. Orders leave us on the next working day.' },
+      returns: { name: 'Returns and exchanges', text: 'Free returns within 15\u00a0days of delivery, collected from your door. Exchanging for another size is free too.' },
     })
     const stored = startingDocument('home.bands').services!
-    expect(stored.delivery.text).toContain('within {{returnDays}}\u00a0days')
-    // The promise words itself from the money rules: "Free delivery across India" once delivery costs nothing.
-    expect(stored.delivery.text).toContain('{{freeDeliveryPromise}}')
-    expect(resolveFacts(stored, { ...startingFacts, returnDays: '21', freeDeliveryPromise: 'Free delivery on orders of ₹1,499 or more' }).delivery.text).toBe(
-      'Free delivery on orders of ₹1,499 or more. Free returns within 21\u00a0days, with doorstep pickup.',
-    )
-    const free = factValues({ ...startingSettings, policies: { ...startingSettings.policies, standardFee: 0 } })
-    expect(resolveFacts(stored, free).delivery.text).toBe('Free delivery across India. Free returns within 15\u00a0days, with doorstep pickup.')
-    // Every word of it is checked before saving: the title and sentence are in the house serif.
+    expect(stored.returns?.text).toContain('within {{returnDays}}\u00a0days')
+    // The delivery rule words itself from the money rules: "free on every order" once delivery costs nothing.
+    expect(stored.delivery.text).toContain('{{deliveryCharges}}')
+    const dearer = factValues({ ...startingSettings, policies: { ...startingSettings.policies, freeDeliveryFrom: 1_499_00, standardFee: 99_00, returnDays: 21 } })
+    expect(resolveFacts(stored, dearer).delivery.text).toBe('Standard delivery is free on orders of ₹1,499 or more, and ₹99 below that. Orders leave us on the next working day.')
+    expect(resolveFacts(stored, dearer).returns?.text).toContain('within 21\u00a0days')
+    for (const change of [{ standardFee: 0 }, { freeDeliveryFrom: 0 }]) {
+      const free = factValues({ ...startingSettings, policies: { ...startingSettings.policies, ...change } })
+      expect(resolveFacts(stored, free).delivery.text).toBe('Standard delivery is free on every order. Orders leave us on the next working day.')
+    }
+    // Every word of it is checked before saving: the title and the rows' names are in the house face;
+    // the rows' lines, help with size and the link in the shop face, so the lines can state amounts.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('services.'))
-    expect(fields.map((f) => f.path)).toEqual(['services.title', 'services.sentence', 'services.whatsappLink', 'services.delivery.name', 'services.delivery.text'])
-    expect(fields.filter((f) => f.face === 'serif').map((f) => f.path)).toEqual(['services.title', 'services.sentence'])
-    const amount = { ...stored, sentence: 'Delivery from {{deliveryFee}}.' }
-    expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.sentence']).toMatch(/house typeface/)
+    expect(fields.map((f) => f.path)).toEqual(['services.title', 'services.sentence', 'services.whatsappLink', 'services.delivery.name', 'services.delivery.text', 'services.returns.name', 'services.returns.text'])
+    expect(fields.filter((f) => f.face === 'serif').map((f) => f.path)).toEqual(['services.title', 'services.delivery.name', 'services.returns.name'])
+    const amount = { ...stored, title: 'Delivery from {{deliveryFee}}' }
+    expect(problemsByField(checkCopy(homeBandsFields({ ...startingDocument('home.bands'), services: amount }), { facts: startingFacts }))['services.title']).toMatch(/house typeface/)
+    // A value stored before the returns row was editable still parses, and the office fills the row in.
+    const older = homeBandsSchema.parse({ services: { title: 'Our services', sentence: stored.sentence, whatsappLink: stored.whatsappLink, delivery: stored.delivery } })
+    expect(older.services?.returns).toBeUndefined()
+    expect(older.making).toBeUndefined()
   })
 
-  it('carry monocuff’s starting values (MONOCUFF.md §3, §8): the men’s page, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
+  it('keep the making band in the bands: three plain facts true of every shirt, none of the brand package’s unconfirmed ones (DESIGN.md §7, §16)', () => {
+    expect(startingDocument('home.bands').making).toStrictEqual(MAKING_BAND)
+    expect(MAKING_BAND.facts.map((f) => f.title)).toEqual(['Cotton and linen only', 'One size chart', 'Made in India'])
+    expect(JSON.stringify(MAKING_BAND)).not.toMatch(/two-ply|single-needle|thread|green|Bengaluru|washed before cutting/i)
+    // Every word is in the house face: no amounts.
+    const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('making.'))
+    expect(fields.length).toBe(7)
+    expect(fields.every((f) => f.face === 'serif')).toBe(true)
+    // One to three facts.
+    expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [] } }).error?.issues[0]?.message).toBe('Add at least one fact.')
+    expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [...MAKING_BAND.facts, MAKING_BAND.facts[0]] } }).error?.issues[0]?.message).toBe('Keep it to three facts.')
+    expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [MAKING_BAND.facts[0]] } }).success).toBe(true)
+  })
+
+  it('carry monocuff’s starting values (MONOCUFF.md §3, §8): the brand mock’s words, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
     expect(campaigns.men.title).toBe('Men’s shirts')
-    expect(campaigns.men.look).toEqual(['the-oxford-shirt'])
+    // The brand's mock: the neck label, "We only make shirts." with the stitch under one word, and
+    // the cuff where the drawn cuff will go (design/brand/mock-desktop.png).
+    expect(campaigns.men.label).toBe('Made in India')
+    expect(campaigns.men.headline).toEqual({ text: 'We only make shirts.', chalk: 'only' })
+    expect(campaigns.men.hero.src).toBe('/images/products/the-chambray-shirt/light-blue-cuff.jpg')
+    expect(campaigns.men.look).toEqual(['the-chambray-shirt'])
+    expect(campaigns.men.fabric).toBe('oxford-cotton')
+    // The paragraph states facts a buyer can check, and none the shop cannot: no city of making.
+    expect(campaigns.men.intro).toMatch(/S to 3XL/)
+    expect(campaigns.men.intro).toMatch(/made in India/)
+    expect(campaigns.men.intro).not.toMatch(/Bengaluru|collar sizes|cut and sewn in/)
     expect(campaigns.men).not.toHaveProperty('gifts')
     expect(startingDocument('home.men')).not.toHaveProperty('gifts')
-    expect(Object.keys(startingDocument('home.bands'))).toEqual(['services'])
+    expect(Object.keys(startingDocument('home.bands'))).toEqual(['making', 'services'])
     expect(campaigns.men.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts' })
+    // Help with size before anything else (MONOCUFF.md §2.5).
+    expect(campaigns.men.secondary).toEqual({ label: 'Find your size', href: '/help/size-guide' })
     expect(campaigns.women).toStrictEqual(campaigns.men)
     expect(startingDocument('home.women')).toStrictEqual(startingDocument('home.men'))
-    expect(startingDocument('home.men').intro).toContain('within {{returnDays}} days')
+    expect(startingDocument('home.men').description).toContain('within {{returnDays}} days')
     expect(campaigns.men.introOneSide).toBeUndefined()
     expect(campaigns.men.secondaryOneSide).toBeUndefined()
     // The announcement states the money rules (MONOCUFF.md §5, §8), its amount and days as facts.
@@ -133,6 +169,17 @@ describe('the stored home pages and collection words', () => {
     expect(withFacts(store.announcement.shortText, fromNothing)).toBe('Free delivery across India')
     expect(defaultHomeTitle()).toBe(campaigns.men.title)
     expect(startingDocument('collections').empty?.categoryOneSide.men).toEqual({ before: 'We have no', after: 'in the shop yet.' })
+  })
+
+  it('keep the neck label and the fabric story optional, so a home page stored before them still parses', () => {
+    const { label, fabric, ...older } = startingDocument('home.men')
+    expect([label, fabric]).toEqual(['Made in India', 'oxford-cotton'])
+    const parsed = homeDocumentSchema.parse(older)
+    expect(parsed.label).toBeUndefined()
+    expect(parsed.fabric).toBeUndefined()
+    expect(homeDocumentSchema.safeParse({ ...older, label: 'A neck label far longer than thirty letters' }).success).toBe(false)
+    // The label is in the shop face, checked like every word.
+    expect(homeFields(homeDocumentSchema.parse(startingDocument('home.men'))).find((f) => f.path === 'label')).toMatchObject({ face: 'shop', text: 'Made in India' })
   })
 
   it('refuse a piece or a story twice, a fifth story, and a second shop-the-look row for one collection', () => {
@@ -333,5 +380,34 @@ describe('a collection’s editor', () => {
     expect(collectionFieldLabel('lookRows.0')).toBe('Shop the look')
     // A label already written for staff (another collection's problem) stays as it is.
     expect(collectionFieldLabel('The shop-the-look row of Knitwear (Men)')).toBe('The shop-the-look row of Knitwear (Men)')
+  })
+})
+
+describe('the fabric story and New in', () => {
+  const fabrics = [
+    { slug: 'oxford-cotton', count: 2 },
+    { slug: 'cotton-poplin', count: 0 },
+    { slug: 'cotton-linen', count: 3 },
+  ]
+
+  it('tells the fabric chosen in the office while a shirt is on sale in it', () => {
+    expect(fabricStoryFor('cotton-linen', fabrics)?.slug).toBe('cotton-linen')
+    expect(fabricStoryFor('oxford-cotton', fabrics)?.slug).toBe('oxford-cotton')
+  })
+
+  it('tells the first fabric with a shirt on sale when none is chosen, or the chosen one has none or is gone', () => {
+    expect(fabricStoryFor(undefined, fabrics)?.slug).toBe('oxford-cotton')
+    expect(fabricStoryFor('cotton-poplin', fabrics)?.slug).toBe('oxford-cotton')
+    expect(fabricStoryFor('washed-silk', fabrics)?.slug).toBe('oxford-cotton')
+    expect(fabricStoryFor('cotton-poplin', [{ slug: 'cotton-poplin', count: 0 }, { slug: 'denim', count: 1 }])?.slug).toBe('denim')
+  })
+
+  it('leaves the band out while no fabric has a shirt on sale', () => {
+    expect(fabricStoryFor('oxford-cotton', [{ slug: 'oxford-cotton', count: 0 }])).toBeNull()
+    expect(fabricStoryFor(undefined, [])).toBeNull()
+  })
+
+  it('shows three new shirts beside the headline, as the brand’s mock does', () => {
+    expect(NEW_IN_SHOWN).toBe(3)
   })
 })

@@ -1,13 +1,17 @@
 /**
- * The starting content of the home pages (the office's Site, Home pages edits the live ones, stored
- * as the documents home.women, home.men and home.bands): for each side the photograph, the season's
- * headline and paragraph, the look shown in the photograph, the photograph beside "Shop by
- * category" and the words search engines show; and Our services, the band both pages share. Words
- * follow the Home (women) and MHome (men) boards; prices, counts and sizes come from the catalogue
- * when the page is built. "Wording for one side" follows spec/SIDES.md §5 (with both sides open the
- * page reads as the boards). monocuff has no gifting season, no atelier and no fittings,
- * alterations or repairs (MONOCUFF.md §8): the gifting band, the atelier band and those rows of Our
- * services are gone.
+ * The starting content of the home page (the office's Site, Home pages edits the live one, stored as
+ * the documents home.men, home.women and home.bands), in the order of the brand's mocks
+ * (design/brand/mock-desktop.png, mock-phone.png) and DESIGN.md §7: the picture beside the headline,
+ * with its neck label, a short factual paragraph and links; New in beside them; the picture beside
+ * Shop by category; the fabric the fabric story tells; the making band's three facts; Our services
+ * (delivery, returns and help with size, worded by the facts so they read right at ₹0); and the words
+ * search engines show. Prices, counts and sizes come from the catalogue when the page is built.
+ * monocuff has no gifting season, no atelier and no fittings, alterations or repairs (MONOCUFF.md §8):
+ * no band offers them.
+ *
+ * The pictures are generated stand-ins until the pictures are drawn and photographed (MONOCUFF.md
+ * §2.7, §4.5): the hero shows the Chambray Shirt's cuff where the drawn cuff will go, and the making
+ * band leaves its marker paper empty for its drawing.
  */
 
 import images from '@/data/images.json'
@@ -43,7 +47,9 @@ export interface Campaign {
   heroTitle: string
   /** Catalogue slugs of the pieces worn in the photograph, in order. */
   look: string[]
-  /** The display headline, with the one word that carries the tailor's chalk mark. */
+  /** The neck label above the headline: one short fact. */
+  label: string
+  /** The display headline, with the one word that carries the running stitch. */
   headline: { text: string; chalk: string }
   intro: string
   /** The paragraph while the shop sells this side only (spec/SIDES.md §5): left out, the paragraph stands. */
@@ -56,6 +62,8 @@ export interface Campaign {
   secondaryOneSide?: { women?: CampaignLink; men?: CampaignLink }
   /** The product photographed beside "Shop by category". */
   categoryFeature: { slug: string; position?: string }
+  /** The fabric the fabric story tells (a fabric's address). */
+  fabric: string
 }
 
 const credit = (src: string) => (images as Record<string, { credit?: string }>)[src]?.credit
@@ -78,27 +86,31 @@ export function photoCredit(src: string): string | null {
  * flat-lays until the editorial photographs arrive.
  */
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
+  // The Chambray Shirt's cuff stands in for the drawn cuff of the brand's hero (design/brand/imagery.md).
+  const cuff = '/images/products/the-chambray-shirt/light-blue-cuff.jpg'
   const shirts: Campaign = {
     title: 'Men’s shirts',
-    description: 'Shirts for men in Oxford cotton, cotton-linen, poplin and denim, made in India, in sizes S to 3XL.',
+    description: `Men’s shirts and nothing else: Oxford, linen, poplin, denim and chambray, in sizes S to 3XL, made in India. Free returns within ${f.returnDays} days.`,
     hero: {
-      src: '/images/products/the-oxford-shirt/sky-front.jpg',
-      alt: 'The Oxford Shirt in sky, laid flat, seen from the front',
-      position: '50% 30%',
+      src: cuff,
+      alt: 'The cuff of the Chambray Shirt in light blue, close up, with its single button',
+      position: '50% 50%',
     },
     phoneHero: {
-      src: '/images/products/the-oxford-shirt/sky-front.jpg',
-      alt: 'The Oxford Shirt in sky, laid flat, seen from the front',
-      position: '50% 40%',
+      src: cuff,
+      alt: 'The cuff of the Chambray Shirt in light blue, close up, with its single button',
+      position: '50% 55%',
     },
-    heroTitle: 'The Oxford Shirt in sky.',
-    look: ['the-oxford-shirt'],
-    headline: { text: 'Shirts for every day', chalk: 'Shirts' },
+    heroTitle: 'The Chambray Shirt in light blue, the cuff closed.',
+    look: ['the-chambray-shirt'],
+    label: 'Made in India',
+    headline: { text: 'We only make shirts.', chalk: 'only' },
     intro:
-      `Oxford cotton for the office, cotton-linen for the heat, poplin for occasions and denim for the weekend. Every shirt is made in India, in sizes S to 3XL, and can be returned within ${f.returnDays} days.`,
+      'Oxford, linen, poplin, denim and chambray, and a Cuban collar for hot days. Six sizes, S to 3XL, each named for the chest it fits, from 38 to 48 inches. Every shirt is made in India.',
     primary: { label: 'Shop Oxford shirts', href: '/men/oxford-shirts' },
-    secondary: { label: 'See what is new', href: '/men/new-in' },
+    secondary: { label: 'Find your size', href: '/help/size-guide' },
     categoryFeature: { slug: 'the-linen-shirt', position: '50% 30%' },
+    fabric: 'oxford-cotton',
   }
   return { women: shirts, men: shirts }
 }
@@ -106,17 +118,34 @@ export function campaignsWith(f: FactValues): Record<Side, Campaign> {
 export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
 
 /**
- * The services band at the foot of both home pages (Our services), with each fact's value from
- * `f`. The days stay with their number on a no-break space, as the band has always set them.
- * Delivery is free from the free-delivery threshold (MONOCUFF.md §5): the amount is stated in the
- * delivery row, in the shop face, never in the sentence, which is set in the house face.
+ * The making band (DESIGN.md §7): three plain facts about how the shirts are made, each true of the
+ * whole catalogue (its compositions, its one size chart, its country of origin). The brand package's
+ * facts (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner to
+ * confirm them (DESIGN.md §16, MONOCUFF.md §2.6), so none is stated. Its words hold no facts.
+ */
+export const MAKING_BAND = {
+  title: 'How our shirts are made',
+  facts: [
+    { title: 'Cotton and linen only', text: 'Every shirt is woven cotton, or linen and cotton together. Nothing synthetic.' },
+    { title: 'One size chart', text: 'Six sizes, S to 3XL, each named for the chest it fits in inches, and every shirt measured at four points.' },
+    { title: 'Made in India', text: 'Every shirt is made in India, and its page gives the month and year it was made.' },
+  ],
+}
+
+/**
+ * Our services, near the foot of both home pages, with each fact's value from `f`: delivery and
+ * returns as the settings have them, and help with size. {{deliveryCharges}} words the delivery rule
+ * itself ("free on every order" once the fee or the threshold is ₹0, MONOCUFF.md §5), so the row never
+ * reads "orders of ₹0 or more". The days stay with their number on a no-break space, as the band has
+ * always set them.
  */
 export function servicesWith(f: FactValues) {
   return {
-    title: 'Our services',
+    title: 'Delivery and returns',
     sentence: 'If you are between two sizes, ask us before you order and we will help you choose.',
     whatsappLink: 'Chat with us on WhatsApp',
-    delivery: { name: 'Delivery and returns', text: `${f.freeDeliveryPromise}. Free returns within ${f.returnDays}\u00a0days, with doorstep pickup.` },
+    delivery: { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders leave us on the next working day.` },
+    returns: { name: 'Returns and exchanges', text: `Free returns within ${f.returnDays}\u00a0days of delivery, collected from your door. Exchanging for another size is free too.` },
   }
 }
 

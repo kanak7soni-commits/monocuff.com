@@ -131,9 +131,9 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
 
     // The chalk word is chosen from the headline's words; a word no longer there is pointed out.
     const chalk = page.getByRole('group', { name: 'The word with the chalk mark' })
-    await expect(chalk.getByRole('radio', { name: 'Shirts', exact: true })).toBeChecked()
+    await expect(chalk.getByRole('radio', { name: 'only', exact: true })).toBeChecked()
     await page.getByRole('textbox', { name: 'Headline', exact: true }).fill('Cotton for the heat and for work')
-    await expect(chalk.getByText('“Shirts” is no longer in the headline. Choose the word to mark again.')).toBeVisible()
+    await expect(chalk.getByText('“only” is no longer in the headline. Choose the word to mark again.')).toBeVisible()
     // Each word is a radio button drawn as the word itself: press the word.
     await chalk.locator('label').filter({ hasText: /^heat$/ }).click()
     await expect(chalk.getByRole('radio', { name: 'heat', exact: true })).toBeChecked()
@@ -147,8 +147,8 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
     const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
     await shop.goto('/')
     const shopTitle = shop.getByRole('heading', { level: 1 })
-    await expect(shopTitle).toHaveText('Shirts for every day')
-    await expect(chalkWord(shopTitle)).toHaveText('Shirts')
+    await expect(shopTitle).toHaveText('We only make shirts.')
+    await expect(chalkWord(shopTitle)).toHaveText('only')
 
     // The preview: the real home page with the draft, for staff only.
     await expect(page.getByRole('link', { name: /Preview/ })).toHaveAttribute('href', '/admin/preview/home/men')
@@ -175,7 +175,7 @@ test('the home page’s headline and chalk word: a draft, previewed, the shop un
   }
   const check = await browser.newPage()
   await check.goto('/')
-  await expect(check.getByRole('heading', { level: 1 })).toHaveText('Shirts for every day')
+  await expect(check.getByRole('heading', { level: 1 })).toHaveText('We only make shirts.')
   await check.close()
 })
 
@@ -284,9 +284,11 @@ test('no gifting band: the home page shows none, and its editors offer no gifts 
   await expect(page.getByRole('group', { name: /gifts/i })).toHaveCount(0)
   await expect(page.getByText(/gifting|atelier band/i)).toHaveCount(0)
 
-  // The band both pages share is Our services, and nothing else.
+  // The bands both pages share are the making band and Our services, and nothing else.
   await page.goto('/admin/site/home/bands')
   await expect(page.getByRole('heading', { level: 1, name: 'Our services' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'The making band' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Our services' })).toBeVisible()
   await expect(page.getByRole('switch', { name: /gifting/i })).toHaveCount(0)
   await expect(page.getByRole('region', { name: /gifting|atelier/i })).toHaveCount(0)
 })

@@ -1,12 +1,14 @@
 import type { CSSProperties } from 'react'
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
-import { servicesWith } from '@/content/campaign'
+import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { nameInSentence } from '@/lib/listing'
+import { stockLine } from '@/lib/product-display'
+import { swatchAlt } from '@/lib/site/catalogue'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues } from '@/lib/site/facts'
-import { FABRICS_NOTE, fabricsForm, heroModelLine, splitHeadline } from '@/lib/site/home'
+import { fabricStoryFor, heroModelLine, NEW_IN_SHOWN, splitHeadline } from '@/lib/site/home'
 import { derivedSettings, type SiteSettings } from '@/lib/site/settings'
 import { scopeOf } from '@/lib/sides'
 import { siteJsonLd } from '@/lib/structured-data'
@@ -16,9 +18,9 @@ import { homePicks, photographCredit } from '@/server/site/home'
 import type { Side } from '@/theme/store'
 import { Button } from '@/ui/Button'
 import { ChalkUnderline } from '@/ui/ChalkUnderline'
-import { FabricCard } from '@/ui/FabricCard'
 import { Icon } from '@/ui/Icon'
 import { JsonLd } from '@/ui/JsonLd'
+import { PatternPaper } from '@/ui/PatternPaper'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
@@ -28,25 +30,27 @@ import { WovenLabel } from '@/ui/WovenLabel'
 import styles from './home.module.css'
 
 /*
- * The Women and Men home pages (Home and MHome boards), shared by the shop's page and the staff
- * preview of a draft (/admin/preview/home/[side]). The words, photographs and picks are the home
- * documents (Site, Home pages: home.women, home.men, home.bands), facts filled in; everything else
- * is catalogue content: categories and their counts, new arrivals, the fabrics, the prices. Every
- * read is cached, so the shop's page is prerendered with the static shell. The viewer's own state
- * (wishlist hearts, the bag) is filled in by the shop frame.
+ * The home page (the brand's mocks, design/brand/mock-desktop.png and mock-phone.png, with
+ * DESIGN.md §7), shared by the shop's page and the staff preview of a draft
+ * (/admin/preview/home/[side]). In order: the picture beside the headline, with its neck label, the
+ * paragraph and links, and New in beside them from 1080 px (below them before); Shop by category;
+ * the fabric story; the making band; Our services (delivery, returns and help with size); and the
+ * journal's guides. The words, pictures and picks are the home documents (Site, Home pages: home.men,
+ * home.bands), facts filled in; everything else is catalogue content: categories and their counts,
+ * new arrivals, the fabric's swatch and words, the prices. Every read is cached, so the shop's page is
+ * prerendered with the static shell. The viewer's own state (wishlist hearts, the bag) is filled in
+ * by the shop frame.
  *
- * Bands follow how much they hold (spec/SIDES.md §5): Shop by fabric beside its heading with one
- * to three swatches, the journal's lead across the band when no row is left beside it, the look
- * with pieces left out, and the stand-ins of §5.4 for a pick that is no longer shown. monocuff has
- * no gifting season, no atelier and no fittings, alterations or repairs (MONOCUFF.md §8): the
- * gifting band and its row under Shop by category, the atelier band, and the fitting link and the
- * alterations and repairs rows of Our services are gone.
+ * Bands follow how much they hold (spec/SIDES.md §5): New in with fewer than three, the journal's
+ * lead across the band when no row is left beside it, the look with pieces left out, the stand-ins
+ * of §5.4 for a pick that is no longer shown, and no fabric story while no fabric has a shirt on
+ * sale. monocuff has no gifting season, no atelier and no fittings, alterations or repairs
+ * (MONOCUFF.md §8): no band offers them. The drawn cuff of the hero and the making band's drawing
+ * are for the pictures to come: the hero shows a generated close-up of a cuff until then, and the
+ * making band's marker paper is left empty.
  */
 
 const items = (n: number) => (n === 1 ? '1 item' : `${n} items`)
-
-/** Our services' rows and the fixed page each opens; the words are the bands document's. */
-const SERVICE_ROWS = [{ key: 'delivery', href: '/help/delivery' }] as const
 
 export interface HomeViewProps {
   side: Side
@@ -67,7 +71,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   // office's preview of a side turned off or on (spec/SIDES.md §20.8).
   const [categories, newShown, newCount, fabrics, lookPieces, lead, feature, heroCredit] = await Promise.all([
     getCategories(side, scope),
-    listProducts({ side, isNew: true, limit: 4 }, scope),
+    listProducts({ side, isNew: true, limit: NEW_IN_SHOWN }, scope),
     countNewArrivals(side, scope),
     getFabrics(scope),
     getLookPieces(picks.look, scope),
@@ -81,47 +85,36 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
     getCardStock(newShown.map((p) => p.id)),
     newShown.length === 1 ? getProduct(newShown[0]!.slug, scope) : null,
   ])
-  const featureImage = newFeature?.images.find((i) => i.role === 'gallery') ?? null
-  const newHeadSpan = featureImage ? 1 : 4 - newShown.length
+  const featureImage = newFeature?.images.find((i) => i.role === 'gallery' || i.role === 'alternate') ?? null
+  const newHeadSpan = featureImage ? 1 : NEW_IN_SHOWN - newShown.length
   const lineFor = (p: ProductCardData) => (stock[p.id] ? stockLine(stock[p.id]!) : null)
 
   const shownCategories = categories.filter((c) => c.count > 0)
-  const shownFabrics = fabrics.filter((f) => f.count > 0)
-  const fabricForm = fabricsForm(shownFabrics.length)
-  // A bands value stored before Our services was editable reads as the starting words.
-  const services = bands.services ?? servicesWith(factValues(settings))
+  const fabric = fabricStoryFor(home.fabric, fabrics)
+  // A bands value stored before a part or row was editable reads as the starting words.
+  const starting = servicesWith(factValues(settings))
+  const services = bands.services ?? starting
+  const rows = [
+    { key: 'delivery', href: '/help/delivery', ...services.delivery },
+    { key: 'returns', href: '/help/returns', ...(services.returns ?? starting.returns) },
+  ]
+  const making = bands.making ?? MAKING_BAND
 
   const heroCaption = [heroModelLine(lead?.details.model), heroCredit].filter(Boolean).join(' ')
   const { lead: leadStory, rows: moreStories } = picks.journal
   // One-side shops name no side above a story: its category, as on the journal (spec/SIDES.md §5).
   const storyKicker = (story: { category: string }) => (scope.only ? story.category : undefined)
-
-  // The category index, shown once: after "New in" on phones (MHome) and before it from 768 px (Home).
-  const categoryIndex = (
-    <ul className={styles.categoryList}>
-      {shownCategories.map((c) => (
-        <li key={c.slug}>
-          <Link href={`/${side}/${c.slug}`} className={styles.categoryRow}>
-            <span className={styles.categoryName}>{c.name}</span>
-            <span className={styles.categoryMeta}>
-              {items(c.count)}
-              <Icon name="chevron-right" size={16} className={styles.chevron} />
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  )
+  const cardColumns = { phone: 2, tablet: 3, desktop: 3 } as const
 
   return (
     <div className={styles.home}>
       <JsonLd data={siteJsonLd(settings)} />
 
-      {/* ───────── Campaign ───────── */}
-      <section aria-labelledby="home-title" className={styles.campaign}>
-        <figure className={styles.hero}>
+      {/* ───────── The picture, the headline and New in ───────── */}
+      <section aria-labelledby="home-title" className={`page-width ${styles.hero}`}>
+        <figure className={styles.heroFigure}>
           <HeroPicture home={home} />
-          <figcaption className={`page-width ${styles.heroCaption}`}>
+          <figcaption className={styles.heroCaption}>
             <span>
               <i className={styles.heroTitle}>{home.heroTitle}</i> {heroCaption}
             </span>
@@ -141,31 +134,81 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           </figcaption>
         </figure>
 
-        <div className={`page-width ${styles.intro}`}>
-          <div className={styles.headline}>
-            <WovenLabel>{settings.store.season}</WovenLabel>
-            <h1 id="home-title" className={styles.display}>
-              <Headline text={home.headline.text} chalk={home.headline.chalk} />
-            </h1>
-          </div>
-          <div className={styles.introText}>
-            <p className={styles.introParagraph}>{picks.intro}</p>
-            <div className={styles.introActions}>
-              <Button href={picks.primary.href} className={styles.primary}>
-                {picks.primary.label}
-              </Button>
-              {picks.secondary ? (
-                <Link href={picks.secondary.href} className={styles.textLink}>
-                  {picks.secondary.label}
-                </Link>
-              ) : null}
-            </div>
+        <div className={styles.heroText}>
+          <WovenLabel>{home.label ?? settings.store.season}</WovenLabel>
+          <h1 id="home-title" className={styles.display}>
+            <Headline text={home.headline.text} chalk={home.headline.chalk} />
+          </h1>
+          <p className={styles.introParagraph}>{picks.intro}</p>
+          <div className={styles.introActions}>
+            <Button href={picks.primary.href} variant="secondary" className={styles.primary}>
+              {picks.primary.label}
+            </Button>
+            {picks.secondary ? (
+              <Link href={picks.secondary.href} className={styles.textLink}>
+                {picks.secondary.label}
+              </Link>
+            ) : null}
           </div>
         </div>
+
+        {newShown.length ? (
+          <section
+            aria-labelledby="home-new"
+            className={[
+              styles.newIn,
+              newShown.length < NEW_IN_SHOWN ? styles.newShort : null,
+              newShown.length < NEW_IN_SHOWN && !featureImage ? styles.newBeside : null,
+              featureImage ? styles.newOne : null,
+              // An odd number on phones: the last is left to "Shop all new arrivals", so the rows of two stay full.
+              newShown.length > 1 && newShown.length % 2 ? styles.newOdd : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={{ '--new-count': newShown.length, '--new-head': newHeadSpan } as CSSProperties}
+          >
+            <div className={styles.sectionHead}>
+              <h2 id="home-new" className={styles.h2}>
+                New in
+              </h2>
+              {newShown.length < NEW_IN_SHOWN ? (
+                <p className={styles.newNote}>
+                  New for {settings.store.season}: {pieceList(newShown.map((p) => inSentence(p.name)))}.
+                </p>
+              ) : null}
+              <Link href={`/${side}/new-in`} className={styles.textLink}>
+                Shop all new arrivals ({newCount})
+              </Link>
+            </div>
+            {featureImage && newFeature ? (
+              <Link href={`/products/${newFeature.slug}`} className={styles.newFeature} tabIndex={-1} aria-hidden="true">
+                <Image
+                  src={featureImage.src}
+                  width={featureImage.width}
+                  height={featureImage.height}
+                  alt=""
+                  sizes="(min-width: 1440px) 480px, (min-width: 1080px) 33vw, (min-width: 768px) 62vw, 46vw"
+                  className={styles.newFeatureImage}
+                />
+              </Link>
+            ) : null}
+            <ProductGrid columns={cardColumns} label="New in" className={styles.newCards}>
+              {newShown.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  stockLine={lineFor(product)}
+                  // In the hero's second column from 1080 px: a third of it.
+                  sizes="(min-width: 1440px) 230px, (min-width: 1080px) 16vw, (min-width: 768px) 30vw, 46vw"
+                />
+              ))}
+            </ProductGrid>
+          </section>
+        ) : null}
       </section>
 
-      {/* ───────── Shop by category (from 768 px: first, beside the photograph, as on Home) ───────── */}
-      <section aria-labelledby="home-categories" className={`page-width ${styles.section} ${styles.categoriesWide}`}>
+      {/* ───────── Shop by category ───────── */}
+      <section aria-labelledby="home-categories" className={`page-width ${styles.section}`}>
         <h2 id="home-categories" className={`${styles.h2} ${styles.categoriesTitle}`}>
           Shop by category
         </h2>
@@ -173,111 +216,114 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           className={feature ? styles.categories : `${styles.categories} ${styles.categoriesAlone}`}
           style={{ '--category-rows': shownCategories.length } as CSSProperties}
         >
-          {categoryIndex}
+          <ul className={styles.categoryList}>
+            {shownCategories.map((c) => (
+              <li key={c.slug}>
+                <Link href={`/${side}/${c.slug}`} className={styles.categoryRow}>
+                  <span className={styles.categoryName}>{c.name}</span>
+                  <span className={styles.categoryMeta}>
+                    {items(c.count)}
+                    <Icon name="chevron-right" size={16} className={styles.chevron} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
           {feature ? <CategoryFeature product={feature} position={picks.feature?.position} /> : null}
         </div>
       </section>
 
-      {/* ───────── New in ───────── */}
-      {newShown.length ? (
-        <section
-          aria-labelledby="home-new"
-          className={[
-            'page-width',
-            styles.section,
-            styles.newIn,
-            newShown.length < 4 ? styles.newShort : null,
-            newShown.length === 2 ? styles.newTwo : null,
-            featureImage ? styles.newOne : null,
-            // Three or five on phones: the last is left to "Shop all new arrivals", so the rows of two stay full.
-            newShown.length > 1 && newShown.length % 2 ? styles.newOdd : null,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          style={{ '--new-count': newShown.length, '--new-head': newHeadSpan } as CSSProperties}
-        >
-          <div className={styles.sectionHead}>
-            <h2 id="home-new" className={styles.h2}>
-              New in
-            </h2>
-            {newShown.length < 4 ? (
-              <p className={styles.newNote}>
-                New for {settings.store.season}: {pieceList(newShown.map((p) => inSentence(p.name)))}.
-              </p>
-            ) : null}
-            <Link href={`/${side}/new-in`} className={styles.textLink}>
-              Shop all new arrivals ({newCount})
-            </Link>
+      {/* ───────── The fabric story ───────── */}
+      {fabric ? (
+        <section aria-labelledby="home-fabric" className={`page-width ${styles.section} ${styles.fabricStory}`}>
+          <div className={styles.fabricSwatch}>
+            <FabricSwatch fabric={fabric} />
           </div>
-          {featureImage && newFeature ? (
-            <Link href={`/products/${newFeature.slug}`} className={styles.newFeature} tabIndex={-1} aria-hidden="true">
-              <Image
-                src={featureImage.src}
-                width={featureImage.width}
-                height={featureImage.height}
-                alt=""
-                sizes="(min-width: 1440px) 644px, (min-width: 1080px) 45vw, (min-width: 768px) 62vw, 46vw"
-                className={styles.newFeatureImage}
-              />
-            </Link>
-          ) : null}
-          <ProductGrid columns={{ phone: 2, tablet: 3, desktop: 4 }} label="New in" className={styles.newCards}>
-            {newShown.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                stockLine={lineFor(product)}
-                sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })}
-              />
-            ))}
-          </ProductGrid>
+          <div className={styles.fabricWords}>
+            <p className={styles.eyebrow}>The fabric</p>
+            <h2 id="home-fabric" className={styles.h2}>
+              {fabric.name}
+            </h2>
+            <p className={styles.fabricText}>{fabric.description}</p>
+            <dl className={styles.fabricFacts}>
+              <div>
+                <dt>Woven in</dt>
+                <dd>{fabric.origin}</dd>
+              </div>
+              {fabric.weight ? (
+                <div>
+                  <dt>Weight</dt>
+                  <dd>{fabric.weight}</dd>
+                </div>
+              ) : null}
+              {fabric.usedFor ? (
+                <div>
+                  <dt>Made into</dt>
+                  <dd>{fabric.usedFor}</dd>
+                </div>
+              ) : null}
+            </dl>
+            <p className={styles.fabricLinks}>
+              <Link href={`/fabrics/${fabric.slug}`} className={styles.textLink}>
+                Shop shirts in {nameInSentence(fabric.name)} ({fabric.count})
+              </Link>
+              <Link href="/fabrics" className={styles.textLink}>
+                All fabrics ({fabrics.length})
+              </Link>
+            </p>
+          </div>
         </section>
       ) : null}
 
-      {/* ───────── Shop by category (phones: after New in, as on MHome) ───────── */}
-      <section aria-labelledby="home-categories-phone" className={`page-width ${styles.section} ${styles.categoriesPhone}`}>
-        <h2 id="home-categories-phone" className={`${styles.h2} ${styles.categoriesTitle}`}>
-          Shop by category
-        </h2>
-        {categoryIndex}
+      {/* ───────── The making band (DESIGN.md §7) ───────── */}
+      <section aria-labelledby="home-making" className={`inverse ${styles.making}`}>
+        <div className={`page-width ${styles.makingInner}`}>
+          <div className={styles.makingWords}>
+            <h2 id="home-making" className={styles.makingTitle}>
+              {making.title}
+            </h2>
+            <ul className={styles.makingFacts}>
+              {making.facts.map((fact) => (
+                <li key={fact.title}>
+                  <h3 className={styles.makingFact}>{fact.title}</h3>
+                  <p className={styles.makingText}>{fact.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {/* The band's drawing goes on this marker paper once it is drawn (DESIGN.md §7); never text on it. */}
+          <PatternPaper className={styles.makingPaper} />
+        </div>
       </section>
 
-      {/* ───────── Shop by fabric (SIDES.md §5.2) ───────── */}
-      {shownFabrics.length ? (
-        <section
-          aria-labelledby="home-fabrics"
-          className={[
-            'page-width',
-            styles.section,
-            fabricForm === 'grid' ? null : styles.fabricsShort,
-            fabricForm === 'one' ? styles.fabricsOne : null,
-            shownFabrics.length === 3 ? styles.fabricsThree : null,
-            // Four to six swatches share one row from 768 px; an odd number keeps to full rows on phones.
-            fabricForm === 'grid' && shownFabrics.length <= 6 ? styles.fabricsRow : null,
-            fabricForm === 'grid' && shownFabrics.length % 2 ? styles.fabricsOdd : null,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          style={{ '--fabric-count': shownFabrics.length } as CSSProperties}
-        >
-          <div className={styles.sectionHead}>
-            <h2 id="home-fabrics" className={styles.h2}>
-              Shop by fabric
-            </h2>
-            {fabricForm === 'grid' ? null : <p className={styles.fabricsNote}>{FABRICS_NOTE}</p>}
-            <Link href="/fabrics" className={styles.textLink}>
-              All fabrics ({fabrics.length})
-            </Link>
-          </div>
-          <ul role="list" className={styles.fabricGrid}>
-            {shownFabrics.map((fabric) => (
-              <li key={fabric.slug}>
-                <FabricCard fabric={fabric} sizes={fabricSizes(shownFabrics.length, fabricForm)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {/* ───────── Our services: delivery, returns and help with size ───────── */}
+      <section aria-labelledby="home-services" className={`page-width ${styles.section} ${styles.services}`}>
+        <h2 id="home-services" className={styles.h2}>
+          {services.title}
+        </h2>
+        <ul className={styles.servicesList}>
+          {rows.map((row) => (
+            <li key={row.key}>
+              <Link href={row.href} className={styles.serviceRow}>
+                <span className={styles.serviceText}>
+                  <span className={styles.serviceName}>{row.name}</span>
+                  <span className={styles.serviceDetail}>{row.text}</span>
+                </span>
+                <Icon name="chevron-right" size={16} className={styles.serviceChevron} />
+              </Link>
+            </li>
+          ))}
+          <li className={styles.serviceHelp}>
+            <span className={styles.serviceText}>
+              <span className={styles.serviceName}>Help with size</span>
+              <span className={styles.serviceDetail}>{services.sentence}</span>
+            </span>
+            <a href={whatsappHref} className={styles.textLink}>
+              {services.whatsappLink}
+            </a>
+          </li>
+        </ul>
+      </section>
 
       {/* ───────── From the journal ───────── */}
       {leadStory ? (
@@ -314,53 +360,11 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
           </div>
         </section>
       ) : null}
-
-      {/* ───────── Services ───────── */}
-      <section aria-labelledby="home-services" className={`page-width ${styles.services}`}>
-        <h2 id="home-services" className={styles.servicesTitle}>
-          {services.title}
-        </h2>
-        <div className={styles.servicesWide}>
-          <p className={styles.servicesSentence}>{services.sentence}</p>
-          <p className={styles.servicesLinks}>
-            <a href={whatsappHref}>{services.whatsappLink}</a>
-          </p>
-        </div>
-        <ul className={styles.servicesList}>
-          {SERVICE_ROWS.map(({ key, href }) => (
-            <li key={key}>
-              <Link href={href} className={styles.serviceRow}>
-                <span className={styles.serviceText}>
-                  <span className={styles.serviceName}>{services[key].name}</span>
-                  <span className={styles.serviceDetail}>{services[key].text}</span>
-                </span>
-                <Icon name="chevron-right" size={16} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   )
 }
 
-/** The swatches' image `sizes`: as built for four or more (they share the row); one column of the three- or four-column grid otherwise (SIDES.md §5.2). */
-function fabricSizes(count: number, form: ReturnType<typeof fabricsForm>): string {
-  if (form === 'grid') {
-    // Up to six swatches share the row from 768 px (more fill it as they fit), so their width
-    // follows how many fabrics are shown.
-    const columns = Math.min(Math.max(count, 1), 6)
-    return [
-      `(min-width: 1440px) ${Math.ceil((1312 - (columns - 1) * 24) / columns)}px`,
-      `(min-width: 1080px) ${Math.ceil(91 / columns)}vw`,
-      `(min-width: 768px) ${Math.ceil(91 / columns)}vw`,
-      '46vw',
-    ].join(', ')
-  }
-  return ['(min-width: 1440px) 310px', '(min-width: 1080px) 22vw', '(min-width: 768px) 30vw', '46vw'].join(', ')
-}
-
-/** The headline, with the tailor's chalk under its marked word (the first place it stands whole). */
+/** The headline, with the running stitch under its marked word (the first place it stands whole). */
 function Headline({ text, chalk }: { text: string; chalk: string }) {
   const parts = splitHeadline(text, chalk)
   if (!parts) return <>{text}</>
@@ -373,28 +377,29 @@ function Headline({ text, chalk }: { text: string; chalk: string }) {
   )
 }
 
-/** The phone hero's frame (home.module.css): 390 wide by 420 high. */
-const PHONE_HERO_FRAME = 390 / 420
+/** The phone's frame for the picture (home.module.css): 390 wide by 230 high, about 1.7 : 1 (design/brand/imagery.md). */
+const PHONE_HERO_FRAME = 390 / 230
 
 /**
- * The campaign photograph: the landscape frame from 768 px and, where the campaign has one, a
- * taller frame for phones (art direction with <picture>). Only the frame that fits is fetched.
- * A landscape photograph in the phone's taller frame is cropped at the sides, so it is fetched
+ * The picture beside the headline: a 4 : 5 frame from 768 px, in the first column, and, on phones, a
+ * wide crop across the page under the header (art direction with <picture>). Only the frame that fits
+ * is fetched. A portrait picture in the phone's wide frame is cropped top and bottom, so it is fetched
  * wide enough for the part that shows to stay sharp.
  */
 function HeroPicture({ home }: { home: HomeDocument }) {
   const wide = editorialImage(home.hero)
   const tall = editorialImage(home.phoneHero)
-  const common = { alt: home.hero.alt, sizes: '100vw', quality: 75 }
+  const common = { alt: home.hero.alt, quality: 75 }
+  const wideSizes = '(min-width: 1440px) 562px, (min-width: 768px) 40vw, 100vw'
   const {
     props: { srcSet: wideSet },
-  } = getImageProps({ ...common, src: wide.src, width: wide.width, height: wide.height })
+  } = getImageProps({ ...common, sizes: wideSizes, src: wide.src, width: wide.width, height: wide.height })
   const {
     props: { srcSet: tallSet, ...img },
-  } = getImageProps({ ...common, src: tall.src, width: tall.width, height: tall.height })
+  } = getImageProps({ ...common, sizes: '100vw', src: tall.src, width: tall.width, height: tall.height })
   return (
     <picture className={styles.heroPicture}>
-      <source media="(min-width: 768px)" srcSet={wideSet} sizes="100vw" />
+      <source media="(min-width: 768px)" srcSet={wideSet} sizes={coverSizes(wideSizes, wide, 4 / 5)} />
       {/* eslint-disable-next-line jsx-a11y/alt-text -- art direction from getImageProps; the alt is in the props */}
       <img
         {...img}
@@ -414,7 +419,16 @@ function HeroPicture({ home }: { home: HomeDocument }) {
   )
 }
 
-/** The photograph beside "Shop by category", with "Shop the Ecru Trench". */
+/** The fabric story's swatch: the catalogue's picture of the cloth, square, with what it shows. */
+function FabricSwatch({ fabric }: { fabric: { name: string; swatchImage: string; swatchWidth?: number | null; swatchHeight?: number | null; swatchAlt?: string | null } }) {
+  const image = editorialImage({ src: fabric.swatchImage, width: fabric.swatchWidth, height: fabric.swatchHeight })
+  const sizes = '(min-width: 1440px) 520px, (min-width: 768px) 38vw, 92vw'
+  return (
+    <Image src={image.src} width={image.width} height={image.height} alt={swatchAlt(fabric)} sizes={coverSizes(sizes, image, 1)} className={styles.fabricImage} />
+  )
+}
+
+/** The photograph beside "Shop by category", with "Shop the Linen Shirt". */
 function CategoryFeature({ product, position }: { product: NonNullable<Awaited<ReturnType<typeof getProduct>>>; position?: string }) {
   const image = product.images.find((i) => i.role === 'main') ?? product.images[0]
   if (!image) return null

@@ -205,7 +205,7 @@ test('the shop, walked: no word or link of women, no switch, no empty column, no
     await expectNoWomen(page, path, found)
     await expectNoSwitch(page)
     await expectNoOverflow(page, path)
-    for (const id of ['complete-the-look', 'you-may-also-like', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
+    for (const id of ['complete-the-look', 'you-may-also-like', 'home-fabric', 'home-new', 'shop-the-story', 'fabric-others']) {
       await expectNoEmptyColumn(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id}`)
       await expectSharpPhotographs(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id}`)
     }
@@ -309,7 +309,7 @@ test('the header balances around the wordmark, which leads home; one Search cont
   for (const tag of wordmarks) expect(tag).toContain('href="/"')
 })
 
-test('the phone home starts with the campaign photograph right under the header', async ({ page }) => {
+test('the phone home starts with the picture right under the header; a tablet sets it beside the headline', async ({ page }) => {
   test.skip(test.info().project.name !== 'phone', 'Phones and tablets')
   for (const width of [390, 834]) {
     await page.setViewportSize({ width, height: 844 })
@@ -317,7 +317,17 @@ test('the phone home starts with the campaign photograph right under the header'
     await expectNoSwitch(page)
     const header = (await page.getByRole('banner').boundingBox())!
     const figure = (await page.getByRole('main').locator('figure').first().boundingBox())!
-    expect(Math.abs(figure.y - (header.y + header.height)), `${width}: the photograph meets the header`).toBeLessThanOrEqual(1)
+    const headline = (await page.getByRole('main').getByRole('heading', { level: 1 }).boundingBox())!
+    if (width < 768) {
+      // Phones (design/brand/mock-phone.png): the picture across the page, the headline under it.
+      expect(Math.abs(figure.y - (header.y + header.height)), `${width}: the picture meets the header`).toBeLessThanOrEqual(1)
+      expect(figure.width, `${width}: across the page`).toBeGreaterThanOrEqual(width - 1)
+      expect(headline.y).toBeGreaterThan(figure.y + figure.height)
+    } else {
+      // From 768 px (design/brand/mock-desktop.png): the picture in the first column, the headline beside it.
+      expect(headline.x).toBeGreaterThan(figure.x + figure.width)
+      expect(headline.y).toBeLessThan(figure.y + figure.height / 2)
+    }
   }
 })
 
@@ -358,7 +368,7 @@ test('no row is left with an empty column at 834 and 1080 px, and every photogra
     await page.setViewportSize({ width, height: 900 })
     for (const path of paths) {
       await open(page, path)
-      for (const id of ['complete-the-look', 'you-may-also-like', 'home-fabrics', 'home-new', 'shop-the-story', 'fabric-others']) {
+      for (const id of ['complete-the-look', 'you-may-also-like', 'home-fabric', 'home-new', 'shop-the-story', 'fabric-others']) {
         await expectNoEmptyColumn(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id} at ${width}`)
         await expectSharpPhotographs(page.locator(`section[aria-labelledby="${id}"]`), `${path} #${id} at ${width}`)
       }

@@ -291,10 +291,11 @@ const linkOneSideSchema = z
 
 /**
  * One side's home page (home.women, home.men): the campaign of src/content/campaign.ts. Fields added
- * after the starting content was first loaded (`title`, the one-side words) may be missing from a
- * stored value: the shop then uses the side's own title and the main words. The gifting band's
- * pieces (`gifts`) went with the band (MONOCUFF.md §8): a value stored with them still parses (the
- * key is dropped) and is saved again without them.
+ * after the starting content was first loaded (`title`, the one-side words, the neck label and the
+ * fabric story's fabric) may be missing from a stored value: the shop then uses the side's own title,
+ * the main words, the season and the first fabric with shirts. The gifting band's pieces (`gifts`)
+ * went with the band (MONOCUFF.md §8): a value stored with them still parses (the key is dropped) and
+ * is saved again without them.
  */
 export const homeDocumentSchema = z
   .object({
@@ -309,6 +310,11 @@ export const homeDocumentSchema = z
     heroTitle: line('the line under the photograph', 100),
     /** The pieces worn in the photograph, in order (none: the caption stands alone). */
     look: pieces('pieces', 4),
+    /**
+     * The neck label above the headline: one short fact, "Made in India" (DESIGN.md §7). Left out (a
+     * value stored before it was editable), the label names the season, as it used to.
+     */
+    label: line('the neck label', 30).optional(),
     headline: z.object({
       text: line('the headline', 60),
       /** The one word with the tailor's chalk mark: a word of the headline, as written there. */
@@ -324,6 +330,12 @@ export const homeDocumentSchema = z
     secondaryOneSide: linkOneSideSchema,
     /** The product beside Shop by category. */
     categoryFeature: z.object({ slug: productSlugSchema, position: cropSchema }),
+    /**
+     * The fabric the fabric story tells (its address, a fabric of Catalogue, Fabrics): its swatch,
+     * words and facts are the catalogue's. Left out, or with no shirt on sale in it, the band tells the
+     * first fabric that has one.
+     */
+    fabric: addressPart('the fabric').optional(),
     /** The journal stories the band shows (their addresses), in order; none: the newest four. */
     journal: z
       .array(addressPart('the story'))
@@ -342,19 +354,37 @@ const serviceRowSchema = z.object({
   text: prose('the line about it', 160),
 })
 
+/** A fact of the making band: a short heading and a sentence or two. */
+const makingFactSchema = z.object({
+  title: line('the fact’s heading', 40),
+  text: prose('the fact', 200),
+})
+
 /**
- * The band both home pages share (home.bands): Our services. It may be missing from a value stored
- * before it was editable: the band then reads as the starting content (`servicesWith` in
- * src/content/campaign.ts). monocuff has no gifting season, no atelier and no fittings, alterations
- * or repairs (MONOCUFF.md §8): the gifting band, the atelier band, the fitting link and the
- * alterations and repairs rows are gone, and a value stored with them still parses (their keys are
- * dropped) and is saved again without them.
+ * The bands both home pages share (home.bands): the making band and Our services. Either may be
+ * missing from a value stored before it was editable, and the returns row from Our services: each
+ * then reads as the starting content (`servicesWith` and `MAKING_BAND` in src/content/campaign.ts).
+ * monocuff has no gifting season, no atelier and no fittings, alterations or repairs
+ * (MONOCUFF.md §8): the gifting band, the atelier band, the fitting link and the alterations and
+ * repairs rows are gone, and a value stored with them still parses (their keys are dropped) and is
+ * saved again without them.
  */
 export const homeBandsSchema = z.object({
   /**
-   * Our services, at the foot of both pages: its words only. Its links open fixed addresses (the
-   * chat the store's WhatsApp address, the row /help/delivery); the sentence is set in the house
-   * face from 768 px.
+   * The making band (DESIGN.md §7), on the inverse ground: a title and up to three plain facts about
+   * how the shirts are made, set in the house face beside a drawing on marker paper.
+   */
+  making: z
+    .object({
+      title: line('the band’s title', 60),
+      facts: z.array(makingFactSchema).min(1, 'Add at least one fact.').max(3, 'Keep it to three facts.'),
+    })
+    .optional(),
+  /**
+   * Our services: delivery, returns and help with size, near the foot of both pages: its words only.
+   * Its links open fixed addresses (the delivery row /help/delivery, the returns row /help/returns,
+   * the chat the store's WhatsApp address). Every word but the title is set in the shop face, so the
+   * rows can state the amounts the settings decide.
    */
   services: z
     .object({
@@ -362,11 +392,13 @@ export const homeBandsSchema = z.object({
       sentence: prose('the sentence', 240),
       whatsappLink: line('the WhatsApp link’s words', 48),
       delivery: serviceRowSchema,
+      returns: serviceRowSchema.optional(),
     })
     .optional(),
 })
 export type HomeBandsDocument = z.output<typeof homeBandsSchema>
 export type HomeServicesBand = NonNullable<HomeBandsDocument['services']>
+export type HomeMakingBand = NonNullable<HomeBandsDocument['making']>
 
 /* ───────────────────────── Collections ───────────────────────── */
 

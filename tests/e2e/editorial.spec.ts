@@ -72,69 +72,76 @@ async function expectInternalLinksResolve(page: Page) {
 test('the home page shows the real catalogue, and every link in it resolves', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
   const main = page.locator('main')
-  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Shirts for every day')
+  // The brand's mock: the neck label, "We only make shirts." and the links (design/brand/mock-desktop.png).
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('We only make shirts.')
   await expect(page).toHaveTitle('Men’s shirts | monocuff')
-  for (const name of ['Shop by category', 'New in', 'Shop by fabric', 'From the journal']) {
-    await expect(main.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
+  await expect(main.getByText('Made in India', { exact: true }).first()).toBeVisible()
+  await expect(main.getByRole('link', { name: 'Shop Oxford shirts' })).toHaveAttribute('href', '/men/oxford-shirts')
+  // Help with size before anything else (MONOCUFF.md §2.5).
+  await expect(main.getByRole('link', { name: 'Find your size' })).toHaveAttribute('href', '/help/size-guide')
+  const [storyFabric] = await db<{ name: string; slug: string; origin: string; count: number }[]>`
+    select f.name, f.slug, f.origin, count(p.id)::int as count from fabrics f join products p on p.fabric_id = f.id and p.status = 'active'
+    where f.slug = 'oxford-cotton' group by f.name, f.slug, f.origin`
+  // In the mock's order: New in, Shop by category, the fabric story, the making band, Our services and the journal.
+  const order = ['New in', 'Shop by category', storyFabric!.name, 'How our shirts are made', 'Delivery and returns', 'From the journal']
+  const tops: number[] = []
+  for (const name of order) {
+    const heading = main.getByRole('heading', { level: 2, name, exact: true })
+    await expect(heading).toBeVisible()
+    tops.push((await heading.boundingBox())!.y)
   }
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops)
   // No gifting band and no atelier band: monocuff has neither (MONOCUFF.md §8).
-  for (const name of [/gifts/i, 'Finished by hand']) await expect(main.getByRole('heading', { level: 2, name })).toHaveCount(0)
+  for (const name of [/gifts/i, 'Finished by hand', 'Shop by fabric']) await expect(main.getByRole('heading', { level: 2, name })).toHaveCount(0)
 
-  // Shop by category: each category with its real count, linking to its collection.
+  // Shop by category: each category with its real count, linking to its collection; one index, after New in.
   const categories = main.getByRole('region', { name: 'Shop by category' })
   for (const c of await categoryCounts()) {
     const link = categories.getByRole('link', { name: new RegExp(`^${escape(c.name)}\\s+${items(c.count)}$`) })
     await expect(link).toHaveAttribute('href', `/men/${c.slug}`)
   }
-  // The categories alone: no row leads to a gifting band.
   await expect(categories.locator('a[href="#home-gifts"]')).toHaveCount(0)
   await expect(categories.getByRole('link', { name: /gifts/i })).toHaveCount(0)
-  // One index is shown: after New in on phones (MHome), before it from 768 px (Home).
   await expect(main.getByRole('region', { name: 'Shop by category' })).toHaveCount(1)
-  const categoriesTop = (await categories.boundingBox())!.y
-  const newInTop = (await main.getByRole('region', { name: 'New in' }).boundingBox())!.y
-  if (isPhone(page)) expect(categoriesTop).toBeGreaterThan(newInTop)
-  else expect(categoriesTop).toBeLessThan(newInTop)
 
-  // New in: the new arrivals, and the count of all of them. Phones keep to full rows of two, so an
-  // odd last one is left to "Shop all new arrivals".
+  // New in: the three newest shirts beside the headline, and the count of all of them. Phones keep to
+  // full rows of two, so an odd last one is left to "Shop all new arrivals".
   const [newRow] = await db<{ count: number }[]>`select count(*)::int as count from products where is_new and status = 'active' and side = 'men'`
   const newCount = newRow!.count
   await expect(main.getByRole('link', { name: `Shop all new arrivals (${newCount})` })).toHaveAttribute('href', '/men/new-in')
   const newIn = main.getByRole('list', { name: 'New in' })
-  const newShown = Math.min(newCount, 4)
+  const newShown = Math.min(newCount, 3)
   await expect(newIn.getByRole('listitem')).toHaveCount(isPhone(page) && newShown > 1 && newShown % 2 ? newShown - 1 : newShown)
-
-  // Shop by fabric: every fabric with something made in it, and the number of fabrics; on phones an
-  // odd last swatch is left to "All fabrics", as the rows of two stay full.
-  const fabrics = await db<{ name: string; count: number }[]>`
-    select f.name, count(p.id)::int as count from fabrics f left join products p on p.fabric_id = f.id and p.status = 'active'
-    group by f.name, f.sort order by f.sort`
-  await expect(main.getByRole('link', { name: `All fabrics (${fabrics.length})` })).toHaveAttribute('href', '/fabrics')
-  const fabricSection = main.getByRole('region', { name: 'Shop by fabric' })
-  const withPieces = fabrics.filter((f) => f.count > 0)
-  for (const f of fabrics) {
-    const card = fabricSection.getByRole('link', { name: f.name, exact: true })
-    const leftOut = isPhone(page) && withPieces.length % 2 === 1 && f === withPieces.at(-1)
-    if (f.count > 0 && !leftOut) await expect(card).toBeVisible()
-    else if (f.count > 0) await expect(card).toBeHidden()
-    else await expect(card).toHaveCount(0)
+  if (!isPhone(page)) {
+    // From 1080 px New in sits under the words, beside the picture.
+    const picture = (await main.locator('figure').first().boundingBox())!
+    const newBox = (await main.getByRole('region', { name: 'New in' }).boundingBox())!
+    expect(newBox.x).toBeGreaterThan(picture.x + picture.width)
+    expect(newBox.y).toBeLessThan(picture.y + picture.height)
   }
 
-  // The campaign: the shirt in the photograph, and the season's shirts. The photograph is a generated
-  // flat-lay, and its caption says so (MONOCUFF.md §2.7).
-  await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' }).first()).toHaveAttribute('href', '/products/the-oxford-shirt')
-  await expect(main.locator('figcaption').first()).toContainText('The Oxford Shirt in sky. An illustration until photography is ready.')
-  await expect(main.getByRole('link', { name: 'Shop Oxford shirts' })).toHaveAttribute('href', '/men/oxford-shirts')
+  // The fabric story: one cloth, its own words and facts from the catalogue, and its shirts one link away.
+  const [fabricCount] = await db<{ count: number }[]>`select count(*)::int as count from fabrics`
+  const fabric = main.getByRole('region', { name: storyFabric!.name, exact: true })
+  await expect(fabric.getByRole('img')).toHaveAttribute('alt', /\S/)
+  await expect(fabric.getByText(storyFabric!.origin, { exact: true })).toBeVisible()
+  await expect(fabric.getByRole('link', { name: `Shop shirts in ${storyFabric!.name} (${storyFabric!.count})` })).toHaveAttribute('href', `/fabrics/${storyFabric!.slug}`)
+  await expect(fabric.getByRole('link', { name: `All fabrics (${fabricCount!.count})` })).toHaveAttribute('href', '/fabrics')
 
-  // Services: its row on phones (MHome), one sentence with its link from 768 px (Home).
-  if (isPhone(page)) {
-    await expect(main.getByRole('heading', { level: 2, name: 'Our services' })).toBeVisible()
-    await expect(main.getByRole('link', { name: /^Delivery and returns/ })).toHaveAttribute('href', '/help/delivery')
-  } else {
-    await expect(main.getByText(/^If you are between two sizes, ask us before you order/)).toBeVisible()
-    await expect(main.getByRole('link', { name: 'Chat with us on WhatsApp' })).toBeVisible()
-  }
+  // The making band: three plain facts on the dark ground, with the marker paper for its drawing.
+  const making = main.getByRole('region', { name: 'How our shirts are made' })
+  await expect(making.getByRole('heading', { level: 3 })).toHaveText(['Cotton and linen only', 'One size chart', 'Made in India'])
+
+  // The picture: a generated close-up of a cuff where the drawn cuff will go, and its caption says so (MONOCUFF.md §2.7).
+  await expect(main.getByRole('link', { name: 'Shop the Chambray Shirt' }).first()).toHaveAttribute('href', '/products/the-chambray-shirt')
+  await expect(main.locator('figcaption').first()).toContainText('The Chambray Shirt in light blue, the cuff closed. An illustration until photography is ready.')
+
+  // Our services: delivery and returns as the settings have them, and help with size, at every width.
+  const services = main.getByRole('region', { name: 'Delivery and returns' })
+  await expect(services.getByRole('link', { name: /^Delivery Standard delivery is free on orders of ₹999 or more, and ₹79 below that\./ })).toHaveAttribute('href', '/help/delivery')
+  await expect(services.getByRole('link', { name: /^Returns and exchanges Free returns within 15\sdays of delivery/ })).toHaveAttribute('href', '/help/returns')
+  await expect(services.getByText(/^If you are between two sizes, ask us before you order/)).toBeVisible()
+  await expect(services.getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
 
   // Structured data for the site.
   const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents()

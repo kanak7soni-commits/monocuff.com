@@ -461,9 +461,9 @@ describe('the photographs library', () => {
     expect(found.ok && found.photos.map((p) => p.src)).toEqual([uploaded.photo.src])
     expect((await listLibrary({ kind: 'built-in' })).every((p) => p.kind === 'built-in')).toBe(true)
     // Where each photograph is used, in the words staff read: titles with their facts filled in.
-    const wide = (await listLibrary({ kind: 'built-in' })).find((p) => p.src === '/images/editorial/reading-coat-wide.jpg')!
-    expect(wide.usedIn.map((p) => p.label)).toContain(`About ${store.name} (page)`)
-    expect(JSON.stringify(wide.usedIn)).not.toContain('{{')
+    const aside = (await listLibrary({ kind: 'built-in' })).find((p) => p.src === '/images/products/the-oxford-shirt/white-front.jpg')!
+    expect(aside.usedIn.map((p) => p.label)).toContain(`About ${store.name} (page)`)
+    expect(JSON.stringify(aside.usedIn)).not.toContain('{{')
     expect((await listOfficePages()).filter((p) => p.title.includes('{{'))).toEqual([])
 
     // Used in a story's draft: it cannot be removed, and the refusal says where.

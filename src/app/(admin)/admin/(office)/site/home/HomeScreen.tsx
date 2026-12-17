@@ -51,6 +51,7 @@ async function SideEditor({ side }: { side: Side }) {
       season={settings.store.season}
       storeName={settings.store.name}
       bandsHasDraft={data.bandsHasDraft}
+      fabrics={data.fabrics}
       history={historyRows(data.history, data.document.info.version)}
       readOnly={canEdit ? null : READ_ONLY}
       canUpload={canEdit}

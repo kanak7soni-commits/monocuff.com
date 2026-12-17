@@ -30,7 +30,7 @@ function stateOf(info: VersionInfo): { label: string; tone: 'positive' | 'attent
 }
 
 /**
- * /admin/site/home: the home page and Our services, each with where it stands and
+ * /admin/site/home: the home page and its bands (the making band and Our services), each with where it stands and
  * who changed it last, and what on the page comes from elsewhere (the catalogue, the settings). The
  * shop sells men only, so its home page is the men's (home.men); the women's document is dormant
  * and has no editor.
@@ -51,14 +51,14 @@ async function Pages() {
   const [men, bands] = await Promise.all([readDocument('home.men'), readDocument('home.bands')])
   const now = new Date()
   const rows: Row[] = [
-    { key: 'men', label: 'Home page', what: 'Photograph, headline, paragraph and links, the look, the photograph beside Shop by category and the journal band.', href: `${PATH}/men`, shopHref: '/', info: men.info },
-    { key: 'bands', label: 'Our services', what: 'At the foot of the home page: its title, sentence, WhatsApp link and row.', href: `${PATH}/bands`, shopHref: '/#home-services', info: bands.info },
+    { key: 'men', label: 'Home page', what: 'The picture, the neck label, headline, paragraph and links, the look, the photograph beside Shop by category, the fabric story and the journal band.', href: `${PATH}/men`, shopHref: '/', info: men.info },
+    { key: 'bands', label: 'Our services', what: 'The making band (its title and facts) and Our services (delivery, returns and help with size), near the foot of the home page.', href: `${PATH}/bands`, shopHref: '/#home-services', info: bands.info },
   ]
   return (
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          Each home page is changed as a draft: save it, preview the real page with it, then publish. New in, the categories and their counts and Shop by fabric follow the catalogue by
+          Each home page is changed as a draft: save it, preview the real page with it, then publish. New in, the categories and their counts and the fabric story’s words follow the catalogue by
           themselves.
         </p>
       </div>
