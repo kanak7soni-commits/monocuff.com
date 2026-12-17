@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
+import { HYPE, OLD_SHOP } from '../voice'
 
 /*
  * The house copy rules (design/DESIGN.md §12–13) for every word the code itself shows or sends:
@@ -100,6 +101,10 @@ const RULES: [RegExp, string][] = [
   [/\blog ?(in|out)\b|\blog-in\b/i, 'glossary: Sign in'],
   [/\b(tell me when|last pieces|archive sale|cloth library|docket)\b/i, 'glossary'],
   [/\b(curated|elevated?|timeless)\b/i, 'copy to avoid'],
+  // The voice's hype words and the old shop's products and places (tests/voice.ts), as the starting
+  // words and the rendered pages are checked for them.
+  [HYPE, 'a hype word the voice avoids'],
+  [OLD_SHOP, 'the old shop’s products or places'],
   [/\bRs\.?\s?\d|\bINR\s?\d|\$\s?\d/, 'amount not written as ₹'],
   [/₹\s\d/, 'space after ₹'],
   [/\b\d{1,2}(am|pm)\b/i, 'time without a space ("10 am")'],
