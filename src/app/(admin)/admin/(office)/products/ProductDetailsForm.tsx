@@ -227,7 +227,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
               )}
             </Field>
           </div>
-          <Checkbox name="isNew" label="Show in New in" hint="On the home page’s New this week and in New in." defaultChecked={initial.isNew} />
+          <Checkbox name="isNew" label="Show in New in" hint="In the home page’s New in, search’s New in and the New in collection." defaultChecked={initial.isNew} />
         </Section>
 
         {isNew ? (

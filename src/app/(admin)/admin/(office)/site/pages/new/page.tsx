@@ -11,7 +11,7 @@ import { PageEditor } from '../PageEditor'
 export const metadata: Metadata = { title: 'Add a page' }
 
 /**
- * /admin/site/pages/new (?section=help|legal|house): adds a page to Help, Legal or The house. The
+ * /admin/site/pages/new (?section=help|legal|house): adds a page to Help, Legal or About. The
  * same editor as every page; the first Save draft (or Publish) adds it and moves to its own
  * screen. Managers and owners only.
  */

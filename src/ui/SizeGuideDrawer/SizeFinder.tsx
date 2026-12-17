@@ -114,7 +114,7 @@ export function SizeFinder({ system, sizes, state, onState, recommendation, leng
               {length ? <span>{length}</span> : null}
             </>
           ) : (
-            <b className={styles.adviceTitle}>This piece is sold out in every size.</b>
+            <b className={styles.adviceTitle}>This shirt is sold out in every size.</b>
           )}
         </div>
         {recommendation && onChoose ? (

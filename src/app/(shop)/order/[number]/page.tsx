@@ -99,7 +99,7 @@ async function OrderContent({ params }: { params: Params }) {
 async function Confirmation({ order }: { order: OrderView }) {
   // The store's promises and contact details now (Settings in the office); the return window is the order's own.
   const settings = await getSettings()
-  const { store, contact } = settings
+  const { contact } = settings
   const cs = contact.clientServices
   const { phoneHref, whatsappHref } = derivedSettings(settings)
   const rules = shopRules(settings)
@@ -240,7 +240,7 @@ async function Confirmation({ order }: { order: OrderView }) {
                 <span className={styles.stepText}>
                   <span className={styles.stepTitle}>We pack your order</span>
                   <span className={styles.stepBody}>
-                    {names} {plural ? 'are' : 'is'} folded in tissue and packed in a {store.name} box. We dispatch {plural ? 'them' : 'it'} on {dispatch}.
+                    We pack {names} and dispatch {plural ? 'them' : 'it'} on {dispatch}.
                   </span>
                 </span>
               </li>
@@ -270,11 +270,11 @@ async function Confirmation({ order }: { order: OrderView }) {
                   4
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Free returns within {orderReturnDays(order)} days, with doorstep pickup</span>
+                  <span className={styles.stepTitle}>Free exchanges and returns within {orderReturnDays(order)} days, with doorstep pickup</span>
                   <span className={styles.stepBody}>
                     {signedIn
-                      ? 'If something is not right, request a return from your account and choose a pickup date that suits you.'
-                      : 'If something is not right, call or message customer care and we will arrange a pickup on a day that suits you.'}
+                      ? 'If a shirt does not fit, ask for another size or a refund from your account, and choose a pickup date that suits you.'
+                      : 'If a shirt does not fit, call or message customer care and we will collect it on a day that suits you, for another size or a refund.'}
                   </span>
                 </span>
               </li>

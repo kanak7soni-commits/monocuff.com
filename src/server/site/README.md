@@ -302,7 +302,7 @@ with one side off; the server refuses a condition with nothing ticked.
 
 | Screen | What it does |
 |---|---|
-| `/admin/site/pages` | Every page by part of the site (Help, Legal, The house) with where it stands, its address and who changed it last; Add a page |
+| `/admin/site/pages` | Every page by part of the site (Help, Legal, About) with where it stands, its address and who changed it last; Add a page |
 | `/admin/site/pages/new` (`?section=`) | `PageEditor` with a blank page: part of the site, address (worked out from the title, editable until added); the first Save draft or Publish adds it and moves to its screen |
 | `/admin/site/pages/[id]` | `PageEditor`: title, description for search engines (with its count of 160 characters, facts filled in), introduction, Last updated (with Today), buttons after the introduction (two at most, the first filled), the sections (`BlockEditor`); one-side wording for the description and introduction; DraftBar (Save draft, Preview, Publish, Discard draft); Take off the shop and Remove (`TakeOff`, refused and listed while anything links to it; never for a fixed page); VersionHistory |
 | `/admin/site/journal` | Every story with its state, journal and date; the journal's own page; Add a story |
@@ -845,7 +845,7 @@ is left with an empty column:
 |---|---|---|
 | Header from 1080 px | no Women / Men switch; Search at the start of the row (200 px), the end keeps Account, Wishlist, Bag; the wordmark is a plain link to /, also in the static shell; the navigation placeholder holds the menu | src/ui/SiteHeader |
 | Navigation row, mega menu, phone menu | the one menu, labelled "Shop"; the fabric column lists the fabrics /fabrics shows; the phone menu's sections start 12 px under the search field | src/ui/MegaMenu, src/ui/MobileMenu |
-| Search dialog and /search | one category list: two columns from four rows, one ruled column for three or fewer (`searchCategoryForm`); "New this week" below three pieces as compact rows (`newThisWeekForm`); popular searches that find nothing left out (`searchesThatFind`) | src/ui/SearchDialog, src/app/(shop)/search, src/lib/rails.ts |
+| Search dialog and /search | one category list: two columns from four rows, one ruled column for three or fewer (`searchCategoryForm`); "New in" below three shirts as compact rows (`newThisWeekForm`); popular searches that find nothing left out (`searchesThatFind`) | src/ui/SearchDialog, src/app/(shop)/search, src/lib/rails.ts |
 | Home | category kickers; New in and journal bands by count (three new arrivals beside the headline; on phones an odd number keeps to full rows of two, the last left to the band's link); the fabric story's stand-in fabric (`fabricStoryFor`); stand-ins for hidden picks | src/app/(shop)/[side]/HomeView.tsx, src/lib/site/home.ts |
 | Collections | "Home" as the first crumb; the empty sentence names the category alone ("We have no overshirts in the shop yet.") | src/app/(shop)/[side]/[category], `breadcrumbRoot`, `emptyCollection` |
 | Product rails, wishlist and confirmation rails, Shop the story | the short-row rule: `railPlan(kind, count)` gives each width's form, the heading's span and the cards' `sizes`; `railSection(plan)` (src/ui/RailForms) gives the section its classes | src/lib/rails.ts, src/ui/RailForms |

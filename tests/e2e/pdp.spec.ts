@@ -107,7 +107,7 @@ test.describe('product page', () => {
     await expect(page.getByRole('link', { name: 'Bag, empty' }).first()).toBeAttached()
 
     await mainAdd(page).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please select a size')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Choose a size first.')
     await expect(sizes(page).getByRole('button', { name: 'S', exact: true })).toBeFocused()
 
     await page.getByRole('button', { name: 'Sky', exact: true }).click()
@@ -185,7 +185,7 @@ test.describe('product page', () => {
     const field = page.getByRole('textbox', { name: 'Email address or mobile number' })
     await expect(field).toBeVisible()
     await mainAdd(page).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please choose an available size')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('That size is sold out. Choose another.')
 
     await field.fill('ananya.rao@gmail.com')
     await page.getByRole('main').getByRole('button', { name: 'Notify me', exact: true }).click()
@@ -354,7 +354,7 @@ test.describe('product page', () => {
     await page.evaluate(() => window.scrollTo(0, 0))
     await expect(adds).toHaveCount(2)
     await adds.last().click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Please select a size')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Choose a size first.')
     await expect(sizes(page).getByRole('button', { name: 'S', exact: true })).toBeFocused()
     // With the sizes in view the buy box's own button is too, and the bar steps aside.
     await expect(adds).toHaveCount(1)
@@ -415,7 +415,7 @@ test.describe('wishlist', () => {
     await expect(page.getByRole('link', { name: 'All oxford shirts (16)' })).toBeVisible()
 
     await card.getByRole('button', { name: 'Add to bag' }).click()
-    await expect(card.getByRole('alert')).toHaveText('Please select a size')
+    await expect(card.getByRole('alert')).toHaveText('Choose a size first.')
     await expect(card.getByRole('button', { name: 'S, Indian size 38' })).toBeFocused()
 
     const group = card.getByRole('group', { name: 'Size, the Oxford Shirt' })

@@ -171,7 +171,7 @@ describe('copy rules in the code', () => {
       'Shipped with Delhivery, AWB X',
       'Only X left in X',
       'October 2026',
-      'Free returns across India. Prices include GST.',
+      'Free returns, collected from your door. Prices include GST.',
     ]
     for (const t of good) expect(RULES.some(([pattern]) => pattern.test(t)), t).toBe(false)
   })

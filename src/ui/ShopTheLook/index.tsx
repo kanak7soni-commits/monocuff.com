@@ -123,7 +123,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
     if (missing.length) {
       setState((current) => {
         const next = { ...current }
-        for (const p of missing) next[p.id] = { ...next[p.id]!, error: 'Please select a size' }
+        for (const p of missing) next[p.id] = { ...next[p.id]!, error: 'Choose a size first.' }
         return next
       })
       pickers.current.get(missing[0]!.id)?.focus()
@@ -181,7 +181,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               <Button fullWidth loading={busy} loadingLabel="Adding to your bag" onClick={addAll} disabled={stock.status !== 'ready'}>
                 {addAllLabel(pending, pieces.length)}
               </Button>
-              <p className={styles.promise}>Free returns across India. Prices include GST.</p>
+              <p className={styles.promise}>Free returns, collected from your door. Prices include GST.</p>
             </div>
           ) : null
         }

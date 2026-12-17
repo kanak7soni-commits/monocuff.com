@@ -648,7 +648,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
             {noneChosen ? (
               <p id={`${uid}-none`} role="alert" className={styles.error}>
                 <Icon name="alert" size={16} />
-                {open.length === 1 ? 'Please select the item you want to return.' : 'Please select the items you want to return.'}
+                {open.length === 1 ? 'Choose the item you want to return.' : 'Choose the items you want to return.'}
               </p>
             ) : null}
             {formError ? (

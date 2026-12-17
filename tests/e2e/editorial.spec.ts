@@ -165,7 +165,7 @@ test('Shop the look asks for a size for each piece, then puts the whole look in 
   await expect(sizes).toHaveCount(2)
 
   await panel.getByRole('button', { name: 'Add both to bag' }).click()
-  await expect(panel.getByRole('alert').filter({ hasText: 'Please select a size' })).toHaveCount(2)
+  await expect(panel.getByRole('alert').filter({ hasText: 'Choose a size first.' })).toHaveCount(2)
   await expect(sizes.nth(0).getByRole('button').first()).toBeFocused()
   await axe(page)
 

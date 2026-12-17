@@ -218,7 +218,7 @@ describe('search with one side open (§4.6, §8)', () => {
     expect([1, 2, 3, 4, 5, 6].map(searchCategoryForm)).toEqual(['ruled', 'ruled', 'ruled', 'flow', 'flow', 'flow'])
   })
 
-  it('shows "New this week" as compact rows below three pieces, and as cards from three', () => {
+  it('shows "New in" as compact rows below three shirts, and as cards from three', () => {
     expect([0, 1, 2, 3, 4].map(newThisWeekForm)).toEqual(['rows', 'rows', 'rows', 'cards', 'cards'])
   })
 

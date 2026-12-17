@@ -39,7 +39,7 @@ export async function subscribeAction(email: unknown): Promise<{ ok: boolean; me
       set: { unsubscribedAt: null, consentAt: sql`now()` },
       setWhere: sql`${newsletterSubscribers.unsubscribedAt} is not null`,
     })
-  return { ok: true, message: 'Thank you. The next letter will reach you at the start of the month.' }
+  return { ok: true, message: 'Thank you. We will email you when new shirts and colours arrive.' }
 }
 
 /**

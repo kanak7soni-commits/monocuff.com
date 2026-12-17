@@ -173,7 +173,7 @@ export function searchCategoryForm(rows: number): 'flow' | 'ruled' {
   return rows >= 4 ? 'flow' : 'ruled'
 }
 
-/** "New this week": three pieces or more as cards (as built); fewer as compact rows at every width (`rows`). */
+/** Search's "New in": three shirts or more as cards (as built); fewer as compact rows at every width (`rows`). */
 export function newThisWeekForm(count: number): 'cards' | 'rows' {
   return count >= 3 ? 'cards' : 'rows'
 }

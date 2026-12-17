@@ -61,8 +61,8 @@ export interface BuyBoxProps {
 /** Stands in for stock while it is unknown: plenty, so no size reads as low or sold out. */
 const UNKNOWN_STOCK = 99
 
-const SELECT_SIZE = 'Please select a size'
-const AVAILABLE_SIZE = 'Please choose an available size'
+const SELECT_SIZE = 'Choose a size first.'
+const AVAILABLE_SIZE = 'That size is sold out. Choose another.'
 
 /**
  * The buy box of the Product and MProduct boards: named colour swatches, size buttons with the

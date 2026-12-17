@@ -423,7 +423,7 @@ async function SizeStates({ ink, reading, moss, gloves }: { ink: ProductData; re
         <SizePickerState sizes={inkSizes} system={ink.sizeSystem} fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
       </Demo>
       <Demo caption="Add to bag was pressed before a size was chosen">
-        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} error="Please select a size" />
+        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} error="Choose a size first." />
       </Demo>
       <Demo caption="A size is chosen">
         <SizePickerState sizes={inkSizes} system={ink.sizeSystem} initial="S" fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />

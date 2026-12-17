@@ -58,7 +58,7 @@ test.describe('commerce components', () => {
     const box = page.locator('#product')
     await box.getByRole('button', { name: 'Add to bag' }).click()
 
-    await expect(box.getByRole('alert')).toHaveText('Please select a size')
+    await expect(box.getByRole('alert')).toHaveText('Choose a size first.')
     await expect(box.getByRole('button', { name: 'S', exact: true })).toBeFocused()
     await expect(box.getByRole('group', { name: 'Size' })).toBeVisible()
 
@@ -67,7 +67,7 @@ test.describe('commerce components', () => {
     await expect(box.getByRole('group', { name: 'Size: 3XL' })).toBeVisible()
     await expect(box.getByRole('textbox', { name: 'Email address or mobile number' })).toBeVisible()
     await box.getByRole('button', { name: 'Add to bag' }).click()
-    await expect(box.getByRole('alert')).toHaveText('Please choose an available size')
+    await expect(box.getByRole('alert')).toHaveText('That size is sold out. Choose another.')
 
     await box.getByRole('button', { name: 'S', exact: true }).click()
     await expect(box.getByRole('button', { name: 'S', exact: true })).toHaveAttribute('aria-pressed', 'true')

@@ -39,7 +39,7 @@ export interface SearchDialogProps {
   /** Categories with items, across both sides, for the empty state and as matches while typing. */
   categories: SearchCategory[]
   fabrics: SearchFabric[]
-  /** Shown when nothing matches ("New this week"). */
+  /** Shown when nothing matches ("New in"). */
   newIn: ProductCardData[]
   /** The store's words the dialog states, from the live settings (src/server/site getSettings()). */
   words: SearchWords
@@ -480,7 +480,7 @@ function NoResults({ query, newIn, onPick }: { query: string; newIn: ProductCard
       {newIn.length > 0 ? (
         <section aria-labelledby="search-new-in" className={styles.section}>
           <h2 id="search-new-in" className={styles.sectionTitle}>
-            New this week
+            New in
           </h2>
           {fewNew ? null : (
             <ul className={styles.cards}>

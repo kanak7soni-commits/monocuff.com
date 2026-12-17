@@ -145,8 +145,8 @@ describe('SizePicker', () => {
   })
 
   it('announces the error by the label', () => {
-    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: null, onChange: () => {}, error: 'Please select a size' }))
-    expect(html).toMatch(/role="alert"[^>]*>.*Please select a size/)
+    const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: null, onChange: () => {}, error: 'Choose a size first.' }))
+    expect(html).toMatch(/role="alert"[^>]*>.*Choose a size first\./)
   })
 
   it('opens Notify me for a chosen sold-out size', () => {

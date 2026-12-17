@@ -1,5 +1,5 @@
 /**
- * The house pages: /about and /credits. About says what monocuff makes and how it works, in the
+ * The About pages: /about and /credits. About says what monocuff makes and how it works, in the
  * voice (MONOCUFF.md §2.5, §8): shirts only, for men, in five cloths and two fits, the price range,
  * how cloth is chosen, the sizes and the help with them, delivery and returns (facts from the
  * settings), and made in India. It names no city of making, no workshop and no founders, as none is
@@ -64,7 +64,7 @@ export const creditedPhotographs = Object.entries(images as Record<string, Image
   }))
 
 
-/** The house pages, with each fact's value from `f` (src/lib/site/facts.ts). */
+/** The About pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function housePagesWith(f: FactValues): ContentPage[] {
   /* ------------------------------------------------------------------------------------------ */
 

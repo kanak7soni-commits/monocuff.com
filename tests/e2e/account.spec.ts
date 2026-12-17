@@ -288,7 +288,7 @@ test.describe('Orders & returns', () => {
     // The Seersucker Shirt is no longer made, so it can be refunded but not exchanged.
     await expect(form.getByRole('radio', { name: /^Exchange for another size/ })).toBeDisabled()
     await expect(form.getByRole('radio', { name: /^Refund/ })).toBeChecked()
-    await expect(form.getByText('This piece is no longer made, so it can be refunded but not exchanged.')).toBeVisible()
+    await expect(form.getByText('This shirt is no longer made, so it can be refunded but not exchanged.')).toBeVisible()
     // As on the ReturnRequest board: "Refund or exchange" is named like the field labels above it,
     // and the chosen row carries the 2 px ink bar of every radio card.
     const label = await form.getByText('Reason for return', { exact: true }).evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])

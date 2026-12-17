@@ -169,7 +169,7 @@ export const store = {
         ],
       },
       {
-        title: 'The house',
+        title: 'About',
         links: [
           { label: `About ${NAME}`, href: '/about' },
           { label: 'Journal', href: '/journal' },

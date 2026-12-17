@@ -14,7 +14,7 @@ import type { SiteSettings } from './site/settings'
 import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
 import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
 
-/** The woven label on the buy box: "Made in Portugal", "Made in the UK". */
+/** The woven label on the buy box: "Made in India" (and "Made in the UK", "Made in the USA" with their article). */
 export function madeInLabel(country: string): string {
   const name = country.trim()
   if (/^(united kingdom|uk|great britain)$/i.test(name)) return 'Made in the UK'
@@ -24,17 +24,11 @@ export function madeInLabel(country: string): string {
 
 /**
  * What the garment is called in the size guide ("Shirt, laid flat") and in policy sentences: every
- * piece sized as a shirt is a shirt, whatever its category's address ("linen-shirts", or a new
- * "kurta-shirts"); others are named from the address.
+ * product sized as a shirt, or in a shirt category ("linen-shirts", or a new "kurta-shirts"), is a
+ * shirt; anything else the owner adds is a garment.
  */
 export function garmentWord(categorySlug: string, sizeSystem: SizeSystem): string {
-  if (sizeSystem === 'shirt') return 'Shirt'
-  if (/coat|jacket/.test(categorySlug)) return 'Coat'
-  if (/knit/.test(categorySlug)) return 'Jumper'
-  if (/dress/.test(categorySlug)) return 'Dress'
-  if (/shirt|blouse/.test(categorySlug)) return 'Shirt'
-  if (/trouser/.test(categorySlug)) return 'Trousers'
-  return 'Garment'
+  return sizeSystem === 'shirt' || /shirt/.test(categorySlug) ? 'Shirt' : 'Garment'
 }
 
 export interface Crumb {

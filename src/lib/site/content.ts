@@ -162,7 +162,7 @@ export const CONTENT_SECTIONS = ['help', 'legal', 'house'] as const satisfies re
 export const SECTION_PATHS: Record<ContentSection, { prefix: string; label: string }> = {
   help: { prefix: '/help/', label: 'Help' },
   legal: { prefix: '/legal/', label: 'Legal' },
-  house: { prefix: '/about/', label: 'The house' },
+  house: { prefix: '/about/', label: 'About' },
 }
 
 /** Pages whose address is their own (not /about/…): editable, never removed or moved. */

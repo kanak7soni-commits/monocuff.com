@@ -239,7 +239,7 @@ test.describe('every state passes axe', () => {
     const panel = page.getByRole('dialog', { name: 'Shop the look' })
     await expect(panel.getByRole('group', { name: /^Size/ }).first()).toBeVisible()
     await panel.getByRole('button', { name: /^Add/ }).last().click()
-    await expect(panel.getByText('Please select a size').first()).toBeVisible()
+    await expect(panel.getByText('Choose a size first.').first()).toBeVisible()
     await axe(page)
     await expectUniqueIds(page)
   })
@@ -249,7 +249,7 @@ test.describe('every state passes axe', () => {
     const add = main(page).getByRole('button', { name: 'Add to bag', exact: true }).first()
     await interactive(add)
     await add.click()
-    await expect(main(page).getByText('Please select a size').first()).toBeVisible()
+    await expect(main(page).getByText('Choose a size first.').first()).toBeVisible()
     await axe(page)
 
     await main(page).getByRole('button', { name: /^Size guide/ }).first().click()

@@ -27,7 +27,7 @@ export interface SizePickerProps {
   /** The chosen size, or null. */
   value: string | null
   onChange: (size: string) => void
-  /** "Please select a size": shown by the legend in red and announced. */
+  /** "Choose a size first.": shown by the legend in red and announced. */
   error?: string | null
   /** Opens the size guide drawer; the button is shown when this is given. */
   onGuide?: () => void

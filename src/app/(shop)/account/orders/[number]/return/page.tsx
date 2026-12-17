@@ -167,9 +167,9 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
     lines.map(async (line) => {
       const ordered = orderLines.find((l) => l.id === line.orderLineId)
       let exchangeSizes: ReturnLineOption['exchangeSizes'] = []
-      let exchangeNote: string | null = 'This piece is no longer made, so it can be refunded but not exchanged.'
+      let exchangeNote: string | null = 'This shirt is no longer made, so it can be refunded but not exchanged.'
       if (ordered?.productId && ordered.variantId) {
-        // The after-sales read: a piece bought keeps its exchange sizes whatever the sides open (spec/SIDES.md §15).
+        // The after-sales read: a shirt bought keeps its exchange sizes whatever the sides open (spec/SIDES.md §15).
         const [product, stock] = await Promise.all([getProductForOrder(ordered.productSlug), getStock(ordered.productId)])
         const variant = product?.variants.find((v) => v.id === ordered.variantId)
         if (product && variant) {
@@ -178,7 +178,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
             .map((v) => ({ size: v.size, label: sizeLabel(product.sizeSystem, v.size) }))
           exchangeNote =
             product.sizeSystem === 'one-size'
-              ? 'This piece comes in one size, so it can be refunded but not exchanged.'
+              ? 'This shirt comes in one size, so it can be refunded but not exchanged.'
               : exchangeSizes.length
                 ? null
                 : `No other size in ${line.colourName} is in stock just now, so it can be refunded.`

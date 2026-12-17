@@ -32,8 +32,9 @@ import styles from './search.module.css'
  * While the shop sells one side (spec/SIDES.md §8): the lede and the description name no pair of
  * sides, the categories are one list without the side's name (two columns where today's two lists
  * stood side by side, from four rows; one ruled column for three or fewer), popular searches that
- * find nothing are not offered, and "New this week" with fewer than three pieces is a list of
- * compact rows. With both sides open the page is exactly as built.
+ * find nothing are not offered, and "New in" with fewer than three shirts is a list of
+ * compact rows. With both sides open the page is exactly as built. "New in" lists the shirts marked
+ * new, as the collection does, not the week's arrivals.
  */
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -282,11 +283,11 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
       {newIn.length ? (
         <section aria-labelledby="search-page-new" className={styles.newIn}>
           <h2 id="search-page-new" className={styles.label}>
-            New this week
+            New in
           </h2>
           {newThisWeekForm(newIn.length) === 'rows' ? (
             // Fewer than three: compact rows at every width, not a card grid with empty columns (§4.6, decision 31).
-            <ul className={styles.newRows} aria-label="New this week">
+            <ul className={styles.newRows} aria-label="New in">
               {newIn.map((product) => (
                 <li key={product.id}>
                   <NewRow product={product} />
@@ -294,7 +295,7 @@ async function Suggestions({ query, scope }: { query: string | null; scope: Shop
               ))}
             </ul>
           ) : (
-            <ProductGrid label="New this week" columns={{ phone: 2, tablet: 3, desktop: 3 }}>
+            <ProductGrid label="New in" columns={{ phone: 2, tablet: 3, desktop: 3 }}>
               {/* On a desktop this row is in view as the page opens (the largest photographs on it). */}
               {newIn.map((product) => (
                 <ProductCard key={product.id} product={product} eager sizes="(min-width: 1440px) 230px, (min-width: 1080px) 17vw, (min-width: 768px) 30vw, 46vw" />

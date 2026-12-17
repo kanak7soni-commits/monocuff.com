@@ -226,7 +226,7 @@ function WishlistCard({
 
   async function act() {
     if (!chosen) {
-      setError('Please select a size')
+      setError('Choose a size first.')
       const first = piece.sizes.find((s) => s.stock > 0) ?? piece.sizes[0]
       if (first) buttons.current.get(first.size)?.focus()
       return

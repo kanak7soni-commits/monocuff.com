@@ -322,7 +322,7 @@ test.describe('footer', () => {
 
     await field.fill(`shell-${Date.now()}@example.in`)
     await footer.getByRole('button', { name: 'Subscribe' }).click()
-    await expect(footer.getByRole('status')).toHaveText('Thank you. The next letter will reach you at the start of the month.')
+    await expect(footer.getByRole('status')).toHaveText('Thank you. We will email you when new shirts and colours arrive.')
     await expect(field).toHaveValue('')
     await expect(footer.getByText('GSTIN 27ABCDE1234F1Z5', { exact: false })).toBeVisible()
     await expect(footer.getByRole('link', { name: 'grievance@monocuff.com' })).toHaveAttribute('href', 'mailto:grievance@monocuff.com')

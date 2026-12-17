@@ -110,8 +110,8 @@ describe('content pages', () => {
   it('takes each page’s section from the footer', () => {
     expect(sectionFor('/help/delivery', footer)?.title).toBe('Customer care')
     expect(sectionFor('/legal/terms', footer)?.title).toBe('Legal')
-    // A page added to The house in the office, which the footer does not list, takes its column.
-    expect(sectionFor('/about/team', footer)?.title).toBe('The house')
+    // A page added to About in the office, which the footer does not list, takes its column.
+    expect(sectionFor('/about/team', footer)?.title).toBe('About')
     expect(sectionFor('/credits', footer)).toBeNull()
   })
 

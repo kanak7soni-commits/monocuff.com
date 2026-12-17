@@ -130,13 +130,13 @@ export function pageHref(section: ContentSection, slug: string): string {
 }
 
 /**
- * Adds a page to Help, Legal or The house, as a draft (not on the shop until published). Its
+ * Adds a page to Help, Legal or About, as a draft (not on the shop until published). Its
  * address cannot change afterwards. Needs content.edit.
  */
 export async function createPage(actor: Actor, input: { section: string; slug: string; document: unknown }): Promise<SiteResult<{ id: number; href: string }>> {
   const no = denied(actor)
   if (no) return refused(no)
-  if (!(CONTENT_SECTIONS as readonly string[]).includes(input.section)) return { ok: false, message: 'Please check the details.', fieldErrors: { section: 'Choose Help, Legal or The house.' } }
+  if (!(CONTENT_SECTIONS as readonly string[]).includes(input.section)) return { ok: false, message: 'Please check the details.', fieldErrors: { section: 'Choose Help, Legal or About.' } }
   const section = input.section as ContentSection
   const slug = addressPart('the page’s address').safeParse(input.slug)
   if (!slug.success) return { ok: false, message: 'Please check the details.', fieldErrors: { slug: slug.error.issues[0]!.message } }

@@ -90,6 +90,6 @@ test('search reads “men’s” as the shop’s own word, and finds nothing for
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('No results for “women’s shirts”')
   // No results list; the page offers the newest shirts instead.
   await expect(page.getByRole('list', { name: /^Results for/ })).toHaveCount(0)
-  await expect(page.getByRole('list', { name: 'New this week' }).locator('article')).not.toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'New in' }).locator('article')).not.toHaveCount(0)
   await expect(page.getByText(/not selling/)).toHaveCount(0)
 })

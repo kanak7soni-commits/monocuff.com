@@ -223,7 +223,7 @@ export function SizeGuideDrawer({
               </table>
             </div>
           ) : (
-            <p className={styles.note}>This piece is made in one size.</p>
+            <p className={styles.note}>This shirt comes in one size.</p>
           )}
 
           {fitNote || model_ ? (
