@@ -186,15 +186,15 @@ export default function StyleguidePage() {
               <dt>
                 <WovenLabel tone="sale">Sale</WovenLabel>
               </dt>
-              <dd>With the price in red: “₹47,950, was ₹68,500”</dd>
+              <dd>With the price in red: “₹899, was ₹1,049”</dd>
               <dt>
-                <WovenLabel>Made in Portugal</WovenLabel>
+                <WovenLabel>Made in India</WovenLabel>
               </dt>
               <dd>On every product page, above the name</dd>
               <dt>
-                <WovenLabel>Hand-finished</WovenLabel>
+                <WovenLabel>Bestseller</WovenLabel>
               </dt>
-              <dd>On product pages, for coats finished by hand</dd>
+              <dd>On cards, for the shirts that sell most</dd>
               <dt>
                 <WovenLabel size="sm">New season</WovenLabel>
               </dt>
@@ -282,11 +282,11 @@ export default function StyleguidePage() {
                   </Select>
                 )}
               </Field>
-              <Field id="sg-reason" label="Reason for return" error="Choose a reason for returning the Pinafore">
+              <Field id="sg-reason" label="Reason for return" error="Choose a reason for returning the Oxford Shirt">
                 {(field) => (
                   <Select {...field} name="reason" defaultValue="">
                     <option value="" disabled />
-                    {['Too big', 'Too small', 'Length not right', 'Fabric or colour not as expected', 'Faulty or damaged', 'Arrived too late', 'Changed my mind'].map(
+                    {['Too big', 'Too small', 'Not as described', 'Changed my mind', 'Arrived damaged', 'Wrong item sent'].map(
                       (reason) => (
                         <option key={reason}>{reason}</option>
                       ),
@@ -329,7 +329,7 @@ export default function StyleguidePage() {
             bare
           >
             <DeliveryChoiceDemo />
-            <RadioCardGroup legend="Pickup date" error="Choose a pickup date for the Pinafore">
+            <RadioCardGroup legend="Pickup date" error="Choose a pickup date for the Oxford Shirt">
               {['Tuesday 27 October', 'Wednesday 28 October', 'Thursday 29 October'].map((day) => (
                 <RadioCard key={day} name="sg-pickup" value={day} title={day} description="10 am to 6 pm" />
               ))}
@@ -382,8 +382,8 @@ export default function StyleguidePage() {
                   defaultOpen: true,
                   content: (
                     <p>
-                      A long, single-breasted coat in double-faced wool from Biella. The two faces are separated by hand at every
-                      edge and turned in, so the coat has no lining at the front and falls straight when worn open.
+                      Our everyday shirt: a button-down collar that keeps its roll without a tie, a pocket on the chest and a curved
+                      hem that works tucked in or left out. The Oxford cotton softens with every wash.
                     </p>
                   ),
                 },
@@ -392,16 +392,16 @@ export default function StyleguidePage() {
                   title: 'Fabric & care',
                   content: (
                     <>
-                      <p>Outer: 100% virgin wool, double-faced, 620 g per metre. Sleeve lining: 100% cupro.</p>
+                      <p>100% cotton Oxford, 140 g per square metre, woven in Ahmedabad, Gujarat.</p>
                       <ul className={styles.careList}>
                         <li>
-                          <CareSymbol symbol="dry-clean" label="Dry clean only" />
+                          <CareSymbol symbol="machine-wash-30" label="Machine wash at 30 °C" />
                         </li>
                         <li>
-                          <CareSymbol symbol="do-not-wash" label="Do not wash" />
+                          <CareSymbol symbol="do-not-bleach" label="Do not bleach" />
                         </li>
                         <li>
-                          <CareSymbol symbol="iron-low" label="Iron on low heat with a pressing cloth" />
+                          <CareSymbol symbol="iron-medium" label="Iron at medium heat" />
                         </li>
                       </ul>
                     </>
@@ -412,8 +412,7 @@ export default function StyleguidePage() {
                   title: 'Size & fit',
                   content: (
                     <p>
-                      Relaxed through the body, with room for a jumper underneath. Most customers take their usual size. The model is
-                      5 ft 10 in (177 cm) and wears size S.
+                      Regular fit. Take your usual size. If you are between sizes, take the larger one.
                     </p>
                   ),
                 },
@@ -427,8 +426,8 @@ export default function StyleguidePage() {
                   title: 'Product details',
                   content: (
                     <p>
-                      Country of origin: Portugal. Marketed by {contact.legalName}, {contact.registeredOffice}. MRP ₹68,500, inclusive of all
-                      taxes. Net quantity: 1 coat.
+                      Country of origin: India. Manufactured and marketed by {contact.legalName}, {contact.registeredOffice}. MRP ₹999,
+                      inclusive of all taxes. Net quantity: 1 shirt.
                     </p>
                   ),
                 },
@@ -445,7 +444,7 @@ export default function StyleguidePage() {
             <div className={styles.stackWide}>
               {/* One breadcrumb per page: a second would repeat the "Breadcrumb" landmark. */}
               <Demo caption="On a collection page. The current page is not a link.">
-                <Breadcrumbs items={[{ label: 'Women', href: '#breadcrumbs-messages' }, { label: 'Coats & jackets' }]} />
+                <Breadcrumbs items={[{ label: 'Home', href: '#breadcrumbs-messages' }, { label: 'Oxford shirts' }]} />
               </Demo>
               <Notice tone="success">Thank you. We will email you when the Oxford Shirt is back in stock in size 3XL.</Notice>
               <Notice tone="info">
@@ -528,17 +527,17 @@ export default function StyleguidePage() {
         <div className={styles.split}>
           <Section
             id="chalk"
-            title="Tailor’s chalk"
+            title="Running stitch"
             lede="The one hand-made mark: a running stitch, madras green on light grounds and sprig on dark ones. One per screen at most, in editorial moments only; never on product, bag or checkout pages."
             bare
           >
             <div className={styles.chalkRow}>
               <p className={styles.chalkLine}>
-                Coats for winter and <ChalkUnderline>travel</ChalkUnderline>
+                We <ChalkUnderline>only</ChalkUnderline> make shirts.
               </p>
               <div className={`${styles.chalkInverse} inverse`}>
                 <p className={styles.chalkLine}>
-                  Finished <ChalkUnderline>by hand</ChalkUnderline>
+                  Made in <ChalkUnderline>India</ChalkUnderline>
                 </p>
               </div>
             </div>

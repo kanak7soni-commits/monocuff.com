@@ -23,7 +23,7 @@ import styles from './admin-styleguide.module.css'
 type DemoAction = (previous: AdminResult | null, form: FormData) => Promise<AdminResult>
 
 const FACTS = factOptions(startingFacts)
-const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/help/size-guide', '/women/coats-jackets']
+const PATHS = [...FIXED_SHOP_PATHS, '/help/delivery', '/help/returns', '/help/contact', '/help/size-guide', '/men/oxford-shirts']
 
 const HISTORY: HistoryRow[] = [
   { id: 4, version: 4, label: 'Published', when: 'Today, 3:40 pm', by: 'Priya Nair', sentence: 'Version 4, published today at 3:40 pm by Priya Nair', current: true },

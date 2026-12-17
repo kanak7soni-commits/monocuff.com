@@ -129,10 +129,10 @@ export function StepperDemo() {
       </div>
       <div className={styles.demo}>
         <QuantityStepper value={linen} max={2} onChange={setLinen} label="Quantity of the Linen Shirt" />
-        <span className={styles.cap}>Only 2 left in Ink, size S, so the plus stops at 2.</span>
+        <span className={styles.cap}>Only 2 left in Sand, size S, so the plus stops at 2.</span>
       </div>
       <div className={styles.demo}>
-        <QuantityStepper value={1} max={4} onChange={() => undefined} label="Quantity of the Driving Gloves" disabled />
+        <QuantityStepper value={1} max={4} onChange={() => undefined} label="Quantity of the Denim Shirt" disabled />
         <span className={styles.cap}>Disabled while the bag updates.</span>
       </div>
     </div>

@@ -28,8 +28,8 @@ const BLOCKS: Block[] = [
   },
   { type: 'list', items: ['Chest: around the fullest part.', { text: 'Sleeve: from the shoulder seam to the end of the cuff.', shownWhen: ['both', 'men'] }] },
   { type: 'faq', items: [{ question: 'How long do I have to return an item?', answer: '{{returnDays}} days from delivery.' }] },
-  { type: 'image', src: '/images/editorial/wool-flannel.jpg', alt: 'Close-up of grey woven wool flannel, gathered in soft folds', title: 'Wool flannel, up close.', layout: 'wide' },
-  { type: 'quote', text: 'You can see how a shirt was made by looking inside it. That is why we fell every seam.', cite: 'Ana Ribeiro, head cutter' },
+  { type: 'image', src: '/images/fabrics/oxford-cotton.jpg', alt: 'Oxford cotton in white, close up, showing its basket weave', title: 'Oxford cotton, up close.', layout: 'wide' },
+  { type: 'quote', text: 'Measure a shirt that fits you well, laid flat, and compare it with the chart.', cite: 'Meera Iyer, who writes our guides' },
   { type: 'product', slug: 'the-oxford-shirt' },
   { type: 'sizeChart', chart: 'shirts', unit: 'cm' },
 ]

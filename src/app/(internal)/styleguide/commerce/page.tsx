@@ -63,20 +63,20 @@ export default async function CommerceStyleguidePage() {
     listProducts({ side: 'men', limit: 4 }),
     listProducts({ slugs: ['the-striped-oxford', 'the-oxford-shirt', 'the-pinstripe-shirt', 'the-chambray-shirt', 'the-linen-shirt', 'the-cuban-collar-shirt'] }),
   ])
-  const [ink, reading, moss, gloves, slip, swing] = products
-  if (!ink || !reading || !moss || !gloves || !slip || !swing) notFound()
+  const [oxford, linen, cuban, denim, poplin, chambray] = products
+  if (!oxford || !linen || !cuban || !denim || !poplin || !chambray) notFound()
   // Each photograph's colour, as the product page reads it, so a gallery opens on the first colour's.
-  const [inkColours, readingColours] = await Promise.all([getImageColours(ink.id), getImageColours(reading.id)])
+  const [oxfordColours, linenColours] = await Promise.all([getImageColours(oxford.id), getImageColours(linen.id)])
   const card = (slug: string) => cards.find((c) => c.slug === slug)
-  const field = card('the-striped-oxford')
-  const inkCard = card('the-oxford-shirt')
-  const check = card('the-pinstripe-shirt')
-  const swingCard = card('the-chambray-shirt')
-  const readingCard = card('the-linen-shirt')
-  const mossCard = card('the-cuban-collar-shirt')
+  const striped = card('the-striped-oxford')
+  const oxfordCard = card('the-oxford-shirt')
+  const pinstripe = card('the-pinstripe-shirt')
+  const chambrayCard = card('the-chambray-shirt')
+  const linenCard = card('the-linen-shirt')
+  const cubanCard = card('the-cuban-collar-shirt')
   // A sale state for the board's example, on a shirt the stand-in catalogue sells at full price.
-  const onSale: ProductCardData | undefined = check && { ...check, price: 749_00, compareAtPrice: check.price, label: 'Sale' }
-  const inkFlat = ink.details.measurements ?? []
+  const onSale: ProductCardData | undefined = pinstripe && { ...pinstripe, price: 749_00, compareAtPrice: pinstripe.price, label: 'Sale' }
+  const oxfordFlat = oxford.details.measurements ?? []
 
   return (
     <>
@@ -100,20 +100,20 @@ export default async function CommerceStyleguidePage() {
           lede="One card: full from 768 px, compact on phones. A 2:3 photograph that changes to the second view on hover, at most one woven label, the heart top right, the name with its italic fabric line, then the price. A stock line appears only when stock is low."
         >
           <div className={styles.cards}>
-            {field ? (
+            {striped ? (
               <Demo caption="Full card">
-                <ProductCard product={field} priority sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+                <ProductCard product={striped} priority sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
               </Demo>
             ) : null}
-            {inkCard ? (
+            {oxfordCard ? (
               <Demo caption="Full card, in the wishlist. The heart fills and the button is pressed.">
-                <ProductCard product={inkCard} inWishlist sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
+                <ProductCard product={oxfordCard} inWishlist sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />
               </Demo>
             ) : null}
-            {swingCard ? (
+            {chambrayCard ? (
               <Demo caption="Full card, low stock in the size filtered by">
-                <Suspense fallback={<ProductCard product={swingCard} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />}>
-                  <LowStockCard product={swingCard} variants={swing.variants} size="S" />
+                <Suspense fallback={<ProductCard product={chambrayCard} sizes={cardImageSizes({ phone: 2, tablet: 3, desktop: 4 })} />}>
+                  <LowStockCard product={chambrayCard} variants={chambray.variants} size="S" />
                 </Suspense>
               </Demo>
             ) : null}
@@ -123,13 +123,13 @@ export default async function CommerceStyleguidePage() {
               </Demo>
             ) : null}
           </div>
-          {readingCard && mossCard ? (
+          {linenCard && cubanCard ? (
             <Demo caption="Compact cards, two to a row, as on a 390 px phone">
               <div className={styles.phoneFrame}>
-                <Suspense fallback={<ProductCard product={readingCard} variant="compact" />}>
-                  <LowStockCard product={readingCard} variants={reading.variants} variant="compact" />
+                <Suspense fallback={<ProductCard product={linenCard} variant="compact" />}>
+                  <LowStockCard product={linenCard} variants={linen.variants} variant="compact" />
                 </Suspense>
-                <ProductCard product={mossCard} variant="compact" />
+                <ProductCard product={cubanCard} variant="compact" />
               </div>
             </Demo>
           ) : null}
@@ -163,15 +163,15 @@ export default async function CommerceStyleguidePage() {
         >
           <div className={styles.productLayout}>
             <ProductGallery
-              productName={ink.name}
-              images={firstColourGallery(ink, inkColours)}
-              modelNote={modelNote(ink.details.model)}
+              productName={oxford.name}
+              images={firstColourGallery(oxford, oxfordColours)}
+              modelNote={modelNote(oxford.details.model)}
               className={styles.productGallery}
               flatAside={
-                inkFlat.length ? (
+                oxfordFlat.length ? (
                   <MeasurementsPanel
-                    size={ink.details.model?.size ?? 'S'}
-                    measurements={inkFlat}
+                    size={oxford.details.model?.size ?? 'S'}
+                    measurements={oxfordFlat}
                     action={<Link href="/help/size-guide">See all sizes in the size guide</Link>}
                   />
                 ) : null
@@ -180,27 +180,27 @@ export default async function CommerceStyleguidePage() {
             <div className={styles.productBox}>
               <div className={styles.productName}>
                 <h3 className={styles.productH}>
-                  {ink.name}
-                  <span className={styles.productFabric}>{ink.fabricLine}</span>
+                  {oxford.name}
+                  <span className={styles.productFabric}>{oxford.fabricLine}</span>
                 </h3>
               </div>
               <Suspense fallback={<Skeleton height={420} />}>
-                <LiveBuyBox product={ink} />
+                <LiveBuyBox product={oxford} />
               </Suspense>
             </div>
           </div>
           <Demo caption="With a landscape photograph, as on the Product board: it runs across both columns, and the drawing sits beside the measurements">
             <div className={styles.galleryOnly}>
               <ProductGallery
-                productName={ink.name}
+                productName={oxford.name}
                 label="Photographs of the Oxford Shirt, as on the Product board"
-                images={boardGallery(ink, inkColours)}
-                modelNote={modelNote(ink.details.model)}
+                images={boardGallery(oxford, oxfordColours)}
+                modelNote={modelNote(oxford.details.model)}
                 flatAside={
-                  inkFlat.length ? (
+                  oxfordFlat.length ? (
                     <MeasurementsPanel
-                      size={ink.details.model?.size ?? 'S'}
-                      measurements={inkFlat}
+                      size={oxford.details.model?.size ?? 'S'}
+                      measurements={oxfordFlat}
                       action={<Link href="/help/size-guide">See all sizes in the size guide</Link>}
                     />
                   ) : null
@@ -210,7 +210,7 @@ export default async function CommerceStyleguidePage() {
           </Demo>
           <Demo caption="Men's gallery: six photographs, no drawing">
             <div className={styles.galleryOnly}>
-              <ProductGallery productName={reading.name} images={firstColourGallery(reading, readingColours)} modelNote={modelNote(reading.details.model)} />
+              <ProductGallery productName={linen.name} images={firstColourGallery(linen, linenColours)} modelNote={modelNote(linen.details.model)} />
             </div>
           </Demo>
         </Section>
@@ -221,7 +221,7 @@ export default async function CommerceStyleguidePage() {
           lede="Buttons, not a list. A low size has a corner in the thread’s colour and says how many are left; a sold-out size is dashed, struck through and offers Notify me. The line beneath converts the size, and Add to bag without a size says so by the legend and moves focus to the sizes."
         >
           <Suspense fallback={<Skeleton height={320} />}>
-            <SizeStates ink={ink} reading={reading} moss={moss} gloves={gloves} />
+            <SizeStates oxford={oxford} linen={linen} cuban={cuban} denim={denim} />
           </Suspense>
         </Section>
 
@@ -232,16 +232,16 @@ export default async function CommerceStyleguidePage() {
         >
           <div className={styles.grid3}>
             <Demo caption="Three colours, tinted from the fabric's own swatch">
-              <ColourPickerState colours={ink.colours} swatchImage={ink.fabric?.swatchImage} />
+              <ColourPickerState colours={oxford.colours} swatchImage={oxford.fabric?.swatchImage} />
             </Demo>
             <Demo caption="A colour sold out in every size">
               <ColourPickerState
-                colours={slip.colours.map((c, i) => ({ ...c, soldOut: i === 1 }))}
-                swatchImage={slip.fabric?.swatchImage}
+                colours={poplin.colours.map((c, i) => ({ ...c, soldOut: i === 1 }))}
+                swatchImage={poplin.fabric?.swatchImage}
               />
             </Demo>
             <Demo caption="One colour">
-              <ColourPickerState colours={reading.colours} swatchImage={reading.fabric?.swatchImage} />
+              <ColourPickerState colours={linen.colours} swatchImage={linen.fabric?.swatchImage} />
             </Demo>
           </div>
         </Section>
@@ -254,20 +254,20 @@ export default async function CommerceStyleguidePage() {
           <div className={styles.grid2}>
             <Demo caption="On a card: a 44 px poplin plate">
               <div className={styles.swatchGround}>
-                <WishlistButton productId={slip.id} productName={slip.name} initiallySaved={false} image={{ src: slip.images[0]?.src ?? '' }} />
+                <WishlistButton productId={poplin.id} productName={poplin.name} initiallySaved={false} image={{ src: poplin.images[0]?.src ?? '' }} />
               </div>
             </Demo>
             <Demo caption="On a compact card: a 32 px plate inside the 44 px target">
               <div className={styles.swatchGround}>
-                <WishlistButton productId={gloves.id} productName={gloves.name} initiallySaved={false} size="sm" />
+                <WishlistButton productId={denim.id} productName={denim.name} initiallySaved={false} size="sm" />
               </div>
             </Demo>
             <Demo caption="In the buy box">
-              <WishlistButton productId={moss.id} productName={moss.name} initiallySaved={false} variant="button" />
+              <WishlistButton productId={cuban.id} productName={cuban.name} initiallySaved={false} variant="button" />
             </Demo>
             <Demo caption="Beside Add to bag in the phone's sticky bar: a 52 px square">
               <div className={styles.stickyBar}>
-                <WishlistButton productId={reading.id} productName={reading.name} initiallySaved={false} variant="square" />
+                <WishlistButton productId={linen.id} productName={linen.name} initiallySaved={false} variant="square" />
               </div>
             </Demo>
           </div>
@@ -290,7 +290,7 @@ export default async function CommerceStyleguidePage() {
               </div>
             </Demo>
             <Demo caption="Notify me for a sold-out size, on its own">
-              <NotifyMe variantId={variantFor(ink, 'L')} size="L" />
+              <NotifyMe variantId={variantFor(oxford, 'L')} size="L" />
             </Demo>
           </div>
         </Section>
@@ -300,8 +300,8 @@ export default async function CommerceStyleguidePage() {
           title="Size guide"
           lede="The chart for the product's sizes with UK, India and EU equivalents, body measurements and the garment laid flat, in centimetres or inches; how to measure beside the drawing on pattern paper; and where to ask."
         >
-          <Suspense fallback={<SizeGuides ink={ink} reading={reading} moss={moss} gloves={gloves} />}>
-            <LiveSizeGuides ink={ink} reading={reading} moss={moss} gloves={gloves} />
+          <Suspense fallback={<SizeGuides oxford={oxford} linen={linen} cuban={cuban} denim={denim} />}>
+            <LiveSizeGuides oxford={oxford} linen={linen} cuban={cuban} denim={denim} />
           </Suspense>
         </Section>
 
@@ -403,12 +403,12 @@ function lowestLine(variants: ProductData['variants'], stock: Record<number, num
   return low ? stockLine([low], { size: low.size }) : null
 }
 
-async function SizeStates({ ink, reading, moss, gloves }: { ink: ProductData; reading: ProductData; moss: ProductData; gloves: ProductData }) {
-  const [inkStock, readingStock, mossStock, glovesStock] = await Promise.all([
-    getStock(ink.id),
-    getStock(reading.id),
-    getStock(moss.id),
-    getStock(gloves.id),
+async function SizeStates({ oxford, linen, cuban, denim }: { oxford: ProductData; linen: ProductData; cuban: ProductData; denim: ProductData }) {
+  const [oxfordStock, linenStock, cubanStock, denimStock] = await Promise.all([
+    getStock(oxford.id),
+    getStock(linen.id),
+    getStock(cuban.id),
+    getStock(denim.id),
   ])
   const options = (product: ProductData, stock: Record<number, number>) => {
     const colour = product.colours[0]?.id
@@ -416,43 +416,43 @@ async function SizeStates({ ink, reading, moss, gloves }: { ink: ProductData; re
       .filter((v) => v.colourId === colour)
       .map((v) => ({ size: v.size, variantId: v.id, stock: stock[v.id] ?? 0 }))
   }
-  const inkSizes = options(ink, inkStock)
+  const oxfordSizes = options(oxford, oxfordStock)
   return (
     <div className={styles.grid2}>
       <Demo caption="Before a size is chosen">
-        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
+        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
       </Demo>
       <Demo caption="Add to bag was pressed before a size was chosen">
-        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} error="Choose a size first." />
+        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} error="Choose a size first." />
       </Demo>
       <Demo caption="A size is chosen">
-        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} initial="S" fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
+        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} initial="S" fitNote="Relaxed fit. Take your usual size, or size down for a closer fit." />
       </Demo>
       <Demo caption="A sold-out size is chosen: Notify me opens beneath">
-        <SizePickerState sizes={inkSizes} system={ink.sizeSystem} initial={inkSizes.find((s) => s.stock <= 0)?.size ?? null} />
+        <SizePickerState sizes={oxfordSizes} system={oxford.sizeSystem} initial={oxfordSizes.find((s) => s.stock <= 0)?.size ?? null} />
       </Demo>
       <Demo caption="A linen shirt, with the Indian size in inches">
         <SizePickerState
-          sizes={options(reading, readingStock)}
-          system={reading.sizeSystem}
+          sizes={options(linen, linenStock)}
+          system={linen.sizeSystem}
           initial="40"
-          fitNote={modelNote(reading.details.model)}
+          fitNote={modelNote(linen.details.model)}
         />
       </Demo>
       <Demo caption="A Cuban collar shirt and a denim shirt">
         <div className={styles.stack}>
-          <SizePickerState sizes={options(moss, mossStock)} system={moss.sizeSystem} initial="M" guide={false} />
-          <SizePickerState sizes={options(gloves, glovesStock)} system={gloves.sizeSystem} guide={false} />
+          <SizePickerState sizes={options(cuban, cubanStock)} system={cuban.sizeSystem} initial="M" guide={false} />
+          <SizePickerState sizes={options(denim, denimStock)} system={denim.sizeSystem} guide={false} />
         </div>
       </Demo>
     </div>
   )
 }
 
-type GuideProducts = { ink: ProductData; reading: ProductData; moss: ProductData; gloves: ProductData }
+type GuideProducts = { oxford: ProductData; linen: ProductData; cuban: ProductData; denim: ProductData }
 
 /** The size guides; with live stock the size finder passes over sold-out sizes. */
-function SizeGuides({ ink, reading, moss, gloves, stock = {} }: GuideProducts & { stock?: Record<number, Record<number, number>> }) {
+function SizeGuides({ oxford, linen, cuban, denim, stock = {} }: GuideProducts & { stock?: Record<number, Record<number, number>> }) {
   const bySize = (product: ProductData) => {
     const live = stock[product.id]
     if (!live) return null
@@ -461,18 +461,18 @@ function SizeGuides({ ink, reading, moss, gloves, stock = {} }: GuideProducts & 
   }
   return (
     <div className={styles.buttons}>
-      <SizeGuideDemo product={demoProduct(ink, {})} label="Oxford shirt, size S marked" selected="S" stock={bySize(ink)} />
-      <SizeGuideDemo product={demoProduct(ink, {})} label="Oxford shirt, before a size is chosen" stock={bySize(ink)} />
-      <SizeGuideDemo product={demoProduct(reading, {})} label="Linen shirt" stock={bySize(reading)} />
-      <SizeGuideDemo product={demoProduct(moss, {})} label="Cuban collar shirt" stock={bySize(moss)} />
-      <SizeGuideDemo product={demoProduct(gloves, {})} label="Denim shirt" stock={bySize(gloves)} />
+      <SizeGuideDemo product={demoProduct(oxford, {})} label="Oxford shirt, size S marked" selected="S" stock={bySize(oxford)} />
+      <SizeGuideDemo product={demoProduct(oxford, {})} label="Oxford shirt, before a size is chosen" stock={bySize(oxford)} />
+      <SizeGuideDemo product={demoProduct(linen, {})} label="Linen shirt" stock={bySize(linen)} />
+      <SizeGuideDemo product={demoProduct(cuban, {})} label="Cuban collar shirt" stock={bySize(cuban)} />
+      <SizeGuideDemo product={demoProduct(denim, {})} label="Denim shirt" stock={bySize(denim)} />
     </div>
   )
 }
 
 /** Request-time: the size guides with live stock. */
 async function LiveSizeGuides(products: GuideProducts) {
-  const ids = [products.ink.id, products.reading.id, products.moss.id, products.gloves.id]
+  const ids = [products.oxford.id, products.linen.id, products.cuban.id, products.denim.id]
   const stock = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await getStock(id)] as const)))
   return <SizeGuides {...products} stock={stock} />
 }
@@ -486,7 +486,11 @@ function firstColourGallery(product: ProductData, colours: Record<string, number
   return galleryForColour(photos, product.colours[0]?.id ?? 0, product.colours.map((colour) => colour.id)).images
 }
 
-/** A landscape editorial photograph, for the gallery's full-width cell (the shirts are photographed upright). */
+/**
+ * A landscape editorial photograph, for the gallery's full-width cell (the shirts are photographed
+ * upright). The only landscape photographs are the old shop's editorial stand-ins (a coat, gloves,
+ * cloth), credited on /credits until the shop's own photographs replace them (MONOCUFF.md §4.5).
+ */
 const LANDSCAPE = '/images/editorial/reading-coat-newspaper.jpg'
 
 /**
