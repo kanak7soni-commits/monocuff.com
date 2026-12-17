@@ -114,7 +114,7 @@ async function expectNoOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-/** The word under the tailor's chalk mark in a headline (the mark is drawn beside the word). */
+/** The word under the running stitch in a headline (the stitch is drawn beside the word). */
 function chalkWord(heading: Locator) {
   return heading.locator('span:has(svg)')
 }
