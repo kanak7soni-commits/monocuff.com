@@ -32,8 +32,6 @@ interface SizeFinderProps {
   /** Ask for height only when it changes the advice (a length estimate). */
   askHeight: boolean
   onChoose?: (size: string) => void
-  /** Days after delivery that sleeve and hem alterations are complimentary (Settings, Policies). */
-  alterationDays: number
   /** The live size charts (the usual sizes' equivalents); the starting ones when left out. */
   charts?: BodyCharts
 }
@@ -43,7 +41,7 @@ interface SizeFinderProps {
  * they like, then the recommendation with where the hem will fall and a button that chooses the
  * size in the buy box. The recommendation is a polite status, so each change is read out.
  */
-export function SizeFinder({ system, sizes, state, onState, recommendation, length, askHeight, onChoose, alterationDays, charts }: SizeFinderProps) {
+export function SizeFinder({ system, sizes, state, onState, recommendation, length, askHeight, onChoose, charts }: SizeFinderProps) {
   const id = useId()
   const usual = usualSizeOptions(system, sizes, charts)
 
@@ -114,11 +112,6 @@ export function SizeFinder({ system, sizes, state, onState, recommendation, leng
             <>
               <b className={styles.adviceTitle}>{recommendation.title}</b>
               {length ? <span>{length}</span> : null}
-              {length ? (
-                <span className={styles.adviceNote}>
-                  Complimentary sleeve and hem alterations within {alterationDays} days.
-                </span>
-              ) : null}
             </>
           ) : (
             <b className={styles.adviceTitle}>This piece is sold out in every size.</b>

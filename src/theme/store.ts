@@ -17,7 +17,7 @@ export interface NavItem {
 /** The store's name, as customers read it; the labels below that carry it follow it. */
 const NAME = 'monocuff'
 
-/** Client services' telephone; its call and WhatsApp links are worked out from it (`telHref`, `whatsappHref`). */
+/** Customer care's telephone; its call and WhatsApp links are worked out from it (`telHref`, `whatsappHref`). */
 const PHONE = '+91 22 6900 0418'
 
 export const store = {
@@ -72,19 +72,11 @@ export const store = {
     email: 'grievance@monocuff.com',
     phone: '+91 22 6900 0419',
   },
+  /** Customer care (the key keeps its first name, which the stored contact settings use). */
   clientServices: {
     phone: PHONE,
     email: 'care@monocuff.com',
     hours: 'Monday to Saturday, 10 am to 7 pm IST',
-  },
-  atelier: {
-    name: `${NAME} Atelier`,
-    address: '14 Rampart Row, Kala Ghoda, Mumbai 400001',
-    shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai',
-    /** "Book a fitting at our atelier in Kala Ghoda, Mumbai" */
-    area: 'Kala Ghoda, Mumbai',
-    /** "our Mumbai atelier" */
-    city: 'Mumbai',
   },
   locale: 'en-IN',
   currency: 'INR',
@@ -107,7 +99,6 @@ export const store = {
   policies: {
     /** Days from delivery to return or exchange a piece. */
     returnDays: 15,
-    alterationDays: 30,
     /** Standard delivery: free when the goods (after any discount) come to this or more; the fee below it. */
     freeDeliveryFrom: 999_00,
     standardFee: 79_00,
@@ -145,16 +136,9 @@ export const store = {
       { label: 'Sale', href: '/men/sale', emphasis: 'sale' },
     ] satisfies NavItem[],
   },
-  /** The services column of the desktop nav's panels. */
-  services: [
-    { label: 'Complimentary sleeve and hem alterations', href: '/services/fittings#alterations' },
-    { label: 'Book a fitting', href: '/services/fittings#book' },
-    { label: 'Repairs', href: '/services/fittings#repairs' },
-  ] satisfies NavItem[],
   /** The phone menu's links under the categories (the sign-in, wishlist and Track an order rows come first). */
   menuLinks: [
     { label: 'Journal', href: '/journal' },
-    { label: 'Book a fitting', href: '/services/fittings#book' },
     { label: 'Chat on WhatsApp', href: `https://wa.me/${PHONE.replace(/\D/g, '')}` },
     { label: 'Contact us', href: '/help/contact' },
     { label: 'Returns & exchanges', href: '/help/returns' },
@@ -169,8 +153,8 @@ export const store = {
   ],
   footer: {
     newsletter: {
-      title: 'Letters from the atelier',
-      text: 'A monthly letter about fabric, making and new arrivals.',
+      title: 'New shirts, once a month',
+      text: 'One email when new shirts and colours arrive, and nothing in between.',
     },
     columns: [
       {
@@ -188,11 +172,8 @@ export const store = {
         title: 'The house',
         links: [
           { label: `About ${NAME}`, href: '/about' },
-          { label: 'The atelier', href: '/about/atelier' },
           { label: 'Journal', href: '/journal' },
           { label: 'Fabrics', href: '/fabrics' },
-          { label: 'Fittings & repairs', href: '/services/fittings' },
-          { label: 'Careers', href: '/about/careers' },
         ],
       },
       {

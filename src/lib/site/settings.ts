@@ -80,6 +80,11 @@ const emailSchema = z.string({ error: 'Enter the email address.' }).trim().toLow
 /** GSTIN: 2-digit state code, PAN, entity number, Z, check character. */
 export const GSTIN = /^(\d{2})[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
+/*
+ * monocuff has no atelier to visit (MONOCUFF.md §8): the atelier's name and addresses are gone, and
+ * a contact document stored with them still parses (a plain object drops the keys it no longer has)
+ * and is saved again without them. Returns sent by courier go to the registered office.
+ */
 export const contactSettingsSchema = z.object({
   legalName: line('the company’s legal name', 120),
   registeredOffice: line('the registered office', 200),
@@ -94,6 +99,7 @@ export const contactSettingsSchema = z.object({
     .string({ error: 'Enter the UPI ID.' })
     .trim()
     .regex(/^[\w.-]{2,64}@[a-z][a-z0-9.-]{1,40}$/i, 'Enter a UPI ID such as yourstore@icici.'),
+  /** Customer care (the key keeps its first name, so stored documents still parse). */
   clientServices: z.object({
     phone: phoneSchema,
     email: emailSchema,
@@ -104,16 +110,6 @@ export const contactSettingsSchema = z.object({
     name: line('the Grievance Officer’s name', 80),
     email: emailSchema,
     phone: phoneSchema,
-  }),
-  atelier: z.object({
-    name: line('the atelier’s name', 60),
-    address: line('the atelier’s address', 160),
-    /** Without the PIN code: "14 Rampart Row, Kala Ghoda, Mumbai". */
-    shortAddress: line('the short address', 120),
-    /** "Kala Ghoda, Mumbai" ("at our atelier in …"). */
-    area: line('the area', 60),
-    /** "Mumbai" ("our … atelier"). */
-    city: line('the city', 40),
   }),
 })
 export type ContactSettings = z.output<typeof contactSettingsSchema>
@@ -147,8 +143,10 @@ const workingDays = (what: string, example: string) =>
 /*
  * The policies and promises are plain objects: a key they no longer have is dropped when a stored
  * document is read, so a document saved before a setting was taken out (the EMI terms, the gift
- * note's length, the smallest gift card and how long one lasts: MONOCUFF.md §5) still parses, keeps
- * its other values and is saved again without it.
+ * note's length, the smallest gift card and how long one lasts: MONOCUFF.md §5; the alteration
+ * window, the alteration time, the length of a fitting and the careers address, as monocuff offers
+ * no alterations, fittings or repairs and has no careers page: §8) still parses, keeps its other
+ * values and is saved again without it.
  */
 export const promisesSchema = z.object({
   returnCheckDays: count('the days to check a return', 1, 30),
@@ -165,13 +163,9 @@ export const promisesSchema = z.object({
   /** Courier charge reimbursed for a self-shipped return, in paise. */
   selfShipCap: paise('the courier charge reimbursed', 10_000),
   damageReportHours: count('the hours to report damage', 1, 720),
+  /** A fault in the making within this many months of delivery: the item is replaced or refunded. */
   faultMonths: count('the months faults are covered', 1, 120),
-  /** "seven working days" */
-  alterationTurnaround: line('the alteration time', 40),
-  /** "about half an hour" */
-  fittingLength: line('the length of a fitting', 40),
   deliveryAttempts: count('the delivery attempts', 1, 10),
-  careersEmail: z.string({ error: 'Enter the careers email address.' }).trim().toLowerCase().pipe(z.email('Enter an email address such as careers@example.in.')),
   accessibilityReplyDays: count('the days to reply about accessibility', 1, 30),
   inactiveAccountYears: count('the years before an unused account is deleted', 1, 10),
 })
@@ -204,7 +198,6 @@ export const policiesSettingsSchema = z.preprocess(
   withKeysAddedLater,
   z.object({
     returnDays: count('the days to return', 7, 365),
-    alterationDays: count('the days for complimentary alterations', 0, 365),
     /** Standard delivery is free when the goods, after any discount, come to this or more (₹0: always free). */
     freeDeliveryFrom: paise('the order value for free delivery', 1_00_000),
     /** Standard delivery below that amount. */
@@ -274,7 +267,7 @@ export type AnnouncementSettings = z.output<typeof announcementSettingsSchema>
 
 /* ───────────────────────── Menus and footer ───────────────────────── */
 
-/** A link in a menu: the nav row's items are short (32 characters); the services, the phone menu and the footer's links may be longer. */
+/** A link in a menu: the nav row's items are short (32 characters); the phone menu's and the footer's links may be longer. */
 const navItem = (labelMax: number) =>
   z.object({
     label: line('the link’s words', labelMax),
@@ -288,6 +281,11 @@ export type SiteNavItem = z.output<typeof navItemSchema>
 const navList = (what: string, max: number, labelMax = 32) =>
   z.array(navItem(labelMax)).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
 
+/*
+ * The desktop menu's panels had a services column (alterations, fittings, repairs), which monocuff
+ * does not offer (MONOCUFF.md §8): a menus document stored with it still parses (the key is dropped)
+ * and is saved again without it.
+ */
 export const menusSettingsSchema = z.object({
   nav: z.object({
     // The shop sells men only (MONOCUFF.md §3): the women's menu is no longer edited and starts
@@ -295,8 +293,6 @@ export const menusSettingsSchema = z.object({
     women: z.array(navItemSchema).max(12).default([]),
     men: navList('the menu', 12),
   }),
-  /** The services column of the desktop menu's panels. */
-  services: navList('the services column', 6, 60),
   /** The phone menu's links under the categories. */
   menuLinks: navList('the phone menu', 10, 48),
   /** Offered in the search dialog and when a search finds nothing. */

@@ -331,7 +331,6 @@ export async function ItemsSection({ detail }: { detail: OrderDetail }) {
 /* ───────────────────────── Delivery ───────────────────────── */
 
 export async function DeliverySection({ detail, now }: { detail: OrderDetail; now: Date }) {
-  const { contact } = await getSettings()
   const { order, shipment } = detail
   const delivered = shipment?.events.find((e) => e.label === 'Delivered')
   const headline = deliveryHeadline({ status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt: delivered ? new Date(delivered.at) : null }, now)
@@ -342,10 +341,9 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
     estimatedDelivery: order.estimatedDelivery,
     shipmentEvents: shipment?.events,
     packedAt: order.updatedAt,
-    atelierCity: contact.atelier.city,
   })
   return (
-    <AdminSection title="Delivery" description={order.status === 'cancelled' ? 'Cancelled before it left the atelier.' : headline}>
+    <AdminSection title="Delivery" description={order.status === 'cancelled' ? 'Cancelled before it was dispatched.' : headline}>
       <div className={styles.split}>
         <KeyValue
           items={[

@@ -47,16 +47,11 @@ export const facts = {
   /** "Monday to Saturday, 10 am to 7 pm IST" */
   hours: cs.hours,
 
-  atelierName: store.atelier.name,
-  atelierAddress: store.atelier.address,
-  atelierShortAddress: store.atelier.shortAddress,
-
   grievanceName: go.name,
   grievanceEmailLink: `[${go.email}](mailto:${go.email})`,
   grievancePhoneLink: `[${go.phone}](${telHref(go.phone)})`,
 
   returnDays: store.policies.returnDays,
-  alterationDays: store.policies.alterationDays,
   freeDeliveryFrom: formatINR(store.policies.freeDeliveryFrom),
   deliveryFee: formatINR(store.policies.standardFee),
   codFee: formatINR(store.policies.codFee),
@@ -94,12 +89,9 @@ export const standIn = {
   selfShipCap: formatINR(STAND_IN_AMOUNTS.selfShipCap),
   /** Report damage, faults or a wrong item within this many hours of delivery. */
   damageReportHours: 48,
-  /** Manufacturing faults repaired, replaced or refunded within this many months of delivery. */
+  /** Manufacturing faults replaced or refunded within this many months of delivery. */
   faultMonths: 12,
-  alterationTurnaround: 'seven working days',
-  fittingLength: 'about half an hour',
   deliveryAttempts: 3,
-  careersEmail: 'careers@monocuff.com',
   accessibilityReplyDays: 2,
   /** Inactive accounts are deleted after this many years, with 48 hours' notice. */
   inactiveAccountYears: 3,

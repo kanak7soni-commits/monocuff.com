@@ -13,7 +13,6 @@ import {
   careSummary,
   deliveryParagraphs,
   garmentWord,
-  offersSleeveAndHemAlterations,
   madeInLabel,
   netQuantity,
   productCrumbs,
@@ -97,7 +96,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   // the size charts as edited in Catalogue, Size guide (the drawer, the size finder and the size line follow them).
   const { policies } = settings
   const { whatsappHref } = derivedSettings(settings)
-  const help: SizeHelp = { whatsappHref, alterationDays: policies.alterationDays, charts }
+  const help: SizeHelp = { whatsappHref, charts }
   const delivery = pinCheckDelivery(settings)
 
   const [look, alsoLike, imageColours] = await Promise.all([
@@ -207,15 +206,12 @@ export default async function ProductPage({ params }: { params: Params }) {
                 <Icon name="return" size={20} className={styles.serviceIcon} />
                 <p className={styles.serviceText}>
                   <span>Free returns within {policies.returnDays} days, with doorstep pickup.</span>
-                  {offersSleeveAndHemAlterations(product.category.slug, product.sizeSystem) ? (
-                    <span className={styles.muted}>Complimentary sleeve and hem alterations within {policies.alterationDays} days.</span>
-                  ) : null}
                 </p>
               </div>
               <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
                 <Icon name="whatsapp" size={20} className={styles.serviceIcon} />
                 <a href={whatsappHref} className={styles.serviceLink}>
-                  Chat with a client advisor on WhatsApp
+                  Chat with us on WhatsApp
                 </a>
               </div>
             </section>

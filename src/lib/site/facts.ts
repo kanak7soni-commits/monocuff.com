@@ -91,11 +91,6 @@ export const FACTS = [
   { name: 'email', label: 'Email address', description: 'Client services’ email address, as written.', group: 'Contact', address: 'mailto', compute: (s) => s.contact.clientServices.email },
   { name: 'emailLink', label: 'Email link', description: 'The email address as a link that opens an email.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.clientServices.email) },
   { name: 'hours', label: 'Opening hours', description: 'When client services answer, for example Monday to Saturday, 10 am to 7 pm IST.', group: 'Contact', compute: (s) => s.contact.clientServices.hours },
-  { name: 'atelierName', label: 'Atelier’s name', description: 'The atelier as it is called on the site.', group: 'Contact', compute: (s) => s.contact.atelier.name },
-  { name: 'atelierAddress', label: 'Atelier’s address', description: 'The atelier’s full address with its PIN code.', group: 'Contact', compute: (s) => s.contact.atelier.address },
-  { name: 'atelierShortAddress', label: 'Atelier’s short address', description: 'The atelier’s address without the PIN code.', group: 'Contact', compute: (s) => s.contact.atelier.shortAddress },
-  { name: 'atelierArea', label: 'Atelier’s area', description: 'Where the atelier is, for “at our atelier in …”.', group: 'Contact', compute: (s) => s.contact.atelier.area },
-  { name: 'atelierCity', label: 'Atelier’s city', description: 'The atelier’s city, for “our … atelier”.', group: 'Contact', compute: (s) => s.contact.atelier.city },
   { name: 'grievanceName', label: 'Grievance Officer', description: 'The Grievance Officer’s name.', group: 'Contact', compute: (s) => s.contact.grievanceOfficer.name },
   { name: 'grievanceEmailLink', label: 'Grievance Officer’s email link', description: 'The Grievance Officer’s email address as a link.', group: 'Contact', link: true, compute: (s) => mailLink(s.contact.grievanceOfficer.email) },
   { name: 'grievancePhoneLink', label: 'Grievance Officer’s telephone link', description: 'The Grievance Officer’s number as a link that starts a call.', group: 'Contact', link: true, compute: (s) => `[${s.contact.grievanceOfficer.phone}](${telHref(s.contact.grievanceOfficer.phone)})` },
@@ -104,7 +99,6 @@ export const FACTS = [
 
   // Policies: the money rules (MONOCUFF.md §5) and the return window
   { name: 'returnDays', label: 'Days to return', description: 'How many days after delivery an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
-  { name: 'alterationDays', label: 'Days for free alterations', description: 'How many days after delivery sleeve and hem alterations are complimentary.', group: 'Policies', compute: (s) => String(s.policies.alterationDays) },
   { name: 'freeDeliveryFrom', label: 'Free delivery from', description: 'Standard delivery is free on orders of this much or more (the shirts after any discount), for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
   { name: 'deliveryFee', label: 'Standard delivery fee', description: 'What standard delivery costs on a smaller order, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },
   { name: 'freeDeliveryPromise', label: 'Free delivery, in words', description: 'Free delivery on orders of ₹999 or more, or Free delivery across India while standard delivery costs nothing: to start a sentence.', group: 'Policies', amount: true, compute: (s) => freeDeliveryPhrase(s.policies) },
@@ -126,12 +120,9 @@ export const FACTS = [
   { name: 'pickupHours', label: 'Pickup hours', description: 'When couriers collect returns, for example between 10 am and 6 pm.', group: 'Service promises', compute: (s) => s.policies.promises.pickupHours },
   { name: 'selfShipCap', label: 'Courier charge we repay', description: 'The most we repay for sending a return yourself.', group: 'Service promises', amount: true, compute: (s) => formatINR(s.policies.promises.selfShipCap) },
   { name: 'damageReportHours', label: 'Hours to report damage', description: 'How many hours after delivery damage or a wrong item can be reported.', group: 'Service promises', compute: (s) => String(s.policies.promises.damageReportHours) },
-  { name: 'faultMonths', label: 'Months faults are covered', description: 'How many months after delivery a fault in the making is repaired, replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
+  { name: 'faultMonths', label: 'Months faults are covered', description: 'How many months after delivery an item with a fault in the making is replaced or refunded.', group: 'Service promises', compute: (s) => String(s.policies.promises.faultMonths) },
 
-  { name: 'alterationTurnaround', label: 'Alteration time', description: 'How long an alteration takes, for example seven working days.', group: 'Service promises', compute: (s) => s.policies.promises.alterationTurnaround },
-  { name: 'fittingLength', label: 'Length of a fitting', description: 'How long a fitting takes, for example about half an hour.', group: 'Service promises', compute: (s) => s.policies.promises.fittingLength },
   { name: 'deliveryAttempts', label: 'Delivery attempts', description: 'How many times the courier tries to deliver.', group: 'Service promises', compute: (s) => String(s.policies.promises.deliveryAttempts) },
-  { name: 'careersEmail', label: 'Careers email address', description: 'Where job applications go.', group: 'Service promises', address: 'mailto', compute: (s) => s.policies.promises.careersEmail },
   { name: 'accessibilityReplyDays', label: 'Days to reply about accessibility', description: 'Working days to answer an accessibility report.', group: 'Service promises', compute: (s) => String(s.policies.promises.accessibilityReplyDays) },
   { name: 'inactiveAccountYears', label: 'Years before an unused account is deleted', description: 'Years without a sign-in or order before an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
 
@@ -215,7 +206,7 @@ export function strayBraces(text: string): boolean {
 /**
  * The problem with the facts written inside a link's address, read before they are filled in, or
  * null. Only a fact that is an address of its own ({{whatsappHref}}, {{phoneHref}}) may be part of
- * one, and an email address straight after "mailto:" (mailto:{{careersEmail}}): their settings are
+ * one, and an email address straight after "mailto:" (mailto:{{email}}): their settings are
  * checked, so the link keeps its kind whatever they say. Any other fact could later move a link
  * checked when it was saved: "/{{season}}" reads /about with the season "about", and another site
  * once the season is "/other.example". A name that is not a fact is left to `unknownFacts`.

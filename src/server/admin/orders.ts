@@ -404,7 +404,7 @@ function shippedAt(shipment: { events: readonly TrackingEvent[]; createdAt: Date
 
 const packSchema = z.object({ number: orderNumber })
 
-/** Mark packed: a confirmed order is packed at the atelier and waits for the courier. Needs orders.fulfil. */
+/** Mark packed: a confirmed order is packed and waits for the courier. Needs orders.fulfil. */
 export async function markPacked(actor: Actor, raw: unknown): Promise<AdminResult> {
   const no = denied(actor, 'orders.fulfil')
   if (no) return no
@@ -508,8 +508,8 @@ export async function shipOrder(actor: Actor, raw: unknown, now = new Date()): P
     const [packed] = (await listActionsWithin(tx, order.number, 'order.packed')).slice(-1)
     const deliveryCode = String(randomInt(1000, 10_000))
     const events: TrackingEvent[] = [
-      { at: (packed ?? now).toISOString(), label: 'Packed at the atelier', location: settings.contact.atelier.city },
-      { at: now.toISOString(), label: `Shipped with ${input.carrier}`, location: settings.contact.atelier.city },
+      { at: (packed ?? now).toISOString(), label: 'Packed' },
+      { at: now.toISOString(), label: `Shipped with ${input.carrier}` },
     ]
     try {
       await tx.insert(shipments).values({ orderId: order.id, carrier: input.carrier, awb: input.awb, deliveryCode, events })

@@ -112,7 +112,7 @@
   color: var(--ink-muted);
 }
 
-/* Delivery, returns and the advisor, between hairlines (Product board). */
+/* Delivery, returns and the WhatsApp chat, between hairlines (Product board). */
 .service {
   display: flex;
   flex-direction: column;

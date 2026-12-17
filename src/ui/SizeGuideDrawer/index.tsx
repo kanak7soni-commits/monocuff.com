@@ -27,12 +27,10 @@ import styles from './SizeGuideDrawer.module.css'
 
 export type { GarmentMeasurement }
 
-/** Where to ask and what alterations cost, as the guide states them (the store's live settings). */
+/** Where to ask about a size, as the guide states it (the store's live settings). */
 export interface SizeHelp {
-  /** Client services on WhatsApp ("Chat with a client advisor on WhatsApp"). */
+  /** Customer care on WhatsApp ("Chat with us on WhatsApp"). */
   whatsappHref: string
-  /** Days after delivery that sleeve and hem alterations are complimentary. */
-  alterationDays: number
   /**
    * The size charts as edited in the office (Catalogue, Size guide; `getSizeCharts()`): the chart,
    * the size finder and the lines under the size buttons follow them. The starting charts when left out.
@@ -247,7 +245,6 @@ export function SizeGuideDrawer({
             length={fall}
             askHeight={askHeight}
             onChoose={onChoose ? choose : undefined}
-            alterationDays={help.alterationDays}
             charts={help.charts}
           />
         ) : null}
@@ -307,8 +304,7 @@ export function SizeGuideDrawer({
         ) : null}
 
         <p className={`${styles.unsure} ${styles.ruled}`}>
-          Still unsure? <a href={help.whatsappHref}>Chat with a client advisor on WhatsApp</a>, or{' '}
-          <Link href="/services/fittings">book a video fitting</Link>.
+          Still unsure? <a href={help.whatsappHref}>Chat with us on WhatsApp</a>.
         </p>
       </div>
     </Drawer>

@@ -2,19 +2,17 @@ import 'server-only'
 
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
-import { offersSleeveAndHemAlterations } from '@/lib/product-page'
 import type { TrackingEvent } from '@/lib/tracking'
 import type { AccountReturn } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn, returnWindowOf } from '@/server/returns'
-import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
 /**
  * Turns the customer's orders into what the account pages show: each line with a link while the
- * piece is still sold, what can still be returned and until when, the delivery headline, the
- * tracking steps and whether a piece can be altered. Pure apart from cached catalogue reads.
+ * piece is still sold, what can still be returned and until when, the delivery headline and the
+ * tracking steps. Pure apart from cached catalogue reads.
  */
 
 type ListedOrder = Awaited<ReturnType<typeof listOrdersForUser>>[number]
@@ -45,22 +43,15 @@ export interface AccountOrder {
   carrier: string | null
   awb: string | null
   deliveryCode: string | null
-  /** The first piece that can be altered at the atelier, by name, or null. */
-  alterable: string | null
-  /** The first piece with complimentary sleeve and hem alterations (a coat or trousers), by name, or null. */
-  sleeveAndHem: string | null
-  /** Sleeve and hem alterations are complimentary until this day (30 days from delivery), or while on its way. */
-  alterationsOpen: boolean
 }
 
 export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
   const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
-  // What was bought, whatever the sides open (the after-sales read: its alterations stay), and which
-  // pieces are on sale now: a line's name links to its page only while it is (spec/SIDES.md §15).
-  const [products, onSale, settings] = await Promise.all([
+  // What was bought, whatever the sides open (the after-sales read), and which pieces are on sale
+  // now: a line's name links to its page only while it is (spec/SIDES.md §15).
+  const [products, onSale] = await Promise.all([
     Promise.all(order.lines.map((l) => (l.productId ? getProductForOrder(l.productSlug) : Promise.resolve(null)))),
     getProductSlugs(),
-    getSettings(),
   ])
   const sold = new Set(onSale)
   const lines = order.lines.map((l, i) => ({
@@ -85,9 +76,6 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   const deliveredAt = deliveredOn(order)
   const closes = returnsCloseOn(order)
   const state = { status: order.status, estimatedDelivery: order.estimatedDelivery, deliveredAt }
-  const alterableIndex = products.findIndex((p) => p && p.category.slug !== 'accessories' && p.sizeSystem !== 'one-size')
-  const sleeveAndHemIndex = products.findIndex((p) => p && offersSleeveAndHemAlterations(p.category.slug, p.sizeSystem))
-  const alterationsUntil = deliveredAt ? addDays(deliveredAt, settings.policies.alterationDays) : null
   return {
     id: order.id,
     number: order.number,
@@ -111,14 +99,10 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
       estimatedDelivery: order.estimatedDelivery,
       shipmentEvents: order.shipment?.events,
       packedAt: order.updatedAt,
-      atelierCity: settings.contact.atelier.city,
     }),
     carrier: order.shipment?.carrier ?? null,
     awb: order.shipment?.awb ?? null,
     deliveryCode: order.shipment?.deliveryCode ?? null,
-    alterable: alterableIndex >= 0 ? order.lines[alterableIndex]!.name : null,
-    sleeveAndHem: sleeveAndHemIndex >= 0 ? order.lines[sleeveAndHemIndex]!.name : null,
-    alterationsOpen: order.status !== 'cancelled' && (alterationsUntil === null || alterationsUntil > now),
   }
 }
 

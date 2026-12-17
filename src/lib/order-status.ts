@@ -10,7 +10,7 @@ import { FINAL_STEPS, type TrackingEvent } from './tracking'
 
 export type OrderStatus = 'pending_payment' | 'confirmed' | 'packed' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled'
 
-/** Statuses after the parcel has left the atelier: tracking exists and the GST invoice is issued. */
+/** Statuses after the parcel has been dispatched: tracking exists and the GST invoice is issued. */
 export function isDispatched(status: OrderStatus): boolean {
   return status === 'shipped' || status === 'out_for_delivery' || status === 'delivered'
 }
@@ -102,8 +102,6 @@ export interface TimelineInput {
    * packing is the last change made to a packed order). Shown as done, not as a step to come.
    */
   packedAt?: Date | null
-  /** Where packed orders wait ("Mumbai"): the atelier's city in the store's settings. */
-  atelierCity: string
 }
 
 /**
@@ -121,7 +119,7 @@ export function timelineFor(order: TimelineInput): { events: TrackingEvent[]; up
     events.push({ at: arrivalDate(order.estimatedDelivery).toISOString(), label: 'Delivered' })
   }
   if (order.status === 'packed' && order.packedAt && !has('Packed')) {
-    events.push({ at: order.packedAt.toISOString(), label: 'Packed at the atelier', location: order.atelierCity })
+    events.push({ at: order.packedAt.toISOString(), label: 'Packed' })
   }
   const upcoming =
     order.status === 'confirmed'

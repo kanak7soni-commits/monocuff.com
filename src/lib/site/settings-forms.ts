@@ -110,11 +110,6 @@ export function contactToForm(c: ContactSettings): FlatForm {
     'grievanceOfficer.name': c.grievanceOfficer.name,
     'grievanceOfficer.email': c.grievanceOfficer.email,
     'grievanceOfficer.phone': c.grievanceOfficer.phone,
-    'atelier.name': c.atelier.name,
-    'atelier.address': c.atelier.address,
-    'atelier.shortAddress': c.atelier.shortAddress,
-    'atelier.area': c.atelier.area,
-    'atelier.city': c.atelier.city,
   }
 }
 
@@ -127,13 +122,6 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
     upiPayee: t('upiPayee'),
     clientServices: { phone: t('clientServices.phone'), email: t('clientServices.email'), hours: t('clientServices.hours') },
     grievanceOfficer: { name: t('grievanceOfficer.name'), email: t('grievanceOfficer.email'), phone: t('grievanceOfficer.phone') },
-    atelier: {
-      name: t('atelier.name'),
-      address: t('atelier.address'),
-      shortAddress: t('atelier.shortAddress'),
-      area: t('atelier.area'),
-      city: t('atelier.city'),
-    },
   }
 }
 
@@ -142,7 +130,7 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
 /** The policies kept as amounts of money (entered in rupees). */
 export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMaxOrder', 'codFee'] as const
 /** The policies kept as whole numbers (days, an hour). */
-export const POLICY_COUNTS = ['returnDays', 'alterationDays', 'expressCutoffHour'] as const
+export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour'] as const
 /** The policies kept as a choice of on or off. */
 export const POLICY_SWITCHES = ['expressOn'] as const
 
@@ -158,7 +146,7 @@ export function switchFrom(value: string): unknown {
 /** The promises kept as whole numbers. */
 export const PROMISE_COUNTS = ['returnCheckDays', 'damageReportHours', 'faultMonths', 'deliveryAttempts', 'accessibilityReplyDays', 'inactiveAccountYears'] as const
 /** The promises kept as words. */
-export const PROMISE_WORDS = ['refundWindow', 'fastRefundWindow', 'whatsappReply', 'pickupHours', 'emailReply', 'alterationTurnaround', 'fittingLength', 'careersEmail'] as const satisfies readonly (keyof Promises)[]
+export const PROMISE_WORDS = ['refundWindow', 'fastRefundWindow', 'whatsappReply', 'pickupHours', 'emailReply'] as const satisfies readonly (keyof Promises)[]
 
 export function policiesToForm(p: PoliciesSettings): FlatForm {
   const form: FlatForm = {

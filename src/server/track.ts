@@ -148,7 +148,6 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
     estimatedDelivery: order.estimatedDelivery,
     shipmentEvents: shipment?.events,
     packedAt: order.updatedAt,
-    atelierCity: settings.contact.atelier.city,
   })
 
   return {
