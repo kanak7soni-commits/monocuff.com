@@ -26,7 +26,7 @@ export const store = {
   wordmark: 'monocuff',
   /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
   description:
-    'Men’s shirts in oxford, linen, poplin and denim, from ₹699. Free delivery on orders of ₹999 or more, easy 15-day returns and cash on delivery.',
+    'Men’s shirts in Oxford cotton, linen, poplin and denim, from ₹699. Free delivery on orders of ₹999 or more, free returns within 15 days and cash on delivery.',
   /**
    * The browser tab's title on pages without one of their own is the name, then these words:
    * "monocuff: men’s shirts".
