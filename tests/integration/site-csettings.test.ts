@@ -369,7 +369,7 @@ describe('Pages that state this', () => {
     expect(stated.returnDays!.facts.map((f) => f.name)).toEqual(['returnDays'])
     expect(stated.returnDays!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
-    expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['codMax'])
+    expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['codMax', 'cashOnDelivery'])
     expect(stated['promises.faultMonths']!.places.length).toBeGreaterThan(0)
     // Returns sent by courier go to the registered office, now that there is no atelier (MONOCUFF.md §8).
     const contact = await whereSettingsStated('contact', ['registeredOffice'])

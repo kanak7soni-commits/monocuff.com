@@ -12,7 +12,7 @@
 
 import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
-import { deliveryChargesPhrase, freeDeliveryPhrase } from '@/lib/product-display'
+import { cashOnDeliveryPhrase, deliveryChargesPhrase, freeDeliveryPhrase } from '@/lib/product-display'
 import { store } from '@/theme/store'
 import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
@@ -108,6 +108,14 @@ export const FACTS = [
   { name: 'upiMax', label: 'UPI limit', description: 'The largest payment by UPI.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.upiMaxPerTransaction) },
   { name: 'codMax', label: 'Cash on delivery limit', description: 'The largest order paid in cash on delivery: the shirts and the delivery, without the fee for paying in cash.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codMaxOrder) },
   { name: 'codFee', label: 'Cash on delivery fee', description: 'What paying in cash on delivery adds to an order, for example ₹49.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.codFee) },
+  {
+    name: 'cashOnDelivery',
+    label: 'Cash on delivery, in words',
+    description: 'Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49; or Cash on delivery is free on orders up to ₹3,000 while its fee is ₹0: to start a sentence.',
+    group: 'Policies',
+    amount: true,
+    compute: (s) => cashOnDeliveryPhrase(s.policies),
+  },
 
 
   // Service promises

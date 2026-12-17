@@ -441,8 +441,9 @@ describe('which facts follow a setting (Pages that state this)', () => {
     // The phrases that word the free-delivery rule follow both of its settings.
     expect(factsFollowing('policies', 'freeDeliveryFrom')).toEqual(['freeDeliveryFrom', 'freeDeliveryPromise', 'deliveryCharges'])
     expect(factsFollowing('policies', 'standardFee')).toEqual(['deliveryFee', 'freeDeliveryPromise', 'deliveryCharges'])
-    expect(factsFollowing('policies', 'codFee')).toEqual(['codFee'])
-    expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['codMax'])
+    // {{cashOnDelivery}} words the cash on delivery terms from both: "free" at a fee of ₹0, "not available" at a limit of ₹0.
+    expect(factsFollowing('policies', 'codFee')).toEqual(['codFee', 'cashOnDelivery'])
+    expect(factsFollowing('policies', 'codMaxOrder')).toEqual(['codMax', 'cashOnDelivery'])
     expect(factsFollowing('contact', 'clientServices.phone')).toEqual(['phone', 'phoneHref', 'phoneLink', 'whatsappHref'])
     expect(factsFollowing('contact', 'gstin')).toEqual(['gstin', 'homeState', 'standardTimes'])
     expect(factsFollowing('delivery', 'expressCities')).toEqual(['expressCities', 'standardTimes'])

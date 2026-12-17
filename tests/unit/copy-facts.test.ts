@@ -177,6 +177,22 @@ describe('the free-delivery rule in the starting pages', () => {
   })
 })
 
+describe('cash on delivery in the starting pages', () => {
+  const words = (settings: typeof startingSettings) => {
+    const f = factValues(settings)
+    return [...helpPagesWith(f), ...legalPagesWith(f)].map((page) => JSON.stringify(page)).join(' ')
+  }
+
+  it('states the limit and the fee as the settings have them, and reads right when either is ₹0', () => {
+    expect(words(startingSettings)).toMatch(/Cash on delivery is available on orders up to ₹3,000, for a fee of ₹49/)
+    const free = words({ ...startingSettings, policies: { ...startingSettings.policies, codFee: 0 } })
+    expect(free).toMatch(/Cash on delivery is free on orders up to ₹3,000/)
+    expect(free).not.toMatch(/fee of ₹0\b/)
+    const off = words({ ...startingSettings, policies: { ...startingSettings.policies, codMaxOrder: 0 } })
+    expect(off).not.toMatch(/up to ₹0\b/)
+  })
+})
+
 describe('a collection’s description for search results', () => {
   it('falls back to the free returns, not free delivery, which starts at an amount (MONOCUFF.md §5)', () => {
     const fallback = collectionDescription(null, 'Linen shirts', 'monocuff')

@@ -208,7 +208,7 @@ describe('the starting content, stored with facts', () => {
     expect(JSON.stringify(returns.document)).not.toMatch(/within 30 days/)
     const changed: SiteSettings = { ...copy(startingSettings), policies: { ...copy(startingSettings.policies), returnDays: 14 } }
     const page = resolveFacts(returns.document, factValues(changed))
-    expect(page.intro).toMatch(/^Free returns within 14 days of delivery/)
+    expect(page.intro).toMatch(/^You can return a shirt within 14 days of delivery/)
     // The menus follow the store's name and telephone.
     expect(JSON.stringify(startingSiteSettings().menus)).toContain('{{whatsappHref}}')
     expect(JSON.stringify(startingSiteSettings().menus)).toContain('About {{name}}')

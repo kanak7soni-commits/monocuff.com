@@ -193,6 +193,19 @@ export function deliveryChargesPhrase(rules: DeliveryRule): string {
 }
 
 /**
+ * Cash on delivery as the help pages and the terms state it, reading right whatever its settings
+ * (the {{cashOnDelivery}} fact, to start a sentence): "Cash on delivery is available on orders up to
+ * ₹3,000, for a fee of ₹49"; "Cash on delivery is free on orders up to ₹3,000" while its fee is ₹0,
+ * never "a fee of ₹0"; and "Cash on delivery is not available at present" while its limit is ₹0, as
+ * no order can then be paid in cash (totals() allows it for orders up to the limit).
+ */
+export function cashOnDeliveryPhrase(policies: { codMaxOrder: number; codFee: number }): string {
+  if (policies.codMaxOrder <= 0) return 'Cash on delivery is not available at present'
+  const limit = formatINR(policies.codMaxOrder)
+  return policies.codFee > 0 ? `Cash on delivery is available on orders up to ${limit}, for a fee of ${formatINR(policies.codFee)}` : `Cash on delivery is free on orders up to ${limit}`
+}
+
+/**
  * The free-delivery rule as the delivery check states it (MONOCUFF.md §8): "Free delivery on orders
  * of ₹999 or more.", or "Free delivery across India." while standard delivery costs nothing at all.
  * One line of the buy box on a 390 px phone, like the express line it stands in for while express

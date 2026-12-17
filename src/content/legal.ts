@@ -44,7 +44,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Prices and GST', id: 'prices' },
       {
         type: 'p',
-        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay. Standard delivery is ${f.deliveryCharges}; cash on delivery adds a fee of ${f.codFee}. Both are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
+        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay. Standard delivery is ${f.deliveryCharges}. ${f.cashOnDelivery}. Any delivery charge and cash on delivery fee are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
       },
       {
         type: 'p',
@@ -89,7 +89,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
           `UPI, on orders up to ${f.upiMax}`,
           'Credit and debit cards: RuPay, Visa, Mastercard and American Express',
           'Net banking with all major Indian banks',
-          `Cash on delivery, on orders up to ${f.codMax}, for a fee of ${f.codFee}`,
+          f.cashOnDelivery,
         ],
       },
       {

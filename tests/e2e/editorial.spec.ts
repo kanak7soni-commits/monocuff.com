@@ -199,7 +199,7 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   // It loads as it nears the screen.
   await drawing.scrollIntoViewIfNeeded()
   await expect.poll(() => drawing.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
-  await expect(main.locator('figure').filter({ has: drawing })).not.toContainText('An illustration until photography is ready.')
+  await expect(drawing.locator('xpath=ancestor::figure[1]')).not.toContainText('An illustration until photography is ready.')
 
   const shop = main.getByRole('region', { name: 'Shop the story' })
   const productSlugs = ['the-oxford-shirt', 'the-poplin-shirt', 'the-cuban-collar-shirt']

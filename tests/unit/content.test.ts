@@ -34,6 +34,7 @@ const ROUTES: RegExp[] = [
   /^\/(women|men)(\/[a-z-]+)?$/,
   /^\/products\/[a-z0-9-]+$/,
   /^\/account(\/[a-z0-9-]+)*$/,
+  /^\/track$/,
   /^\/fabrics(\/[a-z0-9-]+)?$/,
 ]
 
