@@ -128,7 +128,8 @@ export function housePagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Photography', id: 'photography' },
       {
         type: 'p',
-        text: `The pictures of our shirts and fabrics are illustrations made by ${f.name}, until photography is ready, and so are our drawings. The other photographs are by the photographers below, each used under the licence beside it and colour-graded for this site.`,
+        // The drawings are the shop's own for good; only the generated pictures wait for photography.
+        text: `The drawings on this website are our own. The pictures of our shirts and fabrics are illustrations, also made by ${f.name}, until photography is ready. The other photographs are by the photographers below, each used under the licence beside it and colour-graded for this site.`,
       },
       {
         type: 'table',

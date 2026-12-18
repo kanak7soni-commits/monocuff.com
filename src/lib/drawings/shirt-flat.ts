@@ -6,7 +6,8 @@
  * frame and points are each product's technical drawing's (public/images/products/<slug>/flat.svg,
  * from scripts/shirtgen): A chest, from armpit to armpit, where the tape lies; B length; C sleeve;
  * D shoulder. Ink lines, the measures in the thread colour, the tape in the neck label's sky with a
- * tick every 5 cm and a longer one every 10 cm, drawn to the scale of a size M's chest. Pure.
+ * tick every 5 cm and a longer one every 10 cm, drawn to the scale of a size M's chest; the file lies
+ * on marker paper with its dot grid, as the drawer's paper does. Pure.
  */
 
 export const FLAT_WIDTH = 340
@@ -75,8 +76,17 @@ export interface FlatColours {
   ink: string
   thread: string
   paper: string
+  /** The marker paper's dots: rule. */
+  dots: string
   tag: string
 }
+
+/**
+ * The marker paper's dot grid, as the drawer's paper draws it (public/textures/marker-dots.svg under
+ * src/ui/PatternPaper): a dot of radius 1.5 every 38 units, one centimetre where the file is shown at
+ * its own size, with a dot at the centre, as the drawer's paper centres its grid.
+ */
+export const FLAT_DOTS = { step: 38, r: 1.5 } as const
 
 /** "Drawing of a shirt laid flat …, marked A for chest, B for length, C for sleeve and D for shoulder" */
 export const MEASURING_SHIRT_ALT =
@@ -91,7 +101,9 @@ export function measuringShirtSvg(colours: FlatColours): string {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${FLAT_WIDTH} ${FLAT_HEIGHT}" width="${FLAT_WIDTH}" height="${FLAT_HEIGHT}" fill="none" stroke="${colours.ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" role="img" aria-labelledby="title">`,
     `<title id="title">${MEASURING_SHIRT_ALT}</title>`,
+    `<defs><pattern id="dots" x="${FLAT_WIDTH / 2 - FLAT_DOTS.step / 2}" y="${FLAT_HEIGHT / 2 - FLAT_DOTS.step / 2}" width="${FLAT_DOTS.step}" height="${FLAT_DOTS.step}" patternUnits="userSpaceOnUse"><circle cx="${FLAT_DOTS.step / 2}" cy="${FLAT_DOTS.step / 2}" r="${FLAT_DOTS.r}" fill="${colours.dots}" stroke="none"/></pattern></defs>`,
     `<rect width="${FLAT_WIDTH}" height="${FLAT_HEIGHT}" fill="${colours.paper}" stroke="none"/>`,
+    `<rect width="${FLAT_WIDTH}" height="${FLAT_HEIGHT}" fill="url(#dots)" stroke="none"/>`,
     `<path d="${FLAT_OUTLINE.body}"/>`,
     `<path d="${FLAT_OUTLINE.collar}"/>`,
     `<path d="${FLAT_OUTLINE.collarStand}"/>`,

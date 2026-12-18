@@ -34,7 +34,7 @@ export function drawingFiles(book: Pick<DyeBook, 'colours'>): DrawingFile[] {
       src: '/images/drawings/measuring-a-shirt.svg',
       width: FLAT_WIDTH,
       height: FLAT_HEIGHT,
-      svg: measuringShirtSvg({ ink: c.ink, thread: c['madras-green'], paper: c['marker-paper'], tag: c.sky }),
+      svg: measuringShirtSvg({ ink: c.ink, thread: c['madras-green'], paper: c['marker-paper'], dots: c.rule, tag: c.sky }),
     },
   ]
 }

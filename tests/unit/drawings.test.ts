@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import images from '@/data/images.json'
 import { drawingFiles } from '@/lib/drawings'
 import { CUFF_ALT } from '@/lib/drawings/cuff'
-import { MEASURES, MEASURING_SHIRT_ALT, TAPE, tapeTicks } from '@/lib/drawings/shirt-flat'
+import { FLAT_DOTS, MEASURES, MEASURING_SHIRT_ALT, TAPE, tapeTicks } from '@/lib/drawings/shirt-flat'
 import { dyeBookFrom } from '@/lib/site/appearance'
 import { store } from '@/theme/store'
 import { COMPLIMENTARY, EXCLAMATION, HYPE, NOT_OFFERED, OLD_SHOP } from '../voice'
@@ -73,5 +73,17 @@ describe('the tape across the chest', () => {
     for (const point of ['A', 'B', 'C', 'D']) expect(measuring.svg).toContain(`>${point}</text>`)
     expect(measuring.svg).toContain(book.colours.sky)
     expect(MEASURING_SHIRT_ALT).toBe('Drawing of a shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder')
+  })
+
+  it('lies on the marker paper the drawer shows it on: a dot in rule every centimetre', () => {
+    const measuring = files.find((d) => d.src === '/images/drawings/measuring-a-shirt.svg')!
+    // The drawer's paper is src/ui/PatternPaper with this texture, one tile to the centimetre.
+    const texture = readFileSync(join(root, 'public', 'textures', 'marker-dots.svg'), 'utf8').toLowerCase()
+    const step = Number(/<svg[^>]* width="(\d+)"/.exec(texture)![1])
+    const r = Number(/<circle[^>]* r="([\d.]+)"/.exec(texture)![1])
+    expect(FLAT_DOTS).toEqual({ step, r })
+    expect(texture).toContain(`fill="${book.colours.rule}"`)
+    expect(measuring.svg).toContain(`<circle cx="${step / 2}" cy="${step / 2}" r="${r}" fill="${book.colours.rule}" stroke="none"/>`)
+    expect(measuring.svg).toContain(`<rect width="${measuring.width}" height="${measuring.height}" fill="url(#dots)" stroke="none"/>`)
   })
 })

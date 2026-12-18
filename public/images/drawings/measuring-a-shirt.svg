@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 440" width="340" height="440" fill="none" stroke="#121816" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" role="img" aria-labelledby="title">
 <title id="title">Drawing of a shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder</title>
+<defs><pattern id="dots" x="151" y="201" width="38" height="38" patternUnits="userSpaceOnUse"><circle cx="19" cy="19" r="1.5" fill="#d0d6d2" stroke="none"/></pattern></defs>
 <rect width="340" height="440" fill="#f3f5f2" stroke="none"/>
+<rect width="340" height="440" fill="url(#dots)" stroke="none"/>
 <path d="M134 116 L90 128 L4 300 L32 312 L80 200 L82 309 C86 330 114 346 157 349 C200 346 228 330 232 309 L234 200 L282 312 L310 300 L224 128 L180 116"/>
 <path d="M134 116 C146 109 168 109 180 116 L178 150 L157 135 L136 150 Z"/>
 <path d="M157 135 L157 143"/>
