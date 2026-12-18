@@ -445,7 +445,7 @@ async function checkChoices(tx: Tx, input: ProductDetailsInput, ownSlug: string 
     if (!fabric) errors.fabricId = 'Choose a fabric from the list, or none.'
   }
   if (input.completeTheLook.length) {
-    if (ownSlug && input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose other pieces than this one.'
+    if (ownSlug && input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose shirts other than this one.'
     const found = await tx.select({ slug: products.slug }).from(products).where(inArray(products.slug, input.completeTheLook))
     const missing = input.completeTheLook.findIndex((slug) => !found.some((f) => f.slug === slug))
     if (missing >= 0) errors[`look.${missing}`] = 'Choose a shirt from the list.'

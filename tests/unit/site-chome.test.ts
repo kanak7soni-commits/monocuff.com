@@ -376,7 +376,7 @@ describe('a collection’s editor', () => {
     for (const note of notes) expect(collectionFieldLabel(note.path)).not.toMatch(/introductions\.|lookRows\./)
     expect(collectionFieldLabel('introductions.women/oxford-shirts')).toBe('Words beside the heading')
     expect(collectionFieldLabel('lookRows.0.caption')).toBe('Caption')
-    expect(collectionFieldLabel('lookRows.1.productSlugs.2')).toBe('The pieces')
+    expect(collectionFieldLabel('lookRows.1.productSlugs.2')).toBe('The shirts')
     expect(collectionFieldLabel('lookRows.0.image.alt')).toBe('Description of the photograph')
     expect(collectionFieldLabel('lookRows.0')).toBe('Shop the look')
     // A label already written for staff (another collection's problem) stays as it is.

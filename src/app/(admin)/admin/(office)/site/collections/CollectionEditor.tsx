@@ -163,8 +163,8 @@ export function CollectionEditor(props: CollectionEditorProps) {
                   </div>
                   <WordsField id={`${uid}caption`} name={`${at}.caption`} label="Caption" hint="What the photograph shows. The model’s height and size follow it when the shirts were worn in one size." value={row.caption} onChange={(caption) => setRow({ caption })} error={errors[`${at}.caption`]} max={160} />
                   <ProductPicker
-                    legend="The pieces"
-                    hint="The pieces in the photograph, in order, up to four. A piece no longer on sale leaves the row; with none left the row is not shown."
+                    legend="The shirts"
+                    hint="The shirts in the photograph, in order, up to four. A shirt no longer on sale leaves the row; with none left the row is not shown."
                     value={row.productSlugs.map((slug) => productFor(known, slug))}
                     onChange={(list, order) => {
                       reorder(`${at}.productSlugs`, order)

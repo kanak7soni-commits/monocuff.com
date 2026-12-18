@@ -117,7 +117,7 @@ export function BandsEditor({ value: stored, version, state, hasDraft, facts, pa
               <Part
                 id={`${uid}making-band`}
                 title="The making band"
-                hint="On the dark green band after the fabric story: a title and up to three plain facts about how the shirts are made, every word in the house typeface (no amounts). State only what is true of every shirt. Beside them, the marker paper keeps a place for the band’s drawing."
+                hint="On the dark green band after the fabric story: a title and up to three plain facts about how the shirts are made, every word in the house typeface (no amounts). State only what is true of every shirt. Beside them, the marker paper shows the drawing of a shirt’s pieces laid out for cutting."
               >
                 <WordsField id={`${uid}making-title`} name="making.title" label="Title" value={making.title} onChange={(title) => setMaking({ title })} error={errors['making.title']} max={60} serif />
                 {making.facts.map((fact, index) => (

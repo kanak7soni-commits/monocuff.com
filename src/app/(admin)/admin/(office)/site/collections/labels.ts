@@ -35,7 +35,7 @@ const LOOK_ROW_LABELS: Record<string, string> = {
 export function collectionFieldLabel(path: string): string {
   if (path.startsWith('introductions.')) return 'Words beside the heading'
   const row = /^lookRows\.\d+\.(.+)$/.exec(path)
-  if (row) return row[1]!.startsWith('productSlugs') ? 'The pieces' : (LOOK_ROW_LABELS[row[1]!] ?? 'Shop the look')
+  if (row) return row[1]!.startsWith('productSlugs') ? 'The shirts' : (LOOK_ROW_LABELS[row[1]!] ?? 'Shop the look')
   if (/^lookRows\.\d+$/.test(path)) return 'Shop the look'
   return path
 }

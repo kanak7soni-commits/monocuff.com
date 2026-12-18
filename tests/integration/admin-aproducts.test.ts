@@ -390,6 +390,12 @@ describe('adding a product', () => {
     await newDraft('the-draft-shirt')
     const manager = await actor('manager')
     const details = productDetailsSchema.parse(detailsFromForm(form(await detailsFields({ name: 'The Draft Shirt' }))))
+    // A shirt cannot complete its own look.
+    expect(await updateProductDetails(manager, 'the-draft-shirt', { ...details, completeTheLook: ['the-draft-shirt'] })).toEqual({
+      ok: false,
+      message: 'Please check the details.',
+      fieldErrors: { 'look.0': 'Choose shirts other than this one.' },
+    })
     expect(await updateProductDetails(manager, 'the-draft-shirt', { ...details, newSlug: 'the-voile-shirt' })).toMatchObject({ ok: true, slug: 'the-voile-shirt' })
     expect(await getOfficeProduct('the-draft-shirt')).toBeNull()
     expect(await getOfficeProduct('the-voile-shirt')).toMatchObject({ name: 'The Draft Shirt' })
