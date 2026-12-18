@@ -519,7 +519,8 @@ src/content/campaign.ts and collections.ts):
 
 - `home.men` (and the dormant `home.women`): `title`, `description`; `hero` and `phoneHero` (library photographs with
   width, height, alt and their crop `position`, "50% 60%"); `heroTitle` (the italic line); `look`
-  (product addresses, up to four, none allowed); `headline.text` and `headline.chalk` (the marked
+  (product addresses, up to four, none allowed; the starting look is empty, since the drawn cuff's
+  green thread is not sewn on the shirts yet, MONOCUFF.md §2.7); `headline.text` and `headline.chalk` (the marked
   word: one of the headline's words as written, `chalkProblem`); `intro` and `introOneSide`;
   `primary`, `secondary` and `secondaryOneSide` (links); `categoryFeature` (`slug`, `position`);
   `label` (the neck label above the headline, "Made in India"; left out, it names the season);
