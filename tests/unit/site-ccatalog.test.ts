@@ -80,10 +80,10 @@ describe('the size charts', () => {
     const table = sizeChartTable(charts(), 'shirts')
     expect(table.caption).toBe('Shirt sizes, measurements in centimetres')
     expect(table.head).toEqual(['Size', 'Indian size', 'Fits chest', 'Shirt chest', 'Length', 'Shoulder', 'Sleeve'])
-    expect(table.rows[1]).toEqual(['M', '40', '97–102', '107', '74', '44.5', '63.5'])
+    expect(table.rows[1]).toEqual(['M', '40', '98–102', '107', '74', '44.5', '63.5'])
     const inches = sizeChartTable(charts(), 'shirts', 'in')
     expect(inches.caption).toBe('Shirt sizes, measurements in inches')
-    expect(inches.rows[1]).toEqual(['M', '40', '38–40', '42', '29', '17.5', '25'])
+    expect(inches.rows[1]).toEqual(['M', '40', '38.5–40', '42', '29', '17.5', '25'])
     expect(table.rows.map((row) => (row as string[])[0])).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
   })
 
@@ -129,7 +129,7 @@ describe('the size charts', () => {
 
   it('keep the cells as typed in the editor and turn them back into the charts exactly', () => {
     const cells = chartsToCells(charts())
-    expect(cells.rows.shirts[0]).toEqual({ size: 'S', chestIn: '38', 'fitsChestCm.0': '91', 'fitsChestCm.1': '96', chestCm: '102', lengthCm: '72', shoulderCm: '43', sleeveCm: '62' })
+    expect(cells.rows.shirts[0]).toEqual({ size: 'S', chestIn: '38', 'fitsChestCm.0': '93', 'fitsChestCm.1': '97', chestCm: '102', lengthCm: '72', shoulderCm: '43', sleeveCm: '62' })
     expect(cells.extra.shirts).toEqual([])
     expect(cellsToCharts(cells)).toEqual(sizeCharts)
     expect(numberOrText(' 7½ ')).toBe(7.5)
@@ -152,13 +152,13 @@ describe('the size charts', () => {
     // The size guide page gives it in the table's unit, after the chart's own columns.
     const table = sizeChartTable(stored, 'shirts')
     expect(table.head.at(-1)).toBe('Collar')
-    expect(table.rows[1]).toEqual(['M', '40', '97–102', '107', '74', '44.5', '63.5', '39'])
+    expect(table.rows[1]).toEqual(['M', '40', '98–102', '107', '74', '44.5', '63.5', '39'])
     expect(table.numeric?.at(-1)).toBe(true)
     expect((sizeChartTable(stored, 'shirts', 'in').rows[1] as string[]).at(-1)).toBe('15.5')
     // The drawer adds it to the body measurements, in the unit chosen.
     const drawer = sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'in', charts: stored })!
     expect(drawer.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Your chest', 'Collar'])
-    expect(drawer.rows[0]!.cells).toEqual(['M', '40', '38–40', '15½'])
+    expect(drawer.rows[0]!.cells).toEqual(['M', '40', '38½–40', '15½'])
     // Back into the editor as they were.
     expect(chartsToCells(stored).rows.shirts[1]!['more.0']).toBe('39')
   })
@@ -192,13 +192,13 @@ describe('the size charts', () => {
 
   it('feed the size guide on product pages: the lines under the size buttons, the table and the size finder follow an edited chart', () => {
     const edited = charts()
-    edited.shirts[1] = { ...edited.shirts[1]!, chestIn: 39, fitsChestCm: [96, 100] }
-    expect(conversionLine('shirt', 'M', edited)).toBe('M (39) fits a 38 to 39½ in (96 to 100 cm) chest.')
-    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38 to 40 in (97 to 102 cm) chest.')
-    expect(sizeRangeLine('shirt', ['S', 'M'], edited)).toBe('Sizes S (38) to M (39) fit a 36 to 39½ in chest.')
+    edited.shirts[1] = { ...edited.shirts[1]!, chestIn: 39, fitsChestCm: [98, 100] }
+    expect(conversionLine('shirt', 'M', edited)).toBe('M (39) fits a 38½ to 39½ in (98 to 100 cm) chest.')
+    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')
+    expect(sizeRangeLine('shirt', ['S', 'M'], edited)).toBe('Sizes S (38) to M (39) fit a 36½ to 39½ in chest.')
     expect(usualSizeOptions('shirt', ['M'], edited)).toEqual([{ size: 'M', note: '39' }])
     const table = sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'cm', charts: edited })
-    expect(table?.rows[0]?.cells).toContain('96–100')
+    expect(table?.rows[0]?.cells).toContain('98–100')
     expect(STARTING_BODY_CHARTS.shirts[1]!.chestIn).toBe(40)
   })
 })

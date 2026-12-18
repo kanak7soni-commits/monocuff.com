@@ -116,7 +116,7 @@ const halfInches = (cm: number) => formatInches(cmToHalfInch(cm))
 
 /**
  * The line under the size buttons once a size is chosen, from the shirt chart:
- * "M (40) fits a 38 to 40 in (97 to 102 cm) chest." Null for a size the chart does not have.
+ * "M (40) fits a 38½ to 40 in (98 to 102 cm) chest." Null for a size the chart does not have.
  */
 export function conversionLine(system: SizeSystem, size: string, charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
   if (system !== 'shirt') return null
@@ -127,8 +127,8 @@ export function conversionLine(system: SizeSystem, size: string, charts: BodyCha
 }
 
 /**
- * The line under the size buttons before a size is chosen: "Sizes S (38) to 3XL (48) fit a 36 to
- * 49½ in chest." Null when the first or last size is not in the chart.
+ * The line under the size buttons before a size is chosen: "Sizes S (38) to 3XL (48) fit a 36½ to
+ * 48 in chest." Null when the first or last size is not in the chart.
  */
 export function sizeRangeLine(system: SizeSystem, sizes: readonly string[], charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
   const first = sizes[0]

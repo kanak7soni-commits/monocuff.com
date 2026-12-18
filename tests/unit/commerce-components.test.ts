@@ -131,7 +131,7 @@ describe('SizePicker', () => {
     expect(count(html, /aria-pressed="false"/g)).toBe(5)
     expect(html).toContain('Only 2 left')
     expect(html).toContain('Sold out')
-    expect(html).toContain('Sizes S (38) to XXL (46) fit a 36 to 47 in chest.')
+    expect(html).toContain('Sizes S (38) to XXL (46) fit a 36½ to 46 in chest.')
     expect(html).toMatch(/aria-haspopup="dialog"[^>]*>.*Size guide/)
     expect(html).toContain('Size XL is sold out.')
   })
@@ -140,7 +140,7 @@ describe('SizePicker', () => {
     const html = renderToStaticMarkup(h(SizePicker, { sizes, system: 'shirt', value: 'M', onChange: () => {} }))
     expect(html).toContain('Size<span')
     expect(html).toContain(': M</span>')
-    expect(html).toContain('M (40) fits a 38 to 40 in (97 to 102 cm) chest.')
+    expect(html).toContain('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')
     expect(count(html, /aria-pressed="true"/g)).toBe(1)
   })
 
@@ -301,9 +301,9 @@ describe('SizeGuideDrawer', () => {
     expect(html).toContain('<b class="')
     expect(html).toContain('across the front, from armpit to armpit.')
     expect(html).toContain('from the centre back of the collar to the hem.')
-    // Tabular figures on the digits only: the dash keeps its own width ("38–40", not "38 – 40").
-    expect(html).toContain('<span class="num">38</span>–<span class="num">40</span>')
-    expect(html).not.toMatch(/class="num">38–40</)
+    // Tabular figures on the digits only: the half and the dash keep their own widths ("38½–40", not "38 ½ – 40").
+    expect(html).toContain('<span class="num">38</span>½–<span class="num">40</span>')
+    expect(html).not.toMatch(/class="num">38½–40</)
   })
 
   it('finds a size from the size usually worn and the fit, and offers to choose it', () => {

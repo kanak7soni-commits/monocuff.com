@@ -54,7 +54,7 @@ test.describe('product page', () => {
     await expect(main.getByText(/EMI|a month on select credit cards/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'White', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(sizes(page).getByRole('button', { name: '3XL Sold out' })).toBeVisible()
-    await expect(main.getByText('Sizes S (38) to 3XL (48) fit a 36 to 49½ in chest.')).toBeVisible()
+    await expect(main.getByText('Sizes S (38) to 3XL (48) fit a 36½ to 48 in chest.')).toBeVisible()
 
     // The drawing is announced as a drawing, and the measurements beside it use its letters.
     await expect(page.getByRole('button', { name: /^Enlarge the technical drawing/ })).toBeAttached()
@@ -113,7 +113,7 @@ test.describe('product page', () => {
     await page.getByRole('button', { name: 'Sky', exact: true }).click()
     await sizes(page).getByRole('button', { name: 'M', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Size: M' })).toBeVisible()
-    await expect(page.getByText('M (40) fits a 38 to 40 in (97 to 102 cm) chest.')).toBeVisible()
+    await expect(page.getByText('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')).toBeVisible()
     await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
     await mainAdd(page).click()
 
@@ -204,10 +204,10 @@ test.describe('product page', () => {
     await expect(guide.getByRole('button', { name: 'in', exact: true })).toHaveAttribute('aria-pressed', 'true')
     const inches = guide.getByRole('table', { name: 'All measurements in inches' })
     for (const header of ['Indian size', 'Your chest', 'A Chest', 'B Length', 'C Sleeve', 'D Shoulder']) await expect(inches.getByRole('columnheader', { name: header })).toBeVisible()
-    await expect(inches.getByRole('row', { name: /^M / })).toContainText(/40\s*38–40\s*21\s*29\s*25\s*17½/)
+    await expect(inches.getByRole('row', { name: /^M / })).toContainText(/40\s*38½–40\s*21\s*29\s*25\s*17½/)
     await guide.getByRole('button', { name: 'cm', exact: true }).click()
     const centimetres = guide.getByRole('table', { name: 'All measurements in centimetres' })
-    await expect(centimetres.getByRole('row', { name: /^S / })).toContainText(/38\s*91–96\s*51\s*72\s*62\s*43/)
+    await expect(centimetres.getByRole('row', { name: /^S / })).toContainText(/38\s*93–97\s*51\s*72\s*62\s*43/)
     await expect(guide.getByRole('img', { name: 'Drawing of the shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder' })).toBeVisible()
     await expect(guide.getByRole('status')).toContainText('We recommend size L.')
 

@@ -230,14 +230,20 @@ care). Women's and luxury fabrics go.
 
 | Size | Fits chest (body) | Shirt chest | Length | Shoulder | Sleeve (full) |
 |---|---|---|---|---|---|
-| S (38) | 91–96 | 102 | 72 | 43 | 62 |
-| M (40) | 97–102 | 107 | 74 | 44.5 | 63.5 |
-| L (42) | 103–108 | 112 | 76 | 46 | 65 |
-| XL (44) | 109–114 | 117 | 78 | 47.5 | 65.5 |
-| XXL (46) | 115–120 | 122 | 79 | 49 | 66 |
-| 3XL (48) | 121–126 | 127 | 80 | 50.5 | 66.5 |
+| S (38) | 93–97 | 102 | 72 | 43 | 62 |
+| M (40) | 98–102 | 107 | 74 | 44.5 | 63.5 |
+| L (42) | 103–107 | 112 | 76 | 46 | 65 |
+| XL (44) | 108–112 | 117 | 78 | 47.5 | 65.5 |
+| XXL (46) | 113–117 | 122 | 79 | 49 | 66 |
+| 3XL (48) | 118–122 | 127 | 80 | 50.5 | 66.5 |
 
-  Half sleeves are about 23 cm from the shoulder seam; products carry their own measurements.
+  The chest each size fits steps 5 cm, as the shirt's own chest does, so a shirt gives the same
+  room in every size: a regular fit is 5 to 9 cm bigger than the chest it fits, a Cuban collar
+  shirt 9 to 13 cm (the size guide, the fit guide and every product's note in the size guide
+  drawer say so; `tests/unit/size-room.test.ts` checks it). In inches each size reads apart from
+  the next (36½–38, 38½–40, up to 46½–48), and the chest a size is named for is the top of its
+  range. Half sleeves are about 23 cm from the shoulder seam; products carry their own
+  measurements.
   Stored documents under the old keys are migrated to `shirts` (no SQL migration; the document's
   JSON is rewritten by the seed and parsed with a fallback).
 - "How to measure" uses the shirt technical drawing: A chest, B length, C sleeve, D shoulder.

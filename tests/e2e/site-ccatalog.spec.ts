@@ -316,11 +316,11 @@ test('a size chart: a measurement out of order explained, a change and a measure
   await signIn(page, 'manager', '/admin/size-guide')
   await expect(page.getByRole('heading', { level: 1, name: 'Size guide' })).toBeVisible()
   const from = page.getByRole('textbox', { name: 'Fits a chest from, in centimetres, size M' })
-  await expect(from).toHaveValue('97')
+  await expect(from).toHaveValue('98')
   await from.fill('90')
   await from.blur()
   await expect(page.getByText('The chest for size M must start higher than for size S.')).toBeVisible()
-  await from.fill('98')
+  await from.fill('99')
   await from.blur()
   await expect(page.getByText('The chest for size M must start higher than for size S.')).toHaveCount(0)
   // A measurement of the shop's own: a column after the chart's, a number for every size.
@@ -341,7 +341,7 @@ test('a size chart: a measurement out of order explained, a change and a measure
   await expect(guide).toBeVisible()
   await guide.getByRole('button', { name: 'cm', exact: true }).click()
   const sizeM = guide.getByRole('table', { name: 'All measurements in centimetres' }).getByRole('row').filter({ has: shop.getByRole('rowheader', { name: 'M', exact: true }) })
-  await expect(sizeM.getByText('98–102', { exact: true })).toBeVisible()
+  await expect(sizeM.getByText('99–102', { exact: true })).toBeVisible()
   await expect(guide.getByRole('columnheader', { name: 'Collar' })).toBeVisible()
   await expect(sizeM.getByText('39', { exact: true })).toBeVisible()
   // The size guide page draws the same chart.
@@ -350,7 +350,7 @@ test('a size chart: a measurement out of order explained, a change and a measure
   await shop.close()
 
   await restoreStarting(page)
-  await expect(from).toHaveValue('97')
+  await expect(from).toHaveValue('98')
 })
 
 test('the appearance: a colour changed and seen on the shop, a pair too faint refused, the house typeface changed, then the starting appearance restored', async ({ page, browser }) => {

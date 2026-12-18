@@ -185,17 +185,17 @@ describe('delivery promise', () => {
 
 describe('size conversions', () => {
   it('writes the line under the size buttons for each size system', () => {
-    expect(conversionLine('shirt', 'S')).toBe('S (38) fits a 36 to 38 in (91 to 96 cm) chest.')
-    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38 to 40 in (97 to 102 cm) chest.')
-    expect(conversionLine('shirt', '3XL')).toBe('3XL (48) fits a 47½ to 49½ in (121 to 126 cm) chest.')
+    expect(conversionLine('shirt', 'S')).toBe('S (38) fits a 36½ to 38 in (93 to 97 cm) chest.')
+    expect(conversionLine('shirt', 'M')).toBe('M (40) fits a 38½ to 40 in (98 to 102 cm) chest.')
+    expect(conversionLine('shirt', '3XL')).toBe('3XL (48) fits a 46½ to 48 in (118 to 122 cm) chest.')
     expect(conversionLine('one-size', 'One size')).toBeNull()
     expect(conversionLine('shirt', '4XL')).toBeNull()
   })
 
   it('summarises the range before a size is chosen', () => {
-    expect(sizeRangeLine('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('Sizes S (38) to 3XL (48) fit a 36 to 49½ in chest.')
-    expect(sizeRangeLine('shirt', ['M', 'L'])).toBe('Sizes M (40) to L (42) fit a 38 to 42½ in chest.')
-    expect(sizeRangeLine('shirt', ['S'])).toBe('S (38) fits a 36 to 38 in (91 to 96 cm) chest.')
+    expect(sizeRangeLine('shirt', ['S', 'M', 'L', 'XL', 'XXL', '3XL'])).toBe('Sizes S (38) to 3XL (48) fit a 36½ to 48 in chest.')
+    expect(sizeRangeLine('shirt', ['M', 'L'])).toBe('Sizes M (40) to L (42) fit a 38½ to 42 in chest.')
+    expect(sizeRangeLine('shirt', ['S'])).toBe('S (38) fits a 36½ to 38 in (93 to 97 cm) chest.')
     expect(sizeRangeLine('shirt', [])).toBeNull()
     expect(sizeRangeLine('one-size', ['One size'])).toBeNull()
   })
@@ -251,13 +251,13 @@ describe('size guide table', () => {
       'C Sleeve',
       'D Shoulder',
     ])
-    expect(table.rows[1]).toEqual({ size: 'M', cells: ['M', '40', '97–102', '53.5', '74', '63.5', '44.5'] })
+    expect(table.rows[1]).toEqual({ size: 'M', cells: ['M', '40', '98–102', '53.5', '74', '63.5', '44.5'] })
   })
 
   it('converts to inches without changing the sizes', () => {
     const table = sizeGuideTable({ system: 'shirt', sizes: ['M'], measurements: oxford, unit: 'in' })!
     expect(table.caption).toBe('All measurements in inches')
-    expect(table.rows[0]!.cells).toEqual(['M', '40', '38–40', '21', '29', '25', '17½'])
+    expect(table.rows[0]!.cells).toEqual(['M', '40', '38½–40', '21', '29', '25', '17½'])
   })
 
   it('charts shirts by the chest they fit, with the Indian size, without a garment', () => {
@@ -265,10 +265,10 @@ describe('size guide table', () => {
     expect(table.groups).toBeNull()
     expect(table.columns.map((c) => c.label)).toEqual(['Size', 'Indian size', 'Your chest'])
     expect(table.rows).toEqual([
-      { size: 'S', cells: ['S', '38', '36–38'] },
-      { size: 'M', cells: ['M', '40', '38–40'] },
+      { size: 'S', cells: ['S', '38', '36½–38'] },
+      { size: 'M', cells: ['M', '40', '38½–40'] },
     ])
-    expect(sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'cm' })!.rows[0]!.cells).toEqual(['M', '40', '97–102'])
+    expect(sizeGuideTable({ system: 'shirt', sizes: ['M'], unit: 'cm' })!.rows[0]!.cells).toEqual(['M', '40', '98–102'])
     // With no sizes of its own, the table lists the chart's.
     expect(sizeGuideTable({ system: 'shirt', unit: 'cm' })!.rows.map((r) => r.size)).toEqual(['S', 'M', 'L', 'XL', 'XXL', '3XL'])
   })

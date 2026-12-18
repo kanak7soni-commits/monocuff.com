@@ -226,8 +226,8 @@ describe('the starting content, stored with facts', () => {
     expect(charts.map((b) => `${b.chart}/${b.unit ?? ''}`)).toEqual(['shirts/cm', 'shirts/in'])
     const shirts = sizeChartTable(sizeCharts, 'shirts', 'cm')
     expect(shirts.caption).toBe('Shirt sizes, measurements in centimetres')
-    expect(shirts.rows[1]).toEqual(['M', '40', '97–102', '107', '74', '44.5', '63.5'])
-    expect(sizeChartTable(sizeCharts, 'shirts', 'in').rows[0]).toEqual(['S', '38', '36–38', '40', '28.5', '17', '24.5'])
+    expect(shirts.rows[1]).toEqual(['M', '40', '98–102', '107', '74', '44.5', '63.5'])
+    expect(sizeChartTable(sizeCharts, 'shirts', 'in').rows[0]).toEqual(['S', '38', '36.5–38', '40', '28.5', '17', '24.5'])
   })
 })
 

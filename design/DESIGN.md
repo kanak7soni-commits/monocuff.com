@@ -383,7 +383,7 @@ The Components board on the canvas is the reference; build from it.
   - Applied chips with "Clear all". Filters always agree with the grid shown.
   - On phones: a sticky "Filter and sort (1)" button that opens a sheet with sort, size, colour, fabric, price bands, a "Sale only" switch, and "Show 6 items".
 - **Size selector:**
-  - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("M (40) fits a 38 to 40 in (97 to 102 cm) chest."; before a size is chosen, "Sizes S (38) to 3XL (48) fit a 36 to 49½ in chest.").
+  - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("M (40) fits a 38½ to 40 in (98 to 102 cm) chest."; before a size is chosen, "Sizes S (38) to 3XL (48) fit a 36½ to 48 in chest.").
   - Low stock: "Only 2 left". Sold out: dashed and struck, with "Notify me" (no account needed).
   - "Add to bag" is always a filled button. Pressed without a size, it shows "Choose a size first." by the size legend and moves focus there; with a sold-out size chosen, "That size is sold out. Choose another."
 - **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and "Chat with us on WhatsApp" (no alterations line: monocuff offers none, MONOCUFF.md §8).

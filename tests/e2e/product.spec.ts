@@ -72,7 +72,7 @@ test.describe('commerce components', () => {
     await box.getByRole('button', { name: 'S', exact: true }).click()
     await expect(box.getByRole('button', { name: 'S', exact: true })).toHaveAttribute('aria-pressed', 'true')
     // The size in Indian terms: the chest it fits, in inches and centimetres.
-    await expect(box.getByText('S (38) fits a 36 to 38 in (91 to 96 cm) chest.')).toBeVisible()
+    await expect(box.getByText('S (38) fits a 36½ to 38 in (93 to 97 cm) chest.')).toBeVisible()
     await expect(box.getByRole('alert')).toHaveCount(0)
     await box.getByRole('button', { name: 'Add to bag' }).click()
     await expect(box.getByRole('status').filter({ hasText: 'Added to your bag: White, size S.' })).toBeVisible()
@@ -282,11 +282,11 @@ test.describe('commerce components', () => {
     // Inches first, as shirts are sized in India.
     const inches = guide.getByRole('table', { name: 'All measurements in inches' })
     await expect(inches.getByRole('columnheader', { name: 'Indian size' })).toBeVisible()
-    await expect(inches.getByRole('row', { name: /^S \(your size\)/ })).toContainText('36–38')
+    await expect(inches.getByRole('row', { name: /^S \(your size\)/ })).toContainText('36½–38')
 
     await guide.getByRole('button', { name: 'cm', exact: true }).click()
     await expect(guide.getByRole('button', { name: 'cm', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(guide.getByRole('table', { name: 'All measurements in centimetres' }).getByRole('row', { name: /^S \(your size\)/ })).toContainText('91–96')
+    await expect(guide.getByRole('table', { name: 'All measurements in centimetres' }).getByRole('row', { name: /^S \(your size\)/ })).toContainText('93–97')
     await expect(guide.getByRole('heading', { name: 'How to measure' })).toBeVisible()
     await expect(guide.getByRole('img', { name: /Drawing of the shirt laid flat/ })).toBeVisible()
 

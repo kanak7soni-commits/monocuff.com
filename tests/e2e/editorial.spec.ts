@@ -405,8 +405,8 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
   const quote = page.locator('main blockquote p')
   await expect(quote.locator('br')).toHaveCount(1)
   expect(await quote.evaluate((p) => (p as HTMLElement).innerText.split('\n').at(-1))).toBe('If it sits on the edge of your shoulder, the rest usually follows.')
-  // The house face keeps its old-style figures ("6 to 11 cm"); amounts keep lining figures.
-  expect(await page.locator('main p').filter({ hasText: '6 to 11 cm' }).evaluate((p) => getComputedStyle(p).fontVariantNumeric)).not.toContain('lining')
+  // The house face keeps its old-style figures ("5 to 9 cm"); amounts keep lining figures.
+  expect(await page.locator('main p').filter({ hasText: '5 to 9 cm' }).evaluate((p) => getComputedStyle(p).fontVariantNumeric)).not.toContain('lining')
   expect(await page.locator('main .price').first().evaluate((p) => getComputedStyle(p).fontVariantNumeric)).toContain('lining-nums')
 
   // A fabric swatch fetches a file wide enough for the photograph it crops (a 3 : 2 photograph in a square or 4 : 3 frame is drawn wider than its frame).
