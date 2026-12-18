@@ -166,8 +166,8 @@ describe('content pages', () => {
     const cookies = getContentPage('/legal/cookies')!
     expect(cookies.title).toBe('Cookies')
     expect(cookies.intro).toContain('nothing to switch on or off')
-    const links = store.footer.columns.flatMap((column) => column.links).filter((link) => link.href === '/legal/cookies')
-    expect(links.map((link) => link.label)).toEqual(['Cookies'])
+    const links = store.footer.columns.flatMap((c) => c.links.map((l): { label: string; href: string } => ({ label: l.label, href: l.href })))
+    expect(links.filter((l) => l.href === '/legal/cookies').map((l) => l.label)).toEqual(['Cookies'])
     expect(JSON.stringify(contentPages)).not.toMatch(/cookie settings/i)
   })
 })
