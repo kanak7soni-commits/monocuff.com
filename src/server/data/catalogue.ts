@@ -83,8 +83,8 @@ const COTTON_NOTE = 'Wash it with similar colours and hang it on a hanger to dry
 
 const REGULAR = 'Regular fit. Take your usual size.'
 const RELAXED = 'Relaxed, boxy fit. Take your usual size, or one down for a closer fit.'
-const REGULAR_EASE = 'The shirt is 6 to 11 cm bigger than the chest it fits, all the way round, so it sits easily without billowing.'
-const RELAXED_EASE = 'The shirt is 10 to 15 cm bigger than the chest it fits, all the way round, for an easy, boxy shape.'
+const REGULAR_EASE = 'The shirt is 5 to 9 cm bigger than the chest it fits, all the way round, so it sits easily without billowing.'
+const RELAXED_EASE = 'The shirt is 9 to 13 cm bigger than the chest it fits, all the way round, for an easy, boxy shape.'
 
 /**
  * A shirt's measurements in centimetres, laid flat, against the four points on its technical

@@ -181,7 +181,7 @@ export const store = {
         links: [
           { label: 'Terms of sale', href: '/legal/terms' },
           { label: 'Privacy policy', href: '/legal/privacy' },
-          { label: 'Cookie settings', href: '/legal/cookies' },
+          { label: 'Cookies', href: '/legal/cookies' },
           { label: 'Accessibility', href: '/legal/accessibility' },
           { label: 'Grievance redressal', href: '/legal/grievance' },
         ],

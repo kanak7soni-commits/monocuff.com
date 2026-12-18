@@ -37,7 +37,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     { type: 'sizeChart', chart: 'shirts', unit: 'in' },
     {
       type: 'p',
-      text: 'Two fits share this chart. A regular fit is 6 to 11 cm bigger than the chest it fits, all the way round: take your usual size, and if you are between two sizes, take the larger one. The Cuban collar shirts are relaxed and boxy, 10 to 15 cm bigger: take your usual size, or one down for a closer fit. Their half sleeves measure about 23 cm from the shoulder seam. Each product page says which fit a shirt is and gives its own measurements.',
+      text: 'Two fits share this chart. A regular fit is 5 to 9 cm bigger than the chest it fits, all the way round, in every size: take your usual size, and if you are between two sizes, take the larger one. The Cuban collar shirts are relaxed and boxy, 9 to 13 cm bigger: take your usual size, or one down for a closer fit. Their half sleeves measure about 23 cm from the shoulder seam. Each product page says which fit a shirt is and gives its own measurements.',
     },
 
     { type: 'h2', text: 'How to measure', id: 'measure' },
@@ -199,7 +199,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Exchanges', id: 'exchanges' },
       {
         type: 'p',
-        text: `Choose an exchange when you request the return, and the size you would like. The courier brings it when they collect the first shirt, and the exchange is free. If the new size is not right either, you can return or exchange it within ${f.returnDays} days of its delivery.`,
+        text: `Choose an exchange when you request the return, and the size you would like. The courier brings it when they collect the first shirt, and the exchange is free. If the new size does not fit either, call or message customer care within ${f.returnDays} days of the first delivery, and we will arrange its return.`,
       },
       {
         type: 'p',
@@ -221,7 +221,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           ['Net banking', 'The same bank account', `Within ${f.refundWindow}, depending on your bank`],
           [
             'Cash on delivery',
-            'A UPI ID or bank account in your name, which you give us when you request the return',
+            'A UPI ID or bank account in your name, which you give us when we call you before the pickup',
             `Within ${f.fastRefundWindow} to a UPI ID, or ${f.refundWindow} to a bank account`,
           ],
         ],
@@ -329,7 +329,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     href: '/help/faqs',
     section: 'help',
     title: 'Frequently asked questions',
-    description: 'Answers about sizes, cloth and care, delivery, cash on delivery, returns and exchanges, payment, changing an order and reaching us.',
+    description: 'Answers about sizes, fabric and care, delivery, cash on delivery, returns and exchanges, payment, changing an order and reaching us.',
     blocks: [
       { type: 'h2', text: 'Sizes, returns and exchanges', id: 'sizes' },
       {
@@ -351,7 +351,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         ],
       },
 
-      { type: 'h2', text: 'Cloth and care', id: 'care' },
+      { type: 'h2', text: 'Fabric and care', id: 'care' },
       {
         type: 'faq',
         items: [
@@ -387,7 +387,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           {
             question: 'Will I receive a GST invoice?',
             answer:
-              'Yes. Every order has a GST invoice, which you can download from [Orders & returns](/account) once the order leaves us. For a business invoice, add your GSTIN and business name at checkout before you pay; we cannot add a GSTIN to an invoice once it has been issued.',
+              'Yes. Every order has a GST invoice, which you can download from [Orders & returns](/account) once the order leaves us. For a business invoice, add your GSTIN at checkout before you pay, and give the business’s name and address as the billing address; we cannot add a GSTIN to an invoice once it has been issued.',
           },
           {
             question: 'How do I reach you about an order?',

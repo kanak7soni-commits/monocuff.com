@@ -109,7 +109,7 @@ export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
 export const MAKING_BAND = {
   title: 'How our shirts are made',
   facts: [
-    { title: 'Cotton and linen only', text: 'Every shirt is woven cotton, or linen and cotton together. Nothing synthetic.' },
+    { title: 'Cotton and linen only', text: 'Every shirt is woven cotton, or linen and cotton together. No synthetic fibres in the cloth.' },
     { title: 'One size chart', text: 'Six sizes, S to 3XL, each named for the chest it fits in inches, and every shirt measured at four points.' },
     { title: 'Made in India', text: 'Every shirt is made in India, and its page gives the month and year it was made.' },
   ],

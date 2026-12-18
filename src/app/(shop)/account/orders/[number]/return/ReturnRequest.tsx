@@ -543,7 +543,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                   {exchanges.length > 1 ? ` of the ${r.line.shortName}` : ''}
                 </span>
               ))}{' '}
-              when they collect {pieces}, at no charge. If the new size is not right, you can return it within {props.returnDays} days of delivery.
+              when they collect {pieces}, at no charge. If the new size does not fit either, call or message customer care within {props.returnDays} days of the first delivery, and we will arrange its return.
             </p>
           ) : (
             <div className={styles.panel}>

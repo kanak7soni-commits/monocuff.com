@@ -79,7 +79,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         text: 'There are two fits. Most of our shirts are a regular fit, with a curved hem that works tucked in or left out. The Cuban collar shirts are relaxed and boxy, with a straight hem, made to be worn untucked.',
       },
 
-      { type: 'h2', text: 'How we choose cloth', id: 'cloth' },
+      { type: 'h2', text: 'How we choose our fabrics', id: 'cloth' },
       {
         type: 'p',
         text: 'We choose a cloth for how it wears in Indian weather: how it breathes in the heat, how it washes at 30 °C, how much it creases and how it looks after many washes. There are five: Oxford cotton, cotton poplin, cotton-linen, denim and chambray. Every shirt is cotton, or cotton and linen, with no synthetic fibres.',

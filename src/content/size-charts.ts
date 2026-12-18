@@ -37,13 +37,17 @@ export const sizeCharts = {
   /**
    * Regular-fit shirts, full sleeve. A half sleeve is about 23 cm from the shoulder seam, and a
    * boxy Cuban shirt is wider and shorter: each product gives its own measurements, laid flat.
+   * The chest each size fits steps 5 cm, as the shirt's own chest does and as the Indian sizes do (2
+   * inches), so the room a shirt gives is the same in every size, 5 to 9 cm (help and the fit guide
+   * say so), each size's inch range reads apart from the next (36½–38, 38½–40), and the chest a
+   * size is named for falls at the top of its range.
    */
   shirts: [
-    shirt('S', [91, 96], 102, 72, 43, 62),
-    shirt('M', [97, 102], 107, 74, 44.5, 63.5),
-    shirt('L', [103, 108], 112, 76, 46, 65),
-    shirt('XL', [109, 114], 117, 78, 47.5, 65.5),
-    shirt('XXL', [115, 120], 122, 79, 49, 66),
-    shirt('3XL', [121, 126], 127, 80, 50.5, 66.5),
+    shirt('S', [93, 97], 102, 72, 43, 62),
+    shirt('M', [98, 102], 107, 74, 44.5, 63.5),
+    shirt('L', [103, 107], 112, 76, 46, 65),
+    shirt('XL', [108, 112], 117, 78, 47.5, 65.5),
+    shirt('XXL', [113, 117], 122, 79, 49, 66),
+    shirt('3XL', [118, 122], 127, 80, 50.5, 66.5),
   ] satisfies ShirtSizeRow[],
 }

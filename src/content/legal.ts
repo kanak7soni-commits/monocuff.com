@@ -3,15 +3,19 @@
  * /legal/grievance, written for monocuff and for what India asks of an online seller of its own goods
  * (an inventory e-commerce entity): the Consumer Protection Act, 2019 and the Consumer Protection
  * (E-Commerce) Rules, 2020 (the seller's legal name, address and contacts, a Grievance Officer who
- * acknowledges a complaint within 48 hours and resolves it within one month, the return, refund,
- * exchange, delivery and payment terms, no cancellation charge, consent never pre-ticked, a refund
- * for goods delivered late), the Legal Metrology (Packaged Commodities) Rules, 2011 (what a product
- * page declares), and the Digital Personal Data Protection Act, 2023 with the Digital Personal Data
- * Protection Rules, 2025 (what is collected and why, consent and its withdrawal, the person's rights,
- * the contact for questions, breach notice and the Data Protection Board). Every money and time fact
- * is a fact (src/lib/site/facts.ts). The terms are for the owner's lawyer to confirm before launch
- * (MONOCUFF.md §11), with the stand-ins of DESIGN.md §16 (the company, its address, GSTIN and
- * Grievance Officer) replaced, and the payment partner named once one is connected.
+ * acknowledges a complaint within 48 hours with a reference number the customer can follow it by
+ * and resolves it within one month, the return, refund, exchange, delivery and payment terms, no
+ * cancellation charge, consent never pre-ticked, a refund for goods delivered late), with the copy
+ * of a complaint as recorded that their amendment of 2026 asks for from 1 January 2027, the Legal
+ * Metrology (Packaged Commodities) Rules, 2011 (what a product page declares), and the Digital
+ * Personal Data Protection Act, 2023 with the Digital Personal Data Protection Rules, 2025 (what is
+ * collected and why, consent and its withdrawal, the person's rights, the policy in a language of
+ * the Eighth Schedule, the contact for questions, breach notice and how to complain to the Data
+ * Protection Board). Every money and time fact is a fact (src/lib/site/facts.ts). The pages are for
+ * the owner's lawyer to confirm before launch (MONOCUFF.md §11), with the stand-ins of DESIGN.md §16
+ * (the company, its address, GSTIN and Grievance Officer) replaced, the payment partner named with
+ * its contact details once one is connected, and the 2026 amendment's other duties in place (the
+ * prior price of a reduction, the yearly self-audit certificate, the National Consumer Helpline).
  */
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
@@ -35,7 +39,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     section: 'legal',
     title: 'Terms of sale',
     description: `The terms on which ${f.name} sells you shirts: prices and GST, payment, delivery, returns, exchanges, refunds and how complaints are resolved.`,
-    intro: `These terms apply to every order you place with ${f.legalName} on this website, by phone or on WhatsApp. Please read them before you order. Nothing in them takes away your rights under the Consumer Protection Act, 2019.`,
+    intro: `These terms apply to every order you place with ${f.legalName} on this website. Please read them before you order. Nothing in them takes away your rights under the Consumer Protection Act, 2019.`,
     updated: UPDATED,
     blocks: [
       { type: 'h2', text: 'About us', id: 'about-us' },
@@ -65,7 +69,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'GST invoices', id: 'invoices' },
       {
         type: 'p',
-        text: 'We issue a GST invoice for every order once it leaves us, and you can download it from [Orders & returns](/account). If you are buying for a registered business, enter your GSTIN and business name at checkout so that the invoice carries them. We cannot add or change a GSTIN once an invoice has been issued.',
+        text: 'We issue a GST invoice for every order once it leaves us, and you can download it from [Orders & returns](/account). If you are buying for a registered business, add your GSTIN at checkout and give the business’s name and address as the billing address, so that the invoice carries them. We cannot add or change a GSTIN once an invoice has been issued.',
       },
 
       { type: 'h2', text: 'Your order', id: 'orders' },
@@ -101,7 +105,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'Card payments are confirmed with a one-time password from your bank. If you choose to save a card for future orders, it is tokenised, as the Reserve Bank of India requires, and we never see or keep your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India. We take each payment once, for one order: we never take recurring payments.',
+        text: 'Card payments are confirmed with a one-time password from your bank, and we never see or keep your full card number. Payments are processed by our payment partner, a payment aggregator authorised by the Reserve Bank of India. We take each payment once, for one order: we never take recurring payments.',
       },
       {
         type: 'p',
@@ -195,7 +199,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Grievance Officer', id: 'grievance' },
       {
         type: 'p',
-        text: `You can contact ${grievanceContact}. We acknowledge every complaint within 48 hours and resolve it within one month of receiving it.`,
+        text: `You can contact ${grievanceContact}. We acknowledge every complaint within 48 hours with a reference number, and resolve it within one month of receiving it. Quote the reference number by email or phone to find out where your complaint stands.`,
       },
 
       { type: 'h2', text: 'Changes to these terms', id: 'changes' },
@@ -223,13 +227,17 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: `${f.legalName}, ${f.registeredOffice}, decides how and why your personal data is used, and is its data fiduciary under the Act. Our Grievance Officer, ${f.grievanceName}, answers questions about how we use your data and handles requests about it, at ${f.grievanceEmailLink} or ${f.grievancePhoneLink}.`,
       },
+      {
+        type: 'p',
+        text: 'You can ask us for this policy in Hindi or in any other language of the Eighth Schedule to the Constitution of India, and we send it to you.',
+      },
 
       { type: 'h2', text: 'What we collect', id: 'collect' },
       {
         type: 'list',
         items: [
           'Contact details: your name, mobile number and email address.',
-          'Delivery and billing addresses and, if you add them, your GSTIN and business name.',
+          'Delivery and billing addresses, with a business’s name if you give one as the billing address, and your GSTIN if you add it.',
           'Your orders, returns and exchanges, with any reasons and notes on fit you give us.',
           'Payment details: the method you used, the last four digits of a card or your UPI ID, and the transaction reference. Your bank and our payment partner handle your full card number; we never see it.',
           'For a cash on delivery refund, the UPI ID or bank account you give us to receive it.',
@@ -335,13 +343,13 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'If you are not satisfied with our response, you can complain to the Data Protection Board of India once you have used our grievance process. The Act also asks you to give accurate details and not to impersonate anyone when you use these rights.',
+        text: 'If you are not satisfied with our response, you can complain to the Data Protection Board of India once you have used our grievance process. The Board takes complaints online, through its portal and its mobile app, and you can follow your complaint there. The Act also asks you to give accurate details and not to impersonate anyone when you use these rights.',
       },
 
       { type: 'h2', text: 'Cookies', id: 'cookies' },
       {
         type: 'p',
-        text: 'We use one cookie, needed for the site to work: it keeps your bag, wishlist and sign-in. We do not use advertising or analytics cookies. [Cookie settings](/legal/cookies) gives the details.',
+        text: 'We use one cookie, needed for the site to work: it keeps your bag, wishlist and sign-in. We do not use advertising or analytics cookies. Our [cookie page](/legal/cookies) gives the details.',
       },
 
       { type: 'h2', text: 'Changes to this policy', id: 'changes' },
@@ -358,7 +366,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     slug: 'cookies',
     href: '/legal/cookies',
     section: 'legal',
-    title: 'Cookie settings',
+    title: 'Cookies',
     description: `${f.name} uses only the cookie the site needs to work, for your bag and sign-in. No advertising or analytics cookies.`,
     intro: 'We use only the cookie the site needs to work. We do not use advertising or analytics cookies, so there is nothing to switch on or off.',
     updated: UPDATED,
@@ -480,9 +488,13 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         ordered: true,
         items: [
           'Write to the Grievance Officer by email or post, or call. Please give your name, mobile number and order number if you have one, tell us what went wrong, and what you would like us to do.',
-          'We acknowledge your complaint within 48 hours and give you a reference number.',
+          'We acknowledge your complaint within 48 hours, give you a reference number and send you a copy of your complaint as we recorded it.',
           'We resolve it within one month of receiving it, and tell you in writing what we have done and why.',
         ],
+      },
+      {
+        type: 'p',
+        text: 'To find out where your complaint stands, quote its reference number to the Grievance Officer by email or phone, and we tell you.',
       },
       {
         type: 'p',

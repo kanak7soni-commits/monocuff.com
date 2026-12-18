@@ -68,7 +68,7 @@ export function buildJournalStories(): JournalStory[] {
     { type: 'product', slug: 'the-oxford-shirt' },
     {
       type: 'p',
-      text: 'A shirt needs room to move in, so it always measures more than the chest it fits. Our regular fit is 6 to 11 cm bigger than that chest, all the way round: enough to sit easily without billowing when it is tucked in. The relaxed Cuban collar shirts are 10 to 15 cm bigger, for an easy, boxy shape.',
+      text: 'A shirt needs room to move in, so it always measures more than the chest it fits. Our regular fit is 5 to 9 cm bigger than that chest, all the way round, in every size: enough to sit easily without billowing when it is tucked in. The relaxed Cuban collar shirts are 9 to 13 cm bigger, for an easy, boxy shape.',
     },
 
     { type: 'h2', text: 'The sleeve', id: 'sleeve' },
