@@ -452,7 +452,7 @@ test('the editorial pages keep the boards’ finishing', async ({ page }) => {
     expect(figureBox.x).toBeGreaterThan(textBox.x + 300)
     expect(figureBox.y).toBeLessThan(textBox.y + 40)
     // The next heading clears the photograph.
-    const heading = (await page.getByRole('heading', { level: 2, name: 'How we choose cloth' }).boundingBox())!
+    const heading = (await page.getByRole('heading', { level: 2, name: 'How we choose our fabrics' }).boundingBox())!
     expect(heading.y).toBeGreaterThan(figureBox.y + figureBox.height)
   }
 

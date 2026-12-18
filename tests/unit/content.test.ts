@@ -162,6 +162,36 @@ describe('content pages', () => {
     }
   })
 
+  it('promises only what the shop does, and gives what the rules ask of the legal pages', () => {
+    const text = (href: string) => JSON.stringify(getContentPage(href)!)
+    // Orders are placed on this website only, and no card is saved for later.
+    expect(getContentPage('/legal/terms')!.intro).toMatch(/ on this website\. /)
+    expect(text('/legal/terms')).not.toMatch(/by phone or on WhatsApp|save a card|tokenised/)
+    // Checkout has a GSTIN field: the business's name goes in the billing address.
+    for (const href of ['/legal/terms', '/legal/privacy', '/help/faqs']) expect(text(href), href).not.toMatch(/business name at checkout|GSTIN and business name/)
+    // A cash on delivery refund's details are asked for by phone before the pickup, and a second
+    // return of an exchanged shirt is arranged by customer care.
+    expect(text('/help/returns')).toContain('which you give us when we call you before the pickup')
+    expect(text('/help/returns')).not.toMatch(/return or exchange it within/)
+    // The grievance page (E-Commerce Rules 2020, rule 7(1)(f), and their amendment of 2026): a
+    // reference number to follow a complaint by, and a copy of the complaint as recorded.
+    expect(text('/legal/grievance')).toContain('send you a copy of your complaint as we recorded it')
+    expect(text('/legal/grievance')).toContain('To find out where your complaint stands, quote its reference number')
+    // The privacy policy (DPDP Rules 2025, rule 3): any language of the Eighth Schedule, and how to complain to the Board.
+    expect(text('/legal/privacy')).toContain('any other language of the Eighth Schedule')
+    expect(text('/legal/privacy')).toContain('The Board takes complaints online')
+  })
+
+  it('calls the material Fabric in every title and heading, never cloth (DESIGN.md §13)', () => {
+    const headings = [...contentPages, ...journalStories].flatMap((page) => [
+      page.title,
+      ...page.blocks.flatMap((block) => (block.type === 'h2' || block.type === 'h3' ? [block.text] : [])),
+    ])
+    expect(headings).toContain('Fabric and care')
+    expect(headings).toContain('How we choose our fabrics')
+    for (const heading of headings) expect(heading, heading).not.toMatch(/\bcloths?\b/i)
+  })
+
   it('calls the cookie page Cookies, as it has nothing to switch on or off, in its title and in the footer', () => {
     const cookies = getContentPage('/legal/cookies')!
     expect(cookies.title).toBe('Cookies')

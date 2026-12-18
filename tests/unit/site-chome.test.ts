@@ -127,6 +127,10 @@ describe('the stored home pages and collection words', () => {
     expect(startingDocument('home.bands').making).toStrictEqual(MAKING_BAND)
     expect(MAKING_BAND.facts.map((f) => f.title)).toEqual(['Cotton and linen only', 'One size chart', 'Made in India'])
     expect(JSON.stringify(MAKING_BAND)).not.toMatch(/two-ply|single-needle|thread|green|Bengaluru|washed before cutting/i)
+    // "No synthetic fibres in the cloth": every shirt's cloth is cotton, or linen and cotton. The
+    // buttons, thread and interlining are not declared, so nothing is said of them.
+    expect(MAKING_BAND.facts[0]!.text).toBe('Every shirt is woven cotton, or linen and cotton together. No synthetic fibres in the cloth.')
+    for (const product of PRODUCTS) expect(product.details.composition, product.slug).toMatch(/^(100% cotton|\d+% linen, \d+% cotton), /)
     // Every word is in the house face: no amounts.
     const fields = homeBandsFields(startingDocument('home.bands')).filter((f) => f.path.startsWith('making.'))
     expect(fields.length).toBe(7)
