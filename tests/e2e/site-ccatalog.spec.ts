@@ -102,11 +102,17 @@ function toast(page: Page, text: string | RegExp) {
   return page.getByRole('region', { name: 'Notifications' }).getByText(text)
 }
 
-/** Saves the screen open in `page` (one Save button, in its bar) and waits for the confirmation. */
+/**
+ * Saves the screen open in `page` (one Save button, in its bar) and waits until the save is done: a
+ * confirmation from an earlier save may still be showing (a toast stays six seconds), so the line
+ * about unsaved changes, which goes once the saved version has come back, is awaited too.
+ */
 async function save(page: Page, confirmation: string | RegExp) {
-  await expect(page.getByText(/Changes not saved yet/)).toBeVisible()
+  const unsaved = page.getByText(/Changes not saved yet/)
+  await expect(unsaved).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(toast(page, confirmation)).toBeVisible()
+  await expect(unsaved).toHaveCount(0)
+  await expect(toast(page, confirmation).last()).toBeVisible()
 }
 
 /** Restores the starting version of the screen open in `page`. */
