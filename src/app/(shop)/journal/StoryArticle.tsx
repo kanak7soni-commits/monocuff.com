@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { readTimeLabel } from '@/content/text'
 import type { JournalStory } from '@/content/types'
+import { editorialImage, storyHeroSizes } from '@/lib/images'
 import { formatINR, sum } from '@/lib/money'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { articleJsonLd, breadcrumbJsonLd } from '@/lib/structured-data'
@@ -132,7 +133,7 @@ export async function StoryArticle({ story, next }: StoryArticleProps) {
               </div>
             </div>
           </div>
-          <FigureView figure={story.hero} sizes="(min-width: 1440px) 1312px, 92vw" preload className={styles.storyHero} />
+          <FigureView figure={story.hero} sizes={storyHeroSizes(editorialImage(story.hero))} preload className={styles.storyHero} />
         </header>
 
         <div className={`page-width ${styles.storyBody}`}>

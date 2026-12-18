@@ -162,8 +162,8 @@ export function buildJournalStories(): JournalStory[] {
     author: AUTHOR,
     date: '2026-10-16',
     hero: {
-      src: '/images/editorial/buttoning-a-shirt-cuff.jpg',
-      alt: 'A man in a white shirt buttoning his cuff, seen from the collar down',
+      src: '/images/editorial/fastening-a-shirt-cuff.jpg',
+      alt: 'A man in a white shirt fastening a turned-back double cuff, seen from the collar down',
       title: 'The cuff.',
       caption: 'A full sleeve ends where the wrist meets the hand.',
     },

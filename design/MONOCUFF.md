@@ -266,7 +266,7 @@ care). Women's and luxury fabrics go.
   shirts and fabric, without faces where possible, graded to the palette, credited in
   `src/data/images.json`. All are stand-ins. Four to start (`scripts/images/manifest.json`; the
   grade is `scripts/images/grade.mjs`, with sharp): `editorial/folded-shirts-on-shelves.jpg`
-  (About, "What we make"; Magda Ehlers), `editorial/buttoning-a-shirt-cuff.jpg` (the fit guide;
+  (About, "What we make"; Magda Ehlers), `editorial/fastening-a-shirt-cuff.jpg` (the fit guide;
   Caleb Oquendo), `editorial/linen-shirts-on-wooden-hangers.jpg` (the care guide; Pew Nguyen) and
   `editorial/shirting-button-and-buttonhole.jpg` (the cloth guide; Marek Ruczaj). Each carries its
   alt text, photographer, source page and licence; its caption ends "Photograph by …", and

@@ -90,6 +90,16 @@ export function editorialImage(photo: { src: string; width?: number | null; heig
   throw new Error(`No size for the photograph ${photo.src}. Choose it again from the office's photographs library.`)
 }
 
+/**
+ * The `sizes` of a journal story's opening photograph (StoryArticle and journal.module.css): the
+ * page's width, 92vw and 1312 px from 1440 px, in a 4 : 3 frame on phones and, from 768 px, a
+ * frame clamp(420px, 47vw, 680px) tall, at its narrowest 706 × 420 at 768 px. A 3 : 2 photograph
+ * fills the phone's frame an eighth wider than the page, so it is fetched that much wider there.
+ */
+export function storyHeroSizes(image: { width: number; height: number }): string {
+  return coverSizes('(min-width: 1440px) 1312px, (min-width: 768px) 92vw, 92vw', image, [1312 / 680, 706 / 420, 4 / 3])
+}
+
 /** The media conditions in front of a `sizes` entry, and the length after them. */
 const SIZES_ENTRY = /^((?:\([^)]*\)\s*(?:and\s+|or\s+)?)*)(.+)$/
 const PLAIN_LENGTH = /^(\d+(?:\.\d+)?)(px|vw)$/

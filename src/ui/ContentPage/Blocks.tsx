@@ -301,7 +301,9 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
     case 'product': {
       const product = products[block.slug]
       if (!product) return null
-      const image = product.hoverImage ?? product.image
+      // The shirt's main picture, its front: the second picture a card shows on hover is the
+      // back, which would leave the guide's only picture of the shirt without its buttons.
+      const image = product.image
       return (
         <aside aria-label={product.name} className={styles.product}>
           <Link href={product.href} tabIndex={-1} aria-hidden="true" className={styles.productImage}>

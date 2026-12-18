@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { photoCredit } from '@/content/campaign'
-import { coverSizes, ILLUSTRATION_NOTE, isIllustration, staticImage } from '@/lib/images'
+import { coverSizes, ILLUSTRATION_NOTE, isIllustration, staticImage, storyHeroSizes } from '@/lib/images'
 import { CELL_SIZES, cellSizes } from '@/ui/ProductGallery/layout'
 
 describe('cover sizes', () => {
@@ -30,6 +30,15 @@ describe('cover sizes', () => {
     // The last shape stands for the entries after it; a frame as wide as the photograph changes nothing.
     expect(coverSizes('(min-width: 1080px) 45vw, 44vw', landscape, [3 / 2])).toBe('(min-width: 1080px) 45vw, 44vw')
     expect(coverSizes('(min-width: 1080px) 45vw, 44vw', landscape, [3 / 2, 4 / 5])).toBe('(min-width: 1080px) 45vw, 83vw')
+  })
+
+  it('sizes a journal story’s opening photograph for the phone’s 4 : 3 crop', () => {
+    // The guides' 3 : 2 photographs: wider than the 4 : 3 frame on phones, narrower than the frames from 768 px.
+    expect(storyHeroSizes({ width: 2400, height: 1600 })).toBe('(min-width: 1440px) 1312px, (min-width: 768px) 92vw, 104vw')
+    // A portrait photograph is cropped top and bottom everywhere, so the page's widths stand.
+    expect(storyHeroSizes({ width: 1600, height: 2000 })).toBe('(min-width: 1440px) 1312px, (min-width: 768px) 92vw, 92vw')
+    // A panorama is wider than even the desktop frame.
+    expect(storyHeroSizes({ width: 3000, height: 1000 })).toBe('(min-width: 1440px) 2041px, (min-width: 768px) 165vw, 207vw')
   })
 
   it('wraps other lengths in calc() and keeps every media condition', () => {
@@ -83,7 +92,7 @@ describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', (
     expect(isIllustration('/images/fabrics/denim.jpg')).toBe(true)
     // The technical drawing is a drawing by design; the editorial pictures are photographs.
     expect(isIllustration('/images/products/the-oxford-shirt/flat.svg')).toBe(false)
-    expect(isIllustration('/images/editorial/buttoning-a-shirt-cuff.jpg')).toBe(false)
+    expect(isIllustration('/images/editorial/fastening-a-shirt-cuff.jpg')).toBe(false)
     // A photograph uploaded in the office is not in the built-in list.
     expect(isIllustration('/uploads/products/oxford-sky.jpg')).toBe(false)
     expect(isIllustration('https://abc.public.blob.vercel-storage.com/oxford.jpg')).toBe(false)
@@ -92,7 +101,7 @@ describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', (
   it('ends a built-in picture’s caption with the note, or with its photographer', () => {
     expect(ILLUSTRATION_NOTE).toBe('An illustration until photography is ready.')
     expect(photoCredit('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(ILLUSTRATION_NOTE)
-    expect(photoCredit('/images/editorial/buttoning-a-shirt-cuff.jpg')).toBe('Photograph by Caleb Oquendo.')
+    expect(photoCredit('/images/editorial/fastening-a-shirt-cuff.jpg')).toBe('Photograph by Caleb Oquendo.')
     expect(photoCredit('/images/editorial/shirting-button-and-buttonhole.jpg')).toBe('Photograph by Marek Ruczaj.')
     expect(photoCredit('/images/products/the-oxford-shirt/flat.svg')).toBeNull()
   })

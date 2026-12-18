@@ -302,7 +302,7 @@ describe('articleJsonLd', () => {
       description: 'Long.',
       date: '2026-10-16',
       author: 'Meera Iyer',
-      hero: { src: '/images/editorial/buttoning-a-shirt-cuff.jpg' },
+      hero: { src: '/images/editorial/fastening-a-shirt-cuff.jpg' },
     })
     expect((get(doc, 'headline') as string).length).toBeLessThanOrEqual(110)
   })

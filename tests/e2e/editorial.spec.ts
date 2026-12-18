@@ -196,11 +196,15 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   await expect(main.getByText('Words by Meera Iyer.', { exact: true })).toBeVisible()
   await expect(main.getByText(/Photographs by/)).toHaveCount(0)
   const hero = main.locator('figure').first()
-  await expect(hero.getByRole('img', { name: 'A man in a white shirt buttoning his cuff, seen from the collar down' })).toBeVisible()
+  await expect(hero.getByRole('img', { name: 'A man in a white shirt fastening a turned-back double cuff, seen from the collar down' })).toBeVisible()
+  // The 3 : 2 photograph fills a 4 : 3 frame on phones, so it is fetched an eighth wider there.
+  await expect(hero.getByRole('img')).toHaveAttribute('sizes', '(min-width: 1440px) 1312px, (min-width: 768px) 92vw, 104vw')
   await expect(hero.locator('figcaption')).toHaveText('The cuff. A full sleeve ends where the wrist meets the hand. Photograph by Caleb Oquendo.')
   await expect(main.getByText('5-minute read').first()).toBeVisible()
   await expect(main.locator('blockquote')).toContainText('If it sits on the edge of your shoulder, the rest usually follows.')
   await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' })).toHaveAttribute('href', '/products/the-oxford-shirt')
+  // Beside the words, the shirt from the front, never its back.
+  await expect(main.getByRole('complementary', { name: 'The Oxford Shirt' }).locator('img')).toHaveAttribute('src', /white-front\.jpg/)
   // The technical drawing with the four points every product page measures, served as it is.
   const drawing = main.getByRole('img', { name: /^Technical drawing of the Oxford Shirt/ })
   await expect(drawing).toHaveAttribute('src', '/images/products/the-oxford-shirt/flat.svg')
