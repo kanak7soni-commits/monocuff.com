@@ -152,9 +152,27 @@ export const products = pgTable(
       .notNull()
       .references(() => categories.id),
     fabricId: integer('fabric_id').references(() => fabrics.id),
+    /**
+     * What customers pay, for every colour and size: a variant has no price of its own, so the
+     * price history (`product_prices`) is kept per product.
+     */
     price: integer('price').notNull(),
-    /** Original price when the item is on sale. */
+    /**
+     * The regular price while staff have set a sale price (`price` is then the sale price): the
+     * MRP the product page declares, which the price charged never exceeds. It is never shown as a
+     * "was" price: that is `prior_price`.
+     */
     compareAtPrice: integer('compare_at_price'),
+    /**
+     * The prior price of the reduction the shop announces (E-Commerce Rules 2020, rule 4(13) as
+     * amended in 2026): the lowest price the product was offered at in the 30 days before the
+     * reduction began, worked out by src/lib/prior-price.ts when the price changed, never typed.
+     * Null while no reduction is announced: then there is no "was" price, no place in Sale and no
+     * sale price in structured data. Stored, so the catalogue's cached reads need no clock.
+     */
+    priorPrice: integer('prior_price'),
+    /** When the announced reduction began: the moment its price was first offered. */
+    reducedSince: timestamp('reduced_since', { withTimezone: true }),
     gstRule: jsonb('gst_rule').$type<GstRule>().notNull(),
     hsn: text('hsn').notNull(),
     sizeSystem: text('size_system').$type<SizeSystem>().notNull(),
@@ -173,7 +191,51 @@ export const products = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('products_search_idx').using('gin', t.search), index('products_category_idx').on(t.categoryId)],
+  (t) => [
+    index('products_search_idx').using('gin', t.search),
+    index('products_category_idx').on(t.categoryId),
+    // A sale price is below the regular price, so the price charged never exceeds the MRP.
+    check('products_sale_below_regular', sql`${t.compareAtPrice} is null or ${t.price} < ${t.compareAtPrice}`),
+    // A reduction is announced only with a sale price set, below its prior price, with its start.
+    check(
+      'products_reduction',
+      sql`(${t.priorPrice} is null and ${t.reducedSince} is null) or (${t.priorPrice} > ${t.price} and ${t.reducedSince} is not null and ${t.compareAtPrice} is not null)`,
+    ),
+  ],
+)
+
+/**
+ * The prices each product was offered at in the shop, from when to when (E-Commerce Rules 2020,
+ * rule 4(13) as amended in 2026; src/lib/prior-price.ts reads them): a row opens when the product
+ * goes into the shop (published) or its selling price, or the "was" price shown with it, changes
+ * while it is there, and closes when either changes again or the product leaves the shop (a draft
+ * or archived product is not offered). Written in the same transaction as the change
+ * (src/server/price-history.ts; the seed and the browser fixtures write their own). `prior_price`
+ * records the "was" price shown with the price, so the history also says what the shop claimed.
+ * Prices are per product: variants have none of their own.
+ */
+export const productPrices = pgTable(
+  'product_prices',
+  {
+    id: serial('id').primaryKey(),
+    productId: integer('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    /** What customers paid while the row was open. */
+    price: integer('price').notNull(),
+    /** The "was" price shown beside it; null when no reduction was announced. */
+    priorPrice: integer('prior_price'),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    /** Null while the product is still offered at this price. */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('product_prices_product_idx').on(t.productId, t.startsAt),
+    // One open period per product at a time.
+    uniqueIndex('product_prices_one_open').on(t.productId).where(sql`${t.endsAt} is null`),
+    check('product_prices_period', sql`${t.endsAt} is null or ${t.endsAt} >= ${t.startsAt}`),
+    check('product_prices_prior_above_price', sql`${t.priorPrice} is null or ${t.priorPrice} > ${t.price}`),
+  ],
 )
 
 export const productColours = pgTable('product_colours', {

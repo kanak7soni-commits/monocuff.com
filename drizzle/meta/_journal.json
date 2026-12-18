@@ -92,6 +92,13 @@
       "when": 1797483516355,
       "tag": "0012_remove_fittings_atelier_careers",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797595394662,
+      "tag": "0013_prior_price",
+      "breakpoints": true
     }
   ]
 }
