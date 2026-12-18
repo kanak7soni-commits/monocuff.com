@@ -27,6 +27,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
 import { scopeOf } from '@/lib/sides'
 import { startingDocument } from '@/server/site/starting-content'
 import { store } from '@/theme/store'
+import { PRODUCTS } from '@/server/data/catalogue'
 
 /*
  * The home pages and collection words as the office stores them (Site, Home pages; Site,
@@ -144,7 +145,11 @@ describe('the stored home pages and collection words', () => {
     expect(campaigns.men.headline).toEqual({ text: 'We only make shirts.', chalk: 'only' })
     expect(campaigns.men.hero.src).toBe('/images/drawings/shirt-cuff.svg')
     expect(campaigns.men.phoneHero.src).toBe(campaigns.men.hero.src)
-    expect(campaigns.men.look).toEqual(['the-oxford-shirt'])
+    // The drawing's button is sewn in madras green, which production does not sew yet (MONOCUFF.md
+    // §2.6): its caption names no shirt on sale and links to none.
+    expect(campaigns.men.look).toEqual([])
+    expect(campaigns.men.heroTitle).toBe('A shirt cuff, closed with one button.')
+    for (const product of PRODUCTS) expect(campaigns.men.heroTitle).not.toContain(product.name)
     expect(campaigns.men.fabric).toBe('oxford-cotton')
     // The paragraph states facts a buyer can check, and none the shop cannot: no city of making.
     expect(campaigns.men.intro).toMatch(/S to 3XL/)

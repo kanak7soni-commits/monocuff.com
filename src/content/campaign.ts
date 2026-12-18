@@ -77,15 +77,17 @@ export { photoCredit } from '@/lib/images'
  */
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
   // The drawn cuff of the brand's hero (design/brand/imagery.md): on phones, the band around the cuff
-  // and the placket's button, which keeps the cuff's button whole.
+  // and the placket's button, which keeps the cuff's button whole. Its button is sewn in madras green,
+  // which production does not sew yet (MONOCUFF.md §2.6), so the drawing is the brand's and not a
+  // picture of a shirt on sale: its caption names no shirt and links to none (`look` is empty).
   const cuff = '/images/drawings/shirt-cuff.svg'
   const shirts: Campaign = {
     title: 'Men’s shirts',
     description: `Men’s shirts and nothing else: Oxford, linen, poplin, denim and chambray, in sizes S to 3XL, made in India. Free returns within ${f.returnDays} days.`,
     hero: { src: cuff, alt: CUFF_ALT, position: '50% 50%' },
     phoneHero: { src: cuff, alt: CUFF_ALT, position: '50% 86%' },
-    heroTitle: 'The Oxford Shirt in sky, the cuff closed.',
-    look: ['the-oxford-shirt'],
+    heroTitle: 'A shirt cuff, closed with one button.',
+    look: [],
     label: 'Made in India',
     headline: { text: 'We only make shirts.', chalk: 'only' },
     intro:

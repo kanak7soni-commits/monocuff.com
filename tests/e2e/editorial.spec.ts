@@ -134,13 +134,15 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   await expect(making.getByRole('img', { name: /^Drawing of a shirt’s pattern pieces laid out on cloth for cutting/ })).toBeVisible()
 
   // The picture: the brand's drawn cuff (MONOCUFF.md §2.7), whole beside the headline and cropped
-  // around the cuff on phones. A drawing, so its caption says what it shows and no more.
+  // around the cuff on phones. A drawing, so its caption says what it shows and no more; its button's
+  // green thread is not sewn on the shirts yet (§2.6), so it names and links no shirt on sale.
   const hero = main.getByRole('img', { name: 'Drawing of the cuff of a sky blue Oxford shirt, closed with a single white button' })
   await expect(hero).toBeVisible()
   await expect(hero).toHaveAttribute('src', '/images/drawings/shirt-cuff.svg')
-  await expect(main.getByRole('link', { name: 'Shop the Oxford Shirt' }).first()).toHaveAttribute('href', '/products/the-oxford-shirt')
-  await expect(main.locator('figcaption').first()).toContainText('The Oxford Shirt in sky, the cuff closed.')
-  await expect(main.locator('figcaption').first()).not.toContainText('An illustration until photography is ready.')
+  const heroCaption = main.locator('figcaption').first()
+  await expect(heroCaption).toHaveText('A shirt cuff, closed with one button.')
+  await expect(heroCaption.getByRole('link')).toHaveCount(0)
+  await expect(heroCaption.getByRole('button')).toHaveCount(0)
 
   // Our services: delivery and returns as the settings have them, and help with size, at every width.
   const services = main.getByRole('region', { name: 'Delivery and returns' })

@@ -126,7 +126,7 @@ describe('Site, Home pages: a home page through the actions', () => {
     expect(discarded).toMatchObject({ ok: true })
     const after = await readDocument('home.men')
     expect(after.info.hasDraft).toBe(false)
-    expect(after.value.heroTitle).toBe('The Oxford Shirt in sky, the cuff closed.')
+    expect(after.value.heroTitle).toBe('A shirt cuff, closed with one button.')
     const kept = await db.select({ state: contentRevisions.state }).from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.men')))
     expect(kept.map((r) => r.state)).toContain('draft')
   })
@@ -254,7 +254,8 @@ describe('Site, Home pages: the bands both pages share', () => {
 describe('the shop’s read of the home page: picks shown, and stand-ins for those that are not', () => {
   it('shows the starting picks', async () => {
     const picks = await homePicks('men', await getDocument('home.men'), MEN_ONLY)
-    expect(picks.look).toEqual(['the-oxford-shirt'])
+    // The drawn cuff stands for no shirt on sale, so nothing is linked under it.
+    expect(picks.look).toEqual([])
     expect(picks).not.toHaveProperty('gifts')
     expect(picks.feature).toEqual({ slug: 'the-linen-shirt', position: '50% 30%', standIn: false })
     expect(picks.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts', standIn: false })
