@@ -161,6 +161,15 @@ describe('content pages', () => {
       expect(getContentPage(`/legal/${slug}`), slug).toBeDefined()
     }
   })
+
+  it('calls the cookie page Cookies, as it has nothing to switch on or off, in its title and in the footer', () => {
+    const cookies = getContentPage('/legal/cookies')!
+    expect(cookies.title).toBe('Cookies')
+    expect(cookies.intro).toContain('nothing to switch on or off')
+    const links = store.footer.columns.flatMap((column) => column.links).filter((link) => link.href === '/legal/cookies')
+    expect(links.map((link) => link.label)).toEqual(['Cookies'])
+    expect(JSON.stringify(contentPages)).not.toMatch(/cookie settings/i)
+  })
 })
 
 /* ------------------------------------------------------------------------------------------ */
