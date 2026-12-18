@@ -116,6 +116,20 @@
   margin-top: 16px;
 }
 
+.swatchFigure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Under the swatch's pinked edge, never on the swatch: its credit, or that it is an illustration. */
+.swatchCaption {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
 .swatch {
   overflow: hidden;
   background: var(--surface-sunk);

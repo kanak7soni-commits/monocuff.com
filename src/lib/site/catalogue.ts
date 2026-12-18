@@ -198,6 +198,17 @@ export function swatchAlt(fabric: { name: string; swatchAlt?: string | null }): 
   return fabric.swatchAlt?.trim() || `${fabric.name}, close up`
 }
 
+/**
+ * The caption under a fabric's large swatch (the home page's fabric story and the fabric's own page),
+ * below the picture and never on it: what it shows, then its credit (DESIGN.md §14). A generated
+ * swatch says it is an illustration ("Oxford cotton, close up. An illustration until photography is
+ * ready.", MONOCUFF.md §2.7) and a credited photograph names its photographer. With no credit to
+ * give there is no caption: the fabric's name heads the words beside it.
+ */
+export function swatchCaption(fabric: { name: string }, credit: string | null): string | null {
+  return credit ? `${fabric.name}, close up. ${credit}` : null
+}
+
 /** A fabric's words for the copy checks (its name and description are in the house face). */
 export function fabricFields(value: { name: string; origin: string; weight: string | null; description: string; usedFor: string; swatch: { src: string; width?: number | null; height?: number | null; alt: string }; oneSide?: FabricValue['oneSide'] }): CopyField[] {
   const fields: CopyField[] = [

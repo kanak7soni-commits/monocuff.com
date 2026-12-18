@@ -42,7 +42,9 @@ import {
   otherFabricsForm,
   suggestedCategoryAddress,
   swatchAlt,
+  swatchCaption,
 } from '@/lib/site/catalogue'
+import { ILLUSTRATION_NOTE, isIllustration, photoCredit } from '@/lib/images'
 import { CONTRAST_PAIRS, contrastMessage, ratioWords } from '@/lib/site/contrast'
 import { checkCopy } from '@/lib/site/copy-checks'
 import type { FactValues } from '@/lib/site/facts'
@@ -315,6 +317,16 @@ describe('a fabric', () => {
     expect(fabricAddressProblem('Cotton Seersucker', [])).toMatch(/^Write the address in lower-case letters/)
     expect(swatchAlt({ name: 'Oxford cotton' })).toBe('Oxford cotton, close up')
     expect(swatchAlt({ name: 'Oxford cotton', swatchAlt: 'Oxford cotton, its basket weave close up' })).toBe('Oxford cotton, its basket weave close up')
+  })
+
+  it('captions a large swatch with what it shows and its credit: a generated swatch says it is an illustration', () => {
+    // The starting swatches are generated (credited to the store in images.json).
+    const src = '/images/fabrics/oxford-cotton.jpg'
+    expect(isIllustration(src)).toBe(true)
+    expect(swatchCaption({ name: 'Oxford cotton' }, photoCredit(src))).toBe(`Oxford cotton, close up. ${ILLUSTRATION_NOTE}`)
+    expect(swatchCaption({ name: 'Oxford cotton' }, 'Photograph by Anika Shah.')).toBe('Oxford cotton, close up. Photograph by Anika Shah.')
+    // The store's own photograph has no credit to give, and the fabric's name heads the words beside it.
+    expect(swatchCaption({ name: 'Oxford cotton' }, null)).toBeNull()
   })
 
   it('lays /fabrics out by count: six or more as built, three to five in equal columns, one or two beside the closing line', () => {

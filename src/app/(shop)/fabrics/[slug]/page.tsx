@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { coverSizes, editorialImage } from '@/lib/images'
-import { otherFabricsForm, swatchAlt } from '@/lib/site/catalogue'
+import { otherFabricsForm, swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { nameInSentence } from '@/lib/listing'
@@ -13,6 +13,7 @@ import { BOTH_OPEN } from '@/lib/sides'
 import { getFabrics, listFabrics, listProducts } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getSettings } from '@/server/site'
+import { photographCredit } from '@/server/site/home'
 import { getShopScope } from '@/server/site/sides'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { FabricCard, itemCount } from '@/ui/FabricCard'
@@ -74,7 +75,7 @@ const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const
 export default async function FabricPage({ params }: { params: Promise<{ slug: string }> }) {
   // The fabrics shown (which follow the sides open) are read with the address, so the route's shared
   // shell carries their tags and a side turned off or on shows on the first visit after it.
-  const [{ slug }, fabrics, scope] = await Promise.all([params, getFabrics(), getShopScope()])
+  const [{ slug }, fabrics, scope, settings] = await Promise.all([params, getFabrics(), getShopScope(), getSettings()])
   const products = await listProducts({ fabric: slug })
   const fabric = fabrics.find((f) => f.slug === slug)
   if (!fabric) notFound()
@@ -82,6 +83,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
   const others = fabrics.filter((f) => f.slug !== fabric.slug)
   const othersForm = otherFabricsForm(others.length, { designed: scope.only !== null })
   const swatch = swatchOf(fabric)
+  const caption = swatchCaption(fabric, await photographCredit(fabric.swatchImage, settings.store.name))
   // The swatch is square from 1080 px (seven twelfths of the page beside the facts) and 4 : 3 below.
   const swatchSizes = [
     coverSizes('(min-width: 1440px) 728px, (min-width: 1080px) calc(53vw - 37px)', swatch, 1),
@@ -95,17 +97,21 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
       <Breadcrumbs items={crumbs} />
 
       <article className={styles.story}>
-        <div className={styles.swatch}>
-          <Image
-            src={swatch.src}
-            width={swatch.width}
-            height={swatch.height}
-            alt={swatchAlt(fabric)}
-            sizes={swatchSizes}
-            preload
-            className={styles.swatchImage}
-          />
-        </div>
+        <figure className={styles.swatchFigure}>
+          <div className={styles.swatch}>
+            <Image
+              src={swatch.src}
+              width={swatch.width}
+              height={swatch.height}
+              alt={swatchAlt(fabric)}
+              sizes={swatchSizes}
+              preload
+              className={styles.swatchImage}
+            />
+          </div>
+          {/* Under the swatch, never on it: a generated swatch says it is an illustration (MONOCUFF.md §2.7). */}
+          {caption ? <figcaption className={styles.swatchCaption}>{caption}</figcaption> : null}
+        </figure>
         <div className={styles.storyText}>
           <p className={styles.kicker}>Fabric</p>
           <h1 className={styles.title}>{fabric.name}</h1>

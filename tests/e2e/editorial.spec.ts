@@ -124,6 +124,8 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   const [fabricCount] = await db<{ count: number }[]>`select count(*)::int as count from fabrics`
   const fabric = main.getByRole('region', { name: storyFabric!.name, exact: true })
   await expect(fabric.getByRole('img')).toHaveAttribute('alt', /\S/)
+  // Under the swatch, never on it: the generated swatch says it is an illustration.
+  await expect(fabric.locator('figcaption')).toHaveText(`${storyFabric!.name}, close up. An illustration until photography is ready.`)
   await expect(fabric.getByText(storyFabric!.origin, { exact: true })).toBeVisible()
   await expect(fabric.getByRole('link', { name: `Shop shirts in ${storyFabric!.name} (${storyFabric!.count})` })).toHaveAttribute('href', `/fabrics/${storyFabric!.slug}`)
   await expect(fabric.getByRole('link', { name: `All fabrics (${fabricCount!.count})` })).toHaveAttribute('href', '/fabrics')
@@ -263,6 +265,8 @@ test('the fabrics show where each is woven and the pieces made in it', async ({ 
   await expect(page).toHaveURL(/\/fabrics\/cotton-linen$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Cotton-linen' })).toBeVisible()
   await expect(page.getByText('Bhilwara, Rajasthan', { exact: true })).toBeVisible()
+  // The generated swatch says it is an illustration, under the picture.
+  await expect(page.getByRole('main').locator('figure').first().locator('figcaption')).toHaveText('Cotton-linen, close up. An illustration until photography is ready.')
   const made = await db<{ name: string }[]>`
     select p.name from products p join fabrics f on f.id = p.fabric_id where f.slug = 'cotton-linen' and p.status = 'active' order by p.sort`
   const list = page.getByRole('list', { name: 'Made in cotton-linen' })

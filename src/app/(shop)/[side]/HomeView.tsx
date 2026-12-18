@@ -5,7 +5,7 @@ import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { nameInSentence } from '@/lib/listing'
 import { stockLine } from '@/lib/product-display'
-import { swatchAlt } from '@/lib/site/catalogue'
+import { swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues } from '@/lib/site/facts'
 import { fabricStoryFor, heroModelLine, NEW_IN_SHOWN, splitHeadline } from '@/lib/site/home'
@@ -92,6 +92,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
 
   const shownCategories = categories.filter((c) => c.count > 0)
   const fabric = fabricStoryFor(home.fabric, fabrics)
+  const fabricCaption = fabric ? swatchCaption(fabric, await photographCredit(fabric.swatchImage, settings.store.name)) : null
   // A bands value stored before a part or row was editable reads as the starting words.
   const starting = servicesWith(factValues(settings))
   const services = bands.services ?? starting
@@ -237,9 +238,7 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
       {/* ───────── The fabric story ───────── */}
       {fabric ? (
         <section aria-labelledby="home-fabric" className={`page-width ${styles.section} ${styles.fabricStory}`}>
-          <div className={styles.fabricSwatch}>
-            <FabricSwatch fabric={fabric} />
-          </div>
+          <FabricSwatch fabric={fabric} caption={fabricCaption} />
           <div className={styles.fabricWords}>
             <p className={styles.eyebrow}>The fabric</p>
             <h2 id="home-fabric" className={styles.h2}>
@@ -423,12 +422,20 @@ function HeroPicture({ home }: { home: HomeDocument }) {
   )
 }
 
-/** The fabric story's swatch: the catalogue's picture of the cloth, square, with what it shows. */
-function FabricSwatch({ fabric }: { fabric: { name: string; swatchImage: string; swatchWidth?: number | null; swatchHeight?: number | null; swatchAlt?: string | null } }) {
+/**
+ * The fabric story's swatch: the catalogue's picture of the cloth, square, with what it shows, and
+ * under it its caption (swatchCaption: a generated swatch says it is an illustration).
+ */
+function FabricSwatch({ fabric, caption }: { fabric: { name: string; swatchImage: string; swatchWidth?: number | null; swatchHeight?: number | null; swatchAlt?: string | null }; caption: string | null }) {
   const image = editorialImage({ src: fabric.swatchImage, width: fabric.swatchWidth, height: fabric.swatchHeight })
   const sizes = '(min-width: 1440px) 520px, (min-width: 768px) 38vw, 92vw'
   return (
-    <Image src={image.src} width={image.width} height={image.height} alt={swatchAlt(fabric)} sizes={coverSizes(sizes, image, 1)} className={styles.fabricImage} />
+    <figure className={styles.fabricFigure}>
+      <div className={styles.fabricSwatch}>
+        <Image src={image.src} width={image.width} height={image.height} alt={swatchAlt(fabric)} sizes={coverSizes(sizes, image, 1)} className={styles.fabricImage} />
+      </div>
+      {caption ? <figcaption className={styles.fabricCaption}>{caption}</figcaption> : null}
+    </figure>
   )
 }
 

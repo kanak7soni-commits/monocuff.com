@@ -508,9 +508,23 @@
   gap: 24px;
 }
 
+.fabricFigure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
 .fabricSwatch {
   overflow: hidden;
   background: var(--surface-sunk);
+}
+
+/* Under the swatch, never on it: what it shows, then its credit or that it is an illustration. */
+.fabricCaption {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
 
 .fabricImage {
