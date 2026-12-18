@@ -146,6 +146,17 @@ async function axe(page: Page, include?: string) {
   const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
   // A title streams in just after a client-side navigation: check the page once it has settled.
   await expect(page).not.toHaveTitle('')
+  // A dialog fades in over --dur-base (240 ms): judged halfway, its words blend into the page behind
+  // and fail on contrast they have once it is open. Wait for every animation that ends (not the
+  // skeletons' endless sheen) to finish, so axe judges what the shopper reads.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  )
   const builder = new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] })
   const results = await (include ? builder.include(include) : builder).analyze()
   await plain.evaluate((element) => (element as Element).remove())
