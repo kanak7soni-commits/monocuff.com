@@ -116,7 +116,9 @@ describe('getYouMayAlsoLike', () => {
       sql`select count(*)::int as count from products p join categories c on c.id = p.category_id
           where c.slug = 'oxford-shirts' and p.status = 'active' and p.side = 'men'`,
     )) as unknown as [{ count: number }]
-    expect(category).toEqual({ label: `All oxford shirts (${count})`, href: '/men/oxford-shirts', count })
+    // Oxford keeps its capital inside the sentence, as everywhere in the shop; linen does not.
+    expect(category).toEqual({ label: `All Oxford shirts (${count})`, href: '/men/oxford-shirts', count })
+    expect((await getYouMayAlsoLike('the-linen-shirt')).category?.label).toBe('All linen shirts (2)')
     expect(items).toHaveLength(4)
     expect(items.map((c) => c.slug)).not.toContain('the-oxford-shirt')
     for (const card of items.slice(0, count - 1)) expect((await getProduct(card.slug))!.category.slug).toBe('oxford-shirts')

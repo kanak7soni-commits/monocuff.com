@@ -2,6 +2,7 @@ import 'server-only'
 
 import { eq } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
+import { nameInSentence } from '@/lib/listing'
 import { listedSide, MEN_ONLY, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
 import { getCategories, getProduct, listProducts, type ProductCardData } from './catalog'
@@ -123,7 +124,7 @@ async function youMayAlsoLikeIn(slug: string, limit: number, state: ShopState): 
   const found = categories.find((c) => c.slug === product.category.slug)
   const category =
     found && (!rules.linkNeedsAnother || found.count > 1)
-      ? { label: `All ${found.name.toLowerCase()} (${found.count})`, href: `/${side}/${found.slug}`, count: found.count }
+      ? { label: `All ${nameInSentence(found.name)} (${found.count})`, href: `/${side}/${found.slug}`, count: found.count }
       : null
   return { items, category }
 }

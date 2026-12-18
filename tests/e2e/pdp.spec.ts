@@ -77,7 +77,7 @@ test.describe('product page', () => {
     // Rails: no Complete the look for a starting shirt; the rest of the category with its real count.
     await expect(page.getByRole('list', { name: 'Complete the look' })).toHaveCount(0)
     await expect(page.getByRole('list', { name: 'You may also like' }).getByRole('listitem')).toHaveCount(4)
-    await expect(page.getByRole('link', { name: 'All oxford shirts (16)' })).toHaveAttribute('href', '/men/oxford-shirts')
+    await expect(page.getByRole('link', { name: 'All Oxford shirts (16)', exact: true })).toHaveAttribute('href', '/men/oxford-shirts')
 
     // Structured data: the product with live availability (no rating, as no reviews are shown) and the breadcrumb.
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text))
@@ -412,7 +412,7 @@ test.describe('wishlist', () => {
       const [first, second] = await Promise.all([0, 1].map(async (i) => (await rail.getByRole('listitem').nth(i).boundingBox())!))
       expect(Math.round(second!.x - (first!.x + first!.width))).toBe(20)
     }
-    await expect(page.getByRole('link', { name: 'All oxford shirts (16)' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'All Oxford shirts (16)', exact: true })).toBeVisible()
 
     await card.getByRole('button', { name: 'Add to bag' }).click()
     await expect(card.getByRole('alert')).toHaveText('Choose a size first.')
