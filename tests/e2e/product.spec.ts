@@ -265,6 +265,11 @@ test.describe('commerce components', () => {
     const gallery = page.getByRole('region', { name: 'Photographs of the Oxford Shirt', exact: true })
     const thumbs = gallery.getByRole('group', { name: 'Photographs' })
     await expect(thumbs.getByRole('button', { name: 'Photograph 1 of 4' })).toHaveAttribute('aria-current', 'true')
+    // The position sits inside the photograph's lower corner, clear of the caption under it.
+    const photo = (await gallery.getByRole('button', { name: /^Enlarge photograph 1 of 4/ }).boundingBox())!
+    const position = (await gallery.getByText(/^1\s*of\s*4$/).boundingBox())!
+    expect(position.y).toBeGreaterThan(photo.y)
+    expect(position.y + position.height).toBeLessThanOrEqual(photo.y + photo.height - 4)
     await thumbs.getByRole('button', { name: 'Photograph 3 of 4' }).click()
     await expect(thumbs.getByRole('button', { name: 'Photograph 3 of 4' })).toHaveAttribute('aria-current', 'true')
     await expect(gallery.getByText('Photograph 3 of 4', { exact: true }).last()).toBeAttached()

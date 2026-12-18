@@ -72,7 +72,7 @@
   padding: 32px 24px;
 }
 
-/* A landscape photograph: whole below 1080 px (the 3:4 frame would cut its sides), across both columns from 1080 px. */
+/* A landscape photograph: whole below 1080 px (the 4:5 frame would cut its sides), across both columns from 1080 px. */
 .wide .photo {
   object-fit: contain;
 }
@@ -112,11 +112,15 @@
   color: var(--ink);
 }
 
-/* The position, over the foot of the photograph. */
+/*
+ * The position, inside the photograph's lower-left corner: the photograph is 100cqw less the
+ * thumbnails' column and gap wide, and 4:5, so its foot is that width times 5/4 down, and the
+ * label ends 10 px above it, clear of the caption below.
+ */
 .count {
   position: absolute;
   left: 8px;
-  top: calc((100cqw - 52px) * 4 / 3 - 36px);
+  top: calc((100cqw - 52px) * 5 / 4 - 36px);
   padding: 4px 8px;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   font-size: var(--fs-small);
