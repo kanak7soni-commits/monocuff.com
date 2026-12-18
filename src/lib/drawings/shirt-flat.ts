@@ -13,6 +13,14 @@
 export const FLAT_WIDTH = 340
 export const FLAT_HEIGHT = 440
 
+/**
+ * The file's paper is wider than the drawing by this much at each side, so the left cuff and the
+ * marker at B clear its edges as the drawer's padded paper lets them (the drawing itself reaches
+ * from 4 to 339.8 of its 340 units across; the top and foot of the paper are clear already).
+ */
+export const FLAT_FILE_MARGIN = 12
+export const FLAT_FILE_WIDTH = FLAT_WIDTH + 2 * FLAT_FILE_MARGIN
+
 /** The shirt's outline and details, in ink. */
 export const FLAT_OUTLINE = {
   /** Body and sleeves: shoulders, sleeves out to the cuffs, side seams and the curved hem. */
@@ -92,18 +100,19 @@ export const FLAT_DOTS = { step: 38, r: 1.5 } as const
 export const MEASURING_SHIRT_ALT =
   'Drawing of a shirt laid flat with a tape measure across the chest, marked A for chest, B for length, C for sleeve and D for shoulder'
 
-/** The drawing as an SVG file, with every point and the tape across A. */
+/** The drawing as an SVG file, with every point and the tape across A, on marker paper with a margin at each side. */
 export function measuringShirtSvg(colours: FlatColours): string {
   const measures = MEASURE_ORDER.map((p) => MEASURES[p])
   const ticks = tapeTicks()
     .map((tick) => `<path d="${tickPath(tick)}"/>`)
     .join('')
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${FLAT_WIDTH} ${FLAT_HEIGHT}" width="${FLAT_WIDTH}" height="${FLAT_HEIGHT}" fill="none" stroke="${colours.ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" role="img" aria-labelledby="title">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${FLAT_FILE_WIDTH} ${FLAT_HEIGHT}" width="${FLAT_FILE_WIDTH}" height="${FLAT_HEIGHT}" fill="none" stroke="${colours.ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" role="img" aria-labelledby="title">`,
     `<title id="title">${MEASURING_SHIRT_ALT}</title>`,
-    `<defs><pattern id="dots" x="${FLAT_WIDTH / 2 - FLAT_DOTS.step / 2}" y="${FLAT_HEIGHT / 2 - FLAT_DOTS.step / 2}" width="${FLAT_DOTS.step}" height="${FLAT_DOTS.step}" patternUnits="userSpaceOnUse"><circle cx="${FLAT_DOTS.step / 2}" cy="${FLAT_DOTS.step / 2}" r="${FLAT_DOTS.r}" fill="${colours.dots}" stroke="none"/></pattern></defs>`,
-    `<rect width="${FLAT_WIDTH}" height="${FLAT_HEIGHT}" fill="${colours.paper}" stroke="none"/>`,
-    `<rect width="${FLAT_WIDTH}" height="${FLAT_HEIGHT}" fill="url(#dots)" stroke="none"/>`,
+    `<defs><pattern id="dots" x="${FLAT_FILE_WIDTH / 2 - FLAT_DOTS.step / 2}" y="${FLAT_HEIGHT / 2 - FLAT_DOTS.step / 2}" width="${FLAT_DOTS.step}" height="${FLAT_DOTS.step}" patternUnits="userSpaceOnUse"><circle cx="${FLAT_DOTS.step / 2}" cy="${FLAT_DOTS.step / 2}" r="${FLAT_DOTS.r}" fill="${colours.dots}" stroke="none"/></pattern></defs>`,
+    `<rect width="${FLAT_FILE_WIDTH}" height="${FLAT_HEIGHT}" fill="${colours.paper}" stroke="none"/>`,
+    `<rect width="${FLAT_FILE_WIDTH}" height="${FLAT_HEIGHT}" fill="url(#dots)" stroke="none"/>`,
+    `<g transform="translate(${FLAT_FILE_MARGIN} 0)">`,
     `<path d="${FLAT_OUTLINE.body}"/>`,
     `<path d="${FLAT_OUTLINE.collar}"/>`,
     `<path d="${FLAT_OUTLINE.collarStand}"/>`,
@@ -114,6 +123,7 @@ export function measuringShirtSvg(colours: FlatColours): string {
     `<g stroke="${colours.thread}" fill="${colours.paper}">${measures.map((m) => `<circle cx="${m.marker.x}" cy="${m.marker.y}" r="${m.marker.r}"/>`).join('')}</g>`,
     // A file cannot load the page's fonts, so the letters take a plain sans.
     `<g fill="${colours.thread}" stroke="none" font-family="'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="500" text-anchor="middle">${MEASURE_ORDER.map((p) => `<text x="${MEASURES[p].letter.x}" y="${MEASURES[p].letter.y}">${p}</text>`).join('')}</g>`,
+    '</g>',
     '</svg>',
     '',
   ].join('\n')

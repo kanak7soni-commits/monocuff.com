@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest'
 import images from '@/data/images.json'
 import { drawingFiles } from '@/lib/drawings'
 import { CUFF_ALT } from '@/lib/drawings/cuff'
-import { FLAT_DOTS, MEASURES, MEASURING_SHIRT_ALT, TAPE, tapeTicks } from '@/lib/drawings/shirt-flat'
+import { FLAT_DOTS, FLAT_FILE_MARGIN, FLAT_OUTLINE, MEASURES, MEASURING_SHIRT_ALT, TAPE, tapeTicks } from '@/lib/drawings/shirt-flat'
+import { outlines } from '@/lib/drawings/outline'
 import { dyeBookFrom } from '@/lib/site/appearance'
 import { store } from '@/theme/store'
 import { COMPLIMENTARY, EXCLAMATION, HYPE, NOT_OFFERED, OLD_SHOP } from '../voice'
@@ -85,5 +86,28 @@ describe('the tape across the chest', () => {
     expect(texture).toContain(`fill="${book.colours.rule}"`)
     expect(measuring.svg).toContain(`<circle cx="${step / 2}" cy="${step / 2}" r="${r}" fill="${book.colours.rule}" stroke="none"/>`)
     expect(measuring.svg).toContain(`<rect width="${measuring.width}" height="${measuring.height}" fill="url(#dots)" stroke="none"/>`)
+  })
+
+  it('clears every edge of its paper, the left cuff and the marker at B included', () => {
+    const measuring = files.find((d) => d.src === '/images/drawings/measuring-a-shirt.svg')!
+    expect(measuring.svg).toContain(`<g transform="translate(${FLAT_FILE_MARGIN} 0)">`)
+    const xs: number[] = [TAPE.x0, TAPE.x1]
+    const ys: number[] = [TAPE.y0, TAPE.y1]
+    for (const path of Object.values(FLAT_OUTLINE)) {
+      for (const shape of outlines(path)) {
+        xs.push(...shape.map(([x]) => x))
+        ys.push(...shape.map(([, y]) => y))
+      }
+    }
+    for (const { marker } of Object.values(MEASURES)) {
+      xs.push(marker.x - marker.r, marker.x + marker.r)
+      ys.push(marker.y - marker.r, marker.y + marker.r)
+    }
+    // Each line is 1.6 wide, half of it beyond the point it is drawn through.
+    const half = 0.8
+    expect(FLAT_FILE_MARGIN + Math.min(...xs) - half).toBeGreaterThanOrEqual(12)
+    expect(measuring.width - (FLAT_FILE_MARGIN + Math.max(...xs) + half)).toBeGreaterThanOrEqual(12)
+    expect(Math.min(...ys) - half).toBeGreaterThanOrEqual(12)
+    expect(measuring.height - (Math.max(...ys) + half)).toBeGreaterThanOrEqual(12)
   })
 })

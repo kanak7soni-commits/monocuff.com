@@ -10,7 +10,7 @@
 
 import type { DyeBook } from '@/lib/site/appearance'
 import { CUFF_HEIGHT, CUFF_WIDTH, cuffSvg } from './cuff'
-import { FLAT_HEIGHT, FLAT_WIDTH, measuringShirtSvg } from './shirt-flat'
+import { FLAT_FILE_WIDTH, FLAT_HEIGHT, measuringShirtSvg } from './shirt-flat'
 
 export interface DrawingFile {
   /** Its address on the site: "/images/drawings/shirt-cuff.svg". */
@@ -32,7 +32,7 @@ export function drawingFiles(book: Pick<DyeBook, 'colours'>): DrawingFile[] {
     },
     {
       src: '/images/drawings/measuring-a-shirt.svg',
-      width: FLAT_WIDTH,
+      width: FLAT_FILE_WIDTH,
       height: FLAT_HEIGHT,
       svg: measuringShirtSvg({ ink: c.ink, thread: c['madras-green'], paper: c['marker-paper'], dots: c.rule, tag: c.sky }),
     },
