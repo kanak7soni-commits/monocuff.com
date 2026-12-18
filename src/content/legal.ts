@@ -23,7 +23,9 @@ import { store } from '@/theme/store'
 import { telHref } from './facts'
 import type { ContentPage, IsoDate } from './types'
 
-const UPDATED: IsoDate = '2026-12-17'
+/** When each page last changed: the accessibility statement was written on the 17th, the others changed on the 18th. */
+const UPDATED: IsoDate = '2026-12-18'
+const ACCESSIBILITY_UPDATED: IsoDate = '2026-12-17'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function legalPagesWith(f: FactValues): ContentPage[] {
@@ -419,7 +421,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     title: 'Accessibility statement',
     description: 'We aim to meet WCAG 2.2 at level AA. What we do to make the site accessible, its known limits, and how to tell us about a barrier.',
     intro: 'We want everyone to be able to shop with us comfortably, whatever device or assistive technology they use.',
-    updated: UPDATED,
+    updated: ACCESSIBILITY_UPDATED,
     blocks: [
       { type: 'h2', text: 'Our standard', id: 'standard' },
       {
