@@ -93,7 +93,7 @@ export function photoPosition(images: readonly Pick<GalleryFrame, 'role'>[], ind
   return { number: images.slice(0, index + 1).filter((i) => i.role !== 'flat').length, of: photos.length }
 }
 
-/** A cell's `sizes` on the product page: a 4 : 5 frame, two to a row from 1080 px and one at a time below (MONOCUFF.md §2.7). */
+/** A cell's `sizes` on the product page: a 4 : 5 frame, two to a row from 1080 px and one at a time below (STITCHFORD.md §2.7). */
 export const CELL_SIZES_DESKTOP = '(min-width: 1440px) 380px, (min-width: 1080px) 27vw'
 export const CELL_SIZES_SMALL = '(min-width: 768px) 48vw, calc(100vw - 68px)'
 export const CELL_SIZES = `${CELL_SIZES_DESKTOP}, ${CELL_SIZES_SMALL}`

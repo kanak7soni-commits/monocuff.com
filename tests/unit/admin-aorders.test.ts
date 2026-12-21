@@ -98,9 +98,9 @@ describe('what staff type', () => {
   })
 
   it('reads order and return numbers from a search', () => {
-    expect(orderNumberFromSearch('mc 421')).toBe('MC-0421')
-    expect(orderNumberFromSearch('MC-0421')).toBe('MC-0421')
-    expect(orderNumberFromSearch('421')).toBe('MC-0421')
+    expect(orderNumberFromSearch('sf 421')).toBe('SF-0421')
+    expect(orderNumberFromSearch('SF-0421')).toBe('SF-0421')
+    expect(orderNumberFromSearch('421')).toBe('SF-0421')
     expect(orderNumberFromSearch('ananya')).toBeNull()
     expect(returnNumberFromSearch('rt120')).toBe('RT-0120')
     expect(isReturnNumber('RT-0120')).toBe(true)
@@ -172,7 +172,7 @@ describe('refunds', () => {
 
 describe('why a refund is given', () => {
   it('offers late express delivery only for an order sent by express, and a cancellation only once it is cancelled', () => {
-    // Express is off to start with (MONOCUFF.md §5), yet every order once offered "Express delivery arrived late".
+    // Express is off to start with (STITCHFORD.md §5), yet every order once offered "Express delivery arrived late".
     const offered = (status: string, deliveryMethod: string) => refundReasonsFor({ status, deliveryMethod }).map((r) => r.value)
     expect(offered('delivered', 'standard')).toEqual(['goodwill', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
     expect(offered('delivered', 'express')).toEqual(['goodwill', 'late_express', 'faulty', 'wrong_item', 'duplicate_payment', 'other'])
@@ -182,7 +182,7 @@ describe('why a refund is given', () => {
 
 describe('a return and the order’s fees', () => {
   // The return page once said the fees were never refunded on a return, while the help page and the
-  // terms promised them back for a faulty item or the wrong one (MONOCUFF.md §5).
+  // terms promised them back for a faulty item or the wrong one (STITCHFORD.md §5).
   const both = { delivery: 79_00, cod: 49_00 }
 
   it('puts the fault with us for damaged, wrong and misdescribed items only, among the reasons offered', () => {
@@ -235,7 +235,7 @@ describe('a return and the order’s fees', () => {
     }
     const html = renderToStaticMarkup(
       h(ReturnRequest, {
-        orderNumber: 'MC-0420',
+        orderNumber: 'SF-0420',
         lines: [line],
         reasons: [...RETURN_REASONS],
         pickupDates: [{ value: '2026-12-14', label: 'Monday 14 December' }],

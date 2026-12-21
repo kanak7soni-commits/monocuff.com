@@ -1,11 +1,11 @@
 /**
  * The help pages: /help/delivery, /help/returns, /help/size-guide, /help/contact and /help/faqs, in
- * monocuff's voice (MONOCUFF.md §2.5, §8). Every money or time fact is a fact (src/lib/site/facts.ts):
+ * Stitchford's voice (STITCHFORD.md §2.5, §8). Every money or time fact is a fact (src/lib/site/facts.ts):
  * `helpPagesWith(f)` builds the pages from a value for each, so the same words serve as today's
  * pages (`helpPages`, the starting facts) and as the starting content stored for the office (each
  * fact written {{name}}). The delivery rule, the cash on delivery terms and the return window word
  * themselves through their facts, so the pages read right when a setting changes, ₹0 included.
- * Express delivery is off to start with (MONOCUFF.md §5), so no page states it: words for it are
+ * Express delivery is off to start with (STITCHFORD.md §5), so no page states it: words for it are
  * written once it is switched on. Delivery times follow the delivery rules (src/lib/delivery.ts):
  * orders leave on the next working day, Monday to Saturday, and arrive a number of working days
  * later by where they are going. Refunds and fees follow the money rules: a return refunds the
@@ -301,7 +301,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'About an order', id: 'orders' },
       {
         type: 'p',
-        text: 'To follow an order or return a shirt, sign in and open [Orders & returns](/account), or [track an order](/track) with its number. When you contact us, please have your order number to hand: it begins with MC and is in your confirmation email.',
+        text: 'To follow an order or return a shirt, sign in and open [Orders & returns](/account), or [track an order](/track) with its number. When you contact us, please have your order number to hand: it begins with SF and is in your confirmation email.',
       },
 
       { type: 'h2', text: 'Complaints', id: 'complaints' },

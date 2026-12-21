@@ -115,11 +115,11 @@ const RULES: [RegExp, string][] = [
   [/[A-Za-z]'[a-z]/, 'straight apostrophe: use ’'],
   [/\btext message\b/i, 'glossary: SMS, as in "by SMS"'],
   [/\bsmall leather goods\b/i, 'promises goods the shop does not sell'],
-  // MONOCUFF.md §2.5, §8: "Free" is the word for anything without a charge, in price cells and prose.
+  // STITCHFORD.md §2.5, §8: "Free" is the word for anything without a charge, in price cells and prose.
   [/\bcomplimentary\b/i, 'Free, not Complimentary'],
-  // MONOCUFF.md §8: no fittings, alterations, repairs, atelier, careers, gifting band or client
+  // STITCHFORD.md §8: no fittings, alterations, repairs, atelier, careers, gifting band or client
   // advisor, and Customer care, not Client services. "Altered" stays: it is a condition of a return.
-  [/\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b/i, 'offers what monocuff does not'],
+  [/\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b/i, 'offers what Stitchford does not'],
 ]
 
 const strings = SCANNED.flatMap(filesIn)

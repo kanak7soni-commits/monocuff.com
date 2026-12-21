@@ -41,7 +41,7 @@ async function sessionWithBag(page: Page) {
        or (p.slug = 'the-oxford-shirt' and c.name = 'Sky' and v.size = 'S')
     order by p.price desc`
   for (const v of variants) await db`insert into cart_lines (cart_id, variant_id, quantity) values (${cart!.id}, ${v.id}, 1)`
-  await page.context().addCookies([{ name: 'monocuff_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
+  await page.context().addCookies([{ name: 'stitchford_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
 }
 
 test.describe('header', () => {
@@ -49,9 +49,9 @@ test.describe('header', () => {
     await page.goto('/men/oxford-shirts', { waitUntil: 'networkidle' })
     await expect(page.getByRole('group', { name: 'Shop for' })).toHaveCount(0)
     await expect(page.locator('button[aria-pressed]').filter({ hasText: /^(Women|Men)$/ })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'monocuff, home' }).first()).toHaveAttribute('href', '/')
-    // The wordmark is the brand's drawing (MONOCUFF.md §2.2): 27 px tall from 1080 px, 21 px below, in a 44 px target.
-    const home = page.getByRole('banner').getByRole('link', { name: 'monocuff, home' })
+    await expect(page.getByRole('link', { name: 'Stitchford, home' }).first()).toHaveAttribute('href', '/')
+    // The wordmark is the brand's drawing (STITCHFORD.md §2.2): 27 px tall from 1080 px, 21 px below, in a 44 px target.
+    const home = page.getByRole('banner').getByRole('link', { name: 'Stitchford, home' })
     const drawing = home.locator('svg[data-wordmark="drawn"]')
     await expect(drawing).toBeVisible()
     expect(Math.round((await drawing.boundingBox())!.height)).toBe(isPhone(page) ? 21 : 27)
@@ -72,7 +72,7 @@ test.describe('header', () => {
       }
     }
 
-    await page.getByRole('link', { name: 'monocuff, home' }).first().click()
+    await page.getByRole('link', { name: 'Stitchford, home' }).first().click()
     await expect(page).toHaveURL(/\/$/)
     await expectProfessionalCopy(page)
   })
@@ -211,7 +211,7 @@ test.describe('phone menu', () => {
     // A link to the page already shown closes the menu too.
     await menuButton.click()
     await expect(menu).toBeVisible()
-    await menu.getByRole('link', { name: 'monocuff, home' }).click()
+    await menu.getByRole('link', { name: 'Stitchford, home' }).click()
     await expect(menu).toBeHidden()
     await expect(page).toHaveURL(/\/$/)
   })
@@ -325,7 +325,7 @@ test.describe('footer', () => {
     await expect(footer.getByRole('status')).toHaveText('Thank you. We will email you when new shirts and colours arrive.')
     await expect(field).toHaveValue('')
     await expect(footer.getByText('GSTIN 27ABCDE1234F1Z5', { exact: false })).toBeVisible()
-    await expect(footer.getByRole('link', { name: 'grievance@monocuff.com' })).toHaveAttribute('href', 'mailto:grievance@monocuff.com')
+    await expect(footer.getByRole('link', { name: 'grievance@stitchford.com' })).toHaveAttribute('href', 'mailto:grievance@stitchford.com')
   })
 })
 

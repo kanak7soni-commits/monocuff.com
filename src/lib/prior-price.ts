@@ -1,6 +1,6 @@
 /**
  * The prior price of a price reduction (Consumer Protection (E-Commerce) Rules 2020, rule 4(13),
- * added by the amendment of 2026, in force from 1 January 2027; MONOCUFF.md §5). When the shop
+ * added by the amendment of 2026, in force from 1 January 2027; STITCHFORD.md §5). When the shop
  * announces a reduction, the reduced price is shown beside the prior price: the lowest price the
  * shirt was offered at in the 30 days before the reduction began, or since it was first offered
  * when that is less than 30 days before. A shirt is offered while it is in the shop (published);

@@ -2,7 +2,7 @@
  * Phones (MProduct board): the gallery runs to the left edge; one photograph at a time is swiped
  * sideways, with a 44 px column of thumbnails on the right and the position over the photograph.
  * Tablets keep the swipe, beside the buy box. From 1080 px (Product board): a two-column grid with
- * captions. Every frame is 4:5, the shape of the product images (MONOCUFF.md §2.7).
+ * captions. Every frame is 4:5, the shape of the product images (STITCHFORD.md §2.7).
  */
 .gallery {
   position: relative;

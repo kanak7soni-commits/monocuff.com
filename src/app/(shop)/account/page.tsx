@@ -41,8 +41,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Orders & returns (Account board): the order on its way with its tracking and delivery code,
  * other orders in progress, returns and refunds, and earlier orders with their invoices. The
- * board's Fittings and repairs section is left out: monocuff offers no fittings, alterations or
- * repairs (MONOCUFF.md §8). Signed-out visitors are sent to sign in and brought back here.
+ * board's Fittings and repairs section is left out: Stitchford offers no fittings, alterations or
+ * repairs (STITCHFORD.md §8). Signed-out visitors are sent to sign in and brought back here.
  */
 export default function AccountPage() {
   return (
@@ -185,7 +185,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
   )
 }
 
-/** Another order in progress, in one line: "Order MC-0418, placed 25 October. Confirmed. Arrives Thursday 29 October." */
+/** Another order in progress, in one line: "Order SF-0418, placed 25 October. Confirmed. Arrives Thursday 29 October." */
 function OrderRow({ order }: { order: AccountOrder }) {
   const id = `o-${order.number}`
   return (

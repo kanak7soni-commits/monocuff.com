@@ -7,15 +7,15 @@ import postgres from 'postgres'
  * previewed in the shop's own page while the shop stays as it was, then published onto /; a journal
  * story published in the office leading the home page's journal band at once; a collection's
  * introduction and its shop-the-look row changed and followed by /men/denim-shirts; no gifting
- * band on the home page and no gifts in its editor (MONOCUFF.md §8); an assistant reads the editors
+ * band on the home page and no gifts in its editor (STITCHFORD.md §8); an assistant reads the editors
  * but cannot change them. Every test puts back what it changed through
  * the office (the "Starting content" version restored and published), so the shop's cache follows
  * and the other specs see the starting content.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 const STORY_PREFIX = 'a-shirt-for-the-monsoon-'
 
 test.beforeEach(async () => {
@@ -272,7 +272,7 @@ test('a collection’s introduction and shop-the-look row: changed, previewed an
   await check.close()
 })
 
-test('no gifting band: the home page shows none, and its editors offer no gifts or gifting band (MONOCUFF.md §8)', async ({ page }) => {
+test('no gifting band: the home page shows none, and its editors offer no gifts or gifting band (STITCHFORD.md §8)', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('list', { name: /gifts/i })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /gifts|finished by hand/i })).toHaveCount(0)

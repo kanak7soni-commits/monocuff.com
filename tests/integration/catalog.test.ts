@@ -17,7 +17,7 @@ describe('catalogue counts', () => {
       expect(category.count, category.slug).toBe(expected((p) => p.category === category.slug))
       expect(category.count, category.slug).toBeGreaterThan(0)
     }
-    // The shop sells men only (MONOCUFF.md §3).
+    // The shop sells men only (STITCHFORD.md §3).
     expect(await getCategories('women')).toEqual([])
   })
 

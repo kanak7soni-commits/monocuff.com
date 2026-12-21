@@ -27,7 +27,7 @@ describe('GST tax invoice rows', () => {
   })
 
   it('gives each fee a row with its taxable value, rate and GST, and the rows add up to the order', () => {
-    // MC-0420 (say): The Cuban Collar Shirt at ₹699, standard delivery ₹79 and cash on delivery ₹49, in Maharashtra.
+    // SF-0420 (say): The Cuban Collar Shirt at ₹699, standard delivery ₹79 and cash on delivery ₹49, in Maharashtra.
     const shirt = line('The Cuban Collar Shirt', 699_00, 1, '6205 20 00')
     const t = priceOrder([{ unitPrice: 699_00, quantity: 1, gstRule: { kind: 'apparel' } }], STARTING_RULES, { payment: 'cod', placeOfSupplyStateCode: '27' })
     const stored = { deliveryMethod: 'standard' as const, deliveryFee: t.deliveryFee, deliveryFeeTax: t.deliveryFeeTax, codFee: t.codFee, codFeeTax: t.codFeeTax, feeGstRate: t.feeGstRate }

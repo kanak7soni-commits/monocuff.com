@@ -34,7 +34,7 @@ async function GatewayContent({ params }: { params: Params }) {
   await connection()
   if (!isTestPayments) notFound()
   const view = await getPaymentPage(paymentId)
-  // Card and net banking only: nothing else is paid on a hosted page (EMI is not offered, MONOCUFF.md §5).
+  // Card and net banking only: nothing else is paid on a hosted page (EMI is not offered, STITCHFORD.md §5).
   if (!view || (view.method !== 'card' && view.method !== 'netbanking')) notFound()
   const returnUrl = `/checkout/pay/${view.paymentId}`
   if (view.status !== 'pending' && view.status !== 'created') redirect(returnUrl)

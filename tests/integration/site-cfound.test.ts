@@ -49,9 +49,9 @@ vi.mock('next/cache', () => ({
   refresh: () => void cache.refreshed++,
 }))
 
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
-const uploads = mkdtempSync(join(tmpdir(), 'monocuff-site-uploads-'))
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' }
+const uploads = mkdtempSync(join(tmpdir(), 'stitchford-site-uploads-'))
 const office: Partial<Record<StaffRole, Browser>> = {}
 const ANNOUNCEMENT = startingSettings.announcement
 

@@ -411,7 +411,7 @@ export const notifyRequests = pgTable(
 
 /* ───────────────────────── Orders, payments, delivery, returns ───────────────────────── */
 
-/** Order numbers read MC-0419, MC-0420… (the seeded history ends at MC-0418). */
+/** Order numbers read SF-0419, SF-0420… (the seeded history ends at SF-0418). */
 export const orderNumberSeq = pgSequence('order_number_seq', { startWith: 419 })
 export const returnNumberSeq = pgSequence('return_number_seq', { startWith: 120 })
 
@@ -434,8 +434,8 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'cash_on_delivery',
 ])
 /**
- * How an order is paid. 'emi' stays in the database's type only: monocuff never offers EMI
- * (MONOCUFF.md §5), but Postgres drops a value from a type only by rebuilding it, and a database
+ * How an order is paid. 'emi' stays in the database's type only: Stitchford never offers EMI
+ * (STITCHFORD.md §5), but Postgres drops a value from a type only by rebuilding it, and a database
  * from the shop this one was built from may hold older payments made by EMI. The columns' type in
  * the code (PaymentMethod, src/lib/order-summary.ts) leaves it out, so nothing writes it; an older
  * EMI payment reads as the card it was made on.
@@ -483,7 +483,7 @@ export const orders = pgTable(
     paymentMethod: paymentMethodEnum('payment_method').$type<PaymentMethod>(),
     deliveryMethod: deliveryMethodEnum('delivery_method').notNull(),
     /*
-     * The fees, as totals() gave them when the order was placed (src/lib/pricing.ts; MONOCUFF.md §5):
+     * The fees, as totals() gave them when the order was placed (src/lib/pricing.ts; STITCHFORD.md §5):
      * a fee changed later in the office applies to new orders only. Each includes its GST, taxed at
      * `fee_gst_rate`, the highest GST rate among the order's lines (orders placed before these
      * columns: an express charge taxed at 18%). `tax_total` includes the fees' GST.

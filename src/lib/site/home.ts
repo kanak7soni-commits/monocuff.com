@@ -16,7 +16,7 @@ import type { StorySide } from './shown'
 
 /**
  * A side's home page title when its stored value has none (one stored before the title was
- * editable). The shop sells men's shirts only (MONOCUFF.md §3): the dormant women's home page
+ * editable). The shop sells men's shirts only (STITCHFORD.md §3): the dormant women's home page
  * carries the same neutral title, never a women's one.
  */
 export function defaultHomeTitle(): string {

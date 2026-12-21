@@ -1,5 +1,5 @@
 -- The prior price of a price reduction (Consumer Protection (E-Commerce) Rules 2020, rule 4(13), added
--- by the amendment of 2026, in force from 1 January 2027; MONOCUFF.md §5): a reduced price is shown
+-- by the amendment of 2026, in force from 1 January 2027; STITCHFORD.md §5): a reduced price is shown
 -- beside the lowest price the product was offered at in the 30 days before the reduction began, never
 -- beside a figure typed by hand. product_prices records each price a product was offered at in the
 -- shop, from when to when, with the "was" price shown beside it; products keeps the announced

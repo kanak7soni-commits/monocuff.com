@@ -35,7 +35,7 @@ src/ui/README.md ("Site editors") first.
 - `content_pages` (href unique, section `help | legal | house`, slug, fixed, sort, published, draft,
   status `draft | published`, version, created/updated/published at and by). The two fixed pages
   (`FIXED_PAGES`: /about, /credits) can be edited, never removed or moved. The gift cards page went
-  with gift cards (MONOCUFF.md §5): migration 0010 removes a stored copy of it. The fittings page
+  with gift cards (STITCHFORD.md §5): migration 0010 removes a stored copy of it. The fittings page
   (/services/fittings, once a fixed page), /about/atelier, /about/careers and the story "What happens
   at a fitting" went with what they offered (§8): migration 0012 removes stored copies of them and
   their versions, every menu and footer link to them and the menus' services column, and renames
@@ -47,7 +47,7 @@ src/ui/README.md ("Site editors") first.
   photographs. Built-in photographs are `src/data/images.json` (read only). A built-in picture
   credited to the store itself (the generated flat-lays and swatches, not the SVG drawings) is an
   illustration (`isIllustration`, src/lib/images.ts): the shop ends its caption "An illustration
-  until photography is ready." (MONOCUFF.md §2.7) under the home's hero and category photograph, a
+  until photography is ready." (STITCHFORD.md §2.7) under the home's hero and category photograph, a
   collection's look row and each colour's first frame on a product page. A built-in photograph
   (scripts/images/grade.mjs records its photographer, source page, licence and alt text) ends its
   caption "Photograph by …" instead (`photoCredit`), and the library offers its alt text to start
@@ -108,7 +108,7 @@ policies, delivery, appearance, sides) hold no facts; the announcement and menus
 `{{clothingPhrase}}` ("men’s shirts") are worked out from `settings.sides`, which is pinned to men
 only (group Shop in the facts menu). The store-wide
 wording follows the sides too: `storeWording(settings)` (src/lib/site/settings.ts) gives the
-description (search engines, link previews, structured data) and the default title ("monocuff: men’s
+description (search engines, link previews, structured data) and the default title ("Stitchford: men’s
 shirts"), each with the one-side version written in Settings, Store details
 (`store.oneSide.description.women`, `.titleLine.men`…; empty keeps the main words); the root
 layout's metadata uses it. The region line under the footer and the phone menu is a menus value
@@ -166,7 +166,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while Read next or a home band offers it), `restoreStory` |
 | Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used), `getUploadedPhotograph(id)`, `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage), `updatePhotograph`, `removePhotograph` (refused while used) |
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `whereStoryChosen(slug)`, `photographUsage()`, `placesSentence(places)` |
-| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About monocuff", never "About {{name}}") |
+| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext()` (facts with values now, site addresses), `loadDocumentEditor(key)` (document, history, context) |
 | Pickers (`products.ts`) | `searchShopProducts(q)`, `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
 | Screens (`overview.ts`) | `lastChange(section)`, `lastChanges(sections)`, `SECTION_SOURCES` |
@@ -208,7 +208,7 @@ twice). Each action's first argument is typed `unknown` so it fits `useAdminForm
 |---|---|---|---|---|
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews |
 | `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment limits), the return window and the service promises; restoring its versions (MONOCUFF.md §5) |
+| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
 | `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers |
 
@@ -400,7 +400,7 @@ settings now. An order placed before they were recorded was sold under the start
 (`backfillOrderSellers` in load.ts, run by scripts/setup-db.ts; the seed's sample orders carry
 them too), so no later edit of store.ts can move an issued invoice or an open return window, and the
 helpers give the same values for an order placed by the previous build while a deployment was under
-way, until the next one fills it in. Gift wrap and gift notes are not offered (MONOCUFF.md §5): the
+way, until the next one fills it in. Gift wrap and gift notes are not offered (STITCHFORD.md §5): the
 bag and orders have no columns for them (drizzle/0009_no_gift_wrap.sql), and a note sent with an
 order is not read. Messages (src/server/messages.ts) name the store, customer care and
 the courier as they are now; their wording is fixed in code (below).
@@ -411,12 +411,12 @@ the courier as they are now; their wording is fixed in code (below).
 |---|---|---|---|
 | `/admin/settings/store` | `settings.store` | owners | Name, wordmark, the office's name; description and the words after the name in the browser tab, with a search-result preview; the season; the wording while one side is closed |
 | `/admin/settings/contact` | `settings.contact` | owners | Customer care (telephone, with the call and WhatsApp links it gives; email; hours), the company (legal name, registered office (returns sent by courier go there), GSTIN with the GST state it implies, and that a new one applies to new orders only; the UPI ID payments go to), the Grievance Officer |
-| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: monocuff offers none of them (MONOCUFF.md §8) |
+| `/admin/settings/policies` | `settings.policies` | managers and owners | Returns and refunds; delivery: free standard delivery from (rupees), the standard fee, express offered or not (a choice), its fee and cut-off hour; paying: the UPI and cash-on-delivery limits and the cash on delivery fee in rupees; and every service promise (refund times, reply times, pickup hours…). No alteration window, alteration time, fitting length or careers address: Stitchford offers none of them (STITCHFORD.md §8) |
 | `/admin/settings/delivery` | `settings.delivery` | owners | Express PIN code prefixes and the cities phrase customers read, standard working days by zone, remote prefixes, the carrier |
 | `/admin/site/menus` | `settings.menus` | managers and owners | The navigation (order, sale emphasis; the two-sided shop's Women menu, if one is stored, is kept unread), the phone menu's links, popular searches, the footer's newsletter title and line, its columns and links, the payment marks and sentence, the region line; every address checked with LinkField |
 
 Owners edit the four Settings screens; managers edit Policies (`settings.policies`: the money rules
-are theirs to change too, MONOCUFF.md §5) and see the other three read-only ("You can see these
+are theirs to change too, STITCHFORD.md §5) and see the other three read-only ("You can see these
 settings but not change them. Only owners can."); assistants read every screen ("Only managers and
 owners can." on Policies). Each value's
 field lists **Pages that state this**: the facts that follow it (`factsFollowing(group, path)`,
@@ -428,7 +428,7 @@ off) and the stored pages, stories and documents whose words use one of them
 (`whereSettingsStated(group, paths)`, src/server/admin/site/settings.ts). While express is off the
 facts menu leaves the express facts out, and the copy checks refuse words that use them
 (`checkContext()` passes `expressOn`), so no page can be saved, published or restored promising
-express (MONOCUFF.md §5).
+express (STITCHFORD.md §5).
 
 **The forms.** `SettingsForm` (settings/_form) holds every value as text named by its path in the
 document (`returnDays`, `promises.refundWindow`, `standardDays.metro`), so a problem the schema
@@ -467,10 +467,10 @@ Besides store.ts, these are fixed in code on purpose:
   dispatched, a new delivery date, out for delivery, delivered, cancelled, refund issued, the return
   steps, back in stock, the sign-in code; the tax invoice's headings and legal lines in
   src/app/(print)/invoice). They are transactional and legal wording built around each order's data
-  (numbers, amounts, dates, the carrier), written in monocuff's voice (MONOCUFF.md §2.5, DESIGN.md
+  (numbers, amounts, dates, the carrier), written in Stitchford's voice (STITCHFORD.md §2.5, DESIGN.md
   §13); the store's name, customer care, the courier, the return window and the seller in them
   follow the settings. Every email ends with the same sign-off (customer care's telephone, which is
-  also its WhatsApp, its hours and its address, then "monocuff customer care"); the order
+  also its WhatsApp, its hours and its address, then "Stitchford customer care"); the order
   confirmation and delivery emails help with size first (an exchange or a return, both free, within
   the return window).
 - **The size systems** (`SIZE_SYSTEMS`, src/lib/admin-products.ts): which chart a product's size
@@ -481,7 +481,7 @@ Besides store.ts, these are fixed in code on purpose:
   label) with its own capitals and sky colouring, each word checked to fit the label.
 - **The kinds of journal story** (`JOURNAL_CATEGORIES`: Fit, Fabric, Care, in
   src/lib/site/content.ts): the journal's kickers and, with one side open, every story's label. The
-  journal holds shirt guides (MONOCUFF.md §8); a story stored under an earlier kind reads as the
+  journal holds shirt guides (STITCHFORD.md §8); a story stored under an earlier kind reads as the
   nearest: Fittings as Fit, Making as Fabric, Travel as Care.
 - **The five house typefaces** (`HOUSE_FACES`, src/theme/faces.ts: Albert Sans, then the four serifs of
   the Reskin board) and the interface face: next/font must name each face in code, and each was
@@ -520,14 +520,14 @@ src/content/campaign.ts and collections.ts):
 - `home.men` (and the dormant `home.women`): `title`, `description`; `hero` and `phoneHero` (library photographs with
   width, height, alt and their crop `position`, "50% 60%"); `heroTitle` (the italic line); `look`
   (product addresses, up to four, none allowed; the starting look is empty, since the drawn cuff's
-  green thread is not sewn on the shirts yet, MONOCUFF.md §2.7); `headline.text` and `headline.chalk` (the marked
+  green thread is not sewn on the shirts yet, STITCHFORD.md §2.7); `headline.text` and `headline.chalk` (the marked
   word: one of the headline's words as written, `chalkProblem`); `intro` and `introOneSide`;
   `primary`, `secondary` and `secondaryOneSide` (links); `categoryFeature` (`slug`, `position`);
   `label` (the neck label above the headline, "Made in India"; left out, it names the season);
   `fabric` (the fabric story's fabric, an address of Catalogue, Fabrics; left out, or with no shirt
   on sale in it, the first fabric with one, `fabricStoryFor`); `journal` (story addresses, up to
   four, in order; empty: the newest four). The gifting band's `gifts` went with the band
-  (MONOCUFF.md §8): a value stored with them parses and drops them.
+  (STITCHFORD.md §8): a value stored with them parses and drops them.
 - `home.bands`: `making` (the making band, DESIGN.md §7: `title` and one to three `facts`, each a
   `title` and `text`, all in the house face; a value stored before it existed reads as
   `MAKING_BAND` in src/content/campaign.ts) and `services` (Our services near the foot of both
@@ -537,7 +537,7 @@ src/content/campaign.ts and collections.ts):
   the days `{{returnDays}}`; a value stored before it, or its returns row, existed reads as the
   starting words, `servicesWith` in src/content/campaign.ts). The gifting band (`gifting`), the
   atelier band (`atelier`), the fitting link (`fittingLink`) and the alterations and repairs rows
-  went with what they offered (MONOCUFF.md §8): a value stored with them parses, drops them and is
+  went with what they offered (STITCHFORD.md §8): a value stored with them parses, drops them and is
   saved again without them.
 - `collections`: `introductions` (by collection key), `lookRows` (side, collection, eyebrow, title,
   caption, `productSlugs` (one to four), image; one row per collection), `empty` (the heading, each
@@ -587,7 +587,7 @@ no new actions were needed):
 |---|---|
 | `/admin/site/home` | The two home pages and the bands they share, each with where it stands (on the shop, draft waiting), its last change and View |
 | `/admin/site/home/men` (`HomeEditor`; the dormant women's home has no editor) | The page's parts in the order the shop shows them: the picture beside the headline and the phone's (PhotoPicker, `CropPicker` with the frames it is shown in: 4 : 5 from 768 px, a wide crop on phones, "Use the photograph above on phones too"), the line under it, the look (ProductPicker); the neck label; the headline, its chalk-marked word chosen from the headline's words (`ChalkChoice`, refused when the word has gone) with the headline drawn as the shop marks it, the paragraph and its one-side version, the button and second link (LinkField) and its one-side version (`OneSideDisclosure`, "While the shop sells women only"); the photograph beside Shop by category with its crop; the fabric story's fabric (every fabric, with its shirts on sale); the journal band ("The newest four" or chosen stories, up to four, from the published stories, with what the band shows now, `JournalPicks`); the title and description with a search-result likeness and the description's count. The bands edited elsewhere are named in their place, linked. FactsMenu and CopyNotes; DraftBar with Preview; VersionHistory |
-| `/admin/site/home/bands` (`BandsEditor`, "Our services") | The making band (its title and up to three facts, added and removed) and Our services (title, the delivery and returns rows' names and lines, saying the page each opens, help with size and the WhatsApp link's words); Preview opens the home page with the draft. No gifting or atelier band to edit (MONOCUFF.md §8) |
+| `/admin/site/home/bands` (`BandsEditor`, "Our services") | The making band (its title and up to three facts, added and removed) and Our services (title, the delivery and returns rows' names and lines, saying the page each opens, help with size and the WhatsApp link's words); Preview opens the home page with the draft. No gifting or atelier band to edit (STITCHFORD.md §8) |
 | `/admin/site/collections` | Every collection of each side (its categories from the database, hidden ones marked, then New in and Sale) with its introduction's first words and whether it has a look row; what a waiting draft changes; the shared words (what an empty collection says) |
 | `/admin/site/collections/[side]/[slug]` (`CollectionEditor`) | One collection: its introduction (links allowed), its shop-the-look row (add, remove; eyebrow, title, caption, pieces, photograph, what shows now), and its empty words as the shop would say them. The collection words are one document, so the draft is shared: the editor names the other collections whose changes wait in it, and problems that belong to another collection (a piece taken off the shop) are listed with where to change them (`problemsElsewhere`) |
 | `/admin/site/collections/shared` (`SharedEditor`, "Empty collections") | The empty-collection words (with each side's one-side sentence) |
@@ -669,7 +669,7 @@ behind a chunk of component styles, so a rule of the same weight in globals.css 
 began to win over a component's (the search field drew a second ring). Imported last, they leave
 every stylesheet the shop had in its place; check the shop's pages again after adding a face.
 
-The named colours are monocuff's (oxford, poplin, sky, ink, graphite, pencil, madras green, bengal
+The named colours are Stitchford's (oxford, poplin, sky, ink, graphite, pencil, madras green, bengal
 red, sprig, marker paper and the dark-ground set; `NAMED_COLOURS`, src/lib/site/settings.ts, the
 same names as tokens.css). A stored appearance that names colours the code no longer has (a database
 from before the rename) fails its checks, so the shop shows tokens.css's palette until staff save
@@ -785,7 +785,7 @@ the wording of customer messages and invoices, the size systems, the woven label
 journal story, the four house typefaces and the interface face, and the four fixed pages; the reasons
 are under "Store settings, live everywhere" above. Every other value in the table is live.
 
-## Men only (design/MONOCUFF.md §3)
+## Men only (design/STITCHFORD.md §3)
 
 The shop sells men's shirts only. The two-sided shop's machinery (spec/SIDES.md) stays, pinned to
 men: `settings.sides` is `{ women: false, men: true }` in the starting settings, and every fallback
@@ -868,7 +868,7 @@ is left with an empty column:
 | `tests/integration/site-cfound.test.ts` | The engine per role against a real database: the announcement's action as each role, conflicts (documents and pages), drafts, publish, discard (a story's draft discarded leaves it as published), restore, audit entries, cache tags expired, the proxy's lists (pages and stories opened and closed at once), removal refused while linked or offered, the checks before saving, a stored value that fails falling back, the photographs library (upload, search, name, description and credit changed by a manager and refused to an assistant, "Photograph by" under it on the home pages, in use not removable), `loadStartingContent` (empty tables, only what is missing, never over a change, reset) and `scripts/setup-db.ts` against a database that already has products |
 | `tests/integration/setup-db.test.ts` | Every deployment's `scripts/setup-db.ts`: a shop that started with an empty catalogue (`SEED_SAMPLE_DATA=false`, its first owner from `ADMIN_EMAIL`) keeps its owner, its audit log and the owner's changes on the next deployment, never loaded with sample data; sample data only into a brand-new database, never the sample staff; the starting seller and return window stored with orders that have none, once, and never over an order's own; the seed refusing to run with NODE_ENV=production or VERCEL set |
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; a photograph uploaded, picked and removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
-| `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (MONOCUFF.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
+| `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (STITCHFORD.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
 | `tests/integration/site-csettings.test.ts` | Every settings screen saved per role (owners; managers for Policies only; assistants refused) and the menus (managers and owners); a manager changing the fees and the express switch, audited; express refused while off and charged at the fee set once on; the delivery and cash on delivery fees set charged to new orders only; problems under their fields with nothing saved; rupees as typed; every menu link checked, an unknown fact refused; the conflict refusal naming who saved; restore as a new version; the audit entry and `site:settings` expired; Pages that state this; a Policies document stored before EMI was taken out read, saved and restored with its other values; checkout and order placement following a changed cash-on-delivery and UPI limit, EMI refused whatever the form sends, the express fee; express PIN code prefixes and standard days changed in Delivery, followed by the PIN check and order placement; Pay refused, with nothing reserved and the new total, when the express fee, a price or the bag changed while checkout was open, and cash on delivery when its limit was lowered; a new GSTIN for new orders only, each order keeping its seller and return window (and an order placed before they were kept, the starting content's); messages with the store's name and courier now |
 | `tests/e2e/site-csettings.spec.ts` | On a production build, at 1440 and 390 px: the cash-on-delivery limit lowered below a shirt's price and checkout refusing it with the reason (then back, and offered again); customer care's telephone changed and followed by the footer, the contact page and the WhatsApp links; a link added to the menu by a manager, in the static shell's navigation placeholder, the header and the phone menu at once; express switched on with its fee changed and followed by the product page's delivery check and words and checkout's order summary, the fee then put back while the shopper is paying, and Pay refused with the new total, and express switched off again with nothing promising it; the store's name and wordmark changed and followed by the browser tab, the header (static shell) and the footer; a manager changes the Policies and reads the other settings without changing them; everything restored afterwards |
 | `tests/unit/site-cpages.test.ts` | The shop's state (`scopeOf`, `shownIn`, `oneSide`, `shownWhenLine`, `normaliseShownWhen`); the starting content read as stored with both sides open, and the size guide's parts per side; a gallery left with one photograph; the side notes (headings left empty, photographs paired badly, words that pair the sides); the section editor's helpers (every kind fresh and refused until filled in, heading addresses, names and excerpts, plain storage of points and rows, table columns, products); Read next |

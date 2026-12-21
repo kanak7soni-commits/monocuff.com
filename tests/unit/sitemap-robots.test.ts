@@ -21,7 +21,7 @@ vi.mock('@/server/catalog', () => catalog)
 const site = vi.hoisted(() => ({ listPages: vi.fn(), listStories: vi.fn(), getSettings: vi.fn() }))
 vi.mock('@/server/site', () => site)
 
-// Men only, the shop's state (MONOCUFF.md §3), never changed (src/server/site/sides.ts reads the database).
+// Men only, the shop's state (STITCHFORD.md §3), never changed (src/server/site/sides.ts reads the database).
 const sides = vi.hoisted(() => ({
   getShopScope: vi.fn(async () => ({ state: 'men', open: ['men'], only: 'men', closed: 'women' })),
   getSidesChanges: vi.fn(async () => ({ changedAt: null, turnedOnAt: { women: null, men: null } })),
@@ -34,7 +34,7 @@ import { contentPages, journalStories } from '@/content'
 import { startingSettings } from '@/lib/site/starting-settings'
 
 beforeEach(() => {
-  vi.stubEnv('SITE_URL', 'https://www.monocuff.com')
+  vi.stubEnv('SITE_URL', 'https://www.stitchford.com')
   catalog.getCategories.mockImplementation(async (side: 'women' | 'men') => categories[side])
   site.listPages.mockImplementation(async () => contentPages)
   site.listStories.mockImplementation(async () => journalStories)
@@ -43,7 +43,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 
-const BASE = 'https://www.monocuff.com'
+const BASE = 'https://www.stitchford.com'
 
 describe('sitemap', () => {
   it('lists the shop, products, fabrics, journal and written pages with absolute URLs', async () => {
@@ -59,7 +59,7 @@ describe('sitemap', () => {
     expect(urls).toContain(`${BASE}/men/linen-shirts`)
     expect(urls).toContain(`${BASE}/products/the-oxford-shirt`)
     expect(urls).toContain(`${BASE}/products/the-linen-shirt`)
-    // Each cloth's page (MONOCUFF.md §4.3) as well as the list of them.
+    // Each cloth's page (STITCHFORD.md §4.3) as well as the list of them.
     expect(urls).toContain(`${BASE}/fabrics/oxford-cotton`)
     expect(urls).toContain(`${BASE}/fabrics/cotton-linen`)
     for (const page of contentPages) expect(urls).toContain(`${BASE}${page.href}`)

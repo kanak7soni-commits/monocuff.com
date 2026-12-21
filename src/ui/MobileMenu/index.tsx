@@ -80,7 +80,7 @@ export function MobileMenu({ sections, links, bag, account, brand, regionLine, c
         <Icon name="close" size={18} strokeWidth={1.4} />
         Close<span className="visually-hidden"> menu</span>
       </button>
-      {/* The home page is at the bare address while the shop sells one side (MONOCUFF.md §3). */}
+      {/* The home page is at the bare address while the shop sells one side (STITCHFORD.md §3). */}
       <Link href={only ? '/' : `/${side}`} aria-label={`${brand.name}, home`} className={styles.wordmark}>
         <Wordmark wordmark={brand.wordmark} />
       </Link>

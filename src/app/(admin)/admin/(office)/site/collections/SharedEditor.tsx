@@ -83,7 +83,7 @@ export interface SharedEditorProps {
  * The words every collection shares (Site, Collections, Empty collections): what a collection says
  * when it has nothing in it: the heading, the sentence around a category's name, New in's line and
  * the Sale's heading and line between sales. The fittings tile that was edited here went with the
- * fittings (MONOCUFF.md §8).
+ * fittings (STITCHFORD.md §8).
  *
  * The shop sells men only, and while one side is open it reads that side's "one side" sentence
  * (`categoryOneSide.men`), not the main one. So the one sentence offered here is written to both:

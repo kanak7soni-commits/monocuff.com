@@ -45,8 +45,8 @@ vi.mock('next/cache', () => ({
   refresh: () => {},
 }))
 
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' }
 const office: Partial<Record<StaffRole, Browser>> = {}
 const TO_FORM = { store: storeToForm, contact: contactToForm, policies: policiesToForm, delivery: deliveryToForm } as const
 
@@ -125,7 +125,7 @@ describe('who may change the settings', () => {
       delivery: { carrier: 'Blue Dart' },
     }
     for (const group of Object.keys(changes) as FormGroup[]) {
-      // The money rules are owners' and managers' (MONOCUFF.md §5); the rest of the settings are owners'.
+      // The money rules are owners' and managers' (STITCHFORD.md §5); the rest of the settings are owners'.
       const refusedRoles = group === 'policies' ? (['assistant'] as const) : (['manager', 'assistant'] as const)
       for (const role of refusedRoles) {
         const refused = await saveSettings(role, group, changes[group])
@@ -281,7 +281,7 @@ describe('two people, versions and the history', () => {
   })
 
   it('reads, saves and restores a Policies document stored before EMI, gift notes, gift cards, alterations, fittings and careers were taken out, keeping its other values', async () => {
-    // As the office stored it then (MONOCUFF.md §5, §8): the EMI terms, the gift note's length, the
+    // As the office stored it then (STITCHFORD.md §5, §8): the EMI terms, the gift note's length, the
     // gift cards' values, the alteration window and time, a fitting's length and the careers address
     // beside an owner's own return window.
     const current = await readDocument('settings.policies')
@@ -301,7 +301,7 @@ describe('two people, versions and the history', () => {
         giftCardValidityMonths: 12,
         alterationTurnaround: 'seven working days',
         fittingLength: 'about half an hour',
-        careersEmail: 'careers@monocuff.com',
+        careersEmail: 'careers@stitchford.com',
       },
     }
     const removedKeys = (value: object) => Object.keys(value).filter((key) => /emi|gift|alteration|fitting|careers/i.test(key))
@@ -333,11 +333,11 @@ describe('two people, versions and the history', () => {
     expect(removedKeys(await stored())).toEqual([])
   })
 
-  it('reads and saves a contact document stored with the atelier, saving it again without it (MONOCUFF.md §8)', async () => {
+  it('reads and saves a contact document stored with the atelier, saving it again without it (STITCHFORD.md §8)', async () => {
     const current = await readDocument('settings.contact')
     const older = {
       ...current.value,
-      atelier: { name: 'monocuff Atelier', address: '14 Rampart Row, Kala Ghoda, Mumbai 400001', shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai', area: 'Kala Ghoda, Mumbai', city: 'Mumbai' },
+      atelier: { name: 'Stitchford Atelier', address: '14 Rampart Row, Kala Ghoda, Mumbai 400001', shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai', area: 'Kala Ghoda, Mumbai', city: 'Mumbai' },
     }
     await db.update(siteDocuments).set({ published: older }).where(eq(siteDocuments.key, 'settings.contact'))
     const stored = async () => (await db.select({ published: siteDocuments.published }).from(siteDocuments).where(eq(siteDocuments.key, 'settings.contact')))[0]!.published as Record<string, unknown>
@@ -371,7 +371,7 @@ describe('Pages that state this', () => {
     for (const place of stated.returnDays!.places) expect(place.officeHref).toMatch(/^\/admin\//)
     expect(stated.codMaxOrder!.facts.map((f) => f.name)).toEqual(['codMax', 'cashOnDelivery'])
     expect(stated['promises.faultMonths']!.places.length).toBeGreaterThan(0)
-    // Returns sent by courier go to the registered office, now that there is no atelier (MONOCUFF.md §8).
+    // Returns sent by courier go to the registered office, now that there is no atelier (STITCHFORD.md §8).
     const contact = await whereSettingsStated('contact', ['registeredOffice'])
     expect(contact.registeredOffice!.places.map((p) => p.label)).toEqual(expect.arrayContaining([expect.stringMatching(/Returns/)]))
     // The delivery days follow into the phrase that states them all.
@@ -418,7 +418,7 @@ describe('what checkout showed is what is charged', () => {
   const orderCount = async () => (await db.select({ id: orders.id }).from(orders)).length
 
   it('refuses an express fee changed while checkout was open, reserving nothing, and places it at the total shown again', async () => {
-    // Express is offered once it is switched on (it starts off: MONOCUFF.md §5).
+    // Express is offered once it is switched on (it starts off: STITCHFORD.md §5).
     expect((await saveSettings('owner', 'policies', { expressOn: 'on' })).ok).toBe(true)
     await bagWith('the-linen-shirt', 'L')
     const id = await variantOf('the-linen-shirt', 'L')
@@ -652,7 +652,7 @@ describe('the shop follows the settings at once', () => {
       .from(outbox)
       .where(and(eq(outbox.template, 'order-confirmed'), like(outbox.body, `%${placed.orderNumber}%`)))
       .limit(1)
-    expect(message!.body).toMatch(/^Thank you, Meera\. Your Loom & Co order MC-\d+ is confirmed\./)
+    expect(message!.body).toMatch(/^Thank you, Meera\. Your Loom & Co order SF-\d+ is confirmed\./)
     expect(message!.body).toContain('as soon as Blue Dart collects your parcel')
   })
 })

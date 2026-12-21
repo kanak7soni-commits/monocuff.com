@@ -28,7 +28,7 @@ import { HomeView } from './HomeView'
 export const instant = false
 
 export function generateStaticParams(): { side: Side }[] {
-  // Men only (MONOCUFF.md §3); Cache Components needs at least one.
+  // Men only (STITCHFORD.md §3); Cache Components needs at least one.
   return [{ side: 'men' }]
 }
 

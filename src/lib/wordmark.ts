@@ -1,5 +1,5 @@
 /**
- * Whether the wordmark is drawn or set as text (MONOCUFF.md §2.2). The store's drawing
+ * Whether the wordmark is drawn or set as text (STITCHFORD.md §2.2). The store's drawing
  * (src/theme/logo.ts) is used only while the wordmark in Settings, Store details is exactly the word
  * it spells; a wordmark staff type instead ("LOOM") is set as text in the house face, so the header
  * never shows a name the store no longer uses. Pure.

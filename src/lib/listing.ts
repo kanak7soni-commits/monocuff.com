@@ -54,7 +54,7 @@ const R = (rupees: number): Paise => rupees * 100
 
 /**
  * Fixed bands across the shop, so a band means the same on every page, cut for shirts at ₹699 to
- * ₹1,199 (design/MONOCUFF.md §1). Prices include GST.
+ * ₹1,199 (design/STITCHFORD.md §1). Prices include GST.
  */
 export const PRICE_BANDS: readonly PriceBand[] = [
   { id: 'under-800', label: `Under ${formatINR(R(800))}`, matches: (p) => p < R(800) },

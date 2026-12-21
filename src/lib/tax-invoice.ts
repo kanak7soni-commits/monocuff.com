@@ -2,7 +2,7 @@
  * The rows of a GST tax invoice, from an order's stored lines and fees. Each line's tax was fixed
  * when the order was placed, and so were the fees' (src/lib/pricing.ts): the delivery fee and the
  * cash on delivery fee are rows of their own, each with its taxable value, rate and GST, taxed at the
- * goods' rate (MONOCUFF.md §5; orders placed before then: an express charge at 18%). Here the tax is
+ * goods' rate (STITCHFORD.md §5; orders placed before then: an express charge at 18%). Here the tax is
  * split into CGST and SGST (supply within the seller's state) or shown as IGST (supply to another
  * state). The split is rounded row by row so the columns add up to the order's own CGST and SGST,
  * and the rows add up to the order's total.

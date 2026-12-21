@@ -161,7 +161,7 @@ describe('the starting content, stored with facts', () => {
       expect(journal).toEqual([])
       expect(home).toStrictEqual(campaigns[side])
     }
-    // The making band and Our services: the gifting band and the atelier band are gone (MONOCUFF.md §8).
+    // The making band and Our services: the gifting band and the atelier band are gone (STITCHFORD.md §8).
     expect(resolveFacts(startingDocument('home.bands'), startingFacts)).toStrictEqual({ making: MAKING_BAND, services })
     expect(resolveFacts(startingDocument('collections'), startingFacts)).toStrictEqual(collectionWordsWith(startingFacts))
   })
@@ -184,7 +184,7 @@ describe('the starting content, stored with facts', () => {
     const settings = startingSiteSettings()
     expect(resolveFacts(settings.menus, factValues(settings))).toStrictEqual(copy(startingSettings.menus))
     expect(settings.announcement).toStrictEqual({ on: true, ...copy(store.announcement) })
-    // The shop sells men only (MONOCUFF.md §3).
+    // The shop sells men only (STITCHFORD.md §3).
     expect(settings.sides).toStrictEqual({ women: false, men: true })
     // Every other group is store.ts's values (and the promises of src/content/facts.ts), unchanged.
     expect(settings.store).toStrictEqual({
@@ -198,7 +198,7 @@ describe('the starting content, stored with facts', () => {
     })
     expect(settings.contact.gstin).toBe(store.gstin)
     expect(settings.contact.clientServices).toStrictEqual({ phone: store.clientServices.phone, email: store.clientServices.email, hours: store.clientServices.hours })
-    // No atelier (MONOCUFF.md §8): its name and addresses are not kept.
+    // No atelier (STITCHFORD.md §8): its name and addresses are not kept.
     expect(settings.contact).not.toHaveProperty('atelier')
     expect(settings.contact.grievanceOfficer).toStrictEqual({ ...store.grievanceOfficer })
     for (const [name, value] of Object.entries(store.policies)) expect((settings.policies as Record<string, unknown>)[name], name).toStrictEqual(Array.isArray(value) ? [...value] : value)
@@ -245,7 +245,7 @@ describe('facts', () => {
     }
     expect(startingFacts.returnDays).toBe('15')
     expect(startingFacts.expressFee).toBe('₹149')
-    // The money rules (MONOCUFF.md §5).
+    // The money rules (STITCHFORD.md §5).
     expect(startingFacts.freeDeliveryFrom).toBe('₹999')
     expect(startingFacts.deliveryFee).toBe('₹79')
     expect(startingFacts.codFee).toBe('₹49')
@@ -319,7 +319,7 @@ describe('the copy checks', () => {
     expect(checkCopy([field('Express for {{expressFee}}')], ctx).problems).toHaveLength(0)
   })
 
-  it('block words that promise express delivery while it is switched off (MONOCUFF.md §5)', () => {
+  it('block words that promise express delivery while it is switched off (STITCHFORD.md §5)', () => {
     // The facts menu hid the express facts while express was off, but words typed with them were accepted.
     const words = field('Express next-day delivery for {{expressFee}} when you order by {{expressCutoff}}.')
     expect(checkCopy([words], { ...ctx, expressOn: false }).problems).toEqual([
@@ -553,11 +553,11 @@ describe('the editors’ helpers', () => {
 
 describe('the credit under a photograph', () => {
   it('names a credited photographer, and nothing for generic stock or the store’s own photographs', () => {
-    expect(photographCreditLine('Studio Kala', ['monocuff'])).toBe('Photograph by Studio Kala.')
-    expect(photographCreditLine('  A. Rao.  ', ['monocuff'])).toBe('Photograph by A. Rao.')
-    expect(photographCreditLine(null, ['monocuff'])).toBeNull()
-    expect(photographCreditLine(' ', ['monocuff'])).toBeNull()
-    expect(photographCreditLine('Pexels', ['monocuff'])).toBeNull()
-    expect(photographCreditLine('Monocuff', ['Loom', 'monocuff'])).toBeNull()
+    expect(photographCreditLine('Studio Kala', ['Stitchford'])).toBe('Photograph by Studio Kala.')
+    expect(photographCreditLine('  A. Rao.  ', ['Stitchford'])).toBe('Photograph by A. Rao.')
+    expect(photographCreditLine(null, ['Stitchford'])).toBeNull()
+    expect(photographCreditLine(' ', ['Stitchford'])).toBeNull()
+    expect(photographCreditLine('Pexels', ['Stitchford'])).toBeNull()
+    expect(photographCreditLine('Stitchford', ['Loom', 'Stitchford'])).toBeNull()
   })
 })

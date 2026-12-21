@@ -16,7 +16,7 @@ async function open(page: Page) {
 test.describe('commerce components', () => {
   test('read as professional copy and pass an accessibility check', async ({ page }) => {
     await open(page)
-    await expect(page).toHaveTitle('Commerce components | monocuff')
+    await expect(page).toHaveTitle('Commerce components | Stitchford')
     await expectProfessionalCopy(page)
     // A title streams in just after a client-side navigation: check the page once it has settled.
     await expect(page).not.toHaveTitle('')
@@ -96,11 +96,11 @@ test.describe('commerce components', () => {
     await pin.press('Enter')
     await expect(section.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
     await expect(section.getByText(/^Arrives (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) \d{1,2} [A-Z][a-z]+\.$/)).toBeVisible()
-    // Express is switched off to start with (MONOCUFF.md §5): the last line states the free-delivery rule instead.
+    // Express is switched off to start with (STITCHFORD.md §5): the last line states the free-delivery rule instead.
     await expect(section.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
     await expect(section).not.toContainText(/express|next day/i)
     await expect(section.getByRole('button', { name: 'Change the PIN code' })).toBeFocused()
-    expect(await page.evaluate(() => window.localStorage.getItem('monocuff_pin'))).toBe('400050')
+    expect(await page.evaluate(() => window.localStorage.getItem('stitchford_pin'))).toBe('400050')
 
     // Next time, the remembered PIN code is checked straight away.
     await page.reload()
@@ -201,8 +201,8 @@ test.describe('commerce components', () => {
     // and ends with how to reach customer care.
     const message = await latestMessage('ananya.rao@gmail.com', 'notify-me')
     expect(message.subject).toBe('The Oxford Shirt in White, size L')
-    expect(message.body.split('\n\n')[0]).toBe('Thank you for asking about the Oxford Shirt in White, size L. monocuff will let you know once, as soon as it is back in stock.')
-    expect(message.body).toMatch(/\n\nmonocuff customer care$/)
+    expect(message.body.split('\n\n')[0]).toBe('Thank you for asking about the Oxford Shirt in White, size L. Stitchford will let you know once, as soon as it is back in stock.')
+    expect(message.body).toMatch(/\n\nStitchford customer care$/)
   })
 
   test('the size finder recommends a size in stock and chooses it in the buy box', async ({ page }) => {

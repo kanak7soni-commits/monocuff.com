@@ -109,7 +109,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
               className={styles.swatchImage}
             />
           </div>
-          {/* Under the swatch, never on it: a generated swatch says it is an illustration (MONOCUFF.md §2.7). */}
+          {/* Under the swatch, never on it: a generated swatch says it is an illustration (STITCHFORD.md §2.7). */}
           {caption ? <figcaption className={styles.swatchCaption}>{caption}</figcaption> : null}
         </figure>
         <div className={styles.storyText}>

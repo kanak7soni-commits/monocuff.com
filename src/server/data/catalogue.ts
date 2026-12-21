@@ -1,5 +1,5 @@
 /**
- * The starting catalogue (design/MONOCUFF.md §4): five shirt types, ten shirts in twenty-eight
+ * The starting catalogue (design/STITCHFORD.md §4): five shirt types, ten shirts in twenty-eight
  * colours, and the five cloths they are made of. Prices are in rupees here for readability and
  * converted to paise by the seed script. The products, stock and photographs are stand-ins
  * (DESIGN.md §16) until the owner's range is photographed; the owner changes them in the office.
@@ -38,7 +38,7 @@ export interface SeedProduct {
   details: ProductDetails
   label?: 'New season' | 'Bestseller'
   isNew?: boolean
-  /** Average rating in tenths and the number of reviews: none until customers review (MONOCUFF.md §7). */
+  /** Average rating in tenths and the number of reviews: none until customers review (STITCHFORD.md §7). */
   rating?: number
   reviewCount?: number
   images: SeedImage[]
@@ -112,10 +112,10 @@ function inSentence(name: string): string {
 }
 
 /**
- * Each colour's four generated photographs (scripts/shirtgen, design/MONOCUFF.md §4.5), front
+ * Each colour's four generated photographs (scripts/shirtgen, design/STITCHFORD.md §4.5), front
  * first, then the technical drawing for every colour. The front is the main photograph, the back
  * the second view on cards, the collar and the cuff the close-ups. Each caption says what the frame
- * shows; the product page adds under the front that it is an illustration (MONOCUFF.md §2.7), for
+ * shows; the product page adds under the front that it is an illustration (STITCHFORD.md §2.7), for
  * as long as it is one.
  */
 function photographs(slug: string, name: string, style: { collar: string; sleeve: 'full' | 'half' }, colours: readonly { name: string }[]): SeedImage[] {

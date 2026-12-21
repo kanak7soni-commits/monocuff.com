@@ -42,7 +42,7 @@ export interface ProductCardProps {
 }
 
 const COMPACT_SIZES = '(min-width: 768px) 25vw, 46vw'
-/** The card's frame: 4 : 5, the shape of the product images (MONOCUFF.md §2.7). */
+/** The card's frame: 4 : 5, the shape of the product images (STITCHFORD.md §2.7). */
 const CARD_FRAME = 4 / 5
 
 /**

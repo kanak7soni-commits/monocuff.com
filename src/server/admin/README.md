@@ -1,6 +1,6 @@
 # The office (/admin): foundation and how to build on it
 
-The staff office ("monocuff office", `store.office.name`) is specified in ADMIN.md. This page is
+The staff office ("Stitchford office", `store.office.name`) is specified in ADMIN.md. This page is
 the contract the section assignments (orders and returns, products and stock, overview,
 customers, messages and staff) build on. Read CLAUDE.md, design/DESIGN.md §13 and
 src/ui/README.md first.
@@ -17,7 +17,7 @@ src/ui/README.md first.
 | Tests | `tests/integration/admin-<key>.test.ts`, `tests/e2e/admin-<key>.spec.ts`, unit tests in `tests/unit/` |
 
 `src/app/(admin)/admin/layout.tsx` gives every office page `ToastRegion`, `robots: noindex` and
-the title template "Orders | monocuff office" (set `export const metadata = { title: 'Orders' }`).
+the title template "Orders | Stitchford office" (set `export const metadata = { title: 'Orders' }`).
 `(office)/layout.tsx` adds the header (selvedge, wordmark, office name, who is signed in, Change
 password, Sign out), the navigation for the staff member's role and `<main id="main">`.
 `(office)/error.tsx` and `(office)/not-found.tsx` render inside that frame: call `notFound()` for an
@@ -88,7 +88,7 @@ needs content.view.
 | `staff.manage` | yes | no | no | Add, change role, deactivate, reset password |
 | `content.view` | yes | yes | yes | Every Site and Settings screen, Categories, Fabrics, Size guide, previews of drafts |
 | `content.edit` | yes | yes | no | Home pages, collections, pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs; restoring their versions |
-| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; restoring its versions (MONOCUFF.md §5) |
+| `settings.policies` | yes | yes | no | Policies: the money rules (free delivery, the delivery and cash on delivery fees, express on or off, the payment limits), the return window and the service promises; restoring its versions (STITCHFORD.md §5) |
 | `settings.edit` | yes | no | no | Store details, contact and legal, delivery, appearance; restoring their versions |
 | `newsletter.manage` | yes | yes | no | Newsletter subscribers (see, export, remove) |
 
@@ -253,7 +253,7 @@ Track an order read the order at request time and show the new state on their ne
 - **Refunds** (`refunds.ts`, sums in src/lib/refunds.ts): recorded against one payment, never more
   than that payment took less its refunds, nor than the order's paid less refunded, nor (a return)
   than the items sent back for a refund. A return refunds the items only: the order's delivery and
-  cash on delivery fees stay paid (MONOCUFF.md §5), and the refund dialogs say what was paid for
+  cash on delivery fees stay paid (STITCHFORD.md §5), and the refund dialogs say what was paid for
   them; a manager can still refund them with Issue refund, and the return's page asks for that
   when an item came back for a reason that puts the fault with us (`FAULT_REASONS`: not as
   described, arrived damaged, wrong item sent), as the help page and the terms promise.
@@ -291,7 +291,7 @@ catalogue lists and the newsletter.
 
 ## Men only (no Women and Men screen)
 
-The shop sells men's shirts only (design/MONOCUFF.md §3). The two-sided shop's Catalogue, Women and
+The shop sells men's shirts only (design/STITCHFORD.md §3). The two-sided shop's Catalogue, Women and
 Men screen (`/admin/sides`), its staff preview, its Server Actions, the "Worth reading again" scan,
 the header's "Women is off" line and every Women or Unisex choice in the office (categories,
 products, menus, journal, collections) are gone: nothing in the office can open the women's side.
@@ -432,12 +432,12 @@ time or `searchParams` inside `<Suspense>` with a quiet skeleton. Pass `now` to 
 `stockStatus`), `KeyValue`, `Timeline` (+ `TrackingTimeline` re-exported for shipments),
 `ConfirmDialog`, `AdminBare`, `ResetWhenHidden`, `AdminHeader`/`StaffMenu`, `AdminNav`. One filled primary button
 per view; destructive steps go through `ConfirmDialog` with a confirm button that names the
-action ("Cancel order MC-0421").
+action ("Cancel order SF-0421").
 
 ## Accounts
 
 `npm run admin:create -- --email … --name "…" --role owner` (asks for a password, or prints a
 temporary one once); `--reset-password` for an existing account. Outside production `npm run
 db:seed` adds Priya Nair (owner, priya@…), Arjun Shah (manager) and Neha Kulkarni (assistant),
-password `monocuff-office-2026`. Expired staff sessions are deleted by the
+password `stitchford-office-2026`. Expired staff sessions are deleted by the
 `/api/cron/expire-orders` job (`pruneStaffSessions`).

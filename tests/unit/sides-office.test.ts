@@ -3,7 +3,7 @@ import { hiddenFabricLine, notOnSaleLine, notOnShopLine, OFF_FOR_CUSTOMERS, prod
 
 /*
  * The office's marks for a piece of a side that is off (src/lib/admin-sides.ts). The shop sells men
- * only (MONOCUFF.md §3) and the office has no screen to turn a side on or off; the marks remain for
+ * only (STITCHFORD.md §3) and the office has no screen to turn a side on or off; the marks remain for
  * a row still filed under women, so each reads plainly for either side.
  */
 

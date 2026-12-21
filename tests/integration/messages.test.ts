@@ -72,7 +72,7 @@ async function withLimits(limits: { upiMaxPerTransaction: number; codMaxOrder: n
 }
 
 /** How every email ends (src/server/messages.ts signOff): customer care's telephone, hours and address, then who wrote it. */
-const SIGN_OFF = 'If you have a question, call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST), or write to care@monocuff.com.\n\nmonocuff customer care'
+const SIGN_OFF = 'If you have a question, call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST), or write to care@stitchford.com.\n\nStitchford customer care'
 
 /** Rules every message follows (design/DESIGN.md §12–13). */
 function expectHouseStyle(text: string) {
@@ -86,7 +86,7 @@ describe('customer messages', () => {
     await sendSignInCode('+919820041873', '123456')
     const sms = await latest('+919820041873', 'sign-in-code')
     expect(sms.channel).toBe('sms')
-    expect(sms.body).toBe('123456 is your monocuff sign-in code. It expires in 10 minutes. Do not share it with anyone.')
+    expect(sms.body).toBe('123456 is your Stitchford sign-in code. It expires in 10 minutes. Do not share it with anyone.')
     expectHouseStyle(sms.body)
   })
 
@@ -96,7 +96,7 @@ describe('customer messages', () => {
       mobile: '+919820041873',
       whatsapp: true,
       name: 'Ananya Rao',
-      orderNumber: 'MC-0418',
+      orderNumber: 'SF-0418',
       total: 778_00,
       deliveryFee: 79_00,
       codFee: 0,
@@ -104,11 +104,11 @@ describe('customer messages', () => {
     })
     const email = await latest('ananya.rao@gmail.com', 'order-confirmed')
     const whatsapp = await latest('+919820041873', 'order-confirmed')
-    expect(email.subject).toBe('Your order MC-0418 is confirmed')
-    // The total and the fees in it (MONOCUFF.md §5); then help with size, with the return window from
+    expect(email.subject).toBe('Your order SF-0418 is confirmed')
+    // The total and the fees in it (STITCHFORD.md §5); then help with size, with the return window from
     // the settings (15 days), and the sign-off.
     const confirmed =
-      'Thank you, Ananya. Your monocuff order MC-0418 is confirmed (₹778, with ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.'
+      'Thank you, Ananya. Your Stitchford order SF-0418 is confirmed (₹778, with ₹79 for delivery). It arrives Thursday 29 October. We will send the tracking number as soon as Delhivery collects your parcel.'
     expect(email.body).toBe(
       [confirmed, 'If a shirt does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.', SIGN_OFF].join('\n\n'),
     )
@@ -130,7 +130,7 @@ describe('customer messages', () => {
         mobile: '+919811022334',
         whatsapp: false,
         name: 'Kabir Mehta',
-        orderNumber: 'MC-0420',
+        orderNumber: 'SF-0420',
         total: 1_149_00,
         deliveryFee: 0,
         codFee: 0,
@@ -148,7 +148,7 @@ describe('customer messages', () => {
     await sendReturnScheduled({ mobile: '+919820041873', email: 'ananya.rao@gmail.com', returnNumber: 'RT-0120', pickup: 'Friday 30 October' })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your monocuff return RT-0120 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with the tags attached.',
+      'Your Stitchford return RT-0120 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm. Please pack each item in its original bag with the tags attached.',
     )
     expectHouseStyle(sms.body)
   })
@@ -159,7 +159,7 @@ describe('customer messages', () => {
       mobile: '+919900012345',
       whatsapp: false,
       name: 'Meera Iyer',
-      orderNumber: 'MC-0419',
+      orderNumber: 'SF-0419',
       total: 1_198_00,
       deliveryFee: 0,
       codFee: 49_00,
@@ -169,7 +169,7 @@ describe('customer messages', () => {
     const sms = await latest('+919900012345', 'order-confirmed')
     expect(sms.channel).toBe('sms')
     expect(sms.body).toBe(
-      'Thank you, Meera. Your monocuff order MC-0419 is confirmed. It arrives Friday 30 October; please keep ₹1,198 ready in cash for the courier (with free delivery and ₹49 for cash on delivery). We will send the tracking number as soon as Delhivery collects your parcel.',
+      'Thank you, Meera. Your Stitchford order SF-0419 is confirmed. It arrives Friday 30 October; please keep ₹1,198 ready in cash for the courier (with free delivery and ₹49 for cash on delivery). We will send the tracking number as soon as Delhivery collects your parcel.',
     )
     expectHouseStyle(sms.body)
   })
@@ -186,7 +186,7 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'return-scheduled')
     expect(email.subject).toBe('Your exchange RT-0121 is booked')
     expect(email.body).toBe(
-      `Your monocuff exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.\n\n${SIGN_OFF}`,
+      `Your Stitchford exchange RT-0121 is booked. A courier will collect it on Friday 30 October, between 10 am and 6 pm, and hand over size M at the same visit. Please pack each item in its original bag with the tags attached.\n\n${SIGN_OFF}`,
     )
     expectHouseStyle(email.body)
 
@@ -201,7 +201,7 @@ describe('customer messages', () => {
     })
     const sms = await latest('+919820041873', 'return-scheduled')
     expect(sms.body).toBe(
-      'Your monocuff return RT-0122 is booked. A courier will collect it on Saturday 31 October, between 10 am and 6 pm, and hand over the new sizes at the same visit. Please pack each item in its original bag with the tags attached.',
+      'Your Stitchford return RT-0122 is booked. A courier will collect it on Saturday 31 October, between 10 am and 6 pm, and hand over the new sizes at the same visit. Please pack each item in its original bag with the tags attached.',
     )
   })
 
@@ -211,7 +211,7 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'notify-me')
     expect(email.channel).toBe('email')
     expect(email.subject).toBe('The Oxford Shirt in Sky, size L')
-    expect(email.body).toBe(`Thank you for asking about the Oxford Shirt in Sky, size L. monocuff will let you know once, as soon as it is back in stock.\n\n${SIGN_OFF}`)
+    expect(email.body).toBe(`Thank you for asking about the Oxford Shirt in Sky, size L. Stitchford will let you know once, as soon as it is back in stock.\n\n${SIGN_OFF}`)
     expectHouseStyle(email.body)
 
     // One colour only: the colour would add nothing. A mobile number gets an SMS.
@@ -220,7 +220,7 @@ describe('customer messages', () => {
     const sms = await latest('+919820041873', 'notify-me')
     expect(sms.channel).toBe('sms')
     expect(sms.subject).toBeNull()
-    expect(sms.body).toBe('Thank you for asking about the White Poplin Shirt, size M. monocuff will let you know once, as soon as it is back in stock.')
+    expect(sms.body).toBe('Thank you for asking about the White Poplin Shirt, size M. Stitchford will let you know once, as soon as it is back in stock.')
   })
 
   it('asks for a contact it can use', async () => {
@@ -252,7 +252,7 @@ describe('checkout messages', () => {
   it('states the payment limits from the store’s policies, in rupees', async () => {
     const shirt = await variantOf('the-linen-shirt', 'Sand', 'M')
     expect((await addToBag(shirt)).ok).toBe(true)
-    // EMI is not a way to pay here (MONOCUFF.md §5): asked for anyway, the refusal reads plainly.
+    // EMI is not a way to pay here (STITCHFORD.md §5): asked for anyway, the refusal reads plainly.
     const emi = await placeOrder(order({ method: 'emi', bank: 'HDFC Bank', months: 3 }))
     expect(emi).toMatchObject({ ok: false, fieldErrors: { 'payment.method': 'Choose how you would like to pay.' } })
     expectHouseStyle(emi.ok ? '' : emi.message)

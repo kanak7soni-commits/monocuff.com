@@ -119,7 +119,7 @@ describe('countNewArrivals', () => {
     const expected = PRODUCTS.filter((p) => p.isNew).length
     expect(expected).toBeGreaterThan(0)
     expect(await countNewArrivals('men')).toBe(expected)
-    // The shop sells men only (MONOCUFF.md §3).
+    // The shop sells men only (STITCHFORD.md §3).
     expect(await countNewArrivals('women')).toBe(0)
     const linen = await productId('the-linen-shirt')
     await db.update(products).set({ status: 'archived' }).where(eq(products.id, linen))
@@ -145,7 +145,7 @@ describe('readEditorialPaths', () => {
     ]) {
       expect(paths).toContain(path)
     }
-    // Gift cards are not offered (MONOCUFF.md §5), nor fittings, the atelier or careers (§8): no page for them.
+    // Gift cards are not offered (STITCHFORD.md §5), nor fittings, the atelier or careers (§8): no page for them.
     for (const path of ['/gift-cards', '/services/fittings', '/about/atelier', '/about/careers', '/journal/what-happens-at-a-fitting']) expect(paths).not.toContain(path)
     const rows = await db.select({ slug: fabrics.slug }).from(fabrics)
     expect(rows.length).toBeGreaterThan(0)
@@ -155,7 +155,7 @@ describe('readEditorialPaths', () => {
   })
 })
 
-describe('a database loaded before gift cards were taken out (MONOCUFF.md §5)', () => {
+describe('a database loaded before gift cards were taken out (STITCHFORD.md §5)', () => {
   it('loses the fixed /gift-cards page, its versions and the menus’ links to it with migration 0010', async () => {
     type Menus = { menuLinks: { label: string; href: string }[]; footer: { columns: { title: string; links: { label: string; href: string }[] }[] } }
     // As the earlier starting content stored them: a fixed page with a version, and links to it in the phone menu and the footer.
@@ -190,7 +190,7 @@ describe('a database loaded before gift cards were taken out (MONOCUFF.md §5)',
   })
 })
 
-describe('a database loaded before fittings, the atelier and careers were taken out (MONOCUFF.md §8)', () => {
+describe('a database loaded before fittings, the atelier and careers were taken out (STITCHFORD.md §8)', () => {
   it('loses those pages, the fitting story, their versions and the menus’ links to them with migration 0012, and names Customer care', async () => {
     type Link = { label: string; href: string }
     type Menus = { nav: { men: Link[] }; services?: Link[]; menuLinks: Link[]; footer: { newsletter: { title: string; text: string }; columns: { title: string; links: Link[] }[] } }
@@ -248,7 +248,7 @@ describe('a database loaded before fittings, the atelier and careers were taken 
       expect(await db.select().from(journalStories).where(eq(journalStories.slug, 'what-happens-at-a-fitting'))).toEqual([])
       for (const page of pages) expect(await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'page'), eq(contentRevisions.ref, String(page.id))))).toEqual([])
       expect(await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'story'), eq(contentRevisions.ref, String(story!.id))))).toEqual([])
-      // Every other link stays where it was; the column is Customer care and the newsletter is monocuff's.
+      // Every other link stays where it was; the column is Customer care and the newsletter is Stitchford's.
       expect(await menus(), `run ${run}`).toEqual(before)
     }
     const paths = await readEditorialPaths()

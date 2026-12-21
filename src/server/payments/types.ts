@@ -3,7 +3,7 @@ import type { Paise } from '@/lib/money'
 /**
  * Card numbers are never entered on the shop's own pages: card and net banking details are taken
  * on the payment provider's secure page (the shop stays out of PCI scope). UPI asks only for a UPI
- * ID or shows a QR code. EMI is not offered (MONOCUFF.md §5), so it is not a choice.
+ * ID or shows a QR code. EMI is not offered (STITCHFORD.md §5), so it is not a choice.
  */
 export type PaymentChoice =
   | { method: 'upi'; flow: 'collect'; upiId: string }

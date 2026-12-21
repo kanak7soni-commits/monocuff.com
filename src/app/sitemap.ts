@@ -44,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // A side turned on again is dated the moment it came back (§17.4).
     const back = changes.turnedOnAt[side]
     const dated = back ? { lastModified: back } : {}
-    // With one side open its home page is the bare address; /men answers 308 to it (MONOCUFF.md §3).
+    // With one side open its home page is the bare address; /men answers 308 to it (STITCHFORD.md §3).
     add(scope.only ? '/' : `/${side}`, dated)
     if (!categories) {
       for (const item of nav[side]) if (item.href.startsWith(`/${side}/`)) add(item.href, dated)

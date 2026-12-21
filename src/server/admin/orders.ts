@@ -119,7 +119,7 @@ export interface OrderListRow {
   paymentMethod: OrderRow['paymentMethod']
   deliveryMethod: OrderRow['deliveryMethod']
   total: Paise
-  /** The delivery and cash on delivery fees inside the total, as charged (MONOCUFF.md §5). */
+  /** The delivery and cash on delivery fees inside the total, as charged (STITCHFORD.md §5). */
   deliveryFee: Paise
   codFee: Paise
   items: number
@@ -347,7 +347,7 @@ async function lockOrder(tx: Tx, number: string): Promise<OrderRow | null> {
   return order ?? null
 }
 
-/** "Order MC-0421 is delivered", for refusals: the status in the office's words. */
+/** "Order SF-0421 is delivered", for refusals: the status in the office's words. */
 function orderIs(order: OrderRow): string {
   return `Order ${order.number} is ${statusChip('order', order.status).label.toLowerCase()}`
 }

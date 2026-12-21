@@ -6,7 +6,7 @@ export interface WordmarkProps {
   wordmark: string
   /**
    * Its accessible name where it stands alone (the footer, the invoice): the store's name. Leave it
-   * out inside a link that is named already ("monocuff, home"): the wordmark is then hidden from
+   * out inside a link that is named already ("Stitchford, home"): the wordmark is then hidden from
    * assistive technology, so the name is not read twice.
    */
   name?: string
@@ -14,7 +14,7 @@ export interface WordmarkProps {
 }
 
 /**
- * The wordmark (MONOCUFF.md §2.2): the store's drawing (src/theme/logo.ts) while the wordmark is the
+ * The wordmark (STITCHFORD.md §2.2): the store's drawing (src/theme/logo.ts) while the wordmark is the
  * word it spells, otherwise the wordmark as text in the house face. It is as tall as the
  * container's `--wordmark-height` (24 px when unset) and takes the text colour around it, so the
  * same wordmark is ink in the header and light on the footer. Works in Server and Client Components.

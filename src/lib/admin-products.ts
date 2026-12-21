@@ -135,7 +135,7 @@ export function lines(text: string): string[] {
 /* ───────────────────────── Sides ───────────────────────── */
 
 /**
- * The side a product is stored with. The shop sells men's shirts only (design/MONOCUFF.md §3): the
+ * The side a product is stored with. The shop sells men's shirts only (design/STITCHFORD.md §3): the
  * office writes 'men' and offers no other; the other values stay readable so older rows still load.
  */
 export type ProductSide = 'women' | 'men' | 'unisex'

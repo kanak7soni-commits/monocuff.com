@@ -116,7 +116,7 @@ async function seedCatalogue() {
       .values(p.colours.map((c, ci) => ({ productId: product.id, name: c.name, hex: c.hex, sort: ci })))
       .returning()
 
-    // Each photograph belongs to the colour it shows (MONOCUFF.md §4.5), so choosing a colour shows
+    // Each photograph belongs to the colour it shows (STITCHFORD.md §4.5), so choosing a colour shows
     // its own; the technical drawing shows the cut, for every colour.
     const colourIdOf = (name: string | undefined) => {
       if (!name) return null
@@ -281,7 +281,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     estimated: string
   }) {
     // Priced as the shop prices an order (src/lib/pricing.ts), under the starting rules: standard
-    // delivery, free from ₹999 of goods and ₹79 below (MC-0287, one ₹699 shirt), paid online.
+    // delivery, free from ₹999 of goods and ₹79 below (SF-0287, one ₹699 shirt), paid online.
     const priced = input.lines.map((l) => ({ unitPrice: rupees(l.priceRupees), quantity: 1, gstRule: l.gstRule }))
     const lines = input.lines.map((l, i) => ({ l, price: priced[i]!.unitPrice, b: priceLine(priced[i]!) }))
     const sum = totals(priced, STARTING_RULES, { delivery: 'standard', payment: input.method, placeOfSupplyStateCode: snapshot.stateCode })
@@ -376,7 +376,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     lines: [lineFromCatalogue('the-oxford-shirt', 'White', 'L'), lineFromCatalogue('the-poplin-shirt', 'Light blue', 'L')],
     estimated: '2026-08-18',
   })
-  const mc0371 = await order({
+  const sf0371 = await order({
     number: orderNumberFor(371),
     placed: '2026-10-02T12:40:00',
     status: 'delivered',
@@ -384,7 +384,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     lines: [MADRAS_SHIRT, SEERSUCKER_SHIRT],
     estimated: '2026-10-06',
   })
-  const mc0396 = await order({
+  const sf0396 = await order({
     number: orderNumberFor(396),
     placed: '2026-10-21T18:40:00',
     status: 'shipped',
@@ -397,7 +397,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
   const carrier = startingSettings.delivery.carrier
   await db.insert(s.shipments).values([
     {
-      orderId: mc0371.order.id,
+      orderId: sf0371.order.id,
       carrier,
       awb: '77312039114',
       events: [
@@ -406,7 +406,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
       ],
     },
     {
-      orderId: mc0396.order.id,
+      orderId: sf0396.order.id,
       carrier,
       awb: '77312045881',
       deliveryCode: '4821',
@@ -422,18 +422,18 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
 
   // The Madras Check Shirt was returned for a refund (too big); the Seersucker Shirt can still be
   // returned. A refund is recorded by a member of staff (refunds.staff_id), so where the sample
-  // staff are loaded the sample manager refunded it to Ananya's card, and the office reads MC-0371
+  // staff are loaded the sample manager refunded it to Ananya's card, and the office reads SF-0371
   // as it would after that refund: ₹949 refunded, ₹899 left to refund. A host never loads the
   // sample staff, so there the return has reached us and waits for its refund, for the owner to
   // make in the office: a return marked refunded with no refund behind it would offer the whole
   // order to refund again.
-  const shirtLine = mc0371.lines.find((l) => l.name === MADRAS_SHIRT.name)!
+  const shirtLine = sf0371.lines.find((l) => l.name === MADRAS_SHIRT.name)!
   const refundedAt = ist('2026-10-24T11:00:00')
   const [ret] = await db
     .insert(s.returns)
     .values({
       number: returnNumberFor(119),
-      orderId: mc0371.order.id,
+      orderId: sf0371.order.id,
       status: refunder ? 'refunded' : 'received',
       resolution: 'refund',
       refundTo: 'original',
@@ -450,9 +450,9 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
     const [refund] = await db
       .insert(s.refunds)
       .values({
-        orderId: mc0371.order.id,
+        orderId: sf0371.order.id,
         returnId: ret!.id,
-        paymentId: mc0371.payment.id,
+        paymentId: sf0371.payment.id,
         amount: shirtLine.unitPrice,
         method: 'original',
         reason: 'returned',
@@ -463,7 +463,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         processedAt: refundedAt,
       })
       .returning()
-    await db.update(s.orders).set({ paymentStatus: 'partially_refunded' }).where(sql`${s.orders.id} = ${mc0371.order.id}`)
+    await db.update(s.orders).set({ paymentStatus: 'partially_refunded' }).where(sql`${s.orders.id} = ${sf0371.order.id}`)
     // The office's history of the return and the order, as Refund return writes it.
     await db.insert(s.staffActions).values([
       { staffId: refunder, action: 'return.refunded', entity: 'return', entityId: ret!.number, detail: { amount: refund!.amount, refund: refund!.id }, createdAt: refundedAt },
@@ -471,7 +471,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
         staffId: refunder,
         action: 'refund.processed',
         entity: 'order',
-        entityId: mc0371.order.number,
+        entityId: sf0371.order.number,
         detail: { refund: refund!.id, amount: refund!.amount, method: 'original', reference: refund!.providerRef, returnNumber: ret!.number },
         createdAt: refundedAt,
       },
@@ -485,11 +485,11 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
  * not when NODE_ENV is production, not in a Vercel build, and not when db:setup runs the seed
  * (SEED_SAMPLE_STAFF=false). Real accounts come from ADMIN_EMAIL or npm run admin:create.
  */
-const SAMPLE_STAFF_PASSWORD = 'monocuff-office-2026'
+const SAMPLE_STAFF_PASSWORD = 'stitchford-office-2026'
 const SAMPLE_STAFF = [
-  { email: 'priya@monocuff.com', name: 'Priya Nair', role: 'owner' },
-  { email: 'arjun@monocuff.com', name: 'Arjun Shah', role: 'manager' },
-  { email: 'neha@monocuff.com', name: 'Neha Kulkarni', role: 'assistant' },
+  { email: 'priya@stitchford.com', name: 'Priya Nair', role: 'owner' },
+  { email: 'arjun@stitchford.com', name: 'Arjun Shah', role: 'manager' },
+  { email: 'neha@stitchford.com', name: 'Neha Kulkarni', role: 'assistant' },
 ] as const
 
 /** The sample staff, by role, once loaded; none on a host. */

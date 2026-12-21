@@ -208,14 +208,14 @@ describe('the store’s details everywhere', () => {
   })
 
   it('words the description and the default title for the sides open now (SIDES.md §12.4)', () => {
-    const main = { description: startingSettings.store.description, title: 'monocuff: men’s shirts' }
+    const main = { description: startingSettings.store.description, title: 'Stitchford: men’s shirts' }
     expect(storeWording(startingSettings)).toEqual(main)
-    // monocuff starts with no words for one side: its own words stand while it sells men's shirts alone.
+    // Stitchford starts with no words for one side: its own words stand while it sells men's shirts alone.
     expect(storeWording({ ...startingSettings, sides: { women: false, men: true } })).toEqual(main)
     // Words written for one side (Settings, Store details) replace the main ones while only that side is open.
     const written = settingsWith({ store: { oneSide: { description: { men: 'Oxford, linen, poplin and denim shirts for men, cut and sewn in India, from ₹699.' }, titleLine: { men: 'shirts for men' } } } })
     const men = storeWording({ ...written, sides: { women: false, men: true } })
-    expect(men.title).toBe('monocuff: shirts for men')
+    expect(men.title).toBe('Stitchford: shirts for men')
     expect(men.description).toMatch(/cut and sewn in India/)
     // A side without words of its own keeps the main words, as does the shop with both sides open.
     expect(storeWording({ ...written, sides: { women: true, men: false } })).toEqual(main)
@@ -225,14 +225,14 @@ describe('the store’s details everywhere', () => {
   it('names the office under the wordmark without saying the store’s name twice', () => {
     const brand = brandOf(startingSettings)
     expect(officeNameUnderWordmark(brand, startingSettings.store.officeName)).toBe('office')
-    expect(officeNameUnderWordmark(brand, '  Monocuff Back Office ')).toBe('Back Office')
+    expect(officeNameUnderWordmark(brand, '  Stitchford Back Office ')).toBe('Back Office')
     // Any other name stays whole, and so does a name that is only the store's.
     expect(officeNameUnderWordmark({ name: 'Loom & Co', wordmark: 'LOOM' }, 'Back office')).toBe('Back office')
-    expect(officeNameUnderWordmark(brand, 'monocuff')).toBe('monocuff')
-    expect(officeNameUnderWordmark(brand, 'monocuffs office')).toBe('monocuffs office')
+    expect(officeNameUnderWordmark(brand, 'Stitchford')).toBe('Stitchford')
+    expect(officeNameUnderWordmark(brand, 'Stitchfords office')).toBe('Stitchfords office')
   })
 
-  // The shop sells men's shirts only (MONOCUFF.md §3): the facts say so whatever the stored sides.
+  // The shop sells men's shirts only (STITCHFORD.md §3): the facts say so whatever the stored sides.
   it('says the shop sells men’s shirts in the side facts, whatever the stored sides', () => {
     const facts = (sides: SiteSettings['sides']) => factValues({ ...startingSettings, sides })
     for (const sides of [{ women: true, men: true }, { women: true, men: false }, { women: false, men: true }]) {
@@ -246,7 +246,7 @@ function omit<T extends object>(value: T, keys: readonly string[]): Record<strin
   return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)))
 }
 
-describe('a Policies document stored before EMI, gift notes, gift cards, alterations, fittings and careers were taken out (MONOCUFF.md §5, §8)', () => {
+describe('a Policies document stored before EMI, gift notes, gift cards, alterations, fittings and careers were taken out (STITCHFORD.md §5, §8)', () => {
   /** As the office saved it then, with an owner's own values beside the starting ones. */
   const older = {
     returnDays: 21,
@@ -288,7 +288,7 @@ describe('a Policies document stored before EMI, gift notes, gift cards, alterat
     const parsed = policiesSettingsSchema.parse(older)
     for (const key of REMOVED) expect(parsed).not.toHaveProperty(key)
     for (const key of REMOVED_PROMISES) expect(parsed.promises).not.toHaveProperty(key)
-    // Saved before the fees and the express switch too: they take the starting values (MONOCUFF.md §5).
+    // Saved before the fees and the express switch too: they take the starting values (STITCHFORD.md §5).
     expect(parsed).toEqual({ ...omit(older, REMOVED), ...STARTING_FEES, promises: omit(older.promises, REMOVED_PROMISES) })
   })
 
@@ -315,11 +315,11 @@ describe('a Policies document stored before EMI, gift notes, gift cards, alterat
   })
 })
 
-describe('contact and menus documents stored before the atelier and the services column were taken out (MONOCUFF.md §8)', () => {
+describe('contact and menus documents stored before the atelier and the services column were taken out (STITCHFORD.md §8)', () => {
   it('still parse, keep every other value and leave out the atelier', () => {
     const older = {
       ...startingSettings.contact,
-      atelier: { name: 'monocuff Atelier', address: '14 Rampart Row, Kala Ghoda, Mumbai 400001', shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai', area: 'Kala Ghoda, Mumbai', city: 'Mumbai' },
+      atelier: { name: 'Stitchford Atelier', address: '14 Rampart Row, Kala Ghoda, Mumbai 400001', shortAddress: '14 Rampart Row, Kala Ghoda, Mumbai', area: 'Kala Ghoda, Mumbai', city: 'Mumbai' },
     }
     const parsed = contactSettingsSchema.parse(older)
     expect(parsed).not.toHaveProperty('atelier')
@@ -345,7 +345,7 @@ describe('contact and menus documents stored before the atelier and the services
 /** The money rules a Policies document saved before them starts with (src/theme/store.ts). */
 const STARTING_FEES = { freeDeliveryFrom: 999_00, standardFee: 79_00, expressOn: false, codFee: 49_00 }
 
-describe('the money rules in a Policies document (MONOCUFF.md §5)', () => {
+describe('the money rules in a Policies document (STITCHFORD.md §5)', () => {
   const current = startingSettings.policies
 
   it('start at free delivery from ₹999, ₹79 below it, express off, cash on delivery to ₹3,000 for ₹49, and 15-day returns', () => {
@@ -409,7 +409,7 @@ describe('the settings forms', () => {
     expect(contactSettingsSchema.parse(contactFromForm(contactToForm(startingSettings.contact)))).toEqual(startingSettings.contact)
     expect(policiesSettingsSchema.parse(policiesFromForm(policiesToForm(startingSettings.policies)))).toEqual(startingSettings.policies)
     expect(deliverySettingsSchema.parse(deliveryFromForm(deliveryToForm(startingSettings.delivery)))).toEqual(startingSettings.delivery)
-    // Amounts in rupees, the express switch as on or off; nothing for EMI, which is not offered (MONOCUFF.md §5).
+    // Amounts in rupees, the express switch as on or off; nothing for EMI, which is not offered (STITCHFORD.md §5).
     expect(policiesToForm(startingSettings.policies)).toMatchObject({
       freeDeliveryFrom: '999',
       standardFee: '79',

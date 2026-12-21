@@ -202,7 +202,7 @@ export function swatchAlt(fabric: { name: string; swatchAlt?: string | null }): 
  * The caption under a fabric's large swatch (the home page's fabric story and the fabric's own page),
  * below the picture and never on it: what it shows, then its credit (DESIGN.md §14). A generated
  * swatch says it is an illustration ("Oxford cotton, close up. An illustration until photography is
- * ready.", MONOCUFF.md §2.7) and a credited photograph names its photographer. With no credit to
+ * ready.", STITCHFORD.md §2.7) and a credited photograph names its photographer. With no credit to
  * give there is no caption: the fabric's name heads the words beside it.
  */
 export function swatchCaption(fabric: { name: string }, credit: string | null): string | null {
@@ -244,7 +244,7 @@ export function fabricWording<F extends { usedFor: string | null; description: s
 /**
  * How /fabrics lays out its swatches from 1080 px: six or more in today's auto-fill grid
  * (`auto`), three or four in that many equal columns (`columns`), one or two in the first columns
- * of a three-column grid with the closing line beside them (`beside`). Five (monocuff's shirt
+ * of a three-column grid with the closing line beside them (`beside`). Five (Stitchford's shirt
  * cloths) share one row from 768 px, where three columns would leave two of them a row with an
  * empty column (and four columns at 1080 px one alone). Phones keep two columns whatever the
  * count, and tablets three for every other count.

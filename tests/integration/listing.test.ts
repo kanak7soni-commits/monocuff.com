@@ -34,7 +34,7 @@ describe('collections', () => {
     const params = await getCollectionParams()
     const categories = await getCategories('men')
     expect(params.filter((p) => p.side === 'men').map((p) => p.category)).toEqual([...categories.map((c) => c.slug), 'new-in', 'sale'])
-    // The shop sells men only (MONOCUFF.md §3).
+    // The shop sells men only (STITCHFORD.md §3).
     expect(params.filter((p) => p.side === 'women')).toEqual([])
     expect(await getCollectionParams({ everySide: true })).toEqual(params)
   })

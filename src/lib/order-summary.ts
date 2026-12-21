@@ -140,7 +140,7 @@ export const REPLACED_BY_NEW_ORDER = 'Replaced by a new order'
 
 /**
  * The ways an order is paid: UPI, card, net banking and cash on delivery. EMI is not offered
- * (MONOCUFF.md §5); the database's type still holds the value for older payments
+ * (STITCHFORD.md §5); the database's type still holds the value for older payments
  * (src/server/db/schema.ts), and the words below read such a payment as the card it was made on.
  */
 export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'cod'

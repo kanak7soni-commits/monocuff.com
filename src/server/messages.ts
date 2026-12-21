@@ -18,7 +18,7 @@ import { getSettings } from './site'
 /**
  * Every message to a customer goes through the outbox. With MESSAGE_PROVIDER=outbox nothing
  * leaves the building; a real SMS, WhatsApp or email sender reads unsent rows and delivers them.
- * Wording follows monocuff's voice (design/MONOCUFF.md §2.5, design/DESIGN.md §13): plain, warm and
+ * Wording follows Stitchford's voice (design/STITCHFORD.md §2.5, design/DESIGN.md §13): plain, warm and
  * specific, the facts of the order first, help with size before anything else, no marketing tone in
  * service messages. Each message names the shop in its first words; an email also ends with how to
  * reach customer care and who wrote it (`signOff`), while an SMS or WhatsApp message stays short.
@@ -159,7 +159,7 @@ const callUs = (s: SiteSettings) => `If you have a question, call or WhatsApp us
 
 /** The GST tax invoice as the dispatch email carries it: the facts of the printed invoice, in plain text. */
 export interface InvoiceForMessage {
-  /** "MC/2026-27/0421" */
+  /** "SF/2026-27/0421" */
   number: string
   /** "29 October 2026" */
   date: string

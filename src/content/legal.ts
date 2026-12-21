@@ -1,6 +1,6 @@
 /**
  * Legal pages: /legal/terms, /legal/privacy, /legal/cookies, /legal/accessibility and
- * /legal/grievance, written for monocuff and for what India asks of an online seller of its own goods
+ * /legal/grievance, written for Stitchford and for what India asks of an online seller of its own goods
  * (an inventory e-commerce entity): the Consumer Protection Act, 2019 and the Consumer Protection
  * (E-Commerce) Rules, 2020 (the seller's legal name, address and contacts, a Grievance Officer who
  * acknowledges a complaint within 48 hours with a reference number the customer can follow it by
@@ -12,7 +12,7 @@
  * collected and why, consent and its withdrawal, the person's rights, the policy in a language of
  * the Eighth Schedule, the contact for questions, breach notice and how to complain to the Data
  * Protection Board). Every money and time fact is a fact (src/lib/site/facts.ts). The pages are for
- * the owner's lawyer to confirm before launch (MONOCUFF.md §11), with the stand-ins of DESIGN.md §16
+ * the owner's lawyer to confirm before launch (STITCHFORD.md §11), with the stand-ins of DESIGN.md §16
  * (the company, its address, GSTIN and Grievance Officer) replaced, the payment partner named with
  * its contact details once one is connected, and the 2026 amendment's other duties in place (the
  * prior price of a reduction, the yearly self-audit certificate, the National Consumer Helpline).

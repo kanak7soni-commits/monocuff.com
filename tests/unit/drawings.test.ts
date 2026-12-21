@@ -1,6 +1,6 @@
 /**
  * The drawings the shop serves as files (src/lib/drawings, written by scripts/drawings/write.ts): the
- * home page's cuff (MONOCUFF.md §2.7) and the size guide's shirt with the tape (§2.6). Each file is
+ * home page's cuff (STITCHFORD.md §2.7) and the size guide's shirt with the tape (§2.6). Each file is
  * what the code draws in tokens.css's starting colours, so a change to either shows here until the
  * script is run again, and each is recorded in images.json with its size.
  */
@@ -47,7 +47,7 @@ describe('the hero: the cuff', () => {
     for (const other of [book.colours['bengal-red'], book.colours['madras-green-deep']]) expect(cuff.svg).not.toContain(other)
   })
 
-  it('is described by what it shows, without naming the green thread production does not sew yet (MONOCUFF.md §2.6)', () => {
+  it('is described by what it shows, without naming the green thread production does not sew yet (STITCHFORD.md §2.6)', () => {
     expect(CUFF_ALT).toMatch(/^Drawing of the cuff of a sky blue Oxford shirt/)
     expect(CUFF_ALT).not.toMatch(/green|thread|stitch/i)
     for (const rule of [EXCLAMATION, COMPLIMENTARY, NOT_OFFERED, HYPE, OLD_SHOP]) expect(rule.test(CUFF_ALT), String(rule)).toBe(false)

@@ -1,5 +1,5 @@
 /**
- * The home page's hero (design/brand/imagery.md, MONOCUFF.md §2.7): one detail, large, the cuff of a
+ * The home page's hero (design/brand/imagery.md, STITCHFORD.md §2.7): one detail, large, the cuff of a
  * sky Oxford shirt closed with its white button, the button cross-stitched in madras green, the one
  * place the brand colour touches the shirt. A sleeve enters from the top edge, leaning about 7°, with
  * its placket and small button and two pleats where it meets the cuff; the cuff has rounded corners,
@@ -9,7 +9,7 @@
  * with the upper right left calm, so the 4 : 5 frame beside the headline and the phone's wide crop
  * (home.module.css; the starting crop is in src/content/campaign.ts) both keep it whole. Words never
  * sit on it. scripts/drawings/write.ts writes it to public/images/drawings/shirt-cuff.svg; the copy
- * rules keep customer words from naming the green thread until production sews it (MONOCUFF.md §2.6).
+ * rules keep customer words from naming the green thread until production sews it (STITCHFORD.md §2.6).
  * Pure.
  */
 

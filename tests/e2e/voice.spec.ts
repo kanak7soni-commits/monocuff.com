@@ -3,13 +3,13 @@ import { expectProfessionalCopy } from './helpers'
 import { VOICE_RULES } from '../voice'
 
 /*
- * The rendered pages in monocuff's voice (design/MONOCUFF.md §2.5, §8; design/DESIGN.md §13), on a
+ * The rendered pages in Stitchford's voice (design/STITCHFORD.md §2.5, §8; design/DESIGN.md §13), on a
  * production build at 1440 px (desktop project) and 390 px (phone project): the home page, a
  * collection, a product, the bag and checkout with a shirt in the bag, the help and legal pages,
  * About, the journal and a guide, the fabrics, Track an order and the 404. Nothing a customer reads
  * there (the visible words, the alt text, aria-labels and titles a screen reader announces, the
  * browser tab's title and what search results and link previews show) holds an exclamation mark,
- * says "complimentary", offers a service monocuff does not, uses a hype word or names the old
+ * says "complimentary", offers a service Stitchford does not, uses a hype word or names the old
  * shop's products and places. tests/unit/starting-words.test.ts checks the same rules (tests/voice.ts)
  * on the starting words before they reach a page; every page also passes the house copy rules of
  * expectProfessionalCopy.

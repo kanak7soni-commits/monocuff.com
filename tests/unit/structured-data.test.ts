@@ -26,7 +26,7 @@ import {
 import type { ProductData } from '@/server/catalog'
 import { JsonLd } from '@/ui/JsonLd'
 
-beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.monocuff.com'))
+beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.stitchford.com'))
 afterEach(() => vi.unstubAllEnvs())
 
 const oxfordShirt: ProductLdInput = {
@@ -151,10 +151,10 @@ describe('organisation and website', () => {
     expect(org).toMatchObject({
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      '@id': 'https://www.monocuff.com/#organization',
-      name: 'monocuff',
-      legalName: 'Monocuff Clothing Private Limited',
-      url: 'https://www.monocuff.com/',
+      '@id': 'https://www.stitchford.com/#organization',
+      name: 'Stitchford',
+      legalName: 'Stitchford Clothing Private Limited',
+      url: 'https://www.stitchford.com/',
       taxID: '27ABCDE1234F1Z5',
       address: { addressLocality: 'Mumbai', postalCode: '400001', addressCountry: 'IN' },
     })
@@ -171,11 +171,11 @@ describe('organisation and website', () => {
     const site = websiteJsonLd(S)
     expect(site).toMatchObject({
       '@type': 'WebSite',
-      url: 'https://www.monocuff.com/',
-      publisher: { '@id': 'https://www.monocuff.com/#organization' },
+      url: 'https://www.stitchford.com/',
+      publisher: { '@id': 'https://www.stitchford.com/#organization' },
       potentialAction: {
         '@type': 'SearchAction',
-        target: { '@type': 'EntryPoint', urlTemplate: 'https://www.monocuff.com/search?q={search_term_string}' },
+        target: { '@type': 'EntryPoint', urlTemplate: 'https://www.stitchford.com/search?q={search_term_string}' },
         'query-input': 'required name=search_term_string',
       },
     })
@@ -193,23 +193,23 @@ describe('productJsonLd', () => {
       '@context': 'https://schema.org',
       '@type': 'Product',
       name: 'The Oxford Shirt',
-      url: 'https://www.monocuff.com/products/the-oxford-shirt',
+      url: 'https://www.stitchford.com/products/the-oxford-shirt',
       sku: '0412-09',
-      brand: { '@type': 'Brand', name: 'monocuff' },
+      brand: { '@type': 'Brand', name: 'Stitchford' },
       material: 'Oxford cotton',
       color: 'White, Sky, Pink',
       countryOfOrigin: { '@type': 'Country', name: 'India' },
       audience: { suggestedGender: 'female' },
       offers: {
         '@type': 'Offer',
-        url: 'https://www.monocuff.com/products/the-oxford-shirt',
+        url: 'https://www.stitchford.com/products/the-oxford-shirt',
         priceCurrency: 'INR',
         price: '68500.00',
         availability: 'https://schema.org/InStock',
         itemCondition: 'https://schema.org/NewCondition',
-        seller: { '@type': 'Organization', '@id': 'https://www.monocuff.com/#organization', name: 'monocuff' },
+        seller: { '@type': 'Organization', '@id': 'https://www.stitchford.com/#organization', name: 'Stitchford' },
         hasMerchantReturnPolicy: { merchantReturnDays: 15, returnFees: 'https://schema.org/FreeReturn' },
-        // Free standard delivery at ₹999 or more (MONOCUFF.md §5).
+        // Free standard delivery at ₹999 or more (STITCHFORD.md §5).
         shippingDetails: { shippingRate: { value: '0.00', currency: 'INR' } },
       },
     })
@@ -224,8 +224,8 @@ describe('productJsonLd', () => {
   })
   it('lists photographs only, main image first, as absolute URLs', () => {
     expect(get(productJsonLd(oxfordShirt, S), 'image')).toEqual([
-      'https://www.monocuff.com/images/products/oxford-shirt/1-full-length.jpg',
-      'https://www.monocuff.com/images/products/oxford-shirt/2-front.jpg',
+      'https://www.stitchford.com/images/products/oxford-shirt/1-full-length.jpg',
+      'https://www.stitchford.com/images/products/oxford-shirt/2-front.jpg',
     ])
   })
   it('includes the rating out of five when there are reviews', () => {
@@ -271,8 +271,8 @@ describe('breadcrumbJsonLd', () => {
       { label: 'The Oxford Shirt' },
     ])
     expect(get(doc, 'itemListElement')).toEqual([
-      { '@type': 'ListItem', position: 1, name: 'Women', item: 'https://www.monocuff.com/women' },
-      { '@type': 'ListItem', position: 2, name: 'Oxford shirts', item: 'https://www.monocuff.com/men/oxford-shirts' },
+      { '@type': 'ListItem', position: 1, name: 'Women', item: 'https://www.stitchford.com/women' },
+      { '@type': 'ListItem', position: 2, name: 'Oxford shirts', item: 'https://www.stitchford.com/men/oxford-shirts' },
       { '@type': 'ListItem', position: 3, name: 'The Oxford Shirt', item: undefined },
     ])
   })
@@ -285,13 +285,13 @@ describe('articleJsonLd', () => {
     expect(doc).toMatchObject({
       '@type': 'Article',
       headline: story.title,
-      url: `https://www.monocuff.com${story.href}`,
-      mainEntityOfPage: { '@type': 'WebPage', '@id': `https://www.monocuff.com${story.href}` },
-      image: [`https://www.monocuff.com${story.hero.src}`],
+      url: `https://www.stitchford.com${story.href}`,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': `https://www.stitchford.com${story.href}` },
+      image: [`https://www.stitchford.com${story.hero.src}`],
       datePublished: story.date,
       dateModified: story.date,
       author: [{ '@type': 'Person', name: story.author }],
-      publisher: { '@id': 'https://www.monocuff.com/#organization' },
+      publisher: { '@id': 'https://www.stitchford.com/#organization' },
       articleSection: story.category,
     })
   })

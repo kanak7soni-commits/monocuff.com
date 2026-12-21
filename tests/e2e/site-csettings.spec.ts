@@ -13,8 +13,8 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 
 /** The screens this spec changes, by document key. */
 const SCREENS = {
@@ -199,7 +199,7 @@ test('a link added to the menu shows in the header and the phone menu at once', 
 
 test('express: switched on in Policies with its fee changed, followed by the product page’s delivery check and checkout’s order summary', async ({ page, browser }) => {
   await signIn(page, 'owner', '/admin/settings/policies')
-  // Express starts switched off (MONOCUFF.md §5).
+  // Express starts switched off (STITCHFORD.md §5).
   const offered = page.getByLabel('Express delivery', { exact: true })
   await expect(offered).toHaveValue('off')
   await offered.selectOption({ label: 'Offered' })
@@ -274,20 +274,20 @@ test('the store’s name and wordmark: changed in Store details, followed by the
   // The header's wordmark is in the static shell: it follows at once too, set as text, since the drawing spells the old name.
   await expect(shop.getByRole('link', { name: 'Loom, home' }).first()).toHaveText('LOOM')
   await expect(shop.getByRole('banner').locator('svg[data-wordmark="drawn"]')).toHaveCount(0)
-  await expect(shop.getByRole('link', { name: 'monocuff, home' })).toHaveCount(0)
-  await expect(shop.getByRole('contentinfo').getByText('monocuff', { exact: true })).toHaveCount(0)
+  await expect(shop.getByRole('link', { name: 'Stitchford, home' })).toHaveCount(0)
+  await expect(shop.getByRole('contentinfo').getByText('Stitchford', { exact: true })).toHaveCount(0)
   await expect(shop.getByRole('contentinfo').getByText('LOOM', { exact: true }).first()).toBeAttached()
 
   await restoreStarting(page)
   await shop.goto('/help/delivery')
-  await expect(shop).toHaveTitle('Delivery | monocuff')
-  // The starting wordmark is drawn again (MONOCUFF.md §2.2).
-  await expect(shop.getByRole('link', { name: 'monocuff, home' }).first().locator('svg[data-wordmark="drawn"]')).toBeVisible()
+  await expect(shop).toHaveTitle('Delivery | Stitchford')
+  // The starting wordmark is drawn again (STITCHFORD.md §2.2).
+  await expect(shop.getByRole('link', { name: 'Stitchford, home' }).first().locator('svg[data-wordmark="drawn"]')).toBeVisible()
   await shop.close()
 })
 
 test('an assistant sees the money rules without changing them', async ({ page }) => {
-  // Owners and managers change the money rules; assistants see them (MONOCUFF.md §5).
+  // Owners and managers change the money rules; assistants see them (STITCHFORD.md §5).
   await signIn(page, 'assistant', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
   await expect(page.getByText('You can see these settings but not change them. Only managers and owners can.')).toBeVisible()
@@ -298,7 +298,7 @@ test('an assistant sees the money rules without changing them', async ({ page })
 })
 
 test('a manager changes the policies, and sees the store’s other settings without changing them', async ({ page }) => {
-  // The money rules are owners' and managers' (MONOCUFF.md §5).
+  // The money rules are owners' and managers' (STITCHFORD.md §5).
   await signIn(page, 'manager', '/admin/settings/policies')
   await expect(page.getByRole('heading', { level: 1, name: 'Policies' })).toBeVisible()
   await expect(page.getByText('You can see these settings but not change them.', { exact: false })).toHaveCount(0)

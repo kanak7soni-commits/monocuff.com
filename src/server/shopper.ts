@@ -105,7 +105,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
       const product = slug ? await getProduct(slug) : null
       if (!product) return null
       const colour = product.colours.find((c) => c.id === entry.colourId) ?? product.colours[0]
-      // The colour saved, in its own photograph: photographs belong to their colour (MONOCUFF.md §4.5).
+      // The colour saved, in its own photograph: photographs belong to their colour (STITCHFORD.md §4.5).
       const image =
         leadPhotographs(
           imageRows.filter((i) => i.productId === product.id),

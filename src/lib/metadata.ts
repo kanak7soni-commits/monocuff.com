@@ -14,7 +14,7 @@
  *     path: '/men/oxford-shirts',
  *   })
  *
- * The root layout's title template adds " | monocuff" to `title`. Next.js replaces `openGraph`
+ * The root layout's title template adds " | Stitchford" to `title`. Next.js replaces `openGraph`
  * and `twitter` wholesale when a page sets them, so `pageMetadata` always fills in the site
  * name, locale and a share image. The store's name is a live setting (Settings, Store details):
  * pages pass it as `siteName` from `getSettings()` (in `generateMetadata`), and the root layout's
@@ -27,10 +27,10 @@ import { staticImage } from './images'
 
 export const DEFAULT_SITE_URL = 'http://localhost:3000'
 
-/** The separator between a page title and the store name, as on the boards ("Page not found | monocuff"). */
+/** The separator between a page title and the store name, as on the boards ("Page not found | Stitchford"). */
 export const TITLE_SEPARATOR = ' | '
 
-/** For the root layout: `title: { default: …, template: titleTemplate(name) }` ("%s | monocuff"). */
+/** For the root layout: `title: { default: …, template: titleTemplate(name) }` ("%s | Stitchford"). */
 export function titleTemplate(storeName: string): string {
   return `%s${TITLE_SEPARATOR}${storeName}`
 }
@@ -40,7 +40,7 @@ export const OG_LOCALE = 'en_IN'
 
 /**
  * The site's origin (and base path, if any) without a trailing slash, from SITE_URL (or, on
- * Vercel, the project's production address): "https://www.monocuff.com". Falls back to
+ * Vercel, the project's production address): "https://www.stitchford.com". Falls back to
  * http://localhost:3000 when neither is set or SITE_URL is not an http(s) address.
  */
 export function siteUrl(): string {
@@ -57,7 +57,7 @@ export function siteUrl(): string {
 }
 
 /**
- * An absolute address on this site: "/men/oxford-shirts" → "https://www.monocuff.com/men/oxford-shirts".
+ * An absolute address on this site: "/men/oxford-shirts" → "https://www.stitchford.com/men/oxford-shirts".
  * Addresses that are already absolute (http, https) are returned unchanged.
  */
 export function absoluteUrl(path = '/'): string {
@@ -83,7 +83,7 @@ export function canonicalUrl(path: string): string {
 }
 
 /**
- * A full document title: "The Oxford Shirt in Oxford cotton | monocuff". Use it where the root
+ * A full document title: "The Oxford Shirt in Oxford cotton | Stitchford". Use it where the root
  * layout's template does not apply (`title.absolute`, the global error page). Without a title,
  * or when the title is already the store name, it returns the store name alone.
  */
@@ -107,7 +107,7 @@ export interface ShareImage {
 const DEFAULT_SHARE_SRC = '/images/brand/share.png'
 
 /**
- * The share image used when a page has no photograph of its own (MONOCUFF.md §2.2): 1200 × 630,
+ * The share image used when a page has no photograph of its own (STITCHFORD.md §2.2): 1200 × 630,
  * the wordmark above "We only make shirts." on the page ground, rendered by
  * scripts/brand/icons.mjs. Products and journal stories share their own photographs.
  */
@@ -161,7 +161,7 @@ export function openGraphImage(image: ShareImage = defaultShareImage()) {
  * Site-wide defaults for the root layout's `metadata`: the title template, description,
  * `metadataBase`, and Open Graph and Twitter defaults including the share image. `name` and
  * `description` are the store's live settings; `title` is the browser tab's title on a page with
- * none of its own ("monocuff: men’s shirts").
+ * none of its own ("Stitchford: men’s shirts").
  */
 export function siteMetadata({ name, description, title = name }: { name: string; description: string; title?: string }): Metadata {
   const image = openGraphImage(defaultShareImage())
@@ -187,7 +187,7 @@ export function siteMetadata({ name, description, title = name }: { name: string
 /* ───────────────────────── Per-page metadata ───────────────────────── */
 
 export interface PageMetadataInput {
-  /** The page title without the store name; the layout template adds " | monocuff". */
+  /** The page title without the store name; the layout template adds " | Stitchford". */
   title: string
   /** One or two plain sentences, under 160 characters. */
   description: string

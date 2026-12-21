@@ -247,7 +247,7 @@ describe('journal stories', () => {
     expect(getStory('oxford-poplin-or-linen')?.readMinutes).toBe(5)
   })
 
-  it('holds exactly three shirt guides, one of each kind, newest first, in place of the coat and knitwear stories (MONOCUFF.md §8)', () => {
+  it('holds exactly three shirt guides, one of each kind, newest first, in place of the coat and knitwear stories (STITCHFORD.md §8)', () => {
     expect(journalStories.map((s) => s.slug)).toEqual(['how-a-shirt-should-fit', 'caring-for-cotton-and-linen', 'oxford-poplin-or-linen'])
     expect(journalStories.map((s) => s.category)).toEqual(['Fit', 'Care', 'Fabric'])
     for (const old of ['making-the-reading-coat', 'wool-that-lasts', 'why-we-cut-one-layer-at-a-time', 'what-happens-at-a-fitting']) expect(getStory(old), old).toBeUndefined()
@@ -271,7 +271,7 @@ describe('journal stories', () => {
       ['oxford-poplin-or-linen', 'caring-for-cotton-and-linen'],
     ])
     for (const s of journalStories) {
-      // A photograph of shirts or shirt cloth (MONOCUFF.md §4.5), credited under it, so the byline
+      // A photograph of shirts or shirt cloth (STITCHFORD.md §4.5), credited under it, so the byline
       // names no photographer.
       expect(s.hero.src, s.slug).toMatch(/^\/images\/editorial\//)
       expect(s.photographer, s.slug).toBeUndefined()
@@ -375,10 +375,10 @@ const BANNED: [RegExp, string][] = [
   [/\bsave for later\b/i, 'glossary: Wishlist'],
   [/\blog ?in\b|\blog-in\b/i, 'glossary: Sign in'],
   [/\b(curated|elevated?|timeless)\b/i, 'copy to avoid'],
-  // MONOCUFF.md §2.5, §8: Free is the word for anything without a charge, in prose too.
+  // STITCHFORD.md §2.5, §8: Free is the word for anything without a charge, in prose too.
   [/\bcomplimentary\b/i, 'Free, not Complimentary'],
-  // MONOCUFF.md §8: no fittings, alterations, repairs, atelier, careers, gifting or client advisor.
-  [/\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b/i, 'offers what monocuff does not'],
+  // STITCHFORD.md §8: no fittings, alterations, repairs, atelier, careers, gifting or client advisor.
+  [/\balterations?\b|\bfittings\b|\b(a|video) fitting\b|\brepairs\b|\bwe (alter|repair)\b|\batelier\b|\bcareers\b|\bclient (advisors?|services)\b|\bdiwali\b|\bgifting\b/i, 'offers what Stitchford does not'],
   [/\bRs\.?\s?\d|\bINR\s?\d|\$\s?\d/, 'amount not written as ₹'],
   [/₹\s\d/, 'space after ₹'],
   [/\b\d{1,2}(:\d{2})?(am|pm)\b/i, 'time without a space ("10 am")'],
@@ -490,7 +490,7 @@ describe('photographs', () => {
     const entries = Object.entries(images as Record<string, BuiltInImage>)
     // The store's own pictures (flat-lays, swatches, drawings, the share image) are credited to it
     // and carry no source; every other picture is a photograph with its page.
-    const photographs = entries.filter(([, v]) => v.credit !== 'monocuff')
+    const photographs = entries.filter(([, v]) => v.credit !== 'Stitchford')
     expect(photographs.length).toBeGreaterThan(0)
     expect(creditedPhotographs.map((p) => p.src)).toEqual(photographs.map(([src]) => src))
 

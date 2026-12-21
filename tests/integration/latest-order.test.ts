@@ -35,13 +35,13 @@ describe('the latest order after signing in', () => {
   it("is Ananya's parcel on its way, as on the SignIn board", async () => {
     await signIn('+919820041873')
     expect(await getLatestOrderNote(monday)).toEqual({
-      number: 'MC-0396',
+      number: 'SF-0396',
       item: 'The Denim Shirt in Indigo, size L (42)',
-      meta: 'Order MC-0396, placed 21 October. Arrives Tuesday 27 October.',
-      href: '/account/orders/MC-0396',
+      meta: 'Order SF-0396, placed 21 October. Arrives Tuesday 27 October.',
+      href: '/account/orders/SF-0396',
       linkLabel: 'Track this order',
     })
-    expect((await latestOrderAction())?.number).toBe('MC-0396')
+    expect((await latestOrderAction())?.number).toBe('SF-0396')
   })
 
   it('is nothing for a customer who has not ordered', async () => {

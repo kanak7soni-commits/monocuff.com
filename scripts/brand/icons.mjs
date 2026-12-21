@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * monocuff's icons and share image, rendered from the brand's drawings in design/brand
- * (MONOCUFF.md §2.2). Run it after changing logo-mark.svg or share.svg:
+ * Stitchford's icons and share image, rendered from the brand's drawings in design/brand
+ * (STITCHFORD.md §2.2). Run it after changing logo-mark.svg or share.svg:
  *
  *   node scripts/brand/icons.mjs
  *
@@ -13,7 +13,7 @@
  *   public/images/brand/icon-512.png
  *   public/images/brand/icon-maskable-512.png the button inside the safe zone, for launchers that crop
  *   public/images/brand/share.png             1200 x 630, the share image (src/lib/metadata.ts)
- * and records the share image's size in src/data/images.json (credit "monocuff", so it is never
+ * and records the share image's size in src/data/images.json (credit "Stitchford", so it is never
  * credited as a photograph).
  *
  * The mark is drawn on a 32-unit grid, so each size is rendered from the drawing at that size
@@ -94,7 +94,7 @@ writeFileSync(at('public', 'images', 'brand', 'share.png'), share)
 // The share image's size for next/image and Open Graph (staticImage), kept in key order.
 const imagesFile = at('src', 'data', 'images.json')
 const images = JSON.parse(readFileSync(imagesFile, 'utf8'))
-images['/images/brand/share.png'] = { credit: 'monocuff', height, width }
+images['/images/brand/share.png'] = { credit: 'Stitchford', height, width }
 const sorted = Object.fromEntries(Object.keys(images).sort().map((key) => [key, images[key]]))
 writeFileSync(imagesFile, `${JSON.stringify(sorted, null, 1)}\n`)
 

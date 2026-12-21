@@ -1,6 +1,6 @@
 # shirtgen
 
-Studio flat-lay images of shirts for monocuff, made from a JSON catalogue until the shirts are
+Studio flat-lay images of shirts for Stitchford, made from a JSON catalogue until the shirts are
 photographed. Each shirt lies flat on seamless paper (`#E1E5E2`, falling off about 4% towards the
 lower right), lit by one large soft source from the upper left with a fill from the right, and casts
 a soft contact shadow below and to the right. The cloth is woven procedurally to the colourway's
@@ -32,7 +32,7 @@ npm run db:seed                         # load the catalogue with its photograph
 - `fabrics/<cloth>.jpg` to `public/images/fabrics/<fabric slug>.jpg` (oxford is `oxford-cotton`,
   poplin `cotton-poplin`; the others keep their name),
 
-and writes each file's width and height into `src/data/images.json` with the credit `monocuff`
+and writes each file's width and height into `src/data/images.json` with the credit `Stitchford`
 (the store's own images, which the credits page leaves out). The seed (`src/server/data/catalogue.ts`)
 names the same files for each colour: front is the main photograph, back the alternate, collar
 and cuff the details, and alt text that describes each one. A product or colour added here needs

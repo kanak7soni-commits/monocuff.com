@@ -10,12 +10,12 @@ import { store } from '@/theme/store'
  * Every first path segment the shop answers to. Anything else is answered with the 404 page here,
  * before rendering starts: once a page has begun streaming its static shell (as the /[side] route
  * does for an unknown value), the status is already 200 and can no longer become 404. The shop
- * sells men only (MONOCUFF.md §3), so /women and its addresses are ordinary unknown addresses.
+ * sells men only (STITCHFORD.md §3), so /women and its addresses are ordinary unknown addresses.
  *
- * The pages of what monocuff does not offer (MONOCUFF.md §8) answer 404 in the same way, never a
+ * The pages of what Stitchford does not offer (STITCHFORD.md §8) answer 404 in the same way, never a
  * redirect: /services (fittings, alterations and repairs) is no longer a section, and /about/atelier,
  * /about/careers and the fitting story are gone from the written pages, so the section check below
- * finds no page there. monocuff never published them, so no link outside leads to them, and moving
+ * finds no page there. Stitchford never published them, so no link outside leads to them, and moving
  * someone looking for a fitting or a job to another page would show them something they did not
  * ask for.
  */
@@ -155,7 +155,7 @@ async function editorialPaths(maxAge = COLLECTIONS_TTL_MS): Promise<Map<string, 
 
 /*
  * Which sides are open, read straight from the database and kept for a minute like the lists
- * above. The shop sells men only (MONOCUFF.md §3) and nothing in the office can open women, so this
+ * above. The shop sells men only (STITCHFORD.md §3) and nothing in the office can open women, so this
  * is men only; if it cannot be read, the shop is men only all the same.
  */
 let sides: { at: number; scope: ShopScope } | null = null
@@ -196,7 +196,7 @@ export async function proxy(request: NextRequest) {
   const answer = (response: NextResponse) => forgetSideCookie(request, response, scope)
   const notFoundPage = () => NextResponse.rewrite(new URL('/_not-found', request.url))
 
-  // The bare address is the home page (MONOCUFF.md §3).
+  // The bare address is the home page (STITCHFORD.md §3).
   if (pathname === '/') return answer(NextResponse.next())
   if (!KNOWN_FIRST_SEGMENTS.has(first)) return answer(notFoundPage())
 

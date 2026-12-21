@@ -30,7 +30,7 @@ import { refusalFor, type StaffViewer } from './session'
  * a JPEG at quality 86 with no camera metadata (no location), through the file storage
  * (src/server/storage). The width and height stored are the saved file's.
  *
- * Photographs belong to the colour they show (design/MONOCUFF.md §4.5), or to every colour. Each
+ * Photographs belong to the colour they show (design/STITCHFORD.md §4.5), or to every colour. Each
  * colour, and the product for every colour, has one main photograph (cards, the bag, and the first
  * of that colour's gallery) and one second view; choosing either for a photograph moves the previous
  * one of the same colour to the gallery. While a product is in the shop its last main photograph

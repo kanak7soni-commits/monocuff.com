@@ -75,7 +75,7 @@ function ownPayment(detail: OrderDetail): Payment | null {
 /** "₹68,500 was paid; ₹12,800 has been refunded." (and what is recorded but not yet paid back) */
 function paidNote(detail: OrderDetail): string {
   const { paid, processed, pending } = detail.money
-  // The fees were paid with the goods (MONOCUFF.md §5): a return refunds the goods only, so say what they were.
+  // The fees were paid with the goods (STITCHFORD.md §5): a return refunds the goods only, so say what they were.
   const { deliveryFee, codFee } = detail.order
   const fees = [deliveryFee ? `${formatINR(deliveryFee)} for delivery` : null, codFee ? `${formatINR(codFee)} for cash on delivery` : null].filter(Boolean)
   const parts = [`${formatINR(paid)} was paid${paid > 0 && fees.length ? `, including ${fees.join(' and ')}` : ''}`]

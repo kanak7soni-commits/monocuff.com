@@ -60,7 +60,7 @@ export function scopeForState(state: ShopState): ShopScope {
 export const BOTH_OPEN: ShopScope = scopeForState('both')
 
 /**
- * Men only: the shop as it is (MONOCUFF.md §3). Nothing in the office can open women, so this is
+ * Men only: the shop as it is (STITCHFORD.md §3). Nothing in the office can open women, so this is
  * also the fallback wherever the stored setting cannot be read (the proxy, back-in-stock, the office).
  */
 export const MEN_ONLY: ShopScope = scopeForState('men')
@@ -241,7 +241,7 @@ export function searchLede(): string {
   return 'Search by name, fabric or colour.'
 }
 
-/** The search page's meta description: the shop sells men's shirts only (MONOCUFF.md §3). */
+/** The search page's meta description: the shop sells men's shirts only (STITCHFORD.md §3). */
 export function searchDescription(name: string): string {
   return `Search ${name} for men’s shirts in Oxford cotton, linen, poplin and denim.`
 }

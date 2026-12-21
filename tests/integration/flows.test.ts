@@ -193,9 +193,9 @@ describe('returns', () => {
     const [ananya] = await db.select().from(users).where(eq(users.mobile, '+919820041873'))
     await signInAs(ananya!.id)
 
-    // Ten days after MC-0371 was delivered on 6 October: inside the 15-day window (MONOCUFF.md §5).
+    // Ten days after SF-0371 was delivered on 6 October: inside the 15-day window (STITCHFORD.md §5).
     const now = new Date('2026-10-16T06:00:00Z')
-    const info = await getReturnable('MC-0371', now)
+    const info = await getReturnable('SF-0371', now)
     expect(info!.open).toBe(true)
     const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!
     const returned = info!.lines.find((l) => l.name === 'The Madras Check Shirt')!
@@ -204,13 +204,13 @@ describe('returns', () => {
     expect(returned.inReturn?.number).toBe('RT-0119')
 
     const done = await requestReturn(
-      { orderNumber: 'MC-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
+      { orderNumber: 'SF-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }], pickupDate: info!.pickupDates[0], refundTo: 'original' },
       now,
     )
     expect(done.ok).toBe(true)
     if (done.ok) expect(done.returnNumber).toBe('RT-0120')
 
-    const old = await getReturnable('MC-0322', now)
+    const old = await getReturnable('SF-0322', now)
     expect(old!.open).toBe(false)
   })
 })

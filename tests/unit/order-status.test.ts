@@ -74,7 +74,7 @@ describe('the tracking timeline for an order', () => {
   it('shows a packed order as packed, done, when it knows when it was packed', () => {
     const packedAt = ist('2026-10-26T15:30:00')
     const t = timelineFor({ ...base, status: 'packed', shipmentEvents: null, packedAt })!
-    // Packed, with no place: monocuff has no atelier to name (MONOCUFF.md §8).
+    // Packed, with no place: Stitchford has no atelier to name (STITCHFORD.md §8).
     expect(t.events).toEqual([
       { at: placed.toISOString(), label: 'Order placed' },
       { at: packedAt.toISOString(), label: 'Packed' },

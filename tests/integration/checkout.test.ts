@@ -139,7 +139,7 @@ describe('getDeliveryTotals', () => {
     // Cash on delivery adds its ₹49 fee, with 5% GST inside it (the shirt's rate).
     expect(standard.cod).toMatchObject({ deliveryFee: 0, codFee: 49_00, codFeeTax: 2_33, total: 1_248_00 })
     expect(standard.cod.tax - standard.online.tax).toBe(2_33)
-    // Express is switched off to start with (MONOCUFF.md §5): nothing priced for it.
+    // Express is switched off to start with (STITCHFORD.md §5): nothing priced for it.
     expect(express).toBeNull()
     const on = await getDeliveryTotals(cart, { ...STARTING_RULES, expressOn: true })
     expect(on.express!.online).toMatchObject({ delivery: 'express', deliveryFee: 149_00, deliveryFeeTax: 7_10, total: 1_348_00 })
@@ -150,7 +150,7 @@ describe('getDeliveryTotals', () => {
     // Over the limit for cash, the totals say so.
     const strict = await getDeliveryTotals(cart, { ...STARTING_RULES, codMaxOrder: 1_000_00 })
     expect(strict.standard.online.codAvailable).toBe(false)
-    // EMI is not offered (MONOCUFF.md §5): no figure for it, whatever the total.
+    // EMI is not offered (STITCHFORD.md §5): no figure for it, whatever the total.
     expect(standard.online).not.toHaveProperty('emiFrom')
   })
 
@@ -172,7 +172,7 @@ describe('getDeliveryTotals', () => {
   })
 })
 
-describe('EMI, which the shop does not offer (MONOCUFF.md §5)', () => {
+describe('EMI, which the shop does not offer (STITCHFORD.md §5)', () => {
   const emi = { method: 'emi', bank: 'HDFC Bank', months: 6 }
 
   it('is refused when an order is placed, before anything is held or charged', async () => {
@@ -217,7 +217,7 @@ describe('EMI, which the shop does not offer (MONOCUFF.md §5)', () => {
   })
 })
 
-describe('gift wrap and gift notes, which the shop does not offer (MONOCUFF.md §5)', () => {
+describe('gift wrap and gift notes, which the shop does not offer (STITCHFORD.md §5)', () => {
   it('places an order sent with a gift note as any other, keeping nothing of it', async () => {
     const shirt = await variantId('the-oxford-shirt', 'M')
     await addToBag(shirt.id)
@@ -249,7 +249,7 @@ describe('getPaymentPage', () => {
       qr: null,
       hostedPageUrl: null,
       methodDetail: 'UPI, meera@okhdfcbank',
-      payee: 'Monocuff Clothing Private Limited',
+      payee: 'Stitchford Clothing Private Limited',
       order: { number: placed.orderNumber, payable: true, city: 'Bengaluru', pin: '560001', itemCount: 1 },
     })
     expect(new Date(view!.expiresAt!).getTime()).toBeGreaterThan(Date.now())
@@ -314,8 +314,8 @@ describe('setOrderWhatsappUpdates', () => {
       .where(and(eq(outbox.template, 'order-confirmed'), eq(outbox.channel, 'sms')))
       .orderBy(desc(outbox.createdAt))
       .limit(1)
-    expect(sms!.body).toContain(`Your monocuff order ${placed.orderNumber} is confirmed.`)
-    // The Oxford Shirt at ₹999 travels free; paying in cash adds the ₹49 fee (MONOCUFF.md §5).
+    expect(sms!.body).toContain(`Your Stitchford order ${placed.orderNumber} is confirmed.`)
+    // The Oxford Shirt at ₹999 travels free; paying in cash adds the ₹49 fee (STITCHFORD.md §5).
     expect(sms!.body).toContain('please keep ₹1,048 ready in cash for the courier (with free delivery and ₹49 for cash on delivery).')
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
@@ -409,7 +409,7 @@ describe('checking out the same bag again', () => {
   })
 })
 
-describe('the fees on a placed order (MONOCUFF.md §5)', () => {
+describe('the fees on a placed order (STITCHFORD.md §5)', () => {
   it('keeps the delivery fee and its GST with the order, and asks for the order’s total', async () => {
     // The Cuban Collar Shirt, ₹699: ₹79 for delivery below ₹999, with 5% GST inside it.
     const cuban = await variantId('the-cuban-collar-shirt', 'M')
@@ -471,16 +471,16 @@ describe('the fees on a placed order (MONOCUFF.md §5)', () => {
     // Run in a transaction that is rolled back, since the statement is for such databases only.
     await expect(
       db.transaction(async (tx) => {
-        await tx.update(orders).set({ deliveryMethod: 'express', deliveryFee: 750_00, deliveryFeeTax: 0, feeGstRate: 18 }).where(eq(orders.number, 'MC-0396'))
+        await tx.update(orders).set({ deliveryMethod: 'express', deliveryFee: 750_00, deliveryFeeTax: 0, feeGstRate: 18 }).where(eq(orders.number, 'SF-0396'))
         await tx.execute(sql.raw(backfill!))
-        const [row] = await tx.select({ tax: orders.deliveryFeeTax, rate: orders.feeGstRate }).from(orders).where(eq(orders.number, 'MC-0396'))
+        const [row] = await tx.select({ tax: orders.deliveryFeeTax, rate: orders.feeGstRate }).from(orders).where(eq(orders.number, 'SF-0396'))
         // ₹750 at 18% inside it: ₹635.59 and ₹114.41, as the order was charged.
         expect(row).toEqual({ tax: 114_41, rate: 18 })
         tx.rollback()
       }),
     ).rejects.toThrow()
     // Rolled back: the seeded order is as it was.
-    const [kept] = await db.select({ fee: orders.deliveryFee, tax: orders.deliveryFeeTax }).from(orders).where(eq(orders.number, 'MC-0396'))
+    const [kept] = await db.select({ fee: orders.deliveryFee, tax: orders.deliveryFeeTax }).from(orders).where(eq(orders.number, 'SF-0396'))
     expect(kept).toEqual({ fee: 0, tax: 0 })
   })
 

@@ -263,7 +263,7 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
         <p className={styles.lookCaption}>
           {look.caption}
           {modelLine ? <> {modelLine}</> : null}
-          {/* A generated flat-lay says it is an illustration (MONOCUFF.md §2.7). */}
+          {/* A generated flat-lay says it is an illustration (STITCHFORD.md §2.7). */}
           {isIllustration(image.src) ? <> {ILLUSTRATION_NOTE}</> : null}
         </p>
         <ul className={styles.lookPieces}>

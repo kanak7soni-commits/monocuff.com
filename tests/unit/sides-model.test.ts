@@ -31,7 +31,7 @@ import {
  * The model of a shop that sells one side or both (spec/SIDES.md §2, §3, §8.1, §10, §12.5, §13,
  * §17): the scope, the sellable rule, addresses and the link guard, the search words, the words of
  * the 404 page and the breadcrumbs, the "no longer available" words, and the share image. The
- * shop sells men only (MONOCUFF.md §3); the machinery stays, pinned to Men, so it is still tested
+ * shop sells men only (STITCHFORD.md §3); the machinery stays, pinned to Men, so it is still tested
  * in every state.
  */
 
@@ -66,7 +66,7 @@ describe('the scope (scopeOf, §2.3)', () => {
     expect(otherSide('men')).toBe('women')
   })
 
-  // Men is the fallback: the shop sells men only (MONOCUFF.md §3).
+  // Men is the fallback: the shop sells men only (STITCHFORD.md §3).
   it('starts a visitor on the side open, else the side last browsed, else Men (homeSide, §17.3)', () => {
     expect(homeSide(both, null)).toBe('men')
     expect(homeSide(both, 'women')).toBe('women')
@@ -172,7 +172,7 @@ describe('addresses and the link guard (sideOfPath, linkIsOpen, §12.5, §17)', 
     expect(linkIsOpen('/fabrics/denim', women, lists)).toBe(false)
     expect(linkIsOpen('/fabrics/irish-linen', women, lists)).toBe(true)
     // Written pages, the shop's own pages, indexes and other sites are open.
-    for (const href of ['/help/size-guide#shirts', '/journal', '/fabrics', '/credits', '/', 'https://wa.me/912240001234', 'mailto:care@monocuff.com']) {
+    for (const href of ['/help/size-guide#shirts', '/journal', '/fabrics', '/credits', '/', 'https://wa.me/912240001234', 'mailto:care@stitchford.com']) {
       expect(linkIsOpen(href, women, lists), href).toBe(true)
     }
     // A list left out is not looked up.
@@ -230,7 +230,7 @@ describe('words that name a side in a search (searchTerms, §8.1)', () => {
 })
 
 describe('the 404 page (§10.3)', () => {
-  // One 404 page in every state: /women addresses are unknown ones (MONOCUFF.md §3).
+  // One 404 page in every state: /women addresses are unknown ones (STITCHFORD.md §3).
   it('offers New in, the first category with items, Track an order and customer care', () => {
     expect(notFoundLinks(men, { name: 'Oxford shirts', slug: 'oxford-shirts' })).toEqual([
       { label: 'New in', href: '/men/new-in' },
@@ -305,7 +305,7 @@ describe('pieces no longer available (§13, §14)', () => {
 })
 
 describe('the default share image (§5.3, §17.5)', () => {
-  // One share image: the shop sells men's shirts only (MONOCUFF.md §3), so it never follows the sides.
+  // One share image: the shop sells men's shirts only (STITCHFORD.md §3), so it never follows the sides.
   it('is the brand’s share image (the wordmark and “We only make shirts.”), not a photograph of a person', () => {
     const share = defaultShareImage()
     expect(share.src).toBe('/images/brand/share.png')
@@ -320,12 +320,12 @@ describe('the default share image (§5.3, §17.5)', () => {
       const first = Array.isArray(images) ? images[0] : images
       return typeof first === 'object' && first && 'url' in first ? String(first.url) : String(first)
     }
-    expect(imageOf(siteMetadata({ name: 'monocuff', description: 'd' }))).toContain('/images/brand/share.png')
-    expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', siteName: 'monocuff' }))).toContain('/images/brand/share.png')
+    expect(imageOf(siteMetadata({ name: 'Stitchford', description: 'd' }))).toContain('/images/brand/share.png')
+    expect(imageOf(pageMetadata({ title: 'Track an order', description: 'd', path: '/track', siteName: 'Stitchford' }))).toContain('/images/brand/share.png')
     const own = { src: '/images/editorial/folded-shirts-on-shelves.jpg', width: 1600, height: 2000, alt: 'Folded shirts stacked on wooden shelves' }
-    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'monocuff', image: own }))).toContain('folded-shirts-on-shelves')
+    expect(imageOf(pageMetadata({ title: 'A story', description: 'd', path: '/journal/x', siteName: 'Stitchford', image: own }))).toContain('folded-shirts-on-shelves')
     // Canonical addresses are the page's own.
-    const a = pageMetadata({ title: 'Oxford shirts', description: 'd', path: '/men/oxford-shirts', siteName: 'monocuff' })
+    const a = pageMetadata({ title: 'Oxford shirts', description: 'd', path: '/men/oxford-shirts', siteName: 'Stitchford' })
     expect(a.alternates?.canonical).toMatch(/\/men\/oxford-shirts$/)
   })
 })

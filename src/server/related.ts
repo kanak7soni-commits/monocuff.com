@@ -32,7 +32,7 @@ export const LOOK_MINIMUM = 2
 
 /**
  * The side whose collections a product belongs to: its own, and for a unisex piece (an older row;
- * the office writes men only) the side open, which is men (design/MONOCUFF.md §3).
+ * the office writes men only) the side open, which is men (design/STITCHFORD.md §3).
  */
 export function sideOf(side: ProductSide, scope?: ShopScope): Side {
   return listedSide(side, scope ?? MEN_ONLY)

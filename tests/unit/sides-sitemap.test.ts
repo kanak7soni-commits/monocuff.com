@@ -7,7 +7,7 @@ import { startingSettings } from '@/lib/site/starting-settings'
  * /sitemap.xml and /robots.txt with one side off (spec/SIDES.md §17.1, §17.4): only the side open,
  * the products on sale and the stories shown; a side turned on again dated the moment it came back;
  * robots unchanged (closed addresses are not disallowed, so crawlers see their 404 and drop them).
- * The shop sells men only (MONOCUFF.md §3): its home page is the bare address, and the women's
+ * The shop sells men only (STITCHFORD.md §3): its home page is the bare address, and the women's
  * rows below are made up, to show they stay out.
  */
 
@@ -47,7 +47,7 @@ vi.mock('@/server/site/sides', () => ({
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
 
-const BASE = 'https://www.monocuff.com'
+const BASE = 'https://www.stitchford.com'
 const paths = async () => (await sitemap()).map((e) => e.url.slice(BASE.length))
 
 beforeEach(() => {
@@ -69,7 +69,7 @@ describe('the sitemap by state (§17.4)', () => {
     expect(urls.filter((u) => u === '/men' || u.startsWith('/men/'))).toEqual([])
     expect(urls).not.toContain('/products/the-oxford-shirt')
     expect(urls).not.toContain('/journal/how-a-shirt-should-fit')
-    // The women's menu starts empty (MONOCUFF.md §3), so its New in and Sale are not listed.
+    // The women's menu starts empty (STITCHFORD.md §3), so its New in and Sale are not listed.
     expect(urls).toEqual(expect.arrayContaining(['/', '/women/blouses', '/products/the-wrap-blouse', '/products/the-pocket-square', '/fabrics', '/journal']))
     // Written pages stay, whatever the sides.
     for (const page of contentPages) expect(urls).toContain(page.href)

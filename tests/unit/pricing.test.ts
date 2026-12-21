@@ -6,7 +6,7 @@ import { STARTING_RULES, type ShopRules } from '@/lib/shop-rules'
 const apparel = { kind: 'apparel' } as const
 const shirt = (priceRupees: number, quantity = 1): PricedLineInput => ({ unitPrice: rupees(priceRupees), quantity, gstRule: apparel })
 
-describe('totals: the starting money rules (MONOCUFF.md §5)', () => {
+describe('totals: the starting money rules (STITCHFORD.md §5)', () => {
   it('charges ₹79 for standard delivery on ₹998 of goods and nothing on ₹999', () => {
     const below = totals([{ unitPrice: 998_00, quantity: 1, gstRule: apparel }], STARTING_RULES)
     expect(below).toMatchObject({ subtotal: 998_00, discount: 0, goods: 998_00, delivery: 'standard', deliveryFee: 79_00, codFee: 0, total: 1_077_00 })
@@ -128,7 +128,7 @@ describe('totals: the shapes of an order', () => {
   it('counts the items and adds the lines, with no monthly figure', () => {
     const t = totals([shirt(1_149), shirt(849, 2)], STARTING_RULES)
     expect(t).toMatchObject({ itemCount: 3, subtotal: rupees(2_847), deliveryFee: 0, total: rupees(2_847) })
-    // EMI is not offered (MONOCUFF.md §5): the totals carry no monthly figure for it.
+    // EMI is not offered (STITCHFORD.md §5): the totals carry no monthly figure for it.
     expect(t).not.toHaveProperty('emiFrom')
   })
 })

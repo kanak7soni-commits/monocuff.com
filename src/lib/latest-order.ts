@@ -20,7 +20,7 @@ export interface LatestOrderNote {
   number: string
   /** "The Oxford Shirt in Sky, size M (40)", with "and 1 more item" when there are others. */
   item: string
-  /** "Order MC-0396, placed 21 October. Arrives Tuesday 27 October." */
+  /** "Order SF-0396, placed 21 October. Arrives Tuesday 27 October." */
   meta: string
   href: string
   /** "Track this order" while it is on its way, "View this order" once delivered. */

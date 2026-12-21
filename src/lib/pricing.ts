@@ -1,6 +1,6 @@
 /**
  * The one place totals are worked out, so the bag, checkout, payment page, confirmation, invoice and
- * the office always agree (MONOCUFF.md §5). Prices and fees include GST; tax is the GST already
+ * the office always agree (STITCHFORD.md §5). Prices and fees include GST; tax is the GST already
  * inside them. Nothing else works out a total, a fee or the GST inside one: an order keeps the
  * figures this gave when it was placed (src/lib/order-summary.ts reads them back).
  *
@@ -60,7 +60,7 @@ export interface Totals {
   itemCount: number
   /** The goods at their prices (GST inclusive), before any discount. */
   subtotal: Paise
-  /** Taken off the goods. Always 0 until discounts are built (MONOCUFF.md §6). */
+  /** Taken off the goods. Always 0 until discounts are built (STITCHFORD.md §6). */
   discount: Paise
   /** The goods after the discount: what free delivery and the payment limits compare. */
   goods: Paise
@@ -135,7 +135,7 @@ export function totals(lines: readonly PricedLineInput[], rules: PricingRules, o
   const priced = lines.map(priceLine)
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0)
   const subtotal = priced.reduce((t, l) => t + l.lineTotal, 0)
-  // Discounts (MONOCUFF.md §6) come in here: allocated down to the lines in whole paise, each line's
+  // Discounts (STITCHFORD.md §6) come in here: allocated down to the lines in whole paise, each line's
   // GST worked out on its discounted value. Free delivery and the payment limits already compare
   // the goods after it.
   const discount: Paise = 0

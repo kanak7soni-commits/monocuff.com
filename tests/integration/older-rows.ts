@@ -3,7 +3,7 @@ import { db } from '@/server/db/client'
 import { categories, fabrics, journalStories, productColours, productImages, products, variants } from '@/server/db/schema'
 
 /**
- * Rows a database from the two-sided shop this one was built from may still hold (design/MONOCUFF.md
+ * Rows a database from the two-sided shop this one was built from may still hold (design/STITCHFORD.md
  * §3): a women's category, a cloth only women's pieces used, a women's piece in them with its
  * photographs and stock, and a story for women. The men-only shop keeps them readable (after-sales,
  * stored content) but must never list, sell, link or offer them. The piece is the Poplin Shirt's row

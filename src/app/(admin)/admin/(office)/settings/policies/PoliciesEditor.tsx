@@ -31,7 +31,7 @@ const EXPRESS = [
  * Settings, Policies: every limit, fee and service promise the shop states and follows, grouped as
  * customers meet them (returns, delivery, paying, customer care, accounts). Amounts are in
  * rupees and include GST. Under each value, the pages whose words state it. Owners and managers
- * change it (MONOCUFF.md §5).
+ * change it (STITCHFORD.md §5).
  */
 export function PoliciesEditor(props: PoliciesEditorProps) {
   return (

@@ -105,7 +105,7 @@ const requestSchema = z.object({
     )
     .min(1, 'Choose at least one item to return.'),
   pickupDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  // Refunds go back to the original payment (MONOCUFF.md §5): there is no store credit to spend, so
+  // Refunds go back to the original payment (STITCHFORD.md §5): there is no store credit to spend, so
   // a request for it is refused. The column keeps 'credit' for returns stored before.
   refundTo: z.literal('original', { error: 'Refunds go back to the original payment.' }),
 })

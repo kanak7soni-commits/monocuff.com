@@ -1,7 +1,7 @@
 /**
  * The office's marks for a piece of a side that is off: under a product's status, on the product
  * editor, in the journal's list, beside a fabric and beside Notify me counts. The shop sells men
- * only (MONOCUFF.md §3) and the office has no screen to turn a side on or off, so they show only for
+ * only (STITCHFORD.md §3) and the office has no screen to turn a side on or off, so they show only for
  * a row still filed under women, which the starting catalogue has none of. Pure and unit tested
  * (tests/unit/sides-office.test.ts).
  */

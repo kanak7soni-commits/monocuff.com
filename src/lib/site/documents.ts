@@ -69,7 +69,7 @@ export const DOCUMENTS = {
     label: 'Policies',
     changes: 'The return window, delivery and cash on delivery fees, free delivery, express, payment limits and every service promise, wherever the site states them.',
     shopHref: '/help/returns',
-    // The money rules are owners' and managers' to change (MONOCUFF.md §5).
+    // The money rules are owners' and managers' to change (STITCHFORD.md §5).
     edit: 'settings.policies',
     officeHref: '/admin/settings/policies',
   }),
@@ -109,7 +109,7 @@ export const DOCUMENTS = {
     edit: 'settings.edit',
     officeHref: '/admin/settings/appearance',
   }),
-  // Pinned to men (MONOCUFF.md §3): kept because every read of the shop's scope reads it, with no
+  // Pinned to men (STITCHFORD.md §3): kept because every read of the shop's scope reads it, with no
   // screen of its own; nothing in the office saves or restores it.
   'settings.sides': settings('sides', {
     label: 'Shop side',
@@ -118,7 +118,7 @@ export const DOCUMENTS = {
     edit: 'settings.edit',
     officeHref: '/admin',
   }),
-  // Dormant (MONOCUFF.md §3): kept, neutral, so stored content still parses; the shop never shows it.
+  // Dormant (STITCHFORD.md §3): kept, neutral, so stored content still parses; the shop never shows it.
   'home.women': {
     label: 'Second home page (not shown)',
     changes: 'Kept from before the shop sold men only. The shop does not show it.',
@@ -222,7 +222,7 @@ export const MEDIA_TAG = 'site:media'
  */
 export const CATEGORIES_TAG = 'site:categories'
 /**
- * Which sides of the shop are open (`settings.sides`, pinned to men: MONOCUFF.md §3):
+ * Which sides of the shop are open (`settings.sides`, pinned to men: STITCHFORD.md §3):
  * `getShopScope()` and every read that depends on the scope carry it.
  */
 export const SIDES_TAG = 'site:sides'

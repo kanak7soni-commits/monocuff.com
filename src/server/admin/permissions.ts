@@ -42,7 +42,7 @@ const OWNERS: readonly StaffRole[] = ['owner']
  *   the library and change or remove them; restore a version of any of these.
  * - `settings.policies`: the Policies screen: the money rules (delivery and cash on delivery fees,
  *   free delivery, express, the payment limits), the return window and the service promises;
- *   restore a version of it (owners and managers: MONOCUFF.md §5).
+ *   restore a version of it (owners and managers: STITCHFORD.md §5).
  * - `settings.edit`: store details, contact and legal details, delivery and appearance; restore a
  *   version of these.
  * - `newsletter.manage`: see, export and remove newsletter subscribers.
@@ -105,7 +105,7 @@ export function whoMay(permission: Permission): string {
 
 /**
  * The line on a Settings screen for someone who may look but not change it: an assistant on
- * Policies (the money rules, MONOCUFF.md §5), a manager or assistant on the others.
+ * Policies (the money rules, STITCHFORD.md §5), a manager or assistant on the others.
  */
 export function settingsReadOnlyLine(permission: Permission): string {
   return `You can see these settings but not change them. Only ${whoMay(permission)} can.`
@@ -203,7 +203,7 @@ export function sectionsInGroup(group: AdminGroupKey): AdminSection[] {
 }
 
 /**
- * The section an office path belongs to, for `aria-current` ("/admin/orders/MC-0421" → orders).
+ * The section an office path belongs to, for `aria-current` ("/admin/orders/SF-0421" → orders).
  * Null outside the sections (the sign-in page, say).
  */
 export function sectionForPath(pathname: string): AdminSectionKey | null {

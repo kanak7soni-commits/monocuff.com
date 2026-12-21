@@ -1,5 +1,5 @@
 /**
- * The room a shirt gives over the chest it fits (MONOCUFF.md §4.4), and the chest each size fits as
+ * The room a shirt gives over the chest it fits (STITCHFORD.md §4.4), and the chest each size fits as
  * the size guide reads it in inches. The help page's size guide, the fit guide and every product's
  * note in the size guide drawer state the room as one span ("5 to 9 cm bigger"): it must hold in
  * every size of the starting chart, against each shirt's own chest. Each size's chest range, in

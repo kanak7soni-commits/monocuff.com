@@ -63,7 +63,7 @@ function standardTimes(s: SiteSettings): string {
 const mailLink = (email: string) => `[${email}](mailto:${email})`
 
 /*
- * Who the shop sells to and what it sells. The shop sells men's shirts only (MONOCUFF.md §3) and
+ * Who the shop sells to and what it sells. The shop sells men's shirts only (STITCHFORD.md §3) and
  * nothing in the office can open women, so these no longer follow the stored sides; they stay
  * facts so that pages an owner has written with them keep reading well.
  */
@@ -75,7 +75,7 @@ export const FACTS = [
   { name: 'name', label: 'Store name', description: 'The store’s name as customers read it.', group: 'Store', compute: (s) => s.store.name },
   { name: 'season', label: 'Season', description: 'The season on sale now, for example Winter 2026.', group: 'Store', compute: (s) => s.store.season },
 
-  // The shop: men's shirts (MONOCUFF.md §3)
+  // The shop: men's shirts (STITCHFORD.md §3)
   { name: 'sidesPhrase', label: 'Who we dress', description: 'Who the shop sells to: men. For example: Shirts for men, made in India.', group: 'Shop', compute: sidesPhrase },
   { name: 'clothingPhrase', label: 'What we sell', description: 'What the shop sells: men’s shirts. For example: We make men’s shirts for the office and the weekend.', group: 'Shop', compute: clothingPhrase },
 
@@ -97,7 +97,7 @@ export const FACTS = [
   { name: 'sessionCookie', label: 'Bag and sign-in cookie', description: 'The name of the cookie that keeps the bag and sign-in (fixed by the site).', group: 'Contact', compute: () => store.storageKeys.session },
   { name: 'sideCookie', label: 'Side cookie', description: 'The name of the cookie that remembers the side last browsed (fixed by the site). The shop sells men only, so it is not set.', group: 'Contact', compute: () => store.storageKeys.side },
 
-  // Policies: the money rules (MONOCUFF.md §5) and the return window
+  // Policies: the money rules (STITCHFORD.md §5) and the return window
   { name: 'returnDays', label: 'Days to return', description: 'How many days after delivery an item can be returned or exchanged.', group: 'Policies', compute: (s) => String(s.policies.returnDays) },
   { name: 'freeDeliveryFrom', label: 'Free delivery from', description: 'Standard delivery is free on orders of this much or more (the shirts after any discount), for example ₹999.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.freeDeliveryFrom) },
   { name: 'deliveryFee', label: 'Standard delivery fee', description: 'What standard delivery costs on a smaller order, for example ₹79.', group: 'Policies', amount: true, compute: (s) => formatINR(s.policies.standardFee) },

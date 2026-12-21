@@ -1,8 +1,8 @@
 # Design
 
-**Selvedge** is the design system for this store, built so the same pages can be re-skinned for other kinds of store. The boards show it with *Tenter*, the stand-in luxury label it was drawn for; the build is **monocuff**, a men's shirt shop selling in India in rupees, wearing its own brand.
+**Selvedge** is the design system for this store, built so the same pages can be re-skinned for other kinds of store. The boards show it with *Tenter*, the stand-in luxury label it was drawn for; the build is **Stitchford**, a men's shirt shop selling in India in rupees, wearing its own brand.
 
-- [MONOCUFF.md](MONOCUFF.md) records every decision for monocuff, and [brand/](brand/README.md) holds its brand: the wordmark and mark, the palette, the type, the voice, the motifs, the imagery brief and the mocks of the target look.
+- [STITCHFORD.md](STITCHFORD.md) records every decision for Stitchford, and [brand/](brand/README.md) holds its brand: the wordmark and mark, the palette, the type, the voice, the motifs, the imagery brief and the mocks of the target look.
 
 - **Canvas** (all boards): https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L
   - **System:** cover and principles, colour, typography, signature details, components and states.
@@ -13,4 +13,4 @@
 - [RESEARCH.md](RESEARCH.md) is the research behind the decisions, with sources.
 - [boards/](boards/README.md) holds the source of every canvas board.
 
-The build follows DESIGN.md as updated for monocuff; where the boards and DESIGN.md differ on colour, type or motif, DESIGN.md wins.
+The build follows DESIGN.md as updated for Stitchford; where the boards and DESIGN.md differ on colour, type or motif, DESIGN.md wins.

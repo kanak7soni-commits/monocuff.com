@@ -16,7 +16,7 @@ import { legalPagesWith } from '@/content/legal'
 import * as productPage from '@/lib/product-page'
 import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 
-describe('what monocuff does not offer (MONOCUFF.md §8)', () => {
+describe('what Stitchford does not offer (STITCHFORD.md §8)', () => {
   const f = startingFacts
   const starting = JSON.stringify([
     housePagesWith(f),
@@ -114,7 +114,7 @@ describe('the brand package’s sample facts', () => {
   // DESIGN.md §16: facts in the brand samples and mocks wait for the owner to confirm them before any
   // reaches customer copy (a Bengaluru workshop, collar sizes, a three-shirt offer, Oxford washed
   // before cutting, single-needle seams, a model's caption, the labels Pre-washed and Easy iron). The
-  // samples' first 2 pm cut-off is gone too: standard orders leave the next working day (MONOCUFF.md §5).
+  // samples' first 2 pm cut-off is gone too: standard orders leave the next working day (STITCHFORD.md §5).
   const UNCONFIRMED = /Bengaluru|collar sizes?\b|2,799|\b2 pm\b|washed before cutting|single-needle|Rohan|pre-washed|easy iron/i
 
   it('stay out of the starting catalogue: its products, fabrics and shirt types', () => {
@@ -141,7 +141,7 @@ describe('what the returns pages promise to pay back', () => {
     expect(words).toMatch(/courier charge back, up to ₹[\d,]+, separately from your refund/)
   })
 
-  it('refunds to the original payment, never to a store credit nothing could be spent on (MONOCUFF.md §5)', () => {
+  it('refunds to the original payment, never to a store credit nothing could be spent on (STITCHFORD.md §5)', () => {
     // The terms once listed the store's credit as a way to pay, spent "with our client advisors or at our atelier".
     expect(words).not.toMatch(/ credit instead of a refund|credit for its value|spent on orders placed with/i)
     const terms = legalPagesWith(startingFacts).find((page) => page.slug === 'terms')!
@@ -193,12 +193,12 @@ describe('cash on delivery in the starting pages', () => {
 })
 
 describe('a collection’s description for search results', () => {
-  it('falls back to the free returns, not free delivery, which starts at an amount (MONOCUFF.md §5)', () => {
-    const fallback = collectionDescription(null, 'Linen shirts', 'monocuff')
-    expect(fallback).toBe('Linen shirts from monocuff, with free returns across India.')
+  it('falls back to the free returns, not free delivery, which starts at an amount (STITCHFORD.md §5)', () => {
+    const fallback = collectionDescription(null, 'Linen shirts', 'Stitchford')
+    expect(fallback).toBe('Linen shirts from Stitchford, with free returns across India.')
     expect(fallback).not.toMatch(/delivery/i)
     // An introduction long enough to describe the collection is used instead.
-    expect(collectionDescription('Linen shirts woven in Kerala and cut for the heat. More below.', 'Linen shirts', 'monocuff')).toBe(
+    expect(collectionDescription('Linen shirts woven in Kerala and cut for the heat. More below.', 'Linen shirts', 'Stitchford')).toBe(
       'Linen shirts woven in Kerala and cut for the heat.',
     )
   })

@@ -57,7 +57,7 @@ const EXPECTED: Record<Permission, StaffRole[]> = {
   'content.view': everyone,
   // Home pages, collection words, written pages, journal, menus and footer, announcement, categories, fabrics, size charts, photographs
   'content.edit': managers,
-  // The Policies screen: the money rules (fees, free delivery, express, payment limits), the return window and the service promises (MONOCUFF.md §5)
+  // The Policies screen: the money rules (fees, free delivery, express, payment limits), the return window and the service promises (STITCHFORD.md §5)
   'settings.policies': managers,
   // Store details, contact and legal, delivery, appearance, Women and Men; restoring their versions
   'settings.edit': ['owner'],
@@ -115,7 +115,7 @@ describe('the permission table', () => {
   })
 
   it('tells an assistant on Policies, and a manager on the other settings, who can change them', () => {
-    // Assistants see the money rules but only managers and owners change them (MONOCUFF.md §5).
+    // Assistants see the money rules but only managers and owners change them (STITCHFORD.md §5).
     expect(can('assistant', 'settings.policies')).toBe(false)
     expect(settingsReadOnlyLine('settings.policies')).toBe('You can see these settings but not change them. Only managers and owners can.')
     expect(settingsReadOnlyLine('settings.edit')).toBe('You can see these settings but not change them. Only owners can.')
@@ -149,7 +149,7 @@ describe('the navigation', () => {
   it('finds the section of any office page', () => {
     expect(sectionForPath('/admin')).toBe('overview')
     expect(sectionForPath('/admin/orders')).toBe('orders')
-    expect(sectionForPath('/admin/orders/MC-0421')).toBe('orders')
+    expect(sectionForPath('/admin/orders/SF-0421')).toBe('orders')
     expect(sectionForPath('/admin/staff/')).toBe('staff')
     expect(sectionForPath('/admin/ordersx')).toBeNull()
     expect(sectionForPath('/admin/sign-in')).toBeNull()

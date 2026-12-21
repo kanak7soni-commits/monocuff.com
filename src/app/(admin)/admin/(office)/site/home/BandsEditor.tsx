@@ -59,8 +59,8 @@ export interface BandsEditorProps {
 /**
  * The bands both home pages share (Site, Home pages, Our services): the making band (its title and
  * up to three facts) and Our services (its title, the delivery and returns rows, which open Delivery
- * and Returns & exchanges, the help with size and the WhatsApp link's words). monocuff has no gifting
- * season, no atelier and no fittings, alterations or repairs (MONOCUFF.md §8), so the gifting band,
+ * and Returns & exchanges, the help with size and the WhatsApp link's words). Stitchford has no gifting
+ * season, no atelier and no fittings, alterations or repairs (STITCHFORD.md §8), so the gifting band,
  * the atelier band, the fitting link and the alterations and repairs rows are no longer edited here.
  * Kept as a draft until published; Preview shows the home page with the draft.
  */

@@ -85,7 +85,7 @@ describe('product photographs', () => {
   })
 })
 
-describe('generated stand-ins say they are illustrations (MONOCUFF.md §2.7)', () => {
+describe('generated stand-ins say they are illustrations (STITCHFORD.md §2.7)', () => {
   it('knows the store’s own flat-lays and swatches from drawings and photographs', () => {
     expect(isIllustration('/images/products/the-oxford-shirt/sky-front.jpg')).toBe(true)
     expect(isIllustration('/images/products/the-denim-shirt/indigo-collar.jpg')).toBe(true)

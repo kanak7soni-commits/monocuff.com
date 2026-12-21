@@ -39,8 +39,8 @@ import { moveStock } from '@/server/stock-movements'
  */
 
 const env = { ...process.env }
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' }
 
 beforeAll(() => {
   execSync('npx tsx scripts/migrate.ts && npx tsx scripts/seed.ts', { env, stdio: 'pipe' })
@@ -127,7 +127,7 @@ async function insertOrder(input: {
   const [row] = await db
     .insert(orders)
     .values({
-      number: `MC-${numbers}`,
+      number: `SF-${numbers}`,
       userId: input.userId ?? null,
       email: input.email ?? 'meera.iyer@example.in',
       mobile: input.mobile ?? '+919900100001',
@@ -310,7 +310,7 @@ describe('customers', () => {
 
   it('finds a customer by name, mobile number however typed, email address or one of their order numbers', async () => {
     const id = (await ananya()).id
-    for (const q of ['ananya', 'Rao', '98200 41873', '+91 98200 41873', '9820041873', 'ANANYA.RAO@gmail', 'MC-0396', 'mc396']) {
+    for (const q of ['ananya', 'Rao', '98200 41873', '+91 98200 41873', '9820041873', 'ANANYA.RAO@gmail', 'SF-0396', 'sf396']) {
       const { rows } = await listCustomers({ q })
       expect(rows.map((r) => r.id), q).toContain(id)
     }
@@ -349,12 +349,12 @@ describe('customers', () => {
     expect(customer.consents.newsletter).toMatchObject({ subscribed: true, source: 'checkout' })
     expect(customer.addresses).toHaveLength(1)
     expect(customer.addresses[0]).toMatchObject({ city: 'Mumbai', stateName: 'Maharashtra', isDefault: true })
-    expect(customer.orders.map((o) => o.number)).toEqual(expect.arrayContaining(['MC-0287', 'MC-0322', 'MC-0371', 'MC-0396']))
+    expect(customer.orders.map((o) => o.number)).toEqual(expect.arrayContaining(['SF-0287', 'SF-0322', 'SF-0371', 'SF-0396']))
     expect(customer.orders.every((o) => !o.asGuest)).toBe(true)
     expect(customer.guestOrders.map((o) => o.number)).toEqual([guest.number])
     expect(customer.guestOrders[0]!.asGuest).toBe(true)
     expect(customer.returns.map((r) => r.number)).toContain('RT-0119')
-    expect(customer.returns.find((r) => r.number === 'RT-0119')).toMatchObject({ orderNumber: 'MC-0371', status: 'refunded', items: 1 })
+    expect(customer.returns.find((r) => r.number === 'RT-0119')).toMatchObject({ orderNumber: 'SF-0371', status: 'refunded', items: 1 })
     expect(customer.totals.orders).toBe(customer.orders.length)
 
     await db.update(newsletterSubscribers).set({ unsubscribedAt: new Date() }).where(eq(newsletterSubscribers.email, user.email!))
@@ -474,7 +474,7 @@ describe('staff accounts', () => {
 
   it('refuses an email address already in use (in any case) beside the field, and checks every field', async () => {
     const owner = await actor('owner')
-    expect(await addStaff(owner, { name: 'Neha Again', email: 'NEHA@monocuff.com', role: 'assistant' })).toEqual({
+    expect(await addStaff(owner, { name: 'Neha Again', email: 'NEHA@stitchford.com', role: 'assistant' })).toEqual({
       ok: false,
       message: 'Please check the details.',
       fieldErrors: { email: 'This email address already belongs to Neha Kulkarni.' },
@@ -636,7 +636,7 @@ describe('staff accounts', () => {
     // Neha adjusts stock, then is given a new password.
     const [size] = await sizes(1)
     await db.insert(staffActions).values({ staffId: neha.id, action: 'stock.adjusted', entity: 'variant', entityId: String(size!.id), detail: { delta: 2 } })
-    await db.insert(staffActions).values({ staffId: neha.id, action: 'order.packed', entity: 'order', entityId: 'MC-0396' })
+    await db.insert(staffActions).values({ staffId: neha.id, action: 'order.packed', entity: 'order', entityId: 'SF-0396' })
     await asBrowser(newBrowser(), () => signInStaff(EMAIL.assistant, PASSWORD))
 
     const detail = (await getStaffMember(owner, neha.id))!
@@ -644,7 +644,7 @@ describe('staff accounts', () => {
     expect(detail.sessions).toBeGreaterThanOrEqual(1)
     // Sign-ins are left out of what they did; what they did names its subject.
     expect(detail.activity.map((a) => a.action)).not.toContain('staff.signed_in')
-    expect(detail.activity.find((a) => a.action === 'order.packed')).toMatchObject({ subject: 'Order MC-0396' })
+    expect(detail.activity.find((a) => a.action === 'order.packed')).toMatchObject({ subject: 'Order SF-0396' })
     expect(detail.activity.find((a) => a.action === 'stock.adjusted')?.subject).toMatch(/, size /)
     expect((await getStaffMember(owner, owner.id))!.isSelf).toBe(true)
     expect(await getStaffMember(owner, 'nobody')).toBeNull()

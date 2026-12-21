@@ -13,9 +13,9 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
-/** The announcement's starting words as stored, its promise and days as facts (MONOCUFF.md §5, §8). */
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
+/** The announcement's starting words as stored, its promise and days as facts (STITCHFORD.md §5, §8). */
 const STARTING_ANNOUNCEMENT = '{{freeDeliveryPromise}}, and free returns within {{returnDays}} days.'
 
 test.beforeEach(async ({ page }) => {
@@ -41,7 +41,7 @@ function toast(page: Page, text: string | RegExp) {
   return page.getByRole('region', { name: 'Notifications' }).getByText(text).last()
 }
 
-const office = (page: Page) => page.getByRole('navigation', { name: 'monocuff office' })
+const office = (page: Page) => page.getByRole('navigation', { name: 'Stitchford office' })
 
 /**
  * The history's row for the starting content. The history lists the latest ten versions first: in a
@@ -290,7 +290,7 @@ test('facts and links in the menus read in plain words beside the fields that ho
   const whatsapp = page.getByText('WhatsApp address: https://wa.me/912269000418', { exact: true })
   await expect(whatsapp.first()).toBeAttached()
   // Words holding a fact read as the shop shows them.
-  await expect(page.getByText('On the shop: About monocuff', { exact: true })).toBeAttached()
+  await expect(page.getByText('On the shop: About Stitchford', { exact: true })).toBeAttached()
 
   // Typed now, read at once.
   const newsletter = page.getByRole('textbox', { name: 'Line about the newsletter' })

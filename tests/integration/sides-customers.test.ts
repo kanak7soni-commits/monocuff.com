@@ -16,7 +16,7 @@ import { getWishlistView } from '@/server/shopper'
 import { addToWishlist, getWishlist, toggleWishlistChange } from '@/server/wishlist'
 
 /*
- * Customers holding a women's piece from before the shop sold men only (design/MONOCUFF.md §3),
+ * Customers holding a women's piece from before the shop sold men only (design/STITCHFORD.md §3),
  * against a real database with the rows an older database may hold (tests/integration/older-rows.ts):
  * the bag keeps it apart, uncounted and unpriced (totals, GST and the payment limits from the shirts
  * only); every step that would sell it is refused; checkout compares what a page showed and orders
@@ -128,11 +128,11 @@ describe('the wishlist', () => {
   it('changes nothing for the women’s piece from a page drawn before, and starts no session for it', async () => {
     // A first visit: no session yet, and none is started for a save that is refused.
     expect(await toggleWishlistChange(dress.productId)).toEqual({ saved: false, changed: false })
-    expect(jar.has('monocuff_session')).toBe(false)
+    expect(jar.has('stitchford_session')).toBe(false)
     // A shirt is saved as ever, starting the session.
     const oxford = await variant('the-oxford-shirt', 'M')
     expect(await toggleWishlistChange(oxford.productId)).toEqual({ saved: true, changed: true })
-    expect(jar.has('monocuff_session')).toBe(true)
+    expect(jar.has('stitchford_session')).toBe(true)
     expect(await toggleWishlistChange(dress.productId)).toEqual({ saved: false, changed: false })
     expect(await toggleWishlistChange(oxford.productId)).toEqual({ saved: false, changed: true })
   })
@@ -282,6 +282,6 @@ describe('the side cookie', () => {
   it('is never written: the shop sells men only', async () => {
     await setSideAction('men')
     await setSideAction('women')
-    expect(jar.has('monocuff_side')).toBe(false)
+    expect(jar.has('stitchford_side')).toBe(false)
   })
 })

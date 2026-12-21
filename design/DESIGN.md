@@ -3,15 +3,15 @@
 **Status:** design only, no build yet. The visual design lives on the canvas:
 https://claude.ai/artifact/LNoQvaKi2GaGtkRGj9id7L (29 boards across four pages: System, Desktop pages, Mobile, Other stores).
 
-**Brand:** *monocuff*, an Indian shop that sells only men's shirts, in Indian rupees (design/MONOCUFF.md). The boards were drawn for *Tenter*, a stand-in luxury label; the build now wears monocuff's brand (design B, `design/brand/`, MONOCUFF.md §2): its palette, Albert Sans as the house voice, the drawn wordmark and the button mark, and the motifs re-cut from shirt-making. Where this file and the boards differ on colour, type or motif, this file (and MONOCUFF.md) wins. Every name, price, policy, address and date is stand-in content to replace (see §16).
+**Brand:** *Stitchford*, an Indian shop that sells only men's shirts, in Indian rupees (design/STITCHFORD.md). The boards were drawn for *Tenter*, a stand-in luxury label; the build now wears Stitchford's brand (design B, `design/brand/`, STITCHFORD.md §2): its palette, Albert Sans as the house voice, the drawn wordmark and the button mark, and the motifs re-cut from shirt-making. Where this file and the boards differ on colour, type or motif, this file (and STITCHFORD.md) wins. Every name, price, policy, address and date is stand-in content to replace (see §16).
 
 **Scope:**
-- A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md). **monocuff sells men's shirts only** (design/MONOCUFF.md §3): the switch, the closed-side page and every Women choice are gone, and the shop reads as the one-side state below, for good.
+- A luxury clothing store for women and men, with a Women / Men switch while both are open; either can be turned off (SIDES.md). **Stitchford sells men's shirts only** (design/STITCHFORD.md §3): the switch, the closed-side page and every Women choice are gone, and the shop reads as the one-side state below, for good.
 - The same pages can be re-skinned for other kinds of store (see §15).
 
 **What changed in this edition:**
 - Rupee pricing with GST-inclusive display.
-- An India checkout: PIN code, UPI first, cards, net banking and cash on delivery (the boards add EMI; monocuff offers none, MONOCUFF.md §5).
+- An India checkout: PIN code, UPI first, cards, net banking and cash on delivery (the boards add EMI; Stitchford offers none, STITCHFORD.md §5).
 - One glossary of retail terms.
 - Professional customer copy throughout.
 - One header, footer and product card on every page.
@@ -39,7 +39,7 @@ A garment is judged at its edges. Selvedge applies the same idea to a shop:
 - Each of those details is borrowed from how clothes are actually made and sold.
 - Each one carries real information, and each has a short list of places where it is allowed.
 
-The palette is a shirt. **Oxford** grey is the cloth, **poplin** the white of a cuff, **ink** the stitching that holds it, and a single **madras-green** thread is the brand's signature, run along the cuff's edge. monocuff reads the selvedge edge as that cuff (§7).
+The palette is a shirt. **Oxford** grey is the cloth, **poplin** the white of a cuff, **ink** the stitching that holds it, and a single **madras-green** thread is the brand's signature, run along the cuff's edge. Stitchford reads the selvedge edge as that cuff (§7).
 
 ## 2. Principles
 
@@ -85,7 +85,7 @@ These patterns now make a site read as template-made or AI-generated.
 - Preloaders, custom cursors, marquee tickers and WebGL hover effects.
 - Scroll-jacking.
 
-Selvedge, in monocuff's brand, answers each of these differently:
+Selvedge, in Stitchford's brand, answers each of these differently:
 - A cool oxford-grey ground instead of cream.
 - Green-black ink instead of black, and one green thread instead of an accent colour.
 - A geometric sans with a true italic (Albert Sans), set precisely, for the house voice, beside a sturdy grotesque for the shop; neither is on the list above.
@@ -104,7 +104,7 @@ There are three token layers:
 
 ### 4.1 Named colours
 
-monocuff's palette (design/brand/palette.json; `src/theme/tokens.css` names each `--c-<name>`).
+Stitchford's palette (design/brand/palette.json; `src/theme/tokens.css` names each `--c-<name>`).
 Staff can change each in Settings, Appearance, which refuses a palette that fails a pair of §4.3.
 
 | Name | Hex | Use |
@@ -313,7 +313,7 @@ above and below (design/brand/imagery.md).
 
 ## 7. Signature details: the finishing
 
-monocuff keeps every slot, its component and its rules, and re-cuts each from shirt-making
+Stitchford keeps every slot, its component and its rules, and re-cuts each from shirt-making
 (design/brand/motifs.md). What changes is colour, label text and, in two slots, the drawing.
 
 | Detail | What it is | Allowed on | Never |
@@ -322,7 +322,7 @@ monocuff keeps every slot, its component and its rules, and re-cuts each from sh
 | **The neck label** (woven label) | Sky twill (135° hairline weave), folded ends (3 px inset shade), 11 px ink caps, like the label inside a collar. Labels in use: New season, Bestseller, Low stock, Sale (red text), Made in India. | Product cards (one at most), the product page, the bag | Slogans, buttons, offers |
 | **Shirting swatch** | A *photographed* cut of the cloth with a pinked (zigzag) lower edge, named beneath, as in a shirting book; at true scale, so a stripe shows its real width | Colour choice, "Shop by fabric" | Unnamed colour dots on the product page |
 | **The fit and fabric card** (care label) | Narrow poplin label: composition, origin, ISO care symbols (each with a text name), style code, the wordmark | Once, in the product page's "Fabric & care" section | Anywhere else |
-| **The cuff ticket** (swing tag) | Sky, clipped top corners, punched hole, a string up to the cuff button | Sale prices, a price change in the bag (the boards add gift cards; monocuff sells none) | Ordinary product cards |
+| **The cuff ticket** (swing tag) | Sky, clipped top corners, punched hole, a string up to the cuff button | Sale prices, a price change in the bag (the boards add gift cards; Stitchford sells none) | Ordinary product cards |
 | **The running stitch** (hand mark) | A short hand-sewn line under one word: 2 px dashes, 6 on and 4 off, with a slight wander; madras green on light grounds, sprig on dark. A stitch is the shirt-maker's mark, as chalk is the tailor's. | One per screen at most, editorial moments only: the home headline, a pull quote, the making band | Product, bag or checkout pages; anywhere it could be taken for a link |
 | **Marker paper** (working paper) | The cutting room's lay plan: a dot every centimetre, in rule grey on marker paper | Drawings: the size guide, technical flats, empty states, 404 | Behind any text |
 | **Technical flat** | Line drawing of the shirt with A chest, B length, C sleeve, D shoulder | Product gallery (last frame), size guide | Decoration |
@@ -338,7 +338,7 @@ Until the owner agrees and production does it, no customer copy mentions it.
 **Production notes for the build:**
 - Swatches should be photographed from the real shirtings at the same scale and light.
 - The neck label's twill should be scanned from a real woven label.
-- Built so far: the cuff edge, the neck label, the cuff ticket and the tape take the new colours from the tokens; the running stitch and the marker paper's dot grid are drawn. The making band is built on the home page with its words (three plain facts true of every shirt, edited in Site, Home pages, Our services) and, on its marker paper, the lay plan of a shirt's pieces in pencil, nested so that no two pieces meet (`src/ui/LayPlan`, geometry in `src/lib/drawings/lay-plan.ts`). The home hero is the drawn cuff (`src/lib/drawings/cuff.ts`, served as `public/images/drawings/shirt-cuff.svg`): a sky Oxford cuff, its white button cross-stitched in madras green, in ink on marker paper; until production sews that thread, its caption ("A shirt cuff, closed with one button.") names and links no shirt on sale (MONOCUFF.md §2.7). The 404 draws a collar and its band as cut pieces with a loose button (`src/ui/NotFoundBody`). The tape lies across the chest at A in the size guide drawer and on the help page's How to measure (`src/lib/drawings/shirt-flat.ts`). Still to do: the shirt pieces nested on the marker paper in empty states (the grid alone stands in), the fit and fabric card's extra rows (collar and point length, cuff, fit with the chest per size: the catalogue holds the fit line and measurements, the card lists composition, origin and care) and captions with models.
+- Built so far: the cuff edge, the neck label, the cuff ticket and the tape take the new colours from the tokens; the running stitch and the marker paper's dot grid are drawn. The making band is built on the home page with its words (three plain facts true of every shirt, edited in Site, Home pages, Our services) and, on its marker paper, the lay plan of a shirt's pieces in pencil, nested so that no two pieces meet (`src/ui/LayPlan`, geometry in `src/lib/drawings/lay-plan.ts`). The home hero is the drawn cuff (`src/lib/drawings/cuff.ts`, served as `public/images/drawings/shirt-cuff.svg`): a sky Oxford cuff, its white button cross-stitched in madras green, in ink on marker paper; until production sews that thread, its caption ("A shirt cuff, closed with one button.") names and links no shirt on sale (STITCHFORD.md §2.7). The 404 draws a collar and its band as cut pieces with a loose button (`src/ui/NotFoundBody`). The tape lies across the chest at A in the size guide drawer and on the help page's How to measure (`src/lib/drawings/shirt-flat.ts`). Still to do: the shirt pieces nested on the marker paper in empty states (the grid alone stands in), the fit and fabric card's extra rows (collar and point length, cuff, fit with the chest per size: the catalogue holds the fit line and measurements, the card lists composition, origin and care) and captions with models.
 
 ## 8. Components
 
@@ -346,14 +346,14 @@ The Components board on the canvas is the reference; build from it.
 
 - **Header:**
   - Selvedge edge.
-  - A single static announcement line (no carousel). Currently the money rules, as facts: "Free delivery on orders of ₹999 or more, and free returns within 15 days.", followed by "Delivery and returns" (the boards' line was a Diwali cut-off with "Book a fitting" and "Gift wrapping is complimentary."; monocuff has no gifting season, no fittings and no gift wrap, MONOCUFF.md §5 and §8).
+  - A single static announcement line (no carousel). Currently the money rules, as facts: "Free delivery on orders of ₹999 or more, and free returns within 15 days.", followed by "Delivery and returns" (the boards' line was a Diwali cut-off with "Book a fitting" and "Gift wrapping is complimentary."; Stitchford has no gifting season, no fittings and no gift wrap, STITCHFORD.md §5 and §8).
   - Header row: the Women / Men switch on the left, the wordmark in the centre. On the right: a Search button with a visible label, Account, Wishlist and a filled "Bag (2)".
-  - The wordmark is the drawing (src/ui/Wordmark): 27 px tall from 1080 px, 21 px below (18 px on the narrowest phones), in a 44 px target; inside the link home, which is named "monocuff, home". The footer, the office header, the checkout header, the invoice and the care label draw it too (never under 18 px).
+  - The wordmark is the drawing (src/ui/Wordmark): 27 px tall from 1080 px, 21 px below (18 px on the narrowest phones), in a 44 px target; inside the link home, which is named "Stitchford, home". The footer, the office header, the checkout header, the invoice and the care label draw it too (never under 18 px).
   - With one side open, Search takes the switch's place at the start of the header row, 200 px wide, and Account, Wishlist and Bag stay at the end. The wordmark does not move.
   - The navigation row below is opaque. The current section is underlined with the thread (madras green) and carries `aria-current`. Sale is the last item, in bengal red.
   - **The boards' navigation** (drawn for Tenter, a clothing shop for women and men): a row for each side, from New in to Sale, with the clothing categories, Fabrics and Journal between.
-  - **monocuff's nav (the only one):** New in, Oxford shirts, Linen shirts, Cuban collar shirts, Formal shirts, Denim shirts, Fabrics, Journal, Sale (MONOCUFF.md §4.1).
-- **Women / Men switch** (Tenter only; monocuff has none):
+  - **Stitchford's nav (the only one):** New in, Oxford shirts, Linen shirts, Cuban collar shirts, Formal shirts, Denim shirts, Fabrics, Journal, Sale (STITCHFORD.md §4.1).
+- **Women / Men switch** (Tenter only; Stitchford has none):
   - Shown only while both sides are open: never as a single segment.
   - A two-segment control (`role=group`, `aria-pressed`). It scopes the menu, home campaign and collections.
   - The choice is remembered.
@@ -366,7 +366,7 @@ The Components board on the canvas is the reference; build from it.
   - A dialog with the field focused and the query kept.
   - Suggestions, a Fabrics group, and results across the sides that are open.
   - "See all 7 results".
-  - A no-results state with a spelling hint, popular searches and a line about asking us, with a WhatsApp link (the boards' "client advisor" is not a role monocuff has, MONOCUFF.md §8).
+  - A no-results state with a spelling hint, popular searches and a line about asking us, with a WhatsApp link (the boards' "client advisor" is not a role Stitchford has, STITCHFORD.md §8).
 - **Product card:** exactly two variants.
 
   | Variant | Name / fabric line | Wishlist button | Where |
@@ -386,7 +386,7 @@ The Components board on the canvas is the reference; build from it.
   - Buttons, not a dropdown, with the size guide link beside them, and a conversion line beneath ("M (40) fits a 38½ to 40 in (98 to 102 cm) chest."; before a size is chosen, "Sizes S (38) to 3XL (48) fit a 36½ to 48 in chest.").
   - Low stock: "Only 2 left". Sold out: dashed and struck, with "Notify me" (no account needed).
   - "Add to bag" is always a filled button. Pressed without a size, it shows "Choose a size first." by the size legend and moves focus there; with a sold-out size chosen, "That size is sold out. Choose another."
-- **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and "Chat with us on WhatsApp" (no alterations line: monocuff offers none, MONOCUFF.md §8).
+- **Delivery check** (product page): PIN code, the dated promise ("Arrives Thursday 29 October."), then express eligibility while express is switched on, or the free-delivery rule ("Free delivery on orders of ₹999 or more.") while it is off, returns and "Chat with us on WhatsApp" (no alterations line: Stitchford offers none, STITCHFORD.md §8).
 - **Buttons:**
   - Primary: ink fill, 52–56 px tall, one per view.
   - Secondary: pencil or ink outline, 44–48 px.
@@ -399,12 +399,12 @@ The Components board on the canvas is the reference; build from it.
   - Correct `autocomplete` and `inputmode` attributes.
 - **Accordions** (product details): vertical, never tabs. The first section is open.
 - **Messages:** a madras-green success panel (`role=status`); a toast "Added to your bag". Empty states put the text on poplin, with marker paper only behind the drawing.
-- **Icons:** 1.3 px strokes on a 20 px grid, square ends, beside a word in the header. Set: search, account, wishlist (heart), bag, size guide, delivery, returns, secure, filter (the boards' alterations, repairs and fitting icons stay in the set as scissors, needle and calendar, but nothing in monocuff offers those services).
+- **Icons:** 1.3 px strokes on a 20 px grid, square ends, beside a word in the header. Set: search, account, wishlist (heart), bag, size guide, delivery, returns, secure, filter (the boards' alterations, repairs and fitting icons stay in the set as scissors, needle and calendar, but nothing in Stitchford offers those services).
 
 ## 9. Page blueprints
 
-- **Home** (monocuff follows the brand's mocks, design/brand/mock-desktop.png and mock-phone.png, rather than the Home board):
-  - The picture beside the headline: a 4 : 5 frame in the first column from 768 px, across the page in a wide crop right under the header on phones, captioned with what it shows (an illustration says so). It is the drawn cuff, whose caption names and links no shirt while its green thread is not sewn on the shirts (MONOCUFF.md §2.6, §2.7).
+- **Home** (Stitchford follows the brand's mocks, design/brand/mock-desktop.png and mock-phone.png, rather than the Home board):
+  - The picture beside the headline: a 4 : 5 frame in the first column from 768 px, across the page in a wide crop right under the header on phones, captioned with what it shows (an illustration says so). It is the drawn cuff, whose caption names and links no shirt while its green thread is not sewn on the shirts (STITCHFORD.md §2.6, §2.7).
   - Beside it: the neck label "Made in India", "We only make shirts." with the running stitch under "only", a short factual paragraph (the cloths, the sizes by chest, made in India), "Shop Oxford shirts" and "Find your size".
   - New in: the three newest shirts, under the words in the second column from 1080 px, under both before; fewer leave no column empty.
   - "Shop by category": a typographic index with counts, the photograph of one shirt beside it from 768 px.
@@ -412,19 +412,19 @@ The Components board on the canvas is the reference; build from it.
   - The making band (§7), on madras green deep: three plain facts and the marker paper for its drawing.
   - Our services: delivery and returns as the settings have them (the facts word themselves at ₹0), each opening its help page, and help with size with the WhatsApp link.
   - The journal's guides: the newest leads, the others beside it.
-  - Not in monocuff: the campaign band of the boards, the inverse atelier band, "Diwali gifts" and gift cards (MONOCUFF.md §5, §8).
+  - Not in Stitchford: the campaign band of the boards, the inverse atelier band, "Diwali gifts" and gift cards (STITCHFORD.md §5, §8).
 - **Collection:**
   - Breadcrumb, H1 with count.
   - Filter toolbar and applied chips.
-  - Three-column grid of full cards, with one full-width "shop the look" row on the standard ground. Where a row would otherwise be short, the boards fill the slot with an editorial tile ("Fittings at the atelier"); monocuff offers no fittings (MONOCUFF.md §8), so a short last row stays short.
-  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and monocuff has no fittings tile).
+  - Three-column grid of full cards, with one full-width "shop the look" row on the standard ground. Where a row would otherwise be short, the boards fill the slot with an editorial tile ("Fittings at the atelier"); Stitchford offers no fittings (STITCHFORD.md §8), so a short last row stays short.
+  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and Stitchford has no fittings tile).
   - "Load more" with a tape-measure progress bar. No infinite scroll.
 - **Product:**
   - Breadcrumb.
   - Gallery: front, back, the collar and the cuff close up, then the technical flat (the board adds a full-length frame and a film tile, which wait for photography of shirts on the body).
   - Sticky buy box:
     - name and fabric;
-    - price and "Inclusive of all taxes" (the board adds "No-cost EMI from ₹11,417 a month"; monocuff offers no EMI);
+    - price and "Inclusive of all taxes" (the board adds "No-cost EMI from ₹11,417 a month"; Stitchford offers no EMI);
     - rating;
     - named colours;
     - size buttons with the conversion line and the guide;
@@ -433,29 +433,29 @@ The Components board on the canvas is the reference; build from it.
     - "Made in India".
   - Accordions: Description, Fabric & care (care label), Size & fit, Delivery & returns, and Product details (country of origin, marketer and address, MRP inclusive of all taxes, net quantity, style code, customer care).
   - Then "Complete the look" and "You may also like".
-  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and monocuff has no fittings tile).
-- **Size guide drawer:** cm / in switch, the shirt chart with each size's chest in inches, garment measurements linked to the flat drawing, a size finder, how to measure, and a link to WhatsApp ("Chat with us on WhatsApp"; the boards' video fitting is not offered, MONOCUFF.md §8).
+  - A rail never leaves an empty column: with fewer cards than columns the heading takes the free columns, as New in does; one card takes New in's single form or two halves; an odd count in two columns puts the first card across both in a 3 : 2 frame (SIDES.md §7.1). A collection grid is a listing: its rows are not reshaped (and Stitchford has no fittings tile).
+- **Size guide drawer:** cm / in switch, the shirt chart with each size's chest in inches, garment measurements linked to the flat drawing, a size finder, how to measure, and a link to WhatsApp ("Chat with us on WhatsApp"; the boards' video fitting is not offered, STITCHFORD.md §8).
 - **Bag drawer:**
-  - "Added to your bag", then the order summary with quantity controls, the delivery row (Free, or ₹79 below ₹999 of shirts) with its date, total and GST, and while delivery costs something, "Add ₹150 more for free delivery." in a polite live region (the board's gift wrap option is not offered in monocuff).
+  - "Added to your bag", then the order summary with quantity controls, the delivery row (Free, or ₹79 below ₹999 of shirts) with its date, total and GST, and while delivery costs something, "Add ₹150 more for free delivery." in a polite live region (the board's gift wrap option is not offered in Stitchford).
   - "Go to checkout", plus "Pay with UPI" when the total is within the UPI limit.
   - "Free returns within 15 days, with doorstep pickup".
 - **Checkout** (one page, three numbered sections):
   1. Contact: mobile first, email, unticked WhatsApp and newsletter consent, "Sign in".
-  2. Delivery: Indian address with PIN autofill, GSTIN option, Standard (free from ₹999 of shirts, ₹79 below), and Express (₹149) only while the office has switched it on (it starts off in monocuff).
-  3. Payment: UPI, card, net banking, cash on delivery with its fee stated (₹49; shown disabled, with its limit, above ₹3,000 of shirts and delivery). Choosing cash on delivery adds a "Cash on delivery fee" row to the order summary. The board's EMI option is not offered in monocuff.
+  2. Delivery: Indian address with PIN autofill, GSTIN option, Standard (free from ₹999 of shirts, ₹79 below), and Express (₹149) only while the office has switched it on (it starts off in Stitchford).
+  3. Payment: UPI, card, net banking, cash on delivery with its fee stated (₹49; shown disabled, with its limit, above ₹3,000 of shirts and delivery). Choosing cash on delivery adds a "Cash on delivery fee" row to the order summary. The board's EMI option is not offered in Stitchford.
 
   The button reads "Pay ₹2,198". The order summary sits alongside.
-- **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: monocuff offers no EMI), confirming your payment, and payment failed (with "No money has been taken").
+- **Payment screens:** approve in your UPI app (with countdown), scan a QR code, choose an EMI plan (Tenter only: Stitchford offers no EMI), confirming your payment, and payment failed (with "No money has been taken").
 - **Order confirmation:** "Thank you, Ananya", the order number, delivery date, address, payment, order summary, what happens next, "Track your order", and the GST invoice.
 - **Sign in:** mobile number and a 6-digit one-time code; email and password as the alternative; "Continue as a guest".
 - **Wishlist:** cards with size and "Add to bag", "Notify me" for sold-out sizes, "Share your wishlist" (not built yet; when it is, it shares the shirts on sale only), then "You may also like". Shirts that can no longer be ordered sit below the cards in a quiet "No longer available" group (SIDES.md §14).
 - **Account:**
   - Orders & returns first. Tracking shows the date, progress, carrier and AWB, history, contents and actions.
   - The refund status.
-  - Earlier orders with "Download GST invoice". "Return" appears only inside the return window (15 days in monocuff). The boards' "Book a repair" outside it, and their Fittings and repairs section, are not in monocuff, which offers neither (MONOCUFF.md §8).
+  - Earlier orders with "Download GST invoice". "Return" appears only inside the return window (15 days in Stitchford). The boards' "Book a repair" outside it, and their Fittings and repairs section, are not in Stitchford, which offers neither (STITCHFORD.md §8).
 - **Return request:** choose items and reason, refund or exchange, a doorstep pickup date, and where the refund goes.
 - **404:** "We can't find that page", search, and four routes back.
-- **Closed-side page** (Tenter only; in monocuff every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services (monocuff's 404 offers New in, the first category with items, Track an order and Contact customer care).
+- **Closed-side page** (Tenter only; in Stitchford every /women address is the ordinary 404) (an old link to the side that is off, SIDES.md §10.4): the 404 layout, with status 404, "This page is not available", "We are not selling men's clothing at present. Orders already placed are delivered, returned and repaired as usual.", search, and four routes: Shop women's clothing, Gift cards, Track an order, Contact client services (Stitchford's 404 offers New in, the first category with items, Track an order and Contact customer care).
 - **Journal:** in the rust theme. Full-bleed hero, title and byline, editorial text at 20 px with a drop cap, a pull quote with a running stitch down its side, captioned images, "Shop the story" (with "Add all three to bag") and "Read next".
   - On the index the tiles' photographs stay shorter than the lead's: square for three tiles, 3 : 2 for two (SIDES.md §11.1).
 - **Phone:**
@@ -503,9 +503,9 @@ Everything else:
 - UPI first (Google Pay, PhonePe, Paytm or a UPI ID; QR on desktop).
 - Credit and debit cards (RuPay, Visa, Mastercard, American Express) with OTP and tokenised saved cards.
 - Net banking.
-- No EMI in monocuff (MONOCUFF.md §5); the boards show no-cost EMI on select credit cards.
+- No EMI in Stitchford (STITCHFORD.md §5); the boards show no-cost EMI on select credit cards.
 - UPI is capped at ₹1,00,000 per transaction, so the bag shows "Pay with UPI" only within that limit.
-- Cash on delivery in monocuff: for orders up to ₹3,000 (the shirts after any discount and the delivery, not its own fee), with a ₹49 fee; shown but disabled, with the limit, above it. Both are the owner's to change in the office (MONOCUFF.md §5).
+- Cash on delivery in Stitchford: for orders up to ₹3,000 (the shirts after any discount and the delivery, not its own fee), with a ₹49 fee; shown but disabled, with the limit, above it. Both are the owner's to change in the office (STITCHFORD.md §5).
 - Never Apple Pay or PayPal.
 
 **Address and contact:**
@@ -514,7 +514,7 @@ Everything else:
 - Fields: flat, house no. and building; street and area; landmark (optional); state from a list.
 - Optional GSTIN for a business invoice.
 
-**Delivery and returns (monocuff: MONOCUFF.md §5):**
+**Delivery and returns (Stitchford: STITCHFORD.md §5):**
 - A dated promise by PIN code. Standard orders leave the next working day.
 - Standard delivery free when the shirts, after any discount, come to ₹999 or more; ₹79 below. The bag says how much more makes it free.
 - Express next day in metro cities (₹149, order by 1 pm) only while it is switched on in the office; it starts off, and while it is off nothing offers or promises it.
@@ -526,12 +526,12 @@ Everything else:
 **Sizes:**
 - Women XS–XL = UK and India 6–14 = EU 34–42 (Tenter).
 - Men's coats by chest in inches (36–46) (Tenter).
-- **monocuff:** one shirt system, S, M, L, XL, XXL, 3XL, each with the chest in inches it is named for: S (38), M (40), L (42), XL (44), XXL (46), 3XL (48); the chart in MONOCUFF.md §4.4, editable in the office.
+- **Stitchford:** one shirt system, S, M, L, XL, XXL, 3XL, each with the chest in inches it is named for: S (38), M (40), L (42), XL (44), XXL (46), 3XL (48); the chart in STITCHFORD.md §4.4, editable in the office.
 - Model heights in feet and inches, with cm in brackets.
 
 **Customer care** (the boards' "Client services"):
 - Phone, WhatsApp and email with hours in IST.
-- The boards' fittings at the Mumbai atelier or by video are not offered in monocuff, which has no atelier and offers no fittings, alterations or repairs (MONOCUFF.md §8). Returns sent by courier go to the registered office.
+- The boards' fittings at the Mumbai atelier or by video are not offered in Stitchford, which has no atelier and offers no fittings, alterations or repairs (STITCHFORD.md §8). Returns sent by courier go to the registered office.
 
 **Legal** (Consumer Protection (E-Commerce) Rules 2020 and Legal Metrology):
 - The footer carries the seller's legal name, registered address, GSTIN and a Grievance Officer with contact details.
@@ -540,17 +540,17 @@ Everything else:
 
 **Season:**
 - The canvas is dated late October 2026, in the run-up to Diwali (8 November).
-- The announcement line states the money rules (free delivery from ₹999, 15-day returns) as facts. monocuff has no gifting band (MONOCUFF.md §8).
+- The announcement line states the money rules (free delivery from ₹999, 15-day returns) as facts. Stitchford has no gifting band (STITCHFORD.md §8).
 
 ## 13. Voice and copy
 
 **Rules for every word a customer reads:**
-- **monocuff's voice** (design/brand/voice.md): the best assistant in a good shirt shop, who knows the cloth, gives straight answers and never pushes. Plain, warm, factual Indian English; "we" and "you"; short sentences. Lead with facts a buyer can check (cloth and weight, collar, fit, price, the delivery date, how returns work), and help with size before anything else: fit advice is a sentence ("If you are between sizes, take the larger one."), not an adjective.
+- **Stitchford's voice** (design/brand/voice.md): the best assistant in a good shirt shop, who knows the cloth, gives straight answers and never pushes. Plain, warm, factual Indian English; "we" and "you"; short sentences. Lead with facts a buyer can check (cloth and weight, collar, fit, price, the delivery date, how returns work), and help with size before anything else: fit advice is a sentence ("If you are between sizes, take the larger one."), not an adjective.
 - **Labels name things; they never describe the interface.** No "S selected", "choose one", "Size · 1", "letter sizes", "click here".
 - **No internal names in customer copy:** docket, chapter, slot, token, variant, component.
 - **No template variables:** stand-ins are realistic and listed in §16.
 - **No mannered or invented phrasing,** and no manifesto lines.
-- **No "A · B · C" strings.** Write a phrase ("Order MC-0396, placed 21 October"). Breadcrumbs use "/".
+- **No "A · B · C" strings.** Write a phrase ("Order SF-0396, placed 21 October"). Breadcrumbs use "/".
 - **Facts over adjectives:** "Two-ply Oxford cotton, washed before cutting", not "luxuriously soft".
 - **Full-scope links:** "Shop Oxford shirts", not "Shop now".
 - **Policies in plain words, near the decision:** "Free returns within 15 days, collected from your door."
@@ -558,7 +558,7 @@ Everything else:
 - **Spelling and formats:** British-Indian spelling, dates in words ("Thursday 29 October"), times as "10 am".
 - **Literary voice** is allowed only in the home hero paragraph, the making band and journal text, and even there it stays factual.
 - **Copy to avoid:** "Elevate", "timeless", "curated", "premium", "must-have", "steal", "hurry", exclamation marks, emoji, capitals for emphasis, slang, discount-led newsletter pitches.
-- **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3). monocuff names no women anywhere and never pairs "women and men" (MONOCUFF.md §3.7).
+- **Side words:** labels that only told the sides apart drop the side's name when one side is open; words that describe the clothes keep it; the closed side is never named except on the closed-side page (SIDES.md §3). Stitchford names no women anywhere and never pairs "women and men" (STITCHFORD.md §3.7).
 
 **Glossary (one term per concept):**
 
@@ -569,10 +569,10 @@ Everything else:
 | Count | items ("24 items", "Showing 6 of 18 items") | pieces (editorial prose only) |
 | Material, in the interface | Fabric; "Fabrics", "Shop by fabric", "Fabric & care" | cloth, Cloth library |
 | Discounted goods | Sale | Archive sale, Reduced |
-| No charge | Free, in price cells and in prose ("Free delivery on orders of ₹999 or more.") | Complimentary (MONOCUFF.md §8) |
+| No charge | Free, in price cells and in prose ("Free delivery on orders of ₹999 or more.") | Complimentary (STITCHFORD.md §8) |
 | Out of stock | Sold out, with "Notify me" | Tell me when |
 | Low stock | "Only 2 left in M"; label "Low stock" | Last pieces |
-| Order identifier | "Order MC-0419"; "Order summary" | Docket |
+| Order identifier | "Order SF-0419"; "Order summary" | Docket |
 | Product rails | Complete the look; You may also like; Shop the story | Wear it with, Other shirts to consider |
 | Category index | Shop by category | The wardrobe |
 | Search | Search | Search shirts, cloth… |
@@ -582,7 +582,7 @@ Everything else:
 
 ## 14. Imagery direction
 
-monocuff's brief is design/brand/imagery.md. In short:
+Stitchford's brief is design/brand/imagery.md. In short:
 
 - **The shirt is the colour.** Backdrops are quiet and neutral so a sky Oxford, an olive linen or a pink stripe reads true on a phone. The brand green never fills a background.
 - **Format:** 4 : 5 portrait, masters 1600 × 2000 (the same file works as an Instagram portrait post); `next/image` gets the master's width and height and serves smaller files.
@@ -591,22 +591,22 @@ monocuff's brief is design/brand/imagery.md. In short:
 - **Crop and scale:** a flat-lay from directly above, collar buttoned, placket straight, sleeves angled about 15° out. Collar top at 9–11% of the frame, hem at 88–92%. Every shirt at one scale, so a boxy Cuban collar and a long office shirt compare honestly.
 - **Shots per product:** front, back, the collar and the cuff close up, then the technical flat; once photographed, also on the body (chin to mid-thigh) and the fabric up close.
 - **Rules:** one product, one image set, checked against the garment (collar, pocket count, buttons, cuff, colour), not the file name; colour accuracy over mood: each colourway matches its swatch.
-- **Until photography:** the generated flat-lays (`scripts/shirtgen`, MONOCUFF.md §4.5) follow this brief: one flat colour per colourway with a soft cylindrical shade and a fine grain, visible topstitching, four-hole buttons drawn like the mark, patterns at true scale. No people, hands, mannequins, hangers, logos or text.
+- **Until photography:** the generated flat-lays (`scripts/shirtgen`, STITCHFORD.md §4.5) follow this brief: one flat colour per colourway with a soft cylindrical shade and a fine grain, visible topstitching, four-hole buttons drawn like the mark, patterns at true scale. No people, hands, mannequins, hangers, logos or text.
 - **The home hero, when drawn:** one detail large, the cuff, closed with its white button sewn on in madras green; the headline beside it on desktops and below it on phones, never on the image.
 - **House grade** (for the photographs to come): neutral white balance, desaturate about 5%, lift blacks to about 3%, a gentle highlight roll-off and a fine luminance grain (σ ≈ 1%).
 - **Alt text and captions:** alt text says what is in the frame ("The Oxford Shirt in sky, laid flat, seen from the front"); captions give what the frame shows, then the model's height, chest and size once there are models, then the credit; an illustration says it is one.
-- **Stand-in images:** the product images and fabric swatches are generated (credit "monocuff" in `src/data/images.json`, never credited as photographs); their captions say they are illustrations. The editorial photographs are free-licence Pexels photographs of shirts and shirt cloth, without faces, logos or text (`public/images/editorial`: folded shirts on shelves beside About's "What we make", and the journal guides' opening photographs: a turned-back double cuff being fastened, linen shirts on shaped hangers, shirting close up with a button and buttonhole). `scripts/images/grade.mjs` downloads each at a pinned width, crops it to its slot (4 : 5 at 1600 × 2000 upright, 3 : 2 wide) and gives it the house grade above, with a gentle lean towards ink in the shadows and sky in the light parts; `src/data/images.json` keeps each one's alt text, photographer, source page and licence. Their captions end "Photograph by …" and /credits lists them. The drawings (the home hero's cuff, the shirt with the tape) are the store's own and carry no note.
+- **Stand-in images:** the product images and fabric swatches are generated (credit "Stitchford" in `src/data/images.json`, never credited as photographs); their captions say they are illustrations. The editorial photographs are free-licence Pexels photographs of shirts and shirt cloth, without faces, logos or text (`public/images/editorial`: folded shirts on shelves beside About's "What we make", and the journal guides' opening photographs: a turned-back double cuff being fastened, linen shirts on shaped hangers, shirting close up with a button and buttonhole). `scripts/images/grade.mjs` downloads each at a pinned width, crops it to its slot (4 : 5 at 1600 × 2000 upright, 3 : 2 wide) and gives it the house grade above, with a gentle lean towards ink in the shadows and sky in the light parts; `src/data/images.json` keeps each one's alt text, photographer, source page and licence. Their captions end "Photograph by …" and /credits lists them. The drawings (the home hero's cuff, the shirt with the tape) are the store's own and carry no note.
 
 ## 15. Re-skinning for another store
 
-Change these layers. Everything else stays. monocuff is the worked example: Tenter's build, re-skinned for a shirt brand (design/brand, MONOCUFF.md §2).
+Change these layers. Everything else stays. Stitchford is the worked example: Tenter's build, re-skinned for a shirt brand (design/brand, STITCHFORD.md §2).
 
-1. **Dye book:** swap the named colours, keeping the roles (`src/theme/tokens.css`; monocuff renamed them after its own palette). Check the pairs in §4.3 again: tests/unit/theme.test.ts fails a pair that is too faint, and `store.themeColor` must equal the ground.
+1. **Dye book:** swap the named colours, keeping the roles (`src/theme/tokens.css`; Stitchford renamed them after its own palette). Check the pairs in §4.3 again: tests/unit/theme.test.ts fails a pair that is too faint, and `store.themeColor` must equal the ground.
 2. **House voice:** swap the display typeface (`src/theme/fonts.ts`, `faces.ts`), and keep amounts in the interface face. The interface face stays.
 3. **Motif set:** borrow each slot from how that product is made and sold.
 4. **Wordmark and mark:** draw the wordmark in `src/theme/logo.ts` (or set its `path` to null for a wordmark set as text, spaced by `--tracking-wordmark`), put the mark in `design/brand/logo-mark.svg` and a share image in `design/brand/share.svg`, and run `node scripts/brand/icons.mjs` for the favicon, the app icons and the share image.
 
-| Slot | Clothing (Tenter, Selvedge's own) | Shirts (monocuff) | Ceramics (Fettle) | Skincare (Stillroom) | Coffee (Chaff) |
+| Slot | Clothing (Tenter, Selvedge's own) | Shirts (Stitchford) | Ceramics (Fettle) | Skincare (Stillroom) | Coffee (Chaff) |
 |---|---|---|---|---|---|
 | Signature edge | Selvedge, madder thread | Cuff edge, madras-green thread | Glaze line, celadon | Batch line, amber | Roast line, cherry |
 | Fact label | Woven label, manila | Neck label, sky | Impressed maker's seal | Printed batch label | Ink-stamped lot |
@@ -634,49 +634,49 @@ Example prices on the canvas, in rupees:
 
 ## 16. Stand-in content to replace
 
-**Brand (design B, MONOCUFF.md §2):**
+**Brand (design B, STITCHFORD.md §2):**
 - The wordmark, the mark, the palette, the typefaces and the motifs are the chosen design, not stand-ins.
-- Stand-ins in the brand package's samples and mocks, to confirm with the owner before any reaches customer copy: shirts cut and sewn in Bengaluru; collar sizes 38 to 46 (the shop sizes S to 3XL by chest, MONOCUFF.md §4.4); "Any three shirts for ₹2,799" (the starting offer is "Any 2 shirts for ₹1,799", §6); "Free delivery across India" in the mocks' announcement (delivery is free from ₹999, MONOCUFF.md §5); two-ply Oxford at 140 g per square metre, washed before cutting; single-needle side seams; the model in a caption (Rohan, 5 ft 10 in, 96 cm chest, wears 40 (M)); the labels Pre-washed and Easy iron.
+- Stand-ins in the brand package's samples and mocks, to confirm with the owner before any reaches customer copy: shirts cut and sewn in Bengaluru; collar sizes 38 to 46 (the shop sizes S to 3XL by chest, STITCHFORD.md §4.4); "Any three shirts for ₹2,799" (the starting offer is "Any 2 shirts for ₹1,799", §6); "Free delivery across India" in the mocks' announcement (delivery is free from ₹999, STITCHFORD.md §5); two-ply Oxford at 140 g per square metre, washed before cutting; single-needle side seams; the model in a caption (Rohan, 5 ft 10 in, 96 cm chest, wears 40 (M)); the labels Pre-washed and Easy iron.
 - The one green thread: cuff buttons sewn on in madras green, never mentioned until production does it.
 - The share image's line, "We only make shirts.", follows the home headline; change both together.
 
 **Products, prices and policies:**
-- Every product name, price, colour, size range, fabric fact and garment measurement: the 10 shirts in 28 colourways of MONOCUFF.md §4.2, from ₹699 to ₹1,199, and the two off-catalogue shirts in Ananya Rao's order MC-0371. The product images and swatches are generated illustrations (§14).
-- The size chart (MONOCUFF.md §4.4): the chest each size fits steps 5 cm, so a regular shirt gives 5 to 9 cm of room and a Cuban collar shirt 9 to 13 cm in every size, as the size guide, the fit guide and each product's size note say in plain words. The owner's pattern maker confirms the figures; a regraded chart needs those words changed with it.
-- The money rules of MONOCUFF.md §5 (free delivery threshold, delivery and cash-on-delivery fees and limits, the return window), the express price and cut-off times; all are editable in the office.
-- The sample offer and code (MONOCUFF.md §6) and the sample reviews (§7), once built.
+- Every product name, price, colour, size range, fabric fact and garment measurement: the 10 shirts in 28 colourways of STITCHFORD.md §4.2, from ₹699 to ₹1,199, and the two off-catalogue shirts in Ananya Rao's order SF-0371. The product images and swatches are generated illustrations (§14).
+- The size chart (STITCHFORD.md §4.4): the chest each size fits steps 5 cm, so a regular shirt gives 5 to 9 cm of room and a Cuban collar shirt 9 to 13 cm in every size, as the size guide, the fit guide and each product's size note say in plain words. The owner's pattern maker confirms the figures; a regraded chart needs those words changed with it.
+- The money rules of STITCHFORD.md §5 (free delivery threshold, delivery and cash-on-delivery fees and limits, the return window), the express price and cut-off times; all are editable in the office.
+- The sample offer and code (STITCHFORD.md §6) and the sample reviews (§7), once built.
 
 **Company details:**
-- Seller name: Monocuff Clothing Private Limited.
+- Seller name: Stitchford Clothing Private Limited.
 - Who makes the shirts: every product page declares the seller as "Manufactured and marketed by", at its registered office, and the terms say "the shirts we make". If a contract maker makes them, the page names that maker and its address as the manufacturer and the seller as the marketer (Legal Metrology (Packaged Commodities) Rules, 2011, rule 6), and the terms follow.
 - Address: 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001.
 - GSTIN: 27ABCDE1234F1Z5.
-- Grievance Officer: Rohan Desai, grievance@monocuff.com, +91 22 6900 0419.
-- Customer care: care@monocuff.com, +91 22 6900 0418, and WhatsApp on the same number.
-- UPI ID: monocuff@icici.
-- The office's name, "monocuff office", and the names of the cookies and browser storage the shop keeps (`monocuff_session`, `monocuff_pin`, `monocuff_staff`; the cookie policy lists them).
+- Grievance Officer: Rohan Desai, grievance@stitchford.com, +91 22 6900 0419.
+- Customer care: care@stitchford.com, +91 22 6900 0418, and WhatsApp on the same number.
+- UPI ID: stitchford@icici.
+- The office's name, "Stitchford office", and the names of the cookies and browser storage the shop keeps (`stitchford_session`, `stitchford_pin`, `stitchford_staff`; the cookie policy lists them).
 - About names no city of making, no workshop and no founders (none is known); it states the price range, ₹699 to ₹1,199, as words. The making band's three facts are true of the starting catalogue; the brand package's (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner. The journal's cloth guide repeats the catalogue's cloth weights and blend. The atelier, its address and its pages are gone.
-- The editorial photographs: four free-licence Pexels photographs of shirts and shirt cloth by Magda Ehlers, Pew Nguyen, Caleb Oquendo and Marek Ruczaj (`scripts/images/manifest.json`), credited on /credits and under each photograph, until the shop's own photographs replace them (MONOCUFF.md §4.5). None shows monocuff's own shirts: the fit guide's shows a double cuff, which monocuff does not make, and its alt text says so.
+- The editorial photographs: four free-licence Pexels photographs of shirts and shirt cloth by Magda Ehlers, Pew Nguyen, Caleb Oquendo and Marek Ruczaj (`scripts/images/manifest.json`), credited on /credits and under each photograph, until the shop's own photographs replace them (STITCHFORD.md §4.5). None shows Stitchford's own shirts: the fit guide's shows a double cuff, which Stitchford does not make, and its alt text says so.
 
 **Sample people:**
 - Customers: Ananya Rao (Bandra West, Mumbai) and Kabir Mehta (Panchsheel Park, New Delhi).
 - Their emails and mobile numbers.
-- Staff: priya@ (owner), arjun@ (manager) and neha@monocuff.com (assistant), seeded with a sample password.
+- Staff: priya@ (owner), arjun@ (manager) and neha@stitchford.com (assistant), seeded with a sample password.
 - Journal author: Meera Iyer, the byline of the three shirt guides.
 
 **Orders and dates:**
 - Dates (late October 2026).
-- Order numbers (MC-0287 to MC-0396; new orders from MC-0419, invoiced as MC/2026-27/0419; returns from RT-0120).
+- Order numbers (SF-0287 to SF-0396; new orders from SF-0419, invoiced as SF/2026-27/0419; returns from RT-0120).
 - AWB numbers and the carrier (Delhivery).
 
 ## 17. Open decisions
 
 - Photography: the generated product images and four free-licence editorial photographs of shirts and cloth stand in (§14). The brand name, logo and palette are decided (design/brand).
-- **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band, which monocuff does not have (MONOCUFF.md §8). If the client later sells festive or occasion shirts, the home campaign can lead with them during October and November through the season and the home page's words, without a gifting band.
-- Cash on delivery: offered to ₹3,000 with a ₹49 fee to start with (MONOCUFF.md §5); raise, lower or remove the fee in the office.
+- **Assortment for India.** The mockups lead with coats for North-Indian winter and travel, with a Diwali gifting band, which Stitchford does not have (STITCHFORD.md §8). If the client later sells festive or occasion shirts, the home campaign can lead with them during October and November through the season and the home page's words, without a gifting band.
+- Cash on delivery: offered to ₹3,000 with a ₹49 fee to start with (STITCHFORD.md §5); raise, lower or remove the fee in the office.
 - Whether international orders are accepted. The footer currently says "Delivering across India".
-- The atelier, fittings, alterations and repairs: decided, not offered (MONOCUFF.md §5 and §8), and taken out: their pages, links, bands, settings and facts are gone, and an old address answers 404.
+- The atelier, fittings, alterations and repairs: decided, not offered (STITCHFORD.md §5 and §8), and taken out: their pages, links, bands, settings and facts are gone, and an old address answers 404.
 - The payment gateway, which decides the exact UPI and card screens.
-- **To confirm with the owner's accountant before launch** (MONOCUFF.md §5; src/lib/pricing.ts and src/lib/tax-invoice.ts point here):
+- **To confirm with the owner's accountant before launch** (STITCHFORD.md §5; src/lib/pricing.ts and src/lib/tax-invoice.ts point here):
   - GST on the delivery and cash on delivery fees: charged by the seller with the goods, so taken as part of the value of the supply (CGST Act s.15(2)(c)) and taxed at the goods' rate, the highest GST rate among the order's lines (5% for shirts), rather than as a separate service at 18%.
   - The SAC code printed on the invoice's fee rows: 996812 (courier services), with quantity 1, the taxable value, the rate and the GST of each fee.

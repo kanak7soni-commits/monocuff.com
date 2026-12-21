@@ -12,7 +12,7 @@ export interface AdminHeaderProps {
   children?: ReactNode
   /** The store's name and wordmark (Settings, Store details). */
   brand: Brand
-  /** "monocuff office" (Settings, Store details). */
+  /** "Stitchford office" (Settings, Store details). */
   officeName: string
 }
 
@@ -28,7 +28,7 @@ export function AdminHeader({ children, brand, officeName }: AdminHeaderProps) {
       <Selvedge />
       <div className={styles.bar}>
         <div className={styles.start}>
-          {/* Named with the words it shows ("monocuff office": the wordmark, then "office"), then where it goes. */}
+          {/* Named with the words it shows ("Stitchford office": the wordmark, then "office"), then where it goes. */}
           <Link href={ADMIN_HOME} className={styles.brand} aria-label={`${brand.name} ${office}, overview`}>
             <Wordmark wordmark={brand.wordmark} className={styles.wordmark} />{' '}
             <span className={styles.office}>{office}</span>

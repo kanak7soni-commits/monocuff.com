@@ -208,7 +208,7 @@ describe('returns and payments for the account pages', () => {
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({
       number: 'RT-0119',
-      orderNumber: 'MC-0371',
+      orderNumber: 'SF-0371',
       status: 'refunded',
       refundAmount: 949_00,
       refundExpectedBy: '2026-11-02',
@@ -227,57 +227,57 @@ describe('returns and payments for the account pages', () => {
     await signIn(ANANYA)
     const mine = await paymentsForOrders(ids)
     expect(mine.size).toBe(4)
-    const mc0396 = ananyaOrders.find((o) => o.number === 'MC-0396')!
-    expect(mine.get(mc0396.id)).toMatchObject({ method: 'upi', upiId: 'ananyarao@okicici' })
+    const sf0396 = ananyaOrders.find((o) => o.number === 'SF-0396')!
+    expect(mine.get(sf0396.id)).toMatchObject({ method: 'upi', upiId: 'ananyarao@okicici' })
 
     await signIn(KABIR)
     expect((await paymentsForOrders(ids)).size).toBe(0)
   })
 
-  it('lists the seeded orders with their fees: ₹79 for delivery on MC-0287 alone (MONOCUFF.md §5)', async () => {
+  it('lists the seeded orders with their fees: ₹79 for delivery on SF-0287 alone (STITCHFORD.md §5)', async () => {
     const list = await listOrdersForUser(await userId(ANANYA))
     const figures = Object.fromEntries(list.map((o) => [o.number, { deliveryFee: o.deliveryFee, codFee: o.codFee, total: o.total }]))
     expect(figures).toMatchObject({
-      'MC-0287': { deliveryFee: 79_00, codFee: 0, total: 778_00 },
-      'MC-0322': { deliveryFee: 0, codFee: 0, total: 1_848_00 },
-      'MC-0371': { deliveryFee: 0, codFee: 0, total: 1_848_00 },
-      'MC-0396': { deliveryFee: 0, codFee: 0, total: 1_149_00 },
+      'SF-0287': { deliveryFee: 79_00, codFee: 0, total: 778_00 },
+      'SF-0322': { deliveryFee: 0, codFee: 0, total: 1_848_00 },
+      'SF-0371': { deliveryFee: 0, codFee: 0, total: 1_848_00 },
+      'SF-0396': { deliveryFee: 0, codFee: 0, total: 1_149_00 },
     })
-    const mc0287 = list.find((o) => o.number === 'MC-0287')!
+    const sf0287 = list.find((o) => o.number === 'SF-0287')!
     // ₹699 at 5% holds ₹33.29 of GST, and the ₹79 fee ₹3.76, split within Maharashtra.
-    expect(mc0287).toMatchObject({ feeGstRate: 5, deliveryFeeTax: 3_76, taxTotal: 33_29 + 3_76 })
-    expect(mc0287.cgst + mc0287.sgst).toBe(33_29 + 3_76)
+    expect(sf0287).toMatchObject({ feeGstRate: 5, deliveryFeeTax: 3_76, taxTotal: 33_29 + 3_76 })
+    expect(sf0287.cgst + sf0287.sgst).toBe(33_29 + 3_76)
   })
 
   it('works out the return window from an order in the account list', async () => {
     const list = await listOrdersForUser(await userId(ANANYA))
-    const mc0371 = list.find((o) => o.number === 'MC-0371')!
+    const sf0371 = list.find((o) => o.number === 'SF-0371')!
     // Delivered at 1.22 pm on 6 October, with the 15-day window it was sold with.
-    expect(mc0371.returnDays).toBe(15)
-    expect(returnsCloseOn(mc0371)?.toISOString()).toBe(new Date('2026-10-21T13:22:00+05:30').toISOString())
-    expect(returnsCloseOn(list.find((o) => o.number === 'MC-0396')!)).toBeNull()
+    expect(sf0371.returnDays).toBe(15)
+    expect(returnsCloseOn(sf0371)?.toISOString()).toBe(new Date('2026-10-21T13:22:00+05:30').toISOString())
+    expect(returnsCloseOn(list.find((o) => o.number === 'SF-0396')!)).toBeNull()
   })
 })
 
 describe('guest order tracking', () => {
   it('reads order numbers as customers type them', () => {
-    expect(normaliseOrderNumber('MC-0396')).toBe('MC-0396')
-    expect(normaliseOrderNumber(' mc 0396 ')).toBe('MC-0396')
-    expect(normaliseOrderNumber('mc396')).toBe('MC-0396')
-    expect(normaliseOrderNumber('396')).toBe('MC-0396')
+    expect(normaliseOrderNumber('SF-0396')).toBe('SF-0396')
+    expect(normaliseOrderNumber(' sf 0396 ')).toBe('SF-0396')
+    expect(normaliseOrderNumber('sf396')).toBe('SF-0396')
+    expect(normaliseOrderNumber('396')).toBe('SF-0396')
     expect(normaliseOrderNumber('RT-0119')).toBeNull()
     expect(normaliseOrderNumber('')).toBeNull()
-    expect(normaliseOrderNumber('MC-0000')).toBeNull()
+    expect(normaliseOrderNumber('SF-0000')).toBeNull()
   })
 
   it('shows progress and tracking for the right order number and mobile number', async () => {
     const now = new Date('2026-10-26T12:00:00+05:30')
-    const result = await trackOrder('mc-0396', '+91 98200 41873', now)
+    const result = await trackOrder('sf-0396', '+91 98200 41873', now)
     expect(result.ok).toBe(true)
     if (!result.ok) return
     const order = result.order
     expect(order).toMatchObject({
-      number: 'MC-0396',
+      number: 'SF-0396',
       placedOn: 'Wednesday 21 October',
       status: 'shipped',
       statusName: 'On its way',
@@ -301,14 +301,14 @@ describe('guest order tracking', () => {
     expect(text).not.toContain('Sea Breeze')
     expect(text).not.toContain('114900')
 
-    const delivered = await trackOrder('MC-0371', '9820041873', now)
+    const delivered = await trackOrder('SF-0371', '9820041873', now)
     expect(delivered.ok && delivered.order.headline).toBe('Delivered on Tuesday 6 October')
   })
 
   it('gives the same answer for a wrong order number or a wrong mobile number', async () => {
-    const wrongMobile = await trackOrder('MC-0396', '98110 27364')
-    const wrongNumber = await trackOrder('MC-0399', '98200 41873')
-    const noSuchOrder = await trackOrder('MC-9999', '91234 56789')
+    const wrongMobile = await trackOrder('SF-0396', '98110 27364')
+    const wrongNumber = await trackOrder('SF-0399', '98200 41873')
+    const noSuchOrder = await trackOrder('SF-9999', '91234 56789')
     for (const r of [wrongMobile, wrongNumber, noSuchOrder]) {
       expect(r).toEqual({ ok: false, message: NOT_FOUND_MESSAGE })
     }
@@ -325,21 +325,21 @@ describe('guest order tracking', () => {
   it('allows ten look-ups an hour for each browser session', async () => {
     const now = new Date('2026-10-26T12:00:00+05:30')
     for (let i = 0; i < TRACK_LIMIT; i++) {
-      const r = await trackOrder(`MC-${String(500 + i).padStart(4, '0')}`, '98200 41873', now)
+      const r = await trackOrder(`SF-${String(500 + i).padStart(4, '0')}`, '98200 41873', now)
       expect(r.ok).toBe(false)
     }
     // Even the right details are refused until the hour has passed.
-    const limited = await trackOrder('MC-0396', '98200 41873', new Date(now.getTime() + 20 * 60_000))
+    const limited = await trackOrder('SF-0396', '98200 41873', new Date(now.getTime() + 20 * 60_000))
     expect(limited.ok).toBe(false)
     if (!limited.ok) {
       expect(limited.limited).toBe(true)
       expect(limited.message).toMatch(/try again in 40 minutes/)
     }
     // A different session starts afresh, and the first one does too after an hour.
-    const later = await trackOrder('MC-0396', '98200 41873', new Date(now.getTime() + 61 * 60_000))
+    const later = await trackOrder('SF-0396', '98200 41873', new Date(now.getTime() + 61 * 60_000))
     expect(later.ok).toBe(true)
     jar.clear()
-    expect((await trackOrder('MC-0396', '98200 41873', now)).ok).toBe(true)
+    expect((await trackOrder('SF-0396', '98200 41873', now)).ok).toBe(true)
   })
 })
 
@@ -352,28 +352,28 @@ describe('private pages, before they render (src/proxy.ts)', () => {
     jar.clear()
     expect(await verdict('/account')).toBe('sign-in')
     expect(await verdict('/account/addresses')).toBe('sign-in')
-    expect(await verdict('/account/orders/MC-0396')).toBe('sign-in')
-    expect(await verdict('/invoice/MC-0396')).toBe('sign-in')
+    expect(await verdict('/account/orders/SF-0396')).toBe('sign-in')
+    expect(await verdict('/invoice/SF-0396')).toBe('sign-in')
     expect(await verdict('/invoice/not-an-order')).toBe('not-found')
     expect(await verdict('/men/oxford-shirts')).toBe('allow')
     // A browser session without an account is still signed out.
     await requireViewer()
     expect(await verdict('/account')).toBe('sign-in')
-    expect(await verdict('/invoice/MC-0396')).toBe('sign-in')
+    expect(await verdict('/invoice/SF-0396')).toBe('sign-in')
 
     await signIn(ANANYA)
-    for (const path of ['/account', '/account/details', '/account/orders/MC-0396', '/account/orders/MC-0371/return', '/invoice/MC-0396']) {
+    for (const path of ['/account', '/account/details', '/account/orders/SF-0396', '/account/orders/SF-0371/return', '/invoice/SF-0396']) {
       expect(await verdict(path)).toBe('allow')
     }
-    expect(await verdict('/account/orders/MC-9999')).toBe('not-found')
-    expect(await verdict('/account/orders/mc-0396')).toBe('not-found')
-    expect(await verdict('/invoice/MC-9999')).toBe('not-found')
+    expect(await verdict('/account/orders/SF-9999')).toBe('not-found')
+    expect(await verdict('/account/orders/sf-0396')).toBe('not-found')
+    expect(await verdict('/invoice/SF-9999')).toBe('not-found')
 
     await signIn(KABIR)
     expect(await verdict('/account')).toBe('allow')
-    expect(await verdict('/account/orders/MC-0396')).toBe('not-found')
-    expect(await verdict('/account/orders/MC-0371/return')).toBe('not-found')
-    expect(await verdict('/invoice/MC-0396')).toBe('not-found')
+    expect(await verdict('/account/orders/SF-0396')).toBe('not-found')
+    expect(await verdict('/account/orders/SF-0371/return')).toBe('not-found')
+    expect(await verdict('/invoice/SF-0396')).toBe('not-found')
 
     // An expired session counts as signed out.
     await db.execute(sql`update sessions set expires_at = now() - interval '1 minute'`)
@@ -383,11 +383,11 @@ describe('private pages, before they render (src/proxy.ts)', () => {
   it('opens the invoice for an order placed as a guest in this browser session', async () => {
     jar.clear()
     const guest = await requireViewer()
-    const [order] = await db.select({ id: orders.id, sessionId: orders.sessionId }).from(orders).where(eq(orders.number, 'MC-0287'))
+    const [order] = await db.select({ id: orders.id, sessionId: orders.sessionId }).from(orders).where(eq(orders.number, 'SF-0287'))
     await db.update(orders).set({ sessionId: guest.sessionId }).where(eq(orders.id, order!.id))
     try {
-      expect(await verdict('/invoice/MC-0287')).toBe('allow')
-      expect(await verdict('/invoice/MC-0396')).toBe('sign-in')
+      expect(await verdict('/invoice/SF-0287')).toBe('allow')
+      expect(await verdict('/invoice/SF-0396')).toBe('sign-in')
     } finally {
       await db.update(orders).set({ sessionId: order!.sessionId }).where(eq(orders.id, order!.id))
     }
@@ -395,56 +395,56 @@ describe('private pages, before they render (src/proxy.ts)', () => {
 })
 
 describe('return requests', () => {
-  // MC-0371 was delivered on 6 October: ten days later its 15-day window is open (MONOCUFF.md §5).
-  const mc0371Open = new Date('2026-10-16T06:00:00Z')
+  // SF-0371 was delivered on 6 October: ten days later its 15-day window is open (STITCHFORD.md §5).
+  const sf0371Open = new Date('2026-10-16T06:00:00Z')
 
   it('refuses another customer’s order and the same item twice in one request', async () => {
     await signIn(ANANYA)
-    const info = await getReturnable('MC-0371', mc0371Open)
+    const info = await getReturnable('SF-0371', sf0371Open)
     const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!
     const line = { orderLineId: kept.orderLineId, quantity: 1, reason: 'Too big', resolution: 'refund' }
-    const request = { orderNumber: 'MC-0371', lines: [line], pickupDate: info!.pickupDates[0], refundTo: 'original' }
+    const request = { orderNumber: 'SF-0371', lines: [line], pickupDate: info!.pickupDates[0], refundTo: 'original' }
 
-    const twice = await requestReturn({ ...request, lines: [line, line] }, mc0371Open)
+    const twice = await requestReturn({ ...request, lines: [line, line] }, sf0371Open)
     expect(twice).toEqual({ ok: false, message: 'One of the items can no longer be returned.' })
-    // Refunds go back to the original payment (MONOCUFF.md §5): store credit, which nothing could be
+    // Refunds go back to the original payment (STITCHFORD.md §5): store credit, which nothing could be
     // spent on, is refused, and nothing is booked.
-    expect(await requestReturn({ ...request, refundTo: 'credit' }, mc0371Open)).toEqual({ ok: false, message: 'Refunds go back to the original payment.' })
-    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
+    expect(await requestReturn({ ...request, refundTo: 'credit' }, sf0371Open)).toEqual({ ok: false, message: 'Refunds go back to the original payment.' })
+    expect((await getReturnable('SF-0371', sf0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
 
     await signIn(KABIR)
-    expect(await requestReturn(request, mc0371Open)).toEqual({ ok: false, message: 'We could not find that order.' })
-    expect(await getReturnable('MC-0371', mc0371Open)).toBeNull()
+    expect(await requestReturn(request, sf0371Open)).toEqual({ ok: false, message: 'We could not find that order.' })
+    expect(await getReturnable('SF-0371', sf0371Open)).toBeNull()
   })
 
   it('gives a cancelled return’s items back, to be returned again', async () => {
     await signIn(ANANYA)
-    const info = await getReturnable('MC-0371', mc0371Open)
+    const info = await getReturnable('SF-0371', sf0371Open)
     const kept = info!.lines.find((l) => l.name === 'The Seersucker Shirt')!
     const done = await requestReturn(
-      { orderNumber: 'MC-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Changed my mind', resolution: 'refund' }], pickupDate: info!.pickupDates[1], refundTo: 'original' },
-      mc0371Open,
+      { orderNumber: 'SF-0371', lines: [{ orderLineId: kept.orderLineId, quantity: 1, reason: 'Changed my mind', resolution: 'refund' }], pickupDate: info!.pickupDates[1], refundTo: 'original' },
+      sf0371Open,
     )
     expect(done.ok).toBe(true)
     if (!done.ok) return
-    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 0, inReturn: { number: done.returnNumber } })
+    expect((await getReturnable('SF-0371', sf0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 0, inReturn: { number: done.returnNumber } })
 
     await db.update(returns).set({ status: 'cancelled' }).where(eq(returns.number, done.returnNumber))
-    expect((await getReturnable('MC-0371', mc0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
+    expect((await getReturnable('SF-0371', sf0371Open))!.lines.find((l) => l.name === 'The Seersucker Shirt')).toMatchObject({ quantity: 1, inReturn: null })
     await db.delete(returns).where(eq(returns.number, done.returnNumber))
   })
 
   it('exchanges only for another size of the same piece and colour that is in stock', async () => {
-    // MC-0322 (the Oxford Shirt in white and the Poplin Shirt in light blue, both size L) was delivered on 18 August.
+    // SF-0322 (the Oxford Shirt in white and the Poplin Shirt in light blue, both size L) was delivered on 18 August.
     const inWindow = new Date('2026-09-01T06:00:00Z')
     await signIn(ANANYA)
-    const info = await getReturnable('MC-0322', inWindow)
+    const info = await getReturnable('SF-0322', inWindow)
     expect(info!.open).toBe(true)
     const shirt = info!.lines.find((l) => l.name === 'The Oxford Shirt')!
     const ask = (exchangeSize: string) =>
       requestReturn(
         {
-          orderNumber: 'MC-0322',
+          orderNumber: 'SF-0322',
           lines: [{ orderLineId: shirt.orderLineId, quantity: 1, reason: 'Too big', resolution: 'exchange', exchangeSize }],
           pickupDate: info!.pickupDates[0],
           refundTo: 'original',
@@ -467,7 +467,7 @@ describe('return requests', () => {
         .where(and(eq(outbox.template, 'return-scheduled'), eq(outbox.channel, 'sms')))
         .orderBy(desc(outbox.createdAt))
         .limit(1)
-      expect(sms!.body).toContain(`Your monocuff exchange ${exchanged.returnNumber} is booked.`)
+      expect(sms!.body).toContain(`Your Stitchford exchange ${exchanged.returnNumber} is booked.`)
       expect(sms!.body).toContain('and hand over size M at the same visit.')
       await db.delete(returns).where(eq(returns.number, exchanged.returnNumber))
     }

@@ -1,5 +1,5 @@
 /*
- * Selvedge design tokens in monocuff's colours and type (design/brand, MONOCUFF.md §2). See
+ * Selvedge design tokens in Stitchford's colours and type (design/brand, STITCHFORD.md §2). See
  * design/DESIGN.md §4–6.
  *
  * Three layers:
@@ -15,7 +15,7 @@
 
 :root,
 [data-palette] {
-  /* 1. Named colours: monocuff's palette (design/brand/palette.json) */
+  /* 1. Named colours: Stitchford's palette (design/brand/palette.json) */
   --c-oxford: #eef0ee;
   --c-oxford-deep: #e1e5e2;
   --c-poplin: #fbfcfb;
@@ -97,11 +97,11 @@
 
   /* Textures (files in /public/textures). Swap per store. */
   --texture-grain: url('/textures/grain.png');
-  /* The working paper: monocuff's marker paper, a dot every centimetre (design/brand/motifs.md). */
+  /* The working paper: Stitchford's marker paper, a dot every centimetre (design/brand/motifs.md). */
   --texture-pattern-paper: url('/textures/marker-dots.svg');
   --texture-pattern-paper-size: 1cm;
 
-  /* 3a. Type. Fluid between a 390 px phone and a 1440 px desktop (MONOCUFF.md §2.4). */
+  /* 3a. Type. Fluid between a 390 px phone and a 1440 px desktop (STITCHFORD.md §2.4). */
   /* The house face in use: next/font defines --font-house and one variable per face (src/theme/fonts.ts). */
   --font-house-face: var(--font-house);
   --font-house-stack: var(--font-house-face), system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;

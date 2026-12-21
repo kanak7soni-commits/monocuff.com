@@ -5,7 +5,7 @@ import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 import { startingDocuments, startingPages, startingSiteSettings, startingStories } from '@/server/site/starting-content'
 
 /*
- * The shop sells men only (MONOCUFF.md §3), and this guards its starting content: the settings,
+ * The shop sells men only (STITCHFORD.md §3), and this guards its starting content: the settings,
  * every site document (the dormant ones too, such as the women's home page kept so that stored
  * content still parses), the written pages, the journal stories and the catalogue. None of it names
  * women or a woman, or pairs the two sides, as stored or with its facts filled in, in the main
@@ -70,7 +70,7 @@ const corpus = {
 
 const report = (hits: Found[], pattern: RegExp) => hits.map(({ where, text }) => `${where}: ${text.match(pattern)?.[0]} in “${text.slice(0, 140)}”`)
 
-describe('the starting content of a men-only shop (MONOCUFF.md §3)', () => {
+describe('the starting content of a men-only shop (STITCHFORD.md §3)', () => {
   for (const [name, found] of Object.entries(corpus)) {
     it(`never names women or a woman in the ${name}`, () => {
       expect(report(found.filter(({ text }) => WOMEN_WORDS.test(text)), WOMEN_WORDS)).toEqual([])

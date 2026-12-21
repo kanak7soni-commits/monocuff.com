@@ -286,7 +286,7 @@ describe('SizeGuideDrawer', () => {
     help: { whatsappHref: 'https://wa.me/918049000418' },
   }
 
-  it('ends with a chat with us on WhatsApp, and offers no video fitting, client advisor or alterations (MONOCUFF.md §8)', () => {
+  it('ends with a chat with us on WhatsApp, and offers no video fitting, client advisor or alterations (STITCHFORD.md §8)', () => {
     const html = renderToStaticMarkup(h(SizeGuideDrawer, { ...base, selected: 'M' }))
     expect(html).toContain('Chat with us on WhatsApp')
     expect(html).toContain('href="https://wa.me/918049000418"')

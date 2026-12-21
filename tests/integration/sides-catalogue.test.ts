@@ -17,7 +17,7 @@ import { getShopScope } from '@/server/site/sides'
 import { readShopSides } from '@/server/sides-paths'
 
 /*
- * The men-only shop at the lowest layer (design/MONOCUFF.md §3), against the seeded shirts and the
+ * The men-only shop at the lowest layer (design/STITCHFORD.md §3), against the seeded shirts and the
  * rows a database from the two-sided shop may still hold (tests/integration/older-rows.ts: a
  * women's category, cloth, piece and story): the catalogue reads, search with the side words, the
  * rails, the editors' picks, the proxy's lists with their sides and the static-params reads. The

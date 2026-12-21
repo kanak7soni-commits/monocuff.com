@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 /*
- * The shop sells men's shirts only (design/MONOCUFF.md §3), on a production build: the home page is
+ * The shop sells men's shirts only (design/STITCHFORD.md §3), on a production build: the home page is
  * /, /men answers 308 to / with its query, every /women address is the ordinary 404 (no
  * closed-side page), a closed-side header sent from a browser changes nothing, the side cookie of
  * the two-sided shop is deleted, robots.txt and the sitemap keep to the men's addresses, and search
@@ -28,7 +28,7 @@ async function fetchPage(request: APIRequestContext, path: string, headers: Reco
 test('the home page is /, and /men answers 308 to it with the query kept', async ({ request }) => {
   const home = await fetchPage(request, '/?utm_source=letter')
   expect(home.status).toBe(200)
-  expect(home.html).toContain('<title>Men’s shirts | monocuff</title>')
+  expect(home.html).toContain('<title>Men’s shirts | Stitchford</title>')
   const men = await fetchPage(request, '/men?utm_source=letter')
   expect(men.status).toBe(308)
   expect(men.location).toMatch(/\/\?utm_source=letter$/)
@@ -60,13 +60,13 @@ test('every women’s address is the ordinary 404, and a closed-side header from
 })
 
 test('the side cookie of the two-sided shop is deleted, and robots.txt and the sitemap keep to the men’s addresses', async ({ request, playwright }) => {
-  const withCookie = await fetchPage(request, '/men/new-in', { cookie: 'monocuff_side=women' })
+  const withCookie = await fetchPage(request, '/men/new-in', { cookie: 'stitchford_side=women' })
   expect(withCookie.status).toBe(200)
-  expect(withCookie.setCookie).toMatch(/monocuff_side=;.*Max-Age=0/i)
+  expect(withCookie.setCookie).toMatch(/stitchford_side=;.*Max-Age=0/i)
   // A visitor without the cookie is sent nothing about it.
   const fresh = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL })
   const without = await fresh.get('/men/new-in', { maxRedirects: 0 })
-  expect(without.headers()['set-cookie'] ?? '').not.toMatch(/monocuff_side/)
+  expect(without.headers()['set-cookie'] ?? '').not.toMatch(/stitchford_side/)
   await fresh.dispose()
 
   const robots = await (await request.get('/robots.txt')).text()

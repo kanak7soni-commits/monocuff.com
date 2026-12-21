@@ -1,4 +1,4 @@
-# monocuff imagery: stand-in illustrations and the home hero
+# Stitchford imagery: stand-in illustrations and the home hero
 
 Until the shirts are photographed, every product and the home hero use generated illustrations made to one brief, so the shop looks like one shop and the photographs can replace them one for one. The mocks (`mock-desktop.png`, `mock-phone.png`) follow this brief.
 
@@ -12,7 +12,7 @@ Until the shirts are photographed, every product and the home hero use generated
 ## Format
 
 - **4:5 portrait**, master 1600 x 2000 px (the same file works as an Instagram portrait post).
-- The shop's product card is currently 2:3 (`ProductCard.module.css`). Keep the whole garment inside the centre 1333 px of width so a 2:3 crop never cuts a sleeve. Better: set the card to 4:5 for monocuff; a shirt is about as wide as it is tall, and 2:3 leaves empty backdrop above and below.
+- The shop's product card is currently 2:3 (`ProductCard.module.css`). Keep the whole garment inside the centre 1333 px of width so a 2:3 crop never cuts a sleeve. Better: set the card to 4:5 for Stitchford; a shirt is about as wide as it is tall, and 2:3 leaves empty backdrop above and below.
 - Export WebP or AVIF from the master; give `next/image` the master's width and height.
 
 ## Backdrop

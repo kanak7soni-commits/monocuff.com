@@ -44,13 +44,13 @@ async function saveToWishlist(page: Page, name: string) {
 test.describe('product page', () => {
   test('reads as the Product board, with structured data and an accessibility check', async ({ page }) => {
     await openOxford(page)
-    await expect(page).toHaveTitle('The Oxford Shirt in Oxford cotton | monocuff')
+    await expect(page).toHaveTitle('The Oxford Shirt in Oxford cotton | Stitchford')
     const main = page.getByRole('main')
     await expect(main.getByText('Made in India').first()).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 }).getByText('in Oxford cotton', { exact: true })).toBeVisible()
     await expect(main.getByText('₹999').first()).toBeVisible()
     await expect(main.getByText('Inclusive of all taxes', { exact: true })).toBeVisible()
-    // EMI is not offered (MONOCUFF.md §5): no monthly figure under the price.
+    // EMI is not offered (STITCHFORD.md §5): no monthly figure under the price.
     await expect(main.getByText(/EMI|a month on select credit cards/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'White', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(sizes(page).getByRole('button', { name: '3XL Sold out' })).toBeVisible()
@@ -65,14 +65,14 @@ test.describe('product page', () => {
     await expect(main.getByText(/The model is/)).toHaveCount(0)
     await main.getByText('Product details', { exact: true }).click()
     await expect(main.getByText('Manufactured and marketed by')).toBeVisible()
-    await expect(main.getByText('Monocuff Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001')).toBeVisible()
+    await expect(main.getByText('Stitchford Clothing Private Limited, 14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001')).toBeVisible()
     await expect(main.getByText('Month and year of manufacture')).toBeVisible()
     await expect(main.getByText('October 2026')).toBeVisible()
     await expect(main.getByText('₹999 inclusive of all taxes')).toBeVisible()
     // What the goods are, the sizes sold and how to reach customer care (Legal Metrology).
     await expect(main.getByText('Men’s shirt', { exact: true })).toBeVisible()
     await expect(main.getByText('S (38), M (40), L (42), XL (44), XXL (46) and 3XL (48), named for the chest in inches')).toBeVisible()
-    await expect(main.getByRole('link', { name: 'care@monocuff.com' })).toHaveAttribute('href', 'mailto:care@monocuff.com')
+    await expect(main.getByRole('link', { name: 'care@stitchford.com' })).toHaveAttribute('href', 'mailto:care@stitchford.com')
 
     // Rails: no Complete the look for a starting shirt; the rest of the category with its real count.
     await expect(page.getByRole('list', { name: 'Complete the look' })).toHaveCount(0)
@@ -147,7 +147,7 @@ test.describe('product page', () => {
     const first = gallery.getByRole('img').first()
     await expect(page.getByText('Colour: White')).toBeVisible()
     await expect(first).toHaveAttribute('alt', 'The Oxford Shirt in white, laid flat, seen from the front')
-    // The flat-lays are generated, and the first frame's caption says so after what it shows (MONOCUFF.md §2.7).
+    // The flat-lays are generated, and the first frame's caption says so after what it shows (STITCHFORD.md §2.7).
     await expect(gallery.locator('figcaption').first()).toHaveText('From the front. An illustration until photography is ready.')
 
     await page.getByRole('button', { name: 'Sky', exact: true }).click()
@@ -243,11 +243,11 @@ test.describe('product page', () => {
     await delivery.getByRole('button', { name: 'Check' }).click()
     await expect(delivery.getByText('Delivering to 400050, Mumbai', { exact: true })).toBeVisible()
     await expect(delivery.getByText(/^Arrives [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+\.$/)).toBeVisible()
-    // The money rules (MONOCUFF.md §5): free delivery from ₹999, and 15 days to return.
+    // The money rules (STITCHFORD.md §5): free delivery from ₹999, and 15 days to return.
     await expect(delivery.getByText('Free delivery on orders of ₹999 or more.', { exact: true })).toBeVisible()
     await expect(delivery.getByText('Free returns within 15 days, with doorstep pickup.')).toBeVisible()
     await expect(delivery.getByRole('link', { name: 'Chat with us on WhatsApp' })).toBeVisible()
-    // No alterations promised, and no client advisor (MONOCUFF.md §8).
+    // No alterations promised, and no client advisor (STITCHFORD.md §8).
     await expect(delivery).not.toContainText(/alteration|advisor|complimentary/i)
 
     // Not 'networkidle': after a reload the header's prefetches can stay queued for about 30 s.

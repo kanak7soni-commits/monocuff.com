@@ -141,7 +141,7 @@ describe('content pages', () => {
     for (const href of ['/help/contact', '/help/returns', '/help/size-guide', '/help/faqs', '/track']) {
       expect(html).toContain(`href="${href}"`)
     }
-    // Gift cards are not offered (MONOCUFF.md §5).
+    // Gift cards are not offered (STITCHFORD.md §5).
     expect(html).not.toContain('href="/gift-cards"')
   })
 
@@ -161,18 +161,18 @@ describe('content pages', () => {
     }
   })
 
-  it('has no page for what monocuff does not offer: fittings, the atelier, careers (MONOCUFF.md §8)', () => {
+  it('has no page for what Stitchford does not offer: fittings, the atelier, careers (STITCHFORD.md §8)', () => {
     for (const href of ['/services/fittings', '/about/atelier', '/about/careers']) expect(getContentPage(href), href).toBeUndefined()
   })
 })
 
 describe('content blocks', () => {
   it('renders links: site paths as links, phone numbers and addresses as plain anchors', () => {
-    const blocks: Block[] = [{ type: 'p', text: 'See [returns](/help/returns), call [+91 22 6900 0418](tel:+912269000418) or [write](mailto:care@monocuff.com).' }]
+    const blocks: Block[] = [{ type: 'p', text: 'See [returns](/help/returns), call [+91 22 6900 0418](tel:+912269000418) or [write](mailto:care@stitchford.com).' }]
     const html = render(h(ContentBlocks, { blocks }))
     expect(html).toContain('href="/help/returns"')
     expect(html).toContain('href="tel:+912269000418"')
-    expect(html).toContain('href="mailto:care@monocuff.com"')
+    expect(html).toContain('href="mailto:care@stitchford.com"')
     expect(html).not.toContain('](')
   })
 

@@ -112,7 +112,7 @@ function documentRefusal(key: DocumentKey, value: unknown): SiteFailure | null {
 function permitted(actor: Actor, key: DocumentKey): string | null {
   const needed = DOCUMENTS[key].edit
   if (!can(actor.role, needed)) return refusalFor(needed)
-  // The shop sells men only (MONOCUFF.md §3): the sides are pinned, never saved or restored here.
+  // The shop sells men only (STITCHFORD.md §3): the sides are pinned, never saved or restored here.
   if (key === 'settings.sides') return 'The shop sells men’s shirts only, so this setting is fixed. Nothing has been saved.'
   return null
 }

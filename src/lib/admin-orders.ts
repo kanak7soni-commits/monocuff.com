@@ -62,7 +62,7 @@ export type RefundReason = (typeof REFUND_REASONS)[number]['value']
 /**
  * The reasons Issue refund offers on an order's page: "The order was cancelled" once it is, and
  * "Express delivery arrived late" only for an order sent by express, which is switched off to
- * start with (MONOCUFF.md §5).
+ * start with (STITCHFORD.md §5).
  */
 export function refundReasonsFor(order: { status: string; deliveryMethod: string }) {
   return REFUND_REASONS.filter((r) => (r.value !== 'cancelled' || order.status === 'cancelled') && (r.value !== 'late_express' || order.deliveryMethod === 'express'))
@@ -190,8 +190,8 @@ export function isReturnNumber(value: unknown): value is string {
 }
 
 /**
- * What staff type in an order search, read as an order number when it can be one: "MC-0421",
- * "mc0421", "421" → "MC-0421". Null otherwise.
+ * What staff type in an order search, read as an order number when it can be one: "SF-0421",
+ * "sf0421", "421" → "SF-0421". Null otherwise.
  */
 export function orderNumberFromSearch(raw: string): string | null {
   const match = raw.trim().toUpperCase().replace(/\s+/g, '').match(new RegExp(`^(?:${store.orderPrefix})?-?(\\d{1,6})$`))

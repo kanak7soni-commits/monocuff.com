@@ -10,7 +10,7 @@ export interface ChalkUnderlineProps {
 /**
  * The hand mark (DESIGN.md §7.5; design/brand/motifs.md): a running stitch under a word, short
  * 2 px dashes with a slight wander, as if tacked by hand. Selvedge drew a tailor's chalk stroke
- * here; monocuff sells finished shirts, and a stitch is the shirt-maker's mark. Madras green on
+ * here; Stitchford sells finished shirts, and a stitch is the shirt-maker's mark. Madras green on
  * light grounds, sprig inside an `.inverse` ground. One per screen at most, in editorial moments
  * only; never on product, bag or checkout pages, and never where it could be taken for a link.
  */

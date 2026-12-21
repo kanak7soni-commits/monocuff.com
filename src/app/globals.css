@@ -104,7 +104,7 @@ h4 {
   text-wrap: balance;
 }
 
-/* Smaller headings take the house face's Medium, as names on cards do (MONOCUFF.md §2.4). */
+/* Smaller headings take the house face's Medium, as names on cards do (STITCHFORD.md §2.4). */
 h3,
 h4 {
   font-weight: var(--fw-name);

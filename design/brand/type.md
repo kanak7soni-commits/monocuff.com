@@ -1,4 +1,4 @@
-# monocuff type
+# Stitchford type
 
 Two voices, as Selvedge requires. The house voice changes; the shop voice stays.
 
@@ -53,4 +53,4 @@ Sentence case everywhere. Capitals only on woven (neck) labels, set in Schibsted
 
 - `src/theme/fonts.ts`: `houseFont = Albert_Sans({ subsets: ['latin'], weight: 'variable', style: ['normal', 'italic'], display: 'swap', variable: '--font-house', fallback: ['system-ui', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'] })`. `shopFont` unchanged.
 - `src/theme/tokens.css`: the house stack falls back to sans, not Georgia: `--font-house-stack: var(--font-house-face), system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;` and the house sizes above.
-- The header, menu, drawers, checkout header and footer render `logo-wordmark.svg` (inline, `fill="currentColor"`, `aria-label` "monocuff, home" on the link) instead of the letter-spaced text wordmark; the `--tracking-wordmark` tokens then fall out of use. Header height: 27 px on desktop, 21 px on phones, never under 18 px.
+- The header, menu, drawers, checkout header and footer render `logo-wordmark.svg` (inline, `fill="currentColor"`, `aria-label` "Stitchford, home" on the link) instead of the letter-spaced text wordmark; the `--tracking-wordmark` tokens then fall out of use. Header height: 27 px on desktop, 21 px on phones, never under 18 px.

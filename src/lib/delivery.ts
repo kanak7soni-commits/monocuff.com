@@ -1,6 +1,6 @@
 /**
  * Delivery promises by PIN code. Standard orders leave on the next working day; express orders
- * (offered only while express is switched on, MONOCUFF.md §5) leave the same day when placed before
+ * (offered only while express is switched on, STITCHFORD.md §5) leave the same day when placed before
  * the express cut-off (1 pm IST to start with) and arrive the next working day. Sunday is not a
  * dispatch or delivery day. The rules are the store's live settings (Settings, Delivery and Policies
  * in the office), passed in as `ShopRules` (src/lib/shop-rules.ts), so a courier's serviceability

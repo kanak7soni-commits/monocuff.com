@@ -24,7 +24,7 @@ export interface EditorContext {
 
 export async function editorContext(): Promise<EditorContext> {
   const [settings, index] = await Promise.all([readStoredSettings(), sitePathIndex()])
-  // The express facts are offered while express delivery is on (MONOCUFF.md §5).
+  // The express facts are offered while express delivery is on (STITCHFORD.md §5).
   return { facts: factOptions(factValues(settings), { expressOn: settings.policies.expressOn }), paths: pathSuggestions(index) }
 }
 

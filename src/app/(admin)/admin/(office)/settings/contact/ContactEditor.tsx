@@ -19,7 +19,7 @@ export interface ContactEditorProps {
 /**
  * Settings, Contact and legal: customer care (the call and WhatsApp links follow the number), the
  * company's legal details with the GSTIN (and the GST state it implies), the UPI ID payments go to,
- * and the Grievance Officer. monocuff has no atelier to visit (MONOCUFF.md §8): its name and
+ * and the Grievance Officer. Stitchford has no atelier to visit (STITCHFORD.md §8): its name and
  * addresses are no longer kept.
  */
 export function ContactEditor({ savedGstin, ...props }: ContactEditorProps) {

@@ -196,7 +196,7 @@ export type ReturnReason = (typeof RETURN_REASONS)[number]
 /**
  * The reasons that put the fault with us: the item arrived damaged, is not as the product page
  * described it, or is not what was ordered. A return refunds what was paid for the items sent
- * back, never the order's delivery and cash on delivery fees (MONOCUFF.md §5). For these reasons
+ * back, never the order's delivery and cash on delivery fees (STITCHFORD.md §5). For these reasons
  * the returns help page and the terms promise the fees back as well, so the return page tells the
  * customer they will be refunded, and the office's return page asks staff to refund them by hand
  * (Issue refund on the order) once the item has been checked.

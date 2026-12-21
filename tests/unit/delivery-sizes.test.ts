@@ -11,7 +11,7 @@ describe('delivery', () => {
   const mondayBeforeCutoff = new Date('2026-10-26T04:30:00Z')
   const mondayAfterCutoff = new Date('2026-10-26T08:30:00Z')
 
-  // Express switched on, as the office can (it starts off: MONOCUFF.md §5).
+  // Express switched on, as the office can (it starts off: STITCHFORD.md §5).
   const withExpress = { ...R, expressOn: true }
 
   it('does not dispatch on Sunday', () => {

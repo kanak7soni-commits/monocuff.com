@@ -102,7 +102,7 @@ export interface HomeEditorProps {
  * the picture beside the headline and the look, the neck label, the headline with its
  * stitch-marked word, the paragraph and links (with their words while the shop sells this side
  * only), the photograph beside Shop by category, the fabric the fabric story tells, the journal
- * band's stories, and the words search engines show. monocuff has no gifting season (MONOCUFF.md
+ * band's stories, and the words search engines show. Stitchford has no gifting season (STITCHFORD.md
  * §8), so there are no gifts to choose. Kept as a draft until published; Preview shows the real home
  * page with the draft.
  */

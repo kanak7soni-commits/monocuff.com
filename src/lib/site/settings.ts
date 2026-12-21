@@ -81,7 +81,7 @@ const emailSchema = z.string({ error: 'Enter the email address.' }).trim().toLow
 export const GSTIN = /^(\d{2})[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 
 /*
- * monocuff has no atelier to visit (MONOCUFF.md §8): the atelier's name and addresses are gone, and
+ * Stitchford has no atelier to visit (STITCHFORD.md §8): the atelier's name and addresses are gone, and
  * a contact document stored with them still parses (a plain object drops the keys it no longer has)
  * and is saved again without them. Returns sent by courier go to the registered office.
  */
@@ -143,8 +143,8 @@ const workingDays = (what: string, example: string) =>
 /*
  * The policies and promises are plain objects: a key they no longer have is dropped when a stored
  * document is read, so a document saved before a setting was taken out (the EMI terms, the gift
- * note's length, the smallest gift card and how long one lasts: MONOCUFF.md §5; the alteration
- * window, the alteration time, the length of a fitting and the careers address, as monocuff offers
+ * note's length, the smallest gift card and how long one lasts: STITCHFORD.md §5; the alteration
+ * window, the alteration time, the length of a fitting and the careers address, as Stitchford offers
  * no alterations, fittings or repairs and has no careers page: §8) still parses, keeps its other
  * values and is saved again without it.
  */
@@ -172,7 +172,7 @@ export const promisesSchema = z.object({
 export type Promises = z.output<typeof promisesSchema>
 
 /*
- * The money rules (MONOCUFF.md §5). Every amount is in paise and includes GST. The fees, the
+ * The money rules (STITCHFORD.md §5). Every amount is in paise and includes GST. The fees, the
  * free-delivery threshold and the express switch came after the first stored documents, so a
  * document saved before them reads them as their starting values (src/theme/store.ts) and is saved
  * again with them. Only a key missing altogether is filled in, as it is in such a document: a field
@@ -282,13 +282,13 @@ const navList = (what: string, max: number, labelMax = 32) =>
   z.array(navItem(labelMax)).min(1, `Add at least one link to ${what}.`).max(max, `Keep ${what} to ${max} links.`)
 
 /*
- * The desktop menu's panels had a services column (alterations, fittings, repairs), which monocuff
- * does not offer (MONOCUFF.md §8): a menus document stored with it still parses (the key is dropped)
+ * The desktop menu's panels had a services column (alterations, fittings, repairs), which Stitchford
+ * does not offer (STITCHFORD.md §8): a menus document stored with it still parses (the key is dropped)
  * and is saved again without it.
  */
 export const menusSettingsSchema = z.object({
   nav: z.object({
-    // The shop sells men only (MONOCUFF.md §3): the women's menu is no longer edited and starts
+    // The shop sells men only (STITCHFORD.md §3): the women's menu is no longer edited and starts
     // empty, and a stored one still parses.
     women: z.array(navItemSchema).max(12).default([]),
     men: navList('the menu', 12),
@@ -398,7 +398,7 @@ export function settingsKey(group: SettingsGroup): `settings.${SettingsGroup}` {
 
 /**
  * The store's name and wordmark, as a Client Component receives them from its server parent
- * (`brandOf(await getSettings())`): the header's wordmark, "monocuff, home", "New to monocuff?".
+ * (`brandOf(await getSettings())`): the header's wordmark, "Stitchford, home", "New to Stitchford?".
  */
 export interface Brand {
   name: string
@@ -411,7 +411,7 @@ export function brandOf(settings: Pick<SiteSettings, 'store'>): Brand {
 
 /**
  * The office's name as the office header sets it under the wordmark. A name that starts with the
- * store's ("monocuff office" under the monocuff wordmark) gives only the rest ("office"), so the
+ * store's ("Stitchford office" under the Stitchford wordmark) gives only the rest ("office"), so the
  * header does not say the name twice; any other name ("Back office") stays whole.
  */
 export function officeNameUnderWordmark(brand: Brand, officeName: string): string {

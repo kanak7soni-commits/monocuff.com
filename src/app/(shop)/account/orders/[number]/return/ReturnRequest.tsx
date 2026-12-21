@@ -63,7 +63,7 @@ export interface ReturnRequestProps {
   returnDays: number
   carrier: string
   helpHref: string
-  /** The fees the order was charged (paise): a return refunds the items, not these, unless the fault is ours (MONOCUFF.md §5). */
+  /** The fees the order was charged (paise): a return refunds the items, not these, unless the fault is ours (STITCHFORD.md §5). */
   fees: OrderFees
 }
 

@@ -1,9 +1,9 @@
 /*
- * The two typefaces (DESIGN.md §5; MONOCUFF.md §2.4), loaded and self-hosted by next/font. The
+ * The two typefaces (DESIGN.md §5; STITCHFORD.md §2.4), loaded and self-hosted by next/font. The
  * shop face carries every price and stays.
  *
  * The house face is chosen in the office (Settings, Appearance; src/theme/faces.ts), starting with
- * Albert Sans, the face monocuff's wordmark is cut from. The others (the four serifs of the
+ * Albert Sans, the face Stitchford's wordmark is cut from. The others (the four serifs of the
  * Reskin board) are loaded in src/theme/house-faces.ts, which the root layout imports after
  * globals.css: their stylesheets then come after the shop's own, so adding them leaves the order
  * of every other stylesheet (and so the shop's look) exactly as it was. next/font needs each face

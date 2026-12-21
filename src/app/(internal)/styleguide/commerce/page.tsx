@@ -40,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
   })
 }
 
-/** The shipment of order MC-0396 in the seeded data, as the account page shows it. */
+/** The shipment of order SF-0396 in the seeded data, as the account page shows it. */
 const SHIPMENT: TrackingEvent[] = [
   { at: '2026-10-21T13:10:00Z', label: 'Order placed' },
   { at: '2026-10-22T10:00:00Z', label: 'Packed', location: 'Mumbai' },
@@ -312,7 +312,7 @@ export default async function CommerceStyleguidePage() {
           lede="Every scan from the carrier, oldest first: done in madras green with its date, the latest update in a heavier weight with its time, and the steps to come muted along a dotted line."
         >
           <div className={styles.grid2}>
-            <Demo caption="On its way: order MC-0396, on Monday 26 October">
+            <Demo caption="On its way: order SF-0396, on Monday 26 October">
               <div className={styles.panel}>
                 <TrackingTimeline events={SHIPMENT} now={BOARD_DAY} />
               </div>
@@ -480,7 +480,7 @@ async function LiveSizeGuides(products: GuideProducts) {
 
 /**
  * A product's gallery as its page opens: the first colour's photographs and the drawing
- * (photographs belong to their colour, design/MONOCUFF.md §4.5).
+ * (photographs belong to their colour, design/STITCHFORD.md §4.5).
  */
 function firstColourGallery(product: ProductData, colours: Record<string, number | null>): ProductData['images'] {
   const photos = product.images.map((image) => ({ ...image, colourId: image.role === 'flat' ? null : (colours[image.src] ?? null) }))
@@ -490,7 +490,7 @@ function firstColourGallery(product: ProductData, colours: Record<string, number
 /**
  * A landscape editorial photograph, for the gallery's full-width cell (the shirts are photographed
  * upright): the close-up of shirting that opens the journal's cloth guide, credited on /credits
- * (MONOCUFF.md §4.5).
+ * (STITCHFORD.md §4.5).
  */
 const LANDSCAPE = '/images/editorial/shirting-button-and-buttonhole.jpg'
 

@@ -1,5 +1,5 @@
 /**
- * The shirt laid flat with the measuring tape (MONOCUFF.md §2.6: the tape, in the chest measurements
+ * The shirt laid flat with the measuring tape (STITCHFORD.md §2.6: the tape, in the chest measurements
  * of the shirt chart): the size guide drawer draws it inline (src/ui/SizeGuideDrawer/ShirtFlat.tsx)
  * and the help page's "How to measure" shows it as a file (public/images/drawings/measuring-a-shirt.svg,
  * written by scripts/drawings/write.ts from `measuringShirtSvg`), so both are the same drawing. Its

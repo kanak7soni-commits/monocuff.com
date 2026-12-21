@@ -71,7 +71,7 @@ describe('the stored home pages and collection words', () => {
     expect(withEmptyWords(parsed).empty).toStrictEqual(collectionWordsWith(startingFacts).empty)
   })
 
-  it('still accept a value stored with the gifting band, the atelier band and the gifts, and save it again without them (MONOCUFF.md §8)', () => {
+  it('still accept a value stored with the gifting band, the atelier band and the gifts, and save it again without them (STITCHFORD.md §8)', () => {
     const bands = {
       ...startingDocument('home.bands'),
       gifting: { on: true, title: 'Diwali gifts', line: 'Order by Tuesday 3 November.', categoryLabel: 'Diwali gifts', note: 'Exchanged at no charge.' },
@@ -88,14 +88,14 @@ describe('the stored home pages and collection words', () => {
     expect(homeFields(page.data!).some((f) => f.path.startsWith('gifts'))).toBe(false)
   })
 
-  it('keep Our services in the bands, with what monocuff offers: delivery, returns and help with size (MONOCUFF.md §8)', () => {
+  it('keep Our services in the bands, with what Stitchford offers: delivery, returns and help with size (STITCHFORD.md §8)', () => {
     // The amounts and days follow Settings, Policies as facts. The fitting link and the alterations
     // and repairs rows are gone with the services they offered.
     expect(services).toStrictEqual({
       title: 'Delivery and returns',
       sentence: 'If you are between two sizes, ask us before you order and we will help you choose.',
       whatsappLink: 'Chat with us on WhatsApp',
-      // Delivery is free from ₹999 (MONOCUFF.md §5), said in the row, in the shop face.
+      // Delivery is free from ₹999 (STITCHFORD.md §5), said in the row, in the shop face.
       delivery: { name: 'Delivery', text: 'Standard delivery is free on orders of ₹999 or more, and ₹79 below that. Orders leave us on the next working day.' },
       returns: { name: 'Returns and exchanges', text: 'Free returns within 15\u00a0days of delivery, collected from your door. Exchanging for another size is free too.' },
     })
@@ -141,7 +141,7 @@ describe('the stored home pages and collection words', () => {
     expect(homeBandsSchema.safeParse({ making: { ...MAKING_BAND, facts: [MAKING_BAND.facts[0]] } }).success).toBe(true)
   })
 
-  it('carry monocuff’s starting values (MONOCUFF.md §3, §8): the brand mock’s words, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
+  it('carry Stitchford’s starting values (STITCHFORD.md §3, §8): the brand mock’s words, a dormant women’s page with the same neutral words, no gifts and no atelier', () => {
     expect(campaigns.men.title).toBe('Men’s shirts')
     // The brand's mock: the neck label, "We only make shirts." with the stitch under one word, and
     // the drawn cuff, the same drawing cropped two ways (design/brand/mock-desktop.png, mock-phone.png).
@@ -149,7 +149,7 @@ describe('the stored home pages and collection words', () => {
     expect(campaigns.men.headline).toEqual({ text: 'We only make shirts.', chalk: 'only' })
     expect(campaigns.men.hero.src).toBe('/images/drawings/shirt-cuff.svg')
     expect(campaigns.men.phoneHero.src).toBe(campaigns.men.hero.src)
-    // The drawing's button is sewn in madras green, which production does not sew yet (MONOCUFF.md
+    // The drawing's button is sewn in madras green, which production does not sew yet (STITCHFORD.md
     // §2.6): its caption names no shirt on sale and links to none.
     expect(campaigns.men.look).toEqual([])
     expect(campaigns.men.heroTitle).toBe('A shirt cuff, closed with one button.')
@@ -163,14 +163,14 @@ describe('the stored home pages and collection words', () => {
     expect(startingDocument('home.men')).not.toHaveProperty('gifts')
     expect(Object.keys(startingDocument('home.bands'))).toEqual(['making', 'services'])
     expect(campaigns.men.primary).toEqual({ label: 'Shop Oxford shirts', href: '/men/oxford-shirts' })
-    // Help with size before anything else (MONOCUFF.md §2.5).
+    // Help with size before anything else (STITCHFORD.md §2.5).
     expect(campaigns.men.secondary).toEqual({ label: 'Find your size', href: '/help/size-guide' })
     expect(campaigns.women).toStrictEqual(campaigns.men)
     expect(startingDocument('home.women')).toStrictEqual(startingDocument('home.men'))
     expect(startingDocument('home.men').description).toContain('within {{returnDays}} days')
     expect(campaigns.men.introOneSide).toBeUndefined()
     expect(campaigns.men.secondaryOneSide).toBeUndefined()
-    // The announcement states the money rules (MONOCUFF.md §5, §8), its amount and days as facts.
+    // The announcement states the money rules (STITCHFORD.md §5, §8), its amount and days as facts.
     expect(withFacts(store.announcement.text, startingFacts)).toBe('Free delivery on orders of ₹999 or more, and free returns within 15 days.')
     expect(store.announcement.text).toContain('{{freeDeliveryPromise}}')
     // From ₹0, the announcement on every page never says "orders of ₹0 or more".
@@ -358,7 +358,7 @@ describe('the collection words', () => {
     expect(lookRowFor('women', 'new-in', 'new-in', withNewIn)).toBeNull()
   })
 
-  it('have no fittings tile: a value stored with one still parses, and is saved again without it (MONOCUFF.md §8)', () => {
+  it('have no fittings tile: a value stored with one still parses, and is saved again without it (STITCHFORD.md §8)', () => {
     const stored = {
       ...startingDocument('collections'),
       fittingsTile: { eyebrow: 'Fittings at the atelier', title: 'Free alterations', text: 'In person or by video.', link: { label: 'Book a fitting', href: '/services/fittings' }, image: { src: '/images/editorial/linen-shirts-on-wooden-hangers.jpg', alt: 'Pale linen shirts on wooden hangers along a rail' } },

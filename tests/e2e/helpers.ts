@@ -107,7 +107,7 @@ export async function interactive(control: Locator) {
 }
 
 /** The office's stand-in owner (scripts/seed.ts). */
-const OWNER = { email: 'priya@monocuff.com', password: 'monocuff-office-2026' }
+const OWNER = { email: 'priya@stitchford.com', password: 'stitchford-office-2026' }
 
 /** Opens an office screen in a fresh browser, signed in as the owner. */
 async function asOwner(browser: Browser, path: string): Promise<Page> {
@@ -125,7 +125,7 @@ async function asOwner(browser: Browser, path: string): Promise<Page> {
  * Changes values on the office's Policies screen, by their labels, as the owner would: amounts
  * typed ("Largest payment by UPI": "2,000") and choices picked by their words ("Express delivery":
  * "Offered"). A shirt sits below the starting limits (UPI to ₹1,00,000, cash on delivery to
- * ₹3,000) and express starts switched off (MONOCUFF.md §5), so the specs that test a limit lower it
+ * ₹3,000) and express starts switched off (STITCHFORD.md §5), so the specs that test a limit lower it
  * first, and those that test express switch it on, and put the starting version back afterwards
  * with `restorePolicies`, through the office so the shop's cache follows.
  */

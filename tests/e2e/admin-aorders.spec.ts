@@ -12,8 +12,8 @@ import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessa
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'monocuff-office-2026'
-const STAFF = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
+const PASSWORD = 'stitchford-office-2026'
+const STAFF = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 const ANANYA = { e164: '+919820041873', typed: '98200 41873' }
 
 /** The orders each test makes for Ananya; they leave her account once the test is over. */
@@ -96,7 +96,7 @@ async function makeOrder(options: { status?: string; cod?: boolean; slug?: strin
   const { status = 'confirmed', cod = false, slug = 'the-oxford-shirt', colour = 'Sky', size = 'M' } = options
   const [user] = await db<{ id: string; name: string; email: string; mobile: string }[]>`select id, name, email, mobile from users where mobile = ${ANANYA.e164}`
   const [next] = await db<{ n: number }[]>`select nextval('order_number_seq')::int as n`
-  const number = `MC-${String(next!.n).padStart(4, '0')}`
+  const number = `SF-${String(next!.n).padStart(4, '0')}`
   const [v] = await db<{ id: number; stock: number; product_id: number; name: string; fabric_line: string; price: number; hsn: string; src: string; alt: string }[]>`
     select v.id, v.stock, p.id as product_id, p.name, p.fabric_line, p.price, p.hsn, i.src, i.alt
     from variants v join products p on p.id = v.product_id join product_colours c on c.id = v.colour_id

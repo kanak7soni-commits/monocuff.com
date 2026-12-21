@@ -6,8 +6,8 @@ import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './he
 /*
  * The account (Account board), an order, a return (ReturnRequest board), details and addresses,
  * the GST tax invoice and guest order tracking, at 1440 px (desktop project) and 390 px (phone
- * project). Ananya Rao's seeded orders: MC-0396 on its way with Delhivery (delivery code 4821),
- * MC-0371 delivered on 6 October with the Madras Check Shirt already refunded (RT-0119) and the
+ * project). Ananya Rao's seeded orders: SF-0396 on its way with Delhivery (delivery code 4821),
+ * SF-0371 delivered on 6 October with the Madras Check Shirt already refunded (RT-0119) and the
  * Seersucker Shirt still returnable (neither is made any more), and two earlier orders whose
  * return window has closed. Both projects share one database, so each test
  * puts back what it changes before it starts.
@@ -25,7 +25,7 @@ test.afterAll(async () => {
 const ANANYA = { typed: '98200 41873', e164: '+919820041873' }
 const KABIR = { typed: '98110 27364', e164: '+919811027364' }
 
-/** MC-0371 was delivered at 1.22 pm on 6 October; returns close 15 days later (MONOCUFF.md §5). */
+/** SF-0371 was delivered at 1.22 pm on 6 October; returns close 15 days later (STITCHFORD.md §5). */
 const MC0371_DELIVERED = '2026-10-06T13:22:00+05:30'
 const MC0371_RETURNS_CLOSE = Date.parse('2026-10-21T13:22:00+05:30')
 /** RT-0119's refund is shown at the top of the account until it is due to arrive. */
@@ -68,11 +68,11 @@ async function signIn(page: Page, who: { typed: string; e164: string }, next?: s
 }
 
 /**
- * MC-0371 as seeded: only RT-0119 against it, delivered on 6 October. `deliveredDaysAgo` moves
+ * SF-0371 as seeded: only RT-0119 against it, delivered on 6 October. `deliveredDaysAgo` moves
  * the delivery closer, so a return can be requested once the real 15 days have passed.
  */
 async function resetMC0371(deliveredDaysAgo?: number) {
-  const [order] = await db<{ id: string }[]>`select id from orders where number = 'MC-0371'`
+  const [order] = await db<{ id: string }[]>`select id from orders where number = 'SF-0371'`
   await db`delete from returns where order_id = ${order!.id} and number <> 'RT-0119'`
   const delivered = deliveredDaysAgo === undefined ? new Date(MC0371_DELIVERED) : new Date(Date.now() - deliveredDaysAgo * 86_400_000)
   const shipped = new Date(delivered.getTime() - 3 * 86_400_000 + 4 * 3_600_000)
@@ -100,7 +100,7 @@ test.describe('Orders & returns', () => {
     await expect(page).toHaveURL(/\/sign-in$/)
     await signIn(page, ANANYA)
     await expect(page).toHaveURL(/\/account$/)
-    await expect(page).toHaveTitle('Orders & returns | monocuff')
+    await expect(page).toHaveTitle('Orders & returns | Stitchford')
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
 
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, Ananya' })).toBeVisible()
@@ -113,41 +113,41 @@ test.describe('Orders & returns', () => {
     await expect(nav.getByRole('button', { name: 'Sign out' })).toBeVisible()
 
     // The order on its way: carrier and AWB, the tracking steps, the item and the delivery code.
-    const current = main(page).getByRole('region', { name: /^Order MC-0396, placed 21 October/ })
+    const current = main(page).getByRole('region', { name: /^Order SF-0396, placed 21 October/ })
     await expect(current).toContainText('Shipped with Delhivery, AWB 77312045881')
     await expect(current).toContainText('Arrived at the Mumbai hub')
     await expect(current).toContainText('The Denim Shirt')
     await expect(current).toContainText('Indigo, size L (42)')
     await expect(current).toContainText('Your delivery code is 4821')
-    await expect(current.getByRole('link', { name: 'Download GST invoice' })).toHaveAttribute('href', '/invoice/MC-0396')
+    await expect(current.getByRole('link', { name: 'Download GST invoice' })).toHaveAttribute('href', '/invoice/SF-0396')
 
     // The refund on its way, until it is due.
     if (Date.now() <= RT0119_SHOWN_UNTIL) {
       const refund = main(page).getByRole('region', { name: 'Your refund is on its way' })
-      await expect(refund).toContainText('Return RT-0119 from order MC-0371')
+      await expect(refund).toContainText('Return RT-0119 from order SF-0371')
       await expect(refund).toContainText('We have refunded ₹949 for the Madras Check Shirt. It will reach your card ending 4417 by 2 November.')
     }
 
-    // Earlier orders, with returns while the window is open, and no repairs after it (MONOCUFF.md §8).
+    // Earlier orders, with returns while the window is open, and no repairs after it (STITCHFORD.md §8).
     const earlier = main(page).getByRole('table', { name: 'Earlier orders' })
-    for (const number of ['MC-0371', 'MC-0322', 'MC-0287']) {
+    for (const number of ['SF-0371', 'SF-0322', 'SF-0287']) {
       await expect(earlier.getByRole('link', { name: number, exact: true })).toHaveAttribute('href', `/account/orders/${number}`)
     }
-    await expect(earlier.getByRole('link', { name: 'Download GST invoice for order MC-0322' })).toHaveAttribute('href', '/invoice/MC-0322')
+    await expect(earlier.getByRole('link', { name: 'Download GST invoice for order SF-0322' })).toHaveAttribute('href', '/invoice/SF-0322')
     await expect(earlier.getByRole('link', { name: /repair/i })).toHaveCount(0)
-    // No Fittings and repairs section: monocuff offers no fittings, alterations or repairs.
+    // No Fittings and repairs section: Stitchford offers no fittings, alterations or repairs.
     await expect(main(page).getByRole('heading', { name: /fittings|alterations|repair/i })).toHaveCount(0)
     await expect(main(page).getByRole('link', { name: /Book a (fitting|repair)/ })).toHaveCount(0)
     if (Date.now() < MC0371_RETURNS_CLOSE) {
-      await expect(earlier.getByRole('link', { name: 'Return the Seersucker Shirt' })).toHaveAttribute('href', '/account/orders/MC-0371/return')
+      await expect(earlier.getByRole('link', { name: 'Return the Seersucker Shirt' })).toHaveAttribute('href', '/account/orders/SF-0371/return')
       await expect(earlier).toContainText('Returns open until 21 October')
     }
     await check(page)
 
     // The order itself.
     await current.getByRole('link', { name: 'Order details' }).click()
-    await expect(page).toHaveURL(/\/account\/orders\/MC-0396$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Order MC-0396' })).toBeVisible()
+    await expect(page).toHaveURL(/\/account\/orders\/SF-0396$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Order SF-0396' })).toBeVisible()
     await expect(main(page).getByText('Placed on Wednesday 21 October')).toBeVisible()
     const status = main(page).getByRole('region').filter({ has: page.getByRole('heading', { name: 'Tracking updates' }) })
     await expect(status).toContainText('Shipped with Delhivery, AWB 77312045881')
@@ -158,24 +158,24 @@ test.describe('Orders & returns', () => {
     await expect(summary).toContainText('Includes GST of ₹55')
     await expect(main(page)).toContainText('Flat 12B, Sea Breeze Apartments')
     await expect(main(page)).toContainText('Paid ₹1,149 by UPI')
-    await expect(main(page)).toContainText('Invoice MC/2026-27/0396')
+    await expect(main(page)).toContainText('Invoice SF/2026-27/0396')
     // Returns open once the order arrives.
     await expect(main(page)).toContainText('Once your order arrives, you can request a return or exchange here.')
     await check(page)
 
     // The GST tax invoice.
     await status.getByRole('link', { name: 'Download GST invoice' }).click()
-    await expect(page).toHaveURL(/\/invoice\/MC-0396$/)
+    await expect(page).toHaveURL(/\/invoice\/SF-0396$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Tax invoice' })).toBeVisible()
-    await expect(page).toHaveTitle('Tax invoice for order MC-0396 | monocuff')
+    await expect(page).toHaveTitle('Tax invoice for order SF-0396 | Stitchford')
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     // No shop header or footer: the page is the document.
     await expect(page.getByRole('banner')).toHaveCount(0)
     await expect(page.getByRole('contentinfo')).toHaveCount(0)
     const invoice = page.getByRole('article', { name: 'Tax invoice' })
-    await expect(invoice).toContainText('Monocuff Clothing Private Limited')
+    await expect(invoice).toContainText('Stitchford Clothing Private Limited')
     await expect(invoice).toContainText('GSTIN 27ABCDE1234F1Z5')
-    await expect(invoice).toContainText('MC/2026-27/0396')
+    await expect(invoice).toContainText('SF/2026-27/0396')
     await expect(invoice).toContainText('Maharashtra, code 27')
     const items = invoice.getByRole('table', { name: 'Items, taxable value and GST' })
     await expect(items.getByRole('columnheader', { name: 'HSN/SAC' })).toBeVisible()
@@ -201,13 +201,13 @@ test.describe('Orders & returns', () => {
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
     await page.setViewportSize(screenSize)
     await page.emulateMedia({ media: 'screen' })
-    await page.getByRole('link', { name: 'Back to order MC-0396' }).click()
-    await expect(page).toHaveURL(/\/account\/orders\/MC-0396$/)
+    await page.getByRole('link', { name: 'Back to order SF-0396' }).click()
+    await expect(page).toHaveURL(/\/account\/orders\/SF-0396$/)
   })
 
   test('the invoice gives the delivery fee a row of its own, with its taxable value, rate and GST', async ({ page }) => {
-    // MC-0287: the Cuban Collar Shirt at ₹699 and ₹79 for delivery below ₹999 (MONOCUFF.md §5), in Maharashtra.
-    await signIn(page, ANANYA, '/invoice/MC-0287')
+    // SF-0287: the Cuban Collar Shirt at ₹699 and ₹79 for delivery below ₹999 (STITCHFORD.md §5), in Maharashtra.
+    await signIn(page, ANANYA, '/invoice/SF-0287')
     const invoice = page.getByRole('article', { name: 'Tax invoice' })
     const items = invoice.getByRole('table', { name: 'Items, taxable value and GST' })
     const shirt = items.getByRole('row', { name: /The Cuban Collar Shirt/ })
@@ -227,7 +227,7 @@ test.describe('Orders & returns', () => {
     await check(page)
 
     // The order page states the fee too.
-    await page.goto('/account/orders/MC-0287')
+    await page.goto('/account/orders/SF-0287')
     const summary = main(page).getByRole('region', { name: 'Order summary' })
     await expect(summary).toContainText('Delivery₹79')
     await expect(summary).toContainText('Total₹778')
@@ -235,27 +235,27 @@ test.describe('Orders & returns', () => {
     await expect(main(page)).toContainText('Paid ₹778 by UPI')
   })
 
-  test('returns follow the 15-day window, and no repair is offered after it (MONOCUFF.md §8)', async ({ page }) => {
+  test('returns follow the 15-day window, and no repair is offered after it (STITCHFORD.md §8)', async ({ page }) => {
     await resetMC0371()
-    await signIn(page, ANANYA, '/account/orders/MC-0322/return')
+    await signIn(page, ANANYA, '/account/orders/SF-0322/return')
     await expect(page.getByRole('heading', { level: 1, name: 'Return items' })).toBeVisible()
-    await expect(main(page)).toContainText('Order MC-0322 was delivered on 18 August. The 15-day return window closed on Wednesday 2 September')
+    await expect(main(page)).toContainText('Order SF-0322 was delivered on 18 August. The 15-day return window closed on Wednesday 2 September')
     await expect(main(page)).toContainText('If an item has a fault in the making, it is covered for 12 months from delivery: please chat with us.')
     await expect(main(page).getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//)
     await expect(main(page).getByRole('link', { name: /repair|fitting/i })).toHaveCount(0)
     await expect(main(page)).not.toContainText(/alter or repair|alter and repair/)
     await check(page)
 
-    await page.goto('/account/orders/MC-0371')
-    await expect(page.getByRole('heading', { level: 1, name: 'Order MC-0371' })).toBeVisible()
+    await page.goto('/account/orders/SF-0371')
+    await expect(page.getByRole('heading', { level: 1, name: 'Order SF-0371' })).toBeVisible()
     await expect(main(page)).toContainText('Delivered by Delhivery, AWB 77312039114')
     // A finished return names its pieces as the return card and the Account board do.
     await expect(main(page)).toContainText('Return RT-0119: ₹949 refunded for the Madras Check Shirt on 24 October.')
     if (Date.now() < MC0371_RETURNS_CLOSE) {
       await expect(main(page)).toContainText('Free returns and exchanges until Wednesday 21 October, with doorstep pickup.')
       await main(page).getByRole('link', { name: 'Return or exchange' }).click()
-      await expect(page).toHaveURL(/\/account\/orders\/MC-0371\/return$/)
-      await expect(main(page)).toContainText('From order MC-0371, delivered 6 October. Returns are open until 21 October.')
+      await expect(page).toHaveURL(/\/account\/orders\/SF-0371\/return$/)
+      await expect(main(page)).toContainText('From order SF-0371, delivered 6 October. Returns are open until 21 October.')
       // The Seersucker Shirt is the one item left, so it starts chosen; the Madras Check Shirt has been refunded.
       await expect(main(page).getByRole('checkbox', { name: 'The Seersucker Shirt' })).toBeChecked()
       await expect(main(page).getByRole('checkbox', { name: 'The Madras Check Shirt' })).toBeDisabled()
@@ -263,16 +263,16 @@ test.describe('Orders & returns', () => {
     } else {
       await expect(main(page)).toContainText('The return window closed on Wednesday 21 October.')
       await expect(main(page).getByRole('link', { name: 'Return or exchange' })).toHaveCount(0)
-      await page.goto('/account/orders/MC-0371/return')
+      await page.goto('/account/orders/SF-0371/return')
       await expect(main(page)).toContainText('The 15-day return window closed on Wednesday 21 October')
     }
     await check(page)
   })
 
   test('requests a return with a doorstep pickup and sees the return number', async ({ page }) => {
-    // Once the real 15 days have passed, MC-0371 is moved to a delivery two days ago.
+    // Once the real 15 days have passed, SF-0371 is moved to a delivery two days ago.
     await resetMC0371(Date.now() < MC0371_RETURNS_CLOSE - 86_400_000 ? undefined : 2)
-    await signIn(page, ANANYA, '/account/orders/MC-0371/return')
+    await signIn(page, ANANYA, '/account/orders/SF-0371/return')
     const form = main(page)
     await expect(form.getByRole('checkbox', { name: 'The Seersucker Shirt' })).toBeChecked()
 
@@ -325,20 +325,20 @@ test.describe('Orders & returns', () => {
 
     // The account follows the new return.
     await done.getByRole('link', { name: 'Track your return' }).click()
-    await expect(page).toHaveURL(/\/account\/orders\/MC-0371$/)
+    await expect(page).toHaveURL(/\/account\/orders\/SF-0371$/)
     const booked = main(page).getByRole('region', { name: 'Your pickup is booked' })
-    await expect(booked).toContainText(`Return ${returnNumber} from order MC-0371`)
+    await expect(booked).toContainText(`Return ${returnNumber} from order SF-0371`)
     await expect(booked).toContainText(`A courier collects the Seersucker Shirt on ${day}, between 10 am and 6 pm.`)
     await expect(booked).toContainText('refund ₹899 to your card ending 4417')
     await expect(main(page)).toContainText('Every item in this order has been returned or is on its way back to us.')
     await check(page)
 
     // With nothing left to return, the return page says where each item has got to.
-    await page.goto('/account/orders/MC-0371/return')
+    await page.goto('/account/orders/SF-0371/return')
     await expect(main(page)).toContainText('Every item in this order has been returned or is already on its way back to us.')
     await expect(main(page)).toContainText(`Return ${returnNumber} booked, with pickup on ${day}.`)
     await expect(main(page).getByRole('button', { name: 'Request pickup' })).toHaveCount(0)
-    await expect(main(page).getByRole('link', { name: 'Back to order MC-0371' })).toHaveAttribute('href', '/account/orders/MC-0371')
+    await expect(main(page).getByRole('link', { name: 'Back to order SF-0371' })).toHaveAttribute('href', '/account/orders/SF-0371')
     await check(page)
 
     await resetMC0371()
@@ -467,13 +467,13 @@ test.describe('details and addresses', () => {
     await expect(page).toHaveURL(/\/sign-in$/)
     await page.goto('/account/addresses')
     await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Faddresses$/)
-    await page.goto('/invoice/MC-0396')
-    await expect(page).toHaveURL(/\/sign-in\?next=%2Finvoice%2FMC-0396$/)
+    await page.goto('/invoice/SF-0396')
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Finvoice%2FSF-0396$/)
     // Real redirects, before anything is rendered, so they work without JavaScript too.
     for (const [path, to] of [
       ['/account', '/sign-in'],
-      ['/account/orders/MC-0396', '/sign-in?next=%2Faccount%2Forders%2FMC-0396'],
-      ['/invoice/MC-0396', '/sign-in?next=%2Finvoice%2FMC-0396'],
+      ['/account/orders/SF-0396', '/sign-in?next=%2Faccount%2Forders%2FSF-0396'],
+      ['/invoice/SF-0396', '/sign-in?next=%2Finvoice%2FSF-0396'],
     ] as const) {
       const response = await page.request.get(path, { maxRedirects: 0 })
       expect(response.status(), path).toBe(307)
@@ -486,24 +486,24 @@ test.describe('privacy', () => {
   test('another customer cannot open Ananya’s order, return or invoice', async ({ page }) => {
     await signIn(page, KABIR, '/account')
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, Kabir' })).toBeVisible()
-    await expect(main(page)).not.toContainText('MC-0396')
+    await expect(main(page)).not.toContainText('SF-0396')
 
     // Answered with a real 404 before anything renders: the same as an order that does not exist.
-    const order = await page.goto('/account/orders/MC-0396')
+    const order = await page.goto('/account/orders/SF-0396')
     expect(order?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible()
     await expect(main(page)).not.toContainText('Denim Shirt')
     await expect(main(page)).not.toContainText('4821')
     expect(await page.content()).not.toContain('77312045881')
 
-    const ret = await page.goto('/account/orders/MC-0371/return')
+    const ret = await page.goto('/account/orders/SF-0371/return')
     expect(ret?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible()
     await expect(main(page)).not.toContainText('Seersucker')
-    expect((await page.goto('/account/orders/MC-9999'))?.status()).toBe(404)
+    expect((await page.goto('/account/orders/SF-9999'))?.status()).toBe(404)
 
     // The invoice keeps its plain frame.
-    const invoice = await page.goto('/invoice/MC-0396')
+    const invoice = await page.goto('/invoice/SF-0396')
     expect(invoice?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that invoice' })).toBeVisible()
     await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute('content', /noindex/)
@@ -517,7 +517,7 @@ test.describe('privacy', () => {
 test.describe('Track an order', () => {
   test('a guest finds an order with its number and mobile number, and only then', async ({ page }) => {
     await page.goto('/track')
-    await expect(page).toHaveTitle('Track an order | monocuff')
+    await expect(page).toHaveTitle('Track an order | Stitchford')
     await expect(page.getByRole('heading', { level: 1, name: 'Track an order' })).toBeVisible()
     const form = main(page)
     const number = form.getByRole('textbox', { name: 'Order number' })
@@ -527,29 +527,29 @@ test.describe('Track an order', () => {
     // Both details in the right form, before anything is sent.
     await expect(async () => {
       await form.getByRole('button', { name: 'Track order' }).click()
-      await expect(form.getByText('Enter the order number from your confirmation email, for example MC-0396.')).toBeVisible({ timeout: 1000 })
+      await expect(form.getByText('Enter the order number from your confirmation email, for example SF-0396.')).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 30_000 })
     await expect(number).toBeFocused()
 
     // A wrong mobile number gets the same answer as an order that does not exist.
-    await number.fill('MC-0396')
+    await number.fill('SF-0396')
     await mobile.fill('98110 27364')
     await form.getByRole('button', { name: 'Track order' }).click()
     const notFound = form.getByRole('alert')
     await expect(notFound).toContainText('We could not find an order with that order number and mobile number. Please check both and try again.')
-    await number.fill('MC-0999')
+    await number.fill('SF-0999')
     await mobile.fill('98200 41873')
     await form.getByRole('button', { name: 'Track order' }).click()
     await expect(notFound).toContainText('We could not find an order with that order number and mobile number.')
     await expect(form).not.toContainText('Delhivery')
 
     // The right pair, typed as customers do.
-    await number.fill('mc 0396')
+    await number.fill('sf 0396')
     await form.getByRole('button', { name: 'Track order' }).click()
     const result = form.getByRole('region', { name: /^Running late$|^Arrives |^Out for delivery|^Delivered/ })
     await expect(result).toBeVisible()
     await expect(result.getByRole('heading', { level: 2 })).toBeFocused()
-    await expect(result).toContainText('Order MC-0396, placed Wednesday 21 October')
+    await expect(result).toContainText('Order SF-0396, placed Wednesday 21 October')
     await expect(result).toContainText('Shipped with Delhivery, AWB 77312045881')
     await expect(result).toContainText('Arrived at the Mumbai hub')
     await expect(result).toContainText('Delivering to Mumbai, Maharashtra')

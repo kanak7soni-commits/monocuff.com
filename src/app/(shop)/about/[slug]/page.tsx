@@ -7,7 +7,7 @@ import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
 /*
  * The About pages under /about (Site, Pages in the office): any page added to About (it
- * starts with none: monocuff has no atelier and no careers page, MONOCUFF.md §8). Prerendered; a page published later renders on its first visit (dynamic
+ * starts with none: Stitchford has no atelier and no careers page, STITCHFORD.md §8). Prerendered; a page published later renders on its first visit (dynamic
  * params); an address with no page on the shop is a 404.
  */
 export const instant = false

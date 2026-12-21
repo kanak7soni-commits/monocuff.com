@@ -63,7 +63,7 @@ export interface CopyContext {
   /**
    * Whether express delivery is switched on (Settings, Policies). While it is off, words that state
    * an express fact are refused: the shop then offers no express delivery, and no page may promise
-   * it (MONOCUFF.md §5). Left out, express facts are not judged.
+   * it (STITCHFORD.md §5). Left out, express facts are not judged.
    */
   expressOn?: boolean
 }

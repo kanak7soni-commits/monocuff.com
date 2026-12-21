@@ -42,7 +42,7 @@ function slug(text: string) {
 /**
  * The full shop footer from the boards, on madras green deep with the inverse edge: the newsletter
  * sign-up, the three link columns (accordions on phones), customer care by phone, WhatsApp and
- * email (monocuff has no atelier to visit: MONOCUFF.md §8), the region and accepted payments, and the legal line with the company, GSTIN
+ * email (Stitchford has no atelier to visit: STITCHFORD.md §8), the region and accepted payments, and the legal line with the company, GSTIN
  * and Grievance Officer required by the Consumer Protection (E-Commerce) Rules. Every word and link
  * is the store's live settings (Site, Menus and footer; Settings, Contact and legal, Policies),
  * cached in the static shell.

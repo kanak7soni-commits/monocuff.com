@@ -123,7 +123,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   const crumbs = productCrumbs(product, scope)
   const garment = garmentWord(product.category.slug, product.sizeSystem)
   // The drawing shows the cut, not a colour, so it stays in the gallery whichever colour is chosen.
-  // A generated flat-lay says it is an illustration under each colour's first frame (MONOCUFF.md §2.7).
+  // A generated flat-lay says it is an illustration under each colour's first frame (STITCHFORD.md §2.7).
   const photos: ProductPhoto[] = withIllustrationNotes(
     product.images.map((image) => ({
       ...image,

@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import postgres from 'postgres'
 
 /*
- * No women anywhere (design/MONOCUFF.md §3.7): the men's shirt shop, on a production build, at
+ * No women anywhere (design/STITCHFORD.md §3.7): the men's shirt shop, on a production build, at
  * 1440 px (desktop project) and 390 px (phone project), walked page by page: the header, the phone
  * menu, the search dialog, the home page, the collections, every product page on sale, the journal
  * and its stories, the fabrics, search, the help and legal pages, the wishlist, the bag and the 404.
@@ -255,7 +255,7 @@ test('the header, the menu and the search dialog hold men’s shirts only', asyn
     const field = (await menu.getByRole('search').boundingBox())!
     const first = (await sections.getByRole('listitem').first().boundingBox())!
     expect(Math.round(first.y - (field.y + field.height))).toBe(12)
-    await expect(menu.getByRole('link', { name: 'monocuff, home' })).toHaveAttribute('href', '/')
+    await expect(menu.getByRole('link', { name: 'Stitchford, home' })).toHaveAttribute('href', '/')
     await axe(page, 'dialog[open]')
     await page.keyboard.press('Escape')
   } else {
@@ -278,7 +278,7 @@ test('the header, the menu and the search dialog hold men’s shirts only', asyn
   await expect(dialog.getByRole('heading', { name: 'Shop by category' })).toBeVisible()
   await expectNoWomen(dialog, 'search dialog')
   // The dialog's bar shows the wordmark from 1080 px.
-  if (!phone) await expect(dialog.getByRole('link', { name: 'monocuff, home' })).toHaveAttribute('href', '/')
+  if (!phone) await expect(dialog.getByRole('link', { name: 'Stitchford, home' })).toHaveAttribute('href', '/')
   await axe(page, 'dialog[open]')
   await dialog.getByRole('searchbox').fill('zzzz')
   await expect(dialog.getByText('No results for “zzzz”')).toBeVisible()
@@ -297,7 +297,7 @@ test('the header balances around the wordmark, which leads home; one Search cont
     await expect(banner.getByRole('button', { name: 'Search' }), `${width}: one Search control`).toHaveCount(1)
     await expectNoSwitch(page)
     if (width < 1080) continue
-    const link = banner.getByRole('link', { name: 'monocuff, home' })
+    const link = banner.getByRole('link', { name: 'Stitchford, home' })
     const wordmark = (await link.boundingBox())!
     // The letters' centre: the wordmark's box ends with the letter spacing after its last letter.
     const trailing = await link.evaluate((el) => parseFloat(getComputedStyle(el).letterSpacing) || 0)
@@ -315,7 +315,7 @@ test('the header balances around the wordmark, which leads home; one Search cont
   }
   // In the server's HTML (no JavaScript) the wordmark leads home, to "/".
   const { html } = await fetchHtml(request, '/men/oxford-shirts')
-  const wordmarks = [...html.matchAll(/<a[^>]*aria-label="monocuff, home"[^>]*>/g)].map((m) => m[0])
+  const wordmarks = [...html.matchAll(/<a[^>]*aria-label="Stitchford, home"[^>]*>/g)].map((m) => m[0])
   expect(wordmarks.length).toBeGreaterThan(0)
   for (const tag of wordmarks) expect(tag).toContain('href="/"')
 })

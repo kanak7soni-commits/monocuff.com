@@ -11,11 +11,11 @@ import postgres from 'postgres'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'monocuff-office-2026'
+const PASSWORD = 'stitchford-office-2026'
 const STAFF = {
-  owner: { email: 'priya@monocuff.com', name: 'Priya Nair', role: 'Owner' },
-  manager: { email: 'arjun@monocuff.com', name: 'Arjun Shah', role: 'Manager' },
-  assistant: { email: 'neha@monocuff.com', name: 'Neha Kulkarni', role: 'Assistant' },
+  owner: { email: 'priya@stitchford.com', name: 'Priya Nair', role: 'Owner' },
+  manager: { email: 'arjun@stitchford.com', name: 'Arjun Shah', role: 'Manager' },
+  assistant: { email: 'neha@stitchford.com', name: 'Neha Kulkarni', role: 'Assistant' },
 } as const
 /** The office's navigation in its groups (CONTENT.md, Office navigation), every section an owner has. */
 const GROUPS = {
@@ -40,7 +40,7 @@ test.afterAll(async () => {
 })
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
-const office = (page: Page) => page.getByRole('navigation', { name: 'monocuff office' })
+const office = (page: Page) => page.getByRole('navigation', { name: 'Stitchford office' })
 
 async function fillSignIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email address').fill(email)
@@ -80,7 +80,7 @@ test.describe('signing in to the office', () => {
     await expect(page.getByRole('banner')).toContainText('Priya Nair')
     await expect(page.getByRole('banner')).toContainText('Owner')
     await expect(office(page).getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page')
-    await expect(page).toHaveTitle('Orders | monocuff office')
+    await expect(page).toHaveTitle('Orders | Stitchford office')
   })
 
   test('a wrong password is refused with one message beside the password, and focus goes there', async ({ page }) => {
@@ -250,7 +250,7 @@ test.describe('the office for each role', () => {
       // Inside the office, not the shop: the navigation of the role (on phones, its groups), and no Bag.
       await expect(office(page).getByRole('link', { name: isPhone(page) ? 'Shop' : 'Orders', exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: /^Bag/ })).toHaveCount(0)
-      await expect(page).toHaveTitle('monocuff office')
+      await expect(page).toHaveTitle('Stitchford office')
     }
     await page.getByRole('link', { name: 'Go to the overview' }).click()
     await expect(page).toHaveURL('/admin')
@@ -287,9 +287,9 @@ test.describe('the office for each role', () => {
     const token = randomBytes(32).toString('base64url')
     const [user] = await db<{ id: string }[]>`select id from users where mobile = '+919820041873'`
     await db`insert into sessions (id, user_id, expires_at) values (${createHash('sha256').update(token).digest('hex')}, ${user!.id}, now() + interval '1 day')`
-    await context.addCookies([{ name: 'monocuff_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
+    await context.addCookies([{ name: 'stitchford_session', value: token, domain: 'localhost', path: '/', sameSite: 'Lax' }])
     // The same token in the office's cookie opens nothing either.
-    await context.addCookies([{ name: 'monocuff_staff', value: token, domain: 'localhost', path: '/', sameSite: 'Strict' }])
+    await context.addCookies([{ name: 'stitchford_staff', value: token, domain: 'localhost', path: '/', sameSite: 'Strict' }])
     await page.goto('/admin/orders')
     await expect(page).toHaveURL('/admin/sign-in?next=%2Fadmin%2Forders')
     await expect(office(page)).toHaveCount(0)
@@ -324,7 +324,7 @@ test.describe('the office’s shared components', () => {
     const trigger = page.getByRole('button', { name: 'Cancel order', exact: true })
     await trigger.focus()
     await page.keyboard.press('Enter')
-    const dialog = page.getByRole('dialog', { name: 'Cancel order MC-0421?' })
+    const dialog = page.getByRole('dialog', { name: 'Cancel order SF-0421?' })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByLabel('Reason')).toBeFocused()
 
@@ -334,7 +334,7 @@ test.describe('the office’s shared components', () => {
       expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true)
     }
 
-    await dialog.getByRole('button', { name: 'Cancel order MC-0421' }).click()
+    await dialog.getByRole('button', { name: 'Cancel order SF-0421' }).click()
     await expect(dialog.getByText('Say why the order is cancelled.')).toBeVisible()
     await expect(dialog.getByLabel('Note for the order')).toBeFocused()
     await expect(dialog.getByLabel('Note for the order')).toHaveAttribute('aria-invalid', 'true')
@@ -347,9 +347,9 @@ test.describe('the office’s shared components', () => {
     await trigger.click()
     await expect(dialog.getByText('Say why the order is cancelled.')).toHaveCount(0)
     await dialog.getByLabel('Note for the order').fill('The customer called to cancel.')
-    await dialog.getByRole('button', { name: 'Cancel order MC-0421' }).click()
+    await dialog.getByRole('button', { name: 'Cancel order SF-0421' }).click()
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Order MC-0421 cancelled.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Order SF-0421 cancelled.')).toBeVisible()
   })
 
   test('sortable headings and filters keep their state in the address', async ({ page }) => {
@@ -360,14 +360,14 @@ test.describe('the office’s shared components', () => {
     await table.getByRole('link', { name: 'Total' }).click()
     await expect(page).toHaveURL('/styleguide/admin?sort=total&dir=desc')
     await expect(table.getByRole('columnheader', { name: 'Total' })).toHaveAttribute('aria-sort', 'descending')
-    await expect(table.getByRole('rowheader').first()).toHaveText('MC-0419')
+    await expect(table.getByRole('rowheader').first()).toHaveText('SF-0419')
     await table.getByRole('link', { name: 'Total' }).click()
     await expect(page).toHaveURL('/styleguide/admin?sort=total&dir=asc')
 
     await page.getByLabel('Status', { exact: true }).selectOption('packed')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(page).toHaveURL('/styleguide/admin?sort=total&dir=asc&q=&status=packed&from=')
-    await expect(table.getByRole('rowheader')).toHaveText(['MC-0420'])
+    await expect(table.getByRole('rowheader')).toHaveText(['SF-0420'])
     await page.getByRole('link', { name: /Clear filters/ }).click()
     await expect(page).toHaveURL('/styleguide/admin?sort=total&dir=asc')
   })

@@ -82,7 +82,7 @@
 .fabricLine {
   display: block;
   margin-top: 6px;
-  /* Regular italic under the SemiBold name, as on cards (MONOCUFF.md §2.4): 16 px on phones to 24 px. */
+  /* Regular italic under the SemiBold name, as on cards (STITCHFORD.md §2.4): 16 px on phones to 24 px. */
   font-size: clamp(16px, 13.03px + 0.762vw, 24px);
   font-style: italic;
   font-weight: var(--fw-house);

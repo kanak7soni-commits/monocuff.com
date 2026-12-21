@@ -13,7 +13,7 @@ import { Select } from '@/ui/Select'
 import { TextInput } from '@/ui/TextInput'
 import styles from './payment-options.module.css'
 
-/** The ways to pay the shop offers. EMI is not one of them (MONOCUFF.md §5). */
+/** The ways to pay the shop offers. EMI is not one of them (STITCHFORD.md §5). */
 export type PaymentMethodKey = 'upi' | 'card' | 'netbanking' | 'cod'
 
 /** Everything the shopper has chosen about paying, kept together so switching methods loses nothing. */

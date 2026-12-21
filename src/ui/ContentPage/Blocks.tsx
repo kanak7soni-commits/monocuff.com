@@ -394,7 +394,7 @@ export interface FigureViewProps {
 
 /**
  * The caption under a picture: its own words, then what src/data/images.json says of a built-in one
- * (`photoCredit`): for a generated stand-in (a flat-lay or a swatch, MONOCUFF.md §2.7), that it is an
+ * (`photoCredit`): for a generated stand-in (a flat-lay or a swatch, STITCHFORD.md §2.7), that it is an
  * illustration; for a photograph, who took it (DESIGN.md §14: a caption ends with the credit). Words
  * that already say it are not repeated. A photograph that replaces a stand-in loses the note by
  * itself, and a drawing or an uploaded photograph adds nothing.

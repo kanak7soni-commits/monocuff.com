@@ -1,5 +1,5 @@
 /**
- * Journal stories, served at /journal/[slug]: three shirt guides (MONOCUFF.md §8), on how a shirt
+ * Journal stories, served at /journal/[slug]: three shirt guides (STITCHFORD.md §8), on how a shirt
  * should fit, on choosing between Oxford, poplin and linen, and on caring for cotton and linen.
  * Text is set in the house face, so it never carries an amount in rupees: prices appear only in the
  * product cards the renderer adds for `product` blocks and "Shop the story". Reading times are
@@ -8,7 +8,7 @@
  * What the guides say about the cloths and the cut is the catalogue's (src/server/data/catalogue.ts:
  * the weaves, weights and blends, the fit lines and the ease of each fit), and what they say about
  * washing and ironing follows the care label every shirt carries, so no advice here contradicts a
- * care symbol. Each opens with an editorial photograph of shirts or shirt cloth (MONOCUFF.md §4.5,
+ * care symbol. Each opens with an editorial photograph of shirts or shirt cloth (STITCHFORD.md §4.5,
  * scripts/images/grade.mjs), whose caption ends with the photographer's name; inside are the
  * technical drawing and the cloths' swatches, whose captions say they are illustrations.
  */

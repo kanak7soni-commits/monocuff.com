@@ -101,13 +101,13 @@ test.describe('a collection', () => {
   test('reads well, shows the real count and passes an accessibility check', async ({ page }) => {
     const response = await page.goto('/men/denim-shirts', { waitUntil: 'networkidle' })
     expect(response?.status()).toBe(200)
-    await expect(page).toHaveTitle('Men’s denim shirts | monocuff')
+    await expect(page).toHaveTitle('Men’s denim shirts | Stitchford')
     await expect(page.getByRole('heading', { level: 1, name: 'Denim shirts' })).toBeVisible()
     await expectCount(page, '2 items')
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
     await expect(page.locator('#collection-grid article')).toHaveCount(2)
     await expect(page.getByRole('heading', { name: 'Denim, dark and light' })).toBeVisible()
-    // A short last row is left short: there is no fittings tile to fill it (MONOCUFF.md §8).
+    // A short last row is left short: there is no fittings tile to fill it (STITCHFORD.md §8).
     await expect(page.locator('#collection-grid aside')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: /alterations|fitting/i })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Book a fitting' })).toHaveCount(0)

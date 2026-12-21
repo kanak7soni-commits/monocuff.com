@@ -7,7 +7,7 @@ export interface PatternPaperProps {
 }
 
 /**
- * The working paper: monocuff's marker paper, the cutting room's dot grid (a dot every
+ * The working paper: Stitchford's marker paper, the cutting room's dot grid (a dot every
  * centimetre; Selvedge's dot-and-cross pattern paper re-cut, design/brand/motifs.md). For
  * drawings only: the size guide, technical flats, empty states and the 404 page. Never put text on it.
  */

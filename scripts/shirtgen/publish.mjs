@@ -2,7 +2,7 @@
 // Copies a finished render into the shop: the flat-lays to public/images/products/<slug>/, each
 // product's drawing to public/images/products/<slug>/flat.svg and the swatches to
 // public/images/fabrics/<fabric slug>.jpg, checking every file against out/manifest.json first,
-// then records each image's size in src/data/images.json (credit "monocuff": the store's own
+// then records each image's size in src/data/images.json (credit "Stitchford": the store's own
 // images, left out of the photograph credits). Run after shirtgen.mjs, then `npm run db:seed`.
 //
 //   node scripts/shirtgen/publish.mjs            from the default render (scripts/shirtgen)
@@ -33,7 +33,7 @@ function publish(from, sha256, to, width, height) {
   const target = path.join(REPO, 'public', to);
   mkdirSync(path.dirname(target), { recursive: true });
   copyFileSync(source, target);
-  sizes[`/${to}`] = { credit: 'monocuff', height, width };
+  sizes[`/${to}`] = { credit: 'Stitchford', height, width };
 }
 
 let count = 0;

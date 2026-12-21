@@ -222,11 +222,11 @@ describe('search with one side open (§4.6, §8)', () => {
     expect([0, 1, 2, 3, 4].map(newThisWeekForm)).toEqual(['rows', 'rows', 'rows', 'cards', 'cards'])
   })
 
-  // The shop sells men's shirts only (MONOCUFF.md §3): one lede and one description, naming no pair of sides.
+  // The shop sells men's shirts only (STITCHFORD.md §3): one lede and one description, naming no pair of sides.
   it('names no pair of sides in the lede, and men’s shirts in the description', () => {
     expect(searchLede()).toBe('Search by name, fabric or colour.')
-    expect(searchDescription('monocuff')).toBe('Search monocuff for men’s shirts in Oxford cotton, linen, poplin and denim.')
-    expect(`${searchLede()} ${searchDescription('monocuff')}`).not.toMatch(/women|across/i)
+    expect(searchDescription('Stitchford')).toBe('Search Stitchford for men’s shirts in Oxford cotton, linen, poplin and denim.')
+    expect(`${searchLede()} ${searchDescription('Stitchford')}`).not.toMatch(/women|across/i)
   })
 })
 

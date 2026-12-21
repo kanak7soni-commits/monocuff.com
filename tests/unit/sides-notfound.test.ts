@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { scopeForState, SHOP_STATES, type ShopScope } from '@/lib/sides'
 
 /*
- * The 404 page is static in every state (MONOCUFF.md §3): the shop sells men only, so src/proxy.ts
+ * The 404 page is static in every state (STITCHFORD.md §3): the shop sells men only, so src/proxy.ts
  * answers /women and its addresses like any unknown address, and neither not-found page reads the
  * request. There is no closed-side page any more; these tests guard that its words and its
  * request header do not come back. notFound() in a shop page (src/app/(shop)/not-found.tsx) has

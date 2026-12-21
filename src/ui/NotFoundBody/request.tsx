@@ -4,7 +4,7 @@ import { NotFoundBody } from './index'
 /*
  * The 404 for both of the shop's not-found pages: src/app/not-found.tsx (an address no route
  * matches, and every address src/proxy.ts answers with the 404) and src/app/(shop)/not-found.tsx
- * (notFound() in a shop page). The shop sells men only (MONOCUFF.md §3), so /women and its
+ * (notFound() in a shop page). The shop sells men only (STITCHFORD.md §3), so /women and its
  * addresses are ordinary unknown addresses: one page for every request, words and all in the
  * static page.
  */

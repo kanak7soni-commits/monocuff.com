@@ -6,10 +6,10 @@
  * Shop by category; the fabric the fabric story tells; the making band's three facts; Our services
  * (delivery, returns and help with size, worded by the facts so they read right at ₹0); and the words
  * search engines show. Prices, counts and sizes come from the catalogue when the page is built.
- * monocuff has no gifting season, no atelier and no fittings, alterations or repairs (MONOCUFF.md §8):
+ * Stitchford has no gifting season, no atelier and no fittings, alterations or repairs (STITCHFORD.md §8):
  * no band offers them.
  *
- * The picture beside the headline is the brand's drawn hero (MONOCUFF.md §2.7, src/lib/drawings/cuff.ts):
+ * The picture beside the headline is the brand's drawn hero (STITCHFORD.md §2.7, src/lib/drawings/cuff.ts):
  * the cuff of the Oxford Shirt in sky, closed with its white button, one drawing cropped two ways (the
  * whole 4 : 5 drawing from 768 px, a wide crop around the cuff on phones). It is a drawing, so its
  * caption says what it shows and no more; staff can change it for a photograph in the office.
@@ -35,7 +35,7 @@ export interface CampaignLink {
 }
 
 export interface Campaign {
-  /** The browser tab's and search results' title, before " | monocuff": "Women’s clothing". */
+  /** The browser tab's and search results' title, before " | Stitchford": "Women’s clothing". */
   title: string
   /** The side's home page in search results and link previews (at most 160 characters). */
   description: string
@@ -71,14 +71,14 @@ export { photoCredit } from '@/lib/images'
 
 /**
  * Each side's campaign, with each fact's value from `f` (src/lib/site/facts.ts). The shop sells
- * men only (MONOCUFF.md §3): the women's campaign is a dormant copy of the men's, kept so a stored
+ * men only (STITCHFORD.md §3): the women's campaign is a dormant copy of the men's, kept so a stored
  * document still parses, with no women's photograph or words. The photographs are the generated
  * flat-lays until the editorial photographs arrive.
  */
 export function campaignsWith(f: FactValues): Record<Side, Campaign> {
   // The drawn cuff of the brand's hero (design/brand/imagery.md): on phones, the band around the cuff
   // and the placket's button, which keeps the cuff's button whole. Its button is sewn in madras green,
-  // which production does not sew yet (MONOCUFF.md §2.6), so the drawing is the brand's and not a
+  // which production does not sew yet (STITCHFORD.md §2.6), so the drawing is the brand's and not a
   // picture of a shirt on sale: its caption names no shirt and links to none (`look` is empty).
   const cuff = '/images/drawings/shirt-cuff.svg'
   const shirts: Campaign = {
@@ -106,7 +106,7 @@ export const campaigns: Record<Side, Campaign> = campaignsWith(startingFacts)
  * The making band (DESIGN.md §7): three plain facts about how the shirts are made, each true of the
  * whole catalogue (its compositions, its one size chart, its country of origin). The brand package's
  * facts (two-ply yarn, single-needle side seams, the green-thread cuff button) wait for the owner to
- * confirm them (DESIGN.md §16, MONOCUFF.md §2.6), so none is stated. Its words hold no facts.
+ * confirm them (DESIGN.md §16, STITCHFORD.md §2.6), so none is stated. Its words hold no facts.
  */
 export const MAKING_BAND = {
   title: 'How our shirts are made',
@@ -120,7 +120,7 @@ export const MAKING_BAND = {
 /**
  * Our services, near the foot of both home pages, with each fact's value from `f`: delivery and
  * returns as the settings have them, and help with size. {{deliveryCharges}} words the delivery rule
- * itself ("free on every order" once the fee or the threshold is ₹0, MONOCUFF.md §5), so the row never
+ * itself ("free on every order" once the fee or the threshold is ₹0, STITCHFORD.md §5), so the row never
  * reads "orders of ₹0 or more". The days stay with their number on a no-break space, as the band has
  * always set them.
  */

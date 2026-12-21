@@ -98,7 +98,7 @@ export function collectionWordsWith(f: FactValues) {
     /** What an empty collection says. */
     empty: {
       title: 'Nothing here at the moment',
-      // The shop sells men only (MONOCUFF.md §3) and, with one side open, reads categoryOneSide;
+      // The shop sells men only (STITCHFORD.md §3) and, with one side open, reads categoryOneSide;
       // the office writes the men's sentence to both, so they start the same. The women's words
       // are dormant and neutral.
       category: {
@@ -135,7 +135,7 @@ export function collectionIntroduction(side: Side, kind: CollectionKind, slug: s
 /** A one-sentence description for search results and link previews (at most 160 characters), with the store's name now. */
 export function collectionDescription(intro: string | null, title: string, storeName: string): string {
   const firstSentence = intro?.split(/(?<=\.)\s/)[0]?.trim()
-  // Delivery is free only from an amount (MONOCUFF.md §5), so the fallback promises the free returns alone.
+  // Delivery is free only from an amount (STITCHFORD.md §5), so the fallback promises the free returns alone.
   const text = firstSentence && firstSentence.length >= 30 ? firstSentence : `${title} from ${storeName}, with free returns across India.`
   return text.length <= 160 ? text : `${text.slice(0, 157).trimEnd()}…`
 }

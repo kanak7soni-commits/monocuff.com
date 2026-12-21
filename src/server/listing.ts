@@ -50,7 +50,7 @@ export function asSide(value: string): Side | null {
  * Every collection address, for generateStaticParams: each side's categories, New in and Sale.
  * `everySide` lists every side the shop can open whatever the stored setting says, so a shell
  * exists for every address; static params always pass it. The shop sells men only
- * (MONOCUFF.md §3), so that is men alone and no women addresses are prerendered as 404 shells;
+ * (STITCHFORD.md §3), so that is men alone and no women addresses are prerendered as 404 shells;
  * the list is never empty, since New in and Sale always exist.
  */
 export async function getCollectionParams({ everySide = false }: { everySide?: boolean } = {}): Promise<{ side: Side; category: string }[]> {

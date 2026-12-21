@@ -37,8 +37,8 @@ vi.mock('next/cache', () => ({
   refresh: () => void cache.refreshed++,
 }))
 
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL: Record<StaffRole, string> = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' }
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL: Record<StaffRole, string> = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' }
 const office: Partial<Record<StaffRole, Browser>> = {}
 
 beforeAll(async () => {
@@ -175,7 +175,7 @@ describe('Site, Home pages: a home page through the actions', () => {
 })
 
 describe('Site, Home pages: the bands both pages share', () => {
-  it('saves a value stored with the gifting and atelier bands without them, and the shop never shows them (MONOCUFF.md §8)', async () => {
+  it('saves a value stored with the gifting and atelier bands without them, and the shop never shows them (STITCHFORD.md §8)', async () => {
     const v = await versionOf('home.bands')
     const bands = startingDocument('home.bands')
     // As the earlier starting content stored it.

@@ -15,7 +15,7 @@ export interface NavItem {
 }
 
 /** The store's name, as customers read it; the labels below that carry it follow it. */
-const NAME = 'monocuff'
+const NAME = 'Stitchford'
 
 /** Customer care's telephone; its call and WhatsApp links are worked out from it (`telHref`, `whatsappHref`). */
 const PHONE = '+91 22 6900 0418'
@@ -23,18 +23,18 @@ const PHONE = '+91 22 6900 0418'
 export const store = {
   name: NAME,
   /** The name as the header and footer write it; src/theme/logo.ts draws this word (src/ui/Wordmark). */
-  wordmark: 'monocuff',
+  wordmark: 'Stitchford',
   /** For search engines and link previews when a page has no description of its own (at most 160 characters). */
   description:
     'Men’s shirts in Oxford cotton, linen, poplin and denim, from ₹699. Free delivery on orders of ₹999 or more, free returns within 15 days and cash on delivery.',
   /**
    * The browser tab's title on pages without one of their own is the name, then these words:
-   * "monocuff: men’s shirts".
+   * "Stitchford: men’s shirts".
    */
   titleLine: 'men’s shirts',
   /**
    * The description and the title's words while the shop sells only women's or only men's clothing
-   * (spec SIDES.md §12.4); a side left out keeps the words above. monocuff sells men's shirts only,
+   * (spec SIDES.md §12.4); a side left out keeps the words above. Stitchford sells men's shirts only,
    * so the words above already are the one side's: both stay empty.
    */
   oneSide: {
@@ -46,36 +46,36 @@ export const store = {
    * page ground, `--c-oxford` in tokens.css; tests/unit/theme.test.ts checks that they match.
    */
   themeColor: '#eef0ee',
-  /** Order numbers read MC-0419 (and invoices MC/2026-27/0419); returns read RT-0120. Capital letters only. */
-  orderPrefix: 'MC',
+  /** Order numbers read SF-0419 (and invoices SF/2026-27/0419); returns read RT-0120. Capital letters only. */
+  orderPrefix: 'SF',
   returnPrefix: 'RT',
   /** Names of the cookies and browser storage the shop keeps (also listed on the cookie policy page). */
   storageKeys: {
-    session: 'monocuff_session',
-    side: 'monocuff_side',
-    pin: 'monocuff_pin',
+    session: 'stitchford_session',
+    side: 'stitchford_side',
+    pin: 'stitchford_pin',
     /** The office's own sign-in (staff only; never set for customers). */
-    staff: 'monocuff_staff',
+    staff: 'stitchford_staff',
   },
   /** The staff office at /admin: its name in the header and the browser tab. */
   office: {
-    name: 'monocuff office',
+    name: 'Stitchford office',
   },
   /** The UPI ID payments are made to, shown in the UPI QR code (the test gateway's stand-in until a real one is connected). */
-  upiPayee: 'monocuff@icici',
-  legalName: 'Monocuff Clothing Private Limited',
+  upiPayee: 'stitchford@icici',
+  legalName: 'Stitchford Clothing Private Limited',
   registeredOffice: '14 Rampart Row, Kala Ghoda, Mumbai, Maharashtra 400001',
   /** The seller's GST state (CGST + SGST or IGST) is its first two digits: 27, Maharashtra. */
   gstin: '27ABCDE1234F1Z5',
   grievanceOfficer: {
     name: 'Rohan Desai',
-    email: 'grievance@monocuff.com',
+    email: 'grievance@stitchford.com',
     phone: '+91 22 6900 0419',
   },
   /** Customer care (the key keeps its first name, which the stored contact settings use). */
   clientServices: {
     phone: PHONE,
-    email: 'care@monocuff.com',
+    email: 'care@stitchford.com',
     hours: 'Monday to Saturday, 10 am to 7 pm IST',
   },
   locale: 'en-IN',
@@ -85,7 +85,7 @@ export const store = {
   /**
    * The line above the header. Its promise and days are facts ({{freeDeliveryPromise}} words itself:
    * "Free delivery across India" once standard delivery costs nothing), so it follows the money
-   * rules set in the office (MONOCUFF.md §5, §8).
+   * rules set in the office (STITCHFORD.md §5, §8).
    */
   announcement: {
     text: '{{freeDeliveryPromise}}, and free returns within {{returnDays}} days.',
@@ -93,7 +93,7 @@ export const store = {
     link: { label: 'Delivery and returns', href: '/help/delivery' },
   },
   /**
-   * The money rules a new store starts with (MONOCUFF.md §5); the office changes them (Settings,
+   * The money rules a new store starts with (STITCHFORD.md §5); the office changes them (Settings,
    * Policies). Amounts are in paise and include GST.
    */
   policies: {
@@ -121,9 +121,9 @@ export const store = {
     carrier: 'Delhivery',
   },
   nav: {
-    /** The shop sells men only (MONOCUFF.md §3): the women's menu is kept, empty, so stored menus still parse. */
+    /** The shop sells men only (STITCHFORD.md §3): the women's menu is kept, empty, so stored menus still parse. */
     women: [] as NavItem[],
-    /** The shirt types (MONOCUFF.md §4.1) between New in and Sale. */
+    /** The shirt types (STITCHFORD.md §4.1) between New in and Sale. */
     men: [
       { label: 'New in', href: '/men/new-in' },
       { label: 'Oxford shirts', href: '/men/oxford-shirts' },

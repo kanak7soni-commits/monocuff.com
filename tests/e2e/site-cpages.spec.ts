@@ -17,8 +17,8 @@ import sharp from 'sharp'
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com', assistant: 'neha@monocuff.com' } as const
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com', assistant: 'neha@stitchford.com' } as const
 const uploadedFiles: string[] = []
 
 /**
@@ -160,7 +160,7 @@ test('a help page: added and published, opened on the shop, linked from the foot
   await page.goto('/admin/site/menus')
   const column = page.getByRole('group', { name: 'Links under Customer care' })
   await column.getByRole('button', { name: 'Add a link' }).click()
-  // The column's six starting links (no Gift cards since MONOCUFF.md §5), then this one.
+  // The column's six starting links (no Gift cards since STITCHFORD.md §5), then this one.
   const link = column.getByRole('group', { name: 'Link 7' })
   await link.getByLabel('Words').fill('Shirt care')
   await link.getByLabel('Address').fill(href)
@@ -218,7 +218,7 @@ test('a journal story: written with an uploaded photograph and a product, previe
   const title = 'Mending a favourite shirt'
   const photoName = `E2E mending table ${testInfo.project.name}`
   const alt = 'A tailor turns the collar of a white shirt at a wooden table.'
-  const folder = await mkdtemp(join(tmpdir(), 'monocuff-e2e-story-'))
+  const folder = await mkdtemp(join(tmpdir(), 'stitchford-e2e-story-'))
   const file = join(folder, 'mending-table.jpg')
   await writeFile(file, await sharp({ create: { width: 2400, height: 1600, channels: 3, background: { r: 96, g: 104, b: 110 } } }).jpeg().toBuffer())
 

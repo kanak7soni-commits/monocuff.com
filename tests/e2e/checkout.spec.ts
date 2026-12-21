@@ -107,7 +107,7 @@ const testPanel = (page: Page) => page.getByRole('region', { name: 'Test payment
 
 /** The confirmation page for the order just placed; returns its number. */
 async function expectConfirmation(page: Page, firstName: string): Promise<string> {
-  await page.waitForURL(/\/order\/MC-\d+$/)
+  await page.waitForURL(/\/order\/SF-\d+$/)
   await expect(page.getByRole('heading', { level: 1, name: `Thank you, ${firstName}` })).toBeVisible()
   const number = page.url().split('/').pop()!
   const m = main(page)
@@ -159,7 +159,7 @@ test.describe('checkout', () => {
     await expect(page.getByRole('heading', { name: 'Approve the payment in your UPI app' })).toBeVisible()
     await expect(main(page).getByText('meera@okhdfcbank')).toBeVisible()
     await expect(page.getByRole('timer')).toContainText(/[45]:\d\d left to approve/)
-    await expect(main(page).getByText('Monocuff Clothing Private Limited').first()).toBeVisible()
+    await expect(main(page).getByText('Stitchford Clothing Private Limited').first()).toBeVisible()
     await expect(testPanel(page)).toBeVisible()
     await check(page)
     // At 320 px the long "Cancel and choose another way to pay" wraps inside its button instead of running off the screen.
@@ -216,14 +216,14 @@ test.describe('checkout', () => {
     const m = main(page)
     await page.getByRole('radio', { name: 'Credit or debit card' }).check()
     await expect(m.getByText(/You will enter your card details on our payment partner’s secure page next\./)).toBeVisible()
-    // EMI is not one of the ways to pay (MONOCUFF.md §5); cash on delivery is offered.
+    // EMI is not one of the ways to pay (STITCHFORD.md §5); cash on delivery is offered.
     await expect(page.getByRole('radio', { name: 'EMI' })).toHaveCount(0)
     await expect(m.getByText(/EMI/)).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toBeEnabled()
     await placeButton(page).click()
 
     // The gateway's own page: not the shop's, and clearly in test mode. It asks for the order's
-    // total: the ₹699 shirt and ₹79 for delivery (MONOCUFF.md §5).
+    // total: the ₹699 shirt and ₹79 for delivery (STITCHFORD.md §5).
     await page.waitForURL(/\/pay\/test\/[0-9a-f-]{36}$/)
     await expect(page).toHaveTitle('Test payment gateway')
     await expect(page.getByRole('heading', { level: 1, name: 'Test payment gateway' })).toBeVisible()
@@ -300,7 +300,7 @@ test.describe('checkout', () => {
     const drawer = await addToBag(page, 'the-oxford-shirt', 'M', 'Sage')
     await goToCheckout(page, drawer)
     await fillContactAndAddress(page)
-    // The Oxford Shirt at ₹999 travels free; cash on delivery adds its ₹49 fee (MONOCUFF.md §5).
+    // The Oxford Shirt at ₹999 travels free; cash on delivery adds its ₹49 fee (STITCHFORD.md §5).
     await page.getByRole('radio', { name: 'Cash on delivery' }).check()
     await expect(main(page).getByText(/^Please keep ₹1,048 ready for the courier\./)).toBeVisible()
     await expect(placeButton(page)).toHaveText('Place order')
@@ -343,7 +343,7 @@ test.describe('checkout', () => {
       // Unavailable reads as such without colour: a dashed ring, as on the Checkout board.
       await expect(page.getByRole('radio', { name: 'Cash on delivery' })).toHaveCSS('border-top-style', 'dashed')
       await expect(m.getByText('Not available on orders above ₹1,000', { exact: true })).toBeVisible()
-      // Whatever the limits, EMI is not offered (MONOCUFF.md §5).
+      // Whatever the limits, EMI is not offered (STITCHFORD.md §5).
       await expect(page.getByRole('radio', { name: 'EMI' })).toHaveCount(0)
       await expect(placeButton(page)).toHaveText('Pay ₹1,199')
 
@@ -374,7 +374,7 @@ test.describe('checkout', () => {
 
     test('net banking: the totals agree from bag to payment, and a cancelled payment takes nothing', async ({ page }) => {
       const drawer = await addToBag(page, 'the-linen-shirt', 'L')
-      // The bag's total and GST, as the checkout and the payment page must repeat them; no EMI line (MONOCUFF.md §5).
+      // The bag's total and GST, as the checkout and the payment page must repeat them; no EMI line (STITCHFORD.md §5).
       const gst = (await drawer.getByText(/^Includes GST of ₹[\d,]+$/).textContent())!.trim()
       await expect(drawer.getByText(/EMI/)).toHaveCount(0)
       await expect(drawer.getByText('₹1,199').first()).toBeVisible()
@@ -418,7 +418,7 @@ test.describe('checkout', () => {
   test('a remembered PIN code fills in the address; one in another state is shown by the field', async ({ page }) => {
     const drawer = await addToBag(page, 'the-poplin-shirt', 'S')
     // A PIN code checked on a product page is remembered in this browser and fills in the address.
-    await page.evaluate(() => window.localStorage.setItem('monocuff_pin', '110017'))
+    await page.evaluate(() => window.localStorage.setItem('stitchford_pin', '110017'))
     await goToCheckout(page, drawer)
     const m = main(page)
     await expect(m.getByLabel('PIN code')).toHaveValue('110017')
@@ -477,7 +477,7 @@ test.describe('checkout', () => {
     await expect(m.getByLabel('Landmark')).toHaveValue('Opposite Otters Club')
     await expect(m.getByLabel('City')).toHaveValue('Mumbai')
     await expect(m.getByLabel('State')).toHaveValue('27')
-    // Express delivery is switched off to start with (MONOCUFF.md §5): not offered, even in Mumbai.
+    // Express delivery is switched off to start with (STITCHFORD.md §5): not offered, even in Mumbai.
     await expect(page.getByRole('radio', { name: 'Standard delivery' })).toBeChecked()
     await expect(page.getByRole('radio', { name: /^Express delivery/ })).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Delivery method' })).not.toContainText(/express|next day/i)
@@ -572,7 +572,7 @@ test.describe('checkout', () => {
 
   test('payment, gateway and order pages for unknown payments and orders are the 404 page', async ({ page }) => {
     const id = '00000000-0000-4000-8000-000000000000'
-    for (const path of [`/checkout/pay/${id}`, `/pay/test/${id}`, '/order/MC-9999', '/order/not-an-order']) {
+    for (const path of [`/checkout/pay/${id}`, `/pay/test/${id}`, '/order/SF-9999', '/order/not-an-order']) {
       await page.goto(path)
       await expectNotFound(page)
     }
@@ -580,7 +580,7 @@ test.describe('checkout', () => {
 })
 
 /*
- * The money rules (MONOCUFF.md §5) as a shopper meets them: free standard delivery from ₹999 of
+ * The money rules (STITCHFORD.md §5) as a shopper meets them: free standard delivery from ₹999 of
  * shirts and ₹79 below, said in the bag with how much more makes it free; cash on delivery's ₹49
  * fee, added only when cash is chosen; and a fee changed in the office reaching the next order.
  */

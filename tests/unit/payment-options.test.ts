@@ -1,6 +1,6 @@
 /**
  * The checkout's payment choices rendered to HTML (Checkout and PaymentStates boards): every way to
- * pay keeps its plain accessible name, and EMI is not one of them (MONOCUFF.md §5).
+ * pay keeps its plain accessible name, and EMI is not one of them (STITCHFORD.md §5).
  */
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'

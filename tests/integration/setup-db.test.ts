@@ -79,8 +79,8 @@ describe('every deployment’s database setup', () => {
     const [sample] = await db.select({ status: returns.status, refundedAt: returns.refundedAt }).from(returns).where(eq(returns.number, 'RT-0119'))
     expect(sample).toEqual({ status: 'received', refundedAt: null })
     expect((await db.select({ n: count() }).from(refunds))[0]!.n).toBe(0)
-    const [mc0371] = await db.select({ paymentStatus: orders.paymentStatus }).from(orders).where(eq(orders.number, 'MC-0371'))
-    expect(mc0371).toEqual({ paymentStatus: 'paid' })
+    const [sf0371] = await db.select({ paymentStatus: orders.paymentStatus }).from(orders).where(eq(orders.number, 'SF-0371'))
+    expect(sf0371).toEqual({ paymentStatus: 'paid' })
 
     const before = await countOf(users)
     const second = setup()

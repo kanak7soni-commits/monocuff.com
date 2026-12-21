@@ -130,7 +130,7 @@ export interface ContentPage {
   /** The route the page is served at. */
   href: `/${string}`
   section: ContentSection
-  /** The H1, and the document title before " | monocuff". */
+  /** The H1, and the document title before " | Stitchford". */
   title: string
   /** The meta description: one or two plain sentences, under 160 characters. */
   description: string
@@ -145,7 +145,7 @@ export interface ContentPage {
   blocks: Block[]
 }
 
-/** The kinds of shirt guide (MONOCUFF.md §8), shown above a story's title. */
+/** The kinds of shirt guide (STITCHFORD.md §8), shown above a story's title. */
 export type JournalCategory = 'Fit' | 'Fabric' | 'Care'
 
 /**

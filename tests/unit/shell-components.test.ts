@@ -106,7 +106,7 @@ describe('MegaMenu', () => {
     expect(html).toContain('5<span class="visually-hidden"> items</span>')
   })
 
-  it('holds the categories and the fabrics in a panel, and no services column (MONOCUFF.md §8)', () => {
+  it('holds the categories and the fabrics in a panel, and no services column (STITCHFORD.md §8)', () => {
     pathname = '/women/oxford-shirts'
     const html = renderToStaticMarkup(h(MegaMenu, props))
     expect(html).toContain('Shop by category')
@@ -125,10 +125,10 @@ describe('MobileMenu', () => {
     women: [{ label: 'Tailoring', href: '/women/tailoring', count: 2 }],
   }
 
-  // With no side in the path the menu lists Men, the side the shop sells (MONOCUFF.md §3).
+  // With no side in the path the menu lists Men, the side the shop sells (STITCHFORD.md §3).
   it('lists the side in the path, else Men, with counts, and marks the current section as the desktop row does', () => {
     pathname = '/fabrics/oxford-cotton'
-    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'monocuff', wordmark: 'monocuff' }, regionLine: 'Delivering across India. Prices in ₹, including GST.' }))
+    const html = renderToStaticMarkup(h(MobileMenu, { sections, links: [], bag: null, account: null, brand: { name: 'Stitchford', wordmark: 'Stitchford' }, regionLine: 'Delivering across India. Prices in ₹, including GST.' }))
     expect(html).toContain('aria-haspopup="dialog"')
     expect(html).toContain('aria-label="Men’s shop"')
     expect(html).toMatch(/aria-current="page" href="\/fabrics"/)
@@ -152,7 +152,7 @@ describe('OrderSummary', () => {
     expect(inSentence('The Oxford Shirt')).toBe('the Oxford Shirt')
   })
 
-  it('shows the totals and GST in whole rupees, with no EMI or gift wrap line (MONOCUFF.md §5)', () => {
+  it('shows the totals and GST in whole rupees, with no EMI or gift wrap line (STITCHFORD.md §5)', () => {
     const html = renderToStaticMarkup(
       h(OrderSummary, { lines: [{ ...inkCoatLine, quantity: 1, lineTotal: 68_500_00 }], totals: sum, deliveryLabel: 'Delivery, arrives Thursday 29 October' }),
     )
@@ -162,14 +162,14 @@ describe('OrderSummary', () => {
     expect(html).toContain('Qty <span class="num">1</span>')
     expect(html).toContain('₹88,300')
     expect(html).toContain('Delivery, arrives Thursday 29 October')
-    // Gift wrap is not offered (MONOCUFF.md §5): no row for it.
+    // Gift wrap is not offered (STITCHFORD.md §5): no row for it.
     expect(html).not.toMatch(/Gift wrap|handwritten card/i)
     expect(html).toMatch(/Includes GST of <span[^>]*><span[^>]*>₹13,469<\/span>/)
     expect(html).not.toMatch(/EMI|a month on select credit cards/)
     expect(html).not.toMatch(/\d\.\d\d</)
   })
 
-  it('reads the free-delivery line out whole, and says when delivery has become free (MONOCUFF.md §5)', () => {
+  it('reads the free-delivery line out whole, and says when delivery has become free (STITCHFORD.md §5)', () => {
     const line = { ...inkCoatLine, quantity: 1, lineTotal: 699_00 }
     const one = totals([{ unitPrice: 699_00, quantity: 1, gstRule: { kind: 'apparel' } }], STARTING_RULES)
     const short = renderToStaticMarkup(h(OrderSummary, { lines: [line], totals: one, deliveryLabel: 'Delivery', freeDeliveryProgress: true }))

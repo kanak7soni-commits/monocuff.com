@@ -202,10 +202,10 @@ export function pageDocumentOf(page: ContentPage): PageDocument {
 export const JOURNAL_CATEGORIES = ['Fit', 'Fabric', 'Care'] as const
 
 /*
- * The journal holds shirt guides (MONOCUFF.md §8), so its kinds are Fit, Fabric and Care. A story
+ * The journal holds shirt guides (STITCHFORD.md §8), so its kinds are Fit, Fabric and Care. A story
  * stored under one of the kinds the shop started with (or an earlier version of one, restored) reads
  * as the kind nearest to it rather than failing its checks and dropping off the journal, and is saved
- * again under it: Fittings as Fit, Making as Fabric and Travel as Care. monocuff offers no fittings,
+ * again under it: Fittings as Fit, Making as Fabric and Travel as Care. Stitchford offers no fittings,
  * so a story about one is about fit at most.
  */
 const EARLIER_CATEGORIES: Readonly<Record<string, (typeof JOURNAL_CATEGORIES)[number]>> = { Fittings: 'Fit', Making: 'Fabric', Travel: 'Care' }
@@ -294,12 +294,12 @@ const linkOneSideSchema = z
  * after the starting content was first loaded (`title`, the one-side words, the neck label and the
  * fabric story's fabric) may be missing from a stored value: the shop then uses the side's own title,
  * the main words, the season and the first fabric with shirts. The gifting band's pieces (`gifts`)
- * went with the band (MONOCUFF.md §8): a value stored with them still parses (the key is dropped) and
+ * went with the band (STITCHFORD.md §8): a value stored with them still parses (the key is dropped) and
  * is saved again without them.
  */
 export const homeDocumentSchema = z
   .object({
-    /** The browser tab's and search results' title, before " | monocuff": "Women’s clothing". */
+    /** The browser tab's and search results' title, before " | Stitchford": "Women’s clothing". */
     title: line('the title', 60).optional(),
     description: line('the description for search engines', 300, { min: 50 }),
     /** The full-width photograph from 768 px. */
@@ -364,8 +364,8 @@ const makingFactSchema = z.object({
  * The bands both home pages share (home.bands): the making band and Our services. Either may be
  * missing from a value stored before it was editable, and the returns row from Our services: each
  * then reads as the starting content (`servicesWith` and `MAKING_BAND` in src/content/campaign.ts).
- * monocuff has no gifting season, no atelier and no fittings, alterations or repairs
- * (MONOCUFF.md §8): the gifting band, the atelier band, the fitting link and the alterations and
+ * Stitchford has no gifting season, no atelier and no fittings, alterations or repairs
+ * (STITCHFORD.md §8): the gifting band, the atelier band, the fitting link and the alterations and
  * repairs rows are gone, and a value stored with them still parses (their keys are dropped) and is
  * saved again without them.
  */
@@ -436,7 +436,7 @@ export const emptyWordsSchema = z.object({
 
 /*
  * The collections' words. The fittings tile that filled a short last row, and the list of
- * collections it was hidden in, went with the fittings (MONOCUFF.md §8): a value stored with them
+ * collections it was hidden in, went with the fittings (STITCHFORD.md §8): a value stored with them
  * still parses (their keys are dropped) and is saved again without them.
  */
 export const collectionsDocumentSchema = z.object({

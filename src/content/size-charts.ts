@@ -1,6 +1,6 @@
 /** The shirt size chart for the size guide page and the size guide drawer (kept apart from the
  * help pages so the drawer does not ship their text to the browser). Stand-in figures until the
- * shirts are measured (design/MONOCUFF.md §4.4); the owner edits them in Catalogue, Size guide. */
+ * shirts are measured (design/STITCHFORD.md §4.4); the owner edits them in Catalogue, Size guide. */
 
 import { SHIRT_INDIAN_SIZES } from '@/lib/sizes'
 

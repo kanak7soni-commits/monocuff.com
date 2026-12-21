@@ -7,7 +7,7 @@ import { getSettings } from '@/server/site'
 import { FabricCard } from '@/ui/FabricCard'
 import styles from './fabrics.module.css'
 
-/** The description for search engines: the shop sells men's shirts only (design/MONOCUFF.md §3). */
+/** The description for search engines: the shop sells men's shirts only (design/STITCHFORD.md §3). */
 const DESCRIPTION = 'Where each of our shirt cloths is woven, what it weighs, how it feels and how it ages, and the shirts we make from it.'
 
 export async function generateMetadata(): Promise<Metadata> {

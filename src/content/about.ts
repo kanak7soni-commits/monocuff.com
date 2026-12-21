@@ -1,11 +1,11 @@
 /**
- * The About pages: /about and /credits. About says what monocuff makes and how it works, in the
- * voice (MONOCUFF.md §2.5, §8): shirts only, for men, in five cloths and two fits, the price range,
+ * The About pages: /about and /credits. About says what Stitchford makes and how it works, in the
+ * voice (STITCHFORD.md §2.5, §8): shirts only, for men, in five cloths and two fits, the price range,
  * how cloth is chosen, the sizes and the help with them, delivery and returns (facts from the
  * settings), and made in India. It names no city of making, no workshop and no founders, as none is
  * known yet (DESIGN.md §16). The price range is written as words, not a fact: change it here, or in
- * the office, if the prices move outside it. monocuff has no atelier to visit and offers no
- * fittings, alterations or repairs, and has no careers page (MONOCUFF.md §8): their pages are gone,
+ * the office, if the prices move outside it. Stitchford has no atelier to visit and offers no
+ * fittings, alterations or repairs, and has no careers page (STITCHFORD.md §8): their pages are gone,
  * and an old address of one answers 404.
  */
 
@@ -36,7 +36,7 @@ export function photographLabel(src: string): string {
  * records with their photographer, the page they came from and their licence. They are stand-ins
  * (design/DESIGN.md §16) until the shop's own photographs arrive. The store's own pictures (the
  * generated flat-lays and swatches, the drawings and the share image) carry no source and are left
- * out: they are made by monocuff, as the page says.
+ * out: they are made by Stitchford, as the page says.
  */
 export const creditedPhotographs = Object.entries(images as Record<string, BuiltInImage>)
   .filter(([, v]) => Boolean(v.source))
@@ -136,7 +136,7 @@ export function housePagesWith(f: FactValues): ContentPage[] {
         caption: 'Photographs used on this website',
         head: ['Photograph', 'Photographer', 'Licence'],
         // Every photograph the shop shows, with the page it came from. It sells men only
-        // (MONOCUFF.md §3), so no row waits for a side to open.
+        // (STITCHFORD.md §3), so no row waits for a side to open.
         rows: creditedPhotographs.map(
           (p): TableRow => ({ cells: [p.label, `[${p.photographer}](${p.url})`, p.licenceUrl ? `[${p.licence}](${p.licenceUrl})` : p.licence] }),
         ),

@@ -8,7 +8,7 @@ import { store } from '@/theme/store'
 
 /**
  * /manifest.webmanifest: the store's name and description from Settings, Store details, the icons
- * drawn from the mark (MONOCUFF.md §2.2) and the page ground from Settings, Appearance. Cached with
+ * drawn from the mark (STITCHFORD.md §2.2) and the page ground from Settings, Appearance. Cached with
  * the settings, so it follows a change made in the office.
  */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {

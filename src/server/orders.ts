@@ -103,7 +103,7 @@ const addressSchema = z.object({
 })
 
 /**
- * The ways to pay the shop takes. EMI is not one (MONOCUFF.md §5): a payment asked for by EMI, or
+ * The ways to pay the shop takes. EMI is not one (STITCHFORD.md §5): a payment asked for by EMI, or
  * any other way, is refused here, before anything is reserved or sent to the payment provider.
  */
 const paymentSchema = z.discriminatedUnion(
@@ -122,7 +122,7 @@ const paymentSchema = z.discriminatedUnion(
 )
 
 /**
- * What checkout sends. Gift wrap and gift notes are not offered (MONOCUFF.md §5): a note sent all
+ * What checkout sends. Gift wrap and gift notes are not offered (STITCHFORD.md §5): a note sent all
  * the same is dropped with any other key this does not name, as zod objects do.
  */
 export const checkoutSchema = z.object({
@@ -258,7 +258,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
     .where(inArray(products.id, cart.lines.map((l) => l.productId)))
   const productById = new Map(productRows.map((p) => [p.id, p]))
   const pricedInput = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: productById.get(l.productId)!.gstRule }))
-  // The fees and their GST are fixed here, with the order (MONOCUFF.md §5): cash on delivery adds its fee.
+  // The fees and their GST are fixed here, with the order (STITCHFORD.md §5): cash on delivery adds its fee.
   const t = totals(pricedInput, rules, { delivery: chosen.method, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code })
 
   // What the page showed, compared with the bag now (§13.3): a piece shown that has become

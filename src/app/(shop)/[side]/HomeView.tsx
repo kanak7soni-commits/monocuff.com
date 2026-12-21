@@ -45,8 +45,8 @@ import styles from './home.module.css'
  * Bands follow how much they hold (spec/SIDES.md §5): New in with fewer than three, the journal's
  * lead across the band when no row is left beside it, the look with pieces left out, the stand-ins
  * of §5.4 for a pick that is no longer shown, and no fabric story while no fabric has a shirt on
- * sale. monocuff has no gifting season, no atelier and no fittings, alterations or repairs
- * (MONOCUFF.md §8): no band offers them. The hero's starting picture is the brand's drawn cuff
+ * sale. Stitchford has no gifting season, no atelier and no fittings, alterations or repairs
+ * (STITCHFORD.md §8): no band offers them. The hero's starting picture is the brand's drawn cuff
  * (src/lib/drawings/cuff.ts), and the making band's marker paper carries the lay plan of a shirt's
  * pieces (src/ui/LayPlan).
  */
@@ -458,7 +458,7 @@ function CategoryFeature({ product, position }: { product: NonNullable<Awaited<R
         />
       </div>
       <figcaption className={styles.featureCaption}>
-        {/* A generated flat-lay says it is an illustration (MONOCUFF.md §2.7). */}
+        {/* A generated flat-lay says it is an illustration (STITCHFORD.md §2.7). */}
         <span>
           <i className={styles.heroTitle}>
             {product.name} {product.fabricLine}.

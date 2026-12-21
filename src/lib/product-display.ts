@@ -168,7 +168,7 @@ export function pinCheckDelivery(settings: Pick<SiteSettings, 'policies' | 'deli
 /** The two settings the free-delivery rule is made of (Settings, Policies), in paise. */
 type DeliveryRule = { freeDeliveryFrom: number; standardFee: number }
 
-/** Standard delivery costs nothing on any order: no fee, or free from ₹0 (MONOCUFF.md §5). */
+/** Standard delivery costs nothing on any order: no fee, or free from ₹0 (STITCHFORD.md §5). */
 export function deliveryCostsNothing(rules: DeliveryRule): boolean {
   return rules.freeDeliveryFrom <= 0 || rules.standardFee <= 0
 }
@@ -206,7 +206,7 @@ export function cashOnDeliveryPhrase(policies: { codMaxOrder: number; codFee: nu
 }
 
 /**
- * The free-delivery rule as the delivery check states it (MONOCUFF.md §8): "Free delivery on orders
+ * The free-delivery rule as the delivery check states it (STITCHFORD.md §8): "Free delivery on orders
  * of ₹999 or more.", or "Free delivery across India." while standard delivery costs nothing at all.
  * One line of the buy box on a 390 px phone, like the express line it stands in for while express
  * is off.

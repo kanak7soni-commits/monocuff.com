@@ -1,5 +1,5 @@
 /**
- * Every picture the starting content shows (MONOCUFF.md §4.5, §2.7): the home page, the collections,
+ * Every picture the starting content shows (STITCHFORD.md §4.5, §2.7): the home page, the collections,
  * About and Credits, the journal, the help and legal pages, every starting setting and the catalogue.
  * Each one is a file in public/ and an entry of src/data/images.json with its size and its credit,
  * and is described where it is shown. Each editorial photograph is credited to its photographer with

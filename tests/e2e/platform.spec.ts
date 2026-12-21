@@ -6,7 +6,7 @@ test.describe('page not found', () => {
   test('explains, offers search and four routes back, with a 404 status', async ({ page }) => {
     const response = await page.goto('/the-old-autumn-lookbook')
     expect(response?.status()).toBe(404)
-    await expect(page).toHaveTitle('Page not found | monocuff')
+    await expect(page).toHaveTitle('Page not found | Stitchford')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('We can’t find that page')
     await expect(page.getByText('The link may be out of date, or the page may have moved. Every shirt is still here.')).toBeVisible()
 
@@ -70,7 +70,7 @@ test.describe('platform', () => {
     expect((await request.get('/favicon.ico')).status()).toBe(200)
 
     const manifest = await (await request.get('/manifest.webmanifest')).json()
-    expect(manifest).toMatchObject({ name: 'monocuff', start_url: '/', theme_color: '#eef0ee', background_color: '#eef0ee' })
+    expect(manifest).toMatchObject({ name: 'Stitchford', start_url: '/', theme_color: '#eef0ee', background_color: '#eef0ee' })
     for (const icon of manifest.icons as { src: string }[]) {
       const response = await request.get(icon.src)
       expect(response.status(), icon.src).toBe(200)

@@ -82,7 +82,7 @@ describe('colours', () => {
 })
 
 describe('type', () => {
-  it('sets the house face’s weight beside every house size, as the scale says (MONOCUFF.md §2.4)', () => {
+  it('sets the house face’s weight beside every house size, as the scale says (STITCHFORD.md §2.4)', () => {
     // SemiBold for display to h2, Medium for h3 and names; a rule that sets one of these sizes sets its weight too.
     const weights: Record<string, string> = {
       display: 'var(--fw-heading)',

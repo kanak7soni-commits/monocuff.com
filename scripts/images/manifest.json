@@ -1,5 +1,5 @@
 {
-  "_about": "monocuff's editorial photographs: free-licence stand-ins of shirts and shirt cloth (design/MONOCUFF.md §4.5), each downloaded from Pexels at a pinned width, cropped (left, top, width and height as parts of the download) to its slot's shape, given the house grade by grade.mjs and written to public/images/<out>. Alt text, credit, source page and licence go into src/data/images.json, which the credits page and the photograph library read. Replace them with the shop's own photography before launch (DESIGN.md §16).",
+  "_about": "Stitchford's editorial photographs: free-licence stand-ins of shirts and shirt cloth (design/STITCHFORD.md §4.5), each downloaded from Pexels at a pinned width, cropped (left, top, width and height as parts of the download) to its slot's shape, given the house grade by grade.mjs and written to public/images/<out>. Alt text, credit, source page and licence go into src/data/images.json, which the credits page and the photograph library read. Replace them with the shop's own photography before launch (DESIGN.md §16).",
   "photographs": [
     {
       "out": "editorial/folded-shirts-on-shelves.jpg",

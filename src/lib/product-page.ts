@@ -107,7 +107,7 @@ export function galleryForColour<T extends ColouredImage>(
 /**
  * The photographs that stand for a product in one colour: on a card (no colour: the photographs for
  * every colour, else the first colour's) and on a bag line (the colour chosen, else as a card).
- * Product photographs belong to their colour (design/MONOCUFF.md §4.5), so a card never mixes a
+ * Product photographs belong to their colour (design/STITCHFORD.md §4.5), so a card never mixes a
  * main of one colour with the second view of another: the second view is the main's colour's, or
  * one for every colour. `images` in gallery order; `colourOrder` the product's colours in order.
  */
@@ -145,7 +145,7 @@ export function withModelNote<T extends { role?: string | null; caption?: string
 
 /**
  * Ends the caption of each colour's main photograph that is a generated stand-in with `note`
- * ("An illustration until photography is ready.", MONOCUFF.md §2.7), so the gallery says so under
+ * ("An illustration until photography is ready.", STITCHFORD.md §2.7), so the gallery says so under
  * the first frame of whichever colour is chosen; the other views of a colour are the same kind of
  * picture and are not captioned again. `isIllustration` tells a stand-in from a photograph.
  */

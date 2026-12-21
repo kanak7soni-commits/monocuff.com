@@ -74,10 +74,10 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   const main = page.locator('main')
   // The brand's mock: the neck label, "We only make shirts." and the links (design/brand/mock-desktop.png).
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('We only make shirts.')
-  await expect(page).toHaveTitle('Men’s shirts | monocuff')
+  await expect(page).toHaveTitle('Men’s shirts | Stitchford')
   await expect(main.getByText('Made in India', { exact: true }).first()).toBeVisible()
   await expect(main.getByRole('link', { name: 'Shop Oxford shirts' })).toHaveAttribute('href', '/men/oxford-shirts')
-  // Help with size before anything else (MONOCUFF.md §2.5).
+  // Help with size before anything else (STITCHFORD.md §2.5).
   await expect(main.getByRole('link', { name: 'Find your size' })).toHaveAttribute('href', '/help/size-guide')
   const [storyFabric] = await db<{ name: string; slug: string; origin: string; count: number }[]>`
     select f.name, f.slug, f.origin, count(p.id)::int as count from fabrics f join products p on p.fabric_id = f.id and p.status = 'active'
@@ -91,7 +91,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
     tops.push((await heading.boundingBox())!.y)
   }
   expect([...tops].sort((a, b) => a - b)).toEqual(tops)
-  // No gifting band and no atelier band: monocuff has neither (MONOCUFF.md §8).
+  // No gifting band and no atelier band: Stitchford has neither (STITCHFORD.md §8).
   for (const name of [/gifts/i, 'Finished by hand', 'Shop by fabric']) await expect(main.getByRole('heading', { level: 2, name })).toHaveCount(0)
 
   // Shop by category: each category with its real count, linking to its collection; one index, after New in.
@@ -135,7 +135,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
   await expect(making.getByRole('heading', { level: 3 })).toHaveText(['Cotton and linen only', 'One size chart', 'Made in India'])
   await expect(making.getByRole('img', { name: /^Drawing of a shirt’s pattern pieces laid out on cloth for cutting/ })).toBeVisible()
 
-  // The picture: the brand's drawn cuff (MONOCUFF.md §2.7), whole beside the headline and cropped
+  // The picture: the brand's drawn cuff (STITCHFORD.md §2.7), whole beside the headline and cropped
   // around the cuff on phones. A drawing, so its caption says what it shows and no more; its button's
   // green thread is not sewn on the shirts yet (§2.6), so it names and links no shirt on sale.
   const hero = main.getByRole('img', { name: 'Drawing of the cuff of a sky blue Oxford shirt, closed with a single white button' })
@@ -195,7 +195,7 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('How a shirt should fit')
   // The kicker is the story's kind: the shop sells men only, so no story is the other side's.
   await expect(main.getByRole('link', { name: 'Fit', exact: true })).toHaveAttribute('href', '/journal')
-  // It opens with an editorial photograph (MONOCUFF.md §4.5), its photographer credited at the end
+  // It opens with an editorial photograph (STITCHFORD.md §4.5), its photographer credited at the end
   // of its caption, so the byline names none; a photograph is no illustration.
   await expect(main.getByText('Words by Meera Iyer.', { exact: true })).toBeVisible()
   await expect(main.getByText(/Photographs by/)).toHaveCount(0)
@@ -248,7 +248,7 @@ test('a journal story reads as on the Journal board and offers its pieces', asyn
   for (const path of stories) {
     await page.goto(path, { waitUntil: 'domcontentloaded' })
     const title = (await page.getByRole('heading', { level: 1 }).textContent())!.trim()
-    await expect(page).toHaveTitle(`${title} | monocuff`)
+    await expect(page).toHaveTitle(`${title} | Stitchford`)
     await expect(page.getByRole('heading', { level: 2, name: 'Shop the story' })).toBeVisible()
   }
 })
@@ -283,7 +283,7 @@ test('every help, legal and house page loads with its title', async ({ page }) =
   for (const path of ['/help/contact', '/help/delivery', '/help/returns', '/help/size-guide', '/help/faqs', '/about', '/legal/terms', '/legal/privacy', '/legal/cookies', '/legal/accessibility', '/legal/grievance', '/credits']) {
     expect(paths).toContain(path)
   }
-  // Gift cards are not offered (MONOCUFF.md §5), nor fittings, the atelier or careers (§8): no page for them in the sitemap.
+  // Gift cards are not offered (STITCHFORD.md §5), nor fittings, the atelier or careers (§8): no page for them in the sitemap.
   for (const path of ['/gift-cards', '/services/fittings', '/about/atelier', '/about/careers']) expect(paths).not.toContain(path)
   for (const path of paths) {
     const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
@@ -292,7 +292,7 @@ test('every help, legal and house page loads with its title', async ({ page }) =
     await expect(heading, path).toHaveCount(1)
     const title = (await heading.textContent())!.trim()
     expect(title.length, path).toBeGreaterThan(2)
-    await expect(page).toHaveTitle(`${title} | monocuff`)
+    await expect(page).toHaveTitle(`${title} | Stitchford`)
     if (path.startsWith('/legal/')) await expect(page.getByText(/^Last updated \d{1,2} \w+ \d{4}$/), path).toBeVisible()
     await expectProfessionalCopy(page)
     await axe(page)
@@ -317,7 +317,7 @@ test('help pages list the other help pages, and an unknown page is a 404', async
     `/fabrics/${fresh}`,
     `/about/${fresh}`,
     `/services/${fresh}`,
-    // The gift cards page went with gift cards (MONOCUFF.md §5); the fittings, atelier and careers
+    // The gift cards page went with gift cards (STITCHFORD.md §5); the fittings, atelier and careers
     // pages and the fitting story went with them (§8): their old addresses answer 404, never a redirect.
     '/gift-cards',
     `/gift-cards/${fresh}`,

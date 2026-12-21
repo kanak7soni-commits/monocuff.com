@@ -7,14 +7,14 @@ import postgres from 'postgres'
  * manager changes Our services' rows, help with size, the WhatsApp link's words and a fact of the
  * making band, publishes, and the home page shows the new words at once, the amounts and days still
  * following Settings, Policies; an amount in the title, set in the house face, is refused beside it.
- * The starting content is put back through the office. monocuff offers no fittings, alterations or
- * repairs and has no atelier or gifting season (MONOCUFF.md §8): the bands and the page around them
+ * The starting content is put back through the office. Stitchford offers no fittings, alterations or
+ * repairs and has no atelier or gifting season (STITCHFORD.md §8): the bands and the page around them
  * offer none of them.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
-const PASSWORD = 'monocuff-office-2026'
-const EMAIL = { owner: 'priya@monocuff.com', manager: 'arjun@monocuff.com' } as const
+const PASSWORD = 'stitchford-office-2026'
+const EMAIL = { owner: 'priya@stitchford.com', manager: 'arjun@stitchford.com' } as const
 const PATH = '/admin/site/home/bands'
 
 test.beforeEach(async () => {
@@ -68,7 +68,7 @@ function servicesBand(page: Page) {
   return page.getByRole('region', { name: 'Delivery and returns', exact: true })
 }
 
-/** Words that offer what monocuff does not (MONOCUFF.md §8). */
+/** Words that offer what Stitchford does not (STITCHFORD.md §8). */
 const NOT_OFFERED = /\b(fittings?|alterations?|repairs?|atelier|careers|diwali|gifts?|gifting|client advisors?|client services|complimentary)\b/i
 
 test('the home page offers no fitting, alteration, repair, atelier, gifting band or client advisor', async ({ page }) => {

@@ -14,34 +14,34 @@ import {
   webManifest,
 } from '@/lib/metadata'
 
-beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.monocuff.com'))
+beforeEach(() => vi.stubEnv('SITE_URL', 'https://www.stitchford.com'))
 afterEach(() => vi.unstubAllEnvs())
 
 describe('siteUrl', () => {
   it('reads SITE_URL without a trailing slash', () => {
-    vi.stubEnv('SITE_URL', 'https://www.monocuff.com/')
-    expect(siteUrl()).toBe('https://www.monocuff.com')
+    vi.stubEnv('SITE_URL', 'https://www.stitchford.com/')
+    expect(siteUrl()).toBe('https://www.stitchford.com')
   })
   it('keeps a base path', () => {
-    vi.stubEnv('SITE_URL', 'https://shop.example.in/monocuff/')
-    expect(siteUrl()).toBe('https://shop.example.in/monocuff')
+    vi.stubEnv('SITE_URL', 'https://shop.example.in/stitchford/')
+    expect(siteUrl()).toBe('https://shop.example.in/stitchford')
   })
   it('falls back to localhost when unset or not a web address', () => {
     vi.stubEnv('SITE_URL', '')
     expect(siteUrl()).toBe(DEFAULT_SITE_URL)
     vi.stubEnv('SITE_URL', 'not a url')
     expect(siteUrl()).toBe(DEFAULT_SITE_URL)
-    vi.stubEnv('SITE_URL', 'ftp://monocuff.com')
+    vi.stubEnv('SITE_URL', 'ftp://stitchford.com')
     expect(siteUrl()).toBe(DEFAULT_SITE_URL)
   })
 })
 
 describe('absoluteUrl and canonical URLs', () => {
   it('joins site paths onto the site address', () => {
-    expect(absoluteUrl('/men/oxford-shirts')).toBe('https://www.monocuff.com/men/oxford-shirts')
-    expect(absoluteUrl('fabrics')).toBe('https://www.monocuff.com/fabrics')
-    expect(absoluteUrl('/')).toBe('https://www.monocuff.com/')
-    expect(absoluteUrl()).toBe('https://www.monocuff.com/')
+    expect(absoluteUrl('/men/oxford-shirts')).toBe('https://www.stitchford.com/men/oxford-shirts')
+    expect(absoluteUrl('fabrics')).toBe('https://www.stitchford.com/fabrics')
+    expect(absoluteUrl('/')).toBe('https://www.stitchford.com/')
+    expect(absoluteUrl()).toBe('https://www.stitchford.com/')
   })
   it('leaves absolute addresses alone', () => {
     expect(absoluteUrl('https://wa.me/912269000418')).toBe('https://wa.me/912269000418')
@@ -51,22 +51,22 @@ describe('absoluteUrl and canonical URLs', () => {
     expect(canonicalPath('//products//the-oxford-shirt/')).toBe('/products/the-oxford-shirt')
     expect(canonicalPath('/?side=men')).toBe('/')
     expect(canonicalPath('journal')).toBe('/journal')
-    expect(canonicalUrl('/products/the-oxford-shirt?colour=sky')).toBe('https://www.monocuff.com/products/the-oxford-shirt')
+    expect(canonicalUrl('/products/the-oxford-shirt?colour=sky')).toBe('https://www.stitchford.com/products/the-oxford-shirt')
   })
 })
 
 describe('pageTitle', () => {
   it('adds the store name with the house separator', () => {
-    expect(pageTitle('Page not found', 'monocuff')).toBe('Page not found | monocuff')
-    expect(titleTemplate('monocuff')).toBe('%s | monocuff')
+    expect(pageTitle('Page not found', 'Stitchford')).toBe('Page not found | Stitchford')
+    expect(titleTemplate('Stitchford')).toBe('%s | Stitchford')
     // The store's name is a live setting (Settings, Store details).
     expect(pageTitle('Page not found', 'Loom & Co')).toBe('Page not found | Loom & Co')
     expect(titleTemplate('Loom & Co')).toBe('%s | Loom & Co')
   })
   it('returns the store name alone without a title', () => {
-    expect(pageTitle(undefined, 'monocuff')).toBe('monocuff')
-    expect(pageTitle('  ', 'monocuff')).toBe('monocuff')
-    expect(pageTitle('monocuff', 'monocuff')).toBe('monocuff')
+    expect(pageTitle(undefined, 'Stitchford')).toBe('Stitchford')
+    expect(pageTitle('  ', 'Stitchford')).toBe('Stitchford')
+    expect(pageTitle('Stitchford', 'Stitchford')).toBe('Stitchford')
   })
 })
 
@@ -76,14 +76,14 @@ describe('share images', () => {
     expect(image.src).toBe('/images/brand/share.png')
     expect([image.width, image.height]).toEqual([1200, 630])
     expect(image.alt).toMatch(/^The wordmark above the words “We only make shirts\.”/)
-    expect(openGraphImage()).toMatchObject({ url: 'https://www.monocuff.com/images/brand/share.png', width: 1200, height: 630 })
+    expect(openGraphImage()).toMatchObject({ url: 'https://www.stitchford.com/images/brand/share.png', width: 1200, height: 630 })
   })
 })
 
 describe('the web app manifest', () => {
   it('names the store, opens at the home page in the page ground’s colour, with the mark as its icons', () => {
-    const m = webManifest({ name: 'monocuff', description: 'Men’s shirts in oxford, linen, poplin and denim.', colour: '#eef0ee' })
-    expect(m).toMatchObject({ id: '/', name: 'monocuff', short_name: 'monocuff', start_url: '/', scope: '/', lang: 'en-IN', theme_color: '#eef0ee', background_color: '#eef0ee' })
+    const m = webManifest({ name: 'Stitchford', description: 'Men’s shirts in oxford, linen, poplin and denim.', colour: '#eef0ee' })
+    expect(m).toMatchObject({ id: '/', name: 'Stitchford', short_name: 'Stitchford', start_url: '/', scope: '/', lang: 'en-IN', theme_color: '#eef0ee', background_color: '#eef0ee' })
     expect(m.description).toBe('Men’s shirts in oxford, linen, poplin and denim.')
     expect(m.icons?.map((icon) => [icon.sizes, icon.purpose])).toEqual([
       ['192x192', 'any'],
@@ -100,16 +100,16 @@ describe('pageMetadata', () => {
       title: 'Oxford shirts',
       description: 'Oxford cotton shirts for men, cut and sewn in Bengaluru, in sizes S to 3XL.',
       path: '/men/oxford-shirts?sort=new',
-      siteName: 'monocuff',
+      siteName: 'Stitchford',
     })
     expect(m.title).toBe('Oxford shirts')
-    expect(m.alternates?.canonical).toBe('https://www.monocuff.com/men/oxford-shirts')
+    expect(m.alternates?.canonical).toBe('https://www.stitchford.com/men/oxford-shirts')
     expect(m.openGraph).toMatchObject({
       type: 'website',
-      url: 'https://www.monocuff.com/men/oxford-shirts',
-      siteName: 'monocuff',
+      url: 'https://www.stitchford.com/men/oxford-shirts',
+      siteName: 'Stitchford',
       locale: 'en_IN',
-      images: [{ url: 'https://www.monocuff.com/images/brand/share.png' }],
+      images: [{ url: 'https://www.stitchford.com/images/brand/share.png' }],
     })
     expect(m.twitter).toMatchObject({ card: 'summary_large_image' })
     expect(m.robots).toBeUndefined()
@@ -120,10 +120,10 @@ describe('pageMetadata', () => {
       description: 'An everyday button-down in soft Oxford cotton.',
       path: '/products/the-oxford-shirt',
       image: { src: '/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800, alt: 'The Oxford Shirt, full length' },
-      siteName: 'monocuff',
+      siteName: 'Stitchford',
     })
     expect(m.openGraph).toMatchObject({
-      images: [{ url: 'https://www.monocuff.com/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800 }],
+      images: [{ url: 'https://www.stitchford.com/images/products/oxford-shirt/1-full-length.jpg', width: 1200, height: 1800 }],
     })
   })
   it('describes journal stories as articles', () => {
@@ -138,17 +138,17 @@ describe('pageMetadata', () => {
     expect(m.openGraph).toMatchObject({ type: 'article', publishedTime: '2026-10-16', authors: ['Meera Iyer'], section: 'Making', siteName: 'Loom & Co' })
   })
   it('keeps private pages out of search results', () => {
-    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true, siteName: 'monocuff' })
+    const m = pageMetadata({ title: 'Checkout', description: 'Checkout.', path: '/checkout', noIndex: true, siteName: 'Stitchford' })
     expect(m.robots).toEqual({ index: false, follow: true })
   })
 })
 
 describe('siteMetadata', () => {
   it('gives the layout a title template, base URL and share image', () => {
-    const m = siteMetadata({ name: 'monocuff', description: 'Men’s shirts in oxford, linen, poplin and denim.', title: 'monocuff: men’s shirts' })
-    expect(m.metadataBase?.toString()).toBe('https://www.monocuff.com/')
-    expect(m.title).toEqual({ default: 'monocuff: men’s shirts', template: '%s | monocuff' })
-    expect(m.openGraph).toMatchObject({ siteName: 'monocuff', locale: 'en_IN', images: [{ width: expect.any(Number) }] })
+    const m = siteMetadata({ name: 'Stitchford', description: 'Men’s shirts in oxford, linen, poplin and denim.', title: 'Stitchford: men’s shirts' })
+    expect(m.metadataBase?.toString()).toBe('https://www.stitchford.com/')
+    expect(m.title).toEqual({ default: 'Stitchford: men’s shirts', template: '%s | Stitchford' })
+    expect(m.openGraph).toMatchObject({ siteName: 'Stitchford', locale: 'en_IN', images: [{ width: expect.any(Number) }] })
     expect(m.description).toBe('Men’s shirts in oxford, linen, poplin and denim.')
   })
   it('follows the store’s name, and titles a page without its own with the name alone by default', () => {

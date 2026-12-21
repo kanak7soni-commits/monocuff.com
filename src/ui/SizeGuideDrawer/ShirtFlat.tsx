@@ -5,7 +5,7 @@ import styles from './SizeGuideDrawer.module.css'
  * The shirt laid flat with the measurement points the product gives (A chest, B length, C sleeve,
  * D shoulder), drawn to the same frame and points as each product's own drawing
  * (public/images/products/<slug>/flat.svg, from scripts/shirtgen), with the tape laid across the
- * chest at A (MONOCUFF.md §2.6). The geometry is src/lib/drawings/shirt-flat.ts, which also draws the
+ * chest at A (STITCHFORD.md §2.6). The geometry is src/lib/drawings/shirt-flat.ts, which also draws the
  * help page's copy of it. Drawn in ink with dashed measures; it sits on marker paper.
  */
 export function ShirtFlat({ points, label }: { points: readonly string[]; label: string }) {

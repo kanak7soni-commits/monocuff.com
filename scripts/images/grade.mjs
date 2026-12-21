@@ -1,5 +1,5 @@
 /**
- * monocuff's editorial photographs (design/MONOCUFF.md §4.5): free-licence stand-ins of shirts and
+ * Stitchford's editorial photographs (design/STITCHFORD.md §4.5): free-licence stand-ins of shirts and
  * shirt cloth, given the house grade of design/DESIGN.md §14 and design/brand/imagery.md, so they sit
  * with the palette: a neutral white balance, a gentle turn towards the oxford and sky tones (ink in
  * the shadows, sky in the light parts, luminance kept), about 5% less saturation, blacks lifted to

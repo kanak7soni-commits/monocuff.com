@@ -1,12 +1,12 @@
 /**
- * The guard on every customer word that can be read without a database, in monocuff's voice
- * (MONOCUFF.md §2.5, §8; DESIGN.md §13): the starting words of the shop's pages (the home page and
+ * The guard on every customer word that can be read without a database, in Stitchford's voice
+ * (STITCHFORD.md §2.5, §8; DESIGN.md §13): the starting words of the shop's pages (the home page and
  * its bands, the collections, About and Credits, the journal, the help and legal pages), the size
  * charts and the facts' starting values (src/content), the store's starting content
  * (src/theme/store.ts) and every starting setting, the catalogue (src/server/data/catalogue.ts) and
  * the templates of every email, SMS and WhatsApp message (src/server/messages.ts). None holds an
  * exclamation mark, says "complimentary" (Free is the word for anything without a charge), offers a
- * service monocuff does not (MONOCUFF.md §5, §8), uses a hype word the voice avoids, or names the
+ * service Stitchford does not (STITCHFORD.md §5, §8), uses a hype word the voice avoids, or names the
  * old shop's products and places. Every string is checked on its own, with its facts filled in from
  * the starting settings; file addresses are left out, as they name no fact. The same rules check
  * the rendered pages in tests/e2e/voice.spec.ts.
@@ -106,7 +106,7 @@ describe('the starting words of the shop’s pages, settings, catalogue and mess
     expect(WORDS.filter((w) => COMPLIMENTARY.test(w.text))).toEqual([])
   })
 
-  it('offer none of the services monocuff does not', () => {
+  it('offer none of the services Stitchford does not', () => {
     expect(WORDS.filter((w) => NOT_OFFERED.test(w.text))).toEqual([])
   })
 

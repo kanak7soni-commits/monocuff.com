@@ -1,5 +1,5 @@
 /**
- * The wordmark and the mark (MONOCUFF.md §2.2): the drawing in src/theme/logo.ts is the brand's
+ * The wordmark and the mark (STITCHFORD.md §2.2): the drawing in src/theme/logo.ts is the brand's
  * file, it is drawn only while the wordmark is the word it spells (a wordmark staff type is set as
  * text), it is hidden from assistive technology inside a named link and named where it stands
  * alone, and the icons rendered from the mark (scripts/brand/icons.mjs) are where the pages and the
@@ -33,8 +33,10 @@ describe('the wordmark', () => {
     expect(WORDMARK.viewBox.join(' ')).toBe(/viewBox="([^"]+)"/.exec(svg)![1])
     expect(WORDMARK.path).toBe(/<path fill="currentColor" d="([^"]+)"/.exec(svg)![1])
     expect(WORDMARK.word).toBe(store.wordmark)
-    // About 143 px wide at 24 px tall, as the design file sets it.
-    expect(wordmarkWidth(24)).toBeCloseTo(142.88, 1)
+    // As wide at 24 px tall as the design file sets it.
+    expect(wordmarkWidth(24)).toBeCloseTo(Number(/<svg[^>]* width="([\d.]+)" height="24"/.exec(svg)![1]), 1)
+    // It fits the header's middle column on the narrowest phones (18 px tall, below 360 px).
+    expect(wordmarkWidth(18)).toBeLessThanOrEqual(116)
   })
 
   it('is drawn only while the wordmark is the word it spells; another wordmark is set as text', () => {
@@ -46,7 +48,7 @@ describe('the wordmark', () => {
 
   it('draws in the text colour around it, hidden inside a named link and named where it stands alone', () => {
     const inLink = renderToStaticMarkup(h(Wordmark, { wordmark: store.wordmark }))
-    expect(inLink).toMatch(/^<svg[^>]*viewBox="67 -722 4340 729"/)
+    expect(inLink).toMatch(new RegExp(`^<svg[^>]*viewBox="${WORDMARK.viewBox.join(' ')}"`))
     expect(inLink).toContain('aria-hidden="true"')
     expect(inLink).toContain('focusable="false"')
     expect(inLink).toContain('fill="currentColor"')

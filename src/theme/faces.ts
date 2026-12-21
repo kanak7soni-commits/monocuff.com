@@ -1,6 +1,6 @@
 /**
- * The house typefaces the office can choose from (Settings, Appearance): Albert Sans, monocuff's
- * own (MONOCUFF.md §2.4), then the four serifs of the Reskin board. Each has an italic, for the
+ * The house typefaces the office can choose from (Settings, Appearance): Albert Sans, Stitchford's
+ * own (STITCHFORD.md §2.4), then the four serifs of the Reskin board. Each has an italic, for the
  * fabric line under a product's name. Amounts are never set in the house face, whichever is chosen.
  * src/theme/fonts.ts loads the starting face; src/theme/house-faces.ts the others. Keys are stored
  * in the appearance settings.

@@ -1,11 +1,20 @@
-# monocuff: the build spec
+# Stitchford: the build spec
 
-monocuff (monocuff.com) is an Indian online shop that sells **only men's shirts**: five shirt types
+Stitchford (stitchford.com) is an Indian online shop that sells **only men's shirts**: five shirt types
 to start, **₹699 to ₹1,199** a shirt, prices in ₹ including GST. It is built on the Tenter
 storefront (the Selvedge design system in `design/DESIGN.md`, the 29 boards in `design/boards/`),
 reskinned and reshaped for a direct-to-consumer shirt brand. The original Tenter repository is
 untouched. This file records every decision for that change. Where it and DESIGN.md disagree, this
-file wins for monocuff, and DESIGN.md is updated to match.
+file wins for Stitchford, and DESIGN.md is updated to match.
+
+**The name.** The shop was built as monocuff and became Stitchford on 21 December 2026, when the
+owner bought stitchford.com. Everything a customer or a member of staff reads changed with it: the
+name, the wordmark, the mark and the share image (§2), the domain and the email addresses, the
+stand-in company name and UPI ID, the cookies and browser storage, and order numbers, which read
+SF-0419 (they read MC-0419). Migration 0014 renames a database loaded before, its trial orders
+included. An order's number is fixed for good from the first real order on.
+`tests/unit/former-name.test.ts` keeps the old name out of every other file; the GitHub repository
+keeps its address until the owner renames it.
 
 Status of each part is in section 12. Stand-ins (names, numbers, addresses, photographs, reviews)
 are listed in DESIGN.md §16 and must be replaced before launch.
@@ -17,7 +26,7 @@ are listed in DESIGN.md §16 and must be replaced before launch.
 - Men's shirts only. Three to six shirt types to start, ₹600 to ₹1,200 a shirt.
 - Shirt types (categories), colours and sizes are managed by the owner in the office. A shirt size
   chart exists and is editable there.
-- No logo, colours or photographs yet: monocuff gets the best brand we can design, and generated
+- No logo, colours or photographs yet: Stitchford gets the best brand we can design, and generated
   stand-in product images.
 - Money rules: the owner did not choose. The defaults below apply, and **every number is editable
   in the office** (Settings, Policies and Delivery).
@@ -29,8 +38,9 @@ Two designers proposed identities; design B ("modern") was chosen. Its package i
 `motifs.md`, `imagery.md` and the mocks of the home page at 1440 and 390 px, which are the
 target look. DESIGN.md describes how the build uses it.
 
-- The store's name is written **monocuff**, in lower case, in running text as in the wordmark.
-  The legal entity is a stand-in: Monocuff Clothing Private Limited.
+- The store's name is written **Stitchford**, with a capital, in running text; `stitchford` only in
+  addresses and technical names (stitchford.com, `stitchford_session`).
+  The legal entity is a stand-in: Stitchford Clothing Private Limited.
 - The reskin follows DESIGN.md §15: named colours in `src/theme/tokens.css` feed the roles;
   components keep using role variables. DESIGN.md §3 ("What we avoid on purpose") still holds.
 - Where a sample in the package states a fact (Bengaluru, collar sizes 38 to 46, "any three for
@@ -39,7 +49,7 @@ target look. DESIGN.md describes how the build uses it.
 
 ### 2.1 Concept
 
-monocuff only makes shirts, so the identity is cut from a shirt and nothing else: the cuff
+Stitchford only makes shirts, so the identity is cut from a shirt and nothing else: the cuff
 button, the edge-stitching of a cuff, the woven label inside the collar, the cutting-room marker,
 the shirting book. Modern and plain rather than heritage: a geometric sans for headings, a pale
 Oxford-grey ground that lets each shirt's colour read true, and one brand colour, **madras
@@ -48,13 +58,13 @@ a product. Red is kept for Sale and errors only, so the brand colour never reads
 
 ### 2.2 Wordmark and mark
 
-- **Wordmark**: "monocuff" in lower case, cut from Albert Sans SemiBold and re-spaced; the second
+- **Wordmark**: "Stitchford" in lower case, cut from Albert Sans SemiBold and re-spaced; the second
   o is a four-hole cuff button (holes cut through), the ff crossbars joined. One colour
   (`currentColor`): ink on light grounds, the inverse text colour on dark ones. At least 18 px
   tall; clear space of one button's width on every side. In the header it is 27 px tall from
   1080 px and 21 px below. The drawing is `src/theme/logo.ts` (per store, like the tokens) and
   `src/ui/Wordmark` draws it inline: inside the link home the link carries the accessible name
-  "monocuff, home"; elsewhere (footer, invoice) it is an image named "monocuff". The drawing
+  "Stitchford, home"; elsewhere (footer, invoice) it is an image named "Stitchford". The drawing
   spells the starting wordmark only: if staff change the wordmark in Settings, Store details,
   their text is set in the house face instead. Emails keep the text.
 - **Mark**: the one cuff button, poplin with four holes cut through to a madras-green square,
@@ -123,7 +133,7 @@ more."); "complimentary" is not used. The glossary stays (§8). Samples: `voice.
 Each Selvedge motif keeps its component and its rules and is re-cut from shirt-making
 (`motifs.md`; DESIGN.md §7):
 
-| Slot | monocuff |
+| Slot | Stitchford |
 |---|---|
 | Signature edge | **The cuff edge**: the same 5 px band, its thread madras green (sprig on dark grounds); the thread still runs along the bag drawer's edge when something is added |
 | Fact label | **The neck label**: sky twill, ink capitals (New in, Low stock, Sale, Made in India) |
@@ -168,7 +178,7 @@ The women/men "sides" machinery stays, pinned to **men only**; nothing can reope
    and every Women or Unisex choice (categories, products, menus, journal, collections, conditions).
    Schemas keep parsing stored content. New products and categories are `men` only.
 5. Search, metadata, the sitemap, menus and every customer word follow the men-only path, in
-   monocuff's words. `{{clothingPhrase}}` reads "men's shirts".
+   Stitchford's words. `{{clothingPhrase}}` reads "men's shirts".
 6. `home.women` stays as a dormant, neutral document (no women photograph or words).
 7. Tests: the toggle tests go; a men-only guard remains ("no women anywhere": no
    women/woman/her/womenswear and no "women and men" in starting content or on any page).
@@ -373,7 +383,7 @@ WELCOME10 (10% off a first order, up to ₹200).
 
 ## 8. Content and copy
 
-- Every customer word is rewritten in monocuff's voice (section 2 and DESIGN.md §13 as updated):
+- Every customer word is rewritten in Stitchford's voice (section 2 and DESIGN.md §13 as updated):
   plain, warm, factual Indian English, British spelling, no exclamation marks. The glossary stays
   (Bag, Wishlist, Sold out, Notify me, Order summary, Sign in, "Only 2 left in M"), except
   **"Free" replaces "Complimentary"** in prose: "Free delivery on orders of ₹999 or more."
@@ -384,10 +394,10 @@ WELCOME10 (10% off a first order, up to ₹200).
 - Pages and links removed: fittings, alterations, repairs, the atelier, careers, gift cards,
   gifting and Diwali bands, EMI, gift wrap, "Book a fitting", "client advisor"; "Client services"
   becomes "Customer care".
-- Starting identity (stand-ins): order numbers MC-0419 (invoices MC/2026-27/0419), returns
-  RT-0120; cookies and storage `monocuff_session`, `monocuff_pin`, `monocuff_staff`; office
-  "monocuff office"; staff priya@, arjun@, neha@monocuff.com; care@monocuff.com,
-  grievance@monocuff.com; UPI monocuff@icici; carrier Delhivery; registered office and GSTIN stay
+- Starting identity (stand-ins): order numbers SF-0419 (invoices SF/2026-27/0419), returns
+  RT-0120; cookies and storage `stitchford_session`, `stitchford_pin`, `stitchford_staff`; office
+  "Stitchford office"; staff priya@, arjun@, neha@stitchford.com; care@stitchford.com,
+  grievance@stitchford.com; UPI stitchford@icici; carrier Delhivery; registered office and GSTIN stay
   Maharashtra stand-ins.
 
 ## 9. Architecture and process rules (for every builder)
@@ -403,7 +413,7 @@ WELCOME10 (10% off a first order, up to ₹200).
   (`TEST_DATABASE_URL=postgres://tenter:tenter@127.0.0.1:5432/tenter_e2e npx playwright test
   --trace off <spec>`). A Playwright build rewrites `tsconfig.json`: `git checkout tsconfig.json`
   before committing. The whole e2e suite takes about 40 minutes.
-- Commit and push to `claude/confident-pascal-ns8oxe` at every coherent checkpoint.
+- Commit and push to the working branch at every coherent checkpoint.
 - Never touch the original Tenter repository (`/home/user/e-com`).
 
 ## 10. Not built (needs the owner's accounts)
@@ -447,8 +457,8 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     by" at its registered office. If a contract maker makes them, the page names that maker and its
     address as the manufacturer (Legal Metrology rule 6), and the terms' "the shirts we make" follows.
 - **The editorial photographs are stand-ins.** The four free-licence Pexels photographs (§4.5) show
-  other makers' shirts and cloth (the fit guide's, a double cuff monocuff does not make); they are
-  credited, name no product, and are replaced by photographs of monocuff's own shirts before launch.
+  other makers' shirts and cloth (the fit guide's, a double cuff Stitchford does not make); they are
+  credited, name no product, and are replaced by photographs of Stitchford's own shirts before launch.
 - **Promises kept by hand** (no office screen does them yet): booking a return pickup for an order
   placed as a guest; the return of a shirt received in an exchange, within the window from the first
   delivery (the help page asks the customer to call or message customer care); refunding the fees

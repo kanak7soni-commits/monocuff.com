@@ -73,7 +73,7 @@ export type InvoiceOrder = Pick<
 
 /**
  * The GST tax invoice for an order, with the way back (`back`) and Print above it. Shared by the
- * customer's page (/invoice/MC-0396) and the office's copy (/admin/orders/MC-0396/invoice).
+ * customer's page (/invoice/SF-0396) and the office's copy (/admin/orders/SF-0396/invoice).
  *
  * The seller (legal name, registered office, GSTIN and its state) is the one kept with the order
  * when it was placed, so a GSTIN changed later in the office never rewrites an invoice; an order
