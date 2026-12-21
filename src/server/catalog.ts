@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, gt, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
@@ -65,7 +65,8 @@ export interface ProductCardData {
   fabricLine: string
   side: 'women' | 'men' | 'unisex'
   price: Paise
-  compareAtPrice: Paise | null
+  /** The "was" price of an announced reduction (src/lib/prior-price.ts); null when the shirt shows its price alone. */
+  priorPrice: Paise | null
   /** At most one woven label: "Low stock", "Sale", "New season" or "Hand-finished". */
   label: string | null
   image: ImageData
@@ -106,7 +107,7 @@ async function listProductsIn(filter: ListFilter, state: ShopState): Promise<Pro
   if (filter.side) where.push(or(eq(products.side, filter.side), eq(products.side, 'unisex'))!)
   if (filter.category) where.push(eq(categories.slug, filter.category))
   if (filter.isNew) where.push(eq(products.isNew, true))
-  if (filter.onSale) where.push(sql`${products.compareAtPrice} is not null`)
+  if (filter.onSale) where.push(isNotNull(products.priorPrice))
   if (filter.fabric) where.push(eq(fabrics.slug, filter.fabric))
   if (filter.slugs?.length) where.push(inArray(products.slug, filter.slugs))
   if (filter.excludeSlug) where.push(ne(products.slug, filter.excludeSlug))
@@ -128,7 +129,7 @@ async function listProductsIn(filter: ListFilter, state: ShopState): Promise<Pro
       fabricLine: products.fabricLine,
       side: products.side,
       price: products.price,
-      compareAtPrice: products.compareAtPrice,
+      priorPrice: products.priorPrice,
       label: products.label,
     })
     .from(products)
@@ -142,7 +143,7 @@ async function listProductsIn(filter: ListFilter, state: ShopState): Promise<Pro
 }
 
 async function withCardExtras(
-  rows: { id: number; slug: string; name: string; fabricLine: string; side: 'women' | 'men' | 'unisex'; price: number; compareAtPrice: number | null; label: string | null }[],
+  rows: { id: number; slug: string; name: string; fabricLine: string; side: 'women' | 'men' | 'unisex'; price: number; priorPrice: number | null; label: string | null }[],
   keepOrderOf?: string[],
 ): Promise<ProductCardData[]> {
   if (!rows.length) return []
@@ -170,7 +171,7 @@ async function withCardExtras(
     if (!main) throw new Error(`Product ${r.slug} has no main image`)
     const total = stock.find((s) => s.productId === r.id)?.total ?? 0
     const label =
-      total > 0 && total <= LOW_STOCK_TOTAL ? 'Low stock' : r.compareAtPrice ? 'Sale' : (r.label ?? null)
+      total > 0 && total <= LOW_STOCK_TOTAL ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
     return {
       id: r.id,
       slug: r.slug,
@@ -179,7 +180,7 @@ async function withCardExtras(
       fabricLine: r.fabricLine,
       side: r.side,
       price: r.price,
-      compareAtPrice: r.compareAtPrice,
+      priorPrice: r.priorPrice,
       label,
       image: toImage(main),
       hoverImage: alt ? toImage(alt) : null,
@@ -201,7 +202,10 @@ export interface ProductData {
   fabricLine: string
   side: 'women' | 'men' | 'unisex'
   price: Paise
-  compareAtPrice: Paise | null
+  /** The "was" price of an announced reduction (src/lib/prior-price.ts); null when the shirt shows its price alone. */
+  priorPrice: Paise | null
+  /** The maximum retail price the product page declares (Legal Metrology): the regular price while a sale price is set. Never shown as "was". */
+  mrp: Paise
   gstRule: GstRule
   hsn: string
   sizeSystem: SizeSystem
@@ -273,7 +277,8 @@ async function productIn(slug: string, state: ShopState | 'any'): Promise<Produc
     fabricLine: p.fabricLine,
     side: p.side,
     price: p.price,
-    compareAtPrice: p.compareAtPrice,
+    priorPrice: p.priorPrice,
+    mrp: p.compareAtPrice ?? p.price,
     gstRule: p.gstRule,
     hsn: p.hsn,
     sizeSystem: asSizeSystem(p.sizeSystem),
@@ -472,7 +477,7 @@ async function searchProductsIn(query: string, limit: number, state: ShopState):
       fabricLine: products.fabricLine,
       side: products.side,
       price: products.price,
-      compareAtPrice: products.compareAtPrice,
+      priorPrice: products.priorPrice,
       label: products.label,
     })
     .from(products)

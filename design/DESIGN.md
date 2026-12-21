@@ -196,7 +196,7 @@ Colour is never the only signal:
 - Sold-out sizes are dashed and struck through, and say "Sold out".
 - Low stock is said in words ("Only 2 left in M").
 - Errors carry an icon and a sentence.
-- Sale prices read "₹899, was ₹1,049".
+- Sale prices read "₹899, was ₹1,049". The "was" price is the lowest price the shirt was offered at in the 30 days before the reduction, never the MRP or a typed figure (STITCHFORD.md §5).
 
 ### 4.4 Intended proportion on a page
 
@@ -644,6 +644,7 @@ Example prices on the canvas, in rupees:
 - Every product name, price, colour, size range, fabric fact and garment measurement: the 10 shirts in 28 colourways of STITCHFORD.md §4.2, from ₹699 to ₹1,199, and the two off-catalogue shirts in Ananya Rao's order SF-0371. The product images and swatches are generated illustrations (§14).
 - The size chart (STITCHFORD.md §4.4): the chest each size fits steps 5 cm, so a regular shirt gives 5 to 9 cm of room and a Cuban collar shirt 9 to 13 cm in every size, as the size guide, the fit guide and each product's size note say in plain words. The owner's pattern maker confirms the figures; a regraded chart needs those words changed with it.
 - The money rules of STITCHFORD.md §5 (free delivery threshold, delivery and cash-on-delivery fees and limits, the return window), the express price and cut-off times; all are editable in the office.
+- The Chambray Shirt's sale (₹899, was ₹1,049) and the record the seed writes for it: offered at ₹1,049 for eleven weeks and at ₹899 for the last two. A real shop's record starts with its first published shirt, so take the shirt off sale, or replace it, before launch: a "was" price must be a price the shop really offered.
 - The sample offer and code (STITCHFORD.md §6) and the sample reviews (§7), once built.
 
 **Company details:**

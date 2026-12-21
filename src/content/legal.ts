@@ -15,7 +15,8 @@
  * the owner's lawyer to confirm before launch (STITCHFORD.md §11), with the stand-ins of DESIGN.md §16
  * (the company, its address, GSTIN and Grievance Officer) replaced, the payment partner named with
  * its contact details once one is connected, and the 2026 amendment's other duties in place (the
- * prior price of a reduction, the yearly self-audit certificate, the National Consumer Helpline).
+ * yearly self-audit certificate, the National Consumer Helpline). The amendment's prior price of a
+ * reduction is in place: the terms say what "was" means, and src/lib/prior-price.ts works it out.
  */
 
 import { startingFacts, type FactValues } from '@/lib/site/facts'
@@ -23,9 +24,8 @@ import { store } from '@/theme/store'
 import { telHref } from './facts'
 import type { ContentPage, IsoDate } from './types'
 
-/** When each page last changed: the accessibility statement was written on the 17th, the others changed on the 18th. */
-const UPDATED: IsoDate = '2026-12-18'
-const ACCESSIBILITY_UPDATED: IsoDate = '2026-12-17'
+/** When the pages last changed: every one took the shop's new name and addresses on the 22nd, and the terms the words on sale prices. */
+const UPDATED: IsoDate = '2026-12-22'
 
 /** The legal pages, with each fact's value from `f` (src/lib/site/facts.ts). */
 export function legalPagesWith(f: FactValues): ContentPage[] {
@@ -57,7 +57,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Prices and GST', id: 'prices' },
       {
         type: 'p',
-        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay; a sale price shows the MRP it is reduced from. Standard delivery is ${f.deliveryCharges}. ${f.cashOnDelivery}. Any delivery charge and cash on delivery fee are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
+        text: `Prices are in Indian rupees and include GST. The price on a product page is the maximum retail price (MRP), inclusive of all taxes, and it is the price you pay unless the shirt has a sale price. The “was” price beside a sale price is the lowest price we offered the shirt at in the 30 days before the reduction; the MRP stays under Product details. Standard delivery is ${f.deliveryCharges}. ${f.cashOnDelivery}. Any delivery charge and cash on delivery fee are shown separately at checkout, include GST and are taxed at the rate of the goods.`,
       },
       {
         type: 'p',
@@ -421,7 +421,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
     title: 'Accessibility statement',
     description: 'We aim to meet WCAG 2.2 at level AA. What we do to make the site accessible, its known limits, and how to tell us about a barrier.',
     intro: 'We want everyone to be able to shop with us comfortably, whatever device or assistive technology they use.',
-    updated: ACCESSIBILITY_UPDATED,
+    updated: UPDATED,
     blocks: [
       { type: 'h2', text: 'Our standard', id: 'standard' },
       {

@@ -61,12 +61,21 @@ async function reset() {
     'staff_actions', 'staff_sessions', 'stock_movements', 'order_notes', 'refunds', 'staff',
     'return_lines', 'returns', 'shipments', 'payments', 'order_lines', 'orders', 'outbox', 'newsletter_subscribers',
     'notify_requests', 'wishlist_items', 'cart_lines', 'carts', 'addresses', 'otp_challenges', 'rate_limit_hits', 'sessions', 'users',
-    'variants', 'product_images', 'product_colours', 'products', 'fabrics', 'categories',
+    'variants', 'product_images', 'product_colours', 'product_prices', 'products', 'fabrics', 'categories',
   ]
   await db.execute(sql.raw(`TRUNCATE ${tables.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`))
   await db.execute(sql`ALTER SEQUENCE order_number_seq RESTART WITH 419`)
   await db.execute(sql`ALTER SEQUENCE return_number_seq RESTART WITH 120`)
 }
+
+const DAY_MS = 86_400_000
+/**
+ * The record of prices the starting catalogue begins with (product_prices; src/lib/prior-price.ts):
+ * every shirt offered for the last 90 days, and one on sale at its regular price until 14 days ago,
+ * so its "was" price is that regular price. A stand-in like the shirts themselves (DESIGN.md §16).
+ */
+const OFFERED_FROM = new Date(Date.now() - 90 * DAY_MS)
+const REDUCED_FROM = new Date(Date.now() - 14 * DAY_MS)
 
 async function seedCatalogue() {
   const fabricRows = await db
@@ -97,6 +106,8 @@ async function seedCatalogue() {
         fabricId: p.fabric ? fabricId.get(p.fabric) : null,
         price: rupees(p.priceRupees),
         compareAtPrice: p.compareAtRupees ? rupees(p.compareAtRupees) : null,
+        priorPrice: p.compareAtRupees ? rupees(p.compareAtRupees) : null,
+        reducedSince: p.compareAtRupees ? REDUCED_FROM : null,
         gstRule: p.gstRule,
         hsn: p.hsn,
         sizeSystem: p.sizeSystem,
@@ -110,6 +121,10 @@ async function seedCatalogue() {
       })
       .returning()
     if (!product) throw new Error('insert failed')
+    await db.insert(s.productPrices).values([
+      ...(p.compareAtRupees ? [{ productId: product.id, price: rupees(p.compareAtRupees), startsAt: OFFERED_FROM, endsAt: REDUCED_FROM }] : []),
+      { productId: product.id, price: product.price, priorPrice: product.priorPrice, startsAt: product.reducedSince ?? OFFERED_FROM },
+    ])
 
     const colourRows = await db
       .insert(s.productColours)

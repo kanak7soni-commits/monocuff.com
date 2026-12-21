@@ -140,10 +140,10 @@ describe('a view of a collection', () => {
     expect((await getListingPage(sale, EMPTY_QUERY)).cards.map((c) => c.product.slug)).toEqual(['the-chambray-shirt'])
     const reduced = ['the-denim-shirt', 'the-poplin-shirt']
     try {
-      await db.update(products).set({ compareAtPrice: 1_299_00 }).where(inArray(products.slug, reduced))
+      await db.update(products).set({ compareAtPrice: 1_299_00, priorPrice: 1_249_00, reducedSince: new Date() }).where(inArray(products.slug, reduced))
       const view = await getListingPage(sale, EMPTY_QUERY)
       expect(view.cards.map((c) => c.product.slug).sort()).toEqual(['the-chambray-shirt', 'the-denim-shirt', 'the-poplin-shirt'])
-      expect(view.cards.every((c) => c.product.compareAtPrice! > c.product.price)).toBe(true)
+      expect(view.cards.every((c) => c.product.priorPrice! > c.product.price)).toBe(true)
       expect(view.facets.sale).toBeNull()
 
       // In a category, the Sale filter appears and narrows the view.
@@ -152,6 +152,16 @@ describe('a view of a collection', () => {
       expect(denim.cards.map((c) => c.product.slug).sort()).toEqual(['the-chambray-shirt', 'the-denim-shirt'])
       const formal = await getListingPage({ side: 'men', kind: 'category', slug: 'formal-shirts' }, q({ sale: true }))
       expect(formal.cards.map((c) => c.product.slug)).toEqual(['the-poplin-shirt'])
+    } finally {
+      await db.update(products).set({ compareAtPrice: null, priorPrice: null, reducedSince: null }).where(inArray(products.slug, reduced))
+    }
+    // A sale price that shows no "was" price (src/lib/prior-price.ts) is not in Sale, nor under its filter.
+    try {
+      await db.update(products).set({ compareAtPrice: 1_299_00 }).where(inArray(products.slug, reduced))
+      expect((await getListingPage(sale, EMPTY_QUERY)).cards.map((c) => c.product.slug)).toEqual(['the-chambray-shirt'])
+      const formal = await getListingPage({ side: 'men', kind: 'category', slug: 'formal-shirts' }, EMPTY_QUERY)
+      expect(formal.facets.sale).toBeNull()
+      expect(formal.cards.find((c) => c.product.slug === 'the-poplin-shirt')!.product).toMatchObject({ price: 849_00, priorPrice: null, label: null })
     } finally {
       await db.update(products).set({ compareAtPrice: null }).where(inArray(products.slug, reduced))
     }

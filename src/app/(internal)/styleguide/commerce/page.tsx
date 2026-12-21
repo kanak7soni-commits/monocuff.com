@@ -76,7 +76,7 @@ export default async function CommerceStyleguidePage() {
   const linenCard = card('the-linen-shirt')
   const cubanCard = card('the-cuban-collar-shirt')
   // A sale state for the board's example, on a shirt the stand-in catalogue sells at full price.
-  const onSale: ProductCardData | undefined = pinstripe && { ...pinstripe, price: 749_00, compareAtPrice: pinstripe.price, label: 'Sale' }
+  const onSale: ProductCardData | undefined = pinstripe && { ...pinstripe, price: 749_00, priorPrice: pinstripe.price, label: 'Sale' }
   const oxfordFlat = oxford.details.measurements ?? []
 
   return (

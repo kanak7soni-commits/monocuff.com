@@ -109,12 +109,26 @@ export function reductionAfterChange(
 
 /**
  * The reduction to announce when the shirt goes (back) into the shop at `at`: the one it had when
- * it was taken out, if it was last offered at this same price (no change has ended it since), or
- * else one judged now. A new shirt's first price has nothing before it, so it is never a reduction.
+ * it was taken out, if it comes back within the 30 days at the price it left at (the same reduction,
+ * paused while a photograph was changed, say), or else one judged now. A new shirt's first price has
+ * nothing before it, so it is never a reduction; nor is the price of a shirt away for 30 days.
  */
 export function reductionOnPublish(state: PriceState, history: readonly OfferedPrice[], at: Date): Reduction | null {
   if (!state.onSale) return null
-  const last = [...history].sort((a, b) => b.from.getTime() - a.from.getTime())[0]
+  const recent = offeredBefore(history, at)
+  const last = recent[recent.length - 1]
   if (state.reduction && last?.price === state.price) return state.reduction
   return reductionFrom(history, at, state.price, true)
+}
+
+/**
+ * The "was" price customers would see if a price were saved now, for the office to say before it is
+ * saved: the one shown already when the price they pay stays the same, or `lowest` (the lowest price
+ * of the 30 days before now, null when the shirt was not in the shop then) when the new price is
+ * below it. Null when no "was" price would be shown.
+ */
+export function wasPriceIfSaved(before: { price: Paise; onSale: boolean; priorPrice: Paise | null }, after: { price: Paise; onSale: boolean }, lowest: Paise | null): Paise | null {
+  if (!after.onSale) return null
+  if (before.onSale && before.price === after.price) return before.priorPrice
+  return lowest != null && after.price < lowest ? lowest : null
 }

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { setStatusAction } from '@/app/actions/admin/products'
-import { countLabel } from '@/lib/admin-format'
+import { countLabel, formatStamp } from '@/lib/admin-format'
 import { SIZE_SYSTEMS, variantTitle } from '@/lib/admin-products'
 import { asSizeSystem } from '@/lib/sizes'
 import { gstRatePercent } from '@/lib/gst'
@@ -12,6 +12,7 @@ import type { AuditEntry } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { getOfficeProduct, productFormOptions, productHistory, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
 import { requireStaff } from '@/server/admin/session'
+import type { RecordedPrice } from '@/server/price-history'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { DataTable } from '@/ui/admin/DataTable'
@@ -24,6 +25,7 @@ import { Timeline } from '@/ui/admin/Timeline'
 import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
+import { priceInHistory, priceInShop, type RecordedChange } from '../price-words'
 import { Photographs } from './Photographs'
 import { ColourForm, ColourList, PriceForm, SizeForm, SizeList, SkuForm } from './ProductParts'
 import styles from './product.module.css'
@@ -38,7 +40,8 @@ export const metadata: Metadata = { title: 'Product' }
 /**
  * /admin/products/<slug> (ADMIN.md, screen 5): one product. Whether it is in the shop (publish,
  * move to draft, archive), its price and sale price, its sizes with stock and SKUs, its colours
- * and sizes, its photographs, a summary of its details (edited on their own page) and its history.
+ * and sizes, its photographs, a summary of its details (edited on their own page), the record of
+ * the prices it was offered at (which its "was" price is worked out from) and its history.
  * Assistants see it all and can adjust stock; changing the product is for owners and managers.
  */
 export default function ProductOfficePage({ params }: { params: Params }) {
@@ -116,16 +119,30 @@ async function ProductOffice({ params }: { params: Params }) {
             <StatusPanel product={product} mayPublish={may.publish} closed={closed} />
           </AdminSection>
           <AdminSection title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
-            {may.price ? (
-              <PriceForm slug={product.slug} name={product.name} price={product.price} salePrice={product.salePrice} />
-            ) : (
-              <KeyValue
-                items={[
-                  { label: 'Price', value: <Price amount={product.price} size="sm" /> },
-                  { label: 'Sale price', value: product.salePrice != null ? <Price amount={product.salePrice} was={product.price} size="sm" /> : null },
-                ]}
-              />
-            )}
+            <div className={styles.stack}>
+              {may.price ? (
+                <PriceForm
+                  slug={product.slug}
+                  name={product.name}
+                  price={product.price}
+                  salePrice={product.salePrice}
+                  priorPrice={product.priorPrice}
+                  lowest={product.lowestRecentPrice}
+                  inShop={product.status === 'active'}
+                />
+              ) : (
+                <KeyValue
+                  items={[
+                    { label: 'Price', value: <Price amount={product.price} size="sm" /> },
+                    { label: 'Sale price', value: product.salePrice != null ? <Price amount={product.salePrice} was={product.priorPrice} size="sm" /> : null },
+                  ]}
+                />
+              )}
+              <p className={styles.preview}>
+                The “was” price is the lowest price the shirt was offered at in the 30 days before the reduction, as the E-Commerce Rules ask. It is worked out from{' '}
+                <a href="#prices-in-the-shop">the prices in the shop</a> and cannot be typed.
+              </p>
+            </div>
           </AdminSection>
         </div>
 
@@ -180,6 +197,14 @@ async function ProductOffice({ params }: { params: Params }) {
             <DetailsSummary product={product} looks={options.products} fabrics={options.fabrics} />
           </AdminSection>
 
+          <AdminSection
+            title="Prices in the shop"
+            id="prices-in-the-shop"
+            description="Every price customers could buy it at, newest first, with the “was” price shown beside it."
+          >
+            <PriceRecord name={product.name} prices={product.recordedPrices} now={now} />
+          </AdminSection>
+
           <AdminSection title="History">
             <Timeline now={now} entries={history.map((entry) => ({ id: entry.id, at: entry.createdAt, title: entry.label, by: entry.staff.name, detail: historyDetail(entry) }))} empty="No changes in the office yet." />
           </AdminSection>
@@ -212,13 +237,11 @@ function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; 
         <p>
           {closed ? (
             <>
-              It is saved as on sale, at {formatINR(product.salePrice ?? product.price)}
-              {product.salePrice != null ? ', in Sale' : ''}. {publishWhileOffLine(closed)}
+              It is saved as on sale, at {priceInShop(product)}. {publishWhileOffLine(closed)}
             </>
           ) : (
             <>
-              Customers can find and buy it at once, at {formatINR(product.salePrice ?? product.price)}
-              {product.salePrice != null ? ', in Sale' : ''}.
+              Customers can find and buy it at once, at {priceInShop(product)}.
             </>
           )}
         </p>
@@ -297,7 +320,7 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
       rowKey={(v) => v.id}
       columns={[
         ...(several ? [{ key: 'colour', header: 'Colour', phone: 'title' as const, cell: (v: OfficeVariant) => colourOf(v)?.name ?? '' }] : []),
-        { key: 'size', header: 'Size', phone: 'title', cell: (v) => v.size },
+        { key: 'size', header: 'Size', phone: 'title', width: '4rem', cell: (v) => v.size },
         { key: 'sku', header: 'SKU', cell: (v) => (mayEdit ? <SkuForm slug={product.slug} variantId={v.id} sku={v.sku} title={title(v)} /> : v.sku) },
         {
           key: 'stock',
@@ -367,19 +390,40 @@ function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; l
   )
 }
 
-/* ───────────────────────── History ───────────────────────── */
+/* ───────────────────────── Prices in the shop ───────────────────────── */
 
-type PriceDetail = { price?: number; salePrice?: number | null }
+/** The most prices listed; a product changed more often says how many are older. */
+const PRICES_SHOWN = 20
+
+/** The prices it was offered at, newest first, from when to when, with the "was" price shown beside each. */
+function PriceRecord({ name, prices, now }: { name: string; prices: readonly RecordedPrice[]; now: Date }) {
+  const older = prices.length - PRICES_SHOWN
+  return (
+    <>
+      <DataTable<RecordedPrice>
+        caption={`The prices ${name} was offered at`}
+        rows={prices.slice(0, PRICES_SHOWN)}
+        rowKey={(p) => `${p.from.getTime()}-${p.price}-${p.until?.getTime() ?? 'now'}`}
+        columns={[
+          { key: 'price', header: 'Price', cell: (p) => <Price amount={p.price} was={p.priorPrice} size="sm" />, phone: 'title' },
+          { key: 'from', header: 'From', cell: (p) => formatStamp(p.from, now) },
+          { key: 'until', header: 'Until', cell: (p) => (p.until ? formatStamp(p.until, now) : 'Now') },
+        ]}
+        empty="It has not been in the shop yet, so no price is recorded."
+      />
+      {older > 0 ? <p className={styles.muted}>{countLabel(older, 'older price')} not shown.</p> : null}
+    </>
+  )
+}
+
+/* ───────────────────────── History ───────────────────────── */
 
 /** One line about what an entry changed: "₹68,500 to ₹59,000", "Summary and description". */
 function historyDetail(entry: AuditEntry): string | undefined {
   const d = entry.detail as Record<string, unknown>
   switch (entry.action) {
     case 'product.price_changed': {
-      const from = d.from as PriceDetail
-      const to = d.to as PriceDetail
-      const words = (p: PriceDetail) => (p.salePrice != null ? `${formatINR(p.salePrice)} in Sale (from ${formatINR(p.price ?? 0)})` : formatINR(p.price ?? 0))
-      return `${words(from)} to ${words(to)}`
+      return `${priceInHistory(d.from as RecordedChange)} to ${priceInHistory(d.to as RecordedChange)}`
     }
     case 'product.created':
       return `${formatINR(Number(d.price ?? 0))}, in ${String(d.colour ?? '')}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}`

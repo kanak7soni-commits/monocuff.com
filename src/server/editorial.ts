@@ -117,7 +117,7 @@ export async function getLookPieces(slugs: readonly string[], scope?: ShopScope)
         name: product.name,
         fabricLine: product.fabricLine,
         price: product.price,
-        compareAtPrice: product.compareAtPrice,
+        priorPrice: product.priorPrice,
         sizeSystem: product.sizeSystem,
         image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
         swatchImage: product.fabric?.swatchImage ?? null,

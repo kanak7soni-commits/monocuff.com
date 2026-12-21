@@ -27,6 +27,7 @@ export interface SeedProduct {
   category: string
   fabric?: string
   priceRupees: number
+  /** The regular price of a shirt on sale: the seed records that it was offered at it until two weeks before (its "was" price). */
   compareAtRupees?: number
   gstRule: GstRule
   hsn: string

@@ -274,7 +274,7 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
                   <span className={styles.lookPieceName}>{card.name}</span>
                   <span className={styles.lookFabric}>{card.fabricLine}</span>
                 </span>
-                <Price amount={card.price} was={card.compareAtPrice} />
+                <Price amount={card.price} was={card.priorPrice} />
               </Link>
             </li>
           ))}

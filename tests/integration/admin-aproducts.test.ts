@@ -213,13 +213,14 @@ describe('prices in rupees', () => {
     const before = await productRow('the-poplin-shirt')
     expect(before).toMatchObject({ price: 849_00, compareAtPrice: null })
     const result = await as('manager', () => updatePriceAction(null, form({ product: 'the-poplin-shirt', price: '899', salePrice: '749' })))
-    expect(result).toEqual({ ok: true, message: 'The Poplin Shirt now costs ₹749, reduced from ₹899.' })
+    // The "was" price is the one it was offered at, not the regular price typed beside the sale price (./price-history.test.ts).
+    expect(result).toEqual({ ok: true, message: 'The Poplin Shirt now costs ₹749, was ₹849, and is in Sale.' })
     // What customers pay is products.price; the full price waits in compare_at_price while it is on sale.
-    expect(await productRow('the-poplin-shirt')).toMatchObject({ price: 749_00, compareAtPrice: 899_00 })
+    expect(await productRow('the-poplin-shirt')).toMatchObject({ price: 749_00, compareAtPrice: 899_00, priorPrice: 849_00 })
     expect(cache.tags).toEqual([['catalog', { expire: 0 }]])
     expect(cache.refreshed).toBe(1)
     // The shop reads it: the product page's price and the Sale collection.
-    expect(await getProduct('the-poplin-shirt')).toMatchObject({ price: 749_00, compareAtPrice: 899_00 })
+    expect(await getProduct('the-poplin-shirt')).toMatchObject({ price: 749_00, priorPrice: 849_00, mrp: 899_00 })
     expect((await listProducts({ side: 'men', onSale: true })).map((p) => p.slug)).toContain('the-poplin-shirt')
     const [entry] = await db.select().from(staffActions).where(and(eq(staffActions.entityId, 'the-poplin-shirt'), eq(staffActions.action, 'product.price_changed'))).orderBy(desc(staffActions.id))
     expect(entry!.detail).toMatchObject({ from: { price: 849_00, salePrice: null }, to: { price: 899_00, salePrice: 749_00 } })

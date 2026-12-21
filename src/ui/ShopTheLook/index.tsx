@@ -221,7 +221,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
                       <Link href={piece.href}>{piece.name}</Link>
                     </h3>
                     <span className={styles.fabric}>{piece.fabricLine}</span>
-                    <Price amount={piece.price} was={piece.compareAtPrice} />
+                    <Price amount={piece.price} was={piece.priorPrice} />
                   </div>
                 </div>
 

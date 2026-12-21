@@ -61,6 +61,16 @@ async function removeProduct(slug: string) {
   await db`delete from products where slug = ${slug}`
 }
 
+/** Gives a shirt in the shop a record of one price for the last 90 days (src/lib/prior-price.ts), at which it sells now. */
+async function onlyOfferedAt(slug: string, price: number) {
+  await db.begin(async (tx) => {
+    const [row] = await tx<{ id: number }[]>`
+      update products set price = ${price}, compare_at_price = null, prior_price = null, reduced_since = null where slug = ${slug} returning id`
+    await tx`delete from product_prices where product_id = ${row!.id}`
+    await tx`insert into product_prices (product_id, price, starts_at) values (${row!.id}, ${price}, now() - interval '90 days')`
+  })
+}
+
 /** Saves the price form on a product's office page. */
 async function savePrice(page: Page, price: string, sale: string) {
   const form = page.getByRole('form', { name: 'Price' })
@@ -101,27 +111,52 @@ test.describe('prices', () => {
     await shopShows(page, '/products/the-striped-oxford', '₹1,049')
   })
 
-  test('a sale price must be lower, and puts the product in Sale until it is taken off', async ({ page }) => {
+  test('a sale price must be lower, shows the price it was cut from, and puts the product in Sale until it is taken off', async ({ page }) => {
+    // Offered at ₹1,049 alone for the last 90 days, whatever an earlier run tried.
+    await onlyOfferedAt('the-striped-oxford', 1_049_00)
     await signIn(page, 'owner', '/admin/products/the-striped-oxford')
     await savePrice(page, '1,049', '1,199')
     const sale = page.getByRole('form', { name: 'Price' }).getByLabel('Sale price')
     await expect(sale).toBeFocused()
     await expect(page.getByText('The sale price must be lower than the price.').first()).toBeVisible()
 
+    // The form says what customers will see before it is saved: the regular price raised with the cut is no "was" price.
+    const priceForm = page.getByRole('form', { name: 'Price' })
+    await priceForm.getByRole('textbox', { name: 'Price', exact: true }).fill('1,299')
+    await sale.fill('849')
+    await expect(priceForm).toContainText('Customers pay ₹849, was ₹1,049 (19% less), and The Striped Oxford is in Sale.')
+    await sale.fill('1,099')
+    await expect(priceForm).toContainText('Customers pay ₹1,099, with no “was” price and no place in Sale: it was offered at ₹1,049 in the last 30 days.')
+
     await savePrice(page, '1,049', '849')
-    await expect(page.getByText('The Striped Oxford now costs ₹849, reduced from ₹1,049.').first()).toBeVisible()
+    await expect(page.getByText('The Striped Oxford now costs ₹849, was ₹1,049, and is in Sale.').first()).toBeVisible()
+    const record = page.getByRole('region', { name: 'Prices in the shop' })
+    await expect(record.getByRole('row').nth(1)).toContainText('₹849, was ₹1,049')
+    await expect(record.getByRole('row').nth(1)).toContainText('Now')
+    await axe(page)
     await shopShows(page, '/men/sale', 'The Striped Oxford')
     const card = page.getByRole('listitem').filter({ hasText: 'The Striped Oxford' })
     await expect(card).toContainText('₹849')
-    await expect(card).toContainText('₹1,049')
+    await expect(card).toContainText('was ₹1,049')
     await shopShows(page, '/products/the-striped-oxford', '₹849')
+    await expect(page.getByRole('main')).toContainText('was ₹1,049')
 
-    // Taken off sale, it leaves Sale.
+    // A higher sale price within the 30 days shows no "was" price, and the shirt leaves Sale.
+    await page.goto('/admin/products/the-striped-oxford')
+    await savePrice(page, '1,049', '949')
+    await expect(page.getByText('The Striped Oxford now costs ₹949, with no “was” price.').first()).toBeVisible()
+    await page.goto('/men/sale')
+    await expect(page.getByRole('main').getByText('The Striped Oxford')).toHaveCount(0)
+    await shopShows(page, '/products/the-striped-oxford', '₹949')
+    await expect(page.getByRole('main')).not.toContainText('was ₹')
+
+    // Taken off sale, it costs its regular price again.
     await page.goto('/admin/products/the-striped-oxford')
     await savePrice(page, '1,049', '')
     await expect(page.getByText('The Striped Oxford now costs ₹1,049.').first()).toBeVisible()
     await page.goto('/men/sale')
     await expect(page.getByRole('main').getByText('The Striped Oxford')).toHaveCount(0)
+    await onlyOfferedAt('the-striped-oxford', 1_049_00)
   })
 })
 

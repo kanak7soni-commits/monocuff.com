@@ -26,7 +26,7 @@ export interface WishlistCardData {
   name: string
   fabricLine: string
   price: Paise
-  compareAtPrice: Paise | null
+  priorPrice: Paise | null
   sizeSystem: SizeSystem
   image: { src: string; width: number; height: number; alt: string }
   colour: { id: number; name: string; hex: string }
@@ -284,7 +284,7 @@ function WishlistCard({
       </div>
 
       <div className={styles.meta}>
-        <Price amount={piece.price} was={piece.compareAtPrice} />
+        <Price amount={piece.price} was={piece.priorPrice} />
         <span className={styles.colour}>
           <span className={styles.chip} style={{ backgroundColor: piece.colour.hex }} aria-hidden="true" />
           {piece.colour.name}

@@ -36,7 +36,7 @@ const oxfordShirt: ProductLdInput = {
   summary: 'An everyday button-down in soft Oxford cotton, with a chest pocket and a curved hem.',
   side: 'women',
   price: rupees(68_500),
-  compareAtPrice: null,
+  priorPrice: null,
   rating: 48,
   reviewCount: 32,
   category: { name: 'Oxford shirts' },
@@ -214,7 +214,7 @@ describe('productJsonLd', () => {
       },
     })
     // One shirt below the threshold carries the standard fee.
-    expect(get(productJsonLd({ ...oxfordShirt, price: 699_00, compareAtPrice: null }, S), 'offers', 'shippingDetails')).toMatchObject({
+    expect(get(productJsonLd({ ...oxfordShirt, price: 699_00, priorPrice: null }, S), 'offers', 'shippingDetails')).toMatchObject({
       shippingRate: { value: '79.00', currency: 'INR' },
       deliveryTime: { handlingTime: { minValue: 1, maxValue: 1 } },
     })
@@ -247,7 +247,7 @@ describe('productJsonLd', () => {
     expect(get(productJsonLd(oxfordShirt, S), 'offers', 'availability')).toBeUndefined()
   })
   it('shows the sale price with the earlier price struck through', () => {
-    const doc = productJsonLd({ ...oxfordShirt, price: rupees(47_950), compareAtPrice: rupees(68_500) }, S)
+    const doc = productJsonLd({ ...oxfordShirt, price: rupees(47_950), priorPrice: rupees(68_500) }, S)
     expect(get(doc, 'offers', 'price')).toBe('47950.00')
     expect(get(doc, 'offers', 'priceSpecification', 1)).toEqual({
       '@type': 'UnitPriceSpecification',

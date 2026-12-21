@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, eq, gt, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import {
   cardStockLine,
@@ -96,14 +96,15 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
   const where: SQL[] = [sellableWhere(scope), or(eq(products.side, side), eq(products.side, 'unisex'))!]
   if (kind === 'category') where.push(eq(categories.slug, slug))
   if (kind === 'new-in') where.push(eq(products.isNew, true))
-  if (kind === 'sale') where.push(isNotNull(products.compareAtPrice), gt(products.compareAtPrice, products.price))
+  // Reductions the shop may announce (src/lib/prior-price.ts), not every shirt with a sale price set.
+  if (kind === 'sale') where.push(isNotNull(products.priorPrice))
 
   const rows = await db
     .select({
       id: products.id,
       slug: products.slug,
       price: products.price,
-      compareAtPrice: products.compareAtPrice,
+      priorPrice: products.priorPrice,
       isNew: products.isNew,
       sort: products.sort,
       createdAt: products.createdAt,
@@ -138,7 +139,7 @@ async function listingItemsIn(side: Side, kind: CollectionKind, slug: string, st
     id: r.id,
     slug: r.slug,
     price: r.price,
-    compareAtPrice: r.compareAtPrice,
+    priorPrice: r.priorPrice,
     isNew: r.isNew,
     sort: r.sort,
     createdAt: r.createdAt.getTime(),

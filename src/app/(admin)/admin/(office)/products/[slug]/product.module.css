@@ -12,6 +12,11 @@
   min-width: 0;
 }
 
+/* Below the wide layout the two columns follow each other, as far apart as two sections. */
+.aside {
+  margin-bottom: var(--s-7);
+}
+
 @media (min-width: 1080px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
@@ -23,6 +28,7 @@
     grid-row: 1;
     position: sticky;
     top: var(--s-5);
+    margin-bottom: 0;
   }
 
   .main {

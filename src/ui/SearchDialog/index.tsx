@@ -610,7 +610,7 @@ function ResultCard({ product, words }: { product: ProductCardData; words: strin
         <span className={styles.cardFabric}>{highlight(product.fabricLine, words)}</span>
       </div>
       <div className={styles.cardMeta}>
-        <Price amount={product.price} was={product.compareAtPrice} />
+        <Price amount={product.price} was={product.priorPrice} />
         <Colours colours={product.colours} words={words} />
       </div>
     </article>
@@ -625,7 +625,7 @@ function ResultRow({ product, words }: { product: ProductCardData; words: string
         <span className={styles.rowName}>{product.name}</span>
         <span className={styles.cardFabric}>{highlight(product.fabricLine, words)}</span>
       </span>
-      <Price amount={product.price} was={product.compareAtPrice} size="sm" />
+      <Price amount={product.price} was={product.priorPrice} size="sm" />
     </Link>
   )
 }

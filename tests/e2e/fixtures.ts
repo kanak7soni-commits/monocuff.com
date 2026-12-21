@@ -34,7 +34,16 @@ export async function addListingFixtures(db: postgres.Sql) {
     select 'men', ${EMPTY_CATEGORY.slug}, ${EMPTY_CATEGORY.name}, 9
     where not exists (select 1 from categories where side = 'men' and slug = ${EMPTY_CATEGORY.slug})`
   for (const [slug, was] of Object.entries(REDUCED)) {
-    await db`update products set compare_at_price = ${was} where slug = ${slug} and compare_at_price is distinct from ${was}`
+    // Offered at the earlier price until a week ago, so the reduction may be announced (src/lib/prior-price.ts).
+    const [reduced] = await db<{ id: number; price: number }[]>`
+      update products set compare_at_price = ${was}, prior_price = ${was}, reduced_since = now() - interval '7 days'
+      where slug = ${slug} and compare_at_price is distinct from ${was} returning id, price`
+    if (!reduced) continue
+    await db`delete from product_prices where product_id = ${reduced.id}`
+    await db`
+      insert into product_prices (product_id, price, prior_price, starts_at, ends_at) values
+        (${reduced.id}, ${was}, null, now() - interval '90 days', now() - interval '7 days'),
+        (${reduced.id}, ${reduced.price}, ${was}, now() - interval '7 days', null)`
   }
   const [existing] = await db<{ count: number }[]>`select count(*)::int as count from products where slug like 'the-everyday-oxford-%'`
   if (existing?.count === SHIRTS) return
@@ -58,6 +67,7 @@ export async function addListingFixtures(db: postgres.Sql) {
         ${(650 + n * 25) * 100}, ${db.json({ kind: 'apparel' })}, '62052000', 'shirt',
         'A button-down shirt in Oxford cotton.', ${db.json(details)}, ${100 + n})
       returning id`
+    await db`insert into product_prices (product_id, price, starts_at) values (${product!.id}, ${(650 + n * 25) * 100}, now() - interval '90 days')`
     const [row] = await db<{ id: number }[]>`
       insert into product_colours (product_id, name, hex, sort) values (${product!.id}, ${colour.name}, ${colour.hex}, 0) returning id`
     await db`

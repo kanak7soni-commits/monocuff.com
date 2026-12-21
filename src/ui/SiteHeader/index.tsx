@@ -38,7 +38,7 @@ function toFeature(card: ProductCardData | undefined): MegaMenuFeature | null {
     name: card.name,
     fabricLine: card.fabricLine,
     price: card.price,
-    was: card.compareAtPrice,
+    was: card.priorPrice,
     image: card.image,
   }
 }

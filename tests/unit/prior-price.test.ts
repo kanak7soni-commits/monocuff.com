@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { priceInHistory, priceInShop, priceOutcome } from '@/app/(admin)/admin/(office)/products/price-words'
 import {
   lowestPriceBefore,
   offeredBefore,
@@ -7,6 +10,7 @@ import {
   reductionAfterChange,
   reductionFrom,
   reductionOnPublish,
+  wasPriceIfSaved,
   type OfferedPrice,
   type Reduction,
 } from '@/lib/prior-price'
@@ -159,10 +163,71 @@ describe('a reduction over time', () => {
     expect(reductionOnPublish(onSale, left, day(8))).toBe(announced)
     // At another price it is judged again.
     expect(reductionOnPublish({ ...onSale, price: 849_00 }, left, day(8))).toEqual({ priorPrice: 899_00, since: day(8) })
+    // Away for 30 days or more, it is a new announcement with nothing before it: no "was" price.
+    expect(reductionOnPublish(onSale, left, day(34))).toBe(announced)
+    expect(reductionOnPublish(onSale, left, day(35))).toBeNull()
+    // The price of a shirt still in the shop at the same moment carries on too (no gap at all).
+    expect(reductionOnPublish(onSale, history, day(60))).toBe(announced)
   })
 
   it('never makes a new shirt’s first price a reduction', () => {
     expect(reductionOnPublish({ price: 899_00, onSale: true, reduction: null }, [], CUT)).toBeNull()
     expect(reductionOnPublish({ price: 899_00, onSale: false, reduction: null }, chambray, CUT)).toBeNull()
+  })
+})
+
+describe('what the office says before a price is saved', () => {
+  const plain = { price: 1_049_00, onSale: false, priorPrice: null }
+  const reduced = { price: 899_00, onSale: true, priorPrice: 1_049_00 }
+
+  it('works out the "was" price as saving would', () => {
+    expect(wasPriceIfSaved(plain, { price: 899_00, onSale: true }, 1_049_00)).toBe(1_049_00)
+    expect(wasPriceIfSaved(plain, { price: 899_00, onSale: true }, 849_00)).toBeNull()
+    expect(wasPriceIfSaved(plain, { price: 899_00, onSale: true }, 899_00)).toBeNull()
+    expect(wasPriceIfSaved(plain, { price: 899_00, onSale: true }, null)).toBeNull()
+    expect(wasPriceIfSaved(plain, { price: 899_00, onSale: false }, 1_049_00)).toBeNull()
+    // The price customers pay stays the same: what they see stays the same.
+    expect(wasPriceIfSaved(reduced, { price: 899_00, onSale: true }, 899_00)).toBe(1_049_00)
+    expect(wasPriceIfSaved(reduced, { price: 849_00, onSale: true }, 899_00)).toBe(899_00)
+    expect(wasPriceIfSaved(reduced, { price: 949_00, onSale: true }, 899_00)).toBeNull()
+  })
+
+  it('says what customers see, and why there is no "was" price', () => {
+    const shirt = { name: 'The Chambray Shirt', price: 1_049_00, state: 'shop' as const, lowest: 1_049_00 }
+    expect(priceOutcome({ ...shirt, salePrice: null, priorPrice: null })).toBe('Customers pay ₹1,049.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('Customers pay ₹899, was ₹1,049 (14% less), and The Chambray Shirt is in Sale.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: 849_00 })).toBe('Customers pay ₹899, with no “was” price and no place in Sale: it was offered at ₹849 in the last 30 days.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: null })).toBe('Customers pay ₹899, with no “was” price and no place in Sale: it was not in the shop in the last 30 days.')
+    expect(priceOutcome({ ...shirt, salePrice: 899_00, priorPrice: null, lowest: 899_00, saved: true })).toBe('Customers pay ₹899, with no “was” price and no place in Sale.')
+    expect(priceOutcome({ ...shirt, state: 'draft', salePrice: 899_00, priorPrice: 1_049_00 })).toBe('Once it is published, customers pay ₹899, was ₹1,049 (14% less), and The Chambray Shirt is in Sale.')
+    expect(priceOutcome({ ...shirt, state: 'new', salePrice: 899_00, priorPrice: null, lowest: null })).toBe('Once it is published, customers pay ₹899, with no “was” price and no place in Sale: a new shirt has no earlier price to show.')
+  })
+
+  it('words a price in the publish dialog and in the history, older entries included', () => {
+    expect(priceInShop({ price: 1_049_00, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('₹899, was ₹1,049, in Sale')
+    expect(priceInShop({ price: 1_049_00, salePrice: 899_00, priorPrice: null })).toBe('₹899')
+    expect(priceInShop({ price: 1_049_00, salePrice: null, priorPrice: null })).toBe('₹1,049')
+    expect(priceInHistory({ price: 1_049_00, salePrice: 899_00, priorPrice: 1_049_00 })).toBe('₹899, was ₹1,049')
+    expect(priceInHistory({ price: 1_049_00, salePrice: 899_00 })).toBe('₹899 (sale price, MRP ₹1,049)')
+    expect(priceInHistory({ price: 1_049_00, salePrice: null })).toBe('₹1,049')
+  })
+})
+
+describe('the record of prices', () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []))
+  const source = files('src').map((path) => ({ path, text: readFileSync(path, 'utf8') }))
+
+  it('is written with every change of a price or a place in the shop: only src/server/price-history.ts stores them', () => {
+    const writes = source.flatMap(({ path, text }) => [...text.matchAll(/update\(products\)\s*\.set\(([\s\S]*?)\)\s*\.where/g)].map((m) => ({ path, set: m[1]! })))
+    expect(writes.length).toBeGreaterThan(5)
+    const priced = writes.filter((w) => /\b(price|status|compareAtPrice|priorPrice|reducedSince|storedPrices)\b/.test(w.set))
+    expect(new Set(priced.map((w) => w.path))).toEqual(new Set(['src/server/price-history.ts']))
+    expect(source.filter(({ text }) => /update\s+products\s+set\s+(price|status|compare_at_price|prior_price)/i.test(text)).map((f) => f.path)).toEqual([])
+  })
+
+  it('is what every "was" price comes from: the regular price is never passed as one', () => {
+    const wrong = source.filter(({ text }) => /was=\{[^}]*(compareAtPrice|salePrice|\.mrp|product\.price)\b[^}]*\}/.test(text)).map((f) => f.path)
+    expect(wrong).toEqual([])
   })
 })

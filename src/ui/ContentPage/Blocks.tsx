@@ -314,7 +314,7 @@ function BlockView({ block, variant, products, lede = false, uneven = false, eag
               <span className={styles.productName}>{product.name}</span>
               <span className={styles.productFabric}>{product.fabricLine}</span>
             </p>
-            <Price amount={product.price} was={product.compareAtPrice} />
+            <Price amount={product.price} was={product.priorPrice} />
             <Button href={product.href} variant={story ? 'primary' : 'secondary'} fullWidth className={styles.productButton}>
               {shopLabel(product.name)}
             </Button>

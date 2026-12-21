@@ -41,7 +41,7 @@ function item(over: Partial<ListingItem> & { id: number }): ListingItem {
   return {
     slug: `p-${over.id}`,
     price: 999_00,
-    compareAtPrice: null,
+    priorPrice: null,
     isNew: false,
     sort: over.id,
     createdAt: 0,
@@ -94,7 +94,7 @@ const poplinShirt = item({
 const reduced = item({
   id: 4,
   price: 749_00,
-  compareAtPrice: 899_00,
+  priorPrice: 899_00,
   fabric: { slug: 'chambray', name: 'Chambray' },
   colours: [{ slug: 'white', name: 'White', hex: '#F4F2EC' }],
   variants: [{ colour: 'white', size: 'XL', stock: 2 }],

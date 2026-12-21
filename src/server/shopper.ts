@@ -44,7 +44,7 @@ export interface WishlistPiece {
   name: string
   fabricLine: string
   price: Paise
-  compareAtPrice: Paise | null
+  priorPrice: Paise | null
   sizeSystem: SizeSystem
   /** The full-length photograph, as on the cards. */
   image: ImageData
@@ -124,7 +124,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
         name: product.name,
         fabricLine: product.fabricLine,
         price: product.price,
-        compareAtPrice: product.compareAtPrice,
+        priorPrice: product.priorPrice,
         sizeSystem: product.sizeSystem,
         image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
         colour,

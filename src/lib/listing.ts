@@ -194,7 +194,8 @@ export interface ListingItem {
   id: number
   slug: string
   price: Paise
-  compareAtPrice: Paise | null
+  /** The "was" price of an announced reduction; null when the shirt shows its price alone. */
+  priorPrice: Paise | null
   isNew: boolean
   /** The merchandiser's order ("Recommended"). */
   sort: number
@@ -207,8 +208,9 @@ export interface ListingItem {
   variants: { colour: string; size: string; stock: number }[]
 }
 
-export function isOnSale(item: Pick<ListingItem, 'price' | 'compareAtPrice'>): boolean {
-  return item.compareAtPrice != null && item.compareAtPrice > item.price
+/** In Sale: the shop announces a reduction, so a "was" price shows beside the price (src/lib/prior-price.ts). */
+export function isOnSale(item: Pick<ListingItem, 'price' | 'priorPrice'>): boolean {
+  return item.priorPrice != null && item.priorPrice > item.price
 }
 
 /** Words that keep their capital inside a sentence: places and the cloths named after them. */

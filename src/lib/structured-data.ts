@@ -221,7 +221,8 @@ export interface ProductLdInput {
   summary: string
   side: 'women' | 'men' | 'unisex'
   price: Paise
-  compareAtPrice: Paise | null
+  /** The "was" price of an announced reduction (src/lib/prior-price.ts). */
+  priorPrice: Paise | null
   /** In tenths of a star: 48 is 4.8 out of 5. */
   rating: number | null
   reviewCount: number
@@ -285,7 +286,7 @@ export function shippingDetailsNode(settings: Pick<SiteSettings, 'delivery' | 'p
 
 export function productJsonLd(product: ProductLdInput, settings: OfferSettings, options: ProductLdOptions = {}): JsonLdDocument {
   const url = canonicalUrl(options.path ?? `/products/${product.slug}`)
-  const onSale = product.compareAtPrice != null && product.compareAtPrice > product.price
+  const onSale = product.priorPrice != null && product.priorPrice > product.price
   const priceSpecification: JsonLdNode[] = [
     {
       '@type': 'UnitPriceSpecification',
@@ -298,7 +299,7 @@ export function productJsonLd(product: ProductLdInput, settings: OfferSettings, 
     priceSpecification.push({
       '@type': 'UnitPriceSpecification',
       priceType: `${SCHEMA}/StrikethroughPrice`,
-      price: paiseToDecimal(product.compareAtPrice!),
+      price: paiseToDecimal(product.priorPrice!),
       priceCurrency: CURRENCY,
       valueAddedTaxIncluded: true,
     })

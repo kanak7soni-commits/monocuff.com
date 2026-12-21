@@ -28,6 +28,7 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { priceOutcome } from './price-words'
 import styles from './details.module.css'
 
 /** Every field as the form starts with it (strings, as they are typed). */
@@ -231,7 +232,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
         </Section>
 
         {isNew ? (
-          <Section title="Price" description="In rupees, including GST, as customers see it. The sale price is optional and must be lower.">
+          <Section title="Price" description="In rupees, including GST, as customers see it. The price is the MRP the product page declares; the sale price is optional and must be lower.">
             <div className={styles.grid}>
               <Field id={`${id}-price`} label="Price" error={e.price}>
                 {(f) => <TextInput {...f} name="price" prefix="₹" inputMode="numeric" autoComplete="off" value={price} onChange={(event) => setPrice(event.currentTarget.value)} className="price" />}
@@ -242,7 +243,7 @@ export function ProductDetailsForm(props: ProductDetailsFormProps) {
                 )}
               </Field>
             </div>
-            <PricePreview price={price} salePrice={salePrice} />
+            <PricePreview name={name.trim() || 'The shirt'} price={price} salePrice={salePrice} />
           </Section>
         ) : null}
 
@@ -574,15 +575,11 @@ function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]
   )
 }
 
-/** What customers will pay, as typed: the sale price when it is lower than the price. */
-function PricePreview({ price, salePrice }: { price: string; salePrice: string }) {
+/** What customers will pay, as typed: the sale price when it is lower than the price (a new shirt has no "was" price yet). */
+function PricePreview({ name, price, salePrice }: { name: string; price: string; salePrice: string }) {
   const full = parseRupees(price)
   const sale = salePrice.trim() ? parseRupees(salePrice) : null
   if (!full) return null
   if (sale != null && sale >= full) return <p className={styles.hint}>The sale price must be lower than the price.</p>
-  return (
-    <p className={styles.hint}>
-      Customers will pay {sale ? `${formatINR(sale)}, reduced from ${formatINR(full)}, and it appears in Sale once published` : formatINR(full)}.
-    </p>
-  )
+  return <p className={styles.hint}>{priceOutcome({ name, price: full, salePrice: sale, priorPrice: null, lowest: null, state: 'new' })}</p>
 }

@@ -187,12 +187,20 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   with its first colour and sizes at no stock; SKUs from the style code), `updateProductDetails`
   (the web address changes only while the product has never been in the shop),
   `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
-  full price waits in `compare_at_price` while on sale), `setProductStatus` (active needs a main
-  photograph and a size in stock; publishing answers the Notify me requests of sizes in stock),
+  regular price, which is the MRP, waits in `compare_at_price` while a sale price is set),
+  `setProductStatus` (active needs a main photograph and a size in stock; publishing answers the
+  Notify me requests of sizes in stock),
   `addColour`, `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
   `productHistory(productId)` reads its audit trail by id (whole after a draft's address changes,
   SKU changes included).
   `/admin/products/new` is reserved: no product can take the address `new`.
+- **Prices in the shop** (`src/server/price-history.ts`, `src/lib/prior-price.ts`; STITCHFORD.md §5):
+  never update a product's `price`, `compare_at_price` or `status` directly. `recordPrice`,
+  `recordPublished` and `recordWithdrawn` store the change and the record of prices offered
+  (`product_prices`) together, with the product's row locked, and work out the "was" price
+  (`products.prior_price`): the lowest price of the 30 days before the reduction. The shop shows
+  `priorPrice` as "was" and nothing else; the MRP (`ProductData.mrp`) is only declared under Product
+  details. `price-words.ts` holds what the office says about it.
 - **Photographs** (`images.ts`): uploaded through the route handler
   `POST /admin/products/<slug>/photographs` (a photograph is up to 15 MB; Server Actions take 1 MB),
   which src/proxy.ts leaves out so the body is not buffered twice. `processPhotograph` checks the

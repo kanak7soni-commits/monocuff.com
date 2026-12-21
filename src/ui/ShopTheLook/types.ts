@@ -9,7 +9,7 @@ export interface LookPiece {
   name: string
   fabricLine: string
   price: Paise
-  compareAtPrice: Paise | null
+  priorPrice: Paise | null
   sizeSystem: SizeSystem
   image: { src: string; width: number; height: number; alt: string }
   /** The fabric's photographed swatch, tinted for each colour. */

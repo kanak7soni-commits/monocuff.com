@@ -77,7 +77,7 @@ export function collectionWordsWith(f: FactValues) {
       'men/denim-shirts':
         'Indigo denim and lighter chambray, both cotton. Denim fades where you wear it, at the collar, the cuffs and the seams; chambray is softer and cooler, and fades more gently. A regular fit: take your usual size.',
       'men/new-in': `The newest shirts for ${f.season}, added as they arrive.`,
-      'men/sale': `Shirts from this and earlier seasons at sale prices. A sale shirt can be returned within ${f.returnDays} days, collected from your door, like every shirt we sell.`,
+      'men/sale': `Shirts from this and earlier seasons at sale prices. The “was” price beside each is the lowest we offered it at in the 30 days before the reduction. A sale shirt can be returned within ${f.returnDays} days, collected from your door, like every shirt we sell.`,
     } as Record<string, string>,
     lookRows: [
       {

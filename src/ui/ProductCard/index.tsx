@@ -111,7 +111,7 @@ export function ProductCard({
         </span>
         <span className={styles.meta}>
           <span className={styles.price}>
-            <Price amount={product.price} was={product.compareAtPrice} size={compact ? 'sm' : 'md'} />
+            <Price amount={product.price} was={product.priorPrice} size={compact ? 'sm' : 'md'} />
           </span>
           {colours ? (
             <span className={styles.colours}>

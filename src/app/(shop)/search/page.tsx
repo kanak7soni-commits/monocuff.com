@@ -331,7 +331,7 @@ function NewRow({ product }: { product: ProductCardData }) {
         <span className={styles.newRowName}>{product.name}</span>
         <span className={styles.newRowFabric}>{product.fabricLine}</span>
       </span>
-      <Price amount={product.price} was={product.compareAtPrice} size="sm" />
+      <Price amount={product.price} was={product.priorPrice} size="sm" />
     </Link>
   )
 }

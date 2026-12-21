@@ -189,7 +189,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                 <span className={styles.fabricLine}>{product.fabricLine}</span>
               </h1>
               <p className={styles.priceBlock}>
-                <Price amount={product.price} was={product.compareAtPrice} size="lg" className={styles.price} />
+                <Price amount={product.price} was={product.priorPrice} size="lg" className={styles.price} />
                 <span className={styles.small}>Inclusive of all taxes</span>
               </p>
             </div>
@@ -474,7 +474,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           <div>
             <dt>MRP</dt>
             <dd>
-              <span className="price">{formatINR(product.compareAtPrice ?? product.price)}</span> inclusive of all taxes
+              <span className="price">{formatINR(product.mrp)}</span> inclusive of all taxes
             </dd>
           </div>
           <div>

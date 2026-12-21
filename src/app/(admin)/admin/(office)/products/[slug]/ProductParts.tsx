@@ -13,42 +13,69 @@ import {
 } from '@/app/actions/admin/products'
 import { DEFAULT_SWATCH, parseRupees, rupeesForField } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
-import { formatINR, type Paise } from '@/lib/money'
+import type { Paise } from '@/lib/money'
+import { wasPriceIfSaved } from '@/lib/prior-price'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
-import { discountPercent } from '@/ui/Price'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { priceOutcome } from '../price-words'
 import styles from './product.module.css'
 
 /* ───────────────────────── Price ───────────────────────── */
 
 /**
  * The price and the sale price, typed in rupees (GST included, as customers see them). Says what
- * customers will pay before it is saved; a sale price must be lower than the price.
+ * customers will see before it is saved: a sale price must be lower than the price, and shows a
+ * "was" price only when it is below every price of the last 30 days (src/lib/prior-price.ts).
  */
-export function PriceForm({ slug, name, price, salePrice }: { slug: string; name: string; price: Paise; salePrice: Paise | null }) {
+export function PriceForm({
+  slug,
+  name,
+  price,
+  salePrice,
+  priorPrice,
+  lowest,
+  inShop,
+}: {
+  slug: string
+  name: string
+  price: Paise
+  salePrice: Paise | null
+  /** The "was" price shown beside the sale price now, or once it is published. */
+  priorPrice: Paise | null
+  /** The lowest price it was offered at in the last 30 days; null when it was not in the shop. */
+  lowest: Paise | null
+  inShop: boolean
+}) {
   const id = useId()
   const form = useAdminForm(updatePriceAction)
   const [priceText, setPriceText] = useState(rupeesForField(price))
   const [saleText, setSaleText] = useState(rupeesForField(salePrice))
   const full = parseRupees(priceText)
   const sale = saleText.trim() ? parseRupees(saleText) : null
+  const before = { price: salePrice ?? price, onSale: salePrice != null, priorPrice }
   const preview =
     full == null || full < 100
       ? null
-      : sale != null && sale < full
-        ? `Customers pay ${formatINR(sale)} (${discountPercent(sale, full)}% less than ${formatINR(full)}), and ${name} appears in Sale.`
-        : sale != null
-          ? 'The sale price must be lower than the price.'
-          : `Customers pay ${formatINR(full)}.`
+      : sale != null && sale >= full
+        ? 'The sale price must be lower than the price.'
+        : priceOutcome({
+            name,
+            price: full,
+            salePrice: sale,
+            priorPrice: wasPriceIfSaved(before, { price: sale ?? full, onSale: sale != null }, lowest),
+            lowest,
+            state: inShop ? 'shop' : 'draft',
+            saved: inShop && sale === salePrice,
+          })
   return (
     <form onSubmit={form.onSubmit} noValidate className={styles.stack} aria-label="Price">
       <input type="hidden" name="product" value={slug} />
       <div className={styles.pair}>
-        <Field id={`${id}-price`} label="Price" hint="In rupees, including GST." error={form.errors.price}>
+        <Field id={`${id}-price`} label="Price" hint="The MRP, in rupees with GST." error={form.errors.price}>
           {(field) => (
             <TextInput
               {...field}

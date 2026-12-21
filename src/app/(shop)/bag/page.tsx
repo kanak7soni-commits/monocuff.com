@@ -64,7 +64,7 @@ async function wishlistForBag(): Promise<BagWishlistItem[]> {
         fabricLine: card.fabricLine,
         detail: [colour?.name, size ? size.charAt(0).toLowerCase() + size.slice(1) : null].filter(Boolean).join(', '),
         price: card.price,
-        was: card.compareAtPrice,
+        was: card.priorPrice,
         image: card.image,
         variantId: variant ? variant.id : null,
         soldOut: variant ? (stock[variant.id] ?? 0) < 1 : false,

@@ -15,6 +15,7 @@ import {
 } from '@/lib/admin-products'
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
+import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
 import {
@@ -31,6 +32,7 @@ import {
   wishlistItems,
   type ProductDetails,
 } from '../db/schema'
+import { priceStateOf, recordedPrices, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
 import { getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
@@ -89,8 +91,8 @@ export interface ProductListRow {
   status: ProductStatus
   /** What customers pay now. */
   price: Paise
-  /** The full price while on sale. */
-  compareAtPrice: Paise | null
+  /** The "was" price customers see beside it (src/lib/prior-price.ts); null when none is shown. */
+  priorPrice: Paise | null
   stockTotal: number
   sizes: number
   soldOutSizes: number
@@ -156,7 +158,7 @@ export async function listOfficeProducts(filter: ProductListFilter): Promise<{ r
         category: categories.name,
         status: products.status,
         price: products.price,
-        compareAtPrice: products.compareAtPrice,
+        priorPrice: products.priorPrice,
         stockTotal,
         sizes: sizeCount,
         soldOutSizes: soldOutCount,
@@ -229,10 +231,16 @@ export interface OfficeProduct {
   categoryId: number
   category: { id: number; side: 'women' | 'men' | 'unisex'; slug: string; name: string }
   fabricId: number | null
-  /** The full price. */
+  /** The regular price: the MRP the product page declares. */
   price: Paise
-  /** What customers pay while it is reduced. */
+  /** What customers pay while a sale price is set. */
   salePrice: Paise | null
+  /** The "was" price customers see beside the sale price now, or would once it is published; null when none is shown. */
+  priorPrice: Paise | null
+  /** The lowest price it was offered at in the last 30 days, which a new sale price is judged against; null when it was not in the shop. */
+  lowestRecentPrice: Paise | null
+  /** Every price it was offered at in the shop, newest first. */
+  recordedPrices: RecordedPrice[]
   gstRule: GstRule
   hsn: string
   sizeSystem: SizeSystem
@@ -265,7 +273,7 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     .limit(1)
   if (!row) return null
   const p = row.product
-  const [colourRows, variantRows, imageRows, sold, published] = await Promise.all([
+  const [colourRows, variantRows, imageRows, sold, published, recorded] = await Promise.all([
     db.select().from(productColours).where(eq(productColours.productId, p.id)).orderBy(asc(productColours.sort), asc(productColours.id)),
     db
       .select({
@@ -284,11 +292,13 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     db.select().from(productImages).where(eq(productImages.productId, p.id)).orderBy(asc(productImages.sort), asc(productImages.id)),
     db.select({ id: orderLines.id }).from(orderLines).where(eq(orderLines.productId, p.id)).limit(1),
     wasPublished(p.id),
+    recordedPrices(db, p.id),
   ])
   const sizes: string[] = []
   for (const v of variantRows) if (!sizes.includes(v.size)) sizes.push(v.size)
   const stock = variantRows.reduce((sum, v) => sum + Math.max(0, v.stock), 0)
   const prices = officePrices(p)
+  const now = new Date()
   return {
     id: p.id,
     slug: p.slug,
@@ -300,6 +310,9 @@ export async function getOfficeProduct(slug: string): Promise<OfficeProduct | nu
     fabricId: p.fabricId,
     price: prices.price,
     salePrice: prices.salePrice,
+    priorPrice: p.status === 'active' ? p.priorPrice : (reductionOnPublish(priceStateOf(p), recorded, now)?.priorPrice ?? null),
+    lowestRecentPrice: lowestPriceBefore(recorded, now),
+    recordedPrices: recorded.reverse(),
     gstRule: p.gstRule,
     hsn: p.hsn,
     sizeSystem: p.sizeSystem,
@@ -574,7 +587,10 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
   })
 }
 
-/** Sets the price and sale price. Needs products.price. */
+/**
+ * Sets the price and sale price, with the "was" price the shop may show and the record of prices
+ * offered (../price-history.ts). Needs products.price.
+ */
 export async function updateProductPrice(staff: Staff, slug: string, input: PriceInput): Promise<AdminResult> {
   const refusal = denied(staff, 'products.price') ?? priceRefusal(input)
   if (refusal) return refusal
@@ -583,14 +599,21 @@ export async function updateProductPrice(staff: Staff, slug: string, input: Pric
     if (!product) return refused(NOT_FOUND)
     const before = officePrices(product)
     if (before.price === input.price && before.salePrice === input.salePrice) return { ok: true as const, message: 'The price is unchanged.' }
-    await tx.update(products).set(storedPrices(input.price, input.salePrice)).where(eq(products.id, product.id))
+    const reduction = await recordPrice(tx, product, storedPrices(input.price, input.salePrice))
+    // The "was" price each side showed, while the product was in the shop to show it.
+    const was = product.status === 'active' ? { from: { priorPrice: product.priorPrice }, to: { priorPrice: reduction?.priorPrice ?? null } } : { from: {}, to: {} }
     await recordAction(tx, staff, 'product.price_changed', 'product', slug, {
       productId: product.id,
-      from: { price: before.price, salePrice: before.salePrice },
-      to: { price: input.price, salePrice: input.salePrice },
+      from: { price: before.price, salePrice: before.salePrice, ...was.from },
+      to: { price: input.price, salePrice: input.salePrice, ...was.to },
     })
-    const now = input.salePrice != null ? `${formatINR(input.salePrice)}, reduced from ${formatINR(input.price)}` : formatINR(input.price)
-    return { ok: true as const, message: `${product.name} now costs ${now}.` }
+    const now = formatINR(input.salePrice ?? input.price)
+    if (input.salePrice == null) return { ok: true as const, message: `${product.name} now costs ${now}.` }
+    if (product.status !== 'active') return { ok: true as const, message: `${product.name} now costs ${now}. Its “was” price is worked out when it is published.` }
+    return {
+      ok: true as const,
+      message: reduction ? `${product.name} now costs ${now}, was ${formatINR(reduction.priorPrice)}, and is in Sale.` : `${product.name} now costs ${now}, with no “was” price.`,
+    }
   })
 }
 
@@ -620,13 +643,13 @@ export async function setProductStatus(staff: Staff, slug: string, status: Produ
         colours: colours.length,
       })
       if (problems.length) return refused(`${product.name} cannot go in the shop yet. ${problems.join(' ')}`)
-      await tx.update(products).set({ status }).where(eq(products.id, product.id))
+      await recordPublished(tx, product)
       notified = await notifyBackInStock(
         tx,
         variantRows.filter((v) => v.stock > 0).map((v) => v.id),
       )
     } else {
-      await tx.update(products).set({ status }).where(eq(products.id, product.id))
+      await recordWithdrawn(tx, product, status)
     }
     const action = status === 'active' ? 'product.published' : status === 'archived' ? 'product.archived' : 'product.unpublished'
     await recordAction(tx, staff, action, 'product', slug, { productId: product.id, from: product.status, to: status, ...(notified ? { notified } : {}) })

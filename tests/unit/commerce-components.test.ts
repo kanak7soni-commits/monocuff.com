@@ -28,7 +28,7 @@ const inkCoat = {
   fabricLine: 'in cotton poplin',
   side: 'women' as const,
   price: 68_500_00,
-  compareAtPrice: null,
+  priorPrice: null,
   label: 'New season',
   image: { src: '/images/products/pinstripe-shirt/1-full-length.jpg', width: 1600, height: 2400, alt: 'The Pinstripe Shirt in navy, laid flat, seen from the front' },
   hoverImage: { src: '/images/products/pinstripe-shirt/6-fog-full-length.jpg', width: 1600, height: 2400, alt: 'The Pinstripe Shirt in the fog' },
@@ -71,7 +71,7 @@ describe('ProductCard', () => {
   })
 
   it('reads a sale as "Sale price ₹47,950, was ₹68,500"', () => {
-    const sale = renderToStaticMarkup(h(ProductCard, { product: { ...inkCoat, price: 47_950_00, compareAtPrice: 68_500_00, label: 'Sale' } }))
+    const sale = renderToStaticMarkup(h(ProductCard, { product: { ...inkCoat, price: 47_950_00, priorPrice: 68_500_00, label: 'Sale' } }))
     expect(sale).toContain('Sale price')
     expect(sale).toContain('₹47,950')
     expect(sale).toContain('₹68,500')
