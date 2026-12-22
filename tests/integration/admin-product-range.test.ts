@@ -494,6 +494,13 @@ describe('a product copied, set aside or deleted', () => {
     expect(copy.images.map((i) => [i.src, i.role, colour(copy, i.colourId)])).toEqual(from.images.map((i) => [i.src, i.role, colour(from, i.colourId)]))
     expect(copy.images.some((i) => /the oxford shirt/i.test(i.alt))).toBe(false)
 
+    // A name that contains the old one is written once.
+    await as('manager', () => duplicateProductAction(null, form({ product: 'the-oxford-overshirt', name: 'Overshirt', slug: 'overshirt', styleCode: '', photographs: 'on' })))
+    await as('manager', () => duplicateProductAction(null, form({ product: 'overshirt', name: 'Overshirt Two', slug: 'overshirt-two', styleCode: '', photographs: 'on' })))
+    const second = (await getOfficeProduct('overshirt-two'))!
+    expect(second.images.some((i) => i.alt.includes('Overshirt Two'))).toBe(true)
+    expect(second.images.some((i) => i.alt.includes('Two Two'))).toBe(false)
+
     expect(await as('manager', () => duplicateProductAction(null, form({ product: 'the-oxford-shirt', name: 'The Plain Copy', slug: 'the-plain-copy', styleCode: '' })))).toMatchObject({ ok: true })
     expect(await getOfficeProduct('the-plain-copy')).toMatchObject({ images: [], details: { styleCode: expect.stringMatching(/^PC-\d+$/) } })
     expect(await as('manager', () => duplicateProductAction(null, form({ product: 'the-oxford-shirt', name: 'Again', slug: 'the-plain-copy', styleCode: '' })))).toMatchObject({ ok: false, fieldErrors: { slug: expect.stringContaining('already in use') } })

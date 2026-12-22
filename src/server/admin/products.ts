@@ -811,7 +811,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
       const images = await tx.select().from(productImages).where(eq(productImages.productId, product.id)).orderBy(asc(productImages.sort), asc(productImages.id))
       // "The Oxford Shirt" at the start of a description, "the Oxford Shirt" inside one.
       const lower = (name: string) => name.replace(/^The /, 'the ')
-      const named = (text: string) => text.replaceAll(product.name, input.name).replaceAll(lower(product.name), lower(input.name))
+      const named = (text: string) => text.split(product.name).map((part) => part.split(lower(product.name)).join(lower(input.name))).join(input.name)
       if (images.length) {
         await tx.insert(productImages).values(
           images.map(({ src, width, height, role, credit, sort, ...image }) => ({
