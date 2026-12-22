@@ -7,7 +7,8 @@ import { Suspense, type ReactNode } from 'react'
 import { courierInSentence, parcelCodeKind, parcelCourier, usualCourier } from '@/lib/courier'
 import { dispatchDate } from '@/lib/delivery'
 import { pageMetadata } from '@/lib/metadata'
-import { formatINR, type Paise } from '@/lib/money'
+import { formatINR } from '@/lib/money'
+import { cancelledRefund, orderMoney } from '@/lib/order-payment'
 import {
   arrivalLabel,
   itemNames,
@@ -17,7 +18,6 @@ import {
   paidBy,
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
-import { receivedTooLate } from '@/lib/refunds'
 import { limitedItemsSentence, limitedOrderSentence, limitedReturnsIn, returnsAndExchangesPhrase, sentenceCase } from '@/lib/return-terms'
 import { cardImageSizes, lowStockOf, stockLine, type LowStock } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
@@ -102,7 +102,7 @@ async function OrderContent({ params }: { params: Params }) {
       : order.payments.some((p) => p.failureReason === REPLACED_BY_NEW_ORDER)
         ? 'replaced'
         : 'expired'
-    return <NotCompleted number={order.number} reason={reason} received={receivedTooLate(order.payments)} />
+    return <NotCompleted order={order} reason={reason} />
   }
   if (!PLACED.includes(order.status)) notFound()
 
@@ -129,6 +129,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const dispatchBy = dispatchDay(order, dispatchDate(placedAt, rules, order.deliveryMethod))
   const isCod = order.paymentMethod === 'cod'
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
+  const money = orderMoney(order, settings.policies.promises.refundWindow)
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
   const limited = limitedReturnsIn(order.lines)
@@ -301,11 +302,11 @@ async function Confirmation({ order }: { order: OrderView }) {
             <p className={styles.factValue}>
               {isCod ? (
                 <>
-                  {delivered ? 'Paid' : 'Pay'} <Price amount={order.total} className={styles.inherit} /> on delivery
+                  {paid ? 'Paid' : 'Pay'} <Price amount={paid ? money.paid : order.total} className={styles.inherit} /> on delivery
                 </>
               ) : (
                 <>
-                  Paid <Price amount={order.total} className={styles.inherit} /> {paidBy(order.paymentMethod)}
+                  Paid <Price amount={money.paid} className={styles.inherit} /> {paidBy(order.paymentMethod)}
                 </>
               )}
             </p>
@@ -324,6 +325,11 @@ async function Confirmation({ order }: { order: OrderView }) {
               {paymentLines.map((line) => (
                 <span key={line} className={styles.block}>
                   {line}
+                </span>
+              ))}
+              {money.notes.map((sentence, index) => (
+                <span key={index} className={styles.block}>
+                  <Typeset text={sentence} />
                 </span>
               ))}
             </p>
@@ -491,14 +497,16 @@ async function youMayAlsoLike(order: OrderView, low: LowStock): Promise<{ produc
 
 /**
  * An order that will not be delivered: its payment window closed or the shopper checked out the
- * same bag again (nothing was charged and the items went back on sale; a payment `received` too late
+ * same bag again (nothing was charged and the items went back on sale; a payment received too late
  * is refunded), or it was cancelled after it was placed.
  */
-async function NotCompleted({ number, reason, received }: { number: string; reason: 'expired' | 'replaced' | 'cancelled'; received: Paise }) {
+async function NotCompleted({ order, reason }: { order: OrderView; reason: 'expired' | 'replaced' | 'cancelled' }) {
+  const { number } = order
   const settings = await getSettings()
   const cs = settings.contact.clientServices
   const { phoneHref } = derivedSettings(settings)
   const { refundWindow } = settings.policies.promises
+  const money = orderMoney(order, refundWindow)
   return (
     <div className={styles.page}>
       <div className={styles.intro}>
@@ -506,14 +514,14 @@ async function NotCompleted({ number, reason, received }: { number: string; reas
         <p className={styles.lead}>
           {reason === 'cancelled' ? (
             <>
-              Order <span className="unbroken">{number}</span> has been cancelled. Any payment made will be refunded to your original payment method within {refundWindow}.
+              Order <span className="unbroken">{number}</span> has been cancelled. {cancelledRefund(money, refundWindow)}
               If you have any questions, please call customer care on <a href={phoneHref}>{cs.phone}</a>, {cs.hours}.
             </>
-          ) : received ? (
+          ) : money.late ? (
             <>
-              We received your payment of <Price amount={received} className={styles.inherit} /> after{' '}
+              We received your payment of <Price amount={money.late} className={styles.inherit} /> after{' '}
               {reason === 'replaced' ? 'you had placed a new order' : 'your payment session had expired'}, so order <span className="unbroken">{number}</span> has been cancelled.
-              The full amount will be refunded to your original payment method within {refundWindow}.
+              {money.refundedInFull ? 'The full amount has been refunded.' : `The full amount will be refunded to your original payment method within ${refundWindow}.`}
               {reason === 'replaced' ? '' : ' You can place your order again from your bag.'}
             </>
           ) : (

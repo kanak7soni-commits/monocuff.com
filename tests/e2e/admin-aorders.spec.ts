@@ -305,6 +305,11 @@ test.describe('orders in the office', () => {
     expect(await stockNow()).toBe(before + 1)
     expect((await latestMessage('ananya.rao@gmail.com', 'order-cancelled')).body).toContain('has been cancelled at your request')
 
+    // The customer's page keeps what was paid, and says it will be refunded.
+    const ananya = await customer(browser, `/account/orders/${order.number}`, viewport)
+    await expect(main(ananya)).toContainText(/Paid ₹[\d,]+ by card/)
+    await expect(main(ananya)).toContainText(/We will refund ₹[\d,]+ to your card ending 1111 within 5 to 7 working days\./)
+
     // The refund waits to be paid, then goes back to the card.
     await expect(main(arjun).getByText('Refund due.', { exact: true })).toBeVisible()
     await main(arjun).getByRole('button', { name: /^Pay refund of ₹[\d,]+$/ }).click()
@@ -315,6 +320,11 @@ test.describe('orders in the office', () => {
     await expect(chips(arjun)).toContainText('Refunded')
     const refunded = await latestMessage('ananya.rao@gmail.com', 'refund-issued')
     expect(refunded.body).toContain(`for your Stitchford order ${order.number} to your card ending 1111`)
+    await ananya.reload()
+    await expect(main(ananya)).toContainText('This order has been cancelled. Your payment has been refunded in full.')
+    await expect(main(ananya)).toContainText(/₹[\d,]+ refunded to your card ending 1111 on \d+ [A-Z][a-z]+\./)
+    await check(ananya)
+    await ananya.context().close()
     await check(arjun)
     await arjun.context().close()
   })
