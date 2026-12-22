@@ -417,7 +417,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 | `/admin/orders` | `q` (number, name, mobile, email), `status` (an order status), `payment` (a payment status or `refund_due`), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `total`, `dir` `asc` \| `desc`, `page` |
 | `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `amount`, `dir`, `page` |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
-| `/admin/stock/movements` | `q` (product or SKU), `reason`, `staff`, `from`, `to`, `page` |
+| `/admin/stock/movements` | `q` (product, colour or SKU), `reason`, `by` (a staff id), `page` |
 | `/admin/customers` | `q` (name, mobile, email, order number), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
 | `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `waiting` \| `sent`, `page` |
 

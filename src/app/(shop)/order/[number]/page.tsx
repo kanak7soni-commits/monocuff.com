@@ -17,6 +17,7 @@ import {
   paymentMethodName,
   REPLACED_BY_NEW_ORDER,
 } from '@/lib/order-summary'
+import { NO_RETURNS_ORDER, noReturnsIn } from '@/lib/refunds'
 import { cardImageSizes, stockLine } from '@/lib/product-display'
 import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
@@ -112,6 +113,7 @@ async function Confirmation({ order }: { order: OrderView }) {
   const paid = order.payments.find((p) => p.status === 'captured') ?? null
   const signedIn = Boolean(order.userId)
   const a = order.shippingAddress
+  const noReturns = noReturnsIn(order.lines)
   const [rows, active, onSale] = await Promise.all([orderSummaryRows(order.lines), getAllProductSlugs(), getProductSlugs()])
   // Order lines are what was sold and always show; a piece whose side is turned off keeps its
   // photograph, name and price, without a link to a page that is not on the shop (§13.4). (Other
@@ -272,11 +274,14 @@ async function Confirmation({ order }: { order: OrderView }) {
                   4
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>Free returns and exchanges within {orderReturnDays(order)} days</span>
+                  <span className={styles.stepTitle}>{noReturns === 'all' ? 'If an item is faulty' : `Free returns and exchanges within ${orderReturnDays(order)} days`}</span>
                   <span className={styles.stepBody}>
-                    {signedIn
-                      ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
-                      : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'}
+                    {noReturns === 'all'
+                      ? `${NO_RETURNS_ORDER} ${signedIn ? 'Request a return from your account' : 'Please contact customer care'} within ${orderReturnDays(order)} days of delivery.`
+                      : signedIn
+                        ? 'If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.'
+                        : 'If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.'}
+                    {noReturns === 'some' ? ' Items marked as not returnable can be returned only if they are faulty or not what you ordered.' : ''}
                   </span>
                 </span>
               </li>
