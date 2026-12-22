@@ -9,14 +9,14 @@ import styles from './catalogue.module.css'
 export interface WordHistoryProps {
   entity: WordOwner
   entityId: string
-  /** Its names and words now, by field: one that already reads as an entry had it needs no Put back. */
+  /** Its names and words now, by field: one that already reads as an entry had it needs no Restore. */
   current: Readonly<Record<string, unknown>>
   canEdit: boolean
 }
 
 const quoted = (text: string | null) => (text ? `“${text}”` : 'blank')
 
-/** The History of a category, a fabric or a collection: what changed, by whom, and each name and text from … to …, with Put back. */
+/** The History of a category, a fabric or a collection: what changed, by whom, and each name and text from … to …, with Restore. */
 export async function WordHistory({ entity, entityId, current, canEdit }: WordHistoryProps) {
   const history = await listActions({ entity, entityId: await historyIds(entity, entityId) }, { limit: 30 })
   return (

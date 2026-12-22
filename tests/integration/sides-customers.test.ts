@@ -266,8 +266,8 @@ describe('Notify me and the back-in-stock messages', () => {
 
     const message = { channel: 'email', recipient: 'rohan@example.in', template: 'back-in-stock', nextAttemptAt: sql`now()` } as const
     await db.insert(outbox).values([
-      { ...message, subject: 'The Wrap Dress, size L, is back in stock', body: 'The Wrap Dress, size L, is back in stock. You can order it at http://localhost:3000/products/the-wrap-dress.' },
-      { ...message, subject: 'The Oxford Shirt in White, size 3XL, is back in stock', body: 'The Oxford Shirt in White, size 3XL, is back in stock. You can order it at http://localhost:3000/products/the-oxford-shirt.' },
+      { ...message, productSlug: 'the-wrap-dress', subject: 'The Wrap Dress, size L, is back in stock', body: 'The Wrap Dress, size L, is back in stock. You can order it at http://localhost:3000/products/the-wrap-dress.' },
+      { ...message, productSlug: 'the-oxford-shirt', subject: 'The Oxford Shirt in White, size 3XL, is back in stock', body: 'The Oxford Shirt in White, size 3XL, is back in stock. You can order it at http://localhost:3000/products/the-oxford-shirt.' },
     ])
     const sent: (string | null)[] = []
     await sendDueMessages({

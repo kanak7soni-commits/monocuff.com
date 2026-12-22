@@ -552,8 +552,8 @@ export function ItemSteps({ detail, line, sizes, role, reach }: { detail: OrderD
           <p>
             {order.discount ? 'The items that stay keep their share of the discount already given, even if the order no longer meets its conditions. ' : ''}
             {order.deliveryFee || order.codFee ? 'The fees stay as charged. ' : ''}
-            {money.refundable > 0 ? (
-              `What was paid for the item${order.discount ? ', after its share of the discount,' : ''} becomes a refund to pay.`
+            {money.payments.some((p) => p.refundable > 0 && !p.refundDue) ? (
+              `What was paid for the item${order.discount ? ', after its share of the discount,' : ''} is then due as a refund.`
             ) : order.paymentMethod === 'cod' ? (
               'The amount to collect on delivery is reduced.'
             ) : (

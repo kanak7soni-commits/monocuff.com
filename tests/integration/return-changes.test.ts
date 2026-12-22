@@ -6,12 +6,14 @@ import { actor, auditOf, deliver, nextAwb, orderOf, packAndShip, place, sent, se
 import { isActiveReturn } from '@/app/(shop)/account/orders-data'
 import { guestRef } from '@/lib/admin-customers'
 import { auditDetail, itemsToSendBack, newSizesToSend, type ReturnFacts } from '@/lib/admin-orders'
+import { asSeen } from '@/lib/admin-products'
 import { addDays } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { policiesFromForm, policiesToForm } from '@/lib/site/settings-forms'
 import type { PoliciesSettings } from '@/lib/site/settings'
 import { listAccountReturns } from '@/server/account'
 import { eraseByStaff } from '@/server/admin/customer-changes'
+import { exportReturns } from '@/server/admin/order-export'
 import { navigationCounts, overviewWork } from '@/server/admin/overview'
 import { issueRefund } from '@/server/admin/refunds'
 import {
@@ -22,6 +24,7 @@ import {
   closeReturn,
   customerSends,
   getBookable,
+  pickupSeen,
   saveRefundAccount,
   sendBackRefused,
   sendNewSize,
@@ -250,6 +253,51 @@ describe('changing a return', () => {
     expect(await retOf(number)).toMatchObject({ sentBy: 'pickup', pickupDate: day, exchangeAt: 'pickup' })
   })
 
+  it('is refused from a page opened before a colleague’s change, which it would undo', async () => {
+    const [m, l] = [await linen('M'), await linen('L')]
+    await setStock(l.id, 3)
+    const order = await delivered([{ id: m.id }])
+    const number = await returned(order)
+    const [neha, arjun] = [await actor('assistant'), await actor('manager')]
+    /** The fields of Change pickup as a page opened now fills them, and what it sends back with them. */
+    const opened = async () => {
+      const ret = await retOf(number)
+      const at = ret.pickupAddress
+      return { number, seen: pickupSeen(ret), pickupDate: ret.pickupDate ?? '', carrier: ret.carrier ?? '', awb: ret.awb ?? '', fullName: at.fullName, mobile: at.mobile, line1: at.line1, line2: at.line2, landmark: at.landmark ?? '', city: at.city, pin: at.pin }
+    }
+    const changedBy = (who: string) => ({ ok: false, conflict: true, message: expect.stringMatching(new RegExp(`^${who} changed this return at \\d.*\\. Open the latest version to see their changes\\.$`)) })
+
+    // Neha's page is open when Arjun corrects the address; she then adds a landmark.
+    const page = await opened()
+    expect(await changePickup(arjun, { ...page, line1: '9 Hill Road', line2: 'Bandra West', city: 'Mumbai', pin: '400050' })).toMatchObject({ ok: true })
+    const saved = await retOf(number)
+    expect(await changePickup(neha, { ...page, landmark: 'Opposite the park' })).toEqual(changedBy('Arjun Shah'))
+    expect(await customerSends(neha, { number, seen: page.seen, carrier: 'DTDC', awb: 'D1234567' })).toEqual(changedBy('Arjun Shah'))
+    expect(await retOf(number)).toEqual(saved)
+    expect(await sent(order.email, 'return-pickup-changed')).toHaveLength(1)
+    expect(await sent(order.email, 'return-sent-by-customer')).toHaveLength(0)
+    // On the latest version, both changes stay.
+    expect(await changePickup(neha, { ...(await opened()), landmark: 'Opposite the park' })).toMatchObject({ ok: true })
+    expect((await retOf(number)).pickupAddress).toMatchObject({ line1: '9 Hill Road', landmark: 'Opposite the park', pin: '400050' })
+
+    // The customer sends it: an old page neither books a pickup again, nor takes the courier's details away.
+    const before = await opened()
+    expect(await customerSends(neha, { number, seen: before.seen, carrier: '', awb: '' })).toMatchObject({ ok: true })
+    expect(await changePickup(arjun, before)).toMatchObject({ ok: false, conflict: true, message: expect.stringContaining(' changed this return at ') })
+    const parcel = { number, seen: (await opened()).seen, carrier: '', awb: '' }
+    expect(await customerSends(arjun, { ...parcel, carrier: 'DTDC', awb: 'D1234567' })).toMatchObject({ ok: true })
+    expect(await customerSends(neha, { ...parcel, carrier: 'Blue Dart' })).toEqual(changedBy('Arjun Shah'))
+    expect(await retOf(number)).toMatchObject({ sentBy: 'customer', carrier: 'DTDC', awb: 'D1234567' })
+
+    // An item's outcome: the customer asked Arjun for the refund, and an old page still offers another size.
+    const [line] = await linesOf(number)
+    expect(await changeReturnItem(neha, { number, lineId: line!.id, seen: asSeen(null), outcome: 'L' })).toMatchObject({ ok: true })
+    const item = { number, lineId: line!.id, seen: asSeen('L') }
+    expect(await changeReturnItem(arjun, { ...item, outcome: 'refund' })).toMatchObject({ ok: true })
+    expect(await changeReturnItem(neha, { ...item, outcome: 'M' })).toEqual(changedBy('Arjun Shah'))
+    expect((await linesOf(number))[0]!.exchangeSize).toBeNull()
+  })
+
   it('sends the new size on its own once the old one is back, and that completes the exchange', async () => {
     const [m, l] = [await linen('M'), await linen('L')]
     await setStock(l.id, 3)
@@ -413,6 +461,8 @@ describe('a return with an item to refund and a new size to send', () => {
     expect(await retOf(number)).toMatchObject({ status: 'received', refundAmount: second })
     expect((await sent(order.email, 'return-changed'))[0]!.body).toContain(`We will refund ${formatINR(second)} to your card ending 1111.`)
     expect(await theirs()).toMatchObject({ status: 'received', refundAmount: first + second, refundedBefore: first, refundExpectedBy: null, refundedAt: null, lines: [{ inRefund: false }, { inRefund: true }] })
+    // Nor does the download say that the amount still due was refunded with the first.
+    expect(await exportReturns({ q: number })).toMatchObject([{ status: 'Received', refundAmount: second, refundedAt: null }])
     expect(await sendNewSize(neha, parcel)).toMatchObject({ ok: false, message: `Return ${number} has no new size to send.` })
     const pay = (amount: number) => refundReturn(arjun, { number, amount: inRupees(amount), method: 'original' })
     expect(await pay(first + second)).toMatchObject({ ok: false, fieldErrors: { amount: `The maximum refund for this return is ${formatINR(second)}, the value of the items returned for a refund.` } })
@@ -420,6 +470,7 @@ describe('a return with an item to refund and a new size to send', () => {
     expect(await retOf(number)).toMatchObject({ status: 'refunded', refundAmount: first + second })
     expect((await orderOf(order.number)).paymentStatus).toBe('refunded')
     expect(await theirs()).toMatchObject({ status: 'refunded', refundAmount: first + second, refundedBefore: first })
+    expect(await exportReturns({ q: number })).toMatchObject([{ status: 'Refunded', refundAmount: first + second, refundedAt: expect.any(Date) }])
     expect(isActiveReturn(await theirs(), later)).toBe(false)
     // Each refund's credit note is for its own item.
     expect((await creditNotesOf(order.id)).map((note) => [note.amount, note.rows.map((r) => [r.row, r.quantity, r.total])])).toEqual([

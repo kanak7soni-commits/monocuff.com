@@ -48,7 +48,7 @@ Your Stitchford order SF-0418 has been changed. Size M has been changed to size 
 ── order-items-changed, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been changed
 
-Your Stitchford order SF-0418 has been changed. The Oxford Shirt in Sky, size M, has been removed. The new total is ₹799. We will refund ₹799 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+Your Stitchford order SF-0418 has been changed. The Oxford Shirt in Sky, size M, has been removed. The new total is ₹799. We will refund ₹799 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -56,7 +56,7 @@ Stitchford customer care
 
 ── order-items-changed, sms to +919820041873
 
-Your Stitchford order SF-0418 has been changed. The Oxford Shirt in Sky, size M, has been removed. The new total is ₹799. We will refund ₹799 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+Your Stitchford order SF-0418 has been changed. The Oxford Shirt in Sky, size M, has been removed. The new total is ₹799. We will refund ₹799 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order items changed, cash on delivery
 
@@ -93,7 +93,7 @@ Your Stitchford order SF-0418 has been changed. The Oxford Shirt in Sky, size M,
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-Your Stitchford order SF-0418 has been cancelled at your request. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+Your Stitchford order SF-0418 has been cancelled at your request. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -101,7 +101,7 @@ Stitchford customer care
 
 ── order-cancelled, sms to +919820041873
 
-Your Stitchford order SF-0418 has been cancelled at your request. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+Your Stitchford order SF-0418 has been cancelled at your request. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order cancelled, customer, not paid
 
@@ -123,7 +123,7 @@ Your Stitchford order SF-0418 has been cancelled at your request. You have not b
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -131,7 +131,7 @@ Stitchford customer care
 
 ── order-cancelled, sms to +919820041873
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order cancelled, unavailable, not paid
 
@@ -153,7 +153,7 @@ We are sorry, but we have had to cancel your Stitchford order SF-0418 because an
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because Delhivery cannot deliver to the address provided. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because Delhivery cannot deliver to the address provided. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -161,7 +161,7 @@ Stitchford customer care
 
 ── order-cancelled, sms to +919820041873
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because Delhivery cannot deliver to the address provided. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because Delhivery cannot deliver to the address provided. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order cancelled, undeliverable, not paid
 
@@ -183,7 +183,7 @@ We are sorry, but we have had to cancel your Stitchford order SF-0418 because De
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because we could not confirm your payment. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because we could not confirm your payment. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -191,7 +191,7 @@ Stitchford customer care
 
 ── order-cancelled, sms to +919820041873
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because we could not confirm your payment. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because we could not confirm your payment. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order cancelled, payment, not paid
 
@@ -213,7 +213,7 @@ We are sorry, but we have had to cancel your Stitchford order SF-0418 because we
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier could not deliver it. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier could not deliver it. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -221,7 +221,7 @@ Stitchford customer care
 
 ── order-cancelled, sms to +919820041873
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier could not deliver it. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier could not deliver it. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order cancelled, undelivered, not paid
 
@@ -243,7 +243,7 @@ We are sorry, but we have had to cancel your Stitchford order SF-0418 because th
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier has lost the parcel. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier has lost the parcel. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -251,7 +251,7 @@ Stitchford customer care
 
 ── order-cancelled, sms to +919820041873
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier has lost the parcel. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier has lost the parcel. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order cancelled, lost, not paid
 
@@ -273,7 +273,7 @@ We are sorry, but we have had to cancel your Stitchford order SF-0418 because th
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+We are sorry, but we have had to cancel your Stitchford order SF-0418. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -281,7 +281,7 @@ Stitchford customer care
 
 ── order-cancelled, sms to +919820041873
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford order SF-0418. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ order cancelled, other, not paid
 
@@ -298,12 +298,27 @@ Stitchford customer care
 
 We are sorry, but we have had to cancel your Stitchford order SF-0418. You have not been charged. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
+════ order cancelled, already refunded
+
+── order-cancelled, email to ananya.rao@gmail.com
+Subject: Your order SF-0418 has been cancelled
+
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier could not deliver it. Your payment of ₹1,598 has been refunded in full.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── order-cancelled, sms to +919820041873
+
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because the courier could not deliver it. Your payment of ₹1,598 has been refunded in full. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+
 ════ order cancelled, on WhatsApp, with a number of its own
 
 ── order-cancelled, email to ananya.rao@gmail.com
 Subject: Your order SF-0418 has been cancelled
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call us on +91 22 6900 0418 or WhatsApp +91 98200 11223 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -311,4 +326,4 @@ Stitchford customer care
 
 ── order-cancelled, whatsapp to +919820041873
 
-We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and email you when the refund has been issued. If you have any questions, please call us on +91 22 6900 0418 or WhatsApp +91 98200 11223.
+We are sorry, but we have had to cancel your Stitchford order SF-0418 because an item in it is no longer available. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call us on +91 22 6900 0418 or WhatsApp +91 98200 11223.

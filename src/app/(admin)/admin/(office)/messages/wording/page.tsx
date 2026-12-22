@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { CHANNEL_LABELS } from '@/lib/admin-messages'
-import { CHOSEN, compose, EMAIL_SETTINGS_LABEL, isMessageOn, isReworded, MESSAGE_GROUPS, MESSAGE_KINDS, messageEnds, messagePartLabel, messageSender, type MessageKind } from '@/lib/site/messages'
+import { CHOSEN, compose, EMAIL_SETTINGS_LABEL, isMessageOn, isReworded, MESSAGE_GROUPS, MESSAGE_KINDS, messageEnds, messagePartLabel, messagesNotInUse, messageSender, type MessageKind } from '@/lib/site/messages'
 import { getSettings } from '@/server/site'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
@@ -46,13 +46,19 @@ async function Wording() {
   const ends = messageEnds(published)
   const store = samples['account-closed'].email
   const channels = (kind: MessageKind) => kind.channels.filter((channel) => channel !== 'whatsapp' || whatsapp).map((channel) => CHANNEL_LABELS[channel])
+  const notInUse = messagesNotInUse(published)
   const waitingChip = <Chip tone="attention">{scheduledAt ? 'Scheduled' : 'Unpublished changes'}</Chip>
   return (
     <>
       <div className={styles.lead}>
         <p className={styles.note}>
-          {readOnly ?? 'Open a message to edit its wording or to switch it off. All messages share one draft, so publishing one publishes them all.'}
+          {readOnly ?? 'Open a message to edit its wording or to switch it off. Publishing one message also publishes the changes saved for the others.'}
         </p>
+        {notInUse.length ? (
+          <Notice tone="error" title="Some of your wording is not in use.">
+            The original wording is sent instead for {notInUse.map(messagePartLabel).join(', ')}. Correct your text there and publish it again.
+          </Notice>
+        ) : null}
         {hasDraft ? (
           <Notice tone="info" title={scheduledAt ? 'Scheduled changes.' : 'Unpublished changes.'}>
             {state} {waiting.length ? `Changed: ${waiting.map(messagePartLabel).join(', ')}.` : 'The draft matches the published version.'}
@@ -83,7 +89,7 @@ async function Wording() {
         <KeyValue
           items={[
             { label: 'From', value: `${name}, ${shop.from}` },
-            { label: 'Replies go to', value: replyTo },
+            { label: 'Reply address', value: replyTo },
             { label: 'Closing words', value: <span className={styles.lines}>{compose(ends.signOff, store)}</span> },
             { label: 'Line at the foot', value: compose(ends.footer, store) },
           ]}
@@ -119,7 +125,7 @@ async function Wording() {
                 header: 'Wording',
                 width: '17%',
                 cell: (kind) =>
-                  waiting.includes(kind.key) ? waitingChip : isReworded(published, kind.key) ? <Chip tone="positive">Changed</Chip> : <span className={styles.muted}>Original</span>,
+                  notInUse.includes(kind.key) ? <Chip tone="attention">Original in use</Chip> : waiting.includes(kind.key) ? waitingChip : isReworded(published, kind.key) ? <Chip tone="positive">Changed</Chip> : <span className={styles.muted}>Original</span>,
               },
               {
                 key: 'sent',

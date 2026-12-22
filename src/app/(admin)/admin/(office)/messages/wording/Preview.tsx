@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { emailHtml, type EmailLook } from '@/lib/email-html'
-import { compose, messageEnds, messageSender, smsLength, type Details, type MessageSettings } from '@/lib/site/messages'
+import { compose, messageEnds, messageSender, smsLength, specialInWords, type Details, type MessageSettings } from '@/lib/site/messages'
 import type { WordingScreen } from './load'
 import styles from './wording.module.css'
 
@@ -23,7 +23,7 @@ export function EmailPreview({ subject, text, value, details, look, shop }: { su
           </dd>
         </div>
         <div>
-          <dt>Replies to</dt>
+          <dt>Reply address</dt>
           <dd>{replyTo}</dd>
         </div>
         <div>
@@ -82,9 +82,6 @@ function EmailFrame({ html }: { html: string }) {
   return <iframe ref={frame} srcDoc={withoutLinks(opened)} title="Preview of the email" sandbox="allow-same-origin" className={styles.frame} style={{ height }} />
 }
 
-/** "₹ and ’", for the characters that make an SMS longer. */
-const listed = (characters: readonly string[]) => (characters.length < 2 ? characters.join('') : `${characters.slice(0, -1).join(', ')} and ${characters.at(-1)}`)
-
 /** A text message as it arrives, with its length as an SMS. */
 export function TextPreview({ text }: { text: string }) {
   const { characters, parts, special } = smsLength(text)
@@ -94,7 +91,7 @@ export function TextPreview({ text }: { text: string }) {
       <p className={styles.length}>
         As an SMS, this example has <span className="num">{characters}</span> characters and is charged as {parts} SMS.{' '}
         {special.length
-          ? `With ${listed(special)} in the text, an SMS holds 70 characters, or 67 for each part of a longer message, instead of 160 and 153.`
+          ? `With ${specialInWords(special)} in the text, an SMS holds 70 characters, or 67 for each part of a longer message, instead of 160 and 153.`
           : 'An SMS holds 160 characters, or 153 for each part of a longer message.'}
       </p>
     </div>

@@ -1,5 +1,5 @@
 {
-  "id": "54c4a8f0-4741-44de-8e6c-b237db2dd2d0",
+  "id": "9b5a895a-32da-40e6-adc2-0e836292bfc8",
   "prevId": "8b390db8-f1f0-42eb-aac4-5bcc6877c489",
   "version": "7",
   "dialect": "postgresql",
@@ -1638,13 +1638,6 @@
           "notNull": true,
           "default": false
         },
-        "online_only": {
-          "name": "online_only",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "total_limit": {
           "name": "total_limit",
           "type": "integer",
@@ -1664,27 +1657,8 @@
           "notNull": true,
           "default": "'{}'"
         },
-        "collection_id": {
-          "name": "collection_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "product_ids": {
-          "name": "product_ids",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "includes_sale": {
           "name": "includes_sale",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "shown": {
-          "name": "shown",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -1732,21 +1706,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "discounts_collection_id_collections_id_fk": {
-          "name": "discounts_collection_id_collections_id_fk",
-          "tableFrom": "discounts",
-          "tableTo": "collections",
-          "columnsFrom": [
-            "collection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "discounts_code_unique": {
@@ -1782,14 +1742,6 @@
         "discounts_limits_on_codes": {
           "name": "discounts_limits_on_codes",
           "value": "\"discounts\".\"kind\" = 'code' or (\"discounts\".\"total_limit\" is null and \"discounts\".\"customer_limit\" is null and not \"discounts\".\"first_order_only\")"
-        },
-        "discounts_shown_codes": {
-          "name": "discounts_shown_codes",
-          "value": "\"discounts\".\"kind\" = 'code' or not \"discounts\".\"shown\""
-        },
-        "discounts_covers_one_way": {
-          "name": "discounts_covers_one_way",
-          "value": "(cardinality(\"discounts\".\"category_ids\") > 0)::int + (\"discounts\".\"collection_id\" is not null)::int + (\"discounts\".\"product_ids\" is not null)::int <= 1"
         }
       },
       "isRLSEnabled": false
@@ -3016,20 +2968,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "delivery_discount": {
-          "name": "delivery_discount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "discount_online_only": {
-          "name": "discount_online_only",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "tax_total": {
           "name": "tax_total",
           "type": "integer",
@@ -3461,10 +3399,6 @@
         "orders_discount_within_goods": {
           "name": "orders_discount_within_goods",
           "value": "\"orders\".\"discount\" >= 0 and \"orders\".\"discount\" <= \"orders\".\"subtotal\""
-        },
-        "orders_delivery_discount_not_negative": {
-          "name": "orders_delivery_discount_not_negative",
-          "value": "\"orders\".\"delivery_discount\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -3622,6 +3556,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "product_slug": {
+          "name": "product_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

@@ -506,7 +506,7 @@ The courier could not deliver your Stitchford order SF-0418. The courier will tr
 ── delivery-attempted, email to ananya.rao@gmail.com
 Subject: We could not deliver your order SF-0418
 
-The courier could not deliver your Stitchford order SF-0418: the address is incomplete. The parcel is returning to us, and we will contact you about the next step.
+The courier could not deliver your Stitchford order SF-0418: the address is incomplete. The parcel is being returned to us, and we will contact you about the next step.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -514,14 +514,14 @@ Stitchford customer care
 
 ── delivery-attempted, sms to +919820041873
 
-The courier could not deliver your Stitchford order SF-0418: the address is incomplete. The parcel is returning to us, and we will contact you about the next step. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+The courier could not deliver your Stitchford order SF-0418: the address is incomplete. The parcel is being returned to us, and we will contact you about the next step. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ delivery attempted, the parcel comes back, no reason given
 
 ── delivery-attempted, email to ananya.rao@gmail.com
 Subject: We could not deliver your order SF-0418
 
-The courier could not deliver your Stitchford order SF-0418. The parcel is returning to us, and we will contact you about the next step.
+The courier could not deliver your Stitchford order SF-0418. The parcel is being returned to us, and we will contact you about the next step.
 
 If you have any questions, please call us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -529,7 +529,7 @@ Stitchford customer care
 
 ── delivery-attempted, sms to +919820041873
 
-The courier could not deliver your Stitchford order SF-0418. The parcel is returning to us, and we will contact you about the next step. If you have any questions, please call us on +91 22 6900 0418.
+The courier could not deliver your Stitchford order SF-0418. The parcel is being returned to us, and we will contact you about the next step. If you have any questions, please call us on +91 22 6900 0418.
 
 ════ order sent again
 
@@ -902,7 +902,7 @@ Your Stitchford order SF-0418 was delivered on Thursday 29 October. If an item d
 ════ delivery corrected
 
 ── delivery-corrected, email to ananya.rao@gmail.com
-Subject: Your order SF-0418 is still on its way
+Subject: A correction about your order SF-0418
 
 We informed you that your Stitchford order SF-0418 had been delivered. This was incorrect, and we apologise. Your order is still on its way. Track your order at http://localhost:3000/track
 
@@ -913,3 +913,18 @@ Stitchford customer care
 ── delivery-corrected, sms to +919820041873
 
 We informed you that your Stitchford order SF-0418 had been delivered. This was incorrect, and we apologise. Your order is still on its way. Track your order at http://localhost:3000/track
+
+════ delivery corrected, the parcel comes back
+
+── delivery-corrected, email to ananya.rao@gmail.com
+Subject: A correction about your order SF-0418
+
+We informed you that your Stitchford order SF-0418 had been delivered. This was incorrect, and we apologise. Your parcel is being returned to us, and we will contact you about the next step.
+
+If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
+
+Stitchford customer care
+
+── delivery-corrected, sms to +919820041873
+
+We informed you that your Stitchford order SF-0418 had been delivered. This was incorrect, and we apologise. Your parcel is being returned to us, and we will contact you about the next step.

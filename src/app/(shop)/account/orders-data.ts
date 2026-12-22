@@ -11,7 +11,7 @@ import { trackingNumberNote, type Reach } from '@/lib/updates'
 import type { AccountReturn } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import { customerReach } from '@/server/customer-reach'
-import { returnsThroughCare } from '@/lib/office-orders'
+import { customerHasInvoice, returnsThroughCare } from '@/lib/office-orders'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn } from '@/server/returns'
 import { sendsMessage } from '@/server/senders/updates'
@@ -46,6 +46,8 @@ export interface AccountOrder {
   returnsOpen: boolean
   /** Returns of this order are arranged with customer care (a replacement, a stall sale). */
   returnsByCare: boolean
+  /** The customer has its GST invoice, to view and print (a replacement has none). */
+  invoice: boolean
   /** "Arrives Tuesday 27 October", "Delivered on Tuesday 6 October" */
   headline: string
   /** "Confirmed. Arrives Thursday 29 October." */
@@ -115,6 +117,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     returnTerms: orderReturnTerms(order, policies),
     returnsOpen: Boolean(closes && closes > now) && !returnsThroughCare(order),
     returnsByCare: returnsThroughCare(order),
+    invoice: customerHasInvoice({ ...order, parcel: order.shipment?.state }),
     headline: deliveryHeadline(state, now),
     sentence: statusSentence(state, now),
     timeline: timelineFor({

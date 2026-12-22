@@ -158,7 +158,7 @@ async function listProductsIn(filter: ListFilter, ...key: ScopeKey): Promise<Pro
         ? [desc(products.price)]
         : sort === 'new'
           ? [desc(products.isNew), desc(firstOffered), asc(products.sort), asc(products.id)]
-          : [...(filter.category ? [sql`(select cp.sort from ${inPicked(filter.category)})`] : []), asc(products.sort)]
+          : [...(filter.category ? [sql`(select cp.sort from ${inPicked(filter.category)})`] : []), asc(products.sort), asc(products.id)]
 
   const rows = await db
     .select({

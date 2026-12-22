@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { Paise } from '@/lib/money'
+import { orderMoney } from '@/lib/order-payment'
 import {
   arrivalLabel,
   deliveryRowLabel,
@@ -47,6 +48,8 @@ export interface PaymentPageView {
   failureReason: string | null
   /** The money arrived after the order was given up, so it is refunded (receivedTooLate, src/lib/refunds.ts). */
   refundDue: boolean
+  /** All of it has been paid back since. */
+  refunded: boolean
   cardLast4: string | null
   /** "UPI, ananyarao@okicici" */
   methodDetail: string
@@ -126,6 +129,7 @@ export async function getPaymentPage(paymentId: string, now = new Date()): Promi
     serverNow: now.toISOString(),
     failureReason: payment.failureReason,
     refundDue: receivedTooLate([payment]) > 0,
+    refunded: orderMoney(order, settings.policies.promises.refundWindow).refundedInFull,
     cardLast4: payment.cardLast4,
     methodDetail: paymentMethodDetail(payment),
     hostedPageUrl: payment.method === 'card' || payment.method === 'netbanking' ? (provider.hostedPageUrl?.(payment.id) ?? null) : null,

@@ -4,7 +4,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
-import { orders, outbox, payments, products, users, variants } from '@/server/db/schema'
+import { orders, outbox, payments, products, refunds, users, variants } from '@/server/db/schema'
 import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction } from '@/app/actions/payments'
 import { addToBag, getCart } from '@/server/cart'
@@ -399,9 +399,12 @@ describe('checking out the same bag again', () => {
     expect(late!.status).toBe('cancelled')
     expect(late!.events.map((e) => e.type)).toEqual(expect.arrayContaining(['captured', REFUND_DUE]))
     // Its page says the payment will be refunded, and no longer that nothing was charged.
-    expect(await getPaymentPage(first.paymentId!)).toMatchObject({ status: 'cancelled', refundDue: true, order: { payable: false } })
+    expect(await getPaymentPage(first.paymentId!)).toMatchObject({ status: 'cancelled', refundDue: true, refunded: false, order: { payable: false } })
     expect(await paymentStatusAction(first.paymentId!)).toMatchObject({ status: 'cancelled', refundDue: true })
-    expect(await getPaymentPage(second.paymentId!)).toMatchObject({ refundDue: false })
+    expect(await getPaymentPage(second.paymentId!)).toMatchObject({ refundDue: false, refunded: false })
+    // Once the refund is paid, the page says that.
+    await db.insert(refunds).values({ orderId: late!.orderId, paymentId: late!.id, amount: late!.amount, method: 'original', reason: REFUND_DUE, status: 'processed', processedAt: new Date() })
+    expect(await getPaymentPage(first.paymentId!)).toMatchObject({ refundDue: true, refunded: true })
   })
 
   it('keeps the earlier order open when the new one is refused', async () => {

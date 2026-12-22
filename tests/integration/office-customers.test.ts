@@ -5,6 +5,7 @@ import { asBrowser, newBrowser } from './setup'
 import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, setStock, stockOf, variant } from './office-orders'
 import { guestRef } from '@/lib/admin-customers'
 import { auditDetail, istDateTimeValue } from '@/lib/admin-orders'
+import { asSeen } from '@/lib/admin-products'
 import { updateDetails } from '@/server/account'
 import { listActions } from '@/server/admin/audit'
 import { recordComplaint } from '@/server/admin/complaints'
@@ -117,6 +118,27 @@ describe('editing a customer', () => {
     // The name alone signs nobody out and tells nobody.
     expect(await db.select().from(sessions).where(eq(sessions.userId, customer.id))).toHaveLength(1)
     expect(await sent(customer.mobile, 'mobile-changed')).toHaveLength(0)
+  })
+
+  it('is refused from a page opened before the details were changed, which it would undo', async () => {
+    const customer = await account()
+    const [arjun, now] = [await actor('manager'), contact()]
+    const seen = async () => {
+      const { name, mobile, email } = (await getCustomer(customer.id))!
+      return asSeen(name, mobile, email)
+    }
+    const page = { customer: customer.id, seen: await seen(), name: 'Meera Iyer', mobile: customer.typed, email: customer.email, reason: 'Requested by phone' }
+    expect(await editCustomer(await actor('owner'), { ...page, mobile: now.typed })).toMatchObject({ ok: true })
+    // Arjun's page still has the old number, and he corrects the name.
+    const changed = { ok: false, conflict: true, message: 'These details have been changed since you opened them. Open the latest version to see the changes.' }
+    expect(await editCustomer(arjun, { ...page, name: 'Meera Rao' })).toEqual(changed)
+    expect(await db.select().from(users).where(eq(users.id, customer.id))).toMatchObject([{ name: 'Meera Iyer', mobile: now.mobile }])
+    expect(await sent(customer.mobile, 'mobile-changed')).toHaveLength(1)
+    const latest = { ...page, seen: await seen(), mobile: now.typed }
+    // The customer may change them too, in their account.
+    await db.update(users).set({ name: 'Meera S. Iyer' }).where(eq(users.id, customer.id))
+    expect(await editCustomer(arjun, { ...latest, name: 'Meera Rao' })).toEqual(changed)
+    expect(await editCustomer(arjun, { ...latest, seen: await seen(), name: 'Meera Rao' })).toMatchObject({ ok: true })
   })
 
   it('tells both numbers of a new mobile, signs the customer out, and keeps their choices', async () => {

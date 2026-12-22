@@ -5,7 +5,7 @@ import { DataTable } from '@/ui/admin/DataTable'
 import { BringBack } from './editor-parts'
 import styles from './pages.module.css'
 
-/** The pages or stories removed, at the end of their list, each with Bring back as a draft. Nothing while none is. */
+/** The pages or stories removed, at the end of their list, each with Restore as a draft. Nothing while none is. */
 export function Removed({ kind, items, canEdit, now }: { kind: 'page' | 'story'; items: readonly RemovedItem[]; canEdit: boolean; now: Date }) {
   if (!items.length) return null
   const what = kind === 'page' ? 'pages' : 'stories'
