@@ -5,7 +5,8 @@ All customer-facing copy for the help, legal and house pages and the journal, an
 **These files are the store's starting content.** The office now manages the site's words
 (src/server/site/README.md): a fresh database is loaded with what is here, and any value missing
 or failing its checks falls back to it. Edit these files to reskin a store before its first
-deployment; afterwards, use the office. Each file builds its words from a facts object `f`
+deployment; afterwards, use the office. A correction made here reaches a live shop with its next
+deployment wherever nobody has saved that part in the office (src/server/site/follow.ts). Each file builds its words from a facts object `f`
 (`helpPagesWith(f)`, `legalPagesWith(f)`, `housePagesWith(f)`, `journalIndexWith(f)`,
 `campaignsWith(f)`, `servicesWith(f)`, `collectionWordsWith(f)`; the journal's stories hold no fact
 now, so `buildJournalStories()` takes none): with the

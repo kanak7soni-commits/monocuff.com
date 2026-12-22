@@ -1,17 +1,20 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { count, eq, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, isNull, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sellerSnapshot } from '@/lib/invoice'
 import { startingSettings } from '@/lib/site/starting-settings'
+import { CATEGORIES, FABRICS, PRODUCTS } from '@/server/data/catalogue'
 import { saveDocument } from '@/server/admin/site/documents'
 import { db } from '@/server/db/client'
-import { orders, products, refunds, returns, staff, staffActions, users } from '@/server/db/schema'
+import { categories, contentPages, contentRevisions, fabrics, journalStories, orders, productImages, products, refunds, returns, siteDocuments, staff, staffActions, users } from '@/server/db/schema'
+import { startingPages, startingStories } from '@/server/site/starting-content'
 import { readStoredSettings } from '@/server/site/stored'
 
 /*
  * scripts/setup-db.ts, as every deployment runs it, against a real database: sample data only ever
  * goes into a brand-new, empty database, so no deployment deletes anything (a shop that started with
- * an empty catalogue keeps its owner and its content); orders placed before each order kept its
+ * an empty catalogue keeps its owner and its content); what nobody has changed in the office takes
+ * the words of the version deployed, and nothing else does; orders placed before each order kept its
  * seller and return window are given the starting content's, once; and the destructive seed refuses
  * to run on a host.
  */
@@ -86,6 +89,74 @@ describe('every deployment’s database setup', () => {
     const second = setup()
     expect(second).toMatch(/The catalogue has \d+ products; nothing to load\./)
     expect(await countOf(users)).toBe(before)
+  }, 120_000)
+
+  it('gives what nobody has changed in the office the words of this version, and leaves everything else', async () => {
+    // A shop loaded by an earlier version, whose owner has since worked on a few things.
+    const [owner] = await db
+      .insert(staff)
+      .values({ email: 'owner@example.in', name: 'Asha Rao', role: 'owner', passwordHash: 'x', mustChangePassword: false })
+      .returning({ id: staff.id, role: staff.role })
+    const saved = await saveDocument(owner!, 'settings.store', { ...startingSettings.store, season: 'Spring 2027' }, 1, { publish: true })
+    expect(saved.ok).toBe(true)
+    const earlier = 'Words of an earlier version'
+    const heading = JSON.stringify(earlier)
+    await db.execute(sql`update site_documents set published = jsonb_set(published, '{heroTitle}', ${heading}::jsonb) where key = 'home.men'`)
+    await db.execute(sql`update content_pages set published = jsonb_set(published, '{title}', ${heading}::jsonb) where href in ('/about', '/help/returns')`)
+    await db.execute(sql`update content_pages set draft = published where href = '/help/returns'`)
+    await db.execute(sql`update journal_stories set published = jsonb_set(published, '{title}', ${heading}::jsonb)`)
+    await db.update(categories).set({ description: earlier })
+    await db.update(categories).set({ version: 2, updatedBy: owner!.id, hidden: true }).where(eq(categories.slug, 'linen-shirts'))
+    await db.update(categories).set({ hidden: true }).where(eq(categories.slug, 'denim-shirts'))
+    await db.update(fabrics).set({ description: earlier })
+    await db.update(fabrics).set({ version: 2, updatedBy: owner!.id }).where(eq(fabrics.slug, 'chambray'))
+    await db.update(products).set({ summary: earlier, price: 77700 })
+    await db.update(productImages).set({ alt: earlier })
+    const [oxford] = await db.select().from(products).where(eq(products.slug, 'the-oxford-shirt'))
+    const [linen] = await db.select().from(products).where(eq(products.slug, 'the-linen-shirt'))
+    await db.insert(staffActions).values([
+      { staffId: owner!.id, action: 'product.updated', entity: 'product', entityId: oxford!.slug, detail: { productId: oxford!.id } },
+      { staffId: owner!.id, action: 'product.price_changed', entity: 'product', entityId: linen!.slug, detail: { productId: linen!.id } },
+    ])
+
+    expect(setup()).toMatch(/Brought to this version’s words, as nobody has changed them in the office: \d+ settings, pages and stories, and \d+ categories, fabrics and products\./)
+
+    // Untouched: this version's words, in the history's first version too.
+    const [home] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'home.men'))
+    expect(JSON.stringify(home!.published)).not.toContain(earlier)
+    expect(home!.version).toBe(1)
+    const [first] = await db.select().from(contentRevisions).where(and(eq(contentRevisions.kind, 'document'), eq(contentRevisions.ref, 'home.men')))
+    expect(first!.snapshot).toEqual(home!.published)
+    const page = async (href: string) => (await db.select().from(contentPages).where(eq(contentPages.href, href)))[0]!
+    expect((await page('/about')).published).toEqual(JSON.parse(JSON.stringify(startingPages().find((p) => p.href === '/about')!.document)))
+    for (const story of await db.select().from(journalStories)) expect(story.published).toEqual(JSON.parse(JSON.stringify(startingStories().find((s) => s.slug === story.slug)!.document)))
+    const category = async (slug: string) => (await db.select().from(categories).where(eq(categories.slug, slug)))[0]!
+    expect((await category('oxford-shirts')).description).toBe(CATEGORIES.find((c) => c.slug === 'oxford-shirts')!.description)
+    // Whether a category is shown is never the code's to say.
+    expect(await category('denim-shirts')).toMatchObject({ hidden: true, description: CATEGORIES.find((c) => c.slug === 'denim-shirts')!.description })
+    const fabric = async (slug: string) => (await db.select().from(fabrics).where(eq(fabrics.slug, slug)))[0]!
+    expect((await fabric('oxford-cotton')).description).toBe(FABRICS.find((f) => f.slug === 'oxford-cotton')!.description)
+    const product = async (slug: string) => (await db.select().from(products).where(eq(products.slug, slug)))[0]!
+    // A new price is not a change of the words, and stays.
+    expect(await product('the-linen-shirt')).toMatchObject({ summary: PRODUCTS.find((p) => p.slug === 'the-linen-shirt')!.summary, price: 77700 })
+    const alts = async (id: number) => (await db.select({ alt: productImages.alt }).from(productImages).where(eq(productImages.productId, id))).map((i) => i.alt)
+    expect(await alts(linen!.id)).not.toContain(earlier)
+
+    // Changed by staff, or waiting as a draft: as they were left.
+    expect((await readStoredSettings()).store.season).toBe('Spring 2027')
+    expect((await page('/help/returns')).published).toMatchObject({ title: earlier })
+    expect(await category('linen-shirts')).toMatchObject({ hidden: true, description: earlier })
+    expect((await fabric('chambray')).description).toBe(earlier)
+    expect((await product('the-oxford-shirt')).summary).toBe(earlier)
+    expect(new Set(await alts(oxford!.id))).toEqual(new Set([earlier]))
+
+    // Once is enough; and a version older than the database leaves its words alone.
+    expect(setup()).not.toContain('Brought to this version’s words')
+    await db.execute(sql`update site_documents set published = jsonb_set(published, '{heroTitle}', ${heading}::jsonb) where key = 'home.men'`)
+    await db.execute(sql`insert into drizzle.__drizzle_migrations (hash, created_at) values ('from-a-newer-version', 4102444800000)`)
+    expect(setup()).toContain('A newer version has prepared this database, so its words are left as they are.')
+    await db.execute(sql`delete from drizzle.__drizzle_migrations where hash = 'from-a-newer-version'`)
+    expect(JSON.stringify((await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'home.men')))[0]!.published)).toContain(earlier)
   }, 120_000)
 
   it('keeps the starting seller and return window with orders placed before orders kept them, once', async () => {

@@ -506,7 +506,8 @@ WELCOME10 (10% off a first order, up to ₹200).
 
 - Keep the architecture: pure functions in `src/lib` with unit tests; server modules in
   `src/server` (`server-only`); Server Actions in `src/app/actions`; office patterns (permissions,
-  audit, optimistic versions); starting content in `store.ts`, `tokens.css` and `src/content`.
+  audit, optimistic versions); starting content in `store.ts`, `tokens.css` and `src/content`. What
+  nobody has changed in the office follows it at every deployment (`src/server/site/follow.ts`).
 - Follow CLAUDE.md and AGENTS.md (Next.js 16: read `node_modules/next/dist/docs/` before an API you
   are unsure of; Cache Components; Suspense around request-time reads).
 - Schema changes: edit `src/server/db/schema.ts`, then `npm run db:generate`; commit the migration.

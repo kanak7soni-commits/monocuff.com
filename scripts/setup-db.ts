@@ -6,7 +6,8 @@
  * first. Set SEED_SAMPLE_DATA=false on the first deployment to start with an empty catalogue
  * instead; once a database holds anything, sample data is never loaded again and the variable has
  * no effect, so no deployment ever deletes anything. Then the site's starting content
- * (src/server/site/load.ts) goes into any content table still empty, and orders placed before
+ * (src/server/site/load.ts) goes into any content table still empty, whatever nobody has changed in
+ * the office takes this version's words (src/server/site/follow.ts), and orders placed before
  * orders kept their seller and return window are given the starting content's (src/theme/store.ts),
  * which they were sold under, so no later change can move an issued invoice or an open return window.
  *
@@ -19,10 +20,12 @@ import { execFileSync } from 'node:child_process'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
+import migrationJournal from '../drizzle/meta/_journal.json'
 import { databaseVariableNames, directDatabaseUrl, MISSING_DATABASE_URL } from '../src/lib/hosting'
 import { hashPassword } from '../src/lib/password'
 import { staffEmailSchema, staffNameSchema, staffPasswordSchema } from '../src/lib/staff-account'
 import * as s from '../src/server/db/schema'
+import { followStartingContent } from '../src/server/site/follow'
 import { backfillOrderSellers, loadStartingContent } from '../src/server/site/load'
 
 const url = directDatabaseUrl()
@@ -82,16 +85,29 @@ if (held!.anything) {
 
 // The site's starting content (settings, menus, written pages, journal, home pages, size charts),
 // into empty content tables only, whatever the catalogue holds: a live site whose database already
-// has products gets its pages on its next deployment, and nothing staff have changed is touched.
+// has products gets its pages on its next deployment, and nothing staff have changed is touched. What
+// nobody has changed then takes the words of this version, unless a newer version has prepared the
+// database since (an older branch or commit deployed again).
 {
   const contentClient = postgres(url, { max: 1, prepare: false, onnotice: () => {} })
+  const contentDb = drizzle(contentClient, { schema: s, casing: 'snake_case' })
   try {
-    const loaded = await loadStartingContent(drizzle(contentClient, { schema: s, casing: 'snake_case' }), { reset: false })
+    const loaded = await loadStartingContent(contentDb, { reset: false })
     console.log(
       loaded.documents + loaded.pages + loaded.stories
         ? `Loaded the starting content: ${loaded.documents} settings and documents, ${loaded.pages} pages and ${loaded.stories} journal stories.`
         : 'The site’s content is already loaded; nothing to add.',
     )
+    const [latest] = await contentClient<{ at: string | null }[]>`select max(created_at)::text as at from drizzle.__drizzle_migrations`
+    const known = Math.max(...migrationJournal.entries.map((entry) => entry.when))
+    if (Number(latest?.at ?? 0) > known) {
+      console.log('A newer version has prepared this database, so its words are left as they are.')
+    } else {
+      const followed = await followStartingContent(contentDb)
+      if (followed.content + followed.catalogue) {
+        console.log(`Brought to this version’s words, as nobody has changed them in the office: ${followed.content} settings, pages and stories, and ${followed.catalogue} categories, fabrics and products.`)
+      }
+    }
   } finally {
     await contentClient.end()
   }

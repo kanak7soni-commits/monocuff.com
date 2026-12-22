@@ -8,7 +8,7 @@
  *   whatever the catalogue holds. A document key with no row gets its starting value (so a document
  *   added to the code later reaches a live site on its next deployment); the written pages and
  *   journal stories are loaded once, when there are no pages at all. Nothing staff have changed is
- *   ever overwritten.
+ *   ever overwritten; what nobody has changed then follows the code (./follow.ts).
  *
  * Each value loaded is recorded as version 1 in content_revisions ("Starting content"), so the
  * history of every editor starts there and can always go back to it.
@@ -45,9 +45,14 @@ function tokensCss(): string | null {
   }
 }
 
-export async function loadStartingContent(db: Database, { reset }: { reset: boolean }): Promise<LoadResult> {
+/** The starting documents, the appearance with the colours of tokens.css as it is. */
+export function startingDocumentsNow() {
   const css = tokensCss()
-  const documents = startingDocuments().map(({ key, value }) => ({ key, value: key === 'settings.appearance' && css ? appearanceFromTokens(css) : value }))
+  return startingDocuments().map(({ key, value }) => ({ key, value: key === 'settings.appearance' && css ? appearanceFromTokens(css) : value }))
+}
+
+export async function loadStartingContent(db: Database, { reset }: { reset: boolean }): Promise<LoadResult> {
+  const documents = startingDocumentsNow()
 
   return db.transaction(async (tx) => {
     // One loader at a time (two deployments building at once).

@@ -38,7 +38,7 @@ if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.ar
 
 const url = directDatabaseUrl()
 if (!url) throw new Error(MISSING_DATABASE_URL)
-const client = postgres(url, { max: 1 })
+const client = postgres(url, { max: 1, onnotice: () => {} })
 const db = drizzle(client, { schema: s, casing: 'snake_case' })
 
 const dims = JSON.parse(readFileSync(new URL('../src/data/images.json', import.meta.url), 'utf8')) as Record<
