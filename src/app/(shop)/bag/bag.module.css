@@ -81,7 +81,7 @@
 
 .wishRow {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr) fit-content(40%);
   grid-template-areas:
     'image text price'
     'image action action';
@@ -89,6 +89,11 @@
   row-gap: 10px;
   align-items: start;
   padding: 16px 0;
+}
+
+/* A sale price, its was price and the percentage off take two lines at the end of the row rather than narrow the name. */
+.wishRow > :global(.price) {
+  justify-content: flex-end;
 }
 
 .wishRow[aria-busy='true'] {
