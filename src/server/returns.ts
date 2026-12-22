@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
 import { returnNumberFor } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
-import { RETURN_REASONS } from '@/lib/refunds'
+import { isFaultReason, NO_RETURNS_SENTENCE, RETURN_REASONS } from '@/lib/refunds'
 import { db } from './db/client'
 import { orders, returnLines, returns, variants } from './db/schema'
 import { sendReturnScheduled } from './messages'
@@ -46,6 +46,8 @@ export interface ReturnableLine {
   unitPrice: number
   /** How many of this line can still be returned. */
   quantity: number
+  /** Sold as not returnable: only a faulty or wrong item is taken back (FAULT_REASONS). */
+  noReturns: boolean
   /** Set when the line is already part of a return. */
   inReturn: { number: string; status: string } | null
 }
@@ -73,6 +75,7 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
       imageAlt: l.imageAlt,
       unitPrice: l.unitPrice,
       quantity: l.quantity - returned.reduce((n, r) => n + r.quantity, 0),
+      noReturns: l.noReturns,
       inReturn: ret ? { number: ret.number, status: ret.status } : null,
     }
   })
@@ -128,6 +131,7 @@ export async function requestReturn(raw: unknown, now = new Date()): Promise<Ret
   for (const line of input.lines) {
     const available = info.lines.find((l) => l.orderLineId === line.orderLineId)
     if (!available || line.quantity > available.quantity) return { ok: false, message: 'One of the items can no longer be returned. Please reload the page and try again.' }
+    if (available.noReturns && !isFaultReason(line.reason)) return { ok: false, message: NO_RETURNS_SENTENCE.replace('This item', available.name) }
     if (line.resolution === 'exchange') {
       if (!line.exchangeSize) return { ok: false, message: 'Choose the new size you would like.' }
       if (!(await exchangeInStock(info.order, line.orderLineId, line.exchangeSize))) {

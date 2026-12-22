@@ -112,6 +112,15 @@
   outline-offset: 2px;
 }
 
+/* Ways to fill the measurements: the chart, or another product's. */
+.fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+}
+
 /* Garment measurements: a small table that scrolls on its own on a phone. */
 .measureWrap {
   /* Positioned, so the cells' visually hidden labels scroll with the table instead of widening the page. */

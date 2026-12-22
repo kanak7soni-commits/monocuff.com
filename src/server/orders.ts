@@ -12,6 +12,7 @@ import { sellerSnapshot } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { REPLACED_BY_NEW_ORDER } from '@/lib/order-summary'
 import { totals } from '@/lib/pricing'
+import { noReturnsIn } from '@/lib/refunds'
 import { shopRules, type ShopRules } from '@/lib/shop-rules'
 import { stateByCode } from '@/lib/states'
 import { unavailableRefusal } from '@/lib/no-longer-available'
@@ -412,6 +413,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           taxable: b.taxable,
           tax: b.tax,
           hsn: p.hsn,
+          noReturns: l.noReturns ?? false,
         }
       }),
     )
@@ -506,6 +508,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       codFee: t.codFee,
       arrives: formatWeekdayDate(chosen.arrives),
       cashOnDelivery: true,
+      noReturns: noReturnsIn(cart.lines),
     })
     return { ok: true, orderNumber: result.order.number, paymentId: result.payment.id, next: { kind: 'complete' } }
   }
@@ -603,9 +606,9 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     : confirmed.sessionId
       ? await db.select().from(carts).where(eq(carts.sessionId, confirmed.sessionId)).limit(1)
       : []
+  const ordered = await db.select({ variantId: orderLines.variantId, noReturns: orderLines.noReturns }).from(orderLines).where(eq(orderLines.orderId, confirmed.id))
   if (cartRow[0]) {
     // Only the lines ordered leave the bag; a line no longer available stays until it is removed (§13.4).
-    const ordered = await db.select({ variantId: orderLines.variantId }).from(orderLines).where(eq(orderLines.orderId, confirmed.id))
     await emptyCart(cartRow[0].id, db, ordered.flatMap((l) => (l.variantId ? [l.variantId] : [])))
   }
   await sendOrderConfirmation({
@@ -618,6 +621,7 @@ export async function applyPaymentOutcome(paymentId: string, outcome: PaymentOut
     deliveryFee: confirmed.deliveryFee,
     codFee: confirmed.codFee,
     arrives: formatWeekdayDate(new Date(`${confirmed.estimatedDelivery}T12:00:00+05:30`)),
+    noReturns: noReturnsIn(ordered),
   })
 }
 

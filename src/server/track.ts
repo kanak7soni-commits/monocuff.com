@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderReturnDays } from '@/lib/invoice'
+import { noReturnsIn } from '@/lib/refunds'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
@@ -83,6 +84,8 @@ export interface TrackedOrder {
   storeCarrier: string
   /** Days it can be returned in after delivery: the window promised with the order, else the store's now. */
   returnDays: number
+  /** All or some of its items are sold as not returnable. */
+  noReturns?: 'all' | 'some'
 }
 
 export type TrackResult =
@@ -178,6 +181,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       mobileEnding: mobileEnding(order.mobile),
       storeCarrier: settings.delivery.carrier,
       returnDays: orderReturnDays(order),
+      noReturns: noReturnsIn(lines),
     },
   }
 }

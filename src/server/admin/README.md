@@ -46,7 +46,7 @@ office page stays in memory for the next person at a shared computer.
   expires_at, user_agent).
 - `staff_actions`, the audit log (staff_id, action, entity, entity_id, detail jsonb, created_at).
 - `stock_movements` (variant_id, delta ≠ 0, `stock_after`, reason `received | correction | damaged |
-  returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
+  given_out | returned | exchange | order | order_cancelled | order_expired`, staff_id, order_id, return_id,
   note). Each size's history starts with its opening stock as `received` ("Opening stock"): the
   migration writes it for sizes that had stock before the office existed, and the seed for its own.
 - `order_notes` (order_id, staff_id, body), never shown to customers.
@@ -189,14 +189,21 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   category says, `newProductStart`), `updateProductDetails`
   (a draft may be saved half done, a published product keeps what `missingDetails` asks for; the web
   address changes only while the product has never been in the shop, and until then the SKUs made
-  from the style code follow it),
+  from the style code follow it; given the `version` the form was opened with, details someone saved
+  meanwhile are refused with `{ conflict: true }`, naming who and when), `previewProductDetails`
+  (checks the same details and keeps them in `products.preview_details` for Preview changes; the
+  next save clears them),
   `updateProductPrice` (rupees typed, paise kept: the price customers pay is `products.price`, the
   regular price, which is the MRP, waits in `compare_at_price` while a sale price is set; 0 is a
   draft's price still to come),
   `setProductStatus` (active needs everything in `publishProblems`, src/lib/admin-products.ts, which
   the product's page lists with a link to each field; with no stock it is published as sold out;
   publishing answers the Notify me requests of sizes in stock),
-  `addColour` (a product's first colour brings its sizes), `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`;
+  `addColour` (a product's first colour brings its sizes), `updateColour`, `moveColour`, `addSize`, `renameSize`, `moveSize`, `updateSku`
+  (a new colour or size may come with its opening stock; a colour added to a product in the shop
+  starts hidden), `setOffered` (shows or hides a colour, a size, or one colour in one size: nowhere in
+  the shop, kept for orders; a published product always keeps something to show and to buy) and
+  `deletePart` (only a colour or size never ordered);
   `productHistory(productId)` reads its audit trail by id (whole after a draft's address changes,
   SKU changes included).
   `duplicateProduct` (a draft with another product's words, regular price, colours, sizes and
@@ -204,6 +211,16 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   photographs only when ticked) and `deleteProduct` (only one never published or ordered, and not
   while a page of the site shows it; its history stays). Drafts can be archived too.
   `/admin/products/new` is reserved: no product can take the address `new`.
+  A field added to the details needs its words in `history-words.ts` (the type check and
+  tests/unit/product-history.test.ts ask for them).
+- **What a product can say of its own** (`ProductDetails`, all optional): `facts` (more lines of
+  Product details), `maker` (Manufacturer or packer; `makerRows` in src/lib/product-page.ts is where a
+  maker for the whole store would be read), `piecesInPack` (net quantity, price of each piece, and the
+  clothing GST rate by the value of a piece, `GstRule.pieces`), `noReturns` (said on the product page,
+  in the bag, at checkout, on the order and in its messages; copied to `order_lines.no_returns` when
+  the order is placed; `requestReturn` then takes only `FAULT_REASONS`), `sharing` (title,
+  description and photograph for search engines and shared links), `completeTheLook` and `alsoLike`
+  (src/server/related.ts; an empty `alsoLike` lets the shop choose).
 - **Prices in the shop** (`src/server/price-history.ts`, `src/lib/prior-price.ts`; STITCHFORD.md §5):
   never update a product's `price`, `compare_at_price` or `status` directly. `recordPrice`,
   `recordPublished` and `recordWithdrawn` store the change and the record of prices offered
@@ -222,13 +239,16 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   one. Removing a photograph never deletes the file: orders show what they were sold with. While a
   product has one colour its photographs are that colour's (a technical drawing stays for every
   colour); adding a second colour first gives it any without a colour (`givePhotographsTo`), and
-  the product's page says which colours have none and what customers see instead.
+  the product's page says which colours have none and what customers see instead. The browser reduces
+  a large photograph before it is sent (src/lib/photo-file.ts); `position` keeps a point of it in
+  view in the 4:5 frame; `replaceImage` changes the file and keeps its words and its place.
 - **Stock** (`stock.ts`, action in `src/app/actions/admin/stock.ts`): `listStock`, `stockCounts`,
-  `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, or a count,
+  `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, given out, or a count,
   from which the pieces sold and still to
   be packed are taken off; refused when the stock, or what is still to be packed, moved since the form
   was opened; any adjustment that leaves the size in
-  stock answers its waiting Notify me requests). **`notifyBackInStock(tx, variantIds)`**
+  stock answers its waiting Notify me requests), `adjustProductStock` (one reason and note for every
+  size of a product, all or nothing) and `listMovements` (every change, filtered). **`notifyBackInStock(tx, variantIds)`**
   (src/server/back-in-stock.ts, re-exported by stock.ts) sends the back-in-stock message
   (`sendBackInStock` in src/server/messages.ts) once per customer and size to the waiting Notify me
   requests of those sizes that are in stock now and in the shop, and marks them notified, in the
@@ -397,6 +417,7 @@ staff would have chosen there. Changing a filter returns to page 1 (`hrefWith`).
 | `/admin/orders` | `q` (number, name, mobile, email), `status` (an order status), `payment` (a payment status or `refund_due`), `from`, `to` (`YYYY-MM-DD`, day placed in India), `sort` `placed` \| `total`, `dir` `asc` \| `desc`, `page` |
 | `/admin/returns` | `q`, `status` (a return status), `from`, `to`, `sort` `requested` \| `pickup` \| `amount`, `dir`, `page` |
 | `/admin/stock` | `q`, `state` `low` \| `sold_out` \| `waiting`, `side`, `product` (slug), `all=1` (drafts and archived too), `sort` `product` \| `stock` \| `waiting`, `dir`, `page` |
+| `/admin/stock/movements` | `q` (product or SKU), `reason`, `staff`, `from`, `to`, `page` |
 | `/admin/customers` | `q` (name, mobile, email, order number), `sort` `joined` \| `name` \| `orders` \| `spent` \| `last`, `dir`, `page` |
 | `/admin/messages` | `q` (recipient or words), `channel`, `template`, `state` `waiting` \| `sent`, `page` |
 

@@ -6,11 +6,12 @@
  */
 
 import { hourLabel } from '@/content/facts'
-import type { CareInstruction } from '@/server/db/schema'
+import type { CareInstruction, ProductDetails } from '@/server/db/schema'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { totals } from './pricing'
 import { cashOnDeliveryPhrase, deliveryChargesPhrase } from './product-display'
+import { NO_RETURNS_SENTENCE } from './refunds'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
 import { indianSize, type BodyCharts } from './size-chart'
@@ -170,8 +171,25 @@ export function withIllustrationNotes<T extends { src: string; role?: string | n
 }
 
 /** The net quantity for "Product details", as the Legal Metrology rules write a count: "1 N" (one number). */
-export function netQuantity(): string {
-  return '1 N'
+export function netQuantity(pieces = 1): string {
+  return `${pieces} N`
+}
+
+/**
+ * Who made, packed or imported a product and who sells it, for Product details (Legal Metrology:
+ * goods made in India name their manufacturer, imported goods their importer). The store itself
+ * is both, unless the product names someone else; a maker for the whole store (Settings, Contact)
+ * would be read here, before the store.
+ */
+export function makerRows(details: Pick<ProductDetails, 'maker' | 'manufactureMonth' | 'importMonth'>, contact: Pick<SiteSettings['contact'], 'legalName' | 'registeredOffice'>): { term: string; text: string }[] {
+  const imported = Boolean(details.importMonth && !details.manufactureMonth)
+  const store = `${contact.legalName}, ${contact.registeredOffice}`
+  const { maker } = details
+  if (!maker) return [{ term: imported ? 'Imported and marketed by' : 'Manufactured and marketed by', text: store }]
+  return [
+    { term: imported ? 'Imported by' : 'Manufactured or packed by', text: `${maker.name}, ${maker.address}` },
+    { term: 'Marketed by', text: store },
+  ]
 }
 
 /**
@@ -205,7 +223,7 @@ export function sizesDeclaration(system: SizeSystem, sizes: readonly string[], c
  * Every figure is the store's live settings (Settings, Policies and Delivery); whether one piece can
  * be paid in cash is worked out by totals(), as checkout does.
  */
-export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>): string[] {
+export function deliveryParagraphs(price: number, garment: string, settings: Pick<SiteSettings, 'policies' | 'delivery' | 'contact'>, noReturns = false): string[] {
   const { policies, delivery } = settings
   const days = delivery.standardDays
   const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
@@ -217,7 +235,7 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   const cash = one.codAvailable || policies.codMaxOrder <= 0
   return [
     `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched on the next working day. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
-    `Free returns within ${policies.returnDays} days, with doorstep pickup. Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
+    `${noReturns ? NO_RETURNS_SENTENCE : `Free returns within ${policies.returnDays} days, with doorstep pickup.`} Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
     cash ? `${cashOnDeliveryPhrase(policies)}.` : `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.`,
   ]
 }

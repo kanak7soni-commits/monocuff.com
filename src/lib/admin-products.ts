@@ -255,8 +255,26 @@ export const CARE_SYMBOLS: readonly { symbol: CareSymbolKey; label: string }[] =
   { symbol: 'dry-clean', label: 'Dry clean only' },
 ]
 
-/** The badge a product may show on its card (Low stock and Sale are added by the shop). */
+/** The badges suggested for a product's card; staff may write their own, up to 16 letters. */
 export const PRODUCT_LABELS = ['New season', 'Bestseller'] as const
+export const LABEL_LENGTH = 16
+
+/** A badge in the owner's words: "Limited edition"; null for none. Sale, Low stock and Sold out are the shop's own. */
+const labelField = z
+  .string()
+  .trim()
+  .max(LABEL_LENGTH, `Keep the badge to ${LABEL_LENGTH} characters.`)
+  .regex(/^[^{}[\]!]*$/, 'Use letters and numbers only, for example Limited edition.')
+  .refine((v) => !/^(sale|low stock|sold out)$/i.test(v), 'Sale, Low stock and Sold out badges are added automatically. Enter another badge.')
+  .optional()
+  .transform((v) => (v ? v.charAt(0).toUpperCase() + v.slice(1).replace(/\s+/g, ' ') : null))
+
+/** The most products in Complete the look, and in You may also like when chosen by hand. */
+export const LOOK_SLOTS = 4
+
+/** The most facts a product may add to Product details, and the most pieces in a pack. */
+export const FACT_ROWS = 6
+const PIECES = 'Enter the number of pieces as a whole number, from 1 to 100.'
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
 
@@ -355,7 +373,8 @@ export const itemNameField = z
 
 const GST_RATE = 'Enter the GST rate as a whole number, for example 18.'
 const gstRateMissing = (v: { gstKind: string; gstRate?: number }) => v.gstKind === 'fixed' && (v.gstRate === undefined || !Number.isInteger(v.gstRate) || v.gstRate < 0 || v.gstRate > 40)
-export const gstRuleOf = (v: { gstKind: 'apparel' | 'fixed'; gstRate?: number }): GstRule => (v.gstKind === 'fixed' ? { kind: 'fixed', ratePercent: v.gstRate ?? 18 } : { kind: 'apparel' })
+export const gstRuleOf = (v: { gstKind: 'apparel' | 'fixed'; gstRate?: number; piecesInPack?: number }): GstRule =>
+  v.gstKind === 'fixed' ? { kind: 'fixed', ratePercent: v.gstRate ?? 18 } : { kind: 'apparel', ...(v.piecesInPack ? { pieces: v.piecesInPack } : {}) }
 
 /**
  * A product's words and settings as the office saves them. A draft needs a name and a category
@@ -429,12 +448,28 @@ export const productDetailsSchema = z
     gstKind: z.enum(['apparel', 'fixed'], { error: 'Choose a GST rate.' }),
     gstRate: optionalNumber(GST_RATE),
     genericName: itemNameField,
-    label: z
-      .enum(['', ...PRODUCT_LABELS])
-      .optional()
-      .transform((v) => v || null),
+    label: labelField,
     isNew: z.boolean(),
-    completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a product from the list.')).max(4, 'Choose up to 4 products.'),
+    completeTheLook: z.array(z.string().regex(SLUG_PATTERN, 'Choose a product from the list.')).max(LOOK_SLOTS, `Choose up to ${LOOK_SLOTS} products.`),
+    alsoLike: z.array(z.string().regex(SLUG_PATTERN, 'Choose a product from the list.')).max(LOOK_SLOTS, `Choose up to ${LOOK_SLOTS} products.`).default([]),
+    piecesInPack: optionalNumber(PIECES)
+      .refine((v) => v === undefined || (Number.isInteger(v) && v >= 1 && v <= 100), PIECES)
+      .transform((v) => (v === 1 ? undefined : v)),
+    makerName: optionalText(120, 'the name'),
+    makerAddress: optionalText(300, 'the address'),
+    facts: z
+      .array(
+        z.object({
+          label: z.string().trim().min(2, 'Enter what the detail is, for example Collar, or remove the row.').max(40, 'Keep this to 40 characters.'),
+          text: z.string().trim().min(1, 'Enter the detail, or remove the row.').max(200, 'Keep the detail to 200 characters.'),
+        }),
+      )
+      .max(FACT_ROWS, `Enter up to ${FACT_ROWS} details.`)
+      .default([]),
+    noReturns: z.boolean().default(false),
+    shareTitle: optionalText(70, 'the title'),
+    shareDescription: optionalText(200, 'the description'),
+    shareImageId: optionalId('Choose one of the product’s photographs.'),
   })
   .superRefine((value, ctx) => {
     if (gstRateMissing(value)) ctx.addIssue({ code: 'custom', path: ['gstRate'], message: GST_RATE })
@@ -448,9 +483,11 @@ export const productDetailsSchema = z
     points.forEach((point, index) => {
       if (points.indexOf(point) !== index) ctx.addIssue({ code: 'custom', path: ['measurements', index, 'point'], message: `Letter ${point} is used twice. Use each letter only once.` })
     })
-    if (new Set(value.completeTheLook).size !== value.completeTheLook.length) {
-      ctx.addIssue({ code: 'custom', path: ['completeTheLook'], message: 'Choose each product only once.' })
+    for (const field of ['completeTheLook', 'alsoLike'] as const) {
+      if (new Set(value[field]).size !== value[field].length) ctx.addIssue({ code: 'custom', path: [field], message: 'Choose each product only once.' })
     }
+    if (value.makerName && !value.makerAddress) ctx.addIssue({ code: 'custom', path: ['makerAddress'], message: 'Enter the address, or clear the name.' })
+    if (value.makerAddress && !value.makerName) ctx.addIssue({ code: 'custom', path: ['makerName'], message: 'Enter the name, or clear the address.' })
     // Legal Metrology: goods made in India declare the month of manufacture, imported goods the
     // month of import; one product is one or the other.
     if (value.manufactureMonth && value.importMonth) {
@@ -536,12 +573,12 @@ export function styleCodeFor(name: string, n: number): string {
 }
 
 export const MEASUREMENT_ROWS = 6
-export const LOOK_SLOTS = 4
 
 /**
  * The details form's fields as the schema reads them. The form names its fields after the
  * schema (name, fabricLine…) with these exceptions: `care.<symbol>` (ticked) and
- * `careLabel.<symbol>`, `measurements.<n>.label|point|size.<size>`, `look.<n>`, `isNew` (ticked).
+ * `careLabel.<symbol>`, `measurements.<n>.label|point|size.<size>`, `facts.<n>.label|text`, `look` and
+ * `alsoLike` (one for each product, in order), `isNew` and `noReturns` (ticked).
  */
 export function detailsFromForm(form: FormData): Record<string, unknown> {
   const text = (name: string) => {
@@ -566,11 +603,8 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
     if (!label && !point && !Object.keys(bySize).length) continue
     measurements.push({ label, point, bySize })
   }
-  const look: string[] = []
-  for (let index = 0; index < LOOK_SLOTS; index++) {
-    const slug = text(`look.${index}`)?.trim()
-    if (slug) look.push(slug)
-  }
+  const chosen = (name: string) => form.getAll(name).filter((slug): slug is string => typeof slug === 'string' && slug.trim() !== '')
+  const facts = Array.from({ length: FACT_ROWS + 1 }, (_, index) => ({ label: text(`facts.${index}.label`), text: text(`facts.${index}.text`) })).filter((f) => f.label !== undefined)
   return {
     name: text('name'),
     fabricLine: text('fabricLine'),
@@ -603,7 +637,16 @@ export function detailsFromForm(form: FormData): Record<string, unknown> {
     genericName: text('genericName'),
     label: text('label') ?? '',
     isNew: form.get('isNew') != null,
-    completeTheLook: look,
+    completeTheLook: chosen('look'),
+    alsoLike: chosen('alsoLike'),
+    piecesInPack: text('piecesInPack'),
+    makerName: text('makerName'),
+    makerAddress: text('makerAddress'),
+    facts,
+    noReturns: form.get('noReturns') != null,
+    shareTitle: text('shareTitle'),
+    shareDescription: text('shareDescription'),
+    shareImageId: text('shareImageId'),
   }
 }
 
@@ -622,6 +665,8 @@ export function detailsFieldName(path: readonly PropertyKey[], raw: Record<strin
     return `measurements.${index}.${String(key ?? 'label')}`
   }
   if (head === 'completeTheLook') return typeof index === 'number' ? `look.${index}` : 'look.0'
+  if (head === 'alsoLike' && typeof index === 'number') return `alsoLike.${index}`
+  if (head === 'facts' && typeof index === 'number') return `facts.${index}.${String(key ?? 'label')}`
   if (head === 'description' || head === 'features') return head
   return String(head ?? 'form')
 }

@@ -41,6 +41,13 @@ export function valuesFor(product: OfficeProduct): ProductFormValues {
     genericName: d.genericName ?? '',
     label: product.label ?? '',
     isNew: product.isNew,
-    look: d.completeTheLook ?? [],
+    facts: d.facts ?? [],
+    makerName: d.maker?.name ?? '',
+    makerAddress: d.maker?.address ?? '',
+    piecesInPack: d.piecesInPack ? String(d.piecesInPack) : '',
+    noReturns: d.noReturns ?? false,
+    shareTitle: d.sharing?.title ?? '',
+    shareDescription: d.sharing?.description ?? '',
+    shareImageId: d.sharing?.imageId ? String(d.sharing.imageId) : '',
   }
 }

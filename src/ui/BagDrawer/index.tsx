@@ -158,7 +158,7 @@ export function BagDrawer() {
       titleIcon={state.added ? <Icon name="check-circle" size={22} className={styles.addedMark} /> : undefined}
       width={500}
       bodyClassName={styles.body}
-      footer={hasItems && cart ? <CheckoutActions totals={cart.totals} /> : undefined}
+      footer={hasItems && cart ? <CheckoutActions totals={cart.totals} lines={cart.lines} /> : undefined}
     >
       {!state.open && !cart ? null : state.loading ? (
         <BagSkeleton />

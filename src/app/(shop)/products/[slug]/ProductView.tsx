@@ -4,12 +4,14 @@ import { unstable_rethrow } from 'next/navigation'
 import { Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { formatINR } from '@/lib/money'
+import { NO_RETURNS_SENTENCE } from '@/lib/refunds'
 import { cardImageSizes, pinCheckDelivery, stockLine, type PinCheckDelivery } from '@/lib/product-display'
 import {
   careLabelLines,
   careSummary,
   deliveryParagraphs,
   genericName,
+  makerRows,
   madeInLabel,
   netQuantity,
   productCrumbs,
@@ -153,7 +155,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
                 {product.price > 0 ? (
                   <>
                     <Price amount={product.price} was={product.priorPrice} size="lg" className={styles.price} />
-                    <span className={styles.small}>Inclusive of all taxes</span>
+                    <span className={styles.small}>{product.details.piecesInPack ? `Pack of ${product.details.piecesInPack}. Inclusive of all taxes` : 'Inclusive of all taxes'}</span>
                   </>
                 ) : (
                   <span className={styles.small}>The price has not been set.</span>
@@ -174,7 +176,7 @@ export async function ProductView({ product, look, alsoLike, settings, charts, s
               <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
                 <Icon name="return" size={20} className={styles.serviceIcon} />
                 <p className={styles.serviceText}>
-                  <span>Free returns within {policies.returnDays} days, with doorstep pickup.</span>
+                  <span>{product.details.noReturns ? NO_RETURNS_SENTENCE : `Free returns within ${policies.returnDays} days, with doorstep pickup.`}</span>
                 </p>
               </div>
               <div className={`${styles.serviceRow} ${styles.serviceLine}`}>
@@ -419,7 +421,7 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
       title: 'Delivery & returns',
       content: (
         <>
-          {deliveryParagraphs(product.price, garment, settings).map((paragraph) => (
+          {deliveryParagraphs(product.price, garment, settings, d.noReturns).map((paragraph) => (
             <p key={paragraph}>
               <Typeset text={paragraph} />
             </p>
@@ -443,13 +445,12 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
             <dt>Country of origin</dt>
             <dd>{d.countryOfOrigin}</dd>
           </div>
-          <div>
-            {/* Legal Metrology: goods made in India name their manufacturer, imported goods their importer. */}
-            <dt>{d.importMonth && !d.manufactureMonth ? 'Imported and marketed by' : 'Manufactured and marketed by'}</dt>
-            <dd>
-              {contact.legalName}, {contact.registeredOffice}
-            </dd>
-          </div>
+          {makerRows(d, contact).map((row) => (
+            <div key={row.term}>
+              <dt>{row.term}</dt>
+              <dd>{row.text}</dd>
+            </div>
+          ))}
           <div>
             <dt>MRP</dt>
             <dd>
@@ -458,8 +459,16 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
           </div>
           <div>
             <dt>Net quantity</dt>
-            <dd>{netQuantity()}</dd>
+            <dd>{netQuantity(d.piecesInPack)}</dd>
           </div>
+          {d.piecesInPack ? (
+            <div>
+              <dt>Price of each piece</dt>
+              <dd>
+                <span className="price">{formatINR(Math.round(product.price / d.piecesInPack))}</span>
+              </dd>
+            </div>
+          ) : null}
           <div>
             <dt>Sizes</dt>
             <dd>{sizesDeclaration(product.sizeSystem, product.sizes, charts)}</dd>
@@ -479,6 +488,14 @@ function accordionItems(product: ProductData, garment: string, settings: SiteSet
             <dt>Style number</dt>
             <dd>{d.styleCode}</dd>
           </div>
+          {d.facts?.map((fact, index) => (
+            <div key={index}>
+              <dt>{fact.label}</dt>
+              <dd>
+                <Typeset text={fact.text} />
+              </dd>
+            </div>
+          ))}
           <div>
             <dt>Customer care</dt>
             <dd>

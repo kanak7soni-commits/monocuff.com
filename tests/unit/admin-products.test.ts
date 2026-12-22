@@ -178,7 +178,7 @@ describe('the details form', () => {
         'measurements.0.point': 'a',
         'measurements.0.size.S': '53',
         'measurements.0.size.M': '55,5',
-        'look.1': 'the-oxford-shirt',
+        look: 'the-oxford-shirt',
         isNew: 'on',
       }),
     )
@@ -247,6 +247,35 @@ describe('the details form', () => {
     })
     // Never the schema's own words ("Invalid input", "expected number, received NaN").
     for (const message of Object.values(messages)) expect(message).not.toMatch(/invalid|expected|NaN/i)
+  })
+})
+
+describe('a product’s own badge, facts, maker, pack and sharing', () => {
+  const parse = (extra: Record<string, unknown>) =>
+    productDetailsSchema.safeParse({ name: 'The Shirt', categoryId: 1, description: [], features: [], sizeSystem: 'shirt', gstKind: 'apparel', isNew: false, care: [], measurements: [], completeTheLook: [], ...extra })
+  const problem = (extra: Record<string, unknown>) => parse(extra).error?.issues.map((i) => [i.path.join('.'), i.message])
+
+  it('takes a badge of up to 16 characters, and never the shop’s own', () => {
+    expect(parse({ label: ' limited  edition ' }).data?.label).toBe('Limited edition')
+    expect(parse({ label: '' }).data?.label).toBeNull()
+    expect(problem({ label: 'Made for the monsoon' })).toEqual([['label', 'Keep the badge to 16 characters.']])
+    for (const label of ['Sale', 'low stock', 'Sold out']) expect(problem({ label })).toEqual([['label', 'Sale, Low stock and Sold out badges are added automatically. Enter another badge.']])
+  })
+
+  it('asks for both parts of a fact and of a maker, and for whole pieces', () => {
+    expect(problem({ facts: [{ label: 'Collar', text: '' }] })).toEqual([['facts.0.text', 'Enter the detail, or remove the row.']])
+    expect(problem({ facts: Array.from({ length: 7 }, () => ({ label: 'Collar', text: 'Spread' })) })).toEqual([['facts', 'Enter up to 6 details.']])
+    expect(problem({ makerName: 'Kaveri Garments' })).toEqual([['makerAddress', 'Enter the address, or clear the name.']])
+    expect(problem({ piecesInPack: '2.5' })?.[0]?.[0]).toBe('piecesInPack')
+    expect(parse({ piecesInPack: '1' }).data?.piecesInPack).toBeUndefined()
+    expect(parse({ piecesInPack: '3' }).data?.piecesInPack).toBe(3)
+  })
+
+  it('reads the facts and the chosen products from the form in their order', () => {
+    const data = new FormData()
+    for (const [name, value] of [['facts.0.label', 'Collar'], ['facts.0.text', 'Spread'], ['alsoLike', 'the-linen-shirt'], ['alsoLike', 'the-oxford-shirt'], ['noReturns', 'on']]) data.append(name!, value!)
+    expect(detailsFromForm(data)).toMatchObject({ facts: [{ label: 'Collar', text: 'Spread' }], alsoLike: ['the-linen-shirt', 'the-oxford-shirt'], noReturns: true })
+    expect(problem({ alsoLike: ['the-linen-shirt', 'the-linen-shirt'] })).toEqual([['alsoLike', 'Choose each product only once.']])
   })
 })
 

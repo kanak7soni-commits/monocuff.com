@@ -65,6 +65,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     quantity: l.quantity,
     unitPrice: l.unitPrice,
     image: { src: l.imageSrc, alt: l.imageAlt },
+    noReturns: l.noReturns,
     href: products[i] && sold.has(l.productSlug) ? `/products/${l.productSlug}` : null,
   }))
   const returnable = order.lines

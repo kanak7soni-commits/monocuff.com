@@ -6,6 +6,7 @@ import { cache, Suspense } from 'react'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { invoiceNumber } from '@/lib/invoice'
+import { NO_RETURNS_ORDER, noReturnsIn } from '@/lib/refunds'
 import { DELIVERY_DELAYED, isDispatched, isInTransit, statusName } from '@/lib/order-status'
 import { arrivalLabel, deliveryRowLabel, orderTotals, paymentMethodDetail, paymentMethodName, piecesInSentence } from '@/lib/order-summary'
 import { isOrderNumber } from '@/lib/ids'
@@ -330,10 +331,11 @@ async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: strin
 /** Return or exchange while the window is open (with its closing date), and the day it closed once it has. */
 function ReturnsBlock({ view }: { view: AccountOrder }) {
   if (view.status === 'cancelled') return null
+  const noReturns = noReturnsIn(view.lines)
   if (!view.deliveredAt) {
     return (
       <p className={styles.body}>
-        Free returns within {view.returnDays} days of delivery, with doorstep pickup. Once your order arrives, you can
+        {noReturns === 'all' ? NO_RETURNS_ORDER : `Free returns within ${view.returnDays} days of delivery, with doorstep pickup${noReturns ? ', except on items marked as not returnable' : ''}.`} Once your order arrives, you can
         request a return or exchange here.
       </p>
     )
@@ -342,7 +344,9 @@ function ReturnsBlock({ view }: { view: AccountOrder }) {
     return (
       <div className={styles.returnOpen}>
         <p className={styles.body}>
-          Free returns and exchanges until {formatWeekdayDate(view.returnsCloseOn!)}, with doorstep pickup.
+          {noReturns === 'all'
+            ? `${NO_RETURNS_ORDER} Please request a return by ${formatWeekdayDate(view.returnsCloseOn!)}.`
+            : `Free returns and exchanges until ${formatWeekdayDate(view.returnsCloseOn!)}, with doorstep pickup${noReturns ? ', except on items marked as not returnable' : ''}.`}
         </p>
         <Button href={`/account/orders/${view.number}/return`}>Return or exchange</Button>
       </div>

@@ -244,7 +244,9 @@ a conflict instead of writing over someone else's change.
 draft, fills in facts from `readStoredSettings()` (fresh), and renders the shop's own component inside
 `<PreviewFrame what="the draft of …" backHref shopHref>`, which adds the Preview band and the shop's
 frame (`current` when nothing is waiting to be published, so the band does not call it a draft). Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
-`/admin/preview/pages/[id]`. The editor's `DraftBar previewHref` links to it (new tab).
+`/admin/preview/pages/[id]`. The editor's `DraftBar previewHref` links to it (new tab). A product's preview,
+`/admin/preview/products/[slug]`, needs only `products.view`: `getProductPreview` (catalog.ts) reads any
+product, with the details kept by Preview changes when `?changes=1`, into the shop's own `ProductView`.
 
 ## Worked example: the announcement, end to end
 

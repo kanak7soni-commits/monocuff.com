@@ -90,6 +90,22 @@ function addedMeasurements(system: SizeSystem, charts: BodyCharts): { label: str
   }))
 }
 
+/**
+ * A product's own measurements as its size chart gives them, laid flat, for the sizes the chart has:
+ * half the garment's chest, its length, sleeve and shoulder, lettered as on the technical drawings.
+ */
+export function chartMeasurements(system: SizeSystem, sizes: readonly string[], charts: BodyCharts): GarmentMeasurement[] {
+  const rows = chartRows(system, charts).filter((row) => sizes.includes(row.size))
+  if (!rows.length) return []
+  const bySize = (value: (row: BodyChartRow) => number) => Object.fromEntries(rows.map((row) => [row.size, value(row)]))
+  return [
+    { label: 'Chest, laid flat', point: 'A', bySize: bySize((r) => Math.round(r.chestCm * 5) / 10) },
+    { label: system === 't-shirt' ? 'Length, from the shoulder' : 'Length, centre back', point: 'B', bySize: bySize((r) => r.lengthCm) },
+    { label: 'Sleeve, from the shoulder seam', point: 'C', bySize: bySize((r) => r.sleeveCm) },
+    { label: 'Shoulder, seam to seam', point: 'D', bySize: bySize((r) => r.shoulderCm) },
+  ]
+}
+
 /** The charts the shop started with, for callers without the live ones (the styleguide, tests). */
 export const STARTING_BODY_CHARTS: BodyCharts = startingCharts
 

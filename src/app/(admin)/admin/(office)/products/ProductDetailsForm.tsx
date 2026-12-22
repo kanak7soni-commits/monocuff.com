@@ -3,8 +3,10 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { previewDetailsAction, updateDetailsAction } from '@/app/actions/admin/products'
-import { DETAILS_FORM, LOOK_SLOTS, MEASUREMENT_ROWS, PRODUCT_LABELS, type CareSymbolKey } from '@/lib/admin-products'
+import { DETAILS_FORM, LABEL_LENGTH, type CareSymbolKey } from '@/lib/admin-products'
+import type { BodyCharts } from '@/lib/size-chart'
 import type { SizeSystem } from '@/lib/sizes'
+import type { PickedProduct } from '@/server/admin/site/products'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConflictNotice, LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
 import { Button } from '@/ui/Button'
@@ -15,6 +17,8 @@ import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { Measurements, type MeasuredProduct, type MeasurementRow } from './Measurements'
+import { Facts, RelatedProducts } from './ProductExtras'
 import { CareFields, GstFields, SizeSystemField } from './ProductFields'
 import styles from './details.module.css'
 
@@ -47,21 +51,32 @@ export interface ProductFormValues {
   modelHeight: string
   modelSize: string
   modelNote: string
-  measurements: { label: string; point: string; bySize: Record<string, string> }[]
+  measurements: MeasurementRow[]
   hsn: string
   gstKind: 'apparel' | 'fixed'
   gstRate: string
   genericName: string
   label: string
   isNew: boolean
-  look: string[]
+  facts: { label: string; text: string }[]
+  makerName: string
+  makerAddress: string
+  piecesInPack: string
+  noReturns: boolean
+  shareTitle: string
+  shareDescription: string
+  shareImageId: string
 }
 
 export interface ProductFormOptions {
   /** The shop's categories. `hidden`: hidden from the shop in Catalogue, Categories (its collection answers “not found”; the product stays on sale). */
   categories: { id: number; name: string; hidden?: boolean }[]
   fabrics: { id: number; name: string }[]
-  products: { slug: string; name: string; fabricLine: string; status: 'draft' | 'active' | 'archived' }[]
+  products: MeasuredProduct[]
+  /** The badges in use, suggested as one is typed. */
+  labels: string[]
+  /** The live size charts (Catalogue, Size guide), to fill the measurements from. */
+  charts: BodyCharts
 }
 
 export interface ProductDetailsFormProps {
@@ -73,6 +88,11 @@ export interface ProductDetailsFormProps {
   version: number
   /** The product's sizes, for the measurements and the model's size. */
   sizes: string[]
+  /** Its photographs, for the picture of shared links. */
+  images: { id: number; alt: string }[]
+  /** The products chosen for the two rails, in order. */
+  look: PickedProduct[]
+  alsoLike: PickedProduct[]
   /** Only while the product has never been published. */
   slugEditable: boolean
 }
@@ -82,7 +102,7 @@ export interface ProductDetailsFormProps {
  * beside it after saving; what was typed stays after a refusal. A draft may be saved half done: its
  * page lists what is missing, each line a link to its field here (#product-summary).
  */
-export function ProductDetailsForm({ initial, options, slug: currentSlug, version, sizes, slugEditable }: ProductDetailsFormProps) {
+export function ProductDetailsForm({ initial, options, slug: currentSlug, version, sizes, images, look, alsoLike, slugEditable }: ProductDetailsFormProps) {
   const id = DETAILS_FORM
   const router = useRouter()
 
@@ -103,6 +123,9 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
   const e = form.errors
   const conflict = form.result && !form.result.ok && form.result.conflict ? form.result.message : null
 
+  /** For the parts kept in state: tells the unsaved-changes guard, which listens for typing. */
+  const edited = () => document.getElementById(formId)?.dispatchEvent(new Event('site-edit'))
+
   const [preview, setPreview] = useState<{ pending: boolean; problem: string | null }>({ pending: false, problem: null })
   /** Keeps what is typed for the preview and opens it. The tab is opened at once, within the click, or the browser would hold it back. */
   async function previewChanges() {
@@ -118,8 +141,6 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
     const problem = result ? (result.ok ? null : `${result.message} ${Object.values(result.fieldErrors ?? {})[0] ?? ''}`.trim()) : 'The preview could not be opened. Please check your connection and try again.'
     setPreview({ pending: false, problem })
   }
-
-  const looks = options.products.filter((p) => p.slug !== currentSlug && p.status !== 'archived')
 
   // Opened from a line of the checklist: the field it names is ready to type in.
   useEffect(() => {
@@ -196,18 +217,20 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
                 </Select>
               )}
             </Field>
-            <Field id={`${id}-label`} label="Badge" optional hint="Shown on product cards. Sale and Low stock badges are added automatically." error={e.label}>
-              {(f) => (
-                <Select {...f} name="label" defaultValue={initial.label}>
-                  <option value="">None</option>
-                  {PRODUCT_LABELS.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </Select>
-              )}
+            <Field
+              id={`${id}-label`}
+              label="Badge"
+              optional
+              hint={`Shown on product cards, in up to ${LABEL_LENGTH} characters, for example New season, Bestseller or Limited edition. Sale and Low stock badges are added automatically.`}
+              error={e.label}
+            >
+              {(f) => <TextInput {...f} name="label" defaultValue={initial.label} maxLength={LABEL_LENGTH} list={`${id}-labels`} autoComplete="off" />}
             </Field>
+            <datalist id={`${id}-labels`}>
+              {options.labels.map((l) => (
+                <option key={l} value={l} />
+              ))}
+            </datalist>
           </div>
           <Checkbox name="isNew" label="Show in New in" hint="Shown in the New in collection, on the home page and in search." defaultChecked={initial.isNew} />
         </Section>
@@ -281,7 +304,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
           <Field id={`${id}-modelNote`} label="Fit on the model" optional hint="For example The shirt ends at the hips." error={e.modelNote}>
             {(f) => <TextInput {...f} name="modelNote" defaultValue={initial.modelNote} maxLength={200} autoComplete="off" />}
           </Field>
-          {sizes.length ? <Measurements id={id} sizes={sizes} rows={initial.measurements} errors={e} /> : <p className={styles.hint}>Garment measurements can be added once the product has sizes.</p>}
+          {sizes.length ? <Measurements id={id} sizes={sizes} system={sizeSystem} charts={options.charts} products={options.products.filter((p) => p.slug !== currentSlug)} initial={initial.measurements} errors={e} onEdit={edited} /> : <p className={styles.hint}>Garment measurements can be added once the product has sizes.</p>}
         </Section>
 
         <Section title="Legal and tax" description="Shown in Product details on the product page and on the GST invoice.">
@@ -301,6 +324,9 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             <Field id={`${id}-hsn`} label="HSN code" hint="4, 6 or 8 digits, for example 62052000 for cotton shirts." error={e.hsn}>
               {(f) => <TextInput {...f} name="hsn" defaultValue={initial.hsn} inputMode="numeric" maxLength={12} autoComplete="off" className={styles.short} />}
             </Field>
+            <Field id={`${id}-piecesInPack`} label="Pieces in a pack" optional hint="For a product sold as a pack, for example 3. The product page then shows the price of each piece, and the clothing GST rate follows it." error={e.piecesInPack}>
+              {(f) => <TextInput {...f} name="piecesInPack" defaultValue={initial.piecesInPack} inputMode="numeric" maxLength={3} autoComplete="off" className={styles.short} />}
+            </Field>
           </div>
           <div className={styles.grid}>
             <GstFields id={id} kind={initial.gstKind} rate={initial.gstRate} errors={e} />
@@ -314,26 +340,50 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
               {(f) => <TextInput {...f} name="genericName" defaultValue={initial.genericName} maxLength={30} autoComplete="off" />}
             </Field>
           </div>
+          <div className={styles.grid}>
+            <Field id={`${id}-makerName`} label="Manufacturer or packer" optional hint="Only when another company makes or packs the product. Left blank, the store’s own details are shown." error={e.makerName}>
+              {(f) => <TextInput {...f} name="makerName" defaultValue={initial.makerName} maxLength={120} autoComplete="off" />}
+            </Field>
+            <Field id={`${id}-makerAddress`} label="Manufacturer’s address" optional hint="With the city, state and PIN code. For imported goods, enter the importer." error={e.makerAddress}>
+              {(f) => <TextInput {...f} name="makerAddress" defaultValue={initial.makerAddress} maxLength={300} autoComplete="off" />}
+            </Field>
+          </div>
+          <Checkbox
+            name="noReturns"
+            label="Cannot be returned or exchanged"
+            hint="Customers are told on the product page, in the bag and at checkout. A faulty or incorrect item can still be returned. Applies to orders placed after you save."
+            defaultChecked={initial.noReturns}
+          />
+          <Facts id={id} initial={initial.facts} errors={e} onEdit={edited} />
         </Section>
 
-        <Section title="Complete the look" description="Choose two to four products to show on the product page, in this order.">
+        <Section title="Related products" description="Shown below the details on the product page.">
+          <RelatedProducts look={look} alsoLike={alsoLike} result={form.result} errors={e} onEdit={edited} />
+        </Section>
+
+        <Section title="Search engines and shared links" description="How the product appears in search results and when its link is shared. Left blank, its name, summary and main photograph are used.">
           <div className={styles.grid}>
-            {Array.from({ length: LOOK_SLOTS }, (_, index) => (
-              <Field key={index} id={`${id}-look-${index}`} label={`Product ${index + 1}`} optional error={e[`look.${index}`]}>
+            <Field id={`${id}-shareTitle`} label="Title" optional hint="Up to 70 characters. The store’s name is added after it." error={e.shareTitle}>
+              {(f) => <TextInput {...f} name="shareTitle" defaultValue={initial.shareTitle} maxLength={70} autoComplete="off" />}
+            </Field>
+            {images.length ? (
+              <Field id={`${id}-shareImageId`} label="Picture" optional error={e.shareImageId}>
                 {(f) => (
-                  <Select {...f} name={`look.${index}`} defaultValue={initial.look[index] ?? ''}>
-                    <option value="">None</option>
-                    {looks.map((p) => (
-                      <option key={p.slug} value={p.slug}>
-                        {p.name} {p.fabricLine}
-                        {p.status === 'draft' ? ' (draft)' : ''}
+                  <Select {...f} name="shareImageId" defaultValue={initial.shareImageId}>
+                    <option value="">Main photograph</option>
+                    {images.map((image, index) => (
+                      <option key={image.id} value={image.id}>
+                        {index + 1}. {image.alt}
                       </option>
                     ))}
                   </Select>
                 )}
               </Field>
-            ))}
+            ) : null}
           </div>
+          <Field id={`${id}-shareDescription`} label="Description for search engines" optional hint="Up to 200 characters." error={e.shareDescription}>
+            {(f) => <Textarea {...f} name="shareDescription" defaultValue={initial.shareDescription} maxLength={200} rows={2} />}
+          </Field>
         </Section>
 
         <div className={styles.submit}>
@@ -368,105 +418,5 @@ function Section({ title, description, children }: { title: string; description?
       {description ? <p className={styles.hint}>{description}</p> : null}
       <div className={styles.sectionBody}>{children}</div>
     </section>
-  )
-}
-
-/** Garment measurements for the size guide: what is measured, its letter on the drawing, and centimetres by size. */
-function Measurements({ id, sizes, rows, errors }: { id: string; sizes: string[]; rows: ProductFormValues['measurements']; errors: Record<string, string> }) {
-  const [count, setCount] = useState(Math.min(MEASUREMENT_ROWS, Math.max(rows.length, 1)))
-  return (
-    <fieldset className={styles.fieldset}>
-      <legend className={styles.legend}>Garment measurements</legend>
-      <p className={styles.hint}>In centimetres, laid flat, with the letter shown on the technical drawing. Clear a row to remove it.</p>
-      <div className={styles.measureWrap}>
-        <table className={styles.measureTable}>
-          <thead>
-            <tr>
-              <th scope="col">Measurement</th>
-              <th scope="col">Letter</th>
-              {sizes.map((size) => (
-                <th key={size} scope="col">
-                  {size}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: count }, (_, index) => {
-              const row = rows[index]
-              // The row's first problem, under its name; a size's problem says which size.
-              const sizeError = sizes
-                .map((s) => (errors[`measurements.${index}.size.${s}`] ? `${s === 'One size' ? s : `Size ${s}`}: ${errors[`measurements.${index}.size.${s}`]}` : null))
-                .find(Boolean)
-              const rowError = errors[`measurements.${index}.label`] ?? errors[`measurements.${index}.point`] ?? sizeError
-              const errorId = rowError ? `${id}-m-${index}-error` : undefined
-              return (
-                <tr key={index}>
-                  <td>
-                    <label htmlFor={`${id}-m-${index}-label`} className="visually-hidden">
-                      Measurement {index + 1}
-                    </label>
-                    <input
-                      id={`${id}-m-${index}-label`}
-                      name={`measurements.${index}.label`}
-                      defaultValue={row?.label}
-                      className={styles.cellInput}
-                      maxLength={60}
-                      autoComplete="off"
-                      aria-invalid={errors[`measurements.${index}.label`] ? true : undefined}
-                      aria-describedby={errorId}
-                    />
-                    {rowError ? (
-                      <span id={`${id}-m-${index}-error`} role="alert" className={styles.cellError}>
-                        {rowError}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td>
-                    <label htmlFor={`${id}-m-${index}-point`} className="visually-hidden">
-                      Letter on the technical drawing for measurement {index + 1}
-                    </label>
-                    <input
-                      id={`${id}-m-${index}-point`}
-                      name={`measurements.${index}.point`}
-                      defaultValue={row?.point}
-                      className={`${styles.cellInput} ${styles.pointInput}`}
-                      maxLength={1}
-                      autoComplete="off"
-                      autoCapitalize="characters"
-                      aria-invalid={errors[`measurements.${index}.point`] ? true : undefined}
-                      aria-describedby={errors[`measurements.${index}.point`] ? errorId : undefined}
-                    />
-                  </td>
-                  {sizes.map((size) => (
-                    <td key={size}>
-                      <label htmlFor={`${id}-m-${index}-${size}`} className="visually-hidden">
-                        Measurement {index + 1} in size {size}, in centimetres
-                      </label>
-                      <input
-                        id={`${id}-m-${index}-${size}`}
-                        name={`measurements.${index}.size.${size}`}
-                        defaultValue={row?.bySize[size]}
-                        className={`${styles.cellInput} num`}
-                        inputMode="decimal"
-                        maxLength={5}
-                        autoComplete="off"
-                        aria-invalid={errors[`measurements.${index}.size.${size}`] ? true : undefined}
-                        aria-describedby={errors[`measurements.${index}.size.${size}`] ? errorId : undefined}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      {count < MEASUREMENT_ROWS ? (
-        <Button variant="text" onClick={() => setCount((n) => Math.min(MEASUREMENT_ROWS, n + 1))}>
-          Add measurement
-        </Button>
-      ) : null}
-    </fieldset>
   )
 }

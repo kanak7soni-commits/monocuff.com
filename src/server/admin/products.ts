@@ -11,6 +11,7 @@ import {
   notReadyLine,
   officePrices,
   oneSizeProblem,
+  PRODUCT_LABELS,
   publishProblems,
   skuFor,
   storedPrices,
@@ -25,7 +26,7 @@ import {
 import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
-import { chartSizes } from '@/lib/size-chart'
+import { chartSizes, type GarmentMeasurement } from '@/lib/size-chart'
 import { conflictMessage } from '@/lib/site/versions'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
@@ -474,17 +475,26 @@ export async function productFormOptions() {
       .orderBy(asc(categories.sort), asc(categories.id)),
     db.select({ id: fabrics.id, name: fabrics.name }).from(fabrics).orderBy(asc(fabrics.sort)),
     db
-      .select({ slug: products.slug, name: products.name, fabricLine: products.fabricLine, status: products.status })
+      .select({
+        slug: products.slug,
+        name: products.name,
+        fabricLine: products.fabricLine,
+        label: products.label,
+        measurements: sql<GarmentMeasurement[] | null>`${products.details}->'measurements'`,
+      })
       .from(products)
       .where(ne(products.status, 'archived'))
       .orderBy(asc(products.name)),
     getSizeCharts(),
   ])
   return {
+    // Every badge in use, to suggest beside the shop's usual ones.
+    labels: [...new Set([...PRODUCT_LABELS, ...productRows.flatMap((p) => (p.label ? [p.label] : []))])],
+    charts,
     // `sizeSystem`: the size chart a new product in the category starts with.
     categories: categoryRows.map(({ newProduct, ...c }) => ({ ...c, sizeSystem: newProductValues({ slug: c.slug, newProduct }).sizeSystem })),
     fabrics: fabricRows,
-    products: productRows,
+    products: productRows.map(({ slug, name, fabricLine, measurements }) => ({ slug, name, fabricLine, measurements: measurements ?? [] })),
     chartSizes: { shirt: chartSizes('shirt', charts), 't-shirt': chartSizes('t-shirt', charts) },
   }
 }
@@ -520,6 +530,12 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
     model: input.modelHeight !== undefined && input.modelSize ? { heightCm: input.modelHeight, size: input.modelSize, note: input.modelNote } : undefined,
     measurements: input.measurements.length ? input.measurements : undefined,
     completeTheLook: input.completeTheLook.length ? input.completeTheLook : undefined,
+    alsoLike: input.alsoLike.length ? input.alsoLike : undefined,
+    maker: input.makerName && input.makerAddress ? { name: input.makerName, address: input.makerAddress } : undefined,
+    piecesInPack: input.piecesInPack,
+    facts: input.facts.length ? input.facts : undefined,
+    noReturns: input.noReturns || undefined,
+    sharing: input.shareTitle || input.shareDescription || input.shareImageId ? { title: input.shareTitle, description: input.shareDescription, imageId: input.shareImageId ?? undefined } : undefined,
   }
   // Undefined keys are left out of the stored JSON.
   for (const key of Object.keys(details) as (keyof ProductDetails)[]) if (details[key] === undefined) delete details[key]
@@ -540,6 +556,9 @@ function detailsColumns(input: ProductDetailsInput, previous?: ProductDetails) {
   }
 }
 
+/** The lists of other products a product keeps by their address. */
+const CHOSEN_LISTS = ['completeTheLook', 'alsoLike'] as const
+
 /** Problems with the choices that need the database: the category (one of the shop's), the fabric, the products for Complete the look; and with its sizes: the size system and the model's size. */
 async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly string[], ownSlug: string): Promise<Record<string, string>> {
   const errors: Record<string, string> = {}
@@ -552,11 +571,21 @@ async function checkChoices(tx: Tx, input: ProductDetailsInput, sizes: readonly 
     const [fabric] = await tx.select({ id: fabrics.id }).from(fabrics).where(eq(fabrics.id, input.fabricId))
     if (!fabric) errors.fabricId = 'Choose a fabric from the list, or None.'
   }
-  if (input.completeTheLook.length) {
-    if (input.completeTheLook.includes(ownSlug)) errors['look.0'] = 'Choose a product other than this one.'
-    const found = await tx.select({ slug: products.slug }).from(products).where(inArray(products.slug, input.completeTheLook))
-    const missing = input.completeTheLook.findIndex((slug) => !found.some((f) => f.slug === slug))
-    if (missing >= 0) errors[`look.${missing}`] = 'Choose a product from the list.'
+  if (input.shareImageId) {
+    const [image] = await tx
+      .select({ id: productImages.id })
+      .from(productImages)
+      .innerJoin(products, eq(products.id, productImages.productId))
+      .where(and(eq(productImages.id, input.shareImageId), eq(products.slug, ownSlug)))
+    if (!image) errors.shareImageId = 'Choose one of the product’s photographs.'
+  }
+  const chosen = [...input.completeTheLook, ...input.alsoLike]
+  const found = chosen.length ? await tx.select({ slug: products.slug }).from(products).where(inArray(products.slug, chosen)) : []
+  for (const [field, slugs] of [['look', input.completeTheLook], ['alsoLike', input.alsoLike]] as const) {
+    slugs.forEach((slug, index) => {
+      if (slug === ownSlug) errors[`${field}.${index}`] = 'Choose a product other than this one.'
+      else if (!found.some((f) => f.slug === slug)) errors[`${field}.${index}`] = 'Choose a product from the list.'
+    })
   }
   return errors
 }
@@ -697,7 +726,12 @@ async function wasOrdered(tx: Tx, productId: number): Promise<boolean> {
 
 /** Which details changed, by field, for the audit log. */
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
-  return Object.keys(after).filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+  return Object.keys(after).filter((key) => inOrder(before[key]) !== inOrder(after[key]))
+}
+
+/** A value as text to compare, its keys in order (the database keeps an object's keys in an order of its own). */
+function inOrder(value: unknown): string {
+  return JSON.stringify(value ?? null, (_, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
 }
 
 /** The refusal when the product's details were saved after the form was opened: who saved them, and when. */
@@ -778,7 +812,9 @@ export async function updateProductDetails(
     }
     if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
     const columns = detailsColumns(input, product.details)
-    const changed = changedFields({ ...product, details: undefined, ...product.details } as Record<string, unknown>, { ...columns, details: undefined, ...columns.details } as Record<string, unknown>).filter((k) => k !== 'details')
+    // A detail cleared is a change too, though the stored details no longer name it.
+    const cleared = Object.fromEntries(Object.keys(product.details).map((key) => [key, undefined]))
+    const changed = changedFields({ ...product, ...product.details }, { ...columns, ...cleared, ...columns.details }).filter((key) => key !== 'details')
     await tx
       .update(products)
       .set({ ...columns, slug: nextSlug, previewDetails: null, ...(changed.length || nextSlug !== slug ? { version: product.version + 1 } : {}) })
@@ -788,12 +824,14 @@ export async function updateProductDetails(
     // Moved to a hidden category it leaves the shop, and to one that is shown it goes on sale: its record of prices follows.
     if (columns.categoryId !== product.categoryId) await recordOffering(tx, { ...product, categoryId: columns.categoryId })
     if (nextSlug !== slug) {
-      // Other products' Complete the look follow the new address.
-      await tx.execute(sql`
-        update products set details = jsonb_set(details, '{completeTheLook}', (
-          select coalesce(jsonb_agg(case when value = to_jsonb(${slug}::text) then to_jsonb(${nextSlug}::text) else value end), '[]'::jsonb)
-          from jsonb_array_elements(details->'completeTheLook')))
-        where details ? 'completeTheLook' and details->'completeTheLook' @> to_jsonb(array[${slug}::text])`)
+      // Other products' Complete the look and You may also like follow the new address.
+      for (const list of CHOSEN_LISTS) {
+        await tx.execute(sql`
+          update products set details = jsonb_set(details, array[${list}]::text[], (
+            select coalesce(jsonb_agg(case when value = to_jsonb(${slug}::text) then to_jsonb(${nextSlug}::text) else value end), '[]'::jsonb)
+            from jsonb_array_elements(details->${list}::text)))
+          where details->${list}::text @> to_jsonb(array[${slug}::text])`)
+      }
     }
     await recordAction(tx, staff, 'product.updated', 'product', nextSlug, {
       productId: product.id,
@@ -931,7 +969,8 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
         slug: input.slug,
         name: input.name,
         price: officePrices(product).price,
-        details: { ...details, styleCode },
+        // Its title and picture for search engines are the first product's own.
+        details: { ...details, styleCode, sharing: undefined },
         isNew: true,
         status: 'draft',
         sort: next,
@@ -968,7 +1007,7 @@ export async function duplicateProduct(staff: Staff, slug: string, input: Duplic
 /**
  * Deletes a product that was never published or ordered, with its colours, sizes, stock and
  * photographs; its history stays in the audit log. Refused while a page of the site shows it; other
- * products' Complete the look simply leave it out. Needs products.create.
+ * products' Complete the look and You may also like simply leave it out. Needs products.create.
  */
 export async function deleteProduct(staff: Staff, slug: string): Promise<AdminResult> {
   const refusal = denied(staff, 'products.create')
@@ -981,9 +1020,11 @@ export async function deleteProduct(staff: Staff, slug: string): Promise<AdminRe
       return refused(`${product.name} has been published, so it cannot be deleted. Archive it instead.`)
     }
     if (places.length) return refused(`${product.name} cannot be deleted while it is chosen in ${placesSentence(places)}. Remove it there first.`)
-    await tx.execute(sql`
-      update products set details = jsonb_set(details, '{completeTheLook}', (details->'completeTheLook') - ${slug}::text)
-      where details->'completeTheLook' ? ${slug}::text`)
+    for (const list of CHOSEN_LISTS) {
+      await tx.execute(sql`
+        update products set details = jsonb_set(details, array[${list}]::text[], (details->${list}::text) - ${slug}::text)
+        where details->${list}::text ? ${slug}::text`)
+    }
     await tx.delete(products).where(eq(products.id, product.id))
     await recordAction(tx, staff, 'product.deleted', 'product', slug, { productId: product.id, name: product.name, styleCode: product.details.styleCode })
     return { ok: true as const, message: `${product.name} deleted.` }

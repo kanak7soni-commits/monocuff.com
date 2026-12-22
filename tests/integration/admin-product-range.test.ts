@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
@@ -24,9 +24,11 @@ import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
 import { getCategories, getProduct, getProductForOrder, getProductPreview, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, fabrics, notifyRequests, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
+import { categories, fabrics, notifyRequests, orderLines, orders, outbox, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
 import { countSearchResults, getListingItems } from '@/server/listing'
 import { placeOrder } from '@/server/orders'
+import { getCompleteTheLook, getYouMayAlsoLike } from '@/server/related'
+import { getReturnable, requestReturn } from '@/server/returns'
 import { getWishlistView } from '@/server/shopper'
 import { addToWishlist } from '@/server/wishlist'
 
@@ -760,6 +762,8 @@ describe('the stock of a whole product at once', () => {
     expect(await save(slug, { reason: 'received', [`quantity.${m!.id}`]: 'two' })).toMatchObject({ ok: false, fieldErrors: { [`quantity.${m!.id}`]: 'Enter a whole number.' } })
     // Another product's size is refused.
     expect(await save('the-oxford-shirt', { reason: 'received', [`quantity.${m!.id}`]: '1' })).toMatchObject({ ok: false })
+    // It was put in the shop without a photograph; the lists of the tests after this one need one.
+    await db.update(products).set({ status: 'draft' }).where(eq(products.slug, slug))
   })
 })
 
@@ -805,5 +809,98 @@ describe('previewing a product, and two people editing one', () => {
     // Saving again with nothing changed does not disturb a form open elsewhere.
     expect(await saveDetails('manager', { ...fields, summary: 'Saved by the manager.' })).toMatchObject({ ok: true, message: 'No changes to save.' })
     expect((await productRow(slug)).version).toBe(Number(opened) + 1)
+  })
+})
+
+describe('what a product page can say of its own', () => {
+  it('shows more details, the maker, the pack and its price for each piece’s GST, and words for shared links', async () => {
+    const slug = await newDraft('the-pack-shirt', 'S, M, L', { styleCode: 'PK-1' })
+    const [image] = await db.select({ id: productImages.id }).from(productImages).innerJoin(products, eq(products.id, productImages.productId)).where(eq(products.slug, 'the-oxford-shirt')).limit(1)
+    const fields = { ...(await detailsFields({ name: 'The Pack Shirt', styleCode: 'PK-1' })), product: slug, 'facts.0.label': 'Collar', 'facts.0.text': 'Button-down', makerName: 'Kaveri Garments', makerAddress: '14 Mill Road, Tiruppur 641601', piecesInPack: '3', label: 'Pack of three', shareTitle: 'Shirts in a pack' }
+    // Only the product's own photographs can be its shared picture.
+    expect(await saveDetails('manager', { ...fields, shareImageId: String(image!.id) })).toMatchObject({ ok: false, fieldErrors: { shareImageId: expect.any(String) } })
+    expect(await saveDetails('manager', fields)).toMatchObject({ ok: true })
+    const row = await productRow(slug)
+    expect(row).toMatchObject({ label: 'Pack of three', gstRule: { kind: 'apparel', pieces: 3 } })
+    expect(row.details).toMatchObject({ facts: [{ label: 'Collar', text: 'Button-down' }], maker: { name: 'Kaveri Garments', address: '14 Mill Road, Tiruppur 641601' }, piecesInPack: 3, sharing: { title: 'Shirts in a pack' } })
+    const changed = async () => (await db.select({ detail: staffActions.detail }).from(staffActions).where(and(eq(staffActions.action, 'product.updated'), eq(staffActions.entityId, slug))).orderBy(desc(staffActions.id)).limit(1))[0]!.detail as { changed: string[] }
+    expect((await changed()).changed.sort()).toEqual(['facts', 'gstRule', 'label', 'maker', 'piecesInPack', 'sharing'])
+    // Cleared, they leave the product as it was, and History says so.
+    expect(await saveDetails('manager', { ...(await detailsFields({ name: 'The Pack Shirt', styleCode: 'PK-1' })), product: slug })).toMatchObject({ ok: true })
+    const { details, gstRule } = await productRow(slug)
+    expect(gstRule).toEqual({ kind: 'apparel' })
+    for (const key of ['facts', 'maker', 'piecesInPack', 'sharing', 'noReturns', 'alsoLike']) expect(details).not.toHaveProperty(key)
+    expect((await changed()).changed.sort()).toEqual(['facts', 'gstRule', 'label', 'maker', 'piecesInPack', 'sharing'])
+  })
+
+  it('tells customers an item cannot be returned before they buy, keeps it with the order, and takes back only a faulty one', async () => {
+    const slug = 'the-denim-shirt'
+    const before = (await productRow(slug)).details
+    const m = (await db.select({ id: variants.id }).from(variants).innerJoin(products, eq(products.id, variants.productId)).where(and(eq(products.slug, slug), eq(variants.size, 'M'))).limit(1))[0]!
+    await db.update(variants).set({ stock: 10 }).where(eq(variants.id, m.id))
+    await db.update(products).set({ details: { ...before, noReturns: true } }).where(eq(products.slug, slug))
+    const shopper = newBrowser()
+    try {
+      expect((await getProduct(slug))!.details.noReturns).toBe(true)
+      const number = await asBrowser(shopper, async () => {
+        await addToBag(m.id)
+        expect((await getCart())!.lines[0]).toMatchObject({ noReturns: true })
+        const placed = await placeOrder(checkoutDetails)
+        if (!placed.ok) throw new Error(placed.message)
+        return placed.orderNumber
+      })
+      const [mail] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.channel, 'email'), sql`${outbox.body} like ${`%${number}%`}`)).orderBy(desc(outbox.id)).limit(1)
+      expect(mail!.body).toContain('The items in this order can be returned only if they are faulty or not what you ordered.')
+      // Made returnable again, orders already placed keep what the customer was told.
+      await db.update(products).set({ details: before }).where(eq(products.slug, slug))
+      await db.update(orders).set({ status: 'delivered' }).where(eq(orders.number, number))
+      await asBrowser(shopper, async () => {
+        const info = (await getReturnable(number))!
+        expect(info).toMatchObject({ open: true, lines: [{ noReturns: true }] })
+        const ask = (reason: string) => requestReturn({ orderNumber: number, lines: [{ orderLineId: info.lines[0]!.orderLineId, quantity: 1, reason, resolution: 'refund' }], pickupDate: info.pickupDates[0], refundTo: 'original' })
+        expect(await ask('Too big')).toEqual({ ok: false, message: 'The Denim Shirt cannot be returned or exchanged, unless it is faulty or not what you ordered.' })
+        expect(await ask('Arrived damaged')).toMatchObject({ ok: true })
+      })
+    } finally {
+      await db.update(products).set({ details: before }).where(eq(products.slug, slug))
+    }
+  })
+})
+
+describe('products shown with another', () => {
+  it('shows You may also like as staff chose it, in order, and chooses again once the list is empty or none is on sale', async () => {
+    const slug = 'the-oxford-shirt'
+    const before = (await productRow(slug)).details
+    const slugs = async () => (await getYouMayAlsoLike(slug)).items.map((p) => p.slug)
+    const automatic = await slugs()
+    const save = (alsoLike: string[] | undefined) => db.update(products).set({ details: { ...before, completeTheLook: undefined, alsoLike } }).where(eq(products.slug, slug))
+    try {
+      await save(['the-linen-shirt', 'the-denim-shirt'])
+      expect(await slugs()).toEqual(['the-linen-shirt', 'the-denim-shirt'])
+      expect(await status('the-linen-shirt', 'archived')).toMatchObject({ ok: true })
+      expect(await slugs()).toEqual(['the-denim-shirt'])
+      await save(['the-linen-shirt'])
+      expect((await slugs()).length).toBeGreaterThan(0)
+      expect(await slugs()).not.toContain('the-linen-shirt')
+    } finally {
+      await status('the-linen-shirt', 'active')
+      await db.update(products).set({ details: before }).where(eq(products.slug, slug))
+    }
+    expect(await slugs()).toEqual(automatic)
+  })
+
+  it('takes the two lists from the details form, refuses one unknown to the shop beside its place, and needs two for Complete the look', async () => {
+    const slug = await newDraft('the-paired-shirt')
+    const base = { ...(await detailsFields({ name: 'The Paired Shirt', styleCode: 'PR-1' })), product: slug }
+    const send = async (lists: [string, string][]) => {
+      const data = form({ version: String((await productRow(slug)).version), ...base })
+      for (const [name, value] of lists) data.append(name, value)
+      return as('manager', () => updateDetailsAction(null, data))
+    }
+    expect(await send([['look', 'the-linen-shirt'], ['look', 'no-such-shirt']])).toMatchObject({ ok: false, fieldErrors: { 'look.1': expect.any(String) } })
+    expect(await send([['look', 'the-linen-shirt'], ['alsoLike', 'the-denim-shirt'], ['alsoLike', slug]])).toMatchObject({ ok: false, fieldErrors: { 'alsoLike.1': expect.any(String) } })
+    expect(await send([['look', 'the-linen-shirt'], ['look', 'the-denim-shirt'], ['alsoLike', 'the-chambray-shirt']])).toMatchObject({ ok: true })
+    expect((await productRow(slug)).details).toMatchObject({ completeTheLook: ['the-linen-shirt', 'the-denim-shirt'], alsoLike: ['the-chambray-shirt'] })
+    expect((await getCompleteTheLook('the-oxford-shirt')).length).not.toBe(1)
   })
 })

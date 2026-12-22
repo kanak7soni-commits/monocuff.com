@@ -20,6 +20,8 @@ export interface StoredOrderLine {
   productSlug: string
   imageSrc: string
   imageAlt: string
+  /** Sold as not returnable. */
+  noReturns?: boolean
 }
 
 /** A row for OrderSummary (the `SummaryLine` shape). */
@@ -33,6 +35,7 @@ export interface OrderSummaryRow {
   unitPrice: Paise
   href?: string
   image: { src: string; alt: string }
+  noReturns?: boolean
 }
 
 /** Summary rows for an order's lines. `link: false` on the payment page, where leaving is not invited. */
@@ -48,6 +51,7 @@ export function orderSummaryRows(lines: readonly StoredOrderLine[], options: { l
     unitPrice: l.unitPrice,
     ...(link ? { href: `/products/${l.productSlug}` } : {}),
     image: { src: l.imageSrc, alt: l.imageAlt },
+    ...(l.noReturns ? { noReturns: true } : {}),
   }))
 }
 

@@ -1,0 +1,34 @@
+/**
+ * A product's History in the office names every field in words (history-words.ts). The keys are read
+ * from the details form's schema, the seeded catalogue and the server's own record, so a field added
+ * without its words fails here (and in the type check).
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { FIELD_WORDS, historyDetail } from '@/app/(admin)/admin/(office)/products/history-words'
+import { PRODUCTS } from '@/server/data/catalogue'
+
+describe('a product’s history', () => {
+  it('has words for every field saved, none of them a key', () => {
+    const source = readFileSync(join(process.cwd(), 'src/server/db/schema.ts'), 'utf8')
+    const declared = source.slice(source.indexOf('export interface ProductDetails'), source.indexOf('\n}', source.indexOf('export interface ProductDetails')))
+    const keys = [...declared.matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]!)
+    expect(keys).toEqual(expect.arrayContaining(['styleCode', 'alsoLike', 'maker', 'piecesInPack', 'facts', 'noReturns', 'sharing']))
+    for (const key of [...keys, ...PRODUCTS.flatMap((p) => Object.keys(p.details))]) expect(FIELD_WORDS, key).toHaveProperty(key)
+    for (const [key, words] of Object.entries(FIELD_WORDS)) {
+      expect(words, key).not.toMatch(/[a-z][A-Z]|_/)
+      expect(historyDetail({ action: 'product.updated', detail: { changed: [key] } })?.toLowerCase()).toBe(words.toLowerCase())
+    }
+  })
+
+  it('never shows a key it does not know', () => {
+    expect(historyDetail({ action: 'product.updated', detail: { changed: ['oldField', 'summary'] } })).toBe('Details and summary')
+  })
+
+  it('says what became of a photograph, a colour and a size', () => {
+    expect(historyDetail({ action: 'product.image_changed', detail: { alt: true, position: true, place: { from: 3, to: 1 } } })).toBe('Description, position in the frame and moved from place 3 to 1')
+    expect(historyDetail({ action: 'product.part_hidden', detail: { part: 'Size L' } })).toBe('Size L')
+    expect(historyDetail({ action: 'product.colour_changed', detail: { from: { name: 'Sky', hex: '#abc', family: null }, to: { name: 'Sky', hex: '#abc', family: 'Blue' } } })).toBe('Sky, listed under Blue in the colour filter')
+  })
+})

@@ -7,6 +7,7 @@ import { checkPinAction } from '@/app/actions/checkout'
 import { formatINR, type Paise } from '@/lib/money'
 import { bagGroupSentence, justUnavailable } from '@/lib/no-longer-available'
 import type { Totals } from '@/lib/pricing'
+import { returnsLine } from '@/lib/refunds'
 import type { CartLineView, CartView } from '@/server/cart'
 import type { Side } from '@/theme/store'
 import { inSentence, type BagLineChange } from '@/ui/BagLine'
@@ -213,7 +214,7 @@ export function BagNotice({ editor }: { editor: BagEditor }) {
 }
 
 
-export function CheckoutActions({ totals }: { totals: Totals }) {
+export function CheckoutActions({ totals, lines }: { totals: Totals; lines: CartView['lines'] }) {
   const { returnDays, upiMaxPerTransaction } = useBagPromises()
   return (
     <div className={styles.actions}>
@@ -231,7 +232,7 @@ export function CheckoutActions({ totals }: { totals: Totals }) {
       )}
       <p className={styles.policy}>
         <Icon name="return" size={16} />
-        Free returns within {returnDays} days, with doorstep pickup
+        {returnsLine(returnDays, lines)}
       </p>
     </div>
   )

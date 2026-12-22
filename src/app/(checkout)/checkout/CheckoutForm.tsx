@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type Keyboa
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
 import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
 import { deliveryRowLabel } from '@/lib/order-summary'
+import { returnsLine } from '@/lib/refunds'
 import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
@@ -684,7 +685,7 @@ export function CheckoutForm({
             {note(pageStyles.notIncluded)}
             <p className={pageStyles.returns}>
               <Icon name="return" size={16} />
-              Free returns within {words.returnDays} days, with doorstep pickup
+              {returnsLine(words.returnDays, cart.lines)}
             </p>
           </aside>
         </div>

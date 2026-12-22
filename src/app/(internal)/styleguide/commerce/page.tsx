@@ -506,6 +506,7 @@ function boardGallery(product: ProductData, colours: Record<string, number | nul
     ...byRole('detail'),
     {
       ...staticImage(LANDSCAPE),
+      id: 0,
       alt: 'Grey striped shirting with a pale blue placket, close up, with a four-hole button and a buttonhole',
       caption: 'An editorial photograph across both columns.',
       role: 'gallery',

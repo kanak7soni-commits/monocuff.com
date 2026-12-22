@@ -80,7 +80,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
         <div className={styles.secondary}>
           <OrderSummary id="bag-page-summary" lines={[]} totals={cart.totals} deliveryLabel={deliveryLabel} freeDeliveryProgress />
           <div className={styles.checkout}>
-            <CheckoutActions totals={cart.totals} />
+            <CheckoutActions totals={cart.totals} lines={cart.lines} />
           </div>
         </div>
       ) : null}

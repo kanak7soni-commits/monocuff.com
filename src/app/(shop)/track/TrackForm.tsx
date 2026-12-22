@@ -9,6 +9,7 @@ import { mobileDigits } from '@/lib/sign-in'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
+import { NO_RETURNS_ORDER } from '@/lib/refunds'
 import { lineDetail } from '@/ui/OrderSummary'
 import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
@@ -150,7 +151,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             ) : null}
             {order.status === 'delivered' ? (
               <p className={styles.muted}>
-                Free returns within {order.returnDays} days of delivery, with doorstep pickup. To arrange a return, sign in to your account or{' '}
+                {order.noReturns === 'all' ? NO_RETURNS_ORDER : `Free returns within ${order.returnDays} days of delivery, with doorstep pickup${order.noReturns ? ', except on items marked as not returnable' : ''}.`} To arrange a return, sign in to your account or{' '}
                 <a href={whatsappHref}>chat with us on WhatsApp</a>.
               </p>
             ) : null}

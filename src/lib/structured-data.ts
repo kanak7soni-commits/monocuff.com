@@ -229,7 +229,7 @@ export interface ProductLdInput {
   category: { name: string }
   fabric: { name: string } | null
   colours: readonly { name: string }[]
-  details: { styleCode: string; countryOfOrigin: string }
+  details: { styleCode: string; countryOfOrigin: string; noReturns?: boolean }
   images: readonly { src: string; role: string }[]
 }
 
@@ -254,7 +254,8 @@ function productImageUrls(images: ProductLdInput['images']): string[] {
 }
 
 /** Free returns within the return window, with doorstep pickup. */
-export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>): JsonLdNode {
+export function returnPolicyNode(settings: Pick<SiteSettings, 'policies'>, noReturns = false): JsonLdNode {
+  if (noReturns) return { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: `${SCHEMA}/MerchantReturnNotPermitted` }
   return {
     '@type': 'MerchantReturnPolicy',
     applicableCountry: 'IN',
@@ -314,7 +315,7 @@ export function productJsonLd(product: ProductLdInput, settings: OfferSettings, 
     availability: options.stock === undefined ? undefined : `${SCHEMA}/${availabilityFor(stockUnits(options.stock))}`,
     itemCondition: `${SCHEMA}/NewCondition`,
     seller: organizationRef(settings.store.name),
-    hasMerchantReturnPolicy: returnPolicyNode(settings),
+    hasMerchantReturnPolicy: returnPolicyNode(settings, product.details.noReturns),
     shippingDetails: shippingDetailsNode(settings, product.price),
   }
 

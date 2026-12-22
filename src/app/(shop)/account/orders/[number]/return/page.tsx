@@ -201,6 +201,7 @@ async function lineOptions(lines: ReturnableLine[], orderLines: OrderLine[]): Pr
         image: { src: line.imageSrc, alt: line.imageAlt, swatch: isSwatchImage(line.imageSrc) },
         exchangeSizes,
         exchangeNote,
+        noReturns: line.noReturns,
       }
     }),
   )

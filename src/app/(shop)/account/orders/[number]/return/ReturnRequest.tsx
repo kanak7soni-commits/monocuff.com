@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { requestReturnAction } from '@/app/actions/returns'
 import { formatINR } from '@/lib/money'
-import { returnFeesNote, type OrderFees } from '@/lib/refunds'
+import { isFaultReason, NO_RETURNS_NOTE, returnFeesNote, type OrderFees } from '@/lib/refunds'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
@@ -35,6 +35,8 @@ export interface ReturnLineOption {
   exchangeSizes: { size: string; label: string }[]
   /** Why there is no exchange, when there is none. */
   exchangeNote: string | null
+  /** Sold as not returnable: only the reasons that make it faulty or wrong are offered. */
+  noReturns?: boolean
   /** Why the line cannot be chosen (already in a return), with a link to track it. */
   note: { text: string; link: { label: string; href: string } | null } | null
 }
@@ -356,6 +358,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                           {line.available < line.ordered ? ` of ${line.ordered} available to return` : null}
                         </span>
                       )}
+                      {line.noReturns && !disabled ? <span className={styles.itemNote}>{NO_RETURNS_NOTE}</span> : null}
                       {line.note ? (
                         <span id={noteId} className={styles.itemNote}>
                           {line.note.text} {line.note.link ? <Link href={line.note.link.href}>{line.note.link.label}</Link> : null}
@@ -387,7 +390,7 @@ export function ReturnRequest(props: ReturnRequestProps) {
                             <option value="" disabled>
                               Choose a reason
                             </option>
-                            {props.reasons.map((reason) => (
+                            {props.reasons.filter((reason) => !line.noReturns || isFaultReason(reason)).map((reason) => (
                               <option key={reason} value={reason}>
                                 {reason}
                               </option>

@@ -19,7 +19,7 @@ import { getShopScope } from './site/sides'
  * Both follow the sellable rule (spec/SIDES.md §2.4, §7): a piece whose side is off leaves them.
  * Complete the look needs two pieces: with one left, that piece leads You may also like instead.
  * While one side is open, You may also like is topped up with that side's newest pieces (decision
- * 29) and its category link shows only when the category holds a piece other than this one. With
+ * 29), unless staff chose its pieces themselves (`details.alsoLike`), and its category link shows only when the category holds a piece other than this one. With
  * both sides open the rails are exactly as they always were (the assignment's overriding rule:
  * `railRules(scope)` is the one switch to apply decision 29 in every state).
  */
@@ -112,7 +112,8 @@ async function youMayAlsoLikeIn(slug: string, limit: number, state: ShopState): 
 async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope): Promise<AlsoLike> {
   const side = sideOf(product.side, scope)
   const rules = railRules(scope)
-  const look = await lookPieces(product, scope)
+  const chosenSlugs = [...new Set(product.details.alsoLike ?? [])].filter((s) => s !== product.slug)
+  const [look, chosen] = await Promise.all([lookPieces(product, scope), chosenSlugs.length ? listProducts({ slugs: chosenSlugs }, scope) : []])
   // A look of one is not shown on its own: its piece leads this rail (decision 18).
   const lone = look.length < LOOK_MINIMUM ? look : []
   const exclude = new Set([product.slug, ...(product.details.completeTheLook ?? [])])
@@ -121,10 +122,12 @@ async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope
     getCategories(side, scope),
     rules.topUp ? listProducts({ side, sort: 'new', limit: 24 }, scope) : Promise.resolve([] as ProductCardData[]),
   ])
+  // Chosen by hand (Catalogue, Products), the rail holds those; with none of them on sale, the shop chooses.
+  const picked = chosen.length ? [...chosen, ...lone] : [...lone, ...inCategory.filter((c) => !exclude.has(c.slug)), ...newest.filter((c) => !exclude.has(c.slug))]
   const items: ProductCardData[] = []
   const seen = new Set<string>()
   const max = Math.max(0, limit)
-  for (const card of [...lone, ...inCategory.filter((c) => !exclude.has(c.slug)), ...newest.filter((c) => !exclude.has(c.slug))]) {
+  for (const card of picked) {
     if (items.length >= max) break
     if (seen.has(card.slug)) continue
     seen.add(card.slug)

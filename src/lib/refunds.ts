@@ -207,6 +207,30 @@ export function isFaultReason(reason: string | null | undefined): boolean {
   return (FAULT_REASONS as readonly string[]).includes(reason ?? '')
 }
 
+/* Items sold as not returnable (Catalogue, Products, Edit details): a faulty or wrong item can always come back. */
+
+/** On the product page, and the refusal of any other reason on the return page. */
+export const NO_RETURNS_SENTENCE = 'This item cannot be returned or exchanged, unless it is faulty or not what you ordered.'
+
+/** Under the item in the bag, at checkout and on the order. */
+export const NO_RETURNS_NOTE = 'Not returnable unless faulty or not what you ordered.'
+
+/** For an order of such items only: on the order's pages and in its messages. */
+export const NO_RETURNS_ORDER = 'The items in this order can be returned only if they are faulty or not what you ordered.'
+
+/** Whether all, or some, of an order's or a bag's items are sold as not returnable. */
+export function noReturnsIn(lines: readonly { noReturns?: boolean }[]): 'all' | 'some' | undefined {
+  const kept = lines.filter((l) => l.noReturns).length
+  return kept === 0 ? undefined : kept === lines.length ? 'all' : 'some'
+}
+
+/** The bag's and checkout's line on returns, for the items in it: "Free returns within 15 days, with doorstep pickup". */
+export function returnsLine(days: number, lines: readonly { noReturns?: boolean }[]): string {
+  const kept = noReturnsIn(lines)
+  if (kept === 'all') return 'Returns are accepted if an item is faulty or not what you ordered'
+  return `Free returns within ${days} days, with doorstep pickup${kept ? ', except where stated' : ''}`
+}
+
 /** The delivery and cash on delivery fees an order was charged (paise; 0 for a fee not charged). */
 export interface OrderFees {
   delivery: Paise

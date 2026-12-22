@@ -34,12 +34,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { slug } = await params
   const [product, settings] = await Promise.all([getProduct(slug), getSettings()])
   if (!product) return {}
-  const main = product.images.find((i) => i.role === 'main') ?? product.images[0]
+  const { sharing } = product.details
+  const shared = product.images.find((i) => i.id === sharing?.imageId) ?? product.images.find((i) => i.role === 'main') ?? product.images[0]
   return pageMetadata({
-    title: `${product.name} ${product.fabricLine}`,
-    description: product.summary,
+    title: sharing?.title ?? `${product.name} ${product.fabricLine}`,
+    description: sharing?.description ?? product.summary,
     path: `/products/${product.slug}`,
-    image: main ? { src: main.src, width: main.width, height: main.height, alt: main.alt } : undefined,
+    image: shared ? { src: shared.src, width: shared.width, height: shared.height, alt: shared.alt } : undefined,
     siteName: settings.store.name,
   })
 }

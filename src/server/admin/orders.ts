@@ -28,7 +28,7 @@ import { isOrderNumber } from '@/lib/ids'
 import { invoiceNumber, isInterState, orderReturnDays, orderSeller } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
 import { arrivalLabel } from '@/lib/order-summary'
-import { refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
+import { noReturnsIn, refundDestination, refundSummary, type RefundSummary } from '@/lib/refunds'
 import { stateByCode } from '@/lib/states'
 import { invoiceRows, orderFees } from '@/lib/tax-invoice'
 import { statusChip } from '@/ui/admin/StatusChip'
@@ -693,6 +693,7 @@ export async function markDelivered(actor: Actor, raw: unknown, now = new Date()
         // The window promised with the order (orderReturnDays: the starting one for an order placed before it was kept).
         returnUntil: formatWeekdayDate(addDays(at, orderReturnDays(order))),
         hasAccount: Boolean(order.userId),
+        noReturns: noReturnsIn(await tx.select({ noReturns: orderLines.noReturns }).from(orderLines).where(eq(orderLines.orderId, order.id))),
       },
       tx,
     )

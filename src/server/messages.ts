@@ -8,6 +8,7 @@ import type { CancelReason } from '@/lib/admin-orders'
 import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
+import { NO_RETURNS_ORDER } from '@/lib/refunds'
 import { feesPhrase } from '@/lib/order-summary'
 import { mobileEnding } from '@/lib/order-status'
 import { formatInvoiceAmount, halfRate, type InvoiceRow, type InvoiceTotals } from '@/lib/tax-invoice'
@@ -57,10 +58,12 @@ const emailOf = (s: SiteSettings, ...paragraphs: string[]) => [...paragraphs, si
  * How to exchange or return an item, with the return window from the settings (Settings, Policies):
  * the help page's words, for the order confirmation and the delivery message. `until` dates the
  * window when it has started ("until Saturday 13 November"); before delivery it is counted in days.
+ * Items sold as not returnable (src/lib/refunds.ts) are said to be so.
  */
-function sizeHelp(s: SiteSettings, until?: string): string {
+function sizeHelp(s: SiteSettings, until: string | undefined, noReturns: 'all' | 'some' | undefined): string {
+  if (noReturns === 'all') return NO_RETURNS_ORDER
   const window = until ? `until ${until}` : `within ${s.policies.returnDays} days of delivery`
-  return `If an item does not fit, you can exchange it for another size or return it ${window}. Both are free, with doorstep pickup.`
+  return `If an item does not fit, you can exchange it for another size or return it ${window}. Both are free, with doorstep pickup.${noReturns ? ' Items marked as not returnable can be returned only if they are faulty or not what you ordered.' : ''}`
 }
 
 export async function sendSignInCode(mobile: string, code: string) {
@@ -86,6 +89,8 @@ export async function sendOrderConfirmation(input: {
   arrives: string
   /** Cash on delivery: the message asks for the amount in cash instead of confirming a payment. */
   cashOnDelivery?: boolean
+  /** All or some of its items are sold as not returnable (noReturnsIn). */
+  noReturns?: 'all' | 'some'
 }) {
   const s = await getSettings()
   const first = input.name.split(' ')[0] ?? input.name
@@ -94,7 +99,7 @@ export async function sendOrderConfirmation(input: {
   const confirmed = `Your ${s.store.name} order ${input.orderNumber} is confirmed and will arrive on ${input.arrives}.`
   const total = input.cashOnDelivery ? `Please keep ${amount} ready in cash for the courier (${fees}).` : `The total is ${amount}, ${fees}.`
   const text = `Thank you, ${first}. ${confirmed} ${total} We will send your tracking number as soon as ${s.delivery.carrier} collects your parcel.`
-  await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s)), `Your order ${input.orderNumber} is confirmed`)
+  await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s, undefined, input.noReturns)), `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
 }
 
@@ -284,6 +289,8 @@ export async function sendOrderDelivered(
     deliveredOn: string
     /** The last day to return: "Saturday 28 November". */
     returnUntil: string
+    /** All or some of its items are sold as not returnable (noReturnsIn). */
+    noReturns?: 'all' | 'some'
     hasAccount: boolean
   },
   via: MessageWriter = db,
@@ -292,7 +299,7 @@ export async function sendOrderDelivered(
   const book = input.hasAccount
     ? `To request a return or exchange, visit your account at ${absoluteUrl(`/account/orders/${input.orderNumber}`)}`
     : `To request a return or exchange, please call or WhatsApp customer care on ${s.contact.clientServices.phone} with your order number, and we will arrange the pickup for you.`
-  const text = `Your ${s.store.name} order ${input.orderNumber} was delivered on ${input.deliveredOn}. ${sizeHelp(s, input.returnUntil)} ${book}`
+  const text = `Your ${s.store.name} order ${input.orderNumber} was delivered on ${input.deliveredOn}. ${sizeHelp(s, input.returnUntil, input.noReturns)} ${book}`
   await toCustomer(s, input, 'order-delivered', { subject: `Your order ${input.orderNumber} has been delivered`, email: text }, via)
 }
 

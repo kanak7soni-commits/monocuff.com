@@ -232,7 +232,7 @@ export interface ProductData {
   /** The sizes offered, in display order (a colour may come in fewer of them). */
   sizes: string[]
   variants: { id: number; colourId: number; size: string; sku: string }[]
-  images: (ImageData & { role: string })[]
+  images: (ImageData & { id: number; role: string })[]
 }
 
 /**
@@ -349,7 +349,7 @@ async function readProduct(slug: string, scope: ShopScope, read: ProductRead): P
     colours: colourRows.map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
     sizes: [...new Set([...variantRows].sort((a, b) => a.sort - b.sort).map((v) => v.size))],
     variants: variantRows.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size, sku: v.sku })),
-    images: imageRows.map((i) => ({ ...toImage(i), role: i.role })),
+    images: imageRows.map((i) => ({ ...toImage(i), id: i.id, role: i.role })),
   }
 }
 

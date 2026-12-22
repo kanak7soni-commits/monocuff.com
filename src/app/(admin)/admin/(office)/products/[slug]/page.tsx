@@ -7,8 +7,6 @@ import { countLabel, formatStamp } from '@/lib/admin-format'
 import { SIZE_SYSTEMS, sizesFor, toPackLine, variantTitle } from '@/lib/admin-products'
 import { asSizeSystem } from '@/lib/sizes'
 import { gstRatePercent } from '@/lib/gst'
-import { formatINR } from '@/lib/money'
-import type { AuditEntry } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { getOfficeProduct, productFormOptions, productHistory, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
 import { whereProductShown, type Place } from '@/server/admin/site/usage'
@@ -26,7 +24,8 @@ import { Timeline } from '@/ui/admin/Timeline'
 import { Button } from '@/ui/Button'
 import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
-import { priceInHistory, priceInShop, type RecordedChange } from '../price-words'
+import { historyDetail } from '../history-words'
+import { priceInShop } from '../price-words'
 import { DeleteProduct, DuplicateProduct } from './CopyAndDelete'
 import { Photographs } from './Photographs'
 import { ColourForm, ColourList, PriceForm, ShowOrHide, SizeForm, SizeList, SkuForm } from './ProductParts'
@@ -444,7 +443,8 @@ function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; l
     product.gstRule.kind === 'apparel'
       ? `Clothing rate: 5% up to ₹2,500 before tax, 18% above. Currently ${rate}%.`
       : `Fixed rate: ${product.gstRule.ratePercent}%`
-  const look = (d.completeTheLook ?? []).map((slug) => looks.find((p) => p.slug === slug)?.name ?? slug)
+  const nameOf = (slug: string) => looks.find((p) => p.slug === slug)?.name ?? slug
+  const look = (d.completeTheLook ?? []).map(nameOf)
   return (
     <KeyValue
       columns={2}
@@ -464,8 +464,13 @@ function DetailsSummary({ product, looks, fabrics }: { product: OfficeProduct; l
         { label: 'HSN', value: product.hsn ? <span className="num">{product.hsn}</span> : null },
         { label: 'GST', value: gst },
         { label: 'Badge', value: product.label },
+        { label: 'Returns', value: d.noReturns ? 'Cannot be returned or exchanged, unless faulty or incorrect' : 'Can be returned' },
+        ...(d.piecesInPack ? [{ label: 'Pieces in a pack', value: d.piecesInPack }] : []),
+        ...(d.maker ? [{ label: 'Manufacturer or packer', value: `${d.maker.name}, ${d.maker.address}` }] : []),
+        ...(d.facts?.length ? [{ label: 'More details', value: d.facts.map((f) => `${f.label}: ${f.text}`).join('. ') }] : []),
         { label: 'Show in New in', value: product.isNew ? 'Yes' : 'No' },
         { label: 'Complete the look', value: look.length ? look.join(', ') : null },
+        { label: 'You may also like', value: d.alsoLike?.length ? d.alsoLike.map(nameOf).join(', ') : 'Chosen automatically' },
         { label: 'Web address', value: `/products/${product.slug}`, hint: product.everPublished ? 'Cannot be changed.' : 'Can be changed until the product is published.' },
       ]}
     />
@@ -496,93 +501,4 @@ function PriceRecord({ name, prices, now }: { name: string; prices: readonly Rec
       {older > 0 ? <p className={styles.muted}>{countLabel(older, 'older price')} not shown.</p> : null}
     </>
   )
-}
-
-/* ───────────────────────── History ───────────────────────── */
-
-/** One line about what an entry changed: "₹68,500 to ₹59,000", "Summary and description". */
-function historyDetail(entry: AuditEntry): string | undefined {
-  const d = entry.detail as Record<string, unknown>
-  switch (entry.action) {
-    case 'product.price_changed': {
-      return sentence([`${priceInHistory(d.from as RecordedChange)} to ${priceInHistory(d.to as RecordedChange)}`])
-    }
-    case 'product.created':
-      return [d.price ? formatINR(Number(d.price)) : '', d.colour ? `in ${String(d.colour)}, sizes ${((d.sizes as string[] | undefined) ?? []).join(', ')}` : ''].filter(Boolean).join(', ') || undefined
-    case 'product.duplicated':
-      return `Copied from ${(d.from as { name: string }).name}`
-    case 'product.updated': {
-      const changed = (d.changed as string[] | undefined) ?? []
-      const slug = d.slug as { from: string; to: string } | undefined
-      const fields = changed.map(fieldWords)
-      if (slug) fields.push(`web address from ${slug.from}`)
-      return fields.length ? sentence(fields) : 'No changes'
-    }
-    case 'product.published':
-      return d.notified ? `${countLabel(Number(d.notified), 'customer')} notified` : undefined
-    case 'product.image_added':
-      return `As ${String(d.role) === 'main' ? 'the main photograph' : String(d.role) === 'alternate' ? 'the second view' : 'a gallery photograph'}`
-    case 'product.colour_added':
-      return String(d.colour ?? '')
-    case 'product.colour_changed': {
-      const from = d.from as { name: string }
-      const to = d.to as { name: string }
-      return from.name === to.name ? `${to.name}, swatch colour` : `${from.name} to ${to.name}`
-    }
-    case 'variant.created':
-      return `Size ${String(d.size ?? '')}`
-    case 'variant.updated': {
-      const size = d.size as { from: string; to: string } | undefined
-      const sku = d.sku as { from: string; to: string } | undefined
-      if (size) return `Size ${size.from} renamed to ${size.to}`
-      if (sku) return `SKU ${sku.from} to ${sku.to}`
-      return undefined
-    }
-    case 'product.colours_reordered':
-    case 'product.sizes_reordered':
-      return ((d.order as string[] | undefined) ?? []).join(', ')
-    default:
-      return undefined
-  }
-}
-
-const FIELD_WORDS: Record<string, string> = {
-  name: 'name',
-  fabricLine: 'fabric line',
-  side: 'side',
-  categoryId: 'category',
-  fabricId: 'fabric',
-  summary: 'summary',
-  searchWords: 'search words',
-  sizeSystem: 'size system',
-  hsn: 'HSN',
-  genericName: 'generic name',
-  gstRule: 'GST',
-  label: 'badge',
-  isNew: 'New in',
-  description: 'description',
-  features: 'features',
-  composition: 'composition',
-  outer: 'fabric details',
-  lining: 'lining',
-  care: 'care',
-  careNote: 'care note',
-  countryOfOrigin: 'country of origin',
-  manufactureMonth: 'month of manufacture',
-  importMonth: 'month of import',
-  styleCode: 'style code',
-  fit: 'fit',
-  guideNote: 'size guide note',
-  model: 'model details',
-  measurements: 'measurements',
-  completeTheLook: 'Complete the look',
-}
-
-function fieldWords(key: string): string {
-  return FIELD_WORDS[key] ?? key
-}
-
-function sentence(words: string[]): string {
-  const text = words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }

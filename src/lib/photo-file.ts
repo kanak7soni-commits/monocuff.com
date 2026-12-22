@@ -63,7 +63,7 @@ export async function preparePhotograph(file: File): Promise<PreparedPhotograph>
   const { source, width, height, close } = opened
   try {
     if (width < IMAGE_MIN_WIDTH) {
-      return { ok: false, message: `This photograph is ${width.toLocaleString('en-IN')} pixels wide. Please choose one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.` }
+      return { ok: false, message: `This photograph is ${width.toLocaleString('en-IN')} pixels wide. Please use a photograph at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.` }
     }
     if (sentAsItIs(file, width)) return { ok: true, file, width, height }
     const size = sendSize({ width, height })
