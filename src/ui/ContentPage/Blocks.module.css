@@ -317,6 +317,7 @@
   /* A long label wraps rather than run off a 320 px screen. */
   padding-block: 12px;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .page .buttonRow {
@@ -530,6 +531,7 @@
   gap: 12px;
   padding: 16px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .productTitle {

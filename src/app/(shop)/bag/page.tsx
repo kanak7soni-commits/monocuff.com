@@ -2,8 +2,7 @@ import type { Metadata } from 'next'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/size-chart'
 import { getCart } from '@/server/cart'
-import { getProduct, getStock, listProducts } from '@/server/catalog'
-import { getWishlist } from '@/server/wishlist'
+import { getWishlistView } from '@/server/shopper'
 import { getSettings, getSizeCharts } from '@/server/site'
 import { BagView, type BagWishlistItem } from './BagView'
 import styles from './bag.module.css'
@@ -42,34 +41,23 @@ export default async function BagPage() {
   )
 }
 
-/** The wishlist under the bag, with the size saved for each piece, so it can move straight to the bag. */
+/** The wishlist under the bag: each piece in the colour and size saved, so it can move straight to the bag. */
 async function wishlistForBag(): Promise<BagWishlistItem[]> {
-  const entries = await getWishlist()
-  if (!entries.length) return []
-  const [cards, charts] = await Promise.all([listProducts({ ids: entries.map((entry) => entry.productId), limit: entries.length }), getSizeCharts()])
-  const items = await Promise.all(
-    entries.map(async (entry): Promise<BagWishlistItem | null> => {
-      const card = cards.find((c) => c.id === entry.productId)
-      if (!card) return null
-      const [product, stock] = await Promise.all([getProduct(card.slug), getStock(card.id)])
-      if (!product) return null
-      const colour = product.colours.find((c) => c.id === entry.colourId) ?? product.colours[0]
-      const variant =
-        entry.size && colour ? product.variants.find((v) => v.colourId === colour.id && v.size === entry.size) : undefined
-      const size = entry.size ? sizeLabel(product.sizeSystem, entry.size, charts) : null
-      return {
-        productId: product.id,
-        href: card.href,
-        name: card.name,
-        fabricLine: card.fabricLine,
-        detail: [colour?.name, size ? size.charAt(0).toLowerCase() + size.slice(1) : null].filter(Boolean).join(', '),
-        price: card.price,
-        was: card.priorPrice,
-        image: card.image,
-        variantId: variant ? variant.id : null,
-        soldOut: variant ? (stock[variant.id] ?? 0) < 1 : false,
-      }
-    }),
-  )
-  return items.filter((item): item is BagWishlistItem => item !== null)
+  const [{ pieces }, charts] = await Promise.all([getWishlistView(), getSizeCharts()])
+  return pieces.map((piece): BagWishlistItem => {
+    const saved = piece.sizes.find((s) => s.size === piece.size)
+    const size = saved ? sizeLabel(piece.sizeSystem, saved.size, charts) : null
+    return {
+      productId: piece.productId,
+      href: piece.href,
+      name: piece.name,
+      fabricLine: piece.fabricLine,
+      detail: [piece.colour.name, size ? size.charAt(0).toLowerCase() + size.slice(1) : null].filter(Boolean).join(', '),
+      price: piece.price,
+      was: piece.priorPrice,
+      image: piece.image,
+      variantId: saved ? saved.variantId : null,
+      soldOut: saved ? saved.stock < 1 : false,
+    }
+  })
 }

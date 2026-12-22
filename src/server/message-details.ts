@@ -32,6 +32,8 @@ export interface Written {
   details: Details
   /** What they say in the text message instead, where that differs (the delivery code is written only there). */
   mobile?: Details
+  /** The address of the product it offers, which must still be on sale when the message leaves. */
+  product?: string
 }
 
 const and = (condition: unknown, words: string) => (condition ? words : '')
@@ -134,9 +136,9 @@ function codeByEmail(s: SiteSettings, to: Pick<OrderRecipient, 'mobile' | 'whats
 }
 
 const firstName = (name: string) => name.split(' ')[0] ?? name
-/** "and email you when…" once the money is on its way back. */
+/** For money still to be paid back; "notify you", as this is read in an email, an SMS and on WhatsApp alike. */
 const willRefund = (s: SiteSettings, refund: Refund) =>
-  `We will refund ${formatINR(refund.amount)} to ${refund.destination} within ${s.policies.promises.refundWindow}, and email you when the refund has been issued.`
+  `We will refund ${formatINR(refund.amount)} to ${refund.destination} within ${s.policies.promises.refundWindow}, and notify you when the refund has been issued.`
 
 /* ───────────────────────── Signing in ───────────────────────── */
 
@@ -246,6 +248,14 @@ export interface Cancelled {
   reason: CancelReason
   /** A paid order: the amount being refunded and where it goes. */
   refund: Refund | null
+  /** What was already refunded, once nothing more is to be. */
+  refunded: Paise
+}
+
+/** What becomes of the money of a cancelled order: a refund to come, one already paid, or nothing taken. */
+function cancelledRefundSentence(s: SiteSettings, { refund, refunded }: Pick<Cancelled, 'refund' | 'refunded'>): string {
+  if (refund) return willRefund(s, refund)
+  return refunded > 0 ? `Your payment of ${formatINR(refunded)} has been refunded in full.` : 'You have not been charged.'
 }
 
 export const orderCancelled = (s: SiteSettings, input: Cancelled): Written => ({
@@ -253,7 +263,7 @@ export const orderCancelled = (s: SiteSettings, input: Cancelled): Written => ({
   details: {
     orderNumber: input.orderNumber,
     cancelReason: cancelledBecause(input.reason, s),
-    refundSentence: input.refund ? willRefund(s, input.refund) : 'You have not been charged.',
+    refundSentence: cancelledRefundSentence(s, input),
   },
 })
 
@@ -383,6 +393,9 @@ export const parcelChanged = (_: SiteSettings, input: MessageParcel & { orderNum
   details: { orderNumber: input.orderNumber, ...parcelDetails(input) },
 })
 
+/** What a customer reads of a parcel that has turned back. */
+const COMING_BACK = 'is being returned to us, and we will contact you about the next step.'
+
 export interface Attempted {
   orderNumber: string
   /** "no one was available to receive the parcel"; null when there is nothing to say. */
@@ -398,7 +411,7 @@ export const deliveryAttempted = (_: SiteSettings, input: Attempted): Written =>
     orderNumber: input.orderNumber,
     attemptReason: input.because ?? '',
     nextStep: input.comingBack
-      ? 'The parcel is returning to us, and we will contact you about the next step.'
+      ? `The parcel ${COMING_BACK}`
       : `The courier will try again${and(input.arrives, ` on ${input.arrives}`)}. Please keep your phone nearby.`,
   },
 })
@@ -428,9 +441,13 @@ export const orderDelivered = (s: SiteSettings, input: Delivered): Written => ({
   },
 })
 
-export const deliveryCorrected = (_: SiteSettings, input: { orderNumber: string }): Written => ({
+export const deliveryCorrected = (_: SiteSettings, input: { orderNumber: string; comingBack: boolean }): Written => ({
   kind: 'delivery-corrected',
-  details: { orderNumber: input.orderNumber, trackingPage: absoluteUrl('/track') },
+  details: {
+    orderNumber: input.orderNumber,
+    nextStep: input.comingBack ? `Your parcel ${COMING_BACK}` : 'Your order is still on its way.',
+    trackingPage: input.comingBack ? '' : absoluteUrl('/track'),
+  },
 })
 
 /* ───────────────────────── Refunds and returns ───────────────────────── */
@@ -567,7 +584,7 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
       ...refused.map((r) => `We could not accept ${piecesInSentence([r.name])}: ${sentenceOf(r.reason)}`),
       ...(refused.length ? [`We will send ${refused.length > 1 ? 'these items' : 'this item'} back to you and share the tracking details.`] : []),
     ].join(' ')
-    const refundSentence = refund ? `We will refund ${formatINR(refund.amount)} to ${refund.destination} and email you when the refund has been issued.` : ''
+    const refundSentence = refund ? `We will refund ${formatINR(refund.amount)} to ${refund.destination} and notify you when the refund has been issued.` : ''
     return { kind: 'return-not-accepted', details: { ...about, notAccepted, refundSentence } }
   }
   if (!refund) return { kind: 'exchange-received', details: { ...about, nextStep: newSizeSentence || 'No further action is needed.' } }
@@ -663,6 +680,7 @@ export const notifyRequest = (input: NotifyItem): Written => ({
 export const backInStock = (input: NotifyItem & { slug: string }): Written => ({
   kind: 'back-in-stock',
   details: { item: itemName(input, input.size === 'One size' ? '' : `size ${input.size}`), productLink: absoluteUrl(`/products/${input.slug}`) },
+  product: input.slug,
 })
 
 /* ───────────────────────── Accounts ───────────────────────── */

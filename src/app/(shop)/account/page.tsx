@@ -5,7 +5,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { formatDayMonth } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
-import { DELIVERY_DELAYED, isDispatched, isInProgress, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
+import { DELIVERY_DELAYED, isInProgress, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { arrivalLabel } from '@/lib/order-summary'
 import { listAccountReturns, ordersInAnotherAccount, type SignsInWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
@@ -152,7 +152,7 @@ async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: s
           ) : null}
 
           <div className={shared.actions}>
-            {isDispatched(order.status) ? (
+            {order.invoice ? (
               <Button href={`/invoice/${order.number}`} variant="secondary">
                 Download GST invoice
               </Button>
@@ -304,7 +304,7 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
                         <span className={styles.statusNote}>Returns accepted until {formatDayMonth(order.returnsCloseOn!)}</span>
                       </>
                     ) : null}
-                    {isDispatched(order.status) ? (
+                    {order.invoice ? (
                       <Link href={`/invoice/${order.number}`} prefetch={false} className={styles.invoiceLink}>
                         Download GST invoice<span className="visually-hidden"> for order {order.number}</span>
                       </Link>

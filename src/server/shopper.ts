@@ -5,7 +5,7 @@ import { cache } from 'react'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
 import { indianSize } from '@/lib/size-chart'
-import { getProduct, type ImageData } from './catalog'
+import { getProduct, type ImageData, type ProductData } from './catalog'
 import { db } from './db/client'
 import { addresses, productColours, productImages, products, variants } from './db/schema'
 import { photographOffered } from './off-shop'
@@ -56,6 +56,7 @@ export interface WishlistPiece {
   sizes: WishlistSize[]
   /** The size chosen on the wishlist (or when it was saved), if it is still made. */
   size: string | null
+  sizeSystem: ProductData['sizeSystem']
 }
 
 /** A saved piece that cannot be ordered at all (spec/SIDES.md §14): shown apart, with Remove only. */
@@ -133,6 +134,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
         colour,
         sizes,
         size: entry.size && sizes.some((s) => s.size === entry.size) ? entry.size : null,
+        sizeSystem: product.sizeSystem,
       }
     }),
   )

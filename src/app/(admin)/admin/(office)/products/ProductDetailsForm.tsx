@@ -69,7 +69,7 @@ export interface ProductFormValues {
 }
 
 export interface ProductFormOptions {
-  /** The shop's categories. `hidden`: hidden from the shop in Catalogue, Categories (its collection answers “not found”; the product stays on sale). */
+  /** The shop's categories. `hidden`: hidden from the shop in Catalogue, Categories, with its collection and its products. */
   categories: { id: number; name: string; hidden?: boolean }[]
   fabrics: { id: number; name: string }[]
   products: MeasuredProduct[]

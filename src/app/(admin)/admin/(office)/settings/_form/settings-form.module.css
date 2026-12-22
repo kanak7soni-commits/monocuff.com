@@ -78,6 +78,7 @@
   color: var(--ink-muted);
   font-size: var(--fs-small);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .noteWarning {
@@ -114,6 +115,7 @@
   margin: var(--s-1) 0 0;
   padding: 0;
   list-style: none;
+  overflow-wrap: anywhere;
 }
 
 .statedList a {
@@ -136,6 +138,7 @@
   border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
   max-width: 42rem;
+  overflow-wrap: anywhere;
 }
 
 .previewLabel {

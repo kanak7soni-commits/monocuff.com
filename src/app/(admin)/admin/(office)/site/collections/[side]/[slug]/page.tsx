@@ -7,7 +7,7 @@ import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
 import { listSales } from '@/server/admin/sales'
 import { collectionOrder, listStandingCollections } from '@/server/admin/site/collections'
-import { menuLinksTo } from '@/server/admin/site/menu-links'
+import { linksSentence, menuLinksTo } from '@/server/admin/site/menu-links'
 import { collectionLinks, listPickedCollections } from '@/server/admin/site/picked-collections'
 import { placesSentence } from '@/server/admin/site/usage'
 import { loadCollectionEditor, officeCollections } from '@/server/admin/site/home-editors'
@@ -53,10 +53,11 @@ async function Screen({ params }: { params: Params }) {
   const { kind } = data.collection
   const [order, others] = await Promise.all([collectionOrder(slug), kind === 'category' ? [] : kind === 'picked' ? listPickedCollections() : listStandingCollections()])
   const own = others.find((collection) => collection.slug === slug)
-  const [{ shown: menus }, links] = await Promise.all([menuLinksTo(data.collection.path), kind === 'picked' ? collectionLinks(slug) : []])
+  const [menus, links] = await Promise.all([menuLinksTo(data.collection.path), kind === 'picked' ? collectionLinks(slug) : []])
   const [products, sales] = await Promise.all([pickedProducts(order.slugs), slug === 'sale' ? listSales() : null])
   const canEdit = can(staff.role, 'content.edit')
   const label = collectionLabel(data.collection)
+  const linked = linksSentence(menus, data.collection.hidden)
   return (
     <>
       <SiteScreenHeader section="site-collections" title={label} trail={[{ label: 'Collections', href: '/admin/site/collections' }, { label }]} shopHref={data.collection.hidden ? null : data.collection.path} />
@@ -66,15 +67,9 @@ async function Screen({ params }: { params: Params }) {
           <CollectionName key={own.slug} slug={own.slug} name={own.name} inSentence={'inSentence' in own ? own.inSentence : undefined} version={own.version} readOnly={!canEdit} />
           <p className={catalogue.note}>
             {own.hidden ? `${own.name} is hidden. Customers cannot see its page at ${own.path} or any link to it.` : `Visible to customers at ${own.path}.`}
-            {menus.length ? (
-              ` Linked from ${menus.join(', ').replace(/, ([^,]*)$/, ' and $1')}${own.hidden ? ' once it is shown' : ''}.`
-            ) : (
-              <>
-                {' '}
-                It is not linked from the menus.
-                {canEdit ? <> To add a link, open <Link href="/admin/site/menus">Site, Menus and footer</Link>.</> : null}
-              </>
-            )}
+            {' '}
+            {linked.says}
+            {linked.to && canEdit ? <> {linked.to}, open <Link href="/admin/site/menus">Site, Menus and footer</Link>.</> : null}
           </p>
           {canEdit ? <CollectionVisibility collection={own} /> : null}
           </div>

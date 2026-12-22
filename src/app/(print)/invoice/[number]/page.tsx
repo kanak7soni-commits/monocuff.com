@@ -7,6 +7,7 @@ import { signInHref } from '@/lib/sign-in'
 import { isOrderNumber } from '@/lib/ids'
 import { issueMissingInvoice } from '@/server/invoices'
 import { getOrderForViewer } from '@/server/orders'
+import { reaches } from '@/server/senders'
 import { getSignedInUser } from '@/server/session'
 import { getSettings } from '@/server/site'
 import { TaxInvoice } from './TaxInvoice'
@@ -56,7 +57,7 @@ export default async function InvoicePage({ params }: { params: Params }) {
   }
 
   const back = order.userId ? `/account/orders/${order.number}` : `/order/${order.number}`
-  if (!customerHasInvoice(order)) {
+  if (!customerHasInvoice({ ...order, parcel: order.shipment?.state })) {
     return (
       <div className={styles.notReady}>
         <h1 className={styles.notReadyTitle}>{order.status === 'cancelled' ? 'This order was cancelled' : isReplacement(order) ? 'This order has no tax invoice' : 'Your invoice is not available yet'}</h1>
@@ -65,7 +66,7 @@ export default async function InvoicePage({ params }: { params: Params }) {
             ? `Order ${order.number} was cancelled, so no tax invoice was issued for it.`
             : isReplacement(order)
               ? `Order ${order.number} was sent free of charge as a replacement. It is covered by the tax invoice for your original order.`
-              : `We issue the GST tax invoice for order ${order.number} when it is dispatched. It will be ready here, and we will email it to you.`}
+              : `We issue the GST tax invoice for order ${order.number} when it is dispatched. It will be ready here${reaches('email') && order.email ? ', and we will email it to you' : ''}.`}
         </p>
         <Link href={back}>Back to order {order.number}</Link>
       </div>
