@@ -1,12 +1,13 @@
 import 'server-only'
 
 import { and, asc, eq, ne } from 'drizzle-orm'
-import { parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
+import { parcelCodeKind, parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderReturnDays } from '@/lib/invoice'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
 import { arrivalLabel } from '@/lib/order-summary'
 import { deliveryHeadline, mobileEnding, statusName, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import { normaliseMobile } from './auth'
 import { db } from './db/client'
@@ -73,6 +74,8 @@ export interface TrackedOrder {
   deliveryMethod: 'standard' | 'express'
   /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
   parcel: ParcelCourier
+  /** Whether and by whom its delivery code is sent (never the code). */
+  codeKind: DeliveryCodeKind
   events: TrackingEvent[]
   upcoming: string[] | null
   lines: TrackedLine[]
@@ -163,6 +166,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       estimated: arrivalLabel(order.estimatedDelivery),
       deliveryMethod: order.deliveryMethod,
       parcel: parcelCourier(shipment, settings.delivery),
+      codeKind: parcelCodeKind(shipment, settings.delivery.deliveryCode),
       events: timeline?.events ?? [],
       upcoming: timeline?.upcoming ?? null,
       lines: lines.map((l) => ({

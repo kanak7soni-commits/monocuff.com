@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { courierTrackingUrl, OWN_DELIVERY, parcelCourier, usualCourier, withCourier } from '@/lib/courier'
+import { courierTrackingUrl, OWN_DELIVERY, parcelCodeKind, parcelCourier, usualCourier, withCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { deliveryOptions, dispatchDate, isRemote } from '@/lib/delivery'
 import { overLimits } from '@/lib/order-limits'
@@ -113,6 +113,12 @@ describe('couriers', () => {
     { name: 'Blue Dart', trackingUrl: 'https://track.example.in/{number}?lang=en', on: false },
     { name: 'DTDC', trackingUrl: '', on: true },
   ]
+  it('keep a dispatched order’s own delivery code, and promise none to one sent without', () => {
+    expect(parcelCodeKind(null, 'shop')).toBe('shop')
+    expect(parcelCodeKind({ deliveryCode: '4821' }, 'none')).toBe('shop')
+    expect(parcelCodeKind({ deliveryCode: null }, 'shop')).toBe('none')
+    expect(parcelCodeKind({ deliveryCode: null }, 'courier')).toBe('courier')
+  })
   it('link a parcel to the courier’s own page, also after the courier is turned off', () => {
     expect(courierTrackingUrl(couriers, 'Blue Dart', '7731 2')).toBe('https://track.example.in/7731%202?lang=en')
     expect(courierTrackingUrl(couriers, 'DTDC', '77312')).toBeNull()
@@ -153,6 +159,7 @@ describe('the settings as they are stored and typed', () => {
     expect(refusals({ couriers: listText([{ name: 'own delivery', trackingUrl: '', on: true }]) })['couriers.0.name']).toMatch(/Own delivery is always offered/)
     expect(refusals({ couriers: listText([{ name: 'A', trackingUrl: '', on: false }]) })).toEqual({ couriers: 'Keep at least one courier on.' })
     expect(refusals({ pinCodes: listText([{ pin: '12', town: 'Mumbai', state: 'XX' }]) })).toMatchObject({ 'pinCodes.0.pin': expect.any(String), 'pinCodes.0.state': 'Choose the state.' })
+    expect(refusals({ holidays: listText([{ name: 'Holi', from: '', to: '' }]) })).toEqual({ 'holidays.0.from': 'Enter the first day.' })
     expect(refusals({ couriers: '[null]' })).toEqual({ couriers: 'Keep at least one courier on.' })
     expect(refusals({ notServed: '79, abc' })).toHaveProperty('notServed')
   })

@@ -330,18 +330,17 @@ const weekdays = (what: string) =>
     .min(1, `Choose at least one day for ${what}.`)
     .refine((days) => new Set(days).size === days.length, 'Choose each day only once.')
 
-const day = (what: string) =>
-  z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `Enter ${what}.`)
-    .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value), `Enter ${what}.`)
+/** "2027-01-26", a day of the calendar. */
+const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value)
 
 /** A holiday lasts 60 days at most, so there is always a next working day to promise. */
 const LONGEST_HOLIDAY = 60
 
-const holidaySchema = z.object({ name: line('the holiday’s name', 60), from: day('the first day'), to: day('the last day') }).superRefine((holiday, ctx) => {
+/** One day long when its last day is left blank. */
+const holidaySchema = z.object({ name: line('the holiday’s name', 60), from: z.string().refine(isDay, 'Enter the first day.'), to: z.string() }).transform((holiday) => ({ ...holiday, to: holiday.to || holiday.from })).superRefine((holiday, ctx) => {
   const length = (Date.parse(holiday.to) - Date.parse(holiday.from)) / 86_400_000
-  if (length < 0) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter a last day on or after the first day.' })
+  if (!isDay(holiday.to)) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter the last day, or leave the field empty.' })
+  else if (length < 0) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter a last day on or after the first day.' })
   else if (length >= LONGEST_HOLIDAY) ctx.addIssue({ code: 'custom', path: ['to'], message: `Keep a holiday to ${LONGEST_HOLIDAY} days. To close for longer, use Settings, Shop status.` })
 })
 

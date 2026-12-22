@@ -26,14 +26,15 @@ export function CourierLine({ parcel, status, className }: { parcel: ParcelCouri
 
 /**
  * What a parcel's customer reads of its delivery code (Settings, Delivery): the code once it is
- * known, or who sends it and when. Only where a code is used.
+ * known, or who sends it and when; null where none is used. `kind` is the
+ * parcel's (parcelCodeKind); `ending` when only the last digits of the mobile number are shown.
  */
-export function deliveryCodeWords({ kind, code, mobile }: { kind: DeliveryCodeKind; code: string | null; mobile: string | null }): ReactNode {
-  if (kind === 'none') return null
+export function deliveryCodeWords({ kind, code, mobile, ending }: { kind: DeliveryCodeKind; code: string | null; mobile: string | null; ending?: boolean }): ReactNode {
   const to = mobile ? (
     <>
       {' '}
-      to <span className="num">{mobile}</span>
+      to {ending ? 'the mobile number ending ' : ''}
+      <span className="num">{mobile}</span>
     </>
   ) : null
   if (code) {
@@ -44,6 +45,7 @@ export function deliveryCodeWords({ kind, code, mobile }: { kind: DeliveryCodeKi
       </>
     )
   }
+  if (kind === 'none') return null
   if (kind === 'courier') return <>The courier may send a delivery code{to}. Please share it only when your parcel arrives.</>
   return <>On the day of delivery, we will send a one-time code{to}. Please share it with the courier to receive your parcel.</>
 }

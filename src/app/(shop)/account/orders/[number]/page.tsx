@@ -266,7 +266,7 @@ async function OrderContent({ params }: { params: Params }) {
 /** Where the order is: the delivery headline, carrier and AWB, the delivery code, and the tracking steps. */
 async function StatusPanel({ view, mobile }: { view: AccountOrder; mobile: string }) {
   const settings = await getSettings()
-  const codeWords = deliveryCodeWords({ kind: settings.delivery.deliveryCode, code: view.deliveryCode, mobile })
+  const codeWords = deliveryCodeWords({ kind: view.codeKind, code: view.deliveryCode, mobile })
   return (
     <section aria-labelledby="h-status" className={styles.status}>
       <Selvedge />

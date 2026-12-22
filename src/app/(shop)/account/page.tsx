@@ -99,7 +99,7 @@ async function Overview() {
 async function FeaturedOrder({ order, mobile }: { order: AccountOrder; mobile: string | null }) {
   const settings = await getSettings()
   const { whatsappHref } = derivedSettings(settings)
-  const codeWords = deliveryCodeWords({ kind: settings.delivery.deliveryCode, code: order.deliveryCode, mobile })
+  const codeWords = deliveryCodeWords({ kind: order.codeKind, code: order.deliveryCode, mobile })
   const kickerId = `o-${order.number}-k`
   const headingId = `o-${order.number}`
   return (

@@ -322,7 +322,7 @@ async function Confirmation({ order }: { order: OrderView }) {
           </div>
 
           {order.whatsappUpdates || order.status === 'delivered' || order.status === 'cancelled' ? null : (
-            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={codeKind !== 'none'} />
+            <WhatsappUpdates orderNumber={order.number} mobile={mobile} codeUsed={codeKind === 'shop'} />
           )}
 
           {signedIn ? null : (

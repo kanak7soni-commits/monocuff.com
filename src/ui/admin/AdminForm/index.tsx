@@ -111,7 +111,9 @@ export function useAdminForm<Result extends AdminResult<object>>(action: AdminFo
     if (all.length > 0 && named.length === 0) return
     const field = [...form.elements].find((element): element is HTMLElement => {
       const name = (element as HTMLInputElement).name
-      return Boolean(name) && named.includes(name) && (element as HTMLInputElement).type !== 'hidden'
+      // A field of a list's row has no name of its own (the list is sent as one hidden field), and says so itself.
+      if (!name) return element.getAttribute('aria-invalid') === 'true'
+      return named.includes(name) && (element as HTMLInputElement).type !== 'hidden'
     })
     ;(field ?? form.querySelector<HTMLElement>('[data-form-alert]'))?.focus()
   }, [result])

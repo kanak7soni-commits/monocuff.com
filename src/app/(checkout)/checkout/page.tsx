@@ -124,7 +124,7 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       words={{
         returnDays: settings.policies.returnDays,
         newsletter: settings.policies.newsletterTickOn ? { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text } : null,
-        codeUsed: settings.delivery.deliveryCode !== 'none',
+        codeUsed: settings.delivery.deliveryCode === 'shop',
         instructions: settings.policies.deliveryNotesOn,
         gstin: settings.policies.gstinOn,
       }}

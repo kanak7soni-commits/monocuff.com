@@ -1,8 +1,9 @@
 import 'server-only'
 
-import { parcelCourier, type ParcelCourier } from '@/lib/courier'
+import { parcelCodeKind, parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
+import type { DeliveryCodeKind } from '@/lib/site/settings'
 import type { TrackingEvent } from '@/lib/tracking'
 import type { AccountReturn } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
@@ -45,6 +46,8 @@ export interface AccountOrder {
   /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
   parcel: ParcelCourier
   deliveryCode: string | null
+  /** Whether and by whom this parcel's delivery code is sent. */
+  codeKind: DeliveryCodeKind
 }
 
 export async function accountOrder(order: AnyOrder, allReturns: readonly AccountReturn[], now = new Date()): Promise<AccountOrder> {
@@ -105,6 +108,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
     }),
     parcel: parcelCourier(order.shipment, delivery),
     deliveryCode: order.shipment?.deliveryCode ?? null,
+    codeKind: parcelCodeKind(order.shipment, delivery.deliveryCode),
   }
 }
 

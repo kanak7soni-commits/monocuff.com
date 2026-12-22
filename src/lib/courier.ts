@@ -3,6 +3,8 @@
  * Pure and without the settings' schema, so client components can use it.
  */
 
+import type { DeliveryCodeKind } from './site/settings'
+
 /** An order the shop delivers itself, chosen in place of a courier when it is dispatched: it needs no tracking number. */
 export const OWN_DELIVERY = 'Own delivery'
 
@@ -27,9 +29,19 @@ export function courierTrackingUrl(couriers: readonly Courier[], carrier: string
   return address && number ? address.replaceAll(TRACKING_PLACE, encodeURIComponent(number)) : null
 }
 
-/** The hint of a delivery address's mobile number: the delivery code comes to it, where one is used. */
+/** The hint of a delivery address's mobile number: the shop's delivery code comes to it, where it makes one. */
 export function deliveryMobileHint(codeUsed: boolean): string {
   return codeUsed ? 'For delivery updates and your one-time delivery code' : 'For delivery updates'
+}
+
+/**
+ * What applies to one parcel, whatever Settings, Delivery says since: an order already dispatched keeps
+ * its own delivery code, and one dispatched without the shop's code will not be sent one.
+ */
+export function parcelCodeKind(shipment: { deliveryCode: string | null } | null | undefined, kind: DeliveryCodeKind): DeliveryCodeKind {
+  if (!shipment) return kind
+  if (shipment.deliveryCode) return kind === 'courier' ? 'courier' : 'shop'
+  return kind === 'courier' ? 'courier' : 'none'
 }
 
 /** What a customer reads of a parcel's courier, wherever the parcel is shown (src/ui/ParcelWords). */

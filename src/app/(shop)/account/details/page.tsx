@@ -43,7 +43,7 @@ async function Details() {
     phone: settings.contact.clientServices.phone,
     phoneHref: derivedSettings(settings).phoneHref,
     newsletter: settings.menus.footer.newsletter,
-    codeUsed: settings.delivery.deliveryCode !== 'none',
+    codeUsed: settings.delivery.deliveryCode === 'shop',
   }
   return <DetailsForm initial={details} mobile={details.mobile ? formatMobile(details.mobile) : null} words={words} />
 }

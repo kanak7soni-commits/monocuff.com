@@ -137,8 +137,8 @@ export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput,
         <p id={`${idPrefix}-pin-place`} className={styles.pinPlace} aria-live="polite">
           {found ? (
             <>
-              <Icon name="check-circle" size={18} className={styles.pinIcon} />
-              <span>
+              {notServed ? null : <Icon name="check-circle" size={18} className={styles.pinIcon} />}
+              <span className={notServed ? styles.muted : undefined}>
                 {found.city}, {found.stateName}
               </span>
             </>

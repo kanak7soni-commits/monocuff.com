@@ -360,7 +360,7 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
               hint: shipment?.deliveryCode ? 'In the customer’s dispatch message, for the courier to verify on delivery.' : undefined,
             },
           ]}
-          empty="Not yet available"
+          empty={shipment ? 'None' : 'Not yet available'}
         />
         <div>
           <p className={styles.address}>

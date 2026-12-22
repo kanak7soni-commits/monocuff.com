@@ -10,7 +10,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { lineDetail } from '@/ui/OrderSummary'
-import { CourierLine } from '@/ui/ParcelWords'
+import { CourierLine, deliveryCodeWords } from '@/ui/ParcelWords'
 import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
@@ -79,6 +79,7 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
 
   if (order) {
     const inTransit = order.status === 'shipped' || order.status === 'out_for_delivery'
+    const codeWords = deliveryCodeWords({ kind: order.codeKind, code: null, mobile: order.mobileEnding, ending: true })
     return (
       <section aria-labelledby="track-result" className={styles.result}>
         <Selvedge />
@@ -137,13 +138,10 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
               ))}
             </ul>
 
-            {inTransit ? (
+            {inTransit && codeWords ? (
               <p className={styles.code}>
                 <Icon name="mobile" className={styles.codeIcon} />
-                <span>
-                  On the day of delivery, we will send a one-time code to the mobile number ending{' '}
-                  <span className="num">{order.mobileEnding}</span>. Please share it with the courier to receive your parcel.
-                </span>
+                <span>{codeWords}</span>
               </p>
             ) : null}
             {order.status === 'delivered' ? (

@@ -249,8 +249,7 @@ export function deliveryFromForm(form: Readonly<Record<string, unknown>>): unkno
     remotePrefixes: listFrom(t('remotePrefixes')),
     dispatchDays: listFrom(t('dispatchDays')).map(Number),
     courierDays: listFrom(t('courierDays')).map(Number),
-    // One day long when the last day is left blank.
-    holidays: rowsFrom<{ from?: unknown; to?: unknown }>(t('holidays')).map((h) => ({ ...h, to: h.to || h.from })),
+    holidays: rowsFrom(t('holidays')),
     prepareDays: wholeNumber(t('prepareDays')),
     dispatchCutoffHour: wholeNumber(t('dispatchCutoffHour')),
     notServed: listFrom(t('notServed')),

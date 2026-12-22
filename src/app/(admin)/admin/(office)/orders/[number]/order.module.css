@@ -109,6 +109,10 @@
   line-height: 1.5;
 }
 
+.address + .address {
+  margin-top: var(--s-3);
+}
+
 /* The customer's own words, in their lines. */
 .instructions {
   white-space: pre-line;

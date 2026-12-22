@@ -35,7 +35,7 @@ async function Addresses() {
   const user = await requireAccount('/account/addresses')
   const [addresses, { delivery }] = await Promise.all([listAddresses(), getSettings()])
   const typed = user.mobile ? `${user.mobile.slice(3, 8)} ${user.mobile.slice(8)}` : ''
-  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} codeUsed={delivery.deliveryCode !== 'none'} />
+  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} codeUsed={delivery.deliveryCode === 'shop'} />
 }
 
 function AddressesPlaceholder() {
