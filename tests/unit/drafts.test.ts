@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Block } from '@/content/types'
 import { pageDocumentSchema, storyDocumentSchema, type HomeDocument, type PageDocument, type StoryDocument } from '@/lib/site/content'
-import { DRAFT_MAX, drawableBlocks, drawableHome, drawablePage, drawableStory, editorShape, unsafeAddress, unsafeAddresses } from '@/lib/site/drafts'
+import { DRAFT_MAX, drawableBlocks, drawableHome, drawableMenus, drawablePage, drawableStory, editorShape, unsafeAddress, unsafeAddresses } from '@/lib/site/drafts'
 import { newBlock, BLOCK_KINDS } from '@/lib/site/block-editing'
+import { startingSettings } from '@/lib/site/starting-settings'
 
 /* Unfinished drafts (src/lib/site/drafts.ts): what Save draft accepts, and how a preview draws one. */
 
@@ -56,6 +57,15 @@ describe('an unfinished value', () => {
     } as unknown as PageDocument)
     expect(drawn.actions).toEqual([{ label: 'Shop shirts', href: '/men' }])
     expect(drawn.blocks).toMatchObject([{ type: 'list', items: ['Cotton'] }, { type: 'image', src: '/images/editorial/folded-shirts-on-shelves.jpg' }, { type: 'p' }])
+  })
+
+  it('is drawn with its links that follow a store detail', () => {
+    const chat = { label: 'Chat with us on WhatsApp', href: '{{whatsappHref}}' }
+    expect(drawablePage({ ...page, actions: [chat, { label: 'Write to us', href: '{{nothing' }], blocks: [{ type: 'button', ...chat }] } as unknown as PageDocument)).toMatchObject({ actions: [chat], blocks: [{ type: 'button', ...chat }] })
+    const { menus } = startingSettings
+    const [column, ...columns] = menus.footer.columns
+    const drawn = drawableMenus({ ...menus, menuLinks: [chat], footer: { ...menus.footer, columns: [{ ...column!, links: [chat, { label: 'Help', href: 'help' }] }, ...columns] } })
+    expect([drawn.menuLinks, drawn.footer.columns[0]!.links]).toEqual([[chat], [chat]])
   })
 
   it('of a story is drawn without a main photograph, dated today', () => {

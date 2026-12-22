@@ -1,13 +1,17 @@
 import { execFileSync } from 'node:child_process'
 import { and, eq } from 'drizzle-orm'
+import type { ReactElement } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
+import PagePreview from '@/app/(admin)/admin/(preview)/preview/pages/[id]/page'
+import StoryPreview from '@/app/(admin)/admin/(preview)/preview/stories/[id]/page'
+import JournalStoryPage from '@/app/(shop)/journal/[slug]/page'
 import { setCollectionHiddenAction } from '@/app/actions/admin/site/collections'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { discardPageDraftAction, duplicatePageAction, linkPageAction, removePageAction, restorePageAction, savePageAction, unpublishPageAction } from '@/app/actions/admin/site/pages'
 import { duplicateStoryAction, removeStoryAction, restoreStoryAction, saveStoryAction, unpublishStoryAction } from '@/app/actions/admin/site/stories'
 import { bringBackAction, olderVersionsAction } from '@/app/actions/admin/site/versions'
-import { plainText } from '@/content/text'
+import { plainText, rowCells } from '@/content/text'
 import type { Block, ContentPage } from '@/content/types'
 import { pageDocumentOf } from '@/lib/site/content'
 import { startingFacts } from '@/lib/site/facts'
@@ -21,13 +25,14 @@ import { listOfficeStories, storyHistory } from '@/server/admin/site/stories'
 import { editorTitle, loadPageEditor, loadStoryEditor } from '@/server/admin/site/written'
 import { listProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { contentPages, contentRevisions, journalStories, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
+import { contentPages, contentRevisions, journalStories, products, rateLimitHits, siteDocuments, staff, staffActions } from '@/server/db/schema'
 import { readEditorialPaths, readEditorialPathsWithSides } from '@/server/editorial-paths'
 import { istDay } from '@/lib/dates'
 import { getDocument, getPage, getSettings, getStory, listPages, listStories } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { startingPages, startingStories } from '@/server/site/starting-content'
 import { productsFilter } from '@/ui/ContentPage/Blocks'
+import { ShopContentPage } from '@/ui/ContentPage/ShopContentPage'
 
 /*
  * The written pages and the journal from the database (Site, Pages and Site, Journal), against a
@@ -691,6 +696,62 @@ describe('the journal’s own choices', () => {
     await db.update(siteDocuments).set({ published: { title, description, intro } }).where(eq(siteDocuments.key, 'journal.index'))
     expect(await getDocument('journal.index')).toMatchObject({ shown: true, kinds: ['Fit', 'Fabric', 'Care'] })
     await db.update(siteDocuments).set({ published: row!.published }).where(eq(siteDocuments.key, 'journal.index'))
+  })
+})
+
+describe('a staff preview shows what customers get', () => {
+  /** What a preview gives the shop's own component inside its frame, or the shop's page gives it: read, not drawn. */
+  type Drawn = ReactElement<Record<string, unknown>>
+  const previewed = async (preview: ReactElement) => {
+    const { type, props } = (preview as ReactElement<{ children: Drawn }>).props.children
+    const frame = await as('assistant', () => (type as (given: unknown) => Promise<ReactElement<{ children: Drawn }>>)(props))
+    return frame.props.children.props
+  }
+  /** A table's rows as they are drawn: a row may be stored as its cells alone, or with what it shows with. */
+  const asDrawn = (page: unknown) => ({ ...(page as ContentPage), blocks: (page as ContentPage).blocks.map((block) => (block.type === 'table' ? { ...block, rows: block.rows.map(rowCells) } : block)) })
+  const samePage = async (href: string) => {
+    const { page, section, products: cards } = await previewed(PagePreview({ params: Promise.resolve({ id: String((await pageRow(href)).id) }), searchParams: Promise.resolve({}) }))
+    const shop = (await ShopContentPage({ page: (await getPage(href))! })) as Drawn
+    expect({ page: asDrawn(page), section, cards }, href).toEqual({ page: asDrawn(shop.props.page), section: shop.props.section, cards: shop.props.products })
+    return section as { links: { href: string }[] } | null
+  }
+
+  it('for every page as it is, the side menu without what is off the shop included', async () => {
+    const { value, info } = await readDocument('journal.index')
+    const show = (shown: boolean, version: number) => as('manager', () => saveDocumentAction(null, form({ key: 'journal.index', version, value: JSON.stringify({ ...value, shown }), intent: 'publish' })))
+    expect((await samePage('/about'))?.links.map((link) => link.href)).toContain('/journal')
+    const hidden = await show(false, info.version)
+    expect(hidden.ok).toBe(true)
+    for (const { href } of await listPages()) await samePage(href)
+    expect((await samePage('/about'))?.links.map((link) => link.href)).not.toContain('/journal')
+    expect((await show(true, info.version + 1)).ok).toBe(true)
+  })
+
+  it('for the size guide with a chart the owner added, and the pages dated by a change of what the shop sells', async () => {
+    const chart = { key: 'chart:kurta002' as const, name: 'Kurta sizes', drawing: 'shirt', columns: [{ label: 'Length', unit: 'cm' }], sizes: [{ size: 'S', values: [100] }] }
+    const { value, info } = await readDocument('size-charts')
+    expect(await as('manager', () => saveDocumentAction(null, form({ key: 'size-charts', version: info.version, value: JSON.stringify({ ...value, added: [chart] }) })))).toMatchObject({ ok: true })
+    await db.update(products).set({ sizeSystem: chart.key }).where(eq(products.slug, 'the-linen-shirt'))
+    await db.insert(staffActions).values({ action: 'sides.turned_on', entity: 'site', entityId: 'settings.sides', detail: { side: 'men' } })
+    try {
+      await samePage('/help/size-guide')
+      expect((await getPage('/help/size-guide'))!.blocks).toContainEqual(expect.objectContaining({ type: 'h2', text: 'Kurta sizes' }))
+      await samePage('/legal/privacy')
+      expect((await getPage('/legal/privacy'))!.updated).toBe(istDay())
+    } finally {
+      await db.update(products).set({ sizeSystem: 'shirt' }).where(eq(products.slug, 'the-linen-shirt'))
+      await db.delete(staffActions).where(eq(staffActions.action, 'sides.turned_on'))
+    }
+    expect(await as('manager', () => saveDocumentAction(null, form({ key: 'size-charts', version: info.version + 1, value: JSON.stringify(value) })))).toMatchObject({ ok: true })
+  })
+
+  it('for every story', async () => {
+    for (const { slug } of await listStories()) {
+      const [row] = await db.select().from(journalStories).where(eq(journalStories.slug, slug))
+      const { story, next } = await previewed(StoryPreview({ params: Promise.resolve({ id: String(row!.id) }), searchParams: Promise.resolve({}) }))
+      const shop = (await JournalStoryPage({ params: Promise.resolve({ slug }) })) as Drawn
+      expect({ story, next }, slug).toEqual({ story: shop.props.story, next: shop.props.next })
+    }
   })
 })
 

@@ -303,7 +303,10 @@ a conflict instead of writing over someone else's change.
 `(preview)` route group: it calls `requireStaff('content.view', path)` inside Suspense, reads the
 draft, fills in facts from `readStoredSettings()` (fresh), and renders the shop's own component inside
 `<PreviewFrame what="the draft of …" backHref shopHref>`, which adds the Preview band and the shop's
-frame (`current` when nothing is waiting to be published, so the band does not call it a draft). Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
+frame (`current` when nothing is waiting to be published, so the band does not call it a draft). What
+the shop leaves out or adds, the preview does too: a page's words go through `pageAsShown`, which the
+shop's own pages are read through, and its side menu and the menus come from `getSettings()` and
+`menusOnShop`. Office pages are noindex (layout metadata and the proxy's X-Robots-Tag). Worked example:
 `/admin/preview/pages/[id]`. The editor's `DraftBar previewHref` links to it (new tab). A product's preview,
 `/admin/preview/products/[slug]`, needs only `products.view`: `getProductPreview` (catalog.ts) reads any
 product, with the details kept by Preview changes when `?changes=1`, into the shop's own `ProductView`.
