@@ -26,8 +26,10 @@ import {
   refundReasonsFor,
   returnNumberFromSearch,
 } from '@/lib/admin-orders'
+import { STARTING_RULES } from '@/lib/shop-rules'
+import { startingSettings } from '@/lib/site/starting-settings'
+import { addWorkingDays } from '@/lib/working-days'
 import {
-  addWorkingDays,
   FAULT_REASONS,
   feesToRefundByHand,
   isFaultReason,
@@ -70,11 +72,10 @@ describe('the order of an order’s steps', () => {
     expect(canCancelReturn('picked_up')).toBe(false)
   })
 
-  it('offers the store’s own courier first', () => {
-    // The store's own courier (Settings, Delivery) comes first and is the default; none is listed twice.
-    expect(carriers('Delhivery')[0]).toBe('Delhivery')
-    expect(new Set(carriers('Delhivery')).size).toBe(carriers('Delhivery').length)
-    expect(carriers('Shree Maruti')).toEqual(['Shree Maruti', 'Blue Dart', 'Delhivery', 'DTDC', 'India Post'])
+  it('offers the couriers that are on, the usual one first, and the shop’s own delivery', () => {
+    const couriers = startingSettings.delivery.couriers
+    expect(carriers(couriers)).toEqual(['Delhivery', 'Blue Dart', 'DTDC', 'India Post', 'Own delivery'])
+    expect(carriers([{ name: 'Shree Maruti', trackingUrl: '', on: true }, { ...couriers[0]!, on: false }])).toEqual(['Shree Maruti', 'Own delivery'])
   })
 })
 
@@ -151,8 +152,8 @@ describe('refunds', () => {
     expect(windowDays('5 to 7 working days')).toBe(7)
     expect(windowDays('3 working days')).toBe(3)
     // Friday 30 October plus three working days skips Sunday 1 November.
-    expect(formatWeekdayDate(addWorkingDays(new Date('2026-10-30T06:30:00Z'), 3))).toBe('Tuesday 3 November')
-    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', { refundWindow: '5 to 7 working days', fastRefundWindow: '3 working days' }))).toBe('Saturday 7 November')
+    expect(formatWeekdayDate(addWorkingDays(new Date('2026-10-30T06:30:00Z'), 3, 'shop', STARTING_RULES))).toBe('Tuesday 3 November')
+    expect(formatWeekdayDate(refundExpectedBy(new Date('2026-10-30T06:30:00Z'), 'slow', { refundWindow: '5 to 7 working days', fastRefundWindow: '3 working days' }, STARTING_RULES))).toBe('Saturday 7 November')
   })
 
   it('names where the money goes, for the customer and for staff, never showing a whole account number', () => {

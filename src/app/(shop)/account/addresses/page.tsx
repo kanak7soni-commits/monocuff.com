@@ -33,9 +33,9 @@ export default function AddressesPage() {
 
 async function Addresses() {
   const user = await requireAccount('/account/addresses')
-  const addresses = await listAddresses()
+  const [addresses, { delivery }] = await Promise.all([listAddresses(), getSettings()])
   const typed = user.mobile ? `${user.mobile.slice(3, 8)} ${user.mobile.slice(8)}` : ''
-  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} />
+  return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} codeUsed={delivery.deliveryCode !== 'none'} />
 }
 
 function AddressesPlaceholder() {

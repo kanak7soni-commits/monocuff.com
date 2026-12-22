@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { parcelCourier, type ParcelCourier } from '@/lib/courier'
 import { addDays } from '@/lib/dates'
 import { deliveryHeadline, statusSentence, timelineFor, type OrderStatus } from '@/lib/order-status'
 import type { TrackingEvent } from '@/lib/tracking'
@@ -7,6 +8,7 @@ import type { AccountReturn } from '@/server/account'
 import { getProductForOrder, getProductSlugs } from '@/server/catalog'
 import type { listOrdersForUser, OrderView } from '@/server/orders'
 import { deliveredOn, returnsCloseOn, returnWindowOf } from '@/server/returns'
+import { getSettings } from '@/server/site'
 import type { LineItemData } from './shared'
 
 /**
@@ -40,8 +42,8 @@ export interface AccountOrder {
   /** "Confirmed. Arrives Thursday 29 October." */
   sentence: string
   timeline: { events: TrackingEvent[]; upcoming: string[] | undefined } | null
-  carrier: string | null
-  awb: string | null
+  /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
+  parcel: ParcelCourier
   deliveryCode: string | null
 }
 
@@ -49,9 +51,10 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
   const returns = allReturns.filter((r) => r.orderId === order.id && r.status !== 'cancelled')
   // What was bought, whatever the sides open (the after-sales read), and which pieces are on sale
   // now: a line's name links to its page only while it is (spec/SIDES.md §15).
-  const [products, onSale] = await Promise.all([
+  const [products, onSale, { delivery }] = await Promise.all([
     Promise.all(order.lines.map((l) => (l.productId ? getProductForOrder(l.productSlug) : Promise.resolve(null)))),
     getProductSlugs(),
+    getSettings(),
   ])
   const sold = new Set(onSale)
   const lines = order.lines.map((l, i) => ({
@@ -100,8 +103,7 @@ export async function accountOrder(order: AnyOrder, allReturns: readonly Account
       shipmentEvents: order.shipment?.events,
       packedAt: order.updatedAt,
     }),
-    carrier: order.shipment?.carrier ?? null,
-    awb: order.shipment?.awb ?? null,
+    parcel: parcelCourier(order.shipment, delivery),
     deliveryCode: order.shipment?.deliveryCode ?? null,
   }
 }

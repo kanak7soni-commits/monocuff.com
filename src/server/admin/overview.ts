@@ -10,7 +10,7 @@ import { categoryShown } from '../off-shop'
 import { listOrders, type OrderListRow } from './orders'
 import { listRefundsOwed, type RefundOwed } from './refunds'
 import { listReturns, type ReturnListRow } from './returns'
-import { LOW_STOCK } from './stock'
+import { officeLowStock } from './stock'
 
 /*
  * The office overview (ADMIN.md, screen 2): the figures for today and the last seven days, and the
@@ -127,6 +127,8 @@ export interface OverviewWork {
   requested: number
   toReceive: WorkList<ReturnListRow>
   lowStock: WorkList<StockWorkRow>
+  /** The office's low stock number (Settings, Policies). */
+  lowStockAt: number
   /** Sold-out sizes with Notify me requests waiting. */
   soldOutWaiting: WorkList<StockWorkRow>
 }
@@ -196,6 +198,7 @@ async function unpaidWork(limit: number): Promise<WorkList<UnpaidRow>> {
  * are waiting for. Sizes count only for products on sale.
  */
 export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<OverviewWork> {
+  const low = await officeLowStock()
   const oldestFirst = { key: 'placed', dir: 'asc' } as const
   const byPickup = { key: 'pickup', dir: 'asc' } as const
   const [toPack, [toShip], unpaid, owed, toPickUp, [requested], toReceive, lowStock, soldOutWaiting] = await Promise.all([
@@ -206,7 +209,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     listReturns({ status: 'pickup_scheduled', sort: byPickup, pageSize: limit }),
     db.select({ n: count() }).from(returns).where(eq(returns.status, 'requested')),
     listReturns({ status: 'picked_up', sort: byPickup, pageSize: limit }),
-    stockWork(and(gt(variants.stock, 0), lte(variants.stock, LOW_STOCK)), [asc(variants.stock)], limit),
+    stockWork(and(gt(variants.stock, 0), lte(variants.stock, low)), [asc(variants.stock)], limit),
     stockWork(and(lte(variants.stock, 0), sql`${waitingCount} > 0`), [sql`${waitingCount} desc`], limit),
   ])
   return {
@@ -218,6 +221,7 @@ export async function overviewWork(limit = OVERVIEW_LIST_SIZE): Promise<Overview
     requested: requested?.n ?? 0,
     toReceive: { total: toReceive.total, rows: toReceive.rows },
     lowStock,
+    lowStockAt: low,
     soldOutWaiting,
   }
 }

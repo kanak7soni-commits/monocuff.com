@@ -21,6 +21,7 @@ import {
 import type { SizeSystem } from '@/lib/sizes'
 import { Drawer } from '@/ui/Drawer'
 import { PatternPaper } from '@/ui/PatternPaper'
+import { useShopChoices } from '@/ui/ShopChoices'
 import { Measure } from '@/ui/Typeset/Measure'
 import { ShirtFlat } from './ShirtFlat'
 import { SizeFinder, type SizeFinderState } from './SizeFinder'
@@ -110,7 +111,8 @@ export function SizeGuideDrawer({
     if (open && selected && order.includes(selected) && selected !== finder.usual) setFinder({ ...finder, usual: selected })
   }
   const showFinder = hasSizeFinder(system, order)
-  const recommendation = showFinder ? recommendSize({ sizes: order, usual: finder.usual, fit: finder.fit, stock }) : null
+  const { low } = useShopChoices()
+  const recommendation = showFinder ? recommendSize({ sizes: order, usual: finder.usual, fit: finder.fit, stock, lowSize: low.size }) : null
   const length = garmentLength(measurements)
   const middle = order[Math.floor((order.length - 1) / 2)]
   const lengthFor = (size: string | undefined, heightCm: number) => {

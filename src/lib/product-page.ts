@@ -5,16 +5,17 @@
  * from the components so the wording is tested once.
  */
 
-import { hourLabel } from '@/content/facts'
 import type { CareInstruction } from '@/server/db/schema'
+import { hourLabel } from './dates'
 import { nameInSentence } from './listing'
 import { formatINR } from './money'
 import { totals } from './pricing'
 import { offeredMethods } from './pay-methods'
-import { cashOnDeliveryPhrase, deliveryChargesPhrase } from './product-display'
+import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase } from './product-display'
 import { shopRules } from './shop-rules'
 import type { SiteSettings } from './site/settings'
 import { SHIRT_INDIAN_SIZES, type SizeSystem } from './sizes'
+import { dispatchPhrase } from './working-days'
 import { breadcrumbRoot, listedSide, MEN_ONLY, type ShopScope } from './sides'
 
 /** The woven label on the buy box: "Made in India" (and "Made in the UK", "Made in the USA" with their article). */
@@ -205,13 +206,13 @@ export function deliveryParagraphs(price: number, garment: string, settings: Pic
   const piece = garment === 'Garment' ? 'the item' : `the ${nameInSentence(garment)}`
   const one = totals([{ unitPrice: price, quantity: 1, gstRule: { kind: 'apparel' } }], shopRules(settings))
   const express = policies.expressOn
-    ? ` Express next-day delivery is available in ${delivery.expressCities} for ${formatINR(policies.expressFee)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
+    ? ` Express next-day delivery is available in ${delivery.expressCities} for ${expressChargePhrase(policies)} when you order by ${hourLabel(policies.expressCutoffHour)}.`
     : ''
   const tooMuch = one.goods + one.deliveryFee > policies.codMaxOrder
   // Nothing about cash on delivery while it is not offered.
   const cash = !offeredMethods(policies).includes('cod') ? [] : [tooMuch ? `Cash on delivery is not available on orders above ${formatINR(policies.codMaxOrder)}.` : `${cashOnDeliveryPhrase(policies)}.`]
   return [
-    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched on the next working day. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
+    `Standard delivery is ${deliveryChargesPhrase(policies)}. Orders are dispatched ${dispatchPhrase(delivery)}. Delivery to most PIN codes takes ${days.metro} to ${days.rest} working days from dispatch.${express}`,
     `Free returns within ${policies.returnDays} days, with doorstep pickup. Refunds are made to your original payment method within ${policies.promises.refundWindow} after we receive ${piece}.`,
     ...cash,
   ]

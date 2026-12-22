@@ -131,7 +131,7 @@ export function servicesWith(f: FactValues) {
     title: 'Shop with confidence',
     sentence: 'Unsure of your size? Our customer care team will help you choose.',
     whatsappLink: 'Chat with us on WhatsApp',
-    delivery: { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched on the next working day.` },
+    delivery: { name: 'Delivery', text: `Standard delivery is ${f.deliveryCharges}. Orders are dispatched ${f.dispatchTime}.` },
     returns: { name: 'Returns and exchanges', text: `Free returns and size exchanges within ${f.returnDays}\u00a0days of delivery, with doorstep pickup.` },
   }
 }

@@ -10,6 +10,7 @@ import { Button } from '@/ui/Button'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
 import { SignInForm, type SignInStep, type SignInSuccess } from '@/ui/SignInForm'
+import { useShopChoices } from '@/ui/ShopChoices'
 import { GuestOrderNote, NewCustomerNote, SignInTerms } from '@/ui/SignInForm/notes'
 import styles from './SignInDrawer.module.css'
 
@@ -55,7 +56,9 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
   }
 
   const returnPath = next ? safeReturnPath(next) : null
-  const guestPath = returnPath?.startsWith('/checkout') ? returnPath : null
+  // Without guest orders (Settings, Policies) the way on is closing the drawer, back to the shop.
+  const { guests } = useShopChoices()
+  const guestPath = guests && returnPath?.startsWith('/checkout') ? returnPath : null
 
   useEffect(() => {
     if (done) doneRef.current?.focus()
@@ -97,7 +100,7 @@ export function SignInDrawer({ open, onClose, next, firstName, returnFocusRef }:
         </Link>
       ) : (
         <button type="button" className={styles.guest} onClick={onClose}>
-          Continue as a guest
+          {guests ? 'Continue as a guest' : 'Continue shopping'}
         </button>
       )}
       <SignInTerms onNavigate={closeOnNavigate} />

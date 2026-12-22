@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { deleteAddressAction, saveAddressAction, setDefaultAddressAction } from '@/app/actions/account'
 import { checkPinAction } from '@/app/actions/checkout'
+import { deliveryMobileHint } from '@/lib/courier'
 import { STATES } from '@/lib/states'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
@@ -54,10 +55,13 @@ export function AddressBook({
   initial,
   defaults,
   max,
+  codeUsed,
 }: {
   initial: SavedAddressView[]
   defaults: { fullName: string; mobile: string }
   max: number
+  /** The delivery code comes by mobile (Settings, Delivery), so the mobile number's hint says so. */
+  codeUsed: boolean
 }) {
   const [addresses, setAddresses] = useState(initial)
   /** "new", an address id being edited, or null. */
@@ -110,6 +114,7 @@ export function AddressBook({
               editing === a.id ? (
                 <li key={a.id} className={styles.addressItem}>
                   <AddressForm
+                    codeUsed={codeUsed}
                     heading={`Edit the address for ${a.fullName}`}
                     initial={{
                       fullName: a.fullName,
@@ -247,6 +252,7 @@ export function AddressBook({
         {editing === 'new' ? (
           <div className={styles.newAddress}>
             <AddressForm
+              codeUsed={codeUsed}
               heading="Add an address"
               initial={{ ...defaults, pin: '', line1: '', line2: '', landmark: '', city: '', stateCode: '', makeDefault: false }}
               id={null}
@@ -291,6 +297,7 @@ export function AddressBook({
 }
 
 function AddressForm({
+  codeUsed,
   heading,
   initial,
   id,
@@ -298,6 +305,7 @@ function AddressForm({
   onCancel,
   onSaved,
 }: {
+  codeUsed: boolean
   heading: string
   initial: FormValue
   id: string | null
@@ -340,6 +348,7 @@ function AddressForm({
         setErrors((e) => {
           const copy = { ...e }
           delete copy.pin
+          if (result.notServed) copy.pin = result.notServed
           delete copy.city
           delete copy.stateCode
           return copy
@@ -386,7 +395,7 @@ function AddressForm({
       <Field id={`${prefix}-name`} label="Full name" error={errors.fullName}>
         {(p) => <TextInput {...p} value={value.fullName} onChange={(e) => patch({ fullName: e.currentTarget.value })} autoComplete="shipping name" maxLength={80} />}
       </Field>
-      <Field id={`${prefix}-mobile`} label="Mobile number" error={errors.mobile} hint="For delivery updates and your one-time delivery code">
+      <Field id={`${prefix}-mobile`} label="Mobile number" error={errors.mobile} hint={deliveryMobileHint(codeUsed)}>
         {(p) => (
           <TextInput
             {...p}

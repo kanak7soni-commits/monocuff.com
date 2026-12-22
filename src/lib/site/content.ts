@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod'
-import type { Block, ContentPage, ContentSection, Figure, JournalStory, OneSideWording, ShopState } from '@/content/types'
+import { OTHER_OFFERS, type Block, type ContentPage, type ContentSection, type Figure, type JournalStory, type OneSideWording, type ShopState } from '@/content/types'
 import { PAY_METHODS } from '@/lib/pay-methods'
 import { normaliseShownWhen, SHOP_STATES } from '@/lib/sides'
 import { ADDRESS_PART, addressPart, altSchema, cropSchema, hrefSchema, isoDateSchema, line, linkSchema, optionalProse, photoSrcSchema, productSlugSchema, prose } from './fields'
@@ -25,8 +25,8 @@ export const shownWhenSchema = z
   .optional()
   .transform((when): ShopState[] | undefined => normaliseShownWhen(when))
 
-/** "Show only while this is offered": a way to pay (src/lib/pay-methods.ts). Left out means always. */
-export const offeredConditionSchema = z.enum(PAY_METHODS).optional()
+/** "Show only while this is offered": a way to pay, or another choice of Settings (OfferedKey). Left out means always. */
+export const offeredConditionSchema = z.enum([...PAY_METHODS, ...OTHER_OFFERS]).optional()
 
 /** "Show only while this category is on the shop" (STITCHFORD.md §4.6): a category's address, such as t-shirts. Left out means always. */
 export const categoryConditionSchema = z

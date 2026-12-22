@@ -13,8 +13,10 @@ import { oneSide, scopeOf } from '@/lib/sides'
 import { HOUSE_FACES, type HouseFaceKey } from '@/theme/faces'
 import { store } from '@/theme/store'
 import { ALL_PAY_METHODS, offeredMethods, PAY_METHODS } from '@/lib/pay-methods'
+import { OWN_DELIVERY, TRACKING_PLACE, type Courier } from '@/lib/courier'
+import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
 import { SHOP_MODES } from './shop-status'
-import { count, hexSchema, hrefSchema, line, linkSchema, paise, prose } from './fields'
+import { count, hexSchema, hrefSchema, line, linkKind, linkSchema, paise, prose } from './fields'
 
 /* ───────────────────────── Store details ───────────────────────── */
 
@@ -175,8 +177,8 @@ export type Promises = z.output<typeof promisesSchema>
 
 /*
  * The money rules (STITCHFORD.md §5). Every amount is in paise and includes GST. The fees, the
- * free-delivery threshold, the express switch, the ways to pay, cash on delivery's other rules and the
- * time items are held came after the first stored documents, so a
+ * free-delivery threshold, the express switch, the ways to pay, cash on delivery's other rules, the time
+ * items are held, the limits of an order, the stock rules and checkout's optional parts came after the first stored documents, so a
  * document saved before them reads them as their starting values (src/theme/store.ts, or what the shop did without them) and is saved
  * again with them. Only a key missing altogether is filled in, as it is in such a document: a field
  * the office's form sends empty arrives as the key with no value, and is refused under its own name
@@ -192,26 +194,53 @@ const POLICIES_ADDED_LATER = {
   codMinOrder: 0,
   codExcludedPins: [] as string[],
   holdMinutes: 15,
+  remoteFee: null,
+  expressFreeFrom: null,
+  minOrder: 0,
+  maxPerItem: 5,
+  maxItems: null,
+  lowStockShown: true,
+  lowStockSize: 2,
+  lowStockProduct: 3,
+  officeLowStock: 3,
+  notifyOn: true,
+  deliveryNotesOn: false,
+  newsletterTickOn: true,
+  gstinOn: true,
+  guestOn: true,
 } as const
 
-/** A stored Policies document with the keys added after it was saved, at their starting values. */
-function withKeysAddedLater(value: unknown): unknown {
+/** A stored document with the keys added after it was saved, at their starting values. */
+function withMissing(value: unknown, added: Readonly<Record<string, unknown>>): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value
-  const missing = Object.entries(POLICIES_ADDED_LATER).filter(([key]) => !Object.hasOwn(value, key))
+  const missing = Object.entries(added).filter(([key]) => !Object.hasOwn(value, key))
   return missing.length ? { ...Object.fromEntries(missing), ...value } : value
 }
 
+/** PIN codes in full, or their first digits, wherever a list of them is kept. */
+const pinList = (max = 300) =>
+  z
+    .array(z.string().trim().regex(/^[1-9]\d{0,5}$/, 'Enter each PIN code in full, or its first digits, for example 400 or 400050.'))
+    .max(max, `Enter up to ${max} PIN codes.`)
+    .refine((values) => new Set(values).size === values.length, 'Enter each PIN code only once.')
+
+const onOff = (what: string) => z.boolean({ error: `Choose whether ${what}.` })
+
 export const policiesSettingsSchema = z.preprocess(
-  withKeysAddedLater,
+  (value) => withMissing(value, POLICIES_ADDED_LATER),
   z.object({
     returnDays: count('the days to return', 7, 365),
     /** Standard delivery is free when the goods, after any discount, come to this or more (₹0: always free). */
     freeDeliveryFrom: paise('the order value for free delivery', 1_00_000),
     /** Standard delivery below that amount. */
     standardFee: paise('the standard delivery fee', 1_000),
+    /** Charged in its place, below the same amount, to the remote PIN codes of Settings, Delivery; null charges the same everywhere. */
+    remoteFee: paise('the remote delivery fee', 5_000).nullable(),
     /** Next-day express delivery is offered (to the PIN codes of Settings, Delivery) only while this is on. */
     expressOn: z.boolean({ error: 'Choose whether express delivery is offered.' }),
     expressFee: paise('the express delivery fee', 10_000),
+    /** Express delivery is free when the goods, after any discount, come to this or more; null always charges its fee. */
+    expressFreeFrom: paise('the order value for free express delivery', 5_00_000).nullable(),
     /** Express orders placed before this hour (24-hour clock, IST) go out the same day. */
     expressCutoffHour: count('the express cut-off time', 8, 20),
     /** The ways to pay, each on or off, in the order customers see them (src/lib/pay-methods.ts). */
@@ -225,17 +254,35 @@ export const policiesSettingsSchema = z.preprocess(
     /** The smallest order it is offered on, compared in the same way (₹0: any order). */
     codMinOrder: paise('the minimum cash on delivery order', 5_00_000),
     /** PIN codes, or their first digits, where cash on delivery is not offered. */
-    codExcludedPins: z
-      .array(z.string().trim().regex(/^[1-9]\d{0,5}$/, 'Enter each PIN code in full, or its first digits, for example 400 or 400050.'))
-      .max(300, 'Enter up to 300 PIN codes.')
-      .refine((values) => new Set(values).size === values.length, 'Enter each PIN code only once.'),
+    codExcludedPins: pinList(),
     /** Added to an order paid in cash on delivery. */
     codFee: paise('the cash on delivery fee', 1_000),
     /** How long an order waiting for its payment keeps its items. */
     holdMinutes: count('the time to reserve items', 10, 60),
+    /** The smallest order: the goods after any discount (₹0: any order). */
+    minOrder: paise('the minimum order value', 5_00_000),
+    /** The most of one size and colour in an order, and of all items together (null: no limit). */
+    maxPerItem: count('the maximum quantity of one item', 1, 20),
+    maxItems: count('the maximum number of items in an order', 1, 500).nullable(),
+    /** "Only 2 left" for customers: from how many left in a size and in a whole product, or never. */
+    lowStockShown: onOff('customers see when stock is low'),
+    lowStockSize: count('the low stock number for a size', 1, 20),
+    lowStockProduct: count('the low stock number for a product', 1, 50),
+    /** The office's own Low stock lists, for each size. */
+    officeLowStock: count('the low stock number for the office', 1, 100),
+    /** Notify me on sold-out sizes. */
+    notifyOn: onOff('Notify me is offered'),
+    /** Checkout's optional parts. */
+    deliveryNotesOn: onOff('customers can add delivery instructions'),
+    newsletterTickOn: onOff('the newsletter is offered at checkout'),
+    gstinOn: onOff('customers can add a GSTIN'),
+    guestOn: onOff('customers can order without signing in'),
     promises: promisesSchema,
   })
   .superRefine((value, ctx) => {
+    if (value.remoteFee && (value.standardFee === 0 || value.freeDeliveryFrom === 0)) {
+      ctx.addIssue({ code: 'custom', path: ['remoteFee'], message: 'Standard delivery is now free on every order. Leave this empty, or enter a standard delivery fee and an order value for free delivery first.' })
+    }
     if (value.payMethods.some((w) => w.on) && !offeredMethods(value).length) {
       ctx.addIssue({ code: 'custom', path: ['payMethods'], message: 'Turn on another payment method. UPI and cash on delivery are not offered while their maximum is ₹0.' })
     }
@@ -255,8 +302,73 @@ const prefixes = (what: string, min: number) =>
     .max(80, `Enter up to 80 PIN code prefixes for ${what}.`)
     .refine((values) => new Set(values).size === values.length, 'Enter each PIN code prefix only once.')
 
-export const deliverySettingsSchema = z
-  .object({
+/** The couriers a shop starts with after its own: the ones the office always offered. */
+const OTHER_COURIERS = ['Blue Dart', 'Delhivery', 'DTDC', 'India Post']
+
+/** The starting list: the usual courier first, then the others, without tracking addresses. */
+export function startingCouriers(usual: string): Courier[] {
+  return [...new Set([usual, ...OTHER_COURIERS])].map((name) => ({ name, trackingUrl: '', on: true }))
+}
+
+const courierSchema = z.object({
+  name: line('the courier’s name', 40).refine((name) => name.toLowerCase() !== OWN_DELIVERY.toLowerCase(), 'Own delivery is always offered when an order is dispatched. Enter a courier’s name.'),
+  trackingUrl: z
+    .string()
+    .trim()
+    .max(300, 'Keep the tracking address to 300 characters.')
+    .refine((url) => !url || linkKind(url.replaceAll(TRACKING_PLACE, '1')) === 'https', `Enter a full address that starts with https://, with ${TRACKING_PLACE} where the tracking number goes, or leave the field empty.`),
+  on: z.boolean(),
+})
+
+/** The delivery code asked for at the door: not used, the courier's own (typed when an order is dispatched), or made by the shop. */
+export const DELIVERY_CODES = ['none', 'courier', 'shop'] as const
+export type DeliveryCodeKind = (typeof DELIVERY_CODES)[number]
+
+const weekdays = (what: string) =>
+  z
+    .array(z.number().int().min(0).max(6))
+    .min(1, `Choose at least one day for ${what}.`)
+    .refine((days) => new Set(days).size === days.length, 'Choose each day only once.')
+
+const day = (what: string) =>
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `Enter ${what}.`)
+    .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value), `Enter ${what}.`)
+
+/** A holiday lasts 60 days at most, so there is always a next working day to promise. */
+const LONGEST_HOLIDAY = 60
+
+const holidaySchema = z.object({ name: line('the holiday’s name', 60), from: day('the first day'), to: day('the last day') }).superRefine((holiday, ctx) => {
+  const length = (Date.parse(holiday.to) - Date.parse(holiday.from)) / 86_400_000
+  if (length < 0) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Enter a last day on or after the first day.' })
+  else if (length >= LONGEST_HOLIDAY) ctx.addIssue({ code: 'custom', path: ['to'], message: `Keep a holiday to ${LONGEST_HOLIDAY} days. To close for longer, use Settings, Shop status.` })
+})
+
+/** What was added to the Delivery document after the first ones were stored, as the shop worked before. */
+const DELIVERY_ADDED_LATER = {
+  dispatchDays: MONDAY_TO_SATURDAY,
+  courierDays: MONDAY_TO_SATURDAY,
+  holidays: [] as { name: string; from: string; to: string }[],
+  prepareDays: 1,
+  dispatchCutoffHour: 12,
+  notServed: [] as string[],
+  notServedMessage: 'We do not currently deliver to this PIN code.',
+  pinCodes: [] as { pin: string; town: string; state: string }[],
+  deliveryCode: 'shop',
+} as const
+
+/** A stored Delivery document as it is now: one that named a single courier (`carrier`) gets the list, with that one first. */
+function deliveryNow(value: unknown): unknown {
+  const filled = withMissing(value, DELIVERY_ADDED_LATER)
+  if (!filled || typeof filled !== 'object' || Object.hasOwn(filled, 'couriers')) return filled
+  const { carrier } = filled as { carrier?: unknown }
+  return typeof carrier === 'string' ? { ...filled, couriers: startingCouriers(carrier.trim()) } : filled
+}
+
+export const deliverySettingsSchema = z.preprocess(
+  deliveryNow,
+  z.object({
     /** PIN code prefixes where next-day express delivery is offered. */
     expressPrefixes: prefixes('express delivery', 1),
     /** The cities those prefixes cover, as the pages say it ("Mumbai, Delhi NCR and Bengaluru"). */
@@ -270,12 +382,58 @@ export const deliverySettingsSchema = z
     }),
     /** Prefixes treated as remote (North East, Jammu and Kashmir, Ladakh, the islands). */
     remotePrefixes: prefixes('remote areas', 0),
-    carrier: line('the courier', 40),
+
+    /* Working days (src/lib/working-days.ts). */
+
+    /** The weekdays orders are dispatched, and those the courier delivers and collects (0 is Sunday). */
+    dispatchDays: weekdays('dispatch'),
+    courierDays: weekdays('delivery'),
+    /** Days on which nothing is dispatched, delivered or collected. */
+    holidays: z.array(holidaySchema).max(60, 'Keep the list to 60 holidays. Remove those that have passed.'),
+    /** Working days from a standard order to its dispatch; with 0, the same day when placed before the cut-off hour (IST). */
+    prepareDays: count('the days to prepare an order', 0, 10),
+    dispatchCutoffHour: count('the cut-off time for same-day dispatch', 8, 20),
+
+    /* Where the shop delivers. */
+
+    /** PIN codes, or their first digits, the shop does not deliver to, and what customers read there. */
+    notServed: pinList(),
+    notServedMessage: line('the message for these PIN codes', 160, { min: 10 }),
+    /** PIN codes added to the country's table, or corrected, read before it (src/server/pincode.ts). */
+    pinCodes: z
+      .array(
+        z.object({
+          pin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter the 6-digit PIN code, for example 400050.'),
+          town: line('the town or city', 60, { min: 2 }),
+          state: z.string().refine((code) => STATES.some((s) => s.code === code), 'Choose the state.'),
+        }),
+      )
+      .max(200, 'Keep the list to 200 PIN codes.')
+      .superRefine((rows, ctx) => {
+        rows.forEach((row, i) => {
+          if (rows.findIndex((r) => r.pin === row.pin) < i) ctx.addIssue({ code: 'custom', path: [i, 'pin'], message: 'This PIN code is already in the list.' })
+        })
+      }),
+
+    /* Couriers. */
+
+    /** The first one that is on is the usual courier, named to customers before an order is dispatched. */
+    couriers: z
+      .array(courierSchema)
+      .max(20, 'Keep the list to 20 couriers.')
+      .refine((couriers) => couriers.some((c) => c.on), 'Keep at least one courier on.')
+      .superRefine((couriers, ctx) => {
+        couriers.forEach((courier, i) => {
+          if (couriers.findIndex((c) => c.name.toLowerCase() === courier.name.toLowerCase()) < i) ctx.addIssue({ code: 'custom', path: [i, 'name'], message: 'This courier is already in the list.' })
+        })
+      }),
+    deliveryCode: z.enum(DELIVERY_CODES, { error: 'Choose whether a delivery code is used.' }),
   })
   .superRefine((value, ctx) => {
     const both = value.expressPrefixes.filter((p) => value.remotePrefixes.includes(p))
     if (both.length) ctx.addIssue({ code: 'custom', path: ['remotePrefixes'], message: `${both.join(', ')} cannot be both express and remote.` })
-  })
+  }),
+)
 export type DeliverySettings = z.output<typeof deliverySettingsSchema>
 
 /* ───────────────────────── Shop status ───────────────────────── */

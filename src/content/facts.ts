@@ -4,15 +4,12 @@
  * hold are in `standIn` below; each is listed in ./README.md for the client to confirm.
  */
 
+import { hourLabel } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { whatsappHref } from '@/lib/site/settings'
 import { store } from '@/theme/store'
 
-/** 13 → "1 pm", 10 → "10 am" (house style for times). */
-export function hourLabel(hour24: number): string {
-  const h = hour24 % 12 || 12
-  return `${h} ${hour24 % 24 < 12 ? 'am' : 'pm'}`
-}
+export { hourLabel }
 
 /** "+91 22 6900 0419" → "tel:+912269000419" */
 export function telHref(phone: string): string {

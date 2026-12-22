@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { usualCourier } from '@/lib/courier'
 import type { GstRule } from '../src/lib/gst'
 import { sellerSnapshot } from '../src/lib/invoice'
 import { orderNumberFor, returnNumberFor } from '../src/lib/ids'
@@ -412,7 +413,7 @@ async function seedCustomers(variantIndex: Map<string, { id: number; productId: 
   })
 
   // Sent with the store's own courier (Settings, Delivery), as the office offers first.
-  const carrier = startingSettings.delivery.carrier
+  const carrier = usualCourier(startingSettings.delivery)
   await db.insert(s.shipments).values([
     {
       orderId: sf0371.order.id,

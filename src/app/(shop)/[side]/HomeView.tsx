@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { MAKING_BAND, servicesWith } from '@/content/campaign'
 import { coverSizes, editorialImage, ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { nameInSentence } from '@/lib/listing'
-import { stockLine } from '@/lib/product-display'
+import { lowStockOf, stockLine } from '@/lib/product-display'
 import { swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import type { HomeBandsDocument, HomeDocument } from '@/lib/site/content'
 import { factValues } from '@/lib/site/facts'
@@ -88,7 +88,8 @@ export async function HomeView({ side, home, bands, settings }: HomeViewProps) {
   ])
   const featureImage = newFeature?.images.find((i) => i.role === 'gallery' || i.role === 'alternate') ?? null
   const newHeadSpan = featureImage ? 1 : NEW_IN_SHOWN - newShown.length
-  const lineFor = (p: ProductCardData) => (stock[p.id] ? stockLine(stock[p.id]!) : null)
+  const low = lowStockOf(settings.policies)
+  const lineFor = (p: ProductCardData) => (stock[p.id] ? stockLine(stock[p.id]!, low) : null)
 
   const shownCategories = categories.filter((c) => c.count > 0)
   const fabric = fabricStoryFor(home.fabric, fabrics)

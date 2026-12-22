@@ -115,25 +115,25 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
     section: 'help',
     title: 'Delivery',
     description: `Standard delivery across India is ${f.deliveryCharges}. See dispatch and delivery times, and how to track your order.`,
-    intro: 'Orders are dispatched on the next working day and delivered across India. Enter your PIN code on any product page or at checkout to see your delivery date.',
+    intro: `Orders are dispatched ${f.dispatchTime} and delivered across India. Enter your PIN code on any product page or at checkout to see your delivery date.`,
     blocks: [
       { type: 'h2', text: 'Delivery charges', id: 'charges' },
       {
         type: 'p',
-        text: `Standard delivery is ${f.deliveryCharges}. This applies to every address we deliver to. Any delivery charge is shown in your bag before you pay and includes GST.`,
+        text: `Standard delivery is ${f.deliveryCharges}. Any delivery charge is shown in your bag before you pay and includes GST.`,
       },
       { type: 'p', text: `${f.cashOnDelivery}.`, offered: 'cod' },
 
       { type: 'h2', text: 'Dispatch times', id: 'dispatch' },
       {
         type: 'p',
-        text: 'Standard delivery orders are dispatched on the next working day. Our working days are Monday to Saturday, so an order placed on a Saturday or Sunday is dispatched on Monday.',
+        text: `Standard delivery orders are dispatched ${f.dispatchTime}. Our working days are ${f.dispatchDays}, except holidays.`,
       },
 
       { type: 'h2', text: 'Delivery times', id: 'times' },
       {
         type: 'p',
-        text: 'Delivery times are in working days, counted from the day your order is dispatched. Couriers do not deliver on Sundays, and the delivery date shown for your PIN code allows for this.',
+        text: `Delivery times are in working days, counted from the day your order is dispatched. Deliveries are made ${f.courierDays}, except holidays, and the delivery date shown for your PIN code allows for this.`,
       },
       {
         type: 'table',
@@ -160,7 +160,8 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'On the day of delivery', id: 'handover' },
       {
         type: 'p',
-        text: 'When your order is dispatched, we will send a delivery code to the mobile number on the order. Please share it with the courier only at the time of delivery. This ensures that your parcel is delivered to the right person.',
+        text: `${f.deliveryCodeSent} Please share it with the courier only at the time of delivery. This ensures that your parcel is delivered to the right person.`,
+        offered: 'deliveryCode',
       },
       {
         type: 'p',
@@ -175,11 +176,15 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
         type: 'p',
         text: `If no one is available to receive the parcel, the courier will call you and attempt delivery again on the next working day. After ${f.deliveryAttempts} unsuccessful attempts, the parcel will be returned to us, and we will contact you to arrange another delivery or a full refund.`,
       },
-
       { type: 'h2', text: 'Where we deliver', id: 'where' },
       {
         type: 'p',
         text: `We currently deliver within India only. Delivery to the North East, Jammu and Kashmir, Ladakh, the Andaman and Nicobar Islands and Lakshadweep may take up to ${f.standardDaysRemote} working days. If ${f.carrier} cannot deliver to your address, we will notify you and refund your order in full.`,
+      },
+      {
+        type: 'p',
+        text: 'Some PIN codes are currently outside our delivery area. To check yours, enter it on any product page or at checkout.',
+        offered: 'limitedArea',
       },
     ],
   }
@@ -408,12 +413,11 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Can I change or cancel my order?',
-            answer: `You can cancel your order free of charge until it is dispatched, usually on the next working day, and we will refund the full amount you paid. Please call or message us as soon as possible. To change a size or colour, cancel the order and place a new one. After delivery, you can exchange an item for another size free of charge within ${f.returnDays} days.`,
+            answer: `You can cancel your order free of charge until it is dispatched, usually ${f.dispatchTime}, and we will refund the full amount you paid. Please call or message us as soon as possible. To change a size or colour, cancel the order and place a new one. After delivery, you can exchange an item for another size free of charge within ${f.returnDays} days.`,
           },
           {
             question: 'Will I receive a GST invoice?',
-            answer:
-              'Yes. A GST invoice is issued for every order, and you can download it from [Orders & returns](/account) once the order has been dispatched. For a business invoice, enter your GSTIN at checkout before you pay, and use the business name and address as the billing address. A GSTIN cannot be added to an invoice after it has been issued.',
+            answer: `Yes. A GST invoice is issued for every order, and you can download it from [Orders & returns](/account) once the order has been dispatched. ${f.businessInvoice}`,
           },
           {
             question: 'How do I contact you about an order?',

@@ -59,7 +59,22 @@ export function listFrom(value: string): string[] {
 }
 
 
-/** The hours offered for the express cut-off (24-hour clock, IST): 8 am to 8 pm, the schema's range. */
+/** A list of rows (holidays, couriers, PIN codes) as its one hidden field holds it. */
+export function listText(rows: readonly object[]): string {
+  return JSON.stringify(rows)
+}
+
+/** The rows again; anything that is not a list reads as an empty one, and the schema then says what is missing. */
+export function rowsFrom<T = unknown>(value: string): T[] {
+  try {
+    const rows: unknown = JSON.parse(value)
+    return Array.isArray(rows) ? (rows.filter((row) => row && typeof row === 'object') as T[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** The hours offered for the cut-off times of express and same-day dispatch (24-hour clock, IST): 8 am to 8 pm, the schema's range. */
 export const CUTOFF_HOURS = Array.from({ length: 13 }, (_, i) => i + 8)
 
 /** A wording for one side: kept only when written. */
@@ -130,11 +145,13 @@ export function contactFromForm(form: Readonly<Record<string, unknown>>): unknow
 /* ───────────────────────── Policies and service promises ───────────────────────── */
 
 /** The policies kept as amounts of money (entered in rupees). */
-export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMinOrder', 'codMaxOrder', 'codFee'] as const
-/** The policies kept as whole numbers (days, an hour, minutes). */
-export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes'] as const
+export const POLICY_AMOUNTS = ['freeDeliveryFrom', 'standardFee', 'expressFee', 'upiMaxPerTransaction', 'codMinOrder', 'codMaxOrder', 'codFee', 'minOrder'] as const
+/** Amounts that may be left empty, for "none". */
+export const POLICY_OPTIONAL_AMOUNTS = ['remoteFee', 'expressFreeFrom'] as const
+/** The policies kept as whole numbers (days, an hour, minutes, items). */
+export const POLICY_COUNTS = ['returnDays', 'expressCutoffHour', 'holdMinutes', 'maxPerItem', 'lowStockSize', 'lowStockProduct', 'officeLowStock'] as const
 /** The policies kept as a choice of on or off. */
-export const POLICY_SWITCHES = ['expressOn'] as const
+export const POLICY_SWITCHES = ['expressOn', 'lowStockShown', 'notifyOn', 'deliveryNotesOn', 'newsletterTickOn', 'gstinOn', 'guestOn'] as const
 
 /** A switch as its field holds it: "on" or "off". */
 export function switchText(on: boolean): 'on' | 'off' {
@@ -169,6 +186,8 @@ export function policiesToForm(p: PoliciesSettings): FlatForm {
     'promises.selfShipCap': rupeesText(p.promises.selfShipCap),
   }
   for (const name of POLICY_AMOUNTS) form[name] = rupeesText(p[name])
+  for (const name of POLICY_OPTIONAL_AMOUNTS) form[name] = p[name] === null ? '' : rupeesText(p[name])
+  form.maxItems = p.maxItems === null ? '' : String(p.maxItems)
   form.payMethods = payMethodsText(p.payMethods)
   form.codExcludedPins = p.codExcludedPins.join(', ')
   for (const name of POLICY_COUNTS) form[name] = String(p[name])
@@ -185,6 +204,8 @@ export function policiesFromForm(form: Readonly<Record<string, unknown>>): unkno
   for (const name of PROMISE_WORDS) promises[name] = t(`promises.${name}`)
   const value: Record<string, unknown> = { promises, payMethods: payMethodsFrom(t('payMethods')), codExcludedPins: listFrom(t('codExcludedPins')) }
   for (const name of POLICY_AMOUNTS) value[name] = paiseFrom(t(name))
+  for (const name of POLICY_OPTIONAL_AMOUNTS) value[name] = paiseFrom(t(name)) ?? null
+  value.maxItems = wholeNumber(t('maxItems')) ?? null
   for (const name of POLICY_COUNTS) value[name] = wholeNumber(t(name))
   for (const name of POLICY_SWITCHES) value[name] = switchFrom(t(name))
   return value
@@ -201,7 +222,16 @@ export function deliveryToForm(d: DeliverySettings): FlatForm {
     'standardDays.rest': String(d.standardDays.rest),
     'standardDays.remote': String(d.standardDays.remote),
     remotePrefixes: d.remotePrefixes.join(', '),
-    carrier: d.carrier,
+    dispatchDays: d.dispatchDays.join(', '),
+    courierDays: d.courierDays.join(', '),
+    holidays: listText(d.holidays),
+    prepareDays: String(d.prepareDays),
+    dispatchCutoffHour: String(d.dispatchCutoffHour),
+    notServed: d.notServed.join(', '),
+    notServedMessage: d.notServedMessage,
+    pinCodes: listText(d.pinCodes),
+    couriers: listText(d.couriers),
+    deliveryCode: d.deliveryCode,
   }
 }
 
@@ -217,7 +247,17 @@ export function deliveryFromForm(form: Readonly<Record<string, unknown>>): unkno
       remote: wholeNumber(t('standardDays.remote')),
     },
     remotePrefixes: listFrom(t('remotePrefixes')),
-    carrier: t('carrier'),
+    dispatchDays: listFrom(t('dispatchDays')).map(Number),
+    courierDays: listFrom(t('courierDays')).map(Number),
+    // One day long when the last day is left blank.
+    holidays: rowsFrom<{ from?: unknown; to?: unknown }>(t('holidays')).map((h) => ({ ...h, to: h.to || h.from })),
+    prepareDays: wholeNumber(t('prepareDays')),
+    dispatchCutoffHour: wholeNumber(t('dispatchCutoffHour')),
+    notServed: listFrom(t('notServed')),
+    notServedMessage: t('notServedMessage'),
+    pinCodes: rowsFrom(t('pinCodes')),
+    couriers: rowsFrom(t('couriers')),
+    deliveryCode: t('deliveryCode'),
   }
 }
 
@@ -255,8 +295,8 @@ export const SETTINGS_FORMS: {
 }
 
 /**
- * The field a problem belongs to: the schema's path as it is, or its list's field for a problem with
- * one item ("expressPrefixes.2" → "expressPrefixes", "remotePrefixes.0" → "remotePrefixes").
+ * The field a problem belongs to: the schema's path as it is ("holidays.0.name" is a field of a row),
+ * or its list's field for a problem with one item ("expressPrefixes.2" → "expressPrefixes").
  */
 export function fieldOf(path: string): string {
   return path.replace(/\.\d+$/, '')

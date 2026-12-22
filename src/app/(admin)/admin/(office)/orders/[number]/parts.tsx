@@ -18,6 +18,7 @@ import {
   refundBackTo,
   refundReasonsFor,
 } from '@/lib/admin-orders'
+import { OWN_DELIVERY } from '@/lib/courier'
 import { isInterState, orderSeller } from '@/lib/invoice'
 import { formatINR } from '@/lib/money'
 import { arrivalLabel, paymentChoice, paymentMethodDetail } from '@/lib/order-summary'
@@ -91,8 +92,7 @@ function paidNote(detail: OrderDetail): string {
  * Cancelling and refunding appear for managers and owners only (the server checks again).
  */
 export async function OrderActions({ detail, role, now }: { detail: OrderDetail; role: StaffRole; now: Date }) {
-  // The store's own courier first (Settings, Delivery), then the others it can use.
-  const storeCarrier = (await getSettings()).delivery.carrier
+  const { couriers, deliveryCode } = (await getSettings()).delivery
   const { order, money } = detail
   const n = order.number
   const step = nextOrderStep(order.status)
@@ -114,8 +114,11 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
           hidden={{ number: n }}
           action={shipOrderAction}
           fields={[
-            { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(storeCarrier).map((c) => ({ value: c, label: c })), defaultValue: storeCarrier },
-            { name: 'awb', label: 'AWB', hint: 'The tracking number on the courier’s label.', autoComplete: 'off', maxLength: 30 },
+            { name: 'carrier', label: 'Courier', kind: 'select', options: carriers(couriers).map((c) => ({ value: c, label: c })), defaultValue: carriers(couriers)[0] },
+            { name: 'awb', label: 'AWB', hint: `The tracking number on the courier’s label. Leave blank for ${OWN_DELIVERY}.`, autoComplete: 'off', maxLength: 40 },
+            ...(deliveryCode === 'courier'
+              ? [{ name: 'code', label: 'Delivery code', optional: true, hint: 'If the courier gave one. It is sent to the customer’s mobile only.', autoComplete: 'off', maxLength: 10 } as const]
+              : []),
             {
               name: 'arrives',
               label: 'Delivery date',
@@ -125,7 +128,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             },
           ]}
         >
-          <p>The customer receives the tracking number and GST invoice by email, and the delivery code on their mobile.</p>
+          <p>The customer receives the tracking number and GST invoice by email{deliveryCode === 'none' ? '' : ', and the delivery code on their mobile'}.</p>
         </ConfirmDialog>
       ) : null}
 
@@ -145,7 +148,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
               { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: 'Enter only if the date has changed. A message is queued for the customer.' },
             ]}
           >
-            <p>The update appears in the customer’s order tracking. Out for delivery also resends the delivery code.</p>
+            <p>The update appears in the customer’s order tracking. Out for delivery also sends the customer a message{deliveryCode === 'none' ? '' : ' with their delivery code'}.</p>
           </ConfirmDialog>
           <ConfirmDialog
             trigger={{ label: 'Mark as delivered', variant: step === 'deliver' ? 'primary' : 'secondary' }}
@@ -350,7 +353,7 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
             { label: 'Method', value: order.deliveryMethod === 'express' ? 'Express' : 'Standard', hint: order.deliveryFee ? formatINR(order.deliveryFee) : 'Free' },
             { label: 'Delivery date', value: arrivalLabel(order.estimatedDelivery) },
             { label: 'Courier', value: shipment?.carrier ?? null },
-            { label: 'AWB', value: shipment ? <span className="num">{shipment.awb}</span> : null },
+            { label: 'AWB', value: shipment?.awb ? <span className="num">{shipment.awb}</span> : null },
             {
               label: 'Delivery code',
               value: shipment?.deliveryCode ? <span className="num">{shipment.deliveryCode}</span> : null,
@@ -364,6 +367,12 @@ export async function DeliverySection({ detail, now }: { detail: OrderDetail; no
             <strong>Deliver to</strong>
             <AddressLines address={order.shippingAddress} />
           </p>
+          {order.deliveryInstructions ? (
+            <p className={styles.address}>
+              <strong>Delivery instructions</strong>
+              <span className={styles.instructions}>{order.deliveryInstructions}</span>
+            </p>
+          ) : null}
         </div>
       </div>
       {timeline ? (

@@ -115,7 +115,7 @@ export function SwitchDemo() {
   )
 }
 
-/** The bag's limit per line (MAX_PER_LINE in src/server/cart.ts), or the stock when that is lower. */
+/** The bag's limit per line (Settings, Policies), or the stock when that is lower. */
 const PER_LINE = 5
 
 export function StepperDemo() {

@@ -7,7 +7,7 @@ import { addToBagAction } from '@/app/actions/bag'
 import { toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
 import type { CartView } from '@/server/cart'
-import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel } from '@/ui/BagDrawer'
+import { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery } from '@/ui/BagDrawer'
 import { BagLine, inSentence } from '@/ui/BagLine'
 import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
@@ -41,7 +41,7 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
     setCart(initialCart)
   }
   const editor = useBagEditor(cart, setCart)
-  const deliveryLabel = useDeliveryLabel(true)
+  const delivery = useBagDelivery(true)
   const hasItems = cart.lines.length > 0
   const count = cart.totals.itemCount
 
@@ -77,9 +77,9 @@ export function BagView({ initialCart, wishlist }: { initialCart: CartView; wish
 
       {hasItems ? (
         <div className={styles.secondary}>
-          <OrderSummary id="bag-page-summary" lines={[]} totals={cart.totals} deliveryLabel={deliveryLabel} freeDeliveryProgress />
+          <OrderSummary id="bag-page-summary" lines={[]} totals={(delivery.remote && cart.remoteTotals) || cart.totals} deliveryLabel={delivery.label} freeDeliveryProgress />
           <div className={styles.checkout}>
-            <CheckoutActions totals={cart.totals} />
+            <CheckoutActions totals={cart.totals} refusal={cart.refusal} />
           </div>
         </div>
       ) : null}

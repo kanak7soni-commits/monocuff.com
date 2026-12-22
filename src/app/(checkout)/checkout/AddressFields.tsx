@@ -99,7 +99,9 @@ export interface AddressFieldsProps {
 export function AddressFields({ idPrefix, errorKey, value, onChange, onPinInput, onPinBlur, lookup, errors }: AddressFieldsProps) {
   const err = (field: keyof AddressValue) => errors[`${errorKey}.${field}`]
   const found = lookup.info && lookup.pin === value.pin ? lookup.info : null
-  const pinError = err('pin') ?? (lookup.pin === value.pin ? (lookup.error ?? undefined) : undefined)
+  // A billing address may be anywhere in India; a delivery address only where the store delivers.
+  const notServed = errorKey === 'address' ? found?.notServed : undefined
+  const pinError = err('pin') ?? notServed ?? (lookup.pin === value.pin ? (lookup.error ?? undefined) : undefined)
   const sameAutocomplete = idPrefix === 'bill' ? 'billing ' : 'shipping '
 
   return (

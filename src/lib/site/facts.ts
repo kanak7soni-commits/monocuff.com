@@ -13,7 +13,9 @@
 import { hourLabel } from '@/content/facts'
 import { formatINR } from '@/lib/money'
 import { payByPhrase } from '@/lib/pay-methods'
-import { cashOnDeliveryPhrase, deliveryChargesPhrase, freeDeliveryPhrase } from '@/lib/product-display'
+import { usualCourier } from '@/lib/courier'
+import { cashOnDeliveryPhrase, deliveryChargesPhrase, expressChargePhrase, freeDeliveryPhrase } from '@/lib/product-display'
+import { dispatchPhrase, weekdaysPhrase } from '@/lib/working-days'
 import { store } from '@/theme/store'
 import { sellerStateName, telHref, whatsappHref, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
@@ -103,7 +105,7 @@ export const FACTS = [
   { name: 'deliveryFee', label: 'Standard delivery fee', description: 'The fee for standard delivery on orders below the free delivery amount, for example ₹79.', group: 'Policies', compute: (s) => formatINR(s.policies.standardFee) },
   { name: 'freeDeliveryPromise', label: 'Free delivery wording', description: 'A phrase to start a sentence, for example “Free delivery on orders of ₹999 or more”, or “Free delivery across India” when standard delivery is free on every order.', group: 'Policies', compute: (s) => freeDeliveryPhrase(s.policies) },
   { name: 'deliveryCharges', label: 'Delivery charges wording', description: 'A phrase to complete “Standard delivery is …”, for example “free on orders of ₹999 or more, and ₹79 below that”, or “free on every order” when there is no delivery fee.', group: 'Policies', compute: (s) => deliveryChargesPhrase(s.policies) },
-  { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered.', group: 'Policies', express: true, compute: (s) => formatINR(s.policies.expressFee) },
+  { name: 'expressFee', label: 'Express delivery fee', description: 'The fee for next-day express delivery, when it is offered, for example ₹149, or ₹149 (free on orders of ₹2,999 or more) when it is free from an amount.', group: 'Policies', express: true, compute: (s) => expressChargePhrase(s.policies) },
   { name: 'expressCutoff', label: 'Express cut-off time', description: 'Express orders placed before this time are dispatched the same day, for example 1 pm.', group: 'Policies', express: true, compute: (s) => hourLabel(s.policies.expressCutoffHour) },
   {
     name: 'paymentMethods',
@@ -122,7 +124,17 @@ export const FACTS = [
     group: 'Policies',
     compute: (s) => cashOnDeliveryPhrase(s.policies),
   },
-
+  { name: 'maxPerItem', label: 'Maximum quantity of one item', description: 'The most of one item a customer can order, for example 5.', group: 'Policies', compute: (s) => String(s.policies.maxPerItem) },
+  {
+    name: 'businessInvoice',
+    label: 'Business invoice wording',
+    description: 'Sentences that explain how to add a GSTIN at checkout, or that business invoices are not available while the GSTIN field is off.',
+    group: 'Policies',
+    compute: (s) =>
+      s.policies.gstinOn
+        ? 'For a business invoice, enter your GSTIN at checkout before you pay, and use the business name and address as the billing address. A GSTIN cannot be added to an invoice after it has been issued.'
+        : 'Invoices with a business GSTIN are currently unavailable.',
+  },
 
   // Service promises
   { name: 'returnCheckDays', label: 'Days to check a return', description: 'The number of working days to check a returned item after we receive it.', group: 'Service promises', compute: (s) => String(s.policies.promises.returnCheckDays) },
@@ -141,7 +153,22 @@ export const FACTS = [
   { name: 'inactiveAccountYears', label: 'Years before an inactive account is deleted', description: 'The number of years without a sign-in or an order after which an account is deleted.', group: 'Service promises', compute: (s) => String(s.policies.promises.inactiveAccountYears) },
 
   // Delivery
-  { name: 'carrier', label: 'Courier', description: 'The courier that delivers orders and collects returns.', group: 'Delivery', compute: (s) => s.delivery.carrier },
+  { name: 'carrier', label: 'Courier', description: 'The courier that delivers orders and collects returns.', group: 'Delivery', compute: (s) => usualCourier(s.delivery) },
+  {
+    name: 'deliveryCodeSent',
+    label: 'Delivery code wording',
+    description: 'The sentence that says who sends the delivery code: the shop when the order is dispatched, or the courier.',
+    group: 'Delivery',
+    compute: (s) =>
+      s.delivery.deliveryCode === 'none'
+        ? 'A delivery code is not needed.'
+        : s.delivery.deliveryCode === 'courier'
+          ? 'The courier may send a delivery code to the mobile number on the order.'
+          : 'When your order is dispatched, we will send a delivery code to the mobile number on the order.',
+  },
+  { name: 'dispatchTime', label: 'Dispatch time', description: 'To complete “Orders are dispatched …”, for example “on the next working day” or “within 3 working days”.', group: 'Delivery', compute: (s) => dispatchPhrase(s.delivery) },
+  { name: 'dispatchDays', label: 'Working days', description: 'The days on which orders are dispatched, for example Monday to Saturday.', group: 'Delivery', compute: (s) => weekdaysPhrase(s.delivery.dispatchDays) },
+  { name: 'courierDays', label: 'Delivery days', description: 'The days on which the courier delivers and collects returns, for example Monday to Saturday.', group: 'Delivery', compute: (s) => weekdaysPhrase(s.delivery.courierDays) },
   { name: 'expressCities', label: 'Express cities', description: 'The cities covered by the express PIN codes, for example Mumbai, Delhi NCR and Bengaluru. They have their own standard delivery time, and express delivery when it is offered.', group: 'Delivery', compute: (s) => s.delivery.expressCities },
   { name: 'standardDaysMetro', label: 'Days to the express cities', description: 'The number of working days for standard delivery to the express cities.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.metro) },
   { name: 'standardDaysSameState', label: 'Days within the home state', description: 'The number of working days for standard delivery within the home state.', group: 'Delivery', compute: (s) => String(s.delivery.standardDays.sameState) },

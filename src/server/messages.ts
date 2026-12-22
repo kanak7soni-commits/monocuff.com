@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { asc, isNull } from 'drizzle-orm'
+import { courierInSentence, usualCourier, withCourier } from '@/lib/courier'
 import { getProductSlugs } from './catalog'
 import { db } from './db/client'
 import { outbox } from './db/schema'
@@ -93,7 +94,7 @@ export async function sendOrderConfirmation(input: {
   const fees = feesPhrase(input)
   const confirmed = `Your ${s.store.name} order ${input.orderNumber} is confirmed and will arrive on ${input.arrives}.`
   const total = input.cashOnDelivery ? `Please keep ${amount} ready in cash for the courier (${fees}).` : `The total is ${amount}, ${fees}.`
-  const text = `Thank you, ${first}. ${confirmed} ${total} We will send your tracking number as soon as ${s.delivery.carrier} collects your parcel.`
+  const text = `Thank you, ${first}. ${confirmed} ${total} We will send your tracking number as soon as ${usualCourier(s.delivery)} collects your parcel.`
   await queue('email', input.email, 'order-confirmed', emailOf(s, text, sizeHelp(s)), `Your order ${input.orderNumber} is confirmed`)
   await queue(input.whatsapp ? 'whatsapp' : 'sms', input.mobile, 'order-confirmed', text)
 }
@@ -204,18 +205,30 @@ export function invoiceText(invoice: InvoiceForMessage): string {
   ].join('\n')
 }
 
+const SHARE_CODE = 'Please share it with the courier only at the time of delivery.'
+
+/** " Your delivery code is 4821. Please share it…", for the mobile message; nothing without a code. */
+function codeSentence(code: string | null): string {
+  return code ? ` Your delivery code is ${code}. ${SHARE_CODE}` : ''
+}
+
 /**
  * The order has been dispatched (help: "When your order is dispatched, we will send the tracking
  * number (AWB) to your email address and mobile number"; the invoice page: "we will also send it to
  * you by email"). The email carries the GST tax invoice itself, so a guest without an account has it
- * too; a customer with an account also gets the link to view and print it. The delivery code goes
- * only to the mobile number, never by email.
+ * too; a customer with an account also gets the link to view and print it. The link is the courier's
+ * own tracking page when Settings, Delivery has one, in the mobile message in place of the shop's. The
+ * delivery code, when one is used, goes only to the mobile number, never by email.
  */
 export async function sendOrderDispatched(
   input: OrderRecipient & {
     carrier: string
-    awb: string
-    deliveryCode: string
+    /** Null for the shop's own delivery. */
+    awb: string | null
+    /** The courier's own tracking page for this parcel, when it has one. */
+    trackingUrl: string | null
+    /** Null while delivery codes are not used, or the courier gave none. */
+    deliveryCode: string | null
     /** "Thursday 29 October", or null when the day given at checkout has already passed. */
     arrives: string | null
     /** The day given before, when the parcel now arrives later than that: "Thursday 29 October". */
@@ -234,13 +247,13 @@ export async function sendOrderDispatched(
       : ` It will arrive on ${input.arrives}.`
     : ''
   const email = [
-    `Your ${s.store.name} order ${input.orderNumber} has been dispatched with ${input.carrier}.${arrives} Your tracking number (AWB) is ${input.awb}.`,
-    `To track your order, visit ${track} and enter your order number and mobile number.`,
-    `We have sent a delivery code to your mobile number ending ${mobileEnding(input.mobile)}. Please share it with the courier only at the time of delivery.`,
+    `Your ${s.store.name} order ${input.orderNumber} has been dispatched with ${courierInSentence(input.carrier)}.${arrives}${input.awb ? ` Your tracking number (AWB) is ${input.awb}.` : ''}`,
+    `To track your order, visit ${track} and enter your order number and mobile number.${input.trackingUrl ? ` You can also track it with ${input.carrier} at ${input.trackingUrl}` : ''}`,
+    ...(input.deliveryCode ? [`We have sent a delivery code to your mobile number ending ${mobileEnding(input.mobile)}. ${SHARE_CODE}`] : []),
     `Your GST tax invoice is included below.${input.hasAccount ? ` You can also view and print it from your account at ${absoluteUrl(`/invoice/${input.orderNumber}`)}` : ''}`,
     invoiceText(input.invoice),
   ].join('\n\n')
-  const mobile = `Your ${s.store.name} order ${input.orderNumber} has been dispatched with ${input.carrier} (AWB ${input.awb}).${arrives} Your delivery code is ${input.deliveryCode}. Please share it with the courier only at the time of delivery. Track your order at ${track}`
+  const mobile = `Your ${s.store.name} order ${input.orderNumber} has been dispatched ${withCourier(input.carrier, input.awb)}.${arrives}${codeSentence(input.deliveryCode)} Track your order at ${input.trackingUrl ?? track}`
   await toCustomer(s, input, 'order-dispatched', { subject: `Your order ${input.orderNumber} is on its way`, email, mobile }, via)
 }
 
@@ -265,11 +278,11 @@ export async function sendDeliveryDateChanged(
   await toCustomer(s, input, 'delivery-date-changed', { subject: `New delivery date for your order ${input.orderNumber}`, email: text }, via)
 }
 
-/** On the day of delivery, with the delivery code sent again to the mobile number on the order. */
-export async function sendOutForDelivery(input: OrderRecipient & { carrier: string; awb: string; deliveryCode: string }, via: MessageWriter = db) {
+/** On the day of delivery, with the delivery code, when one is used, sent again to the mobile number on the order. */
+export async function sendOutForDelivery(input: OrderRecipient & { carrier: string; awb: string | null; trackingUrl: string | null; deliveryCode: string | null }, via: MessageWriter = db) {
   const s = await getSettings()
-  const email = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today with ${input.carrier} (AWB ${input.awb}). We have sent your delivery code to your mobile number ending ${mobileEnding(input.mobile)}. Please share it with the courier only at the time of delivery. Track your order at ${absoluteUrl('/track')}`
-  const mobile = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today with ${input.carrier}. Your delivery code is ${input.deliveryCode}. Please share it with the courier only at the time of delivery.`
+  const email = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today ${withCourier(input.carrier, input.awb)}.${input.deliveryCode ? ` We have sent your delivery code to your mobile number ending ${mobileEnding(input.mobile)}. ${SHARE_CODE}` : ''} Track your order at ${input.trackingUrl ?? absoluteUrl('/track')}`
+  const mobile = `Your ${s.store.name} order ${input.orderNumber} is out for delivery today with ${courierInSentence(input.carrier)}.${codeSentence(input.deliveryCode)}`
   await toCustomer(s, input, 'out-for-delivery', { subject: `Your order ${input.orderNumber} is out for delivery`, email, mobile }, via)
 }
 
@@ -301,7 +314,7 @@ function cancelledBecause(reason: CancelReason, s: SiteSettings): string {
   const because: Record<CancelReason, string> = {
     customer: '',
     unavailable: ' because an item in it is no longer available',
-    undeliverable: ` because ${s.delivery.carrier} cannot deliver to the address provided`,
+    undeliverable: ` because ${usualCourier(s.delivery)} cannot deliver to the address provided`,
     payment: ' because we could not confirm your payment',
     other: '',
   }

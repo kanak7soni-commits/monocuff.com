@@ -2,6 +2,7 @@ import 'server-only'
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { totals, type Totals } from '@/lib/pricing'
+import { itemsLimit, overLimits, perItemLimit } from '@/lib/order-limits'
 import type { ShopRules } from '@/lib/shop-rules'
 import type { Paise } from '@/lib/money'
 import { leadPhotographs } from '@/lib/product-page'
@@ -19,8 +20,6 @@ import { NO_LONGER_AVAILABLE } from '@/lib/no-longer-available'
 
 export { NO_LONGER_AVAILABLE }
 
-export const MAX_PER_LINE = 5
-
 export interface CartLineView {
   id: number
   variantId: number
@@ -33,7 +32,7 @@ export interface CartLineView {
   size: string
   sizeLabel: string
   quantity: number
-  /** The most this line can hold: stock, capped at five. */
+  /** The most this line can hold: its stock, up to the store's limit for one item. */
   maxQuantity: number
   stock: number
   unitPrice: Paise
@@ -53,11 +52,15 @@ export interface CartView {
    */
   unavailable: CartLineView[]
   totals: Totals
+  /** The totals at a remote PIN code, when delivery there has a fee of its own; null when they are the same. */
+  remoteTotals: Totals | null
+  /** What must change before this bag can be ordered (src/lib/order-limits.ts), or null. */
+  refusal: string | null
 }
 
 /** An empty bag, with what the store's rules say of a total of nothing. */
 function emptyView(rules: ShopRules): CartView {
-  return { id: null, lines: [], unavailable: [], totals: totals([], rules) }
+  return { id: null, lines: [], unavailable: [], totals: totals([], rules), remoteTotals: null, refusal: null }
 }
 
 async function findCart(viewer: Viewer) {
@@ -94,7 +97,7 @@ export async function getBagCount(): Promise<number> {
   return cart.totals.itemCount
 }
 
-async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scope?: ShopScope): Promise<CartView> {
+async function loadCart(cart: typeof carts.$inferSelect, rules: ShopRules, scope?: ShopScope): Promise<CartView> {
   // Items held by an order whose time to pay has run out are on sale again.
   await releaseOverdueQuietly()
   const [rows, live] = await Promise.all([db
@@ -132,7 +135,7 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
       size: variant.size,
       sizeLabel: sizeLabel(product.sizeSystem, variant.size),
       quantity: line.quantity,
-      maxQuantity: Math.min(MAX_PER_LINE, Math.max(variant.stock, line.quantity)),
+      maxQuantity: Math.min(rules.maxPerItem, Math.max(variant.stock, line.quantity)),
       stock: variant.stock,
       unitPrice: product.price,
       lineTotal: product.price * line.quantity,
@@ -147,14 +150,24 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
   const lines = views.filter((_, i) => sellable[i])
   const unavailable = views.filter((_, i) => !sellable[i])
   const pricedInput = rows.filter((_, i) => sellable[i]).map((r) => ({ unitPrice: r.product.price, quantity: r.line.quantity, gstRule: r.product.gstRule }))
-  return { id: cart.id, lines, unavailable, totals: totals(pricedInput, rules ?? (await getShopRules())) }
+  const priced = totals(pricedInput, rules)
+  const remote = rules.remoteFee === null ? null : totals(pricedInput, rules, { remote: true })
+  return {
+    id: cart.id,
+    lines,
+    unavailable,
+    totals: priced,
+    remoteTotals: remote && remote.deliveryFee !== priced.deliveryFee ? remote : null,
+    refusal: lines.length ? overLimits({ lines, goods: priced.goods }, rules) : null,
+  }
 }
 
 export type BagResult = { ok: true; cart: CartView } | { ok: false; message: string }
 
 export async function addToBag(variantId: number, quantity = 1): Promise<BagResult> {
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PER_LINE) {
-    return { ok: false, message: 'Please choose a quantity between 1 and 5.' }
+  const rules = await getShopRules()
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > rules.maxPerItem) {
+    return { ok: false, message: rules.maxPerItem === 1 ? perItemLimit(rules) : `Please choose a quantity between 1 and ${rules.maxPerItem}.` }
   }
   const scope = await getShopScope()
   const [variant] = await db
@@ -173,15 +186,16 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
     .from(cartLines)
     .where(and(eq(cartLines.cartId, cart.id), eq(cartLines.variantId, variantId)))
     .limit(1)
-  const allowed = Math.min(MAX_PER_LINE, variant.stock)
+  const allowed = Math.min(rules.maxPerItem, variant.stock)
   const refusal = (held: number): BagResult => ({
     ok: false,
     message:
-      allowed === MAX_PER_LINE
-        ? 'You can add up to 5 of each item. For larger orders, please contact customer care.'
+      allowed === rules.maxPerItem
+        ? perItemLimit(rules)
         : `Only ${variant.stock} left in ${variant.size}.${held > 0 ? ` You already have ${held} in your bag.` : ''}`,
   })
   if ((existing?.quantity ?? 0) + quantity > allowed) return refusal(existing?.quantity ?? 0)
+  if (rules.maxItems !== null && (await itemsIn(cart.id, scope)) + quantity > rules.maxItems) return { ok: false, message: itemsLimit(rules.maxItems) }
   // One statement adds the line or adds to it, within the limit, so two additions at once (a
   // double click, two tabs) can neither fail on each other nor take the line past the limit.
   const [saved] = await db
@@ -200,7 +214,18 @@ export async function addToBag(variantId: number, quantity = 1): Promise<BagResu
       .where(and(eq(cartLines.cartId, cart.id), eq(cartLines.variantId, variantId)))
     return refusal(held?.quantity ?? 0)
   }
-  return { ok: true, cart: await loadCart(cart) }
+  return { ok: true, cart: await loadCart(cart, rules) }
+}
+
+/** How many items on sale the bag holds, for the limit of items in an order. */
+async function itemsIn(cartId: string, scope: ShopScope): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`coalesce(sum(${cartLines.quantity}), 0)::int` })
+    .from(cartLines)
+    .innerJoin(variants, eq(variants.id, cartLines.variantId))
+    .innerJoin(products, eq(products.id, variants.productId))
+    .where(and(eq(cartLines.cartId, cartId), sellableWhere(scope)))
+  return row?.count ?? 0
 }
 
 async function ownedLine(lineId: number) {
@@ -227,19 +252,24 @@ export async function setLineQuantity(lineId: number, quantity: number): Promise
   const owned = await ownedLine(lineId)
   if (!owned) return { ok: false, message: 'This item is no longer in your bag.' }
   if (!Number.isInteger(quantity) || quantity < 0) return { ok: false, message: 'Please choose a valid quantity.' }
+  const rules = await getShopRules()
   if (quantity === 0) {
     await db.delete(cartLines).where(eq(cartLines.id, lineId))
   } else if (!owned.sellable) {
     // Only Remove is offered for a piece no longer available (SIDES.md §13.1).
     return { ok: false, message: NO_LONGER_AVAILABLE }
   } else {
-    const allowed = Math.min(MAX_PER_LINE, owned.stock)
+    const allowed = Math.min(rules.maxPerItem, owned.stock)
     if (quantity > allowed) {
-      return { ok: false, message: owned.stock < MAX_PER_LINE ? `Only ${owned.stock} left in this size.` : 'You can add up to 5 of each item.' }
+      return { ok: false, message: owned.stock < rules.maxPerItem ? `Only ${owned.stock} left in this size.` : perItemLimit(rules) }
+    }
+    const more = quantity - owned.line.quantity
+    if (more > 0 && rules.maxItems !== null && (await itemsIn(owned.cart.id, await getShopScope())) + more > rules.maxItems) {
+      return { ok: false, message: itemsLimit(rules.maxItems) }
     }
     await db.update(cartLines).set({ quantity }).where(eq(cartLines.id, lineId))
   }
-  return { ok: true, cart: await loadCart(owned.cart) }
+  return { ok: true, cart: await loadCart(owned.cart, rules) }
 }
 
 export async function removeLine(lineId: number): Promise<BagResult> {
@@ -256,7 +286,7 @@ export async function moveLineToWishlist(lineId: number): Promise<BagResult> {
     return { ok: false, message: NO_LONGER_AVAILABLE }
   }
   await db.delete(cartLines).where(eq(cartLines.id, lineId))
-  return { ok: true, cart: await loadCart(owned.cart) }
+  return { ok: true, cart: await loadCart(owned.cart, await getShopRules()) }
 }
 
 /**

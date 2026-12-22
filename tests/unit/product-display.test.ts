@@ -20,6 +20,7 @@ import {
   pinCheckDelivery,
   stockBySize,
   stockLine,
+  STARTING_LOW_STOCK,
 } from '@/lib/product-display'
 import {
   bodyMeasureNotes,
@@ -70,10 +71,10 @@ describe('colour summary', () => {
 
 describe('stock in words', () => {
   it('notes low and sold-out sizes under the size buttons', () => {
-    expect(sizeStockNote(0)).toBe('Sold out')
-    expect(sizeStockNote(1)).toBe('Only 1 left')
-    expect(sizeStockNote(2)).toBe('Only 2 left')
-    expect(sizeStockNote(3)).toBeNull()
+    expect(sizeStockNote(0, STARTING_LOW_STOCK)).toBe('Sold out')
+    expect(sizeStockNote(1, STARTING_LOW_STOCK)).toBe('Only 1 left')
+    expect(sizeStockNote(2, STARTING_LOW_STOCK)).toBe('Only 2 left')
+    expect(sizeStockNote(3, STARTING_LOW_STOCK)).toBeNull()
   })
 
   it('adds up each size across colours', () => {
@@ -95,21 +96,21 @@ describe('stock in words', () => {
       { size: 'S', stock: 1 },
       { size: 'M', stock: 3 },
     ]
-    expect(stockLine(swing, { size: 'S' })).toBe('Only 1 left in S')
-    expect(stockLine(swing, { size: 'M' })).toBeNull()
-    expect(stockLine(swing, { size: 'XL' })).toBeNull()
+    expect(stockLine(swing, STARTING_LOW_STOCK, { size: 'S' })).toBe('Only 1 left in S')
+    expect(stockLine(swing, STARTING_LOW_STOCK, { size: 'M' })).toBeNull()
+    expect(stockLine(swing, STARTING_LOW_STOCK, { size: 'XL' })).toBeNull()
   })
 
   it('speaks up for the whole product only when it is nearly gone', () => {
-    expect(stockLine([{ size: 'S', stock: 4 }, { size: 'M', stock: 1 }])).toBeNull()
-    expect(stockLine([{ size: 'S', stock: 0 }, { size: 'M', stock: 2 }])).toBe('Only 2 left in M')
-    expect(stockLine([{ size: 'S', stock: 1 }, { size: 'M', stock: 2 }])).toBe('Only 3 left, in S and M')
-    expect(stockLine([{ size: 'XS', stock: 1 }, { size: 'S', stock: 1 }, { size: 'M', stock: 1 }])).toBe(
+    expect(stockLine([{ size: 'S', stock: 4 }, { size: 'M', stock: 1 }], STARTING_LOW_STOCK)).toBeNull()
+    expect(stockLine([{ size: 'S', stock: 0 }, { size: 'M', stock: 2 }], STARTING_LOW_STOCK)).toBe('Only 2 left in M')
+    expect(stockLine([{ size: 'S', stock: 1 }, { size: 'M', stock: 2 }], STARTING_LOW_STOCK)).toBe('Only 3 left, in S and M')
+    expect(stockLine([{ size: 'XS', stock: 1 }, { size: 'S', stock: 1 }, { size: 'M', stock: 1 }], STARTING_LOW_STOCK)).toBe(
       'Only 3 left, in XS, S and M',
     )
-    expect(stockLine([{ size: 'One size', stock: 2 }], { oneSize: true })).toBe('Only 2 left')
-    expect(stockLine([{ size: 'S', stock: 0 }, { size: 'M', stock: 0 }])).toBe('Sold out')
-    expect(stockLine([])).toBeNull()
+    expect(stockLine([{ size: 'One size', stock: 2 }], STARTING_LOW_STOCK, { oneSize: true })).toBe('Only 2 left')
+    expect(stockLine([{ size: 'S', stock: 0 }, { size: 'M', stock: 0 }], STARTING_LOW_STOCK)).toBe('Sold out')
+    expect(stockLine([], STARTING_LOW_STOCK)).toBeNull()
   })
 })
 
@@ -151,9 +152,9 @@ describe('delivery promise', () => {
     expect(cashOnDeliveryPhrase({ ...terms, codMaxOrder: 0 })).toBe('Cash on delivery is currently unavailable')
   })
   it('gives the delivery check its rules: express only while it is switched on', () => {
-    expect(pinCheckDelivery(startingSettings)).toEqual({ freeDeliveryFrom: 999_00, standardFee: 79_00, express: null })
+    expect(pinCheckDelivery(startingSettings)).toEqual({ freeDeliveryFrom: 999_00, standardFee: 79_00, remoteFee: null, express: null })
     const on = { ...startingSettings, policies: { ...startingSettings.policies, expressOn: true } }
-    expect(pinCheckDelivery(on).express).toEqual({ cities: 'Mumbai, Delhi NCR and Bengaluru', cutoffHour: 13 })
+    expect(pinCheckDelivery(on).express).toEqual({ cities: 'Mumbai, Delhi NCR and Bengaluru', cutoffHour: 13, freeFrom: null })
   })
   it('offers next-day delivery by the cut-off, and names the day when the next working day is further off', () => {
     const express = { arrives: 'Tuesday 27 October', fee: '₹750' }

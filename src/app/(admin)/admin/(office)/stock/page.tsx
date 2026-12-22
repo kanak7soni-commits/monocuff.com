@@ -6,7 +6,7 @@ import { hrefWith, oneOf, pageParam, param, sortParam, type SearchParamsRecord }
 import { variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { listStock, STOCK_PAGE_SIZE, STOCK_SORTS, STOCK_STATES, stockCounts, type StockRow, type StockState } from '@/server/admin/stock'
+import { listStock, officeLowStock, STOCK_PAGE_SIZE, STOCK_SORTS, STOCK_STATES, stockCounts, type StockRow, type StockState } from '@/server/admin/stock'
 import { DataTable } from '@/ui/admin/DataTable'
 import { FilterSearch, FilterSelect, FiltersBar } from '@/ui/admin/FiltersBar'
 import { PageHeader } from '@/ui/admin/PageHeader'
@@ -30,7 +30,7 @@ const VIEWS: { state: StockState | null; label: string }[] = [
 
 /**
  * /admin/stock (ADMIN.md, screen 6): every size of the products in the shop with its stock and
- * the Notify me requests waiting for it; views for low stock (3 or fewer), out of stock and sizes
+ * the Notify me requests waiting for it; views for low stock (Settings, Policies), out of stock and sizes
  * customers are waiting for; an adjustment in place on each row; each size's history one link away.
  */
 export default function StockPage({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
@@ -53,7 +53,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
   const all = param(params, 'all') === '1'
   const sort = sortParam(params, STOCK_SORTS, { key: 'product', dir: 'asc' })
   const page = pageParam(params)
-  const [{ rows, total }, counts, scope] = await Promise.all([listStock({ q, state, product, all, sort, page }), stockCounts(), getShopScope()])
+  const [{ rows, total }, counts, scope, low] = await Promise.all([listStock({ q, state, product, all, sort, page }), stockCounts(), getShopScope(), officeLowStock()])
   const mayAdjust = can(staff.role, 'stock.adjust')
   const active = [q, all ? 'all' : null].filter(Boolean).length
   const count = (view: StockState | null) => (view ? ` (${counts[view].toLocaleString('en-IN')})` : '')
@@ -118,7 +118,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
             cell: (r) => (
               <span className={styles.stock}>
                 <span className="num">{r.stock.toLocaleString('en-IN')}</span>
-                {stockStatus(r.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock)} />}
+                {stockStatus(r.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(r.stock, low)} />}
               </span>
             ),
           },

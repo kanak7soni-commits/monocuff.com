@@ -2,14 +2,16 @@ import 'server-only'
 
 import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { addDays, formatWeekdayDate, istNoon, istParts } from '@/lib/dates'
+import { addDays, formatWeekdayDate } from '@/lib/dates'
 import { returnNumberFor } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { RETURN_REASONS } from '@/lib/refunds'
+import { addWorkingDays, istDay, type WorkingCalendar } from '@/lib/working-days'
 import { db } from './db/client'
 import { orders, returnLines, returns, variants } from './db/schema'
 import { sendReturnScheduled } from './messages'
 import { getOrderForViewer, type OrderView } from './orders'
+import { getSettings } from './site'
 
 // The reasons live with the refund rules they decide (src/lib/refunds.ts), so the return page can read them too.
 export { RETURN_REASONS }
@@ -75,19 +77,12 @@ export async function getReturnable(orderNumber: string, now = new Date()) {
       inReturn: ret ? { number: ret.number, status: ret.status } : null,
     }
   })
-  return { order, open, closesOn: closes, returnDays: days, lines, pickupDates: pickupDates(now) }
+  return { order, open, closesOn: closes, returnDays: days, lines, pickupDates: pickupDates((await getSettings()).delivery, now) }
 }
 
-/** The next three working days, as YYYY-MM-DD in IST. */
-export function pickupDates(now = new Date()): string[] {
-  const p = istParts(now)
-  let d = istNoon(p.year, p.month, p.day)
-  const out: string[] = []
-  while (out.length < 3) {
-    d = addDays(d, 1)
-    if (istParts(d).weekday !== 0) out.push(d.toISOString().slice(0, 10))
-  }
-  return out
+/** The next three days on which the courier collects (Settings, Delivery), as YYYY-MM-DD in IST. */
+export function pickupDates(calendar: WorkingCalendar, now = new Date()): string[] {
+  return [1, 2, 3].map((days) => istDay(addWorkingDays(now, days, 'courier', calendar)))
 }
 
 const requestSchema = z.object({

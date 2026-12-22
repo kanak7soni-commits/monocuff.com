@@ -245,7 +245,7 @@ Track an order read the order at request time and show the new state on their ne
 | Step | Function | Permission | Status | Stock | Message |
 |---|---|---|---|---|---|
 | Mark as packed | `markPacked` | `orders.fulfil` | confirmed → packed | | |
-| Mark as shipped | `shipOrder` (carrier, AWB, delivery date) | `orders.fulfil` | packed → shipped; shipment, 4-digit delivery code, first scans | | `order-dispatched`: AWB, /track, GST invoice (and its link with an account); code to the mobile only |
+| Mark as shipped | `shipOrder` (a courier from Settings, Delivery and its AWB, or Own delivery without one; the courier's delivery code when it gives one; delivery date) | `orders.fulfil` | packed → shipped; shipment, delivery code as Settings, Delivery says (a 4-digit one made here to start with), first scans | | `order-dispatched`: AWB, the courier's tracking page or /track, GST invoice (and its link with an account); code to the mobile only |
 | Add tracking update | `addTrackingEvent` (in transit at a place, or out for delivery; new date) | `orders.fulfil` | shipped ⇄ out_for_delivery | | `out-for-delivery` (code again), `delivery-date-changed` |
 | Mark as delivered | `markDelivered` (date and time) | `orders.fulfil` | → delivered; cash on delivery captured | | `order-delivered` with the last day to return |
 | Cancel order | `cancelOrder` (reason, note) | `orders.cancel` | confirmed or packed → cancelled | `order_cancelled`, Notify me | `order-cancelled`; a paid order leaves a pending refund |
@@ -354,7 +354,7 @@ itself, and is guarded:
   and counted apart; a checkout never paid for has no `placed_at`. `overviewWork(limit?)` gives the
   first few of each list of work waiting and how many there are: orders to pack (oldest first),
   packed orders waiting for the courier, unpaid checkouts (still open first), refunds owed
-  (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to 3,
+  (`listRefundsOwed`), returns to pick up and to receive (earliest pickup first), low stock (1 to `officeLowStock()`, Settings, Policies;
   products in the shop) and sold-out sizes with Notify me requests waiting.
 - **Customers** (`customers.ts`, read-only, `customers.view`): `listCustomers({ q, sort, page })`
   finds accounts by name, mobile number however typed, email address or one of their order numbers

@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { stateByCode, type IndianState } from '@/lib/states'
+import { getSettings } from './site'
 // PIN code data: GeoNames (www.geonames.org), CC BY 4.0. Credited on the site's credits page.
 import data from './data/pincodes.json'
 
@@ -16,10 +17,12 @@ export function isPinCode(value: string): boolean {
   return /^[1-9]\d{5}$/.test(value)
 }
 
-export function lookupPinCode(raw: string): PinCodeInfo | null {
+/** The town and state of a PIN code: the store's own list first (Settings, Delivery), then the table. */
+export async function lookupPinCode(raw: string): Promise<PinCodeInfo | null> {
   const pin = raw.replace(/\s/g, '')
   if (!isPinCode(pin)) return null
-  const row = table[pin]
+  const own = (await getSettings()).delivery.pinCodes.find((p) => p.pin === pin)
+  const row = own ? [own.town, own.state] as const : table[pin]
   if (!row) return null
   const state = stateByCode(row[1])
   if (!state) return null

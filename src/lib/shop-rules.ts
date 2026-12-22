@@ -15,6 +15,7 @@ import type { Paise } from './money'
 import { offeredMethods, type PayMethod } from './pay-methods'
 import { sellerStateCode, type SiteSettings } from './site/settings'
 import { startingSettings } from './site/starting-settings'
+import type { Holiday } from './working-days'
 
 export type DeliveryZone = 'metro' | 'sameState' | 'rest' | 'remote'
 
@@ -36,6 +37,23 @@ export interface ShopRules {
   remotePrefixes: readonly string[]
   /** Working days from dispatch for standard delivery, by zone. */
   standardDays: Readonly<Record<DeliveryZone, number>>
+  /** Charged in place of `standardFee` at a remote PIN code; null for the same fee everywhere. */
+  remoteFee: Paise | null
+  /** Express is free when the goods come to this or more; null never. */
+  expressFreeFrom: Paise | null
+  /** Working days (src/lib/working-days.ts), and how long a standard order takes to prepare. */
+  dispatchDays: readonly number[]
+  courierDays: readonly number[]
+  holidays: readonly Holiday[]
+  prepareDays: number
+  /** With no days to prepare, orders placed before this hour (IST) are dispatched the same day. */
+  dispatchCutoffHour: number
+  /** PIN codes, or their first digits, the shop does not deliver to. */
+  notServed: readonly string[]
+  /** The most of one item in an order, of all items together (null: no limit), and the smallest order (₹0: any). */
+  maxPerItem: number
+  maxItems: number | null
+  minOrder: Paise
   /** The ways to pay that are offered, in the order customers see them; one left out is nowhere, and refused. */
   payMethods: readonly PayMethod[]
   /** The largest payment by UPI, and the largest and smallest order paid in cash on delivery (before its fee). */
@@ -57,12 +75,23 @@ export function shopRules(settings: Pick<SiteSettings, 'contact' | 'policies' | 
     sellerStateCode: sellerStateCode(settings.contact.gstin),
     freeDeliveryFrom: p.freeDeliveryFrom,
     standardFee: p.standardFee,
+    remoteFee: p.remoteFee,
     expressOn: p.expressOn,
     expressFee: p.expressFee,
+    expressFreeFrom: p.expressFreeFrom,
     expressCutoffHour: p.expressCutoffHour,
     expressPrefixes: [...d.expressPrefixes],
     remotePrefixes: [...d.remotePrefixes],
     standardDays: { ...d.standardDays },
+    dispatchDays: [...d.dispatchDays],
+    courierDays: [...d.courierDays],
+    holidays: d.holidays.map((h) => ({ ...h })),
+    prepareDays: d.prepareDays,
+    dispatchCutoffHour: d.dispatchCutoffHour,
+    notServed: [...d.notServed],
+    maxPerItem: p.maxPerItem,
+    maxItems: p.maxItems,
+    minOrder: p.minOrder,
     payMethods: offeredMethods(p),
     upiMaxPerTransaction: p.upiMaxPerTransaction,
     codMaxOrder: p.codMaxOrder,

@@ -9,6 +9,7 @@ import { db } from '../db/client'
 import { categories, notifyRequests, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
 import { notifyBackInStock, queuedMessages } from '../back-in-stock'
 import { categoryShown } from '../off-shop'
+import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
 import { can } from './permissions'
@@ -27,8 +28,10 @@ export { notifyBackInStock }
 
 type Staff = Pick<StaffViewer, 'id' | 'role'>
 
-/** Low stock is 3 or fewer pieces of a size (ADMIN.md, Overview). */
-export const LOW_STOCK = 3
+/** Low stock in the office: this many or fewer of a size (Settings, Policies; 3 to start with). */
+export async function officeLowStock(): Promise<number> {
+  return (await getSettings()).policies.officeLowStock
+}
 export const STOCK_PAGE_SIZE = 50
 export const STOCK_SORTS = ['product', 'stock', 'waiting'] as const
 export type StockSort = (typeof STOCK_SORTS)[number]
@@ -79,7 +82,7 @@ const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where
 const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')})::int`
 const hiddenWith = sql<string | null>`(select hc.name from ${categories} hc where hc.id = ${products}.${sql.identifier('category_id')} and hc.hidden)`
 
-function stockWhere(filter: StockFilter): SQL | undefined {
+function stockWhere(filter: StockFilter, low: number): SQL | undefined {
   const where: SQL[] = []
   if (!filter.all && !filter.product) where.push(eq(products.status, 'active'), categoryShown)
   const q = filter.q?.trim()
@@ -89,7 +92,7 @@ function stockWhere(filter: StockFilter): SQL | undefined {
   }
   if (filter.side) where.push(eq(products.side, filter.side))
   if (filter.product) where.push(eq(products.slug, filter.product))
-  if (filter.state === 'low') where.push(and(gt(variants.stock, 0), lte(variants.stock, LOW_STOCK))!)
+  if (filter.state === 'low') where.push(and(gt(variants.stock, 0), lte(variants.stock, low))!)
   if (filter.state === 'sold_out') where.push(lte(variants.stock, 0))
   if (filter.state === 'waiting') where.push(sql`${waitingCount} > 0`)
   return where.length ? and(...where) : undefined
@@ -97,7 +100,7 @@ function stockWhere(filter: StockFilter): SQL | undefined {
 
 /** Every size with its stock, filtered, sorted and a page at a time. */
 export async function listStock(filter: StockFilter): Promise<{ rows: StockRow[]; total: number }> {
-  const where = stockWhere(filter)
+  const where = stockWhere(filter, await officeLowStock())
   const sort = filter.sort ?? { key: 'product', dir: 'asc' }
   const direction = sort.dir === 'desc' ? desc : asc
   const byProduct = [asc(products.name), asc(productColours.sort), asc(productColours.id), asc(variants.sort), asc(variants.id)]
@@ -144,9 +147,10 @@ export async function listStock(filter: StockFilter): Promise<{ rows: StockRow[]
 
 /** How many sizes are low, sold out, and waited for, among products on sale: for the filter's labels. */
 export async function stockCounts(): Promise<Record<StockState, number>> {
+  const low = await officeLowStock()
   const [row] = await db
     .select({
-      low: sql<number>`count(*) filter (where ${variants.stock} between 1 and ${LOW_STOCK})::int`,
+      low: sql<number>`count(*) filter (where ${variants.stock} between 1 and ${low})::int`,
       soldOut: sql<number>`count(*) filter (where ${variants.stock} <= 0)::int`,
       waiting: sql<number>`count(*) filter (where ${waitingCount} > 0)::int`,
     })

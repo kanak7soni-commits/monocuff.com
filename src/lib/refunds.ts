@@ -8,10 +8,10 @@
  * lines, and the refunds of an order never add up to more than was paid.
  */
 
-import { istNoon, istParts } from './dates'
 import { formatINR, type Paise } from './money'
 import type { PaymentMethod } from './order-summary'
 import type { Promises } from './site/settings'
+import { addWorkingDays, type WorkingCalendar } from './working-days'
 
 /** The refund times the store promises (Settings, Policies): "5 to 7 working days", "3 working days". */
 export type RefundWindows = Pick<Promises, 'refundWindow' | 'fastRefundWindow'>
@@ -123,21 +123,9 @@ export function windowDays(phrase: string): number {
   return Number(days)
 }
 
-/** Monday to Saturday count as working days (as for delivery and pickups); Sundays do not. */
-export function addWorkingDays(from: Date, days: number): Date {
-  const start = istParts(from)
-  let day = istNoon(start.year, start.month, start.day)
-  let left = Math.max(0, Math.floor(days))
-  while (left > 0) {
-    day = new Date(day.getTime() + 86_400_000)
-    if (istParts(day).weekday !== 0) left--
-  }
-  return day
-}
-
 /** The day a refund made at `from` reaches the customer at the latest (noon IST on that day). */
-export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows): Date {
-  return addWorkingDays(from, windowDays(refundWindow(speed, windows)))
+export function refundExpectedBy(from: Date, speed: RefundSpeed, windows: RefundWindows, calendar: WorkingCalendar): Date {
+  return addWorkingDays(from, windowDays(refundWindow(speed, windows)), 'shop', calendar)
 }
 
 /* ───────────────────────── Where it goes, in words ───────────────────────── */

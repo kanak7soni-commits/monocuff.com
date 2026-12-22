@@ -31,6 +31,7 @@ import { ColourForm, ColourList, PriceForm, SizeForm, SizeList, SkuForm } from '
 import styles from './product.module.css'
 import { notOnShopLine, productBanner, publishWhileOffLine } from '@/lib/admin-sides'
 import type { Side } from '@/lib/sides'
+import { officeLowStock } from '@/server/admin/stock'
 import { getShopScope } from '@/server/site/sides'
 
 type Params = Promise<{ slug: string }>
@@ -65,7 +66,7 @@ async function ProductOffice({ params }: { params: Params }) {
   const staff = await requireStaff('products.view', `/admin/products/${raw}`)
   const product = await getOfficeProduct(slug)
   if (!product) notFound()
-  const [history, options, scope] = await Promise.all([productHistory(product.id), productFormOptions(), getShopScope()])
+  const [history, options, scope, low] = await Promise.all([productHistory(product.id), productFormOptions(), getShopScope(), officeLowStock()])
   // Its side off (spec/SIDES.md §20.7): kept and editable, not on sale until the side is on again.
   const closed = scope.closed && product.side === scope.closed ? scope.closed : null
   const may = {
@@ -156,7 +157,7 @@ async function ProductOffice({ params }: { params: Params }) {
               </Link>
             }
           >
-            <VariantsTable product={product} mayEdit={may.edit} mayAdjust={may.adjust} />
+            <VariantsTable product={product} low={low} mayEdit={may.edit} mayAdjust={may.adjust} />
           </AdminSection>
 
           <div className={styles.twoUp}>
@@ -302,7 +303,7 @@ function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; 
 
 /* ───────────────────────── Sizes and stock ───────────────────────── */
 
-function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct; mayEdit: boolean; mayAdjust: boolean }) {
+function VariantsTable({ product, low, mayEdit, mayAdjust }: { product: OfficeProduct; low: number; mayEdit: boolean; mayAdjust: boolean }) {
   const several = product.colours.length > 1
   const colourOf = (v: OfficeVariant) => product.colours.find((c) => c.id === v.colourId)
   const rows = [...product.variants].sort((a, b) => {
@@ -331,7 +332,7 @@ function VariantsTable({ product, mayEdit, mayAdjust }: { product: OfficeProduct
                 <span className="num">{v.stock.toLocaleString('en-IN')}</span>
                 <span className="visually-hidden"> in stock, history of {title(v)}</span>
               </Link>
-              {stockStatus(v.stock) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock)} />}
+              {stockStatus(v.stock, low) === 'in_stock' ? null : <StatusChip kind="stock" status={stockStatus(v.stock, low)} />}
             </span>
           ),
         },

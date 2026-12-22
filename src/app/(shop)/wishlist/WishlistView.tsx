@@ -14,6 +14,7 @@ import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { NoLongerAvailable, type UnavailableRow } from '@/ui/NoLongerAvailable'
 import { NotifyMe } from '@/ui/NotifyMe'
+import { useShopChoices } from '@/ui/ShopChoices'
 import { Price } from '@/ui/Price'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
 import { Typeset } from '@/ui/Typeset'
@@ -206,6 +207,7 @@ function WishlistCard({
 }) {
   const id = useId()
   const { openBag } = useBag()
+  const { low, notify: notifyOffered } = useShopChoices()
   const [size, setSize] = useState<string | null>(piece.size)
   const [error, setError] = useState<string | null>(null)
   const [notify, setNotify] = useState(false)
@@ -215,7 +217,7 @@ function WishlistCard({
   const soldOut = chosen !== null && chosen.stock <= 0
   const allGone = piece.sizes.every((s) => s.stock <= 0)
   const groupLabel = `Size, ${shortName(piece.name)}`
-  const lowNote = chosen && !soldOut ? sizeStockNote(chosen.stock) : null
+  const lowNote = chosen && !soldOut ? sizeStockNote(chosen.stock, low) : null
 
   function choose(next: string) {
     setSize(next)
@@ -309,7 +311,7 @@ function WishlistCard({
         style={{ '--size-cols': `repeat(${Math.min(piece.sizes.length, 6)}, minmax(0, 1fr))` } as CSSProperties}
       >
         {piece.sizes.map((option) => {
-          const note = sizeStockNote(option.stock)
+          const note = sizeStockNote(option.stock, low)
           const pressed = option.size === size
           // A shirt size is read with its Indian size, the chest in inches it is named for.
           const indian = piece.sizeSystem === 'shirt' ? SHIRT_INDIAN_SIZES[option.size] : undefined
@@ -334,8 +336,8 @@ function WishlistCard({
         })}
       </div>
 
-      <Button variant="secondary" fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={() => void act()}>
-        {soldOut ? 'Notify me' : 'Add to bag'}
+      <Button variant="secondary" fullWidth loading={adding} loadingLabel="Adding to your bag" disabled={soldOut && !notifyOffered} onClick={() => void act()}>
+        {soldOut ? (notifyOffered ? 'Notify me' : 'Sold out') : 'Add to bag'}
       </Button>
 
       {error ? (

@@ -8,10 +8,13 @@ import { getCheckoutDefaults, getDeliveryTotals } from '@/server/checkout-defaul
 import { NETBANKING_BANKS } from '@/server/payments/types'
 import { readShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
+import { signInHref } from '@/lib/sign-in'
 import { shopRules } from '@/lib/shop-rules'
 import { Button } from '@/ui/Button'
+import { Notice } from '@/ui/Notice'
 import { ShopStatusNotice } from '@/ui/ShopStatus'
 import { Skeleton } from '@/ui/Skeleton'
+import { Typeset } from '@/ui/Typeset'
 import { CheckoutForm } from './CheckoutForm'
 import { EmptyBagRedirect } from './EmptyBag'
 import styles from './checkout-page.module.css'
@@ -65,6 +68,39 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
     )
   }
 
+  // Nor while the bag is past a limit of an order (Settings, Policies): what to change, as in the bag.
+  if (cart.refusal) {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Checkout</h1>
+        <div className={styles.empty}>
+          <Notice tone="info">
+            <Typeset text={cart.refusal} />
+          </Notice>
+          <Button href="/bag" variant="secondary">
+            Back to bag
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  // Orders may need an account (Settings, Policies): signing in comes first, and returns here.
+  if (!settings.policies.guestOn && !defaults.userId) {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Checkout</h1>
+        <div className={styles.empty}>
+          <p>Please sign in or create an account to place your order. Your bag will be saved.</p>
+          <Button href={signInHref('/checkout')}>Sign in</Button>
+          <Button href="/bag" variant="secondary">
+            Back to bag
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   // The limits, fees and promises shown are the store's live settings; placing the order checks the same ones.
   const rules = shopRules(settings)
   const pin = defaults.address?.pin
@@ -87,7 +123,10 @@ async function CheckoutContent({ searchParams }: { searchParams: SearchParams })
       rules={rules}
       words={{
         returnDays: settings.policies.returnDays,
-        newsletter: { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text },
+        newsletter: settings.policies.newsletterTickOn ? { title: settings.menus.footer.newsletter.title, text: settings.menus.footer.newsletter.text } : null,
+        codeUsed: settings.delivery.deliveryCode !== 'none',
+        instructions: settings.policies.deliveryNotesOn,
+        gstin: settings.policies.gstinOn,
       }}
     />
   )

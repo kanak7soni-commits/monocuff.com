@@ -3,6 +3,7 @@ import 'server-only'
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import type { Paise } from '@/lib/money'
+import { lowStockOf } from '@/lib/product-display'
 import { leadPhotographs } from '@/lib/product-page'
 import { asSizeSystem, type SizeSystem } from '@/lib/sizes'
 import type { GstRule } from '@/lib/gst'
@@ -21,6 +22,7 @@ import {
   type ProductDetails,
 } from './db/schema'
 import { categoryShown } from './off-shop'
+import { getSettings } from './site'
 import { getShopScope } from './site/sides'
 import { releaseOverdueQuietly } from './unpaid-orders'
 
@@ -95,8 +97,6 @@ export interface ListFilter {
   limit?: number
 }
 
-const LOW_STOCK_TOTAL = 3
-
 /** Product cards on sale, filtered and sorted: a side's (with unisex pieces), a category's, new, on sale, a fabric's, or by address. */
 export async function listProducts(filter: ListFilter, scope?: ShopScope): Promise<ProductCardData[]> {
   return listProductsIn(filter, ...keyOf(await scopeOr(scope)))
@@ -155,6 +155,7 @@ async function withCardExtras(
 ): Promise<ProductCardData[]> {
   if (!rows.length) return []
   const ids = rows.map((r) => r.id)
+  const low = lowStockOf((await getSettings()).policies).product
   const [images, colours, stock] = await Promise.all([
     db
       .select()
@@ -178,7 +179,7 @@ async function withCardExtras(
     if (!main) throw new Error(`Product ${r.slug} has no main image`)
     const total = stock.find((s) => s.productId === r.id)?.total ?? 0
     const label =
-      total > 0 && total <= LOW_STOCK_TOTAL ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
+      total > 0 && total <= low ? 'Low stock' : r.priorPrice != null ? 'Sale' : (r.label ?? null)
     return {
       id: r.id,
       slug: r.slug,

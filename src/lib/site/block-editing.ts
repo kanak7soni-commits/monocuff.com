@@ -6,8 +6,8 @@
  */
 
 import { plainText } from '@/content/text'
-import type { Block, Conditional, ListItem, OfferedKey, TableRow } from '@/content/types'
-import { PAY_BY_WORDS } from '@/lib/pay-methods'
+import { OTHER_OFFERS, type Block, type Conditional, type ListItem, type OfferedKey, type TableRow } from '@/content/types'
+import { PAY_BY_WORDS, type PayMethod } from '@/lib/pay-methods'
 import { normaliseShownWhen, shownWhenLine } from '@/lib/sides'
 import { BLOCK_LABELS } from './content'
 
@@ -141,9 +141,16 @@ export function blockName(block: Block, index: number, productName?: (slug: stri
   return excerpt ? `${BLOCK_LABELS[block.type]}: ${excerpt}` : `${BLOCK_LABELS[block.type]} ${index + 1}`
 }
 
-/** "Shown only while customers can pay by UPI", for a part that follows a switch in Settings, Policies; null for the rest. */
+const OFFER_LINES: Record<(typeof OTHER_OFFERS)[number], string> = {
+  deliveryCode: 'Shown only while a delivery code is used',
+  notify: 'Shown only while Notify me is on',
+  limitedArea: 'Shown only while some PIN codes are not served',
+}
+
+/** "Shown only while customers can pay by UPI", for a part that follows a choice in Settings; null for the rest. */
 export function offeredLine(offered: OfferedKey | undefined): string | null {
-  return offered ? `Shown only while customers can pay by ${PAY_BY_WORDS[offered]}` : null
+  if (!offered) return null
+  return offered in OFFER_LINES ? OFFER_LINES[offered as keyof typeof OFFER_LINES] : `Shown only while customers can pay by ${PAY_BY_WORDS[offered as PayMethod]}`
 }
 
 /** When a section shows, in the list's muted line; null when it always does. */

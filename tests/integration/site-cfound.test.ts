@@ -232,7 +232,7 @@ describe('settings and permissions', () => {
   it('falls back to the starting value for a stored group that fails its checks, and logs it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const [row] = await db.select().from(siteDocuments).where(eq(siteDocuments.key, 'settings.delivery'))
-    await db.update(siteDocuments).set({ published: { carrier: '' } }).where(eq(siteDocuments.key, 'settings.delivery'))
+    await db.update(siteDocuments).set({ published: { deliveryCode: 'pigeon' } }).where(eq(siteDocuments.key, 'settings.delivery'))
     try {
       expect((await readStoredSettings()).delivery).toEqual(startingSettings.delivery)
       expect(error).toHaveBeenCalledWith(expect.stringMatching(/settings \(delivery\)/))

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
+import { usualCourier } from '@/lib/courier'
 import { formatDayMonth, formatWeekdayDate } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { sizeLabel } from '@/lib/sizes'
@@ -152,7 +153,7 @@ async function ReturnContent({ params }: { params: Params }) {
         pickupHours={promises.pickupHours}
         checkDays={promises.returnCheckDays}
         returnDays={info.returnDays}
-        carrier={settings.delivery.carrier}
+        carrier={usualCourier(settings.delivery)}
         helpHref={help}
         fees={{ delivery: order.deliveryFee, cod: order.codFee }}
       />

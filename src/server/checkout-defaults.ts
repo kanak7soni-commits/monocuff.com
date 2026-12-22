@@ -144,6 +144,8 @@ export interface PaymentTotals {
 /** The bag's totals at checkout, for each delivery method offered and each way to pay. */
 export interface CheckoutTotals {
   standard: PaymentTotals
+  /** Standard delivery at a remote PIN code, when it has a fee of its own (Settings, Policies); otherwise null. */
+  remote: PaymentTotals | null
   /** Null while express delivery is switched off (Settings, Policies). */
   express: PaymentTotals | null
 }
@@ -164,9 +166,9 @@ export async function getDeliveryTotals(cart: Pick<CartView, 'lines'>, rules: Sh
     quantity: l.quantity,
     gstRule: ruleById.get(l.productId) ?? ({ kind: 'apparel' } as const),
   }))
-  const both = (delivery: 'standard' | 'express'): PaymentTotals => ({
-    online: totals(priced, rules, { delivery }),
-    cod: totals(priced, rules, { delivery, payment: 'cod' }),
+  const both = (delivery: 'standard' | 'express', remote = false): PaymentTotals => ({
+    online: totals(priced, rules, { delivery, remote }),
+    cod: totals(priced, rules, { delivery, remote, payment: 'cod' }),
   })
-  return { standard: both('standard'), express: rules.expressOn ? both('express') : null }
+  return { standard: both('standard'), remote: rules.remoteFee === null ? null : both('standard', true), express: rules.expressOn ? both('express') : null }
 }

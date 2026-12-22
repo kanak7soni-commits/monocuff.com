@@ -48,12 +48,16 @@ export interface Conditional {
    * Categories, so a page never speaks of what customers cannot see. Absent means always.
    */
   category?: string
-  /** "Show only while this is offered": a way to pay that Settings, Policies may turn off. Absent means always. */
+  /** "Show only while this is offered": something Settings may turn off (OfferedKey). Absent means always. */
   offered?: OfferedKey
 }
 
-/** What a part of a page can depend on, by its switch in Settings, Policies: the ways to pay. */
-export type OfferedKey = PayMethod
+/**
+ * What a part of a page can depend on, by its choice in Settings: the ways to pay, a delivery code,
+ * Notify me, and PIN codes the shop does not deliver to.
+ */
+export type OfferedKey = PayMethod | (typeof OTHER_OFFERS)[number]
+export const OTHER_OFFERS = ['deliveryCode', 'notify', 'limitedArea'] as const
 
 /** A question with its answer; one about something the shop may stop offering says what (`Conditional.offered`). */
 export interface FaqItem extends Pick<Conditional, 'offered'> {

@@ -109,7 +109,7 @@ describe('what the shop says about paying', () => {
     { type: 'table', caption: 'Methods', head: ['Method', 'Refund'], rows: [{ cells: ['Cash', 'UPI'], offered: 'cod' }, ['Card', 'Card']] },
     { type: 'faq', items: [{ question: 'Is there cash on delivery?', answer: 'Yes.', offered: 'cod' }] },
   ]
-  const shop = (...offered: PayMethod[]): OffShop => ({ categoryShown: () => true, isOffered: (key) => offered.includes(key), products: new Set(), photographs: new Set(), linkIsOpen: () => true })
+  const shop = (...offered: PayMethod[]): OffShop => ({ categoryShown: () => true, isOffered: (key) => (offered as readonly string[]).includes(key), products: new Set(), photographs: new Set(), linkIsOpen: () => true })
 
   it('shows the parts of a page about a way to pay only while it is offered', () => {
     expect(blocksOnShop(blocks, shop('upi', 'cod'))).toHaveLength(4)

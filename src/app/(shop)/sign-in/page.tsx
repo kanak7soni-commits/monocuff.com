@@ -35,7 +35,10 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>
  */
 export default async function SignInPage({ searchParams }: { searchParams: SearchParams }) {
   const next = searchParams.then((params) => safeReturnPath(params.next))
-  const { store } = await getSettings()
+  const {
+    store,
+    policies: { guestOn },
+  } = await getSettings()
 
   return (
     <div className={styles.page}>
@@ -64,9 +67,13 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
         </aside>
 
         <div className={styles.foot}>
-          <Suspense fallback={<GuestLink href="/" />}>
-            <GuestLinkFor next={next} />
-          </Suspense>
+          {guestOn ? (
+            <Suspense fallback={<GuestLink href="/" />}>
+              <GuestLinkFor next={next} />
+            </Suspense>
+          ) : (
+            <GuestLink href="/">Continue shopping</GuestLink>
+          )}
           <SignInTerms />
         </div>
       </div>
@@ -88,10 +95,10 @@ async function GuestLinkFor({ next }: { next: Promise<string> }) {
   return <GuestLink href={needsAccount ? '/' : path} />
 }
 
-function GuestLink({ href }: { href: string }) {
+function GuestLink({ href, children = 'Continue as a guest' }: { href: string; children?: string }) {
   return (
     <Link href={href} className={styles.guest}>
-      Continue as a guest
+      {children}
     </Link>
   )
 }

@@ -12,7 +12,7 @@
 
 import { getIn, setIn } from './edit'
 import { FACT_NAMES, factDefinition, factValues, type FactName } from './facts'
-import type { SettingsGroup, SiteSettings } from './settings'
+import { DELIVERY_CODES, type SettingsGroup, type SiteSettings } from './settings'
 import { startingSettings } from './starting-settings'
 
 /**
@@ -25,8 +25,10 @@ function nudged(value: unknown): unknown {
   if (typeof value === 'string') return `9${value} 9 and more`
   if (typeof value === 'boolean') return !value
   if (Array.isArray(value)) {
-    if (value.every((v) => typeof v === 'number')) return [...value, Math.max(0, ...(value as number[])) + 1]
-    // The ways to pay: each switched the other way.
+    // Weekdays: one of them fewer, or the next day when there is only one.
+    if (value.every((v) => typeof v === 'number')) return value.length > 1 ? value.slice(1) : [((value[0] ?? 0) + 1) % 7]
+    // The couriers: each under another name. The ways to pay: each switched the other way.
+    if (value.some((v) => v && typeof v === 'object' && 'trackingUrl' in v)) return value.map((v) => ({ ...v, name: `9${v.name}` }))
     if (value.some((v) => v && typeof v === 'object' && 'on' in v)) return value.map((v) => ({ ...v, on: !v.on }))
     return [...value, '999999']
   }
@@ -43,7 +45,15 @@ export function factsFollowing(group: SettingsGroup, path: string, settings: Sit
   const before = factValues(settings)
   // A number is also set to 0: the phrases that word the free-delivery rule change only there
   // ("Free delivery across India" once the fee or the threshold is ₹0).
-  const changes = typeof current === 'number' && current !== 0 ? [nudged(current), 0] : [nudged(current)]
+  const changes =
+    path === 'deliveryCode'
+      ? DELIVERY_CODES.filter((kind) => kind !== current)
+      : current === null
+        ? // An amount left empty: any amount.
+          [12_345_00]
+        : typeof current === 'number' && current !== 0
+          ? [nudged(current), 0]
+          : [nudged(current)]
   const after = changes.map((value) => factValues({ ...settings, [group]: setIn(settings[group], path, value) } as SiteSettings))
   // The express facts keep their values whatever the express switch says (words already written
   // still read), but whether their words are true follows it: switching express off is when the

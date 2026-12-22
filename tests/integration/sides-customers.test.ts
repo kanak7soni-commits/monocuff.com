@@ -1,3 +1,4 @@
+import { STARTING_RULES } from '@/lib/shop-rules'
 import { execFileSync } from 'node:child_process'
 import { and, eq, isNull } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -243,7 +244,7 @@ describe('placed orders carry on', () => {
     const result = await requestReturn({
       orderNumber: placed.orderNumber,
       lines: [{ orderLineId: line.orderLineId, quantity: 1, reason: 'Too small', resolution: 'exchange', exchangeSize: 'M' }],
-      pickupDate: pickupDates()[0]!,
+      pickupDate: pickupDates(STARTING_RULES)[0]!,
       refundTo: 'original',
     })
     expect(result).toMatchObject({ ok: true })

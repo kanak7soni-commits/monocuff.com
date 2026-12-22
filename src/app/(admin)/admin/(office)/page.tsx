@@ -377,7 +377,7 @@ function WorkLists({ work, now, closed, canRelease }: { work: OverviewWork; now:
         title="Low stock"
         total={work.lowStock.total}
         shown={work.lowStock.rows.length}
-        description="Sizes with 3 or fewer in stock, lowest first."
+        description={`Sizes with ${work.lowStockAt} or fewer in stock, lowest first.`}
         href={OVERVIEW_LINKS.lowStock}
         noun={['low-stock size', 'low-stock sizes']}
         empty="No low-stock sizes."

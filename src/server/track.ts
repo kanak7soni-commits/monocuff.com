@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { and, asc, eq, ne } from 'drizzle-orm'
+import { parcelCourier, usualCourier, type ParcelCourier } from '@/lib/courier'
 import { formatWeekdayDate } from '@/lib/dates'
 import { orderReturnDays } from '@/lib/invoice'
 import { EXAMPLE_ORDER_NUMBER, ORDER_PREFIX, orderNumberFor } from '@/lib/ids'
@@ -70,8 +71,8 @@ export interface TrackedOrder {
   /** "Tuesday 27 October" */
   estimated: string
   deliveryMethod: 'standard' | 'express'
-  carrier: string | null
-  awb: string | null
+  /** Its courier, tracking number and the courier's own tracking page, once dispatched. */
+  parcel: ParcelCourier
   events: TrackingEvent[]
   upcoming: string[] | null
   lines: TrackedLine[]
@@ -161,8 +162,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       sentence: statusSentence(state, now),
       estimated: arrivalLabel(order.estimatedDelivery),
       deliveryMethod: order.deliveryMethod,
-      carrier: shipment?.carrier ?? null,
-      awb: shipment?.awb ?? null,
+      parcel: parcelCourier(shipment, settings.delivery),
       events: timeline?.events ?? [],
       upcoming: timeline?.upcoming ?? null,
       lines: lines.map((l) => ({
@@ -176,7 +176,7 @@ export async function trackOrder(rawNumber: unknown, rawMobile: unknown, now = n
       })),
       deliverTo: `${order.shippingAddress.city}, ${order.shippingAddress.stateName}`,
       mobileEnding: mobileEnding(order.mobile),
-      storeCarrier: settings.delivery.carrier,
+      storeCarrier: usualCourier(settings.delivery),
       returnDays: orderReturnDays(order),
     },
   }

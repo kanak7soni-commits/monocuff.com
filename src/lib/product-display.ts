@@ -9,11 +9,21 @@ import { formatINR } from './money'
 import { offeredMethods, type PayPolicies } from './pay-methods'
 import type { PoliciesSettings, SiteSettings } from './site/settings'
 
-/** A size counts as low when this many or fewer are left ("Only 2 left"). */
-export const LOW_SIZE_STOCK = 2
+/**
+ * When customers read that stock is low (Settings, Policies): this many or fewer left in a size ("Only
+ * 2 left"), and in a whole product across its sizes. 0 when they are not told.
+ */
+export interface LowStock {
+  size: number
+  product: number
+}
 
-/** A whole product counts as low when this many or fewer are left across its sizes. */
-export const LOW_PRODUCT_STOCK = 3
+export function lowStockOf(policies: Pick<PoliciesSettings, 'lowStockShown' | 'lowStockSize' | 'lowStockProduct'>): LowStock {
+  return policies.lowStockShown ? { size: policies.lowStockSize, product: policies.lowStockProduct } : { size: 0, product: 0 }
+}
+
+/** What a shop starts with: the styleguide's and the tests' numbers; the shop reads its settings. */
+export const STARTING_LOW_STOCK: LowStock = { size: 2, product: 3 }
 
 /* ───────────────────────── Woven label ───────────────────────── */
 
@@ -67,9 +77,9 @@ export function stockBySize(rows: readonly SizeStock[]): SizeStock[] {
 }
 
 /** The note under a size button: "Only 2 left", "Sold out", or nothing. */
-export function sizeStockNote(stock: number): 'Sold out' | `Only ${number} left` | null {
+export function sizeStockNote(stock: number, low: LowStock): 'Sold out' | `Only ${number} left` | null {
   if (stock <= 0) return 'Sold out'
-  if (stock <= LOW_SIZE_STOCK) return `Only ${stock} left`
+  if (stock <= low.size) return `Only ${stock} left`
   return null
 }
 
@@ -90,6 +100,7 @@ function listSizes(sizes: readonly string[]): string {
  */
 export function stockLine(
   rows: readonly SizeStock[],
+  low: LowStock,
   options: { size?: string | null; oneSize?: boolean } = {},
 ): string | null {
   const sizes = stockBySize(rows)
@@ -99,11 +110,11 @@ export function stockLine(
 
   if (options.size) {
     const chosen = sizes.find((s) => s.size === options.size)
-    if (!chosen || chosen.stock === 0 || chosen.stock > LOW_SIZE_STOCK) return null
+    if (!chosen || chosen.stock === 0 || chosen.stock > low.size) return null
     return `Only ${chosen.stock} left in ${chosen.size}`
   }
 
-  if (total > LOW_PRODUCT_STOCK) return null
+  if (total > low.product) return null
   if (options.oneSize) return `Only ${total} left`
   const inStock = sizes.filter((s) => s.stock > 0)
   if (inStock.length === 1) return `Only ${total} left in ${inStock[0]!.size}`
@@ -144,15 +155,18 @@ export function standardDeliveryLine(arrives: string): string {
 
 /** What the product page's delivery check says of delivery before and after a PIN code (src/ui/PinCheck). */
 export interface PinCheckDelivery {
-  /** Standard delivery is free from this much in goods, and costs `standardFee` below it (paise). */
+  /** Standard delivery is free from this much in goods, and costs `standardFee` below it, or `remoteFee` in remote areas (paise). */
   freeDeliveryFrom: number
   standardFee: number
+  remoteFee: number | null
   /** Express delivery while it is switched on; null while it is off, when nothing promises it. */
   express: {
     /** "Mumbai, Delhi NCR and Bengaluru" */
     cities: string
     /** Express orders placed before this hour (IST) are dispatched the same day: 13 for 1 pm. */
     cutoffHour: number
+    /** Free from this much in goods (paise); null never. */
+    freeFrom: number | null
   } | null
 }
 
@@ -162,12 +176,13 @@ export function pinCheckDelivery(settings: Pick<SiteSettings, 'policies' | 'deli
   return {
     freeDeliveryFrom: policies.freeDeliveryFrom,
     standardFee: policies.standardFee,
-    express: policies.expressOn ? { cities: settings.delivery.expressCities, cutoffHour: policies.expressCutoffHour } : null,
+    remoteFee: policies.remoteFee,
+    express: policies.expressOn ? { cities: settings.delivery.expressCities, freeFrom: policies.expressFreeFrom, cutoffHour: policies.expressCutoffHour } : null,
   }
 }
 
 /** The two settings the free-delivery rule is made of (Settings, Policies), in paise. */
-type DeliveryRule = { freeDeliveryFrom: number; standardFee: number }
+type DeliveryRule = { freeDeliveryFrom: number; standardFee: number; remoteFee?: number | null }
 
 /** Standard delivery costs nothing on any order: no fee, or free from ₹0 (STITCHFORD.md §5). */
 export function deliveryCostsNothing(rules: DeliveryRule): boolean {
@@ -186,11 +201,25 @@ export function freeDeliveryPhrase(rules: DeliveryRule): string {
 
 /**
  * What standard delivery costs, for "Standard delivery is …": "free on orders of ₹999 or more, and
- * ₹79 below that", or "free on every order" while it costs nothing at all. The {{deliveryCharges}}
- * fact (the help pages and the terms), never "and ₹0 below that".
+ * ₹79 below that", with "(₹149 in remote areas)" when they have a fee of their own, or "free on
+ * every order" while it costs nothing at all. The {{deliveryCharges}} fact (the help pages and the
+ * terms), never "and ₹0 below that".
  */
 export function deliveryChargesPhrase(rules: DeliveryRule): string {
-  return deliveryCostsNothing(rules) ? 'free on every order' : `free on orders of ${formatINR(rules.freeDeliveryFrom)} or more, and ${formatINR(rules.standardFee)} below that`
+  if (deliveryCostsNothing(rules)) return 'free on every order'
+  const remote = rules.remoteFee != null && rules.remoteFee !== rules.standardFee ? ` (${formatINR(rules.remoteFee)} in remote areas)` : ''
+  return `free on orders of ${formatINR(rules.freeDeliveryFrom)} or more, and ${formatINR(rules.standardFee)} below that${remote}`
+}
+
+/** What express costs, where a price is read: "₹149", or "₹149 (free on orders of ₹2,999 or more)". The {{expressFee}} fact. */
+export function expressChargePhrase(rules: { expressFee: number; expressFreeFrom: number | null }): string {
+  const fee = formatINR(rules.expressFee)
+  return rules.expressFreeFrom === null || rules.expressFee === 0 ? fee : `${fee} (free on orders of ${formatINR(rules.expressFreeFrom)} or more)`
+}
+
+/** The delivery check's line at a remote PIN code with a fee of its own: "Delivery to this PIN code is ₹149, or free on orders of ₹999 or more." */
+export function remoteDeliveryLine(rules: DeliveryRule & { remoteFee: number }): string {
+  return `Delivery to this PIN code is ${formatINR(rules.remoteFee)}, or free on orders of ${formatINR(rules.freeDeliveryFrom)} or more.`
 }
 
 /**
@@ -244,7 +273,7 @@ export function expressDeliveryLine(
  * longest weekday and month it can name): the express line while express is on, the free-delivery
  * line while it is off. tests/e2e/product.spec.ts sets each in the promise at 390 px to prove it
  * keeps its placeholder's height at any hour. Before the cut-off the day is named only on a
- * Saturday, so it is always Monday (src/lib/delivery.ts: no Sunday dispatch or delivery).
+ * Saturday, so it is always Monday with the starting working days (src/lib/working-days.ts).
  */
 const STARTING_EXPRESS_FEE = formatINR(store.policies.expressFee)
 export const EXPRESS_LINE_SAMPLES: readonly string[] = [

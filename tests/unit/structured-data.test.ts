@@ -6,7 +6,6 @@ import { journalStories } from '@/content'
 import { rupees } from '@/lib/money'
 import { startingSettings as S } from '@/lib/site/starting-settings'
 import {
-  LOW_STOCK_UNITS,
   articleJsonLd,
   availabilityFor,
   breadcrumbJsonLd,
@@ -104,11 +103,11 @@ describe('helpers', () => {
     expect(() => paiseToDecimal(1.5)).toThrow()
   })
   it('maps stock to availability', () => {
-    expect(availabilityFor(0)).toBe('OutOfStock')
-    expect(availabilityFor(-2)).toBe('OutOfStock')
-    expect(availabilityFor(1)).toBe('LimitedAvailability')
-    expect(availabilityFor(LOW_STOCK_UNITS)).toBe('LimitedAvailability')
-    expect(availabilityFor(LOW_STOCK_UNITS + 1)).toBe('InStock')
+    expect(availabilityFor(0, 3)).toBe('OutOfStock')
+    expect(availabilityFor(-2, 3)).toBe('OutOfStock')
+    expect(availabilityFor(1, 3)).toBe('LimitedAvailability')
+    expect(availabilityFor(3, 3)).toBe('LimitedAvailability')
+    expect(availabilityFor(4, 3)).toBe('InStock')
   })
   it('totals stock from a count or a map of variants', () => {
     expect(stockUnits(7)).toBe(7)

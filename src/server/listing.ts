@@ -14,13 +14,14 @@ import {
   type ListingQuery,
   type ListingResult,
 } from '@/lib/listing'
+import { lowStockOf } from '@/lib/product-display'
 import { MEN_ONLY, scopeForState, searchTerms, type ShopScope, type ShopState } from '@/lib/sides'
 import { asSizeSystem } from '@/lib/sizes'
 import type { Side } from '@/theme/store'
 import { getCategories, getCategory, listProducts, searchVector, sellableWhere, type ProductCardData } from './catalog'
 import { db } from './db/client'
 import { categories, fabrics, productColours, products, variants } from './db/schema'
-import { getSizeCharts } from './site'
+import { getSettings, getSizeCharts } from './site'
 import { getShopScope } from './site/sides'
 
 /**
@@ -166,7 +167,8 @@ export interface ListingPage extends ListingResult {
 /** One view of a collection: filtered, counted, sorted and paged, with its product cards. */
 export async function getListingPage(collection: Pick<Collection, 'side' | 'kind' | 'slug'>, query: ListingQuery, scope?: ShopScope): Promise<ListingPage> {
   const live = scope ?? (await getShopScope())
-  const [items, charts] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, live), getSizeCharts()])
+  const [items, charts, settings] = await Promise.all([getListingItems(collection.side, collection.kind, collection.slug, live), getSizeCharts(), getSettings()])
+  const low = lowStockOf(settings.policies)
   const result = runListing(items, query, collection.kind, charts.shirts)
   const slugs = result.shown.map((item) => item.slug)
   const cards = slugs.length ? await listProducts({ slugs, limit: slugs.length }, live) : []
@@ -176,7 +178,7 @@ export async function getListingPage(collection: Pick<Collection, 'side' | 'kind
     collectionTotal: items.length,
     cards: result.shown.flatMap((item) => {
       const product = bySlug.get(item.slug)
-      return product ? [{ product, stockLine: cardStockLine(item, result.query) }] : []
+      return product ? [{ product, stockLine: cardStockLine(item, result.query, low) }] : []
     }),
   }
 }

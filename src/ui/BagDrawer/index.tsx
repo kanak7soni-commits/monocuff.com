@@ -22,10 +22,10 @@ import { Icon } from '@/ui/Icon'
 import { OrderSummary } from '@/ui/OrderSummary'
 import { useSide } from '@/ui/SideSwitch/side'
 import { Skeleton } from '@/ui/Skeleton'
-import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel, type BagPromises } from './parts'
+import { BagNotice, BagPromisesContext, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery, type BagPromises } from './parts'
 import styles from './BagDrawer.module.css'
 
-export { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useDeliveryLabel, type BagEditor, type BagPromises } from './parts'
+export { BagNotice, CheckoutActions, EmptyBag, UnavailableLines, useBagEditor, useBagDelivery, type BagDelivery, type BagEditor, type BagPromises } from './parts'
 
 export interface OpenBagOptions {
   /** Shows "Added to your bag" with the green check instead of "Your bag". */
@@ -158,7 +158,7 @@ export function BagDrawer() {
       titleIcon={state.added ? <Icon name="check-circle" size={22} className={styles.addedMark} /> : undefined}
       width={500}
       bodyClassName={styles.body}
-      footer={hasItems && cart ? <CheckoutActions totals={cart.totals} /> : undefined}
+      footer={hasItems && cart ? <CheckoutActions totals={cart.totals} refusal={cart.refusal} /> : undefined}
     >
       {!state.open && !cart ? null : state.loading ? (
         <BagSkeleton />
@@ -182,7 +182,7 @@ export function BagDrawer() {
 /** The drawer's body for one opening: notices and the editable summary, or the empty bag. */
 function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCart: (cart: CartView) => void; side: Side }) {
   const editor = useBagEditor(cart, setCart)
-  const deliveryLabel = useDeliveryLabel(true)
+  const delivery = useBagDelivery(true)
   const hasItems = Boolean(cart && cart.lines.length > 0)
   return (
     <div className={styles.stack}>
@@ -193,8 +193,8 @@ function DrawerContents({ cart, setCart, side }: { cart: CartView | null; setCar
             id="bag-drawer-summary"
             headingLevel={3}
             lines={cart.lines}
-            totals={cart.totals}
-            deliveryLabel={deliveryLabel}
+            totals={(delivery.remote && cart.remoteTotals) || cart.totals}
+            deliveryLabel={delivery.label}
             freeDeliveryProgress
             editable
             renderLine={(line) => <BagLine line={line} onChange={editor.onLineChange} />}

@@ -315,7 +315,7 @@ describe('packing, sending and delivering an order', () => {
 
     // The AWB and the date are checked, beside their fields.
     const badAwb = await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '12 34', arrives: in3Days() })
-    expect(badAwb).toMatchObject({ ok: false, fieldErrors: { awb: 'Enter the AWB as printed on the label: 8 to 20 letters and digits.' } })
+    expect(badAwb).toMatchObject({ ok: false, fieldErrors: { awb: 'Enter the AWB as printed on the label: 6 to 30 letters and digits.' } })
     const past = await shipOrder(neha, { number: order.number, carrier: 'Delhivery', awb: '77312045999', arrives: istDateValue(addDays(new Date(), -1)) })
     expect(past).toMatchObject({ ok: false, fieldErrors: { arrives: 'The delivery date cannot be in the past.' } })
     expect(await shipOrder(neha, { number: order.number, carrier: 'Pigeon post', awb: '77312045999', arrives: in3Days() })).toMatchObject({
@@ -351,7 +351,7 @@ describe('packing, sending and delivering an order', () => {
 
     // Track an order (the guest's own lookup) shows the carrier, the AWB and the scans.
     const tracked = await asBrowser(newBrowser(), () => trackOrder(order.number, order.mobile))
-    expect(tracked.ok && tracked.order).toMatchObject({ status: 'shipped', statusName: 'On its way', carrier: 'Delhivery', awb: '77312045999' })
+    expect(tracked.ok && tracked.order).toMatchObject({ status: 'shipped', statusName: 'On its way', parcel: { carrier: 'Delhivery', awb: '77312045999' } })
 
     // The same AWB cannot go on another order.
     const other = await place([{ id: poplin.id }])

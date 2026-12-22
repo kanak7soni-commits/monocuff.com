@@ -38,6 +38,13 @@ export function formatTime(date: Date): string {
   return minute === '00' ? `${hour} ${period}` : `${hour}:${minute} ${period}`
 }
 
+/** 13 → "1 pm", 10 → "10 am" (house style for times), 12 → "12 noon". */
+export function hourLabel(hour24: number): string {
+  if (hour24 === 12) return '12 noon'
+  const h = hour24 % 12 || 12
+  return `${h} ${hour24 % 24 < 12 ? 'am' : 'pm'}`
+}
+
 /** The calendar date in IST as y, m, d numbers, and the IST hour. */
 export function istParts(date: Date): { year: number; month: number; day: number; hour: number; weekday: number } {
   const parts = new Intl.DateTimeFormat('en-GB', {

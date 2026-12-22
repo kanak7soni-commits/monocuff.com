@@ -1,10 +1,12 @@
 import { Suspense, type ReactNode } from 'react'
 import { offeredMethods } from '@/lib/pay-methods'
+import { lowStockOf } from '@/lib/product-display'
 import type { ShopScope } from '@/lib/sides'
 import { getShopStatus } from '@/server/shop-status'
 import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { BagDrawer, BagProvider } from '@/ui/BagDrawer'
+import { ShopChoicesProvider } from '@/ui/ShopChoices'
 import { ShopStatusProvider } from '@/ui/ShopStatus'
 import { StaffBar } from '@/ui/ShopStatus/StaffBar'
 import { SiteFooter } from '@/ui/SiteFooter'
@@ -42,6 +44,7 @@ async function Frame({ children, scope: given }: { children: ReactNode; scope?: 
   return (
     <ShopScopeProvider scope={scope}>
     <ShopStatusProvider status={status.mode === 'open' ? null : status}>
+    <ShopChoicesProvider choices={{ low: lowStockOf(policies), notify: policies.notifyOn, guests: policies.guestOn }}>
     <BagProvider
       promises={{
         returnDays: policies.returnDays,
@@ -72,6 +75,7 @@ async function Frame({ children, scope: given }: { children: ReactNode; scope?: 
       </Suspense>
       <ToastRegion />
     </BagProvider>
+    </ShopChoicesProvider>
     </ShopStatusProvider>
     </ShopScopeProvider>
   )

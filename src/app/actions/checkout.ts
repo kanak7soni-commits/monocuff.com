@@ -2,13 +2,14 @@
 
 import { refresh } from 'next/cache'
 import { formatWeekdayDate } from '@/lib/dates'
-import { deliveryOptions } from '@/lib/delivery'
+import { deliveryOptions, isRemote, pinListed } from '@/lib/delivery'
 import { isOrderNumber } from '@/lib/ids'
 import { opensIn } from '@/lib/site/shop-status'
 import { placeOrder, retryPayment, type PlaceOrderResult } from '@/server/orders'
 import { lookupPinCode } from '@/server/pincode'
 import { getShopStatus } from '@/server/shop-status'
-import { getShopRules } from '@/server/site'
+import { getSettings } from '@/server/site'
+import { shopRules } from '@/lib/shop-rules'
 
 export interface PinCheckResult {
   ok: boolean
@@ -16,31 +17,36 @@ export interface PinCheckResult {
   city?: string
   stateCode?: string
   stateName?: string
+  /** The shop does not deliver here (Settings, Delivery): its sentence. The town and state are still given, for a billing address. */
+  notServed?: string
+  /** A remote PIN code, where standard delivery costs the remote fee when the store has one. */
+  remote?: boolean
   /** "Thursday 29 October" */
   standardArrives?: string
   /** Present when next-day express delivery is offered at this PIN code (switched on, and an express city). */
-  express?: { arrives: string; fee: number }
+  /** `sameDay`: ordered now, it is dispatched today, so the cut-off is stated. */
+  express?: { arrives: string; fee: number; sameDay: boolean }
   message?: string
 }
 
 /** PIN code lookup for the address form and the product page delivery check. */
 export async function checkPinAction(pin: string): Promise<PinCheckResult> {
   if (typeof pin !== 'string' || pin.length > 12) return { ok: false, pin: '', message: 'We could not find this PIN code. Please check it and try again.' }
-  const info = lookupPinCode(pin)
+  const info = await lookupPinCode(pin)
   if (!info) return { ok: false, pin, message: 'We could not find this PIN code. Please check it and try again.' }
-  const [rules, status] = await Promise.all([getShopRules(), getShopStatus()])
+  const place = { ok: true, pin: info.pin, city: info.city, stateCode: info.state.code, stateName: info.state.name }
+  const [settings, status] = await Promise.all([getSettings(), getShopStatus()])
+  const rules = shopRules(settings)
+  if (pinListed(info.pin, rules.notServed)) return { ...place, notServed: settings.delivery.notServedMessage }
   // While the shop is not taking orders until a set time, the dates count from that time.
   const now = new Date()
   const orderedAt = new Date(now.getTime() + (opensIn(status, now) ?? 0))
   const [standard, express] = deliveryOptions(info.pin, info.state.code, orderedAt, rules)
   return {
-    ok: true,
-    pin: info.pin,
-    city: info.city,
-    stateCode: info.state.code,
-    stateName: info.state.name,
+    ...place,
+    remote: isRemote(info.pin, rules),
     standardArrives: standard ? formatWeekdayDate(standard.arrives) : undefined,
-    express: express ? { arrives: formatWeekdayDate(express.arrives), fee: rules.expressFee } : undefined,
+    express: express ? { arrives: formatWeekdayDate(express.arrives), fee: rules.expressFee, sameDay: express.sameDay } : undefined,
   }
 }
 
@@ -50,7 +56,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
   // shown: the page is drawn again with the new summary and total on Pay (spec/SIDES.md §13.3); with
   // nothing left it stays, saying so, with Back to bag. An order refused because the shop is not taking
   // orders, or no longer takes this payment method, draws the page again with what it offers now.
-  if (result.ok || result.changed || result.notTaking || result.fieldErrors?.payment || (result.unavailable && result.unavailable.total !== null)) refresh()
+  if (result.ok || result.changed || result.notTaking || result.overLimit || result.signIn || result.fieldErrors?.payment || (result.unavailable && result.unavailable.total !== null)) refresh()
   return result
 }
 

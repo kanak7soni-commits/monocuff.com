@@ -144,10 +144,10 @@ describe('statuses', () => {
   })
 
   it('calls three or fewer low stock, and none sold out', () => {
-    expect(stockStatus(0)).toBe('sold_out')
-    expect(stockStatus(-1)).toBe('sold_out')
-    expect(stockStatus(3)).toBe('low')
-    expect(stockStatus(4)).toBe('in_stock')
+    expect(stockStatus(0, 3)).toBe('sold_out')
+    expect(stockStatus(-1, 3)).toBe('sold_out')
+    expect(stockStatus(3, 3)).toBe('low')
+    expect(stockStatus(4, 3)).toBe('in_stock')
   })
 })
 

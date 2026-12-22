@@ -122,7 +122,7 @@ describe('who may change the settings', () => {
       store: { season: 'Spring 2027' },
       contact: { 'clientServices.hours': 'Monday to Sunday, 10 am to 8 pm IST' },
       policies: { returnDays: '45' },
-      delivery: { carrier: 'Blue Dart' },
+      delivery: { couriers: JSON.stringify([{ name: 'Blue Dart', trackingUrl: '', on: true }]) },
       status: { mode: 'paused' },
     }
     for (const group of Object.keys(changes) as FormGroup[]) {
@@ -141,7 +141,7 @@ describe('who may change the settings', () => {
     expect(settings.store.season).toBe('Spring 2027')
     expect(settings.contact.clientServices.hours).toBe('Monday to Sunday, 10 am to 8 pm IST')
     expect(settings.policies.returnDays).toBe(45)
-    expect(settings.delivery.carrier).toBe('Blue Dart')
+    expect(settings.delivery.couriers).toEqual([{ name: 'Blue Dart', trackingUrl: '', on: true }])
   })
 
   it('lets a manager change the fees and the express switch, audited, and an assistant only look', async () => {
@@ -644,7 +644,7 @@ describe('the shop follows the settings at once', () => {
 
   it('writes messages with the store’s name and courier as they are now', async () => {
     expect((await saveSettings('owner', 'store', { name: 'Loom & Co' })).ok).toBe(true)
-    expect((await saveSettings('owner', 'delivery', { carrier: 'Blue Dart' })).ok).toBe(true)
+    expect((await saveSettings('owner', 'delivery', { couriers: JSON.stringify([{ name: 'Blue Dart', trackingUrl: '', on: true }]) })).ok).toBe(true)
     await bagWith('the-oxford-shirt', 'L')
     const placed = await placeOrder(checkout({ method: 'cod' }))
     expect(placed.ok).toBe(true)

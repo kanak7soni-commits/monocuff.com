@@ -13,7 +13,8 @@ import { standIn, STAND_IN_AMOUNTS } from '@/content/facts'
 import { STARTING_HOUSE_FACE } from '@/theme/faces'
 import { store } from '@/theme/store'
 import { ALL_PAY_METHODS } from '@/lib/pay-methods'
-import type { SiteSettings } from './settings'
+import { MONDAY_TO_SATURDAY } from '@/lib/working-days'
+import { startingCouriers, type SiteSettings } from './settings'
 import { STANDARD_MESSAGES } from './shop-status'
 
 const p = store.policies
@@ -44,8 +45,10 @@ export const startingSettings: SiteSettings = {
     returnDays: p.returnDays,
     freeDeliveryFrom: p.freeDeliveryFrom,
     standardFee: p.standardFee,
+    remoteFee: null,
     expressOn: p.expressOn,
     expressFee: p.expressFee,
+    expressFreeFrom: null,
     expressCutoffHour: p.expressCutoffHour,
     payMethods: ALL_PAY_METHODS.map((way) => ({ ...way })),
     upiMaxPerTransaction: p.upiMaxPerTransaction,
@@ -54,6 +57,18 @@ export const startingSettings: SiteSettings = {
     codExcludedPins: [],
     codFee: p.codFee,
     holdMinutes: 15,
+    minOrder: 0,
+    maxPerItem: 5,
+    maxItems: null,
+    lowStockShown: true,
+    lowStockSize: 2,
+    lowStockProduct: 3,
+    officeLowStock: 3,
+    notifyOn: true,
+    deliveryNotesOn: false,
+    newsletterTickOn: true,
+    gstinOn: true,
+    guestOn: true,
     promises: {
       returnCheckDays: standIn.returnCheckDays,
       refundWindow: standIn.refundWindow,
@@ -74,7 +89,16 @@ export const startingSettings: SiteSettings = {
     expressCities: STAND_IN_AMOUNTS.expressCities,
     standardDays: { ...store.delivery.standardDays },
     remotePrefixes: [...store.delivery.remotePrefixes],
-    carrier: store.delivery.carrier,
+    dispatchDays: [...MONDAY_TO_SATURDAY],
+    courierDays: [...MONDAY_TO_SATURDAY],
+    holidays: [],
+    prepareDays: 1,
+    dispatchCutoffHour: 12,
+    notServed: [],
+    notServedMessage: 'We do not currently deliver to this PIN code.',
+    pinCodes: [],
+    couriers: startingCouriers(store.delivery.carrier),
+    deliveryCode: 'shop',
   },
   status: { mode: 'open', message: STANDARD_MESSAGES.paused, opensAt: null },
   announcement: {

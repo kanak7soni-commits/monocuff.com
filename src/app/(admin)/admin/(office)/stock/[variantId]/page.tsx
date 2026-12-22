@@ -6,7 +6,7 @@ import { countLabel, formatDay, formatStamp } from '@/lib/admin-format'
 import { STOCK_REASON_LABELS, variantTitle } from '@/lib/admin-products'
 import { can } from '@/server/admin/permissions'
 import { requireStaff } from '@/server/admin/session'
-import { getStockVariant, type StockMovementEntry } from '@/server/admin/stock'
+import { getStockVariant, officeLowStock, type StockMovementEntry } from '@/server/admin/stock'
 import { AdminSection } from '@/ui/admin/AdminSection'
 import { DataTable } from '@/ui/admin/DataTable'
 import { KeyValue } from '@/ui/admin/KeyValue'
@@ -56,7 +56,7 @@ async function StockVariant({ params }: { params: Params }) {
         title={title}
         status={
           <>
-            <StatusChip kind="stock" status={stockStatus(variant.stock)} />
+            <StatusChip kind="stock" status={stockStatus(variant.stock, await officeLowStock())} />
             {variant.productStatus !== 'active' ? <StatusChip kind="product" status={variant.productStatus} /> : null}
           </>
         }

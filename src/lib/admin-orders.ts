@@ -14,16 +14,11 @@ import { store } from '@/theme/store'
 import { formatWeekdayDate } from './dates'
 import { formatINR } from './money'
 import type { OrderStatus } from './order-status'
+import { OWN_DELIVERY, type Courier } from './courier'
 
-/** The couriers the store can use besides its own. */
-export const OTHER_CARRIERS: readonly string[] = ['Blue Dart', 'Delhivery', 'DTDC', 'India Post']
-
-/**
- * The couriers staff choose from when an order leaves: the store's own (Settings, Delivery) first,
- * the default, then the others it can use.
- */
-export function carriers(storeCarrier: string): string[] {
-  return [...new Set([storeCarrier, ...OTHER_CARRIERS])]
+/** What staff choose from when an order is dispatched: the couriers that are on (Settings, Delivery), the usual one first, then the shop's own delivery. */
+export function carriers(couriers: readonly Courier[]): string[] {
+  return [...couriers.filter((c) => c.on).map((c) => c.name), OWN_DELIVERY]
 }
 
 /** Why an order is cancelled: the staff member's words, and what the customer is told. */
@@ -145,9 +140,9 @@ export function normaliseAwb(raw: string): string {
   return raw.replace(/[\s-]+/g, '').toUpperCase()
 }
 
-/** Carriers' tracking numbers: 8 to 20 letters and digits. */
+/** Couriers' tracking numbers: 6 to 30 letters and digits. */
 export function isAwb(value: string): boolean {
-  return /^[A-Z0-9]{8,20}$/.test(value)
+  return /^[A-Z0-9]{6,30}$/.test(value)
 }
 
 /**
@@ -240,7 +235,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
   const parts: (string | null)[] = []
   switch (action) {
     case 'order.shipped':
-      parts.push(`${text(detail.carrier) ?? 'Courier'}, AWB ${text(detail.awb) ?? ''}.`)
+      parts.push(`${text(detail.carrier) ?? 'Courier'}${text(detail.awb) ? `, AWB ${detail.awb}` : ''}.`)
       if (text(detail.arrives)) parts.push(`Arrives ${formatWeekdayDate(new Date(`${detail.arrives}T12:00:00+05:30`))}.`)
       break
     case 'order.tracking_added':

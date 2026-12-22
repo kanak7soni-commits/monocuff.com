@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { pageMetadata } from '@/lib/metadata'
-import { cardImageSizes, stockLine } from '@/lib/product-display'
+import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
 import { getProduct, listProducts, type ProductCardData } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getYouMayAlsoLike } from '@/server/related'
@@ -128,6 +128,7 @@ async function AlsoLike() {
   const form = railSection(plan)
   const builtSizes = cardImageSizes({ phone: 2, tablet: 2, desktop: 4 })
   const stock = await getCardStock(cards.map((card) => card.id))
+  const low = lowStockOf((await getSettings()).policies)
   return (
     <section aria-labelledby="you-may-also-like" className={[styles.rail, form.className].filter(Boolean).join(' ')} style={form.style}>
       <div className={form.className ? `${styles.railHead} ${railParts.head}` : styles.railHead}>
@@ -154,7 +155,7 @@ async function AlsoLike() {
           <ProductCard
             key={card.id}
             product={card}
-            stockLine={stockLine(stock[card.id] ?? [])}
+            stockLine={stockLine(stock[card.id] ?? [], low)}
             sizes={form.className ? (index === 0 ? plan.firstSizes : plan.sizes) : builtSizes}
             // With nothing saved, the rail sits just under the heading, in view as the page opens.
             eager={!latest}

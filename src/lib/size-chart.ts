@@ -11,7 +11,7 @@
 import { sizeCharts as startingCharts } from '@/content/size-charts'
 import type { SizeChartKey } from '@/content/types'
 import { heightLabel, type SizeSystem } from './sizes'
-import { LOW_SIZE_STOCK } from './product-display'
+import { STARTING_LOW_STOCK } from './product-display'
 
 /** A measurement staff added to a chart (Catalogue, Size guide): its name and unit. */
 export interface AddedMeasurement {
@@ -370,11 +370,14 @@ export function recommendSize({
   usual,
   fit,
   stock,
+  lowSize = STARTING_LOW_STOCK.size,
 }: {
   sizes: readonly string[]
   usual: string
   fit: FitPreference
   stock?: Readonly<Record<string, number>> | null
+  /** "Only 2 left." from this many left in the size (0: never said). */
+  lowSize?: number
 }): SizeRecommendation | null {
   const from = sizes.indexOf(usual)
   if (from < 0) return null
@@ -383,7 +386,7 @@ export function recommendSize({
   const left = (index: number) => (stock ? Math.max(0, stock[sizes[index]!] ?? 0) : Infinity)
   const lowNote = (index: number) => {
     const count = left(index)
-    return count <= LOW_SIZE_STOCK ? ` Only ${count} left.` : ''
+    return count <= lowSize ? ` Only ${count} left.` : ''
   }
 
   if (left(ideal) > 0) {

@@ -7,7 +7,7 @@ import { Suspense } from 'react'
 import { ILLUSTRATION_NOTE, isIllustration } from '@/lib/images'
 import { pageMetadata } from '@/lib/metadata'
 import { formatINR } from '@/lib/money'
-import { cardImageSizes, pinCheckDelivery, stockLine, type PinCheckDelivery } from '@/lib/product-display'
+import { cardImageSizes, lowStockOf, pinCheckDelivery, stockLine, type LowStock, type PinCheckDelivery } from '@/lib/product-display'
 import {
   careLabelLines,
   careSummary,
@@ -243,7 +243,7 @@ export default async function ProductPage({ params }: { params: Params }) {
               className={lookForm.className ? `${styles.railGrid} ${railParts.cards}` : styles.railGrid}
             >
               {look.map((card, index) => (
-                <RailCard key={card.id} card={card} stock={railStock} sizes={railSizes(lookPlan, index, LOOK_SIZES)} />
+                <RailCard key={card.id} card={card} stock={railStock} low={lowStockOf(settings.policies)} sizes={railSizes(lookPlan, index, LOOK_SIZES)} />
               ))}
             </ProductGrid>
           </section>
@@ -279,7 +279,7 @@ export default async function ProductPage({ params }: { params: Params }) {
               className={alsoForm.className ? `${styles.railGrid} ${railParts.cards}` : styles.railGrid}
             >
               {alsoLike.items.map((card, index) => (
-                <RailCard key={card.id} card={card} stock={railStock} sizes={railSizes(alsoPlan, index, ALSO_LIKE_SIZES)} />
+                <RailCard key={card.id} card={card} stock={railStock} low={lowStockOf(settings.policies)} sizes={railSizes(alsoPlan, index, ALSO_LIKE_SIZES)} />
               ))}
             </ProductGrid>
           </section>
@@ -302,8 +302,8 @@ function railSizes(plan: RailPlan, index: number, built: string): string {
   return index === 0 ? plan.firstSizes : plan.sizes
 }
 
-function RailCard({ card, stock, sizes }: { card: ProductCardData; stock: Awaited<ReturnType<typeof getCardStock>>; sizes: string }) {
-  return <ProductCard product={card} stockLine={stockLine(stock[card.id] ?? [])} sizes={sizes} />
+function RailCard({ card, stock, low, sizes }: { card: ProductCardData; stock: Awaited<ReturnType<typeof getCardStock>>; low: LowStock; sizes: string }) {
+  return <ProductCard product={card} stockLine={stockLine(stock[card.id] ?? [], low)} sizes={sizes} />
 }
 
 /**

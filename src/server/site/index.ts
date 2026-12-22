@@ -3,7 +3,7 @@ import 'server-only'
 import { and, desc, eq, inArray, or } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import { pageFor, pageOnShop, storyFor, storyOnShop, type OffShop } from '@/content/text'
-import type { ContentPage, ContentSection, JournalStory } from '@/content/types'
+import type { ContentPage, ContentSection, JournalStory, OfferedKey } from '@/content/types'
 import { toContentPage, toJournalStory } from '@/lib/site/content'
 import { announcementWithout, menusWithout } from '@/lib/site/catalogue'
 import { CATEGORIES_TAG, documentDefinition, documentTag, MEDIA_TAG, PAGES_TAG, pageTag, SETTINGS_TAG, SIDES_TAG, STORIES_TAG, storyTag, type DocumentKey, type DocumentValue } from '@/lib/site/documents'
@@ -103,7 +103,7 @@ async function publishedPages(): Promise<ContentPage[]> {
   cacheTag(PAGES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
   const [pages, facts, settings, sides] = await Promise.all([readPublishedPages(), getFacts(), getSettings(), getSidesChanges()])
   const scope = scopeOf(settings.sides)
-  const off = await offShop(scope, settings.policies)
+  const off = await offShop(scope, settings)
   const sidesChanged = sides.changedAt ? isoDayInIndia(sides.changedAt) : null
   return pages.map((row) => {
     const page = pageFor(toContentPage(row, resolveFacts(row.document, facts)), scope.state)
@@ -115,10 +115,11 @@ async function publishedPages(): Promise<ContentPage[]> {
  * What is off the shop, for the written pages and stories (SIDES.md §11.2, §12.5; STITCHFORD.md
  * §4.6): the products of a side that is off and of the categories hidden in Catalogue, Categories,
  * with their own photographs; the links to addresses that no longer answer (the words stay); and
- * the parts that show only with a hidden category, or with a way to pay that is off. Read inside the cached reads of the pages and
- * stories, which are tagged with the catalogue through it.
+ * the parts that show only with a hidden category, or with something Settings has turned off (a way
+ * to pay, the delivery code, Notify me). Read inside the cached reads of the pages and stories, which
+ * are tagged with the catalogue through it.
  */
-async function offShop(scope: ShopScope, policies: SiteSettings['policies']): Promise<OffShop> {
+async function offShop(scope: ShopScope, { policies, delivery }: Pick<SiteSettings, 'policies' | 'delivery'>): Promise<OffShop> {
   // What it hides follows the catalogue (a product moved to a category shown, a photograph added).
   cacheTag('catalog')
   const closedSide = scope.closed
@@ -145,7 +146,12 @@ async function offShop(scope: ShopScope, policies: SiteSettings['policies']): Pr
     ...fabricRows.filter((fabric) => fabric.side === closedSide).map((fabric) => `/fabrics/${fabric.slug}`),
   ])
   const open = new Set(scope.open.flatMap((side) => shownCategories[side]))
-  const offered = offeredMethods(policies)
+  const offered: OfferedKey[] = [
+    ...offeredMethods(policies),
+    ...(delivery.deliveryCode === 'none' ? [] : (['deliveryCode'] as const)),
+    ...(policies.notifyOn ? (['notify'] as const) : []),
+    ...(delivery.notServed.length ? (['limitedArea'] as const) : []),
+  ]
   return {
     categoryShown: (slug) => open.has(slug),
     isOffered: (key) => offered.includes(key),
@@ -196,7 +202,7 @@ export async function listStories({ everySide = false }: { everySide?: boolean }
   cacheTag(STORIES_TAG, SETTINGS_TAG, SIDES_TAG, CATEGORIES_TAG)
   const [stories, facts, settings] = await Promise.all([readPublishedStories(), getFacts(), getSettings()])
   const scope = scopeOf(settings.sides)
-  const off = await offShop(scope, settings.policies)
+  const off = await offShop(scope, settings)
   // The reading time is worked out from what shows (storyFor), as the office's editor shows it.
   const all = stories.map((row) => storyOnShop(storyFor(toJournalStory(row.slug, resolveFacts(row.document, facts), 0), scope.state), off))
   return everySide ? all : all.filter((story) => isStorySideOpen(story.side, scope))

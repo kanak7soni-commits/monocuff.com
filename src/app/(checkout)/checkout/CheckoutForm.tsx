@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from 'react'
 
 import { placeOrderAction, type PinCheckResult } from '@/app/actions/checkout'
-import { addDays, formatWeekdayDate, istParts } from '@/lib/dates'
+import { addDays, formatWeekdayDate, hourLabel } from '@/lib/dates'
+import { deliveryMobileHint } from '@/lib/courier'
+import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
 import { deliveryRowLabel } from '@/lib/order-summary'
 import { codAtPin } from '@/lib/pay-methods'
 import { formatMobileInput } from '@/lib/sign-in'
 import type { CartView } from '@/server/cart'
 import type { CheckoutDefaults, CheckoutTotals } from '@/server/checkout-defaults'
-import { hourLabel } from '@/content/facts'
 import type { ShopRules } from '@/lib/shop-rules'
 import { notIncludedNote, unavailableRefusal } from '@/lib/no-longer-available'
 import { totalChangedRefusal } from '@/lib/checkout-changes'
@@ -25,6 +26,7 @@ import { Price } from '@/ui/Price'
 import { PIN_STORAGE_KEY, readRememberedPin } from '@/ui/PinCheck'
 import { RadioCard, RadioCardGroup } from '@/ui/RadioCard'
 import { SignInLink } from '@/ui/SignInDrawer/SignInLink'
+import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { AddressFields, EMPTY_ADDRESS, PIN_FORMAT_ERROR, usePinLookup, type AddressValue } from './AddressFields'
 import { markOrderPlaced } from './EmptyBag'
@@ -68,8 +70,13 @@ export interface CheckoutFormProps {
 export interface CheckoutWords {
   /** "Free returns within 15 days" */
   returnDays: number
-  /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them. */
-  newsletter: { title: string; text: string }
+  /** The newsletter's name and its line (Site, Menus and footer), as the footer and the account state them; null while it is not offered here. */
+  newsletter: { title: string; text: string } | null
+  /** The delivery code comes by mobile (Settings, Delivery). */
+  codeUsed: boolean
+  /** The optional parts offered (Settings, Policies): delivery instructions, and a GSTIN. */
+  instructions: boolean
+  gstin: boolean
 }
 
 /** Server field error keys in the order the fields appear, with the element each one focuses and its label. */
@@ -91,6 +98,7 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
   { key: 'billingAddress.city', id: 'bill-city', label: 'Billing city' },
   { key: 'billingAddress.stateCode', id: 'bill-state', label: 'Billing state' },
   { key: 'gstin', id: 'co-gstin', label: 'GSTIN' },
+  { key: 'deliveryInstructions', id: 'co-instructions', label: 'Delivery instructions' },
   { key: 'deliveryMethod', id: 'co-dm-standard', label: 'Delivery method' },
   { key: 'payment', id: 'co-pm-', label: 'Payment method' },
   { key: 'payment.method', id: 'co-pm-', label: 'Payment method' },
@@ -99,10 +107,8 @@ const FIELDS: readonly { key: string; id: string; label: string }[] = [
 ]
 
 /** "Arrives tomorrow, Monday 26 October, when you order by 1 pm" (Checkout board), with the store's cut-off hour. */
-function expressDescription(arrives: string, now: Date, cutoffHour: number): string {
-  const ist = istParts(now)
-  const beforeCutoff = ist.weekday !== 0 && ist.hour < cutoffHour
-  if (!beforeCutoff) return `Arrives ${arrives}`
+function expressDescription({ arrives, sameDay }: { arrives: string; sameDay: boolean }, now: Date, cutoffHour: number): string {
+  if (!sameDay) return `Arrives ${arrives}`
   const cutoff = hourLabel(cutoffHour)
   if (arrives === formatWeekdayDate(addDays(now, 1))) return `Arrives tomorrow, ${arrives}, when you order by ${cutoff}`
   return `Arrives ${arrives}, when you order by ${cutoff}`
@@ -144,6 +150,7 @@ export function CheckoutForm({
   const [billing, setBilling] = useState<AddressValue>(EMPTY_ADDRESS)
   const [gstOpen, setGstOpen] = useState(false)
   const [gstin, setGstin] = useState('')
+  const [instructions, setInstructions] = useState('')
   const [deliveryChoice, setDeliveryChoice] = useState<'standard' | 'express'>('standard')
 
   const [payment, setPayment] = useState<PaymentState>({
@@ -198,7 +205,9 @@ export function CheckoutForm({
   // Express only while it is switched on (the server priced it) and offered at this PIN code.
   const expressTotals = pinInfo?.express ? totalsByMethod.express : null
   const deliveryMethod = deliveryChoice === 'express' && expressTotals ? 'express' : 'standard'
-  const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : totalsByMethod.standard
+  // A remote PIN code may have a delivery fee of its own, once it is known.
+  const standardTotals = (pinInfo?.remote && totalsByMethod.remote) || totalsByMethod.standard
+  const priced = deliveryMethod === 'express' && expressTotals ? expressTotals : standardTotals
   const cashAtPin = codAtPin(address.pin, rules.codExcludedPins)
   // Null when the order can use none of the methods offered: the page says so in place of the button.
   const method = effectiveMethod(payment, usableMethods(rules, priced.online, cashAtPin))
@@ -297,6 +306,7 @@ export function CheckoutForm({
       billingSame,
       billingAddress: billingSame ? null : { ...billing, landmark: billing.landmark.trim() || null },
       gstin: gstOpen && gstin.trim() ? gstin.trim() : null,
+      deliveryInstructions: words.instructions ? instructions.trim() || null : null,
       deliveryMethod,
       payment: paymentInput(payment, method),
       // What this page shows, so a piece that became unavailable meanwhile is caught before anything is charged (§13.3).
@@ -340,7 +350,7 @@ export function CheckoutForm({
     })
   }
 
-  const recapReady = address.fullName.trim() && address.line1.trim() && pinInfo
+  const recapReady = address.fullName.trim() && address.line1.trim() && pinInfo && !pinInfo.notServed
   // "Pay ₹88,300" (Checkout and MCheckout boards, DESIGN.md §9); cash on delivery has nothing to pay now.
   const payLabel =
     method === 'cod' ? (
@@ -414,7 +424,7 @@ export function CheckoutForm({
                   id="co-mobile"
                   label="Mobile number"
                   error={errors.mobile}
-                  hint={<span className={styles.balance}>For delivery updates and your one-time delivery code</span>}
+                  hint={<span className={styles.balance}>{deliveryMobileHint(words.codeUsed)}</span>}
                 >
                   {(control) => (
                     <TextInput
@@ -464,13 +474,15 @@ export function CheckoutForm({
                   checked={whatsappUpdates}
                   onChange={(event) => setWhatsappUpdates(event.currentTarget.checked)}
                 />
-                <Checkbox
-                  id="co-newsletter"
-                  label={words.newsletter.title}
-                  hint={words.newsletter.text}
-                  checked={newsletter}
-                  onChange={(event) => setNewsletter(event.currentTarget.checked)}
-                />
+                {words.newsletter ? (
+                  <Checkbox
+                    id="co-newsletter"
+                    label={words.newsletter.title}
+                    hint={words.newsletter.text}
+                    checked={newsletter}
+                    onChange={(event) => setNewsletter(event.currentTarget.checked)}
+                  />
+                ) : null}
               </div>
             </section>
 
@@ -493,6 +505,29 @@ export function CheckoutForm({
                 lookup={delivery}
                 errors={errors}
               />
+
+              {words.instructions ? (
+                <Field
+                  id="co-instructions"
+                  label="Delivery instructions"
+                  optional
+                  error={errors.deliveryInstructions}
+                  hint="For the courier, for example leave the parcel with the security desk"
+                >
+                  {(control) => (
+                    <Textarea
+                      {...control}
+                      rows={2}
+                      maxLength={MAX_INSTRUCTIONS}
+                      value={instructions}
+                      onChange={(event) => {
+                        setInstructions(event.target.value)
+                        clearError('deliveryInstructions')
+                      }}
+                    />
+                  )}
+                </Field>
+              ) : null}
 
               <div className={styles.extras}>
                 <Checkbox
@@ -519,6 +554,8 @@ export function CheckoutForm({
                   </div>
                 )}
 
+                {words.gstin ? (
+                  <>
                 <button
                   type="button"
                   className={styles.disclosure}
@@ -548,6 +585,8 @@ export function CheckoutForm({
                     )}
                   </Field>
                 </div>
+                  </>
+                ) : null}
               </div>
 
               <RadioCardGroup legend="Delivery method" error={errors.deliveryMethod} className={styles.methods}>
@@ -558,8 +597,8 @@ export function CheckoutForm({
                   checked={deliveryMethod === 'standard'}
                   onChange={() => setDeliveryChoice('standard')}
                   title="Standard delivery"
-                  description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : 'Enter your PIN code to see the delivery date'}
-                  aside={<Price amount={totalsByMethod.standard.online.deliveryFee} />}
+                  description={pinInfo?.standardArrives ? `Arrives ${pinInfo.standardArrives}` : pinInfo?.notServed ? 'Unavailable for this PIN code' : 'Enter your PIN code to see the delivery date'}
+                  aside={<Price amount={standardTotals.online.deliveryFee} />}
                 />
                 {pinInfo?.express && expressTotals ? (
                   <RadioCard
@@ -569,7 +608,7 @@ export function CheckoutForm({
                     checked={deliveryMethod === 'express'}
                     onChange={() => setDeliveryChoice('express')}
                     title="Express delivery"
-                    description={expressDescription(pinInfo.express.arrives, now, rules.expressCutoffHour)}
+                    description={expressDescription(pinInfo.express, now, rules.expressCutoffHour)}
                     aside={<Price amount={expressTotals.online.deliveryFee} />}
                   />
                 ) : null}

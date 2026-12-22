@@ -9,6 +9,7 @@ import { sendBackInStockRequestConfirmed } from '@/server/messages'
 import { normaliseMobile } from '@/server/auth'
 import { clientAddress, takeRate, waitPhrase } from '@/server/rate-limit'
 import { getViewer } from '@/server/session'
+import { getSettings } from '@/server/site'
 import { getShopScope } from '@/server/site/sides'
 import { isOnSale } from '@/lib/sides'
 import { store } from '@/theme/store'
@@ -56,6 +57,7 @@ export async function notifyMeAction(variantId: unknown, contact: unknown): Prom
   if (typeof variantId !== 'number' || !Number.isSafeInteger(variantId) || variantId < 1 || variantId > 2_147_483_647) {
     return { ok: false, message: 'This item is no longer available.' }
   }
+  if (!(await getSettings()).policies.notifyOn) return { ok: false, message: 'Back-in-stock messages are currently unavailable.' }
   const { session, address } = await requester()
   const allowed = await takeRate([
     { bucket: 'notify:contact', key: value, max: 10, windowSeconds: 24 * HOUR },

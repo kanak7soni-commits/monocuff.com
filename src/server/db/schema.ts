@@ -504,6 +504,8 @@ export const orders = pgTable(
     shippingAddress: jsonb('shipping_address').$type<AddressSnapshot>().notNull(),
     billingAddress: jsonb('billing_address').$type<AddressSnapshot>(),
     gstin: text('gstin'),
+    /** What the customer asked of the delivery at checkout, while Settings, Policies offers it: for staff and the courier's label. */
+    deliveryInstructions: text('delivery_instructions'),
     /** Who sold it (null for orders placed before the office managed the seller's details). */
     seller: jsonb('seller').$type<SellerSnapshot>(),
     /**
@@ -613,7 +615,8 @@ export const shipments = pgTable(
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
     carrier: text('carrier').notNull(),
-    awb: text('awb').notNull(),
+    /** The courier's tracking number; null for the shop's own delivery (src/lib/courier.ts). */
+    awb: text('awb'),
     events: jsonb('events').$type<TrackingEvent[]>().notNull().default([]),
     deliveryCode: text('delivery_code'),
     createdAt: createdAt(),

@@ -4,7 +4,8 @@ import { and, asc, desc, eq, inArray, ne, not, or, sql } from 'drizzle-orm'
 import { revalidateTag } from 'next/cache'
 import { z } from 'zod'
 import { sameLineSet, totalChangedRefusal } from '@/lib/checkout-changes'
-import { deliveryOptions, expressOffered } from '@/lib/delivery'
+import { MAX_INSTRUCTIONS } from '@/lib/order-limits'
+import { deliveryOptions, expressOffered, isRemote, pinListed } from '@/lib/delivery'
 import { formatWeekdayDate } from '@/lib/dates'
 import { inclusiveBreakdown } from '@/lib/gst'
 import { orderNumberFor } from '@/lib/ids'
@@ -67,6 +68,8 @@ function methodRefusal(method: PayMethod, t: Pick<Totals, 'upiAvailable' | 'codA
     ? `Cash on delivery is available on orders of ${formatINR(rules.codMinOrder)} or more. ${another}`
     : `Cash on delivery is not available on orders above ${formatINR(rules.codMaxOrder)}. ${another}`
 }
+
+const GSTIN_UNAVAILABLE = 'Invoices with a business GSTIN are currently unavailable. Please remove the GSTIN to place your order.'
 
 /** Raised inside the order transaction when stock ran out or the bag changed; rolls the transaction back. */
 class StockShortage extends Error {}
@@ -143,6 +146,8 @@ export const checkoutSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal('')),
+  /** Asked for only while Settings, Policies offers it; dropped otherwise. */
+  deliveryInstructions: z.string().trim().max(MAX_INSTRUCTIONS, `Keep the instructions to ${MAX_INSTRUCTIONS} characters.`).optional().nullable(),
   deliveryMethod: z.enum(['standard', 'express']),
   payment: paymentSchema,
   /**
@@ -180,6 +185,10 @@ export type PlaceOrderResult =
       changed?: { total: number; lines?: true }
       /** The shop is not taking orders (Settings, Shop status): `message` is the shop's own. */
       notTaking?: true
+      /** The bag is past a limit of an order (Settings, Policies): `message` says what to change. */
+      overLimit?: true
+      /** Orders need an account (Settings, Policies) and nobody is signed in. */
+      signIn?: true
     }
 
 /** The refusal when pieces shown at checkout are no longer available. */
@@ -224,7 +233,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   const settings = await getSettings()
   const rules = shopRules(settings)
 
-  const pinInfo = lookupPinCode(input.address.pin)
+  const pinInfo = await lookupPinCode(input.address.pin)
   if (!pinInfo) {
     return { ok: false, message: 'We could not find this PIN code.', fieldErrors: { 'address.pin': 'We could not find this PIN code. Please check it and try again.' } }
   }
@@ -235,6 +244,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       fieldErrors: { 'address.stateCode': `PIN code ${pinInfo.pin} is in ${pinInfo.state.name}.` },
     }
   }
+  if (pinListed(pinInfo.pin, rules.notServed)) {
+    return { ok: false, message: settings.delivery.notServedMessage, fieldErrors: { 'address.pin': settings.delivery.notServedMessage } }
+  }
   // Express is offered only while it is switched on (Settings, Policies), and only to its cities.
   if (input.deliveryMethod === 'express' && !rules.expressOn) {
     return { ok: false, message: 'Express delivery is currently unavailable.', fieldErrors: { deliveryMethod: 'Express delivery is currently unavailable. Please choose standard delivery.' } }
@@ -244,6 +256,10 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   }
 
   const viewer = await requireViewer()
+  if (!settings.policies.guestOn && !viewer.userId) return { ok: false, message: 'Please sign in to place your order.', signIn: true }
+  if (input.gstin && !settings.policies.gstinOn) {
+    return { ok: false, message: GSTIN_UNAVAILABLE, fieldErrors: { gstin: GSTIN_UNAVAILABLE } }
+  }
   let cart = await getCart()
   // Only the pieces on sale are ordered (the sellable rule, spec/SIDES.md §2.4): a bag left with
   // none says so; one whose pieces all became unavailable while the page was open says that.
@@ -256,8 +272,12 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   // not lost (and the shopper not told it sold out) while the job is late or not yet set up.
   if (cart.lines.some((l) => l.quantity > l.stock) && (await expireStaleOrders()) > 0) cart = await getCart()
 
+  // The limits of an order (Settings, Policies), as the bag and checkout showed them.
+  if (cart.refusal) return { ok: false, message: cart.refusal, overLimit: true }
+
   const options = deliveryOptions(pinInfo.pin, pinInfo.state.code, now, rules)
   const chosen = options.find((o) => o.method === input.deliveryMethod) ?? options[0]!
+  const remote = isRemote(pinInfo.pin, rules)
   const productRows = await db
     .select({ id: products.id, gstRule: products.gstRule, hsn: products.hsn, sizeSystem: products.sizeSystem })
     .from(products)
@@ -265,7 +285,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
   const productById = new Map(productRows.map((p) => [p.id, p]))
   const pricedInput = cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity, gstRule: productById.get(l.productId)!.gstRule }))
   // The fees and their GST are fixed here, with the order (STITCHFORD.md §5): cash on delivery adds its fee.
-  const t = totals(pricedInput, rules, { delivery: chosen.method, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code })
+  const t = totals(pricedInput, rules, { delivery: chosen.method, remote, payment: input.payment.method, placeOfSupplyStateCode: pinInfo.state.code })
 
   // What the page showed, compared with the bag now (§13.3): a piece shown that has become
   // unavailable since (a side turned off while the shopper was paying) leaves the order, and the
@@ -383,6 +403,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         shippingAddress: shipping,
         billingAddress: billing,
         gstin: input.gstin || null,
+        deliveryInstructions: (settings.policies.deliveryNotesOn && input.deliveryInstructions) || null,
         whatsappUpdates: input.whatsappUpdates,
         estimatedDelivery: chosen.arrives.toISOString().slice(0, 10),
         paymentDueBy: isCod ? null : new Date(now.getTime() + rules.holdMinutes * 60_000),
@@ -459,7 +480,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         }
       }
     }
-    if (input.newsletter) {
+    if (input.newsletter && settings.policies.newsletterTickOn) {
       await tx.insert(newsletterSubscribers).values({ email: input.email, source: 'checkout' }).onConflictDoNothing()
     }
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
@@ -485,7 +506,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
           return gstRule ? [{ unitPrice: l.unitPrice, quantity: l.quantity, gstRule }] : []
         }),
         rules,
-        { delivery: chosen.method, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code },
+        { delivery: chosen.method, remote, payment: choice.method, placeOfSupplyStateCode: pinInfo.state.code },
       )
       return unavailableResult(names, repriced.total)
     }

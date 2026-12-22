@@ -10,6 +10,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Icon } from '@/ui/Icon'
 import { lineDetail } from '@/ui/OrderSummary'
+import { CourierLine } from '@/ui/ParcelWords'
 import { Selvedge } from '@/ui/Selvedge'
 import { TextInput } from '@/ui/TextInput'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
@@ -89,11 +90,8 @@ export function TrackForm({ phone, phoneHref, whatsappHref }: { phone: string; p
             <h2 id="track-result" ref={resultRef} tabIndex={-1} className={styles.headline}>
               {order.headline}
             </h2>
-            {order.carrier && order.awb ? (
-              <p>
-                {order.status === 'delivered' ? 'Delivered by' : order.status === 'out_for_delivery' ? 'Out for delivery with' : 'Shipped with'}{' '}
-                {order.carrier}, AWB <span className="num">{order.awb}</span>
-              </p>
+            {order.parcel.carrier ? (
+              <CourierLine parcel={order.parcel} status={order.status} />
             ) : order.status === 'cancelled' || order.status === 'delivered' || order.status === 'pending_payment' ? null : (
               // The headline already gives the date, so this line says what comes next (as in the account).
               <p>

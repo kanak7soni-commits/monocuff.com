@@ -120,6 +120,20 @@
       "when": 1797918169907,
       "tag": "0016_p3_payment_words",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797926441229,
+      "tag": "0017_p3_orders_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797926442229,
+      "tag": "0018_p3_delivery_words",
+      "breakpoints": true
     }
   ]
 }

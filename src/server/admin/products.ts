@@ -33,7 +33,7 @@ import {
   type ProductDetails,
 } from '../db/schema'
 import { priceStateOf, recordedPrices, recordOffering, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
-import { getSizeCharts } from '../site'
+import { getSettings, getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
 import { can, type Permission } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
@@ -76,7 +76,7 @@ export interface ProductListFilter {
   side?: 'women' | 'men' | 'unisex'
   categoryId?: number
   status?: ProductStatus
-  /** Products with a size sold out, or with low stock (3 or fewer in all). */
+  /** Products with a size sold out, or with low stock (the office's number or fewer in all). */
   stock?: 'sold_out' | 'low'
   sort?: SortState<ProductSort>
   page?: number
@@ -114,7 +114,7 @@ const stockTotal = sql<number>`coalesce((select sum(v.stock) from ${variants} v 
 const sizeCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${productId})::int`
 const soldOutCount = sql<number>`(select count(*) from ${variants} v where v.product_id = ${productId} and v.stock <= 0)::int`
 
-function listWhere(filter: ProductListFilter): SQL | undefined {
+function listWhere(filter: ProductListFilter, low: number): SQL | undefined {
   const where: SQL[] = []
   const q = filter.q?.trim()
   if (q) {
@@ -133,12 +133,12 @@ function listWhere(filter: ProductListFilter): SQL | undefined {
   if (filter.categoryId) where.push(eq(products.categoryId, filter.categoryId))
   if (filter.status) where.push(eq(products.status, filter.status))
   if (filter.stock === 'sold_out') where.push(sql`exists (select 1 from ${variants} v where v.product_id = ${productId} and v.stock <= 0)`)
-  if (filter.stock === 'low') where.push(sql`${stockTotal} between 1 and 3`)
+  if (filter.stock === 'low') where.push(sql`${stockTotal} between 1 and ${low}`)
   return where.length ? and(...where) : undefined
 }
 
 export async function listOfficeProducts(filter: ProductListFilter): Promise<{ rows: ProductListRow[]; total: number }> {
-  const where = listWhere(filter)
+  const where = listWhere(filter, (await getSettings()).policies.officeLowStock)
   const sort = filter.sort ?? { key: 'name', dir: 'asc' }
   const direction = sort.dir === 'desc' ? desc : asc
   const order =
