@@ -46,6 +46,7 @@ import {
   returnLines,
   returns,
   shipments,
+  siteDocuments,
   staff,
   staffActions,
   stockMovements,
@@ -725,6 +726,25 @@ describe('refunds', () => {
       expect(await sent(order.email, 'refund-issued')).toHaveLength(1)
     } finally {
       byHand.mockRestore()
+    }
+  })
+
+  it('announces no message the owner has switched off, and writes none', async () => {
+    const off = Object.fromEntries(['out-for-delivery', 'order-delivered', 'return-picked-up'].map((kind) => [kind, { off: true }]))
+    const wording = (kinds: object) => db.update(siteDocuments).set({ published: { kinds } }).where(eq(siteDocuments.key, 'messages'))
+    const { order, returnNumber } = await returned([{ id: (await variant('the-pinstripe-shirt', 'Navy pinstripe', 'L')).id }], () => ({ resolution: 'refund' }))
+    const other = await place([{ id: (await variant('the-pinstripe-shirt', 'Navy pinstripe', 'L')).id }])
+    await packAndShip(other.number, nextAwb())
+    const neha = await actor('assistant')
+    try {
+      await wording(off)
+      expect(await addTrackingEvent(neha, { number: other.number, kind: 'out_for_delivery' })).toEqual({ ok: true, message: `Tracking update “Out for delivery” added to order ${other.number}.` })
+      expect(await markDelivered(neha, { number: other.number })).toEqual({ ok: true, message: `Order ${other.number} marked as delivered.` })
+      expect(await markPickedUp(neha, { number: returnNumber })).toEqual({ ok: true, message: `Return ${returnNumber} marked as picked up.` })
+      expect((await sent(order.email, 'return-picked-up')).filter((m) => m.body.includes(returnNumber))).toEqual([])
+      for (const template of ['out-for-delivery', 'order-delivered']) expect((await sent(other.email, template)).filter((m) => m.body.includes(other.number)), template).toEqual([])
+    } finally {
+      await wording({})
     }
   })
 
