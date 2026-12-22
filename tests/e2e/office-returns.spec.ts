@@ -6,7 +6,8 @@ import { db, main, openOffice, toast } from './office'
 /*
  * What staff can do about a return beyond the usual steps (admin-aorders.spec.ts), at 1440 px and
  * 390 px: book one for a customer, change an item and the pickup, let the customer send the parcel,
- * refuse an item and send it back, close a return, and the owner's return rules on the shop.
+ * refund one item and then the other, refuse an item and send it back or not, close a return, and the
+ * owner's return rules on the shop.
  */
 
 const OXFORD = { slug: 'the-oxford-shirt', colour: 'White', size: 'L' }
@@ -41,6 +42,21 @@ async function book(page: Page, order: string, size: string): Promise<string> {
   return (await heading.innerText()).replace('Return ', '')
 }
 
+/** An order's only item, returned and checked: accepted, or not. */
+async function receivedReturn(order: { id: string }, accepted: boolean): Promise<string> {
+  const [next] = await db<{ n: number }[]>`select nextval('return_number_seq')::int as n`
+  const number = `RT-${String(next!.n).padStart(4, '0')}`
+  const [ret] = await db<{ id: string }[]>`
+    insert into returns (number, order_id, status, resolution, refund_to, refund_amount, pickup_date, pickup_address)
+    select ${number}, id, 'received', 'refund', 'original', ${accepted ? db`total` : 0}, current_date, shipping_address from orders where id = ${order.id} returning id`
+  await db`insert into return_lines (return_id, order_line_id, quantity, reason, paid, accepted, refusal, received_quantity)
+    select ${ret!.id}, id, 1, 'Too big', unit_price, ${accepted}, ${accepted ? null : 'The item has been worn'}, 1 from order_lines where order_id = ${order.id}`
+  return number
+}
+
+/** How many messages a customer has been written. */
+const messagesTo = async (customer: { email: string; mobile: string }) => (await db<{ n: number }[]>`select count(*)::int as n from outbox where recipient in (${customer.email}, ${customer.mobile})`)[0]!.n
+
 test('a return booked by staff: an item changed to a refund, the pickup changed, then sent by the customer', async ({ page }) => {
   const customer = await newCustomer({ guest: true })
   const order = await deliveredOrder(customer, [OXFORD])
@@ -66,6 +82,68 @@ test('a return booked by staff: an item changed to a refund, the pickup changed,
   await expect(main(page).getByText('EA123456789IN').first()).toBeVisible()
   await expect(state(page)).toContainText('Awaiting the parcel')
   await look(page, 'a return the customer sends')
+})
+
+test('a pickup opened before someone else changed it is not written over theirs, and the latest is one press away', async ({ page, browser }) => {
+  const order = await deliveredOrder(await newCustomer({ guest: true }), [OXFORD])
+  const number = await book(page, order.number, 'M')
+  const priya = await (await browser.newContext({ locale: 'en-IN', timezoneId: 'Asia/Kolkata' })).newPage()
+  await openOffice(priya, `/admin/returns/${number}`)
+
+  const old = await dialog(page, 'Change pickup', 'Change pickup')
+  const hers = await dialog(priya, 'Change pickup', 'Change pickup')
+  await hers.getByLabel('Flat or house number and building').fill('Flat 4, 9 Church Street')
+  await confirm(hers, 'Save pickup')
+  await old.getByLabel('Landmark').fill('Opposite the park')
+  await old.getByRole('button', { name: 'Save pickup' }).click()
+  const refusal = old.getByRole('alert').filter({ hasText: 'Your changes were not saved.' })
+  await expect(refusal).toContainText(/Priya .+ changed this return at .+ Open the latest version to see their changes\./)
+  await refusal.getByRole('button', { name: 'Open latest version' }).click()
+  await expect(main(page).getByText('Flat 4, 9 Church Street').first()).toBeVisible()
+
+  // From the latest version it is saved, and keeps the address.
+  const again = await dialog(page, 'Change pickup', 'Change pickup')
+  await again.getByLabel('Landmark').fill('Opposite the park')
+  await confirm(again, 'Save pickup')
+  await expect(main(page).getByText('Opposite the park').first()).toBeVisible()
+  await expect(main(page).getByText('Flat 4, 9 Church Street').first()).toBeVisible()
+  await priya.context().close()
+})
+
+test('one item refunded before the new size of the other is sent: the return is still to complete, and the other can be refunded as well', async ({ page, browser }) => {
+  await setPolicies(browser, {}, { 'Delivery of the new size': 'Sent afterwards' })
+  const customer = await newCustomer({ guest: true })
+  const order = await deliveredOrder(customer, [OXFORD, POPLIN])
+  const number = await book(page, order.number, 'M')
+  await confirm(await dialog(page, 'Mark as picked up', /picked up\?$/), `Mark return ${number} as picked up`)
+  await confirm(await dialog(page, 'Mark as received', 'Receive return'), `Mark return ${number} as received`)
+  await expect(main(page).getByRole('button', { name: 'Send the new size' })).toBeVisible()
+  const refund = async () => confirm(await dialog(page, /^Refund ₹/, 'Refund return'), `Refund return ${number}`)
+  await refund()
+  await expect(state(page)).toContainText('Refunded')
+  await expect(state(page)).toContainText('Parcel to send')
+  await look(page, 'a refunded return with a new size to send')
+
+  await openOffice(page, '/admin/returns?status=to_complete', 'manager')
+  await expect(main(page).getByRole('link', { name: number }).filter({ visible: true }).first()).toBeVisible()
+  await look(page, 'the returns to complete')
+
+  await openOffice(page, `/admin/returns/${number}`, 'manager')
+  const item = await dialog(page, /^Change the outcome/, 'Change outcome')
+  await item.getByLabel('Outcome').selectOption({ label: 'Refund' })
+  await confirm(item, 'Change outcome')
+  await expect(state(page)).toContainText('Received')
+  await expect(main(page).getByText('Still to be refunded')).toBeVisible()
+  await refund()
+  await expect(state(page)).toContainText('Refunded')
+  await expect(state(page)).not.toContainText('Parcel to send')
+  await expect(main(page).getByRole('button', { name: /^Refund ₹/ })).toHaveCount(0)
+  // Each item once: the two refunds come to what was paid.
+  const paid = await db<{ amount: number }[]>`select r.amount from refunds r join returns t on t.id = r.return_id where t.number = ${number} and r.status = 'processed'`
+  expect(paid).toHaveLength(2)
+  expect(paid.reduce((t, r) => t + r.amount, 0)).toBe(order.total)
+  await look(page, 'a return refunded twice')
+  await restorePolicies(browser)
 })
 
 test('an item refused with a reason is sent back, and the return ends with nothing refunded', async ({ page }) => {
@@ -133,23 +211,33 @@ test('the owner’s return rules: a fee and a new size sent afterwards, on the s
   await expect(promise.first()).toContainText('and size exchanges')
 })
 
+test('an item not accepted that the customer does not want back is not sent, and only then is the return closed', async ({ page }) => {
+  const customer = await newCustomer({ guest: true })
+  const number = await receivedReturn(await deliveredOrder(customer, [POPLIN]), false)
+  await openOffice(page, `/admin/returns/${number}`, 'manager')
+  const before = await messagesTo(customer)
+  // The item is the customer's: the return cannot simply be closed.
+  await expect(main(page).getByRole('button', { name: 'Send back to the customer' })).toBeVisible()
+  await expect(main(page).getByRole('button', { name: 'Close without a refund' })).toHaveCount(0)
+  const kept = await dialog(page, 'The customer does not want them back', 'The customer does not want the items back')
+  await kept.getByLabel('Note').fill('Told us by phone.')
+  await confirm(kept, 'Do not send them back')
+  await expect(state(page)).toContainText('Closed')
+  await expect(main(page).getByRole('button', { name: 'Send back to the customer' })).toHaveCount(0)
+  await expect(main(page).getByText('Told us by phone.').first()).toBeVisible()
+  expect(await messagesTo(customer)).toBe(before)
+  await look(page, 'a return whose items are not sent back')
+})
+
 test('a return closed by hand says why, and tells the customer nothing', async ({ page }) => {
   const customer = await newCustomer({ guest: true })
-  const order = await deliveredOrder(customer, [POPLIN])
-  await openOffice(page, `/admin/orders/${order.number}`, 'manager')
-  const [next] = await db<{ n: number }[]>`select nextval('return_number_seq')::int as n`
-  const number = `RT-${String(next!.n).padStart(4, '0')}`
-  const [ret] = await db<{ id: string }[]>`
-    insert into returns (number, order_id, status, resolution, refund_to, refund_amount, pickup_date, pickup_address)
-    select ${number}, id, 'received', 'refund', 'original', total, current_date, shipping_address from orders where id = ${order.id} returning id`
-  await db`insert into return_lines (return_id, order_line_id, quantity, reason, paid, accepted, received_quantity) select ${ret!.id}, id, 1, 'Too big', unit_price, true, 1 from order_lines where order_id = ${order.id}`
+  const number = await receivedReturn(await deliveredOrder(customer, [POPLIN]), true)
   await openOffice(page, `/admin/returns/${number}`, 'manager')
-  const messages = async () => (await db<{ n: number }[]>`select count(*)::int as n from outbox where recipient in (${customer.email}, ${customer.mobile})`)[0]!.n
-  const before = await messages()
+  const before = await messagesTo(customer)
   await confirm(await dialog(page, 'Close without a refund', `Close return ${number} without a refund?`), `Close return ${number}`)
   await expect(state(page)).toContainText('Closed')
   await expect(toast(page, /closed/i).last()).toBeVisible()
-  expect(await messages()).toBe(before)
+  expect(await messagesTo(customer)).toBe(before)
   await look(page, 'a return closed by hand')
   await test.info().attach('closed', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })

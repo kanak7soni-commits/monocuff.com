@@ -66,13 +66,14 @@ describe('reading a file', () => {
     expect(lines.every((line) => line.stock === undefined)).toBe(true)
   })
 
-  it('takes a comma only between thousands, never for a decimal point', () => {
-    const { lines, problems } = read('A,,,,S,A-1,,,"1,5",,,,,12', 'A,,,,M,A-2,,,"12,0",,,,,12', 'A,,,,L,A-3,,,"1,250",,,,,12')
+  it('takes a comma only between thousands, never for a decimal point, and no point between thousands', () => {
+    const { lines, problems } = read('A,,,,S,A-1,,,"1,5",,,,,12', 'A,,,,M,A-2,,,"12,0",,,,,12', 'A,,,,L,A-3,,,"1,250",,,,,12', 'A,,,,XL,A-4,,,1.000,,,,,12', 'A,,,,XXL,A-5,,,15.00,,,,,12')
     expect(problems.map(({ row, message }) => [row, message])).toEqual([
       [2, 'The stock “1,5” is not a whole number from 0 to 9,999.'],
       [3, 'The stock “12,0” is not a whole number from 0 to 9,999.'],
+      [5, 'The stock “1.000” is not a whole number from 0 to 9,999.'],
     ])
-    expect(lines.map((line) => line.stock)).toEqual([undefined, undefined, 1250])
+    expect(lines.map((line) => line.stock)).toEqual([undefined, undefined, 1250, undefined, 15])
   })
 
   it('refuses a workbook, a file without the columns it needs, an empty one and one too long', () => {
@@ -104,6 +105,24 @@ describe('the prices a product’s rows ask for', () => {
     expect(pricesAsked([line(4, 'free', '')], now)).toMatchObject({ ok: false, problems: [{ row: 4 }] })
     expect(pricesAsked([line(4, '900', '999')], now)).toEqual({ ok: false, problems: [{ row: 4, message: 'The sale price must be lower than the price.' }] })
     for (const price of ['1099,00', '10,99', '1,2990']) expect(pricesAsked([line(4, price)], now)).toEqual({ ok: false, problems: [{ row: 4, message: 'Enter a whole number of rupees, for example 1,199.' }] })
+  })
+
+  it('name the shop’s own figure when it keeps the one typed from being used and the row does not show it', () => {
+    const beside = (row: SheetLine, shop = now) => pricesAsked([row], shop)
+    const refusal = (message: string) => ({ ok: false, problems: [{ row: 4, message }] })
+    // A sale set since the download; a file with no Sale price column.
+    const tooLow = refusal('The price must be higher than its sale price, which is ₹999 now.')
+    expect(beside(line(4, '950', '', { price: '1299', salePrice: '' }))).toEqual(tooLow)
+    expect(beside(line(4, '999', '899', { price: '1299', salePrice: '899' }))).toEqual(tooLow)
+    expect(beside(line(4, '950'))).toEqual(tooLow)
+    // A price lowered since; a file with no Price column, or a blank price.
+    const tooHigh = refusal('The sale price must be lower than its price, which is ₹1,099 now.')
+    const lowered = { price: 1_099_00, salePrice: 999_00 }
+    expect(beside(line(4, '1299', '1199', { price: '1299', salePrice: '999' }), lowered)).toEqual(tooHigh)
+    expect(beside(line(4, undefined, '1099'), lowered)).toEqual(tooHigh)
+    // Any other fault of the figure typed is named as it is.
+    expect(beside(line(4, 'free'))).toEqual(refusal('Enter a whole number of rupees, for example 1,199.'))
+    expect(beside(line(4, undefined, 'none'), lowered)).toMatchObject(refusal(expect.stringContaining('Enter a whole number of rupees')))
   })
 
   describe('of a file that says what was downloaded', () => {

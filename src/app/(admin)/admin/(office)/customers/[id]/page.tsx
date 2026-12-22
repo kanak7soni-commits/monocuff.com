@@ -6,6 +6,7 @@ import { addCustomerNoteAction, eraseCustomerAction, setCustomerCodAction, withd
 import { countLabel, formatDay } from '@/lib/admin-format'
 import { inSentence } from '@/lib/admin-orders'
 import { signInWays } from '@/lib/admin-customers'
+import { asSeen } from '@/lib/admin-products'
 import { hrefWith } from '@/lib/admin-query'
 import { formatFullDate } from '@/lib/dates'
 import { orderSourceLabel } from '@/lib/office-orders'
@@ -96,7 +97,7 @@ async function CustomerOffice({ params }: { params: Params }) {
         actions={
           <>
             <WriteToCustomer about="customer" reference={customer.id} email={customer.email} mobile={whatsapp ? customer.mobile : null} subject="" />
-            {canEdit && !guest ? <EditCustomer id={customer.id} name={customer.name ?? ''} mobile={customer.mobile ? formatMobile(customer.mobile).replace(/^\+91 /, '') : ''} email={customer.email ?? ''} emailSignsIn={customer.emailSignsIn} /> : null}
+            {canEdit && !guest ? <EditCustomer id={customer.id} seen={asSeen(customer.name, customer.mobile, customer.email)} name={customer.name ?? ''} mobile={customer.mobile ? formatMobile(customer.mobile).replace(/^\+91 /, '') : ''} email={customer.email ?? ''} emailSignsIn={customer.emailSignsIn} /> : null}
           </>
         }
         description={`${guest ? 'First ordered' : 'Customer since'} ${formatFullDate(customer.joinedAt)}. ${countLabel(customer.totals.orders, 'order')}${

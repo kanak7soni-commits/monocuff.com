@@ -80,6 +80,7 @@
 .outcome dd {
   margin: 0;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 /* On touch screens each choice keeps a target of 44 px to itself. */

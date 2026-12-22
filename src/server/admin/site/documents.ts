@@ -204,7 +204,7 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
         ? `${definition.label} ${definition.drafts ? 'published' : 'saved'}.`
         : at
           ? `${definition.label} scheduled. ${scheduledLine(at)}`
-          : `${definition.label} draft saved. ${due ? scheduledLine(due) : verdict.finished ? 'Publish it to update the shop.' : UNFINISHED_LINE}`,
+          : `${definition.label} draft saved. ${due ? scheduledLine(due) : verdict.finished ? (definition.publishLine ?? 'Publish it to update the shop.') : UNFINISHED_LINE}`,
     }
   })
   // A time set or moved too: the shop's cached reads end at the next one.
@@ -363,7 +363,7 @@ export async function restoreDocument(actor: Actor, key: DocumentKey, revisionId
       version: next,
       value: verdict.value,
       notes: verdict.notes,
-      message: live ? `${definition.label}: version ${revision.version} restored.` : `${definition.label}: version ${revision.version} restored as a draft. ${row.scheduledAt ? 'It is no longer scheduled. ' : ''}${verdict.finished ? 'Publish it to update the shop.' : UNFINISHED_LINE}`,
+      message: live ? `${definition.label}: version ${revision.version} restored.` : `${definition.label}: version ${revision.version} restored as a draft. ${row.scheduledAt ? 'It is no longer scheduled. ' : ''}${verdict.finished ? (definition.publishLine ?? 'Publish it to update the shop.') : UNFINISHED_LINE}`,
     }
   })
   if (result.ok && live) {

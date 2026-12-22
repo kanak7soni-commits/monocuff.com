@@ -1,5 +1,5 @@
 {
-  "id": "76571703-d6c3-4eea-87f3-79140c6b29a5",
+  "id": "9b5a895a-32da-40e6-adc2-0e836292bfc8",
   "prevId": "8b390db8-f1f0-42eb-aac4-5bcc6877c489",
   "version": "7",
   "dialect": "postgresql",
@@ -2513,52 +2513,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.opening_checks": {
-      "name": "opening_checks",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "staff_id": {
-          "name": "staff_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "opening_checks_staff_id_staff_id_fk": {
-          "name": "opening_checks_staff_id_staff_id_fk",
-          "tableFrom": "opening_checks",
-          "tableTo": "staff",
-          "columnsFrom": [
-            "staff_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.order_lines": {
       "name": "order_lines",
       "schema": "",
@@ -3336,22 +3290,6 @@
           "method": "btree",
           "with": {}
         },
-        "orders_placed_idx": {
-          "name": "orders_placed_idx",
-          "columns": [
-            {
-              "expression": "placed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"orders\".\"placed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "orders_discount_idx": {
           "name": "orders_discount_idx",
           "columns": [
@@ -3618,6 +3556,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "product_slug": {
+          "name": "product_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

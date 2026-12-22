@@ -314,7 +314,7 @@ export function CollectionEditor(props: CollectionEditorProps) {
 
             <Part id={`${uid}empty`} title="Empty collection message" hint="Shown when the collection has no products.">
               <p className={styles.preview}>{empty.title}</p>
-              <p>{empty.text}</p>
+              <p className={styles.shows}>{empty.text}</p>
               <p className={styles.note}>
                 This message is shared by all collections. Edit it in <EditorLink href="/admin/site/collections/shared">Filters and empty collections</EditorLink>.
               </p>

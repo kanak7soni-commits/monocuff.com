@@ -249,7 +249,7 @@ export const TOLD = {
     ),
     signOff: { label: 'Closing words of every email', read: messageWords },
     senderName: followed('Sender’s name', 'The store name'),
-    replyTo: followed('Address for replies', 'The customer care email address'),
+    replyTo: followed('Reply address', 'The customer care email address'),
     footer: { label: 'Line at the foot of every email', read: messageWords },
   },
   'size-charts': {

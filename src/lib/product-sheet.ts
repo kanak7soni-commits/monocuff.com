@@ -130,9 +130,9 @@ export interface SheetProblem {
 
 export type SheetRead = { ok: true; lines: SheetLine[]; problems: SheetProblem[] } | { ok: false; message: string }
 
-/** "12", "12.0" and "1,200" → a whole number; null for anything else. */
+/** "12", "12.00" and "1,200" → a whole number; null for anything else, "1.200" with its point between thousands too. */
 function wholeNumber(text: string): number | null {
-  const plain = withoutSeparators(text.replace(/\s/g, ''))?.replace(/\.0+$/, '')
+  const plain = withoutSeparators(text.replace(/\s/g, ''))?.replace(/\.0{1,2}$/, '')
   return plain && /^\d{1,9}$/.test(plain) ? Number(plain) : null
 }
 
@@ -241,5 +241,17 @@ export function pricesAsked(lines: readonly SheetLine[], now: OfficePrices): { o
   if (parsed.success) return { ok: true, prices: parsed.data }
   const problem = parsed.error.issues[0]!
   const line = asked.get(problem.path[0] === 'price' ? 'price' : 'salePrice') ?? [...asked.values()][0]!
-  return { ok: false, problems: [{ row: line.row, message: problem.message }] }
+  return { ok: false, problems: [{ row: line.row, message: besideShopFigure(line, asked, inShop) ?? problem.message }] }
+}
+
+/**
+ * Why a price or a sale price cannot be used beside the shop's own figure for the other, naming that
+ * figure where the row does not show it: a sale set since the download, a column left out. Otherwise null.
+ */
+function besideShopFigure(line: SheetLine, asked: ReadonlyMap<keyof OfficePrices, SheetLine>, inShop: { price: Paise | null; salePrice: Paise | null }): string | null {
+  const unseen = (field: keyof OfficePrices) => (asked.has(field) || amountIn(line[field] ?? '') === inShop[field] ? null : inShop[field])
+  const [price, salePrice] = [unseen('price'), unseen('salePrice')]
+  if (salePrice !== null && (amountIn(line.price ?? '') ?? Infinity) <= salePrice) return `The price must be higher than its sale price, which is ${formatINR(salePrice)} now.`
+  if (price !== null && (amountIn(line.salePrice ?? '') ?? 0) >= price) return `The sale price must be lower than its price, which is ${formatINR(price)} now.`
+  return null
 }

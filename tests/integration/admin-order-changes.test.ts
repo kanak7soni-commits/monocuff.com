@@ -570,6 +570,15 @@ describe('putting a step right', () => {
     expect(istDateTimeValue(new Date(scan.at))).toBe(at)
   })
 
+  it('names the new courier in the tracking, also of a parcel sent when it still read “Shipped with”', async () => {
+    const order = await place([{ id: (await size('the-poplin-shirt', 'White', 'M')).id }], 'card')
+    await dispatch(order.number)
+    const before = (await parcelOf(order.id)).events.map((e) => (e.label === 'Dispatched with Delhivery' ? { ...e, label: 'Shipped with Delhivery' } : e))
+    await db.update(shipments).set({ events: before }).where(eq(shipments.orderId, order.id))
+    expect(await changeParcel(await actor('assistant'), { number: order.number, carrier: 'Blue Dart', awb: nextAwb(), reason: 'Label misread' })).toMatchObject({ ok: true })
+    expect((await parcelOf(order.id)).events.map((e) => e.label)).toEqual(['Packed', 'Dispatched with Blue Dart'])
+  })
+
   it('withdraws a refund that waits, or pays it to a UPI ID instead', async () => {
     const m = await size('the-poplin-shirt', 'White', 'M')
     const order = await place([{ id: m.id, quantity: 3 }], 'card')

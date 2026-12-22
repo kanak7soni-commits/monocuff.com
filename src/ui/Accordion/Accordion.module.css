@@ -29,6 +29,10 @@
   content: '';
 }
 
+.title {
+  overflow-wrap: anywhere;
+}
+
 .summary:hover .title {
   text-decoration: underline;
   text-decoration-thickness: 1px;

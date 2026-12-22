@@ -123,6 +123,7 @@
   align-items: center;
   gap: var(--s-1) var(--s-2);
   font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
 }
 
 .rowLink {

@@ -439,7 +439,7 @@ const PROVIDER_DID_NOT_ANSWER = 'The payment provider did not confirm the refund
  * transaction (no row stays locked while it answers), then marks it paid and writes the customer's
  * message in one transaction. The refund's id is the provider's idempotency key, so asking again
  * after a failure, or two people paying at once, never pays twice. If the provider does not
- * answer, the refund stays as to pay ("Refund to pay" on the order) and can be paid later.
+ * answer, the refund stays unpaid ("Refund due" on the order) and can be paid later.
  */
 async function payThroughProvider(actor: Actor, refundId: string, now: Date): Promise<RefundOutcome> {
   const [refund] = await db.select().from(refunds).where(eq(refunds.id, refundId))

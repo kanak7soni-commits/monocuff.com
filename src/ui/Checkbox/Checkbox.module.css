@@ -57,6 +57,7 @@
 }
 
 .label {
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

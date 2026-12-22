@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { isMessageKind, isMessageOn, isReworded, messageKind } from '@/lib/site/messages'
+import { isMessageKind, isMessageOn, isReworded, messageKind, messagesNotInUse } from '@/lib/site/messages'
 import { PageHeader } from '@/ui/admin/PageHeader'
 import { Chip } from '@/ui/admin/StatusChip'
 import { Skeleton } from '@/ui/Skeleton'
 import { loadWording, WORDING_PATH } from '../load'
+import { NotInUse } from '../NotInUse'
 import { MessageEditor } from './MessageEditor'
 
 export const metadata: Metadata = { title: 'Message wording' }
@@ -35,11 +36,12 @@ async function Screen({ params }: { params: Promise<{ kind: string }> }) {
         description={kind.when}
         status={
           <>
-            {isReworded(published, key) ? <Chip tone="positive">Changed</Chip> : null}
+            {messagesNotInUse(published).includes(key) ? <Chip tone="attention">Original in use</Chip> : isReworded(published, key) ? <Chip tone="positive">Changed</Chip> : null}
             {isMessageOn(published, key) ? null : <Chip tone="neutral">Off</Chip>}
           </>
         }
       />
+      <NotInUse published={published} part={key} />
       <MessageEditor kindKey={key} screen={screen} sample={samples[key]} />
     </>
   )

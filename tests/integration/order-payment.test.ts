@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asBrowser, jar } from './setup'
 import { actor, deliver, nextAwb, orderOf, packAndShip, place, sent, variant, type Placed } from './office-orders'
 import { wordsOf } from './page-words'
-import { DeliverySteps, OrderActions } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
+import { DeliverySteps, ItemSteps, OrderActions } from '@/app/(admin)/admin/(office)/orders/[number]/steps'
 import { PaymentFact } from '@/app/(shop)/account/orders/[number]/PaymentFact'
 import { formatDayMonth } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
@@ -130,6 +130,19 @@ describe('cancelling an order', () => {
     expect(await steps(order)).toContain(`Cancelling closes the order. ${PAID_BACK}`)
   })
 
+  it('whose payment has been refunded in full tells the customer so, not that nothing was charged', async () => {
+    const arjun = await actor('manager')
+    const about = async (order: Placed) => (await sent(order.email, 'order-cancelled')).map((m) => m.body)
+    const unpaid = await place([{ id: await poplin() }], { method: 'cod' })
+    expect(await cancelOrder(arjun, { number: unpaid.number, reason: 'customer' })).toMatchObject({ ok: true })
+    expect(await about(unpaid)).toEqual([expect.stringContaining('has been cancelled at your request. You have not been charged.')])
+
+    const order = await place([{ id: await poplin() }])
+    expect(await issueRefund(arjun, { number: order.number, amount: String(order.total / 100), reason: 'other', method: 'original' })).toMatchObject({ ok: true })
+    expect(await cancelOrder(arjun, { number: order.number, reason: 'customer' })).toMatchObject({ ok: true })
+    expect(await about(order)).toEqual([expect.stringContaining(`has been cancelled at your request. Your payment of ${formatINR(order.total)} has been refunded in full.`)])
+  })
+
   it('whose refund the payment provider has not confirmed yet tells staff and the customer of that one', async () => {
     const order = await place([{ id: await poplin() }])
     const arjun = await actor('manager')
@@ -141,5 +154,20 @@ describe('cancelling an order', () => {
     const [email] = await sent(order.email, 'order-cancelled')
     expect(email!.body).toContain(`We will refund ${paid} to your card ending 1111 within ${window}`)
     expect(email!.body).not.toContain('You have not been charged')
+  })
+
+  it('in part, while it is to be paid on delivery, lowers what is collected and leaves a late payment out of it', async () => {
+    const order = await place([{ id: await poplin(), quantity: 2 }], { method: 'cod' })
+    const [late] = await db
+      .insert(payments)
+      .values({ orderId: order.id, provider: 'test', method: 'upi', amount: order.total, status: 'cancelled', upiId: 'meera@okicici', events: [{ at: new Date().toISOString(), type: 'created' }] })
+      .returning()
+    await applyPaymentOutcome(late!.id, { kind: 'captured' })
+    const detail = (await getOrderDetail(order.number))!
+    const dialog = wordsOf(ItemSteps({ detail, line: detail.lines[0]!, sizes: [], role: 'manager', reach: { email: true, mobile: 'by SMS' } }))
+    expect(dialog).toContain('The amount to collect on delivery is reduced.')
+    expect(dialog).not.toContain('refund')
+    expect(await cancelItem(await actor('manager'), { number: order.number, line: detail.lines[0]!.id, quantity: '1', reason: 'customer', restock: 'on' })).toMatchObject({ ok: true, message: expect.stringContaining('The amount to collect is now ') })
+    expect(await db.select().from(refunds).where(eq(refunds.orderId, order.id))).toEqual([])
   })
 })
