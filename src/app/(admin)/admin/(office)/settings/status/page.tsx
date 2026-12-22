@@ -27,8 +27,9 @@ export default function ShopStatusPage() {
 
 async function Editor() {
   const { document, state, history, readOnly } = await loadSettingsScreen('status', '/admin/settings/status')
-  // A shop that has opened by itself shows as open, and one that has closed by itself as closed from now; a closing still to come as it is planned.
+  // A shop that has opened by itself shows as open, and one that has closed by itself as closed from now; a closing
+  // still to come as it is planned. A time that has passed is left out, so it is not offered for the next closing.
   const { planned, ...now } = statusAt(document.value, new Date())
-  const status = planned ? { ...now, mode: planned } : { ...now, startsAt: null }
+  const status = planned ? { ...now, mode: planned } : { ...now, startsAt: null, opensAt: now.mode === 'open' ? null : now.opensAt }
   return <StatusEditor fields={statusToForm(status)} version={document.info.version} state={state} history={history} readOnly={readOnly} />
 }

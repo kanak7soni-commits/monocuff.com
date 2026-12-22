@@ -51,7 +51,7 @@ const SCREEN_WORDS: Partial<Record<AdminSectionKey, string>> = {
   'site-wording': 'text messages words 404',
   'site-photographs': 'images pictures library upload',
   'site-addresses': 'redirect url link moved',
-  'settings-status': 'open close closed holiday maintenance pause stop orders launch opening soon coming',
+  'settings-status': 'open close closed closing schedule holiday maintenance pause stop orders launch opening soon coming',
   'settings-store': 'brand identity seo google',
   'settings-contact': 'company address business phone tax',
   'settings-policies': 'rules fees returns payment terms',

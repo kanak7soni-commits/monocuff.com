@@ -61,10 +61,10 @@ async function variantOf(slug: string, size: string) {
   return row!.id
 }
 
-/** Sets the status as the office stores it, without the office's own checks. */
 const visit = (path: string, init: { method?: string; cookie?: string } = {}) =>
   proxy(new NextRequest(`https://shop.example${path}`, { method: init.method, headers: init.cookie ? { cookie: init.cookie } : {} }))
 
+/** Sets the status as the office stores it, without the office's own checks. */
 async function setStatus(status: Partial<ShopStatus>) {
   const { value } = await readDocument('settings.status')
   await db.update(siteDocuments).set({ published: { ...value, ...status } }).where(eq(siteDocuments.key, 'settings.status'))

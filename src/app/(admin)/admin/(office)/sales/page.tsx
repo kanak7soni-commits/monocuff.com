@@ -109,7 +109,7 @@ async function Sales({ searchParams }: { searchParams: Promise<SearchParamsRecor
           <>
             <ProductsSold products={products} />
             <p className={styles.notes}>
-              Amounts are after discounts and include GST. {total.fees ? <>Delivery and cash on delivery fees, {rupees(total.fees)} in all, are not among them. </> : null}Returned counts the
+              Amounts are after discounts and include GST. {total.fees ? <>Delivery and cash on delivery fees, {rupees(total.fees)} in all, are not included. </> : null}Returned counts the
               items of these orders that have come back since, for a refund or another size; refunds are not taken off the amounts.
             </p>
           </>

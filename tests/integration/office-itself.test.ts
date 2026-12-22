@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process'
 import { eq } from 'drizzle-orm'
 import { createElement, type ReactNode } from 'react'
 import { prerender } from 'react-dom/static'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { place, variant } from './office-orders'
 import CustomersPage from '@/app/(admin)/admin/(office)/customers/page'
@@ -10,10 +10,14 @@ import CustomerPage from '@/app/(admin)/admin/(office)/customers/[id]/page'
 import OverviewPage from '@/app/(admin)/admin/(office)/page'
 import ContactPage from '@/app/(admin)/admin/(office)/settings/contact/page'
 import SettingsPage from '@/app/(admin)/admin/(office)/settings/page'
+import StatusPage from '@/app/(admin)/admin/(office)/settings/status/page'
+import ClosedPreview from '@/app/(admin)/admin/(preview)/preview/closed/page'
+import Closed from '@/app/(closed)/closed/page'
 import { guestRef } from '@/lib/admin-customers'
 import { historyDetail } from '@/lib/admin-history'
 import type { OpeningKey } from '@/lib/before-opening'
 import { formatINR } from '@/lib/money'
+import type { ShopStatus } from '@/lib/site/shop-status'
 import { startingSettings } from '@/lib/site/starting-settings'
 import { listActions } from '@/server/admin/audit'
 import { subjectsOf } from '@/server/admin/audit-subjects'
@@ -28,7 +32,7 @@ import { clearSampleData } from '@/server/admin/sample-data'
 import { saveDocument } from '@/server/admin/site/documents'
 import { deactivateStaff } from '@/server/admin/staff'
 import { db } from '@/server/db/client'
-import { discounts, openingChecks, productImages, products, rateLimitHits, staff } from '@/server/db/schema'
+import { discounts, openingChecks, productImages, products, rateLimitHits, siteDocuments, staff } from '@/server/db/schema'
 
 /*
  * The office itself, against a real database: what each role is shown (the pages are drawn, as the
@@ -205,7 +209,7 @@ describe('Before you open', () => {
     expect(await openingList()).toBeNull()
     expect(await pageFor('owner', OverviewPage)).not.toContain('Before you open')
     const settings = await pageFor('owner', SettingsPage)
-    expect(settings).toMatch(new RegExp(`${left} things to do before your first order\\. The list was hidden today at .* by Priya Nair\\.`))
+    expect(settings).toMatch(new RegExp(`${left} still to do before your first order\\. The list was hidden today at .* by Priya Nair\\.`))
     expect(settings).toContain('Show the list on Overview')
     expect(await pageFor('manager', SettingsPage)).not.toContain('Show the list on Overview')
 
@@ -214,5 +218,43 @@ describe('Before you open', () => {
     expect(await pageFor('owner', OverviewPage)).toContain('Before you open')
     // What was confirmed is still confirmed.
     expect(await db.select({ key: openingChecks.key }).from(openingChecks)).toEqual([{ key: 'couriers' }])
+  })
+})
+
+describe('the page of a closed shop', () => {
+  const from = '2099-12-26T15:30:00.000Z'
+  const until = '2099-12-28T04:30:00.000Z'
+  const opens = 'We will be open from Monday 28 December at 10 am.'
+  const keep = (status: Partial<ShopStatus>) => db.update(siteDocuments).set({ published: { ...startingSettings.status, ...status } }).where(eq(siteDocuments.key, 'settings.status'))
+  afterEach(async () => {
+    await keep({})
+  })
+
+  it('says when the shop opens from its first minute, though the status kept from before a planned closing still says open', async () => {
+    await keep({ mode: 'closed', heading: 'Closed for Diwali', startsAt: from, opensAt: until })
+    const page = await pageFor('owner', Closed)
+    expect(page).toContain('Closed for Diwali')
+    expect(page).toContain(opens)
+  })
+
+  it('is previewed with what is typed, to the last of its 300 characters, and what is saved for what cannot be kept', async () => {
+    const saved = 'We are closed for the festival and will be back shortly.'
+    await keep({ message: saved })
+    const preview = (typed: Record<string, string>) => pageFor('owner', () => createElement(ClosedPreview, { searchParams: Promise.resolve(typed) }))
+    const long = `${'We are getting ready for you. '.repeat(9)}See you soon.`
+    const page = await preview({ heading: 'Opening soon', message: long, opensAt: '2099-12-28T10:00' })
+    for (const words of ['Opening soon', long, opens]) expect(page).toContain(words)
+    // A message still too short is not shown, and the heading typed above it is.
+    const early = await preview({ heading: 'Opening soon', message: 'We', opensAt: '' })
+    expect(early).toContain('Opening soon')
+    expect(early).toContain(saved)
+    expect(early).not.toContain('We will be open from')
+  })
+
+  it('is not offered the last closing’s dates again once the shop has opened by itself', async () => {
+    await keep({ mode: 'closed', startsAt: '2026-10-01T04:30:00.000Z', opensAt: '2026-10-02T04:30:00.000Z' })
+    const html = await asBrowser(office.owner, async () => new Response((await prerender(createElement(StatusPage))).prelude).text())
+    expect(html).toMatch(/value="open"[^>]*checked|checked[^>]*value="open"/)
+    expect(html).not.toContain('2026-10-0')
   })
 })

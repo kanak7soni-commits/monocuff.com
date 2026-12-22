@@ -8,10 +8,10 @@ const WAIT_MS = 15_000
 /** What someone does who has started on the page themselves: they are not moved any more. */
 const STARTED = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 
-/** The part with this id where it can be seen, any disclosure around it opened; null while it has not arrived, or is on a page the router keeps hidden. */
+/** The part with this id where it can be seen, any disclosure around it opened; null while it has not arrived, waits in a form that is not ready (OfficeForm: it takes no focus yet), or is on a page the router keeps hidden. */
 function partOnPage(id: string): HTMLElement | null {
   const part = document.getElementById(id)
-  if (!part) return null
+  if (!part || part.closest('[inert]')) return null
   for (let around = part.closest('details'); around; around = around.parentElement?.closest('details') ?? null) around.open = true
   return part.getClientRects().length ? part : null
 }
@@ -45,7 +45,8 @@ export function GoToPart() {
   const pathname = usePathname()
 
   useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1))
+    // Every id of the office is plain letters, digits and hyphens, so an address needs no decoding.
+    const id = window.location.hash.slice(1)
     if (!id || goToPart(id)) return
     const arrivals = new MutationObserver(() => {
       if (goToPart(id)) stop()
@@ -56,7 +57,7 @@ export function GoToPart() {
       clearTimeout(timer)
       for (const event of STARTED) window.removeEventListener(event, stop)
     }
-    arrivals.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] })
+    arrivals.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'inert'] })
     for (const event of STARTED) window.addEventListener(event, stop, { passive: true })
     return stop
   }, [pathname])

@@ -142,7 +142,7 @@ async function canRecover(): Promise<boolean> {
 
 /** The line somebody confirms or takes back, or why they cannot. */
 function lineFor(actor: Actor, raw: unknown): { ok: true; key: OpeningKey } | AdminFailure {
-  if (!isOpeningKey(raw) || !openingItem(raw).confirm) return refused('This is not on the list any more. Please reload the page.')
+  if (!isOpeningKey(raw) || !openingItem(raw).confirm) return refused('This is no longer on the list. Please reload the page.')
   const { permission } = openingItem(raw)
   return can(actor.role, permission) ? { ok: true, key: raw } : refused(refusalFor(permission))
 }
