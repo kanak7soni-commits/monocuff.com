@@ -320,7 +320,7 @@ test('on a phone, filters and a product’s choices read in full, and the small 
   test.skip(testInfo.project.name !== 'phone', 'Only a phone cuts the choices off and is used by touch.')
   await signIn(page, 'manager', '/admin/newsletter')
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
-  expect(await choicesThatDoNotFit(page.getByLabel('Showing'))).toEqual([])
+  expect(await choicesThatDoNotFit(page.getByLabel('Status', { exact: true }))).toEqual([])
 
   await page.goto('/admin/products/the-pinstripe-shirt/details')
   const details = page.getByRole('form', { name: 'Product details' })
