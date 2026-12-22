@@ -196,6 +196,41 @@ test('a campaign page: begun as an unfinished draft, finished with a button and 
   await shop.close()
 })
 
+test('ordinary words stay whole in the office’s tables, and no table runs under the column beside it', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'The test sets its own widths.')
+  await openOffice(page, '/admin/categories', 'manager')
+  /** The names and controls of the tables whose words run over two lines inside a word. */
+  const broken = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('main th[scope="row"] a, main td button, main td summary')].flatMap((e) => {
+        const texts = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
+        const found: string[] = []
+        for (let text = texts.nextNode() as Text | null; text; text = texts.nextNode() as Text | null) {
+          if (text.parentElement!.closest('.visually-hidden, dialog')) continue
+          for (const word of text.data.matchAll(/[A-Za-z]{2,12}/g)) {
+            const range = document.createRange()
+            range.setStart(text, word.index)
+            range.setEnd(text, word.index + word[0].length)
+            if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(word[0])
+          }
+        }
+        return found
+      }),
+    )
+  for (const path of ['/admin/categories', '/admin/fabrics', '/admin/products', '/admin/products/the-oxford-shirt']) {
+    await page.goto(path)
+    await expect(page.locator('main table').first()).toBeVisible()
+    for (const width of [768, 1080, 1280]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await broken(), `${path} at ${width}`).toEqual([])
+      const beyond = await page.evaluate(() =>
+        [...document.querySelectorAll('main table')].filter((t) => t.getClientRects().length && t.getBoundingClientRect().right > t.parentElement!.getBoundingClientRect().right + 1).length,
+      )
+      expect(beyond, `${path} at ${width}`).toBe(0)
+    }
+  }
+})
+
 test('one long word keeps to the width of a phone: in a campaign page, in its editor and in the menu', async ({ page, browser }, testInfo) => {
   test.slow()
   const slug = `long-words-${testInfo.project.name}`

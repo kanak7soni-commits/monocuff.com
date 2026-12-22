@@ -17,7 +17,8 @@
   margin-bottom: var(--s-7);
 }
 
-@media (min-width: 1080px) {
+/* From 1280px, as on an order: below it the sizes table has no room beside the price and would run under it. */
+@media (min-width: 1280px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
   }
