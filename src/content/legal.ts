@@ -47,7 +47,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'About us', id: 'about-us' },
       {
         type: 'p',
-        text: `This website is operated by ${f.legalName}, a company registered in India, with its registered office at ${f.registeredOffice}. Our GSTIN is ${f.gstin}. We manufacture the clothing offered on this website and sell it under our own brand name. In these terms, “we”, “us” and “our” refer to ${f.legalName}, and “you” refers to the person placing the order.`,
+        text: `This website is operated by ${f.legalName}, a company registered in India, with its registered office at ${f.registeredOffice}. Our GSTIN is ${f.gstin}. ${f.clothingMade} In these terms, “we”, “us” and “our” refer to ${f.legalName}, and “you” refers to the person placing the order.`,
       },
       {
         type: 'p',

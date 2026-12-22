@@ -35,7 +35,9 @@ export default function AddressesPage() {
 async function Addresses() {
   const user = await requireAccount('/account/addresses')
   const [addresses, settings] = await Promise.all([listAddresses(), getSettings()])
-  const typed = user.mobile ? `${user.mobile.slice(3, 8)} ${user.mobile.slice(8)}` : ''
+  // An account opened by email has no number of its own: the default address's is the likely one.
+  const mobile = user.mobile ?? (addresses.find((a) => a.isDefault) ?? addresses[0])?.mobile
+  const typed = mobile ? `${mobile.slice(3, 8)} ${mobile.slice(8)}` : ''
   return <AddressBook initial={addresses} defaults={{ fullName: user.name ?? '', mobile: typed }} max={MAX_ADDRESSES} mobileHint={mobileNumberHint(settings)} />
 }
 

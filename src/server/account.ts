@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ReturnStatus } from '@/lib/admin-orders'
 import type { PaymentMethod } from '@/lib/order-summary'
@@ -197,6 +197,29 @@ export async function listAddresses(): Promise<SavedAddress[]> {
   const user = await getSignedInUser()
   if (!user) return []
   return (await ownAddresses(user.id)).map(toSaved)
+}
+
+/** How an account is signed in to: with a mobile number, or with an email address. */
+export type SignsInWith = 'mobile' | 'email'
+
+/**
+ * Whether orders placed with the number or address this account signs in with are in another
+ * account, and how that one signs in: told to a customer who has none here, and may have signed in
+ * the other way before. Null when there are none.
+ */
+export async function ordersInAnotherAccount(): Promise<{ placedWith: SignsInWith; signsInWith: SignsInWith } | null> {
+  const user = await getSignedInUser()
+  if (!user) return null
+  const confirmed = [...(user.mobile ? [eq(orders.mobile, user.mobile)] : []), ...(user.email && user.emailVerifiedAt ? [eq(orders.email, user.email)] : [])]
+  if (!confirmed.length) return null
+  const [other] = await db
+    .select({ mobile: orders.mobile, theirMobile: users.mobile })
+    .from(orders)
+    .innerJoin(users, eq(users.id, orders.userId))
+    .where(and(ne(orders.userId, user.id), ne(orders.status, 'pending_payment'), or(...confirmed)))
+    .orderBy(desc(orders.createdAt))
+    .limit(1)
+  return other ? { placedWith: user.mobile && other.mobile === user.mobile ? 'mobile' : 'email', signsInWith: other.theirMobile ? 'mobile' : 'email' } : null
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

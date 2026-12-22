@@ -343,7 +343,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, versio
             </Field>
           </div>
           <div className={styles.grid}>
-            <Field id={`${id}-makerName`} label="Manufacturer or packer" optional hint="Enter only if another company makes or packs the product. Leave blank to show the store’s own details." error={e.makerName}>
+            <Field id={`${id}-makerName`} label="Manufacturer or packer" optional hint="Enter only if this product has a different manufacturer. Leave blank to use the details in Settings, Contact and legal." error={e.makerName}>
               {(f) => <TextInput {...f} name="makerName" defaultValue={initial.makerName} maxLength={120} autoComplete="off" />}
             </Field>
             <Field id={`${id}-makerAddress`} label="Manufacturer’s address" optional hint="Include the city, state and PIN code. For imported goods, enter the importer’s name and address in these two fields." error={e.makerAddress}>

@@ -176,6 +176,7 @@ export interface NewProductDefaults {
   gstRule?: GstRule
   sizeSystem?: SizeSystem
   fabricId?: number
+  countryOfOrigin?: string
   care?: CareInstruction[]
   careNote?: string
 }

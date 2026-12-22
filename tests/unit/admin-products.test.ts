@@ -8,6 +8,7 @@ import {
   imageDetailsSchema,
   ledgerReason,
   lines,
+  newProductSchema,
   newProductValues,
   notReadyLine,
   officePrices,
@@ -290,6 +291,14 @@ describe('a new product', () => {
       sizeSystem: 'one-size',
       fabricId: 2,
     })
+  })
+
+  it('is made in India unless its category says otherwise', () => {
+    expect(newProductValues({ slug: 'oxford-shirts', newProduct: null }).countryOfOrigin).toBe('India')
+    const entered = newProductSchema.parse({ hsn: '62052000', gstKind: 'apparel', sizeSystem: 'shirt', care: [], countryOfOrigin: ' Portugal ' })
+    expect(entered.countryOfOrigin).toBe('Portugal')
+    expect(newProductValues({ slug: 'oxford-shirts', newProduct: entered }).countryOfOrigin).toBe('Portugal')
+    expect(newProductSchema.parse({ hsn: '62052000', gstKind: 'apparel', sizeSystem: 'shirt', care: [], countryOfOrigin: '' })).not.toHaveProperty('countryOfOrigin')
   })
 
   it('takes an HSN code typed with spaces', () => {

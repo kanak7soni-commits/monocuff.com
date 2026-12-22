@@ -98,6 +98,8 @@ export const TOLD = {
     registeredOffice: text('Registered office'),
     gstin: text('GSTIN'),
     cin: text('CIN'),
+    'maker.name': text('Manufacturer'),
+    'maker.address': text('Manufacturer’s address'),
     upiPayee: text('UPI ID for payments'),
     'invoice.prefix': text('Invoice number prefix'),
     'invoice.pan': text('PAN'),

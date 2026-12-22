@@ -101,6 +101,19 @@ describe('contact settings', () => {
     expect(factsFollowing('contact', 'cin')).toEqual(['cin'])
   })
 
+  it('takes a manufacturer with an address, and the terms say who makes the clothing', () => {
+    expect(problems({ 'maker.name': 'Kaveri Garments' })).toEqual({ 'maker.address': 'Enter the manufacturer’s address, or clear the name.' })
+    expect(problems({ 'maker.address': '14 Mill Road, Tiruppur 641601' })).toEqual({ 'maker.name': 'Enter the manufacturer’s name, or clear the address.' })
+    expect(problems({ 'maker.name': 'Kaveri Garments', 'maker.address': '14 Mill Road, Tiruppur 641601' })).toEqual({})
+    // A document saved before it could be entered has none.
+    expect(contactSettingsSchema.parse({ ...startingSettings.contact, maker: undefined }).maker).toEqual({ name: '', address: '' })
+    expect(factValues(startingSettings).clothingMade).toBe('We manufacture the clothing offered on this website and sell it under our own brand name.')
+    expect(factValues(contactWith({ maker: { name: 'Kaveri Garments', address: '14 Mill Road, Tiruppur 641601' } })).clothingMade).toBe(
+      'The clothing offered on this website is manufactured for us and sold under our own brand name.',
+    )
+    expect(factsFollowing('contact', 'maker.name')).toEqual(['clothingMade'])
+  })
+
   it('offers the CIN as a fact once there is one, and WhatsApp’s facts while it is offered', () => {
     const offered = (settings: SiteSettings) =>
       factOptions(factValues(settings), { whatsappOn: offersWhatsapp(settings) })

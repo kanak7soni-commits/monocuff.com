@@ -250,7 +250,7 @@ describe('deliveryParagraphs', () => {
 })
 
 describe('makerRows', () => {
-  const contact = { legalName: 'Stitchford Clothing Private Limited', registeredOffice: '1 Mill Road, Mumbai 400013' }
+  const contact = { legalName: 'Stitchford Clothing Private Limited', registeredOffice: '1 Mill Road, Mumbai 400013', maker: { name: '', address: '' } }
   const store = 'Stitchford Clothing Private Limited, 1 Mill Road, Mumbai 400013'
   it('names the store as maker or importer, unless the product names another company', () => {
     expect(makerRows({ manufactureMonth: 'October 2026' }, contact)).toEqual([{ term: 'Manufactured and marketed by', text: store }])
@@ -261,6 +261,16 @@ describe('makerRows', () => {
       { term: 'Marketed by', text: store },
     ])
     expect(makerRows({ maker, importMonth: 'October 2026' }, contact)[0]!.term).toBe('Imported by')
+  })
+
+  it('names the shop’s manufacturer for every product that has none of its own, except imported ones', () => {
+    const made = { ...contact, maker: { name: 'Kaveri Garments', address: '14 Mill Road, Tiruppur 641601' } }
+    expect(makerRows({ manufactureMonth: 'October 2026' }, made)).toEqual([
+      { term: 'Manufactured or packed by', text: 'Kaveri Garments, 14 Mill Road, Tiruppur 641601' },
+      { term: 'Marketed by', text: store },
+    ])
+    expect(makerRows({ maker: { name: 'Vaigai Knits', address: '2 Kangeyam Road, Tiruppur 641604' } }, made)[0]!.text).toBe('Vaigai Knits, 2 Kangeyam Road, Tiruppur 641604')
+    expect(makerRows({ importMonth: 'October 2026' }, made)).toEqual([{ term: 'Imported and marketed by', text: store }])
   })
 })
 

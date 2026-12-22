@@ -243,8 +243,8 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   A field added to the details needs its words in `src/lib/product-history.ts` (the type check and
   tests/unit/product-history.test.ts ask for them).
 - **What a product can say of its own** (`ProductDetails`, all optional): `facts` (more lines of
-  Product details), `maker` (Manufacturer or packer; `makerRows` in src/lib/product-page.ts is where a
-  maker for the whole store would be read), `piecesInPack` (net quantity, price of each piece, and the
+  Product details), `maker` (Manufacturer or packer; `makerRows` in src/lib/product-page.ts reads it before
+  the manufacturer in Settings, Contact and legal, and the store itself when there is neither), `piecesInPack` (net quantity, price of each piece, and the
   clothing GST rate by the value of a piece, `GstRule.pieces`), `noReturns` (said on the product page,
   in the bag, at checkout, on the order and in its messages; copied to `order_lines.no_returns` when
   the order is placed; `requestReturn` then takes only the reasons marked Our fault), `exchangeOnly` (the same,

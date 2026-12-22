@@ -21,6 +21,7 @@ const STATED = [
   'registeredOffice',
   'gstin',
   'cin',
+  'maker.name',
   'clothingGst.limit',
   'clothingGst.lowRate',
   'clothingGst.highRate',
@@ -33,7 +34,7 @@ const STATED = [
 /**
  * /admin/settings/contact: customer care's telephone, email and hours, WhatsApp (offered or not, and its
  * number), the company's legal name, registered office, CIN and GSTIN (the GST state follows it, for new orders), the UPI ID
- * payments go to, the GST invoice (its prefix and next number, its PAN, signatory and note), GST on
+ * payments go to, the manufacturer when it is another company, the GST invoice (its prefix and next number, its PAN, signatory and note), GST on
  * clothing, and the Grievance Officer. Owners change it; everyone in the office can see it.
  */
 export default function ContactPage() {

@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
@@ -10,6 +10,7 @@ import {
   listAccountReturns,
   listAddresses,
   MAX_ADDRESSES,
+  ordersInAnotherAccount,
   paymentsForOrders,
   saveAddress,
   setDefaultAddress,
@@ -214,6 +215,28 @@ describe('returns and payments for the account pages', () => {
 
     await signIn(KABIR)
     expect(await listAccountReturns()).toEqual([])
+  })
+
+  it('tells a customer without orders that theirs are in the account they first signed in to the other way', async () => {
+    // Someone whose orders are in an account opened by email signs in by mobile number, which opens a new one.
+    const [first] = await db.insert(users).values({ email: 'rohan.pillai@example.in', emailVerifiedAt: new Date() }).returning({ id: users.id })
+    const [second] = await db.insert(users).values({ mobile: '+919000000871' }).returning({ id: users.id })
+    const [order] = await db.select({ id: orders.id, userId: orders.userId, mobile: orders.mobile, email: orders.email }).from(orders).where(eq(orders.number, 'SF-0287'))
+    jar.clear()
+    await signInAs(second!.id)
+    expect(await ordersInAnotherAccount()).toBeNull()
+    await db.update(orders).set({ userId: first!.id, mobile: '+919000000871', email: 'rohan.pillai@example.in' }).where(eq(orders.id, order!.id))
+    expect(await ordersInAnotherAccount()).toEqual({ placedWith: 'mobile', signsInWith: 'email' })
+
+    // The other way round; an address no code has confirmed says nothing.
+    await db.update(orders).set({ userId: second!.id }).where(eq(orders.id, order!.id))
+    jar.clear()
+    await signInAs(first!.id)
+    expect(await ordersInAnotherAccount()).toEqual({ placedWith: 'email', signsInWith: 'mobile' })
+    await db.update(users).set({ emailVerifiedAt: null, mobile: '+919000000872' }).where(eq(users.id, first!.id))
+    expect(await ordersInAnotherAccount()).toBeNull()
+    await db.update(orders).set({ userId: order!.userId, mobile: order!.mobile, email: order!.email }).where(eq(orders.id, order!.id))
+    await db.delete(users).where(inArray(users.id, [first!.id, second!.id]))
   })
 
   it('reads payments only for the customer’s own orders', async () => {

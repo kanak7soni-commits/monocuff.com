@@ -194,6 +194,9 @@ export function CategoryDetailsForm({ id: categoryId, value: stored, introduced,
                 </Select>
               )}
             </Field>
+            <Field id={`${id}-countryOfOrigin`} label="Country of origin" hint="Shown in Product details. Leave blank for India." error={form.errors.countryOfOrigin}>
+              {(p) => <TextInput {...p} name="countryOfOrigin" defaultValue={start.countryOfOrigin} maxLength={60} autoComplete="off" />}
+            </Field>
             <CareFields id={id} initial={start.care} errors={form.errors} />
             <Field id={`${id}-careNote`} label="Care note" optional hint="Additional care advice, shown in Fabric & care." error={form.errors.careNote}>
               {(p) => <Textarea {...p} name="careNote" defaultValue={start.careNote} maxLength={400} rows={2} />}

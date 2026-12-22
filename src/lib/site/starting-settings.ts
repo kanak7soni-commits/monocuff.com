@@ -45,6 +45,7 @@ export const startingSettings: SiteSettings = {
     registeredOffice: store.registeredOffice,
     gstin: store.gstin,
     cin: '',
+    maker: { name: '', address: '' },
     upiPayee: store.upiPayee,
     clientServices: { phone: cs.phone, email: cs.email, hours: cs.hours },
     whatsapp: { on: true, phone: '' },

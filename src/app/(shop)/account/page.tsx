@@ -8,7 +8,7 @@ import { formatDayMonth } from '@/lib/dates'
 import { pageMetadata } from '@/lib/metadata'
 import { DELIVERY_DELAYED, isDispatched, isInProgress, isInTransit, NOT_DELIVERED, notDeliveredNote, statusName } from '@/lib/order-status'
 import { arrivalLabel } from '@/lib/order-summary'
-import { listAccountReturns } from '@/server/account'
+import { listAccountReturns, ordersInAnotherAccount, type SignsInWith } from '@/server/account'
 import { formatMobile } from '@/server/auth'
 import { listOrdersForUser } from '@/server/orders'
 import { getSettings } from '@/server/site'
@@ -321,8 +321,11 @@ function EarlierOrders({ orders, now }: { orders: AccountOrder[]; now: Date }) {
   )
 }
 
+const SIGN_IN_WORDS: Record<SignsInWith, string> = { mobile: 'mobile number', email: 'email address' }
+
+/** An account without orders: what it will show, and where orders placed another way can be found. */
 async function NoOrders() {
-  const [{ policies }, scope] = await Promise.all([getSettings(), getShopScope()])
+  const [{ policies }, scope, elsewhere] = await Promise.all([getSettings(), getShopScope(), ordersInAnotherAccount()])
   const shop = await shopLink(scope.only ?? 'men', scope)
   return (
     <section aria-labelledby="h-none" className={styles.empty}>
@@ -344,6 +347,14 @@ async function NoOrders() {
         ) : (
           `and returns are free within ${policies.returnDays} days, with doorstep pickup.`
         )}
+      </p>
+      {elsewhere ? (
+        <p className={styles.body}>
+          Orders placed with this {SIGN_IN_WORDS[elsewhere.placedWith]} are in another account. To see them, sign out, then sign in with the {SIGN_IN_WORDS[elsewhere.signsInWith]} of that account.
+        </p>
+      ) : null}
+      <p className={styles.body}>
+        If you placed an order without signing in, you can follow it in <Link href="/track">Track an order</Link>.
       </p>
       <div className={shared.actions}>
         <Link href={shop.href} className={shared.textLink}>

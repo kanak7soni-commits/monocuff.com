@@ -581,9 +581,9 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     the Data Protection Board accepts complaints online through its portal and app (the lawyer
     confirms the address to give).
   - Who makes the shirts: every product page declares the seller as "Manufactured and marketed
-    by" at its registered office. If a contract maker makes them, the page names that maker and its
-    address as the manufacturer (Legal Metrology rule 6), and the terms' "We manufacture the
-    clothing offered on this website" follows.
+    by" at its registered office. If a contract maker makes them, enter its name and address in
+    Settings, Contact and legal, Manufacturer: the pages then name it (Legal Metrology rule 6), and the
+    terms' "We manufacture the clothing offered on this website" follows.
 - **The editorial photographs are stand-ins.** The four free-licence Pexels photographs (§4.5) show
   shirts and fabric by other makers (the fit guide's has a double cuff Stitchford does not make); they
   are credited, name no product, and are replaced by photographs of Stitchford's own shirts before
@@ -674,6 +674,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   announcement about it goes whole, a page or story with a title about it waits until it is offered
   again, and size assistance offers a call. Telephone numbers may be landlines, mobiles or toll-free 1800 and 1860
   numbers. The company's CIN is optional and shows in the footer, at checkout and on invoices.
+- **Manufacturer.** One name and address for the whole shop, when another company makes the clothing
+  (Settings, Contact and legal): every product page made in India names it, and the terms of sale say the
+  clothing is manufactured for the shop. A product may name its own; imported goods name their importer.
 - **Announcement.** The short text and the link are optional. It may have a first and a last day
   (Indian time), and may show at checkout, without its link.
 - **Menus.** Each link shows on computers and phones, on one of them, or is hidden. The panel a menu
@@ -746,8 +749,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   needs, each line a link to its field: the fabric line, summary, description, composition, country of
   origin, HSN code, a price, a colour with sizes and a main photograph. Stock is not needed: a
   product can be published sold out.
-- **A category sets what its new products start with** (HSN code, GST, size chart, fabric, care) and
-  what one item is called; a product may have a word of its own.
+- **A category sets what its new products start with** (HSN code, GST, size chart, fabric, country of
+  origin, care) and what one item is called; a product may have a word of its own.
 - **Duplicate** makes a draft with a new name, address and style code and no stock. **Delete** is only
   for a product never published or ordered; anything else is archived, and stays on its orders.
 - **Photographs** belong to the only colour a product has. When a second is added, those without a

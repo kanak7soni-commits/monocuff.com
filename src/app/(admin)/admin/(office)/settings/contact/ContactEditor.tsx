@@ -26,7 +26,8 @@ export interface ContactEditorProps {
 /**
  * Settings, Contact and legal: customer care (the call links follow the telephone), WhatsApp (offered
  * or not, on the telephone number or its own), the company's legal details with the GSTIN (and the
- * GST state it implies) and the CIN, the UPI ID for payments, what the GST invoice adds and how it is
+ * GST state it implies) and the CIN, the UPI ID for payments, who makes the clothing when it is
+ * another company, what the GST invoice adds and how it is
  * numbered, GST on clothing, and the Grievance Officer. Stitchford has no atelier to visit (STITCHFORD.md §8): its name and
  * addresses are no longer kept.
  */
@@ -59,6 +60,15 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
         <SettingField name="gstin" label="GSTIN" hint="15 characters, as on the GST registration certificate." maxLength={15} autoComplete="off" after={<GstState savedGstin={savedGstin} />} />
         <SettingField name="cin" label="CIN" hint="Corporate Identity Number, 21 characters. Shown in the footer, at checkout and on invoices." maxLength={24} optional />
         <SettingField name="upiPayee" label="UPI ID for payments" hint="Used in the payment QR code, for example yourstore@icici." maxLength={110} after={<UpiNote testMode={testMode} />} />
+      </Section>
+
+      <Section
+        id="contact-maker"
+        title="Manufacturer"
+        description="Product pages name the manufacturer, as the Legal Metrology rules require. Leave both fields blank if your company makes the clothing. A product made by another company can name its own manufacturer in Products."
+      >
+        <SettingField name="maker.name" label="Manufacturer or packer" maxLength={120} optional wide />
+        <SettingField name="maker.address" label="Manufacturer’s address" hint="Include the city, state and PIN code." maxLength={300} optional wide />
       </Section>
 
       <Section id="contact-invoice" title="Invoice" description="Each order is given its GST invoice when it is packed. These apply to invoices issued after you save.">

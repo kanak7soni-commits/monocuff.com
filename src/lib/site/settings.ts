@@ -178,8 +178,8 @@ const PAN = /^[A-Z]{5}\d{4}[A-Z]$/
 /** The prefix of the credit notes' own series, so an invoice's can never be the same. */
 export const CREDIT_NOTE_PREFIX = 'CN'
 
-/** A line of the invoice that may be left empty. */
-const invoiceLine = (what: string, max: number) =>
+/** One line of text up to `max` characters, empty when left out; `what` names it in messages. */
+const optionalLine = (what: string, max: number) =>
   z
     .string()
     .trim()
@@ -216,6 +216,13 @@ const contactFields = z.object({
     .optional()
     .transform((value) => (value ?? '').replace(/\s/g, '').toUpperCase())
     .refine((value) => value === '' || CIN.test(value), 'Enter the 21-character CIN, for example U14101MH2024PTC123456, or leave it blank.'),
+  /**
+   * Who makes or packs the clothing when it is another company (Legal Metrology: product pages name the
+   * manufacturer): both lines, or neither while the company makes its own. A product may name another
+   * (`ProductDetails.maker`); src/lib/product-page.ts reads both, and the terms of sale follow
+   * (`{{clothingMade}}`, ./facts.ts). Documents saved before have none.
+   */
+  maker: z.object({ name: optionalLine('the name', 120), address: optionalLine('the address', 300) }).default({ name: '', address: '' }),
   /** The UPI ID payments are made to (shown in the UPI QR code). */
   upiPayee: z
     .string({ error: 'Enter the UPI ID.' })
@@ -258,8 +265,8 @@ const contactFields = z.object({
         .transform((value) => value.replace(/\s/g, '').toUpperCase())
         .refine((value) => value === '' || PAN.test(value), 'Enter the 10-character PAN, or leave it blank.')
         .default(''),
-      signatory: invoiceLine('the signatory’s name', 80),
-      note: invoiceLine('the note', 200),
+      signatory: optionalLine('the signatory’s name', 80),
+      note: optionalLine('the note', 200),
     })
     .default({ prefix: store.orderPrefix, pan: '', signatory: '', note: '' }),
   /** GST on clothing (src/lib/gst.ts): the rates now, and the next change once it is entered ahead. */
@@ -274,6 +281,8 @@ export const contactSettingsSchema = contactFields.superRefine((value, ctx) => {
   if (value.invoice.pan && value.invoice.pan !== value.gstin.slice(2, 12)) {
     ctx.addIssue({ code: 'custom', path: ['invoice', 'pan'], message: `The PAN must match characters 3 to 12 of the GSTIN, ${value.gstin.slice(2, 12)}.` })
   }
+  if (value.maker.name && !value.maker.address) ctx.addIssue({ code: 'custom', path: ['maker', 'address'], message: 'Enter the manufacturer’s address, or clear the name.' })
+  if (value.maker.address && !value.maker.name) ctx.addIssue({ code: 'custom', path: ['maker', 'name'], message: 'Enter the manufacturer’s name, or clear the address.' })
   const { next } = value.clothingGst
   for (const [rates, path] of [[value.clothingGst, ['clothingGst']], [next, ['clothingGst', 'next']]] as const) {
     if (rates && rates.highRate < rates.lowRate) ctx.addIssue({ code: 'custom', path: [...path, 'highRate'], message: 'Enter a rate no lower than the rate up to the limit.' })
@@ -660,15 +669,6 @@ export const statusSettingsSchema = z.object({
 })
 
 /* ───────────────────────── Announcement ───────────────────────── */
-
-/** One line of text up to `max` characters, empty when left out; `what` names it in messages. */
-const optionalLine = (what: string, max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Keep ${what} to ${max} characters.`)
-    .refine((value) => !/[\r\n]/.test(value), `Keep ${what} on one line.`)
-    .default('')
 
 /** A day that may be left empty ("2026-11-14"). */
 const optionalDay = z

@@ -179,14 +179,17 @@ export function netQuantity(pieces = 1): string {
 
 /**
  * Who made, packed or imported a product and who sells it, for Product details (Legal Metrology:
- * goods made in India name their manufacturer, imported goods their importer). The store itself
- * is both, unless the product names someone else; a maker for the whole store (Settings, Contact)
- * would be read here, before the store.
+ * goods made in India name their manufacturer, imported goods their importer). A product may name
+ * its own; if it does not, the manufacturer of the shop's clothing is read (Settings, Contact and
+ * legal), which imported goods leave out; without either, the store itself is both.
  */
-export function makerRows(details: Pick<ProductDetails, 'maker' | 'manufactureMonth' | 'importMonth'>, contact: Pick<SiteSettings['contact'], 'legalName' | 'registeredOffice'>): { term: string; text: string }[] {
+export function makerRows(
+  details: Pick<ProductDetails, 'maker' | 'manufactureMonth' | 'importMonth'>,
+  contact: Pick<SiteSettings['contact'], 'legalName' | 'registeredOffice' | 'maker'>,
+): { term: string; text: string }[] {
   const imported = Boolean(details.importMonth && !details.manufactureMonth)
   const store = `${contact.legalName}, ${contact.registeredOffice}`
-  const { maker } = details
+  const maker = details.maker ?? (!imported && contact.maker.name ? contact.maker : null)
   if (!maker) return [{ term: imported ? 'Imported and marketed by' : 'Manufactured and marketed by', text: store }]
   return [
     { term: imported ? 'Imported by' : 'Manufactured or packed by', text: `${maker.name}, ${maker.address}` },

@@ -135,6 +135,16 @@ export const FACTS = [
   { name: 'registeredOffice', label: 'Registered office', description: 'The company’s registered address.', group: 'Contact', compute: (s) => s.contact.registeredOffice },
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
   { name: 'cin', label: 'Company CIN', description: 'The company’s Corporate Identity Number, for the terms and the contact page.', group: 'Contact', whenSet: true, compute: (s) => s.contact.cin },
+  {
+    name: 'clothingMade',
+    label: 'Who makes the clothing',
+    description: 'A sentence for the terms of sale: that you manufacture the clothing, or that it is manufactured for you when you have entered a manufacturer.',
+    group: 'Contact',
+    compute: (s) =>
+      s.contact.maker.name
+        ? 'The clothing offered on this website is manufactured for us and sold under our own brand name.'
+        : 'We manufacture the clothing offered on this website and sell it under our own brand name.',
+  },
   { name: 'clothingGst', label: 'GST on clothing', description: 'To complete “GST on clothing is …”: the rates, the price limit and the date they began, with the next change once you have entered it.', group: 'Contact', compute: (s) => clothingGstPhrase(s.contact.clothingGst) },
   { name: 'homeState', label: 'Home state', description: 'The state in which the company is registered, taken from the GSTIN.', group: 'Contact', compute: homeState },
   { name: 'phone', label: 'Telephone number', description: 'The customer care telephone number, as text.', group: 'Contact', compute: (s) => s.contact.clientServices.phone },

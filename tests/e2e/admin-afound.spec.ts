@@ -22,7 +22,7 @@ const GROUPS = {
   Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Complaints', 'Discounts', 'Newsletter', 'Messages'],
   // The shop sells men's clothing only: there is no Women and Men screen.
   Catalogue: ['Products', 'Stock', 'Reviews', 'Categories', 'Fabrics', 'Size guide'],
-  Site: ['Home page', 'Collections', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Standard wording', 'Photographs', 'Old addresses'],
+  Site: ['Home page', 'Collections', 'Fabrics page', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Standard wording', 'Photographs', 'Old addresses'],
   Settings: ['Shop status', 'Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Office notices', 'Staff', 'History'],
 } as const
 /** What each role does not see: staff accounts and History are the owner's, the newsletter the owner's and managers'. */

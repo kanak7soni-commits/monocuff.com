@@ -534,6 +534,7 @@ export const newProductSchema = z
     gstRate: optionalNumber(GST_RATE),
     sizeSystem: sizeSystemField,
     fabricId: optionalId('Choose a fabric from the list, or None.'),
+    countryOfOrigin: draftText(60, 'the country'),
     care: careField,
     careNote: optionalText(400, 'the care note'),
   })
@@ -546,6 +547,7 @@ export const newProductSchema = z
       gstRule: gstRuleOf(value),
       sizeSystem: value.sizeSystem,
       ...(value.fabricId ? { fabricId: value.fabricId } : {}),
+      ...(value.countryOfOrigin ? { countryOfOrigin: value.countryOfOrigin } : {}),
       ...(value.care.length ? { care: value.care } : {}),
       ...(value.careNote ? { careNote: value.careNote } : {}),
     }),
@@ -574,7 +576,7 @@ export function missingDetails(d: Pick<ProductDetailsInput, 'fabricLine' | 'summ
 /**
  * What a new product in a category starts with: the category's own settings (Catalogue, Categories,
  * New products), and for any it does not have, the range's: shirt or T-shirt sizes, the clothing rate
- * of GST and the HSN code of cotton shirts or T-shirts. Each may be changed on the product.
+ * of GST, the HSN code of cotton shirts or T-shirts, and made in India. Each may be changed on the product.
  */
 export function newProductValues(category: { slug: string; newProduct: NewProductDefaults | null }) {
   const tShirt = garmentWord(category.slug, 'shirt') === 'T-shirt'
@@ -586,6 +588,7 @@ export function newProductValues(category: { slug: string; newProduct: NewProduc
     gstRate: gst.kind === 'fixed' ? gst.ratePercent : undefined,
     sizeSystem: own.sizeSystem ?? (tShirt ? 't-shirt' : 'shirt'),
     fabricId: own.fabricId ?? null,
+    countryOfOrigin: own.countryOfOrigin ?? 'India',
     care: own.care ?? [],
     careNote: own.careNote,
   } satisfies Partial<ProductDetailsInput>
