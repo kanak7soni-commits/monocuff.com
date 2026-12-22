@@ -160,6 +160,34 @@ export async function saveDocument<K extends DocumentKey>(actor: Actor, key: K, 
   return result
 }
 
+/**
+ * Takes something that no longer exists out of a document (a removed category's introduction and
+ * Shop the look), on the shop and in the waiting draft alike, which stays a draft. `change` answers
+ * null for a value without it. For the office's own follow-up changes, after the one staff asked for.
+ */
+export async function amendDocument<K extends DocumentKey>(actor: Actor, key: K, change: (value: DocumentValue<K>) => DocumentValue<K> | null): Promise<{ changed: boolean }> {
+  const changed = await db.transaction(async (tx) => {
+    const row = await lockRow(tx, key)
+    const published = row.published == null ? null : change(row.published as DocumentValue<K>)
+    const draft = row.draft == null ? null : change(row.draft as DocumentValue<K>)
+    if (!published && !draft) return false
+    const next = row.version + 1
+    const now = new Date()
+    await tx
+      .update(siteDocuments)
+      .set({ ...(published ? { published } : {}), ...(draft ? { draft } : {}), version: next, updatedAt: now, updatedBy: actor.id })
+      .where(eq(siteDocuments.key, key))
+    await addRevision(tx, { kind: 'document', ref: key, version: next, snapshot: published ?? draft, state: published ? 'published' : 'draft', staffId: actor.id })
+    await recordAction(tx, actor, published ? 'document.published' : 'document.draft_saved', 'document', key, { version: next, changed: changedPaths(published ? row.published : row.draft, published ?? draft) })
+    return true
+  })
+  if (changed) {
+    const { tags, lists } = invalidation(key)
+    expireSiteContent(tags, lists)
+  }
+  return { changed }
+}
+
 /** Publishes the waiting draft (documents that keep one). */
 export async function publishDocument(actor: Actor, key: DocumentKey, version: number): Promise<SiteResult> {
   const denied = permitted(actor, key)

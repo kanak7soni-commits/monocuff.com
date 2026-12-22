@@ -12,6 +12,7 @@ import {
   type CategorySide,
 } from '@/lib/site/catalogue'
 import { checkCopy } from '@/lib/site/copy-checks'
+import type { CollectionsDocument } from '@/lib/site/content'
 import { CATEGORIES_TAG } from '@/lib/site/documents'
 import { factValues } from '@/lib/site/facts'
 import { conflictMessage, GONE_MESSAGE } from '@/lib/site/versions'
@@ -26,7 +27,7 @@ import { can } from '../permissions'
 import { refusalFor } from '../session'
 import { expireSiteContent } from '../shop-cache'
 import { transact } from '../tx'
-import { readDocument, saveDocument } from './documents'
+import { amendDocument, readDocument, saveDocument } from './documents'
 import { staffNames, type Actor, type SiteFailure, type SiteResult } from './engine'
 import { placesSentence, whereLinked, type Place } from './usage'
 
@@ -48,7 +49,8 @@ import { placesSentence, whereLinked, type Place } from './usage'
  *   (src/server/price-history.ts), which holds only prices customers could pay.
  * - "Add to the menu" adds a link to the menu through the engine (settings.menus), so the
  *   change is versioned and audited like any menu change.
- * - Removing is refused while any product uses it; its menu links go with it; a link in a page,
+ * - Removing is refused while any product uses it; its menu links, its collection's introduction and
+ *   its Shop the look row go with it; a link in a page,
  *   story or home page holds it back (said where, as for pages).
  *
  * Every change writes an audit entry (entity `category`, id the category's id) in its transaction,
@@ -184,6 +186,14 @@ function menusWithoutLink(menus: MenusSettings, path: string): MenusSettings {
     menuLinks: open(menus.menuLinks),
     footer: { ...menus.footer, columns: menus.footer.columns.map((c) => ({ ...c, links: open(c.links) })).filter((c) => c.links.length > 0) },
   }
+}
+
+/** The collection words without a category's introduction and Shop the look row, or null when they hold neither. */
+function wordsWithout(words: CollectionsDocument, { side, slug }: { side: CategorySide; slug: string }): CollectionsDocument | null {
+  const key = `${side}/${slug}`
+  const lookRows = words.lookRows.filter((row) => row.side !== side || row.slug !== slug)
+  if (!(key in words.introductions) && lookRows.length === words.lookRows.length) return null
+  return { ...words, introductions: Object.fromEntries(Object.entries(words.introductions).filter(([at]) => at !== key)), lookRows }
 }
 
 /**
@@ -423,6 +433,9 @@ export async function removeCategory(actor: Actor, id: number, version: number):
   })
   if (!result.ok) return result
   expire()
+
+  const { changed: wordsRemoved } = await amendDocument(actor, 'collections', (words) => wordsWithout(words, current))
+  if (wordsRemoved) result.message = `${result.message} Its text in Site, Collections was also removed.`
 
   const path = categoryPath(current.side, current.slug)
   if (path) {

@@ -11,6 +11,7 @@ import { formatINR } from '@/lib/money'
 import type { AuditEntry } from '@/server/admin/audit'
 import { can } from '@/server/admin/permissions'
 import { getOfficeProduct, productFormOptions, productHistory, type OfficeProduct, type OfficeVariant } from '@/server/admin/products'
+import { whereProductShown, type Place } from '@/server/admin/site/usage'
 import { requireStaff } from '@/server/admin/session'
 import type { RecordedPrice } from '@/server/price-history'
 import { AdminSection } from '@/ui/admin/AdminSection'
@@ -65,7 +66,7 @@ async function ProductOffice({ params }: { params: Params }) {
   const staff = await requireStaff('products.view', `/admin/products/${raw}`)
   const product = await getOfficeProduct(slug)
   if (!product) notFound()
-  const [history, options, scope] = await Promise.all([productHistory(product.id), productFormOptions(), getShopScope()])
+  const [history, options, scope, places] = await Promise.all([productHistory(product.id), productFormOptions(), getShopScope(), product.status === 'active' ? whereProductShown(product.slug) : []])
   // Its side off (spec/SIDES.md §20.7): kept and editable, not on sale until the side is on again.
   const closed = scope.closed && product.side === scope.closed ? scope.closed : null
   const may = {
@@ -116,7 +117,7 @@ async function ProductOffice({ params }: { params: Params }) {
       <div className={styles.layout}>
         <div className={styles.aside}>
           <AdminSection title="Status">
-            <StatusPanel product={product} mayPublish={may.publish} closed={closed} />
+            <StatusPanel product={product} mayPublish={may.publish} closed={closed} places={places} />
           </AdminSection>
           <AdminSection title="Price" description={may.price ? undefined : 'Only managers and owners can change prices.'}>
             <div className={styles.stack}>
@@ -216,7 +217,7 @@ async function ProductOffice({ params }: { params: Params }) {
 
 /* ───────────────────────── Status ───────────────────────── */
 
-function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; mayPublish: boolean; closed: Side | null }) {
+function StatusPanel({ product, mayPublish, closed, places }: { product: OfficeProduct; mayPublish: boolean; closed: Side | null; places: readonly Place[] }) {
   const waitingInStock = product.variants.filter((v) => v.stock > 0).reduce((sum, v) => sum + v.waiting, 0)
   const statusLine =
     product.status === 'active'
@@ -278,6 +279,7 @@ function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; 
               action={setStatusAction}
             >
               <p>{product.status === 'active' ? 'It will no longer be visible to customers. You can publish it again at any time.' : 'It will remain hidden from customers until you publish it.'}</p>
+              <ShownIn places={places} />
             </ConfirmDialog>
           ) : null}
           {product.status === 'active' ? (
@@ -290,6 +292,7 @@ function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; 
               action={setStatusAction}
             >
               <p>It will no longer be visible to customers. Its orders, returns and history are kept.</p>
+              <ShownIn places={places} />
             </ConfirmDialog>
           ) : null}
         </div>
@@ -297,6 +300,23 @@ function StatusPanel({ product, mayPublish, closed }: { product: OfficeProduct; 
         <p className={styles.muted}>Only managers and owners can publish or archive products.</p>
       )}
     </div>
+  )
+}
+
+/** Where the site shows the product or links to it, said before it leaves the shop. */
+function ShownIn({ places }: { places: readonly Place[] }) {
+  if (!places.length) return null
+  return (
+    <>
+      <p>It is shown in or linked from these parts of the site, which will leave it out. A link in the text of a page or story will no longer open.</p>
+      <ul className={styles.places}>
+        {places.map((place) => (
+          <li key={place.officeHref + place.label}>
+            <Link href={place.officeHref}>{place.label}</Link>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

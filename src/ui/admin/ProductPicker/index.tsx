@@ -89,7 +89,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
               <span className={styles.name}>{product.name}</span>
               <span className={styles.meta}>{product.fabricLine}</span>
               <Price amount={product.price} size="sm" />
-              {!product.inShop ? <span className={styles.problem}>Not visible in the shop. Choose another product.</span> : null}
+              {!product.inShop ? <span className={styles.problem}>Not in the shop, so customers do not see it here.</span> : null}
               {itemErrors[String(index)] ? (
                 <span className={styles.problem} role="alert">
                   <Icon name="alert" size={16} /> {itemErrors[String(index)]}

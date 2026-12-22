@@ -165,7 +165,7 @@ the new words, also from the upload route handler; and `notePathsChanged('editor
 | Journal (`stories.ts`) | `listOfficeStories`, `readStory`, `storyHistory`, `createStory`, `saveStory`, `publishStory`, `discardStoryDraft`, `unpublishStory`, `removeStory` (refused while Read next or a home band offers it), `restoreStory` |
 | Photographs (`media.ts`) | `listLibrary({ q, kind })` (with where each is used), `getUploadedPhotograph(id)`, `uploadPhotograph(actor, bytes, details)` (processPhotograph: 2,000 px JPEG, stored by src/server/storage), `updatePhotograph`, `removePhotograph` (refused while used) |
 | Where things are used (`usage.ts`) | `whereLinked(href, except?)`, `whereStoryChosen(slug)`, `photographUsage()`, `placesSentence(places)` |
-| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
+| Checks (`engine.ts`, `paths.ts`) | `checkForSave(schema, input, { copy, factsAllowed })` (schema, facts, copy checks; problems by field path), `checkContext()`, `sitePathIndex()` (every address that answers), `shopProductSlugs()`, `offShopProducts()`, `conflictFor`, `changedPaths`; `currentFacts()` and `readableTitle(value, facts)` for any stored title staff read in a list, a usage line or a refusal ("About Stitchford", never "About {{name}}") |
 | Editors (`editor.ts`) | `editorContext()` (facts with values now, site addresses), `loadDocumentEditor(key)` (document, history, context) |
 | Pickers (`products.ts`) | `searchShopProducts(q)`, `pickedProducts(slugs)` (names, prices and photographs for ProductPicker) |
 | Screens (`overview.ts`) | `lastChange(section)`, `lastChanges(sections)`, `SECTION_SOURCES` |
@@ -551,8 +551,9 @@ src/content/campaign.ts and collections.ts):
   with it parses and drops it.
 
 Every check before saving applies (schema limits, facts, links, alt
-text, the description's 160 characters); besides: each product address must be in the shop
-(`shopProductSlugs()`), each journal pick must be a published story (copy check kind `story`), a
+text, the description's 160 characters); besides: each product address must be a
+product's (`shopProductSlugs()`); one archived or made a draft since is noted, not refused
+(`offShopProducts()`): the shop leaves it out, and the rest of the words still save; each journal pick must be a published story (copy check kind `story`), a
 piece or story only once, one look row per collection, and the word with the running stitch
 (stored as `headline.chalk`) must be one of the headline's words. Problems come back by path (`look.1`, `journal.0`, `headline.chalk`,
 `lookRows.2.productSlugs.0`).

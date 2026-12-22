@@ -6,17 +6,19 @@ import { and, eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { createProductAction, updateDetailsAction } from '@/app/actions/admin/products'
-import { updateCategoryAction } from '@/app/actions/admin/site/categories'
+import { createProductAction, setStatusAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
 import { searchAction } from '@/app/actions/search'
 import { galleryForColour } from '@/lib/product-page'
+import type { CollectionsDocument } from '@/lib/site/content'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'
 import { addImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
 import { addColour, addSize, getOfficeProduct } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
+import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
 import { getCategories, getProduct, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
@@ -294,5 +296,79 @@ describe('search', () => {
     const inLinen = (await db.select({ slug: products.slug }).from(products).where(and(eq(products.categoryId, linen!.id), eq(products.status, 'active')))).map((r) => r.slug)
     expect((await find('beachwear')).sort()).toEqual(inLinen.sort())
     expect((await getCategories('men')).find((c) => c.slug === 'linen-shirts')).toMatchObject({ searchWords: 'summer, beachwear' })
+  })
+})
+
+/* ───────────────────────── Leaving the shop ───────────────────────── */
+
+describe('a product that leaves the shop', () => {
+  const collections = async () => {
+    const { value, info } = await readDocument('collections')
+    return { value: structuredClone(value) as CollectionsDocument, version: info.version }
+  }
+  const save = (value: CollectionsDocument, version: number, intent = 'publish') => as('manager', () => saveDocumentAction(null, form({ key: 'collections', version: String(version), value: JSON.stringify(value), intent })))
+  const status = (slug: string, to: string) => as('manager', () => setStatusAction(null, form({ product: slug, status: to })))
+
+  it('does not lock the words of the collections: it is noted, and the rest saves', async () => {
+    const before = await collections()
+    const row = before.value.lookRows.find((r) => r.side === 'men')!
+    const slug = row.productSlugs[0]!
+    const { name } = await productRow(slug)
+    expect(await status(slug, 'archived')).toMatchObject({ ok: true })
+    try {
+      const other = before.value
+      other.introductions['men/poplin-shirts'] = `Crisp cotton poplin for the office. See [the ${name}](/products/${slug}).`
+      const saved = await save(other, before.version)
+      expect(saved).toMatchObject({ ok: true })
+      const at = before.value.lookRows.indexOf(row)
+      expect(saved.ok && saved.notes).toEqual(
+        expect.arrayContaining([
+          { path: `lookRows.${at}.productSlugs.0`, message: `${name} is not in the shop. It is left out until it is published.` },
+          { path: 'introductions.men/poplin-shirts', message: `${name} is not in the shop. The link does not open until the product is published.` },
+        ]),
+      )
+      expect((await collections()).value.introductions['men/poplin-shirts']).toContain('Crisp cotton poplin')
+
+      // An address no product has is still refused, beside its field.
+      const wrong = await collections()
+      wrong.value.lookRows[at]!.productSlugs[0] = 'no-such-shirt'
+      expect(await save(wrong.value, wrong.version)).toMatchObject({ ok: false, fieldErrors: { [`lookRows.${at}.productSlugs.0`]: 'This product is not in the shop. Choose a product from the list.' } })
+    } finally {
+      expect(await status(slug, 'active')).toMatchObject({ ok: true })
+    }
+  })
+
+  it('is named with every place that shows it, before it is archived', async () => {
+    const { value } = await collections()
+    const row = value.lookRows.find((r) => r.side === 'men')!
+    const [category] = await db.select({ name: categories.name }).from(categories).where(and(eq(categories.side, 'men'), eq(categories.slug, row.slug)))
+    const places = await whereProductShown(row.productSlugs[0]!)
+    expect(places).toContainEqual({ label: `Shop the look on ${category!.name}`, officeHref: `/admin/site/collections/men/${row.slug}` })
+    expect(await whereProductShown('no-such-shirt')).toEqual([])
+  })
+
+  it('leaves nothing behind when its category is removed: the introduction and Shop the look go too', async () => {
+    const added = await as('manager', () => addCategoryAction(null, form({ name: 'Camp shirts', slug: 'camp-shirts', description: '' })))
+    if (!added.ok || !added.id) throw new Error(added.message)
+    const before = await collections()
+    const row = before.value.lookRows.find((r) => r.side === 'men')!
+    before.value.introductions['men/camp-shirts'] = 'Light shirts for the hills.'
+    before.value.lookRows.push({ ...structuredClone(row), slug: 'camp-shirts' })
+    expect(await save(before.value, before.version)).toMatchObject({ ok: true })
+    // A draft waiting on the collections keeps waiting, without the category's words.
+    const drafted = await collections()
+    drafted.value.introductions['men/linen-shirts'] = 'Linen for the warm months.'
+    expect(await save(drafted.value, drafted.version, 'draft')).toMatchObject({ ok: true })
+
+    const removed = await as('manager', () => removeCategoryAction(null, form({ id: String(added.id), version: '1' })))
+    expect(removed).toMatchObject({ ok: true, message: 'Camp shirts removed. Its text in Site, Collections was also removed.' })
+    const after = await readDocument('collections')
+    for (const words of [after.value, after.published] as CollectionsDocument[]) {
+      expect(words.introductions).not.toHaveProperty(['men/camp-shirts'])
+      expect(words.lookRows.some((r) => r.slug === 'camp-shirts')).toBe(false)
+    }
+    expect(after.info.hasDraft).toBe(true)
+    expect((after.value as CollectionsDocument).introductions['men/linen-shirts']).toBe('Linen for the warm months.')
+    expect((after.published as CollectionsDocument).introductions['men/linen-shirts']).not.toBe('Linen for the warm months.')
   })
 })
