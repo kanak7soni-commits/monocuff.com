@@ -106,6 +106,19 @@ describe('a code sent by email', () => {
     expect((await verifyEmailCode('kavya.nair@example.in', code)).ok).toBe(false)
   })
 
+  it('goes with the codes sent before it: none of them opens the account once the customer has signed in', async () => {
+    const address = 'rohan.das@example.in'
+    await sendEmailCode(address)
+    const earlier = await codeFor(address)
+    await db.update(otpChallenges).set({ createdAt: sql`${otpChallenges.createdAt} - interval '40 seconds'` }).where(eq(otpChallenges.email, address))
+    await sendEmailCode(address)
+    const last = await codeFor(address)
+    const someone = newBrowser()
+    expect((await asBrowser(someone, () => verifyEmailCode(address, earlier === last ? '000000' : earlier))).ok).toBe(false)
+    expect((await verifyEmailCode(address, last)).ok).toBe(true)
+    expect(await asBrowser(someone, () => verifyEmailCode(address, earlier))).toEqual({ ok: false, message: 'This code has expired. Please request a new code.' })
+  })
+
   it('is sent once when the same address asks many times at once', async () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => asBrowser(newBrowser(), () => sendEmailCode('burst@example.in'))))
     expect(results.filter((r) => r.ok)).toHaveLength(1)

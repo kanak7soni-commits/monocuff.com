@@ -544,6 +544,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       })
       .returning()
 
+    // Only while the shop offers it at all (Site, Menus and footer) and at checkout (Settings, Policies).
+    const joins = input.newsletter && settings.menus.footer.newsletter.on && settings.policies.newsletterTickOn
     // Keep the customer's details for next time. The email address is kept to write to, never to sign
     // in with; the mobile number stays with the order and the saved address, because a number on the
     // account signs in to it and this one may be a family member's (src/server/auth.ts).
@@ -557,6 +559,8 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
             email: user.email ?? input.email,
             // The tick at checkout starts as the account's choice and settles it, given or withdrawn; without the tick it stands.
             marketingWhatsappConsentAt: !sendsOnWhatsapp(settings) ? user.marketingWhatsappConsentAt : whatsappUpdates ? (user.marketingWhatsappConsentAt ?? now) : null,
+            // Joined with the account's own address, so Account details shows it and can end it.
+            ...(joins && (user.email ?? input.email) === input.email ? { marketingEmailConsentAt: user.marketingEmailConsentAt ?? now } : {}),
           })
           .where(eq(users.id, user.id))
         const existing = await tx.select().from(addresses).where(eq(addresses.userId, user.id))
@@ -566,10 +570,7 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
         }
       }
     }
-    // Only while the shop offers it at all (Site, Menus and footer) and at checkout (Settings, Policies).
-    if (input.newsletter && settings.menus.footer.newsletter.on && settings.policies.newsletterTickOn) {
-      await subscribe(tx, input.email, 'checkout')
-    }
+    if (joins) await subscribe(tx, input.email, 'checkout')
     // Cash on delivery is confirmed at once, so its bag loses the lines ordered with the order.
     if (isCod) await emptyCart(cart.id!, tx, cart.lines.map((l) => l.variantId))
     return { ok: true as const, order, payment: payment! }

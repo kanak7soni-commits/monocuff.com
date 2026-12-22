@@ -98,13 +98,21 @@ async function StockVariant({ params }: { params: Params }) {
               {
                 label: 'Notify me requests',
                 value: variant.waiting ? countLabel(variant.waiting, 'customer waiting', 'customers waiting') : null,
-                hint: variant.waitingSince ? `First request: ${formatDay(variant.waitingSince, now)}. A message is queued for each customer when the size is back in stock.` : undefined,
+                hint: variant.waitingSince
+                  ? [
+                      `First request: ${formatDay(variant.waitingSince, now)}.`,
+                      variant.waiting > variant.waitingForSms ? 'A message is queued for each customer when the size is back in stock.' : null,
+                      variant.waitingForSms ? `${countLabel(variant.waitingForSms, 'customer')} gave a mobile number and will be notified once an SMS provider is connected.` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+                  : undefined,
               },
             ]}
           />
           {can(staff.role, 'stock.adjust') ? (
             <AdminSection title="Adjust stock">
-              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} toPack={variant.toPack} waiting={variant.waiting} inShop={variant.productStatus === 'active' && variant.offered} title={title} />
+              <StockAdjust variant="open" variantId={variant.variantId} stock={variant.stock} toPack={variant.toPack} waiting={variant.waiting - variant.waitingForSms} inShop={variant.productStatus === 'active' && variant.offered} title={title} />
             </AdminSection>
           ) : null}
         </div>

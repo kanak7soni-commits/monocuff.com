@@ -379,7 +379,9 @@ another category.
 - A confirmed code proves that the number or address is the customer's: it opens the account that
   number or address signs in to, or creates one, and brings along the orders placed as a guest in
   the same browser with it. What was only typed signs no one in: an email address in the account's
-  details is where confirmations go, and a mobile number given at checkout stays with the order.
+  details is where confirmations go, and a mobile number given at checkout stays with the order. Nor
+  does it show whether that address receives the newsletter, unless it joined from this account.
+- Signing in ends every code sent to that number or address before it.
 - The number or address that signs in is shown in the account's details and changed by customer care.
 
 ## 5. Money rules (defaults; all editable in the office)
@@ -550,7 +552,10 @@ WELCOME10 (10% off a first order, up to ₹200).
   Resend account is connected (README, "Send emails"). From then on no page promises what does not
   come: checkout and the account offer no updates on WhatsApp, Notify me asks for an email address, the
   delivery code is in the email, and each confirmation names only the ways that reach the customer
-  (`src/server/senders/updates.ts`). Before that the shop is being tried out, and speaks of them all.
+  (`src/server/senders/updates.ts`). A Notify me request left with a mobile number earlier waits for SMS
+  and is answered then. Before that the shop is being tried out, and speaks of them all.
+- A provider's limit of messages a second slows the sending down and never ends it; sign-in codes go
+  first; an email that failed is tried again within minutes (`src/server/send-messages.ts`).
 - A courier connection (Delhivery or Shiprocket) for live serviceability and tracking.
 - Analytics and ad pixels (Meta, Google), with consent.
 

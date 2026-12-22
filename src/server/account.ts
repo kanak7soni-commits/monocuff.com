@@ -50,12 +50,17 @@ export interface AccountDetails {
   newsletter: boolean
 }
 
-async function subscribed(email: string | null): Promise<boolean> {
-  if (!email) return false
+/**
+ * Whether this account receives the newsletter. An address that is only typed in the details may be
+ * someone else's, so its subscription is shown, and can be ended, only once the customer signs in with
+ * the address or has joined the newsletter from this account.
+ */
+async function subscribed({ email, emailVerifiedAt, marketingEmailConsentAt }: typeof users.$inferSelect): Promise<boolean> {
+  if (!email || !(emailVerifiedAt || marketingEmailConsentAt)) return false
   const [row] = await db
     .select({ email: newsletterSubscribers.email })
     .from(newsletterSubscribers)
-    .where(and(eq(newsletterSubscribers.email, email), isNull(newsletterSubscribers.unsubscribedAt)))
+    .where(and(eq(newsletterSubscribers.email, email.toLowerCase()), isNull(newsletterSubscribers.unsubscribedAt)))
     .limit(1)
   return Boolean(row)
 }
@@ -67,7 +72,7 @@ async function detailsOf(user: typeof users.$inferSelect): Promise<AccountDetail
     emailSignsIn: Boolean(user.email && user.emailVerifiedAt),
     mobile: user.mobile,
     whatsappUpdates: Boolean(user.marketingWhatsappConsentAt),
-    newsletter: await subscribed(user.email),
+    newsletter: await subscribed(user),
   }
 }
 
@@ -108,7 +113,7 @@ export async function updateDetails(raw: unknown, now = new Date()): Promise<Det
   if (input.whatsappUpdates && !sendsOnWhatsapp(settings)) return { ok: false, message: whatsappUnavailable(settings) }
 
   const email = input.email === undefined ? user.email : input.email || null
-  const wasSubscribed = await subscribed(user.email)
+  const wasSubscribed = await subscribed(user)
   // The same for the newsletter (Site, Menus and footer): a subscriber keeps it or leaves it.
   if (input.newsletter && !wasSubscribed && !settings.menus.footer.newsletter.on) return { ok: false, message: NEWSLETTER_OFF }
   const newsletter = input.newsletter ?? wasSubscribed

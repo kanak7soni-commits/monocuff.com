@@ -1,4 +1,5 @@
 import { pruneStaffSessions } from '@/server/admin/session'
+import { answerWaitingRequests } from '@/server/back-in-stock'
 import { env } from '@/server/env'
 import { expireStaleOrders } from '@/server/orders'
 import { pruneRateLimits } from '@/server/rate-limit'
@@ -9,21 +10,24 @@ import { authoriseCron, cronResponse } from '../authorise'
 /**
  * POST (or GET) /api/cron/expire-orders
  *
- * Cancels orders whose payment window has closed and puts their stock back, tells the customers of
- * accounts not used for years and then closes them (src/server/unused-accounts.ts), tries the messages
- * that are waiting to be sent (src/server/send-messages.ts), forgets rate-limit counts older than a day
- * (src/server/rate-limit.ts), and deletes ended staff sessions (src/server/admin/session.ts). Each
- * is done whatever happens to the others. Run it every few minutes from a scheduler:
+ * Cancels orders whose payment window has closed and puts their stock back, answers the Notify me
+ * requests still waiting for a size in stock (src/server/back-in-stock.ts), tells the customers of
+ * accounts not used for years and then closes them (src/server/unused-accounts.ts), forgets rate-limit
+ * counts older than a day (src/server/rate-limit.ts), deletes ended staff sessions
+ * (src/server/admin/session.ts), and last, as it can take longest, tries the messages that are waiting
+ * to be sent (src/server/send-messages.ts). Each is done whatever happens to the others. Run it every
+ * few minutes from a scheduler:
  *
  *   curl -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/expire-orders"
  *
  * GET is accepted too because some schedulers (Vercel Cron among them) can only send GET with
  * the bearer token. The job is idempotent, so a repeated call does no harm.
  *
- * Responds { ok: true, expired: <number of orders cancelled>, unusedAccounts: { noticed, closed },
- * messagesSent: <messages sent>, messagesWaiting: <messages still waiting>, pruned: <rate-limit counts
- * deleted>, staffSessionsEnded: <staff sessions deleted> }, or 500 when one of them failed. Refuses every
- * request when CRON_SECRET is not set (503) and any request without the matching bearer token (401).
+ * Responds { ok: true, expired: <number of orders cancelled>, notified: <back-in-stock messages
+ * written>, unusedAccounts: { noticed, closed }, pruned: <rate-limit counts deleted>, staffSessionsEnded:
+ * <staff sessions deleted>, messagesSent: <messages sent>, messagesWaiting: <messages still waiting> },
+ * or 500 when one of them failed. Refuses every request when CRON_SECRET is not set (503) and any
+ * request without the matching bearer token (401).
  */
 export async function POST(request: Request) {
   const verdict = authoriseCron(request.headers.get('authorization'), env.CRON_SECRET)
@@ -44,12 +48,13 @@ export async function POST(request: Request) {
     }
   }
   const expired = await done('expiring orders', () => expireStaleOrders())
+  const notified = await done('answering Notify me requests', () => answerWaitingRequests())
   const unusedAccounts = await done('closing unused accounts', () => closeUnusedAccounts())
-  // What waits for a later try is tried now: on a plan with one run a day, this may be its only one.
-  const messages = await done('sending messages', () => sendDueMessages({ now: true }))
   const pruned = await done('pruning rate limits', () => pruneRateLimits())
   const staffSessionsEnded = await done('ending staff sessions', () => pruneStaffSessions())
-  const results = { expired, unusedAccounts, messagesSent: messages?.sent ?? null, messagesWaiting: messages?.waiting ?? null, pruned, staffSessionsEnded }
+  // What waits for a later try is tried now: on a plan with one run a day, this may be its only one.
+  const messages = await done('sending messages', () => sendDueMessages({ now: true, budgetMs: 200_000 }))
+  const results = { expired, notified, unusedAccounts, pruned, staffSessionsEnded, messagesSent: messages?.sent ?? null, messagesWaiting: messages?.waiting ?? null }
   if (failed.length) return cronResponse({ ok: false, message: `The scheduled job did not finish: ${failed.join(', ')}. See the server log.`, ...results }, 500)
   return cronResponse({ ok: true, ...results })
 }

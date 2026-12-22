@@ -162,12 +162,13 @@ async function confirmCode(address: CodeAddress, code: string): Promise<{ ok: tr
     return { ok: false, message: left > 0 ? `Incorrect code. ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.` : 'Too many attempts. Please request a new code.' }
   }
 
-  const [consumed] = await db
+  // The codes sent before it go with it, so none of them becomes the last one and opens the account again.
+  const consumed = await db
     .update(otpChallenges)
     .set({ consumedAt: new Date() })
-    .where(and(eq(otpChallenges.id, challenge.id), isNull(otpChallenges.consumedAt)))
+    .where(and(sentTo(address), isNull(otpChallenges.consumedAt)))
     .returning({ id: otpChallenges.id })
-  return consumed ? { ok: true } : { ok: false, message: 'This code has expired. Please request a new code.' }
+  return consumed.some(({ id }) => id === challenge.id) ? { ok: true } : { ok: false, message: 'This code has expired. Please request a new code.' }
 }
 
 const sixDigits = (raw: unknown): string | null => {

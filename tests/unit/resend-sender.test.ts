@@ -98,15 +98,25 @@ describe('an email handed to Resend', () => {
   })
 
   it('knows a limit and a busy service, and how long it asks to wait', async () => {
-    expect(await refusedWith(429, 'daily_quota_exceeded', 'You have reached your daily email sending quota.')).toMatchObject({ problem: 'quota' })
+    const quota = await refusedWith(429, 'daily_quota_exceeded', 'You have reached your daily email sending quota.')
+    expect(quota).toMatchObject({ problem: 'quota' })
+    expect(quota).not.toHaveProperty('tooFast')
     expect(await refusedWith(429, 'monthly_quota_exceeded', 'You have reached your monthly email sending quota.')).toMatchObject({ problem: 'quota' })
-    expect(await refusedWith(429, 'rate_limit_exceeded', 'Too many requests.', { 'retry-after': '120' })).toMatchObject({ problem: 'unavailable', waitSeconds: 120 })
+    expect(await refusedWith(429, 'rate_limit_exceeded', 'Too many requests.', { 'retry-after': '120' })).toMatchObject({ problem: 'unavailable', waitSeconds: 120, tooFast: true })
     expect(await refusedWith(409, 'concurrent_idempotent_requests', 'Another request with the same key is in progress.')).toMatchObject({ problem: 'unavailable' })
     expect(await refusedWith(503, 'service_unavailable', 'The API is temporarily unavailable.')).toMatchObject({ problem: 'unavailable' })
   })
 
   it('takes a key already used with other words as sent: the answer to the first request was lost', async () => {
     expect(await refusedWith(409, 'invalid_idempotent_request', 'The body was modified.')).toEqual({ ok: true, reference: null })
+  })
+
+  it('is taken only by the provider’s own answer, whatever a network in between says', async () => {
+    const between = { ok: false, problem: 'unavailable', detail: 'The answer was not the provider’s own.' }
+    answer = { status: 200, body: '<html>Sign in to the network</html>' }
+    expect(await send()).toEqual(between)
+    answer = { status: 200, body: { ok: true } }
+    expect(await send()).toEqual(between)
   })
 
   it('never throws: an answer that is not JSON, or no server at all, is an outcome', async () => {

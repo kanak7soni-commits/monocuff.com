@@ -37,6 +37,8 @@ export type SendOutcome =
       detail: string | null
       /** The service asked for this long a wait before the next try. */
       waitSeconds?: number
+      /** Refused only because messages came faster than the service takes them: it may go after a pause of `waitSeconds`. */
+      tooFast?: boolean
     }
 
 export interface MessageSender {

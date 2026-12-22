@@ -98,6 +98,19 @@ describe('account details', () => {
     expect((await updateDetails({ name: 'Ananya Rao', email: 'ananya.rao@gmail.com' })).ok).toBe(true)
   })
 
+  it('neither shows nor ends the newsletter of an address that was only typed here', async () => {
+    await signIn(ANANYA)
+    const consentAt = new Date('2026-05-04T09:00:00Z')
+    await db.insert(newsletterSubscribers).values({ email: 'kavya.nair@example.in', source: 'footer', consentAt })
+    const theirs = async () => (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'kavya.nair@example.in')))[0]
+    const typed = await updateDetails({ email: 'kavya.nair@example.in' })
+    expect(typed.ok && typed.details).toMatchObject({ email: 'kavya.nair@example.in', newsletter: false })
+    expect((await getAccountDetails())!.newsletter).toBe(false)
+    expect(await updateDetails({ newsletter: false })).toMatchObject({ ok: true })
+    expect(await updateDetails({ email: 'ananya.rao@gmail.com' })).toMatchObject({ ok: true })
+    expect(await theirs()).toMatchObject({ consentAt, unsubscribedAt: null })
+  })
+
   it('explains what is wrong instead of saving', async () => {
     await signIn(ANANYA)
     const short = await updateDetails({ name: 'A' })

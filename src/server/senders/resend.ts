@@ -43,7 +43,10 @@ export function resendSender({ apiKey, baseUrl = RESEND_API }: ResendOptions): M
         return { ok: false, problem: 'unavailable', detail: slow ? 'There was no answer within 10 seconds.' : 'The connection failed.' }
       }
       const answer = (await response.json().catch(() => null)) as { id?: unknown; name?: unknown; message?: unknown } | null
-      if (response.ok) return { ok: true, reference: typeof answer?.id === 'string' ? answer.id : null }
+      if (response.ok) {
+        // Taken only with the service's own answer: a page that something in between shows instead says nothing about the email.
+        return typeof answer?.id === 'string' ? { ok: true, reference: answer.id } : { ok: false, problem: 'unavailable', detail: 'The answer was not the provider’s own.' }
+      }
       return outcomeOf(response.status, String(answer?.name ?? ''), String(answer?.message ?? ''), response.headers)
     },
   }
@@ -72,11 +75,13 @@ function outcomeOf(status: number, name: string, message: string, headers: Heade
   // Asked twice with the same key and other words: the first request, whose answer was lost, was taken.
   if (name === 'invalid_idempotent_request') return { ok: true, reference: null }
   const wait = Number(headers.get('retry-after'))
+  const problem = problemOf(status, name, message)
   return {
     ok: false,
-    problem: problemOf(status, name, message),
+    problem,
     detail: message.replace(/\s+/g, ' ').trim().slice(0, 300) || `The service answered with status ${status}.`,
     ...(Number.isFinite(wait) && wait > 0 ? { waitSeconds: wait } : {}),
+    ...(status === 429 && problem === 'unavailable' ? { tooFast: true } : {}),
   }
 }
 

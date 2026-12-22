@@ -70,6 +70,29 @@ describe('GET /api/health', () => {
     expect(res.headers.get('cache-control')).toBe('no-store')
     expect(await res.json()).toEqual({ ok: true })
   })
+
+  it('answers that the shop is not ready when a setting of the host is invalid', async () => {
+    vi.resetModules()
+    vi.stubEnv('CRON_SECRET', 'too-short')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { GET } = await import('@/app/api/health/route')
+    const res = await GET()
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ ok: false })
+    expect(String(log.mock.calls[0]![1])).toContain('CRON_SECRET must be at least 32 characters')
+    log.mockRestore()
+  })
+
+  it('has the settings read as the server starts, so an invalid one stops the start with its reason', async () => {
+    vi.resetModules()
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs')
+    vi.stubEnv('CRON_SECRET', 'too-short')
+    const { register } = await import('@/instrumentation')
+    await expect(register()).rejects.toThrow('CRON_SECRET must be at least 32 characters')
+    vi.resetModules()
+    vi.stubEnv('CRON_SECRET', SECRET)
+    await expect((await import('@/instrumentation')).register()).resolves.toBeUndefined()
+  })
 })
 
 describe('POST /api/cron/expire-orders', () => {
@@ -114,6 +137,7 @@ describe('POST /api/cron/expire-orders', () => {
         expired: null,
         messagesSent: 0,
         messagesWaiting: 0,
+        notified: expect.any(Number),
         pruned: expect.any(Number),
         staffSessionsEnded: expect.any(Number),
         unusedAccounts: { closed: expect.any(Number), noticed: expect.any(Number) },

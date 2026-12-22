@@ -397,7 +397,8 @@ Track an order read the order at request time and show the new state on their ne
   src/server/senders). A message written while its channel has a provider is due at once
   (`next_attempt_at`), and `sendAfterResponse` sends it after the response; one written without a
   provider is only kept, and stays unsent when a provider is connected later. The scheduled job
-  (`/api/cron/expire-orders`) tries whatever still waits. `messageState` (src/lib/admin-messages.ts)
+  (`/api/cron/expire-orders`) tries whatever still waits, and answers the Notify me requests that
+  nothing has yet (`answerWaitingRequests`, src/server/back-in-stock.ts). `messageState` (src/lib/admin-messages.ts)
   gives a message's state from its times: sent, waiting, failed (given up, with `MESSAGE_PROBLEMS`) or
   not sent; `MessageStatus` (src/ui/admin) shows it with Send again wherever messages are listed.
   `sendMessageAgain`, `sendTestEmail` and `sendWaitingMessages` (src/server/admin/messages.ts,

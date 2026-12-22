@@ -9,6 +9,7 @@ import { db, type Tx } from '../db/client'
 import { categories, notifyRequests, orderLines, orders, productColours, products, returns, staff, stockMovements, variants, type StockReason } from '../db/schema'
 import { notifyBackInStock, queuedMessages } from '../back-in-stock'
 import { categoryShown, variantOffered } from '../off-shop'
+import { reaches } from '../senders'
 import { getSettings } from '../site'
 import { moveStock } from '../stock-movements'
 import { recordAction } from './audit'
@@ -73,6 +74,8 @@ export interface StockRow {
   offered: boolean
   /** Notify me requests waiting for this size. */
   waiting: number
+  /** Those of them left with a mobile number while the shop sends no SMS: they wait until it does (../back-in-stock.ts). */
+  waitingForSms: number
   /** Pieces sold and still on the shelf (their orders are not packed yet): not part of `stock`. */
   toPack: ToPack
 }
@@ -108,6 +111,9 @@ export async function piecesToPack(reader: Tx | typeof db, variantIds: readonly 
  */
 const variantIdColumn = sql`${variants}.${sql.identifier('id')}`
 const waitingCount = sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null)::int`
+const waitingForSms = reaches('sms')
+  ? sql<number>`0`
+  : sql<number>`(select count(*) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null and n.contact not like '%@%')::int`
 const colourCount = sql<number>`(select count(*) from ${productColours} c where c.product_id = ${products}.${sql.identifier('id')})::int`
 const hiddenWith = sql<string | null>`(select hc.name from ${categories} hc where hc.id = ${products}.${sql.identifier('category_id')} and hc.hidden)`
 
@@ -155,6 +161,7 @@ export async function listStock(filter: StockFilter): Promise<{ rows: StockRow[]
         stock: variants.stock,
         offered: sql<boolean>`${variantOffered}`,
         waiting: waitingCount,
+        waitingForSms,
       })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
@@ -246,6 +253,7 @@ export async function getStockVariant(variantId: number): Promise<StockVariant |
       stock: variants.stock,
       offered: sql<boolean>`${variantOffered}`,
       waiting: waitingCount,
+      waitingForSms,
       waitingSince: sql<Date | null>`(select min(n.created_at) from ${notifyRequests} n where n.variant_id = ${variantIdColumn} and n.notified_at is null)`,
     })
     .from(variants)

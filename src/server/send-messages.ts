@@ -19,12 +19,15 @@ import { getSettings } from './site'
  *   - A message is tried once the response to the change it reports has gone (`sendAfterResponse`), so
  *     nobody waits for a mail server, and never for a change that was undone: its row does not exist.
  *   - If the service does not answer, or refuses for a reason that is not the message's, it is tried
- *     again: once more a few seconds later, then when the next message is written and by the scheduled
- *     job (/api/cron/expire-orders). Each wait is longer than the last (`WAITS`).
+ *     again: three times within the next few minutes (`AGAIN_MS`), then when the next message is written
+ *     and by the scheduled job (/api/cron/expire-orders). Each wait is longer than the last (`WAITS`).
+ *   - A service takes only so many messages a second. One that came too fast is not a try: the run waits
+ *     as long as it is asked to and goes on, so two hundred back-in-stock messages all leave.
  *   - Never twice: a message is claimed before it is sent (`claimed_until`, in one statement, with the
  *     rows other senders hold skipped), and a service is given the same key until it has refused the
  *     message, so a try whose answer was lost does not reach the customer again.
- *   - The messages tried least go first, so one the service cannot take holds up no other.
+ *   - Sign-in codes go before everything else, as someone is waiting for them; then the messages tried
+ *     least, so one the service cannot take holds up no other.
  *   - Never late: a message a day old is given up (a sign-in code when it has expired), and staff may
  *     still send it from the office.
  *   - A message written while no service carried its channel has no next try: connecting one later sends
@@ -37,9 +40,22 @@ type Row = typeof outbox.$inferSelect
 const CLAIM = sql`now() + interval '5 minutes'`
 const unclaimed = or(isNull(outbox.claimedUntil), lte(outbox.claimedUntil, sql`now()`))!
 /** Minutes before the next try, by how many there have been. The last repeats. */
-const WAITS = [2, 10, 30, 60, 120, 240, 360] as const
-/** A pause at the service is often over in a moment: how long the try that follows a response waits before its second. */
-const SECOND_TRY_MS = 5_000
+const WAITS = [2, 2, 5, 10, 30, 60, 120, 240, 360] as const
+/**
+ * Trouble at a service is often over in a moment, and the scheduled job may run only once a day: how
+ * long the run that follows a response waits before each further try.
+ */
+const AGAIN_MS = [5_000, 30_000, 120_000] as const
+/** How long the run that follows a response goes on; the host may end it sooner, and the next run continues. */
+const AFTER_BUDGET_MS = 240_000
+/** The longest a run waits for a service that takes only so many messages a second; asked for more, it stops. */
+const LONGEST_PAUSE_MS = 10_000
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+/** How long to pause before a message that came too fast goes again (a second, unless the service says); null for any other outcome, or a wait too long for a run. */
+function pauseAfter(outcome: SendOutcome): number | null {
+  const ms = !outcome.ok && outcome.tooFast ? Math.max(1, outcome.waitSeconds ?? 1) * 1000 : null
+  return ms !== null && ms <= LONGEST_PAUSE_MS ? ms : null
+}
 
 /** How long a message is worth sending: a sign-in code until it expires, any other a day. */
 const LIFE = sql`(case when ${outbox.template} = 'sign-in-code' then interval '10 minutes' else interval '1 day' end)`
@@ -53,15 +69,13 @@ const waiting = and(isNull(outbox.sentAt), isNull(outbox.failedAt), isNotNull(ou
 export interface SendRun {
   sent: number
   failed: number
-  /** Messages still waiting after it, for a next try or because the run was full. */
+  /** Messages still waiting after it, for a next try or because its time had run out. */
   waiting: number
   /** What stopped the run: trouble at the service, which the next message would have met too. */
   trouble: MessageProblem | null
 }
 
 export interface SendOptions {
-  /** The most messages to try in one run. */
-  limit?: number
   /** Start no more tries after this long. */
   budgetMs?: number
   /** Send now what is waiting for a later try, whatever the trouble was (the scheduled job, and staff). */
@@ -85,10 +99,12 @@ export function sendAfterResponse(writer: object | null = null): void {
   try {
     after(async () => {
       try {
-        const { trouble } = await sendDueMessages()
-        if (trouble !== 'unavailable') return
-        await new Promise((done) => setTimeout(done, SECOND_TRY_MS))
-        await sendDueMessages({ now: true })
+        let { trouble } = await sendDueMessages({ budgetMs: AFTER_BUDGET_MS })
+        for (const wait of AGAIN_MS) {
+          if (trouble !== 'unavailable') return
+          await pause(wait)
+          trouble = (await sendDueMessages({ now: true })).trouble
+        }
       } catch (error) {
         console.error('[messages] sending after the response failed', error)
       }
@@ -98,20 +114,25 @@ export function sendAfterResponse(writer: object | null = null): void {
   }
 }
 
-/** Sends the messages that are due, those tried least first, until none is left, the run is full or the service has trouble. */
-export async function sendDueMessages({ limit = 200, budgetMs = 45_000, now = false, senders }: SendOptions = {}): Promise<SendRun> {
+/** Sends the messages that are due, sign-in codes first and then those tried least, until none is left, the time is up or the service has trouble. */
+export async function sendDueMessages({ budgetMs = 45_000, now = false, senders }: SendOptions = {}): Promise<SendRun> {
   const channels = connectedChannels(senders)
   const run: SendRun = { sent: 0, failed: await giveUpOld(), waiting: 0, trouble: null }
   if (channels.length) {
     const carried = inArray(outbox.channel, channels)
     if (now) await db.update(outbox).set({ nextAttemptAt: sql`now()` }).where(and(waiting, carried))
     const until = Date.now() + budgetMs
-    for (let tried = 0; tried < limit && Date.now() < until; tried++) {
+    while (Date.now() < until) {
       const row = await claimNext(carried)
       if (!row) break
       const { outcome, state } = await attempt(row, senders)
       if (state === 'sent') run.sent++
       if (state === 'failed') run.failed++
+      const wait = pauseAfter(outcome)
+      if (wait !== null) {
+        await pause(wait)
+        continue
+      }
       if (!outcome.ok && OF_THE_SERVICE.has(outcome.problem)) {
         run.trouble = outcome.problem
         break
@@ -129,7 +150,7 @@ async function claimNext(carried: SQL): Promise<Row | null> {
     .select({ id: outbox.id })
     .from(outbox)
     .where(and(waiting, unclaimed, carried, lte(outbox.nextAttemptAt, sql`now()`)))
-    .orderBy(asc(outbox.attempts), asc(outbox.createdAt))
+    .orderBy(sql`${outbox.template} <> 'sign-in-code'`, asc(outbox.attempts), asc(outbox.createdAt))
     .limit(1)
     .for('update', { skipLocked: true })
   const [row] = await db
@@ -157,12 +178,18 @@ async function giveUpOld(): Promise<number> {
 export async function sendMessageNow(id: string, senders?: Senders): Promise<SendOutcome | null> {
   const channels = connectedChannels(senders)
   if (!channels.length) return null
-  const [row] = await db
-    .update(outbox)
-    .set({ failedAt: null, nextAttemptAt: sql`now()`, claimedUntil: CLAIM, attempts: sql`${outbox.attempts} + 1` })
-    .where(and(eq(outbox.id, id), isNull(outbox.sentAt), unclaimed, inArray(outbox.channel, channels)))
-    .returning()
-  return row ? (await attempt(row, senders)).outcome : null
+  for (let turn = 1; ; turn++) {
+    const [row] = await db
+      .update(outbox)
+      .set({ failedAt: null, nextAttemptAt: sql`now()`, claimedUntil: CLAIM, attempts: sql`${outbox.attempts} + 1` })
+      .where(and(eq(outbox.id, id), isNull(outbox.sentAt), unclaimed, inArray(outbox.channel, channels)))
+      .returning()
+    if (!row) return null
+    const { outcome } = await attempt(row, senders)
+    const wait = pauseAfter(outcome)
+    if (wait === null || turn === 3) return outcome
+    await pause(wait)
+  }
 }
 
 /** Hands a claimed message to its service and keeps what came of it. */
@@ -176,6 +203,14 @@ async function attempt(row: Row, senders?: Senders): Promise<{ outcome: SendOutc
     return { outcome, state: 'sent' }
   }
   const { problem, detail } = outcome
+  if (pauseAfter(outcome) !== null) {
+    // The service did not look at it, so this was not a try: it is due again as it was.
+    await db
+      .update(outbox)
+      .set({ attempts: sql`greatest(${outbox.attempts} - 1, 0)`, claimedUntil: null })
+      .where(and(eq(outbox.id, row.id), isNull(outbox.sentAt)))
+    return { outcome, state: 'waiting' }
+  }
   // What it says and where it goes are the message's own: another try would be refused as well.
   const final = problem === 'address' || problem === 'refused'
   const waitSeconds = Math.ceil(Math.max(outcome.waitSeconds ?? 0, 60 * (WAITS[row.attempts - 1] ?? WAITS.at(-1)!)))

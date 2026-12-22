@@ -16,7 +16,7 @@ async function shopWithEmails() {
   vi.stubEnv('MESSAGE_PROVIDER', 'resend')
   vi.stubEnv('RESEND_API_KEY', 're_test_key')
   vi.stubEnv('RESEND_API_URL', 'http://127.0.0.1:9')
-  const [{ asBrowser, jar, newBrowser }, office, { db }, schema, { getSettings }, updates, { setOrderWhatsappUpdates }, { updateDetails }, { notifyMeAction }, { trackOrder }, orders, { overviewWork }, { signInAs }] = await Promise.all([
+  const [{ asBrowser, jar, newBrowser }, office, { db }, schema, { getSettings }, updates, { setOrderWhatsappUpdates }, { updateDetails }, { notifyMeAction }, { trackOrder }, orders, { overviewWork }, { signInAs }, waiting, stock] = await Promise.all([
     import('./setup'),
     import('./office-orders'),
     import('@/server/db/client'),
@@ -30,8 +30,10 @@ async function shopWithEmails() {
     import('@/server/orders'),
     import('@/server/admin/overview'),
     import('@/server/session'),
+    import('@/server/back-in-stock'),
+    import('@/server/admin/stock'),
   ])
-  return { asBrowser, jar, newBrowser, office, db, schema, getSettings, updates, setOrderWhatsappUpdates, updateDetails, notifyMeAction, trackOrder, orders, overviewWork, signInAs }
+  return { asBrowser, jar, newBrowser, office, db, schema, getSettings, updates, setOrderWhatsappUpdates, updateDetails, notifyMeAction, trackOrder, orders, overviewWork, signInAs, waiting, stock }
 }
 
 let shop: Awaited<ReturnType<typeof shopWithEmails>>
@@ -95,6 +97,37 @@ describe('while only emails are sent', () => {
     expect(await notifyMeAction(shirt.id, '98200 41873')).toEqual({ ok: false, message: 'Enter an email address.' })
     expect(await notifyMeAction(shirt.id, 'meera.iyer@example.in')).toMatchObject({ ok: true })
     expect((await db.select().from(schema.notifyRequests).where(eq(schema.notifyRequests.variantId, shirt.id))).map((r) => r.contact)).toEqual(['meera.iyer@example.in'])
+  })
+
+  it('a request left with a mobile number earlier waits for an SMS provider instead of being used up', async () => {
+    const { office, db, schema, waiting, stock } = shop
+    const shirt = await office.variant('the-linen-shirt', 'White', 'L')
+    await office.setStock(shirt.id, 0)
+    const asked = { variantId: shirt.id }
+    await db.insert(schema.notifyRequests).values([
+      { ...asked, contact: '+919820041873' },
+      { ...asked, contact: 'kavya.nair@example.in' },
+    ])
+    const answered = async () => (await db.select().from(schema.notifyRequests).where(eq(schema.notifyRequests.variantId, shirt.id)).orderBy(schema.notifyRequests.contact)).map((r) => [r.contact, r.notifiedAt !== null])
+    await office.setStock(shirt.id, 5)
+    expect(await db.transaction((tx) => waiting.notifyBackInStock(tx, [shirt.id]))).toBe(1)
+    expect(await answered()).toEqual([['+919820041873', false], ['kavya.nair@example.in', true]])
+    expect(await db.select().from(schema.outbox).where(eq(schema.outbox.template, 'back-in-stock'))).toMatchObject([{ channel: 'email', recipient: 'kavya.nair@example.in' }])
+    expect(await stock.getStockVariant(shirt.id)).toMatchObject({ waiting: 1, waitingForSms: 1 })
+
+    // The scheduled job answers what a change of stock could not, and leaves this one waiting too.
+    await db.insert(schema.notifyRequests).values({ ...asked, contact: 'rohan.das@example.in' })
+    expect(await waiting.answerWaitingRequests()).toBe(1)
+    expect(await waiting.answerWaitingRequests()).toBe(0)
+    expect(await answered()).toEqual([['+919820041873', false], ['kavya.nair@example.in', true], ['rohan.das@example.in', true]])
+
+    // Once an SMS provider is connected, the next run answers it.
+    vi.resetModules()
+    vi.doMock('@/server/senders', async (original) => ({ ...(await original<typeof import('@/server/senders')>()), reaches: () => true }))
+    expect(await (await import('@/server/back-in-stock')).answerWaitingRequests()).toBe(1)
+    vi.doUnmock('@/server/senders')
+    expect((await answered())[0]).toEqual(['+919820041873', true])
+    expect(await db.select().from(schema.outbox).where(eq(schema.outbox.recipient, '+919820041873'))).toMatchObject([{ channel: 'sms', template: 'back-in-stock' }])
   })
 })
 

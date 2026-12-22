@@ -167,14 +167,39 @@ describe('trouble', () => {
     expect(taken.map((m) => m.key).sort()).toEqual([first.sendKey, second.sendKey, first.sendKey, second.sendKey].sort())
   })
 
-  it('waits as long as the service asks, and ten minutes after a second try', async () => {
+  it('waits as long as the service asks, and longer after each try', async () => {
     const { senders } = service(() => ({ ...down, waitSeconds: 1800 }))
     const message = await written()
     await sendDueMessages({ senders })
     expect(minutesUntil((await row(message.id)).nextAttemptAt)).toBe(30)
     const plain = service(() => down)
-    await sendDueMessages({ senders: plain.senders, now: true })
-    expect(minutesUntil((await row(message.id)).nextAttemptAt)).toBe(10)
+    for (const minutes of [2, 5, 10, 30]) {
+      await sendDueMessages({ senders: plain.senders, now: true })
+      expect(minutesUntil((await row(message.id)).nextAttemptAt)).toBe(minutes)
+    }
+  })
+
+  it('pauses when messages come faster than the service takes them, and goes on until every one has left', async () => {
+    const tooFast: SendOutcome = { ok: false, problem: 'unavailable', detail: 'Too many requests.', tooFast: true, waitSeconds: 1 }
+    const { taken, senders } = service((_, turn) => (turn % 4 === 0 ? tooFast : { ok: true, reference: null }))
+    for (let i = 0; i < 6; i++) await written({ template: 'back-in-stock', subject: `Size ${i}`, body: 'Back in stock.' })
+    const code = await written({ template: 'sign-in-code', subject: 'Your sign-in code' })
+    const started = Date.now()
+    expect(await sendDueMessages({ senders })).toEqual({ sent: 7, failed: 0, waiting: 0, trouble: null })
+    expect(Date.now() - started).toBeGreaterThanOrEqual(2000)
+    // Whoever waits for a code comes first; each message has left once, and the refusal was no try of its own.
+    expect(taken[0]!.key).toBe(code.sendKey)
+    expect(taken).toHaveLength(9)
+    expect((await db.select().from(outbox)).every((m) => m.sentAt && m.attempts === 1 && m.problem === null)).toBe(true)
+
+    // Staff's Send waits its turn too; a service that asks for a long pause is left alone.
+    const one = await written()
+    const busy = service((_, turn) => (turn === 1 ? tooFast : { ok: true, reference: 'now' }))
+    expect(await sendMessageNow(one.id, busy.senders)).toEqual({ ok: true, reference: 'now' })
+    const later = await written()
+    const long = service(() => ({ ...tooFast, waitSeconds: 60 }))
+    expect(await sendDueMessages({ senders: long.senders })).toEqual({ sent: 0, failed: 0, waiting: 1, trouble: 'unavailable' })
+    expect(await row(later.id)).toMatchObject({ attempts: 1, problem: 'unavailable' })
   })
 
   it('gives up at once what is wrong with a message or its address, and goes on with the others', async () => {
@@ -243,6 +268,8 @@ describe('with emails sent through Resend', () => {
     office: typeof import('@/server/admin/messages')
   }
   let priya: typeof staff.$inferSelect
+  /** What was asked to run once the response has gone. */
+  let later: (() => Promise<void>)[] = []
 
   beforeAll(async () => {
     server = createServer((request, response) => {
@@ -260,16 +287,19 @@ describe('with emails sent through Resend', () => {
     vi.stubEnv('RESEND_API_KEY', 're_test_key')
     vi.stubEnv('RESEND_API_URL', `http://127.0.0.1:${(server.address() as AddressInfo).port}`)
     vi.stubEnv('EMAIL_FROM', 'orders@stitchford.com')
+    vi.doMock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: (work: () => Promise<void>) => later.push(work) }))
     shop = { messages: await import('@/server/messages'), sending: await import('@/server/send-messages'), office: await import('@/server/admin/messages') }
     priya = (await db.select().from(staff).where(eq(staff.role, 'owner')))[0]!
   })
   afterAll(async () => {
     vi.unstubAllEnvs()
+    vi.doUnmock('next/server')
     vi.resetModules()
     await new Promise((done) => server.close(done))
   })
   beforeEach(async () => {
     taken = []
+    later = []
     answer = { status: 200, body: { id: 'resend-1' } }
     await db.delete(staffActions).where(eq(staffActions.entity, 'message'))
   })
@@ -293,6 +323,25 @@ describe('with emails sent through Resend', () => {
       ],
       held: null,
     })
+  })
+
+  it('sends it once the response has gone, and again within minutes while the service does not answer', async () => {
+    answer = { status: 503, body: { name: 'service_unavailable', message: 'The API is temporarily unavailable.' } }
+    await shop.messages.sendBackInStockRequestConfirmed(EMAIL, 'The Oxford Shirt', 'M')
+    expect(later).toHaveLength(1)
+    // The service answers again during the second pause; the pauses are not sat through here.
+    const pauses: number[] = []
+    const timer = globalThis.setTimeout
+    const quick = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((work: () => void, ms = 0) => {
+      if (![5_000, 30_000, 120_000].includes(ms)) return timer(work, ms)
+      if (pauses.push(ms) === 2) answer = { status: 200, body: { id: 'resend-1' } }
+      return timer(work, 0)
+    }) as typeof setTimeout)
+    await later[0]!()
+    quick.mockRestore()
+    expect(pauses).toEqual([5_000, 30_000])
+    expect(taken.map((t) => t.key)).toEqual([taken[0]!.key, taken[0]!.key, taken[0]!.key])
+    expect(messageState((await db.select().from(outbox))[0]!)).toBe('sent')
   })
 
   it('gives the delivery code in the email while no message reaches the mobile number, which otherwise has it alone', async () => {

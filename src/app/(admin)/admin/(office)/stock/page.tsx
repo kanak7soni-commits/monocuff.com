@@ -172,7 +172,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                       variantId={r.variantId}
                       stock={r.stock}
                       toPack={r.toPack}
-                      waiting={r.waiting}
+                      waiting={r.waiting - r.waitingForSms}
                       inShop={r.productStatus === 'active' && r.offered}
                       title={variantTitle(r.productName, r.size, r.colours > 1 ? r.colourName : null)}
                     />

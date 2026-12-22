@@ -10,6 +10,7 @@ import { dispatchDate } from '@/lib/delivery'
 import type { DeliverySettings, PoliciesSettings } from '@/lib/site/settings'
 import { deliveryToForm, policiesToForm } from '@/lib/site/settings-forms'
 import { addWorkingDays, istDay } from '@/lib/working-days'
+import { getAccountDetails, updateDetails } from '@/server/account'
 import { signInStaff } from '@/server/admin/auth'
 import { addTrackingEvent, shipOrder } from '@/server/admin/orders'
 import { stockCounts } from '@/server/admin/stock'
@@ -17,8 +18,9 @@ import { readDocument } from '@/server/admin/site/documents'
 import { addToBag, enterCode, getCart, setLineQuantity } from '@/server/cart'
 import { getDeliveryTotals } from '@/server/checkout-defaults'
 import { db } from '@/server/db/client'
-import { discounts, newsletterSubscribers, orders, outbox, products, rateLimitHits, shipments, staff, variants } from '@/server/db/schema'
+import { discounts, newsletterSubscribers, orders, outbox, products, rateLimitHits, shipments, staff, users, variants } from '@/server/db/schema'
 import { getOrderForViewer, placeOrder } from '@/server/orders'
+import { signInAs } from '@/server/session'
 import { getPage, getShopRules } from '@/server/site'
 import { loadStartingContent } from '@/server/site/load'
 import { trackOrder } from '@/server/track'
@@ -318,6 +320,20 @@ describe('stock messages', () => {
 })
 
 describe('checkout’s optional parts', () => {
+  it('the newsletter joined at checkout shows in the account, and can be ended there', async () => {
+    const [customer] = await db.insert(users).values({ email: 'joins.at.checkout@example.in', mobile: '+919810000077', name: 'Leela Menon' }).returning()
+    await signInAs(customer!.id)
+    await bagOf()
+    expect(await placeOrder(checkout({ email: 'joins.at.checkout@example.in', newsletter: true }))).toMatchObject({ ok: true })
+    expect(await getAccountDetails()).toMatchObject({ newsletter: true })
+    expect(await updateDetails({ newsletter: false })).toMatchObject({ ok: true, details: { newsletter: false } })
+    // Another address, typed for this order alone, joins without changing the account's own choice.
+    await bagOf()
+    expect(await placeOrder(checkout({ email: 'a.relative@example.in', newsletter: true }))).toMatchObject({ ok: true })
+    expect(await getAccountDetails()).toMatchObject({ email: 'joins.at.checkout@example.in', newsletter: false })
+    expect(await db.select({ left: newsletterSubscribers.unsubscribedAt }).from(newsletterSubscribers).where(eq(newsletterSubscribers.email, 'a.relative@example.in'))).toEqual([{ left: null }])
+  })
+
   it('keep delivery instructions with the order only while they are offered', async () => {
     await bagOf()
     const without = await placeOrder(checkout({ deliveryInstructions: 'Leave with the guard.' }))
