@@ -1022,7 +1022,7 @@ export const returns = pgTable(
     /** Booked by staff for the customer, and why when it was after the return window. */
     bookedBy: uuid('booked_by').references(() => staff.id),
     lateReason: text('late_reason'),
-    /** What the shop charges for the return, taken from the refund (Settings, Policies when it was booked; 0: free, as it always is when the fault is ours). */
+    /** What the shop charges for the return, deducted from the refund (Settings, Policies when it was booked; 0: free, as it always is when the fault is ours). */
     fee: integer('fee').notNull().default(0),
     /** When the new size of an exchange reaches the customer: handed over at the pickup, or sent once the old item is back. */
     exchangeAt: text('exchange_at').$type<'pickup' | 'after'>().notNull().default('pickup'),

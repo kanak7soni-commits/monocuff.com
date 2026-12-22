@@ -213,7 +213,7 @@ describe('an order', () => {
 
     // The confirmation says what was saved.
     const [message] = await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.template, 'order-confirmed'), sql`${outbox.body} like ${`%${order.number}%`}`)).limit(1)
-    expect(message!.body).toMatch(/A discount of ₹[\d,]+ has been applied \(any 2 shirts for ₹1,799\)\./)
+    expect(message!.body).toContain('\nDiscount (any 2 shirts for ₹1,799): −₹399\n')
 
     // The invoice: the unit's value, its discount and its taxable value read across, and it adds up.
     const { rows, totals } = invoiceRows({ lines: lines.map((l) => ({ description: l.name, ...l })), fees: orderFees(order), interState: order.igst > 0, cgst: order.cgst })

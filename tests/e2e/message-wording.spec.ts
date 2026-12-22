@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { confirm, deliveredOrder, dialog, look, newCustomer, signInCustomer } from './customers'
 import { latestMessage } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, putBack, SHOPPER, toast } from './office'
@@ -100,15 +100,15 @@ test('the owner’s words for Order confirmed are previewed, published and writt
   expect(sent.subject).toBe(`Namaste, order ${number} is confirmed`)
   expect(sent.body).toMatch(new RegExp(`^Namaste Meera, we are preparing order ${number} for you\\. It will arrive on \\w+day \\d+ \\w+\\.\\n\\nIf you have any questions, `))
 
-  // The list says it is reworded; the original words come back with one press.
+  // The list says it is reworded; the original wording comes back with one press.
   await openOffice(page, WORDING)
   await expect(main(page).getByRole('row', { name: /Order confirmed/ }).or(main(page).getByRole('listitem').filter({ hasText: 'Order confirmed' })).first()).toContainText('Changed')
   await openOffice(page, CONFIRMED)
-  await main(page).getByRole('button', { name: 'Use the original words' }).click()
+  await main(page).getByRole('button', { name: 'Use the original wording' }).click()
   await expect(text).toHaveValue(/^Thank you, \{\{firstName\}\}\./)
   await toastUndo(page)
   await expect(text).toHaveValue(/^Namaste \{\{firstName\}\}/)
-  await main(page).getByRole('button', { name: 'Use the original words' }).click()
+  await main(page).getByRole('button', { name: 'Use the original wording' }).click()
   await publish(page)
   const again = await placeOrder(shopper)
   expect((await latestMessage(SHOPPER.email, 'order-confirmed')).body).toContain(`Thank you, Meera. Your Stitchford order ${again} is confirmed`)
@@ -169,7 +169,7 @@ test('an unknown detail and a missing order number are not published; a draft ke
   await press()
   await expect(text).toHaveAttribute('aria-invalid', 'true')
   await expect(text).toBeFocused()
-  await expect(text).toHaveAccessibleDescription(/“Refund amount” is a detail this text does not have\. Remove it, or choose another with Insert a detail\./)
+  await expect(text).toHaveAccessibleDescription(/“Refund amount” cannot be used in this text\. Remove it, or choose another with Insert a detail\./)
 
   // A detail that does not apply to every order would leave a hole beside the order number.
   const least = main(page).getByText('Leave out the details that do not always apply', { exact: true })
@@ -234,7 +234,7 @@ test('the sender’s name, the reply address and the closing words are set for e
   await shopper.close()
   await main(page).getByLabel('Sender’s name').fill('')
   await main(page).getByLabel('Reply address').fill('')
-  await main(page).getByRole('button', { name: 'Use the original words' }).click()
+  await main(page).getByRole('button', { name: 'Use the original wording' }).click()
   await publish(page)
 })
 
@@ -244,7 +244,7 @@ test('an assistant reads the wording and changes nothing', async ({ page }) => {
   await expect(main(page).getByLabel('Email text')).toBeDisabled()
   await expect(email(page).getByText(/^Thank you, Ananya\./)).toBeVisible()
   await expect(page.getByText('You can view the wording of messages. Only managers and owners can edit it.')).toBeVisible()
-  for (const name of ['Publish', 'Save draft', 'Insert a detail', 'Restore', 'Use the original words']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+  for (const name of ['Publish', 'Save draft', 'Insert a detail', 'Restore', 'Use the original wording']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
   await look(page, 'Order confirmed, for an assistant')
   await openOffice(page, `${WORDING}/order-delivered`, 'assistant')
   await expect(main(page).getByRole('switch', { name: 'Send this message' })).toBeDisabled()

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { expectNoOverflow, expectProfessionalCopy } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, SHOPPER, toast } from './office'
 

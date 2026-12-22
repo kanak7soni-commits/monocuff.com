@@ -72,7 +72,7 @@ export function RefundAccountFields({ id, legend, value, onChange, errors, times
             <Field id={`${id}-accountNumber`} label="Account number" error={errors.accountNumber}>
               {(p) => <TextInput {...p} {...input('accountNumber')} autoComplete="off" inputMode="numeric" />}
             </Field>
-            <Field id={`${id}-ifsc`} label="IFSC" hint="11 characters, on your cheque book or in your banking app" error={errors.ifsc}>
+            <Field id={`${id}-ifsc`} label="IFSC" hint="The 11-character code in your cheque book or banking app" error={errors.ifsc}>
               {(p) => <TextInput {...p} {...input('ifsc')} autoComplete="off" autoCapitalize="characters" spellCheck={false} className={styles.ifsc} />}
             </Field>
           </div>

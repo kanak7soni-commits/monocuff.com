@@ -409,7 +409,7 @@ export function auditDetail(action: string, detail: Record<string, unknown>): st
       parts.push(`Now ${parcel(detail)}; it was ${parcel((detail.was ?? {}) as object)}.`, sentenceOf(detail.reason))
       break
     case 'order.tracking_removed':
-      parts.push(`${text(detail.label) ?? 'Update'}${text(detail.location) ? `, ${detail.location}` : ''}.`, text(detail.arrives) ? `Delivery date ${day(detail.arrives)} again.` : null, sentenceOf(detail.reason))
+      parts.push(`${text(detail.label) ?? 'Update'}${text(detail.location) ? `, ${detail.location}` : ''}.`, text(detail.arrives) ? `Delivery date changed back to ${day(detail.arrives)}.` : null, sentenceOf(detail.reason))
       break
     case 'order.unpacked':
     case 'order.held':

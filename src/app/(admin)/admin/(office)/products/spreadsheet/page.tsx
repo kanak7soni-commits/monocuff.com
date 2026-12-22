@@ -42,7 +42,7 @@ async function Upload() {
             One row for each size. In the file, change the Price, Sale price and Stock columns. Enter the same price for every size of a product, and clear Sale price to end a sale. Changes to any other column are not used.
           </p>
           <p className={catalogue.note}>
-            Please start each time from a new download and leave its “when downloaded” columns as they are. If a price or stock you change has also changed in the shop since the download, it is not used and is listed for you to check.
+            Please start each time from a new download and leave its “when downloaded” columns as they are. If a price or stock figure has also changed in the shop since the download, your change is not made and is listed for you to check.
           </p>
           <DownloadProducts label="Download all products" />
         </div>

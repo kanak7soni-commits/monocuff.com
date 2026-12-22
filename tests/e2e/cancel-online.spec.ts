@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, putBack, save, SHOPPER } from './office'
 

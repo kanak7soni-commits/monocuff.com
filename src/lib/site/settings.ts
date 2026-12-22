@@ -459,7 +459,7 @@ export const policiesSettingsSchema = z.preprocess(
       .max(300, 'Keep the packing instructions to 300 characters.')
       .refine((value) => !/[\r\n]/.test(value), 'Keep the packing instructions in one paragraph.')
       // Messages and the return form show the words as they are: a detail is filled in on pages only.
-      .refine((value) => !value.includes('{{'), 'Write the packing instructions without {{ }}. Details are filled in on pages only.'),
+      .refine((value) => !value.includes('{{'), 'Remove the curly brackets and the words in them. Details from Settings cannot be inserted in this field.'),
     /** An item can be exchanged for another size, free of charge. */
     exchangesOn: onOff('exchanges are offered'),
     /** The courier hands over the new size when collecting the old item, or it is sent once that has been collected or received. */
@@ -473,7 +473,7 @@ export const policiesSettingsSchema = z.preprocess(
       .array(z.object({ words: line('the reason', 60), on: z.boolean(), fault: z.boolean() }))
       .max(12, 'Enter up to 12 reasons.')
       .refine((reasons) => new Set(reasons.map((r) => r.words.toLowerCase())).size === reasons.length, 'Each reason must be different.')
-      .refine((reasons) => reasons.some((r) => r.on && r.fault), 'Show at least one reason marked as our fault. The law requires a shop to take back a faulty or incorrect item.'),
+      .refine((reasons) => reasons.some((r) => r.on && r.fault), 'Offer at least one reason marked Our fault. The law requires a shop to take back a faulty or incorrect item.'),
     /** Standard delivery is free when the goods, after any discount, come to this or more (₹0: always free). */
     freeDeliveryFrom: paise('the order value for free delivery', 1_00_000),
     /** Standard delivery below that amount. */
@@ -713,7 +713,7 @@ export const statusSettingsSchema = z.object({
   opensAt: z.iso.datetime({ error: 'Enter the date and time, or leave the field blank.' }).nullable(),
 }).refine((status) => !status.startsAt || !status.opensAt || Date.parse(status.opensAt) > Date.parse(status.startsAt), {
   path: ['opensAt'],
-  message: 'The shop opens again after the date and time in From.',
+  message: 'Enter a date and time later than the one in From.',
 })
 
 /* ───────────────────────── Announcement ───────────────────────── */

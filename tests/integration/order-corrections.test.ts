@@ -306,7 +306,7 @@ describe('an update or a step recorded by mistake', () => {
     const [correction] = await sent(order.email, 'delivery-corrected')
     expect(correction).toMatchObject({
       subject: `A correction about your order ${order.number}`,
-      body: expect.stringContaining('This was incorrect, and we apologise. Your parcel is being returned to us, and we will contact you about the next step.'),
+      body: expect.stringContaining('had been delivered was incorrect. Your parcel is being returned to us, and we will contact you to arrange another delivery or, if you have paid, a full refund.'),
     })
     expect(correction!.body).not.toContain('Track your order')
     expect([(await orderOf(order.number)).status, (await parcelOf(order.id)).state]).toEqual(['shipped', 'coming_back'])

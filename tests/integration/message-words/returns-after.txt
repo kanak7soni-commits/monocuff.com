@@ -198,7 +198,7 @@ We have received the parcel for your Stitchford return RT-0120. No further actio
 ── return-received, email to ananya.rao@gmail.com
 Subject: We have received your return RT-0120
 
-We have received and checked your Stitchford return RT-0120. We received 1 of 2 for the Oxford Shirt in Sky, size M. We will refund ₹1,598 to your card ending 4417 and notify you when the refund has been issued.
+We have received and checked your Stitchford return RT-0120. For the Oxford Shirt in Sky, size M, we received 1 item instead of 2. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -206,14 +206,14 @@ Stitchford customer care
 
 ── return-received, sms to +919820041873
 
-We have received and checked your Stitchford return RT-0120. We received 1 of 2 for the Oxford Shirt in Sky, size M. We will refund ₹1,598 to your card ending 4417 and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We have received and checked your Stitchford return RT-0120. For the Oxford Shirt in Sky, size M, we received 1 item instead of 2. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ return received, one item missing
 
 ── return-received, email to ananya.rao@gmail.com
 Subject: We have received your return RT-0120
 
-We have received and checked your Stitchford return RT-0120. The Oxford Shirt in Sky, size M was not in the parcel. We will refund ₹1,598 to your card ending 4417 and notify you when the refund has been issued.
+We have received and checked your Stitchford return RT-0120. The parcel did not contain the Oxford Shirt in Sky, size M. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -221,7 +221,7 @@ Stitchford customer care
 
 ── return-received, sms to +919820041873
 
-We have received and checked your Stitchford return RT-0120. The Oxford Shirt in Sky, size M was not in the parcel. We will refund ₹1,598 to your card ending 4417 and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We have received and checked your Stitchford return RT-0120. The parcel did not contain the Oxford Shirt in Sky, size M. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ return received, one item refused
 
@@ -243,7 +243,7 @@ We have received and checked your Stitchford return RT-0120. We could not accept
 ── return-received, email to ananya.rao@gmail.com
 Subject: We have received your return RT-0120
 
-We have received and checked your Stitchford return RT-0120. The Linen Shirt in White, size M was not in the parcel. We could not accept the Oxford Shirt in Sky, size M: The shirt has been washed. We could not accept the Poplin Shirt in White, size M: the tags are missing. We will send these items back to you and share the tracking details. We will refund ₹1,598 to your card ending 4417 and notify you when the refund has been issued. We will dispatch size L and send you the tracking details.
+We have received and checked your Stitchford return RT-0120. The parcel did not contain the Linen Shirt in White, size M. We could not accept the Oxford Shirt in Sky, size M: The shirt has been washed. We could not accept the Poplin Shirt in White, size M: the tags are missing. We will send these items back to you and share the tracking details. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. We will dispatch size L and send you the tracking details.
 
 If you have any questions, please call us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -251,7 +251,7 @@ Stitchford customer care
 
 ── return-received, sms to +919820041873
 
-We have received and checked your Stitchford return RT-0120. The Linen Shirt in White, size M was not in the parcel. We could not accept the Oxford Shirt in Sky, size M: The shirt has been washed. We could not accept the Poplin Shirt in White, size M: the tags are missing. We will send these items back to you and share the tracking details. We will refund ₹1,598 to your card ending 4417 and notify you when the refund has been issued. We will dispatch size L and send you the tracking details. If you have any questions, please call us on +91 22 6900 0418.
+We have received and checked your Stitchford return RT-0120. The parcel did not contain the Linen Shirt in White, size M. We could not accept the Oxford Shirt in Sky, size M: The shirt has been washed. We could not accept the Poplin Shirt in White, size M: the tags are missing. We will send these items back to you and share the tracking details. We will refund ₹1,598 to your card ending 4417 within 5 to 7 working days, and notify you when the refund has been issued. We will dispatch size L and send you the tracking details. If you have any questions, please call us on +91 22 6900 0418.
 
 ════ a new size dispatched
 
@@ -273,7 +273,7 @@ We have dispatched size L for your Stitchford exchange RT-0120 with Blue Dart (A
 ── return-new-size-sent, email to ananya.rao@gmail.com
 Subject: Your new sizes have been dispatched
 
-We have dispatched your new sizes for your Stitchford return RT-0120 with Blue Dart (AWB 50412288). You can track it at https://www.delhivery.com/track/package/77312045881
+We have dispatched your new sizes for your Stitchford return RT-0120 with Blue Dart (AWB 50412288). You can track the parcel at https://www.delhivery.com/track/package/77312045881
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -281,7 +281,7 @@ Stitchford customer care
 
 ── return-new-size-sent, sms to +919820041873
 
-We have dispatched your new sizes for your Stitchford return RT-0120 with Blue Dart (AWB 50412288). You can track it at https://www.delhivery.com/track/package/77312045881 If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We have dispatched your new sizes for your Stitchford return RT-0120 with Blue Dart (AWB 50412288). You can track the parcel at https://www.delhivery.com/track/package/77312045881 If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ a new size dispatched, own delivery
 
@@ -303,7 +303,7 @@ We have dispatched size L for your Stitchford exchange RT-0120 with our own deli
 ── return-sent-back, email to ananya.rao@gmail.com
 Subject: Items from your return RT-0120 are on their way back to you
 
-We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288).
+We have sent the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288).
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -311,14 +311,14 @@ Stitchford customer care
 
 ── return-sent-back, sms to +919820041873
 
-We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288). If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We have sent the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288). If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ items sent back, the courier’s tracking page
 
 ── return-sent-back, email to ananya.rao@gmail.com
 Subject: Items from your return RT-0120 are on their way back to you
 
-We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288). You can track it at https://www.delhivery.com/track/package/77312045881
+We have sent the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288). You can track the parcel at https://www.delhivery.com/track/package/77312045881
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -326,14 +326,14 @@ Stitchford customer care
 
 ── return-sent-back, sms to +919820041873
 
-We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288). You can track it at https://www.delhivery.com/track/package/77312045881 If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We have sent the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with Blue Dart (AWB 50412288). You can track the parcel at https://www.delhivery.com/track/package/77312045881 If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ items sent back, own delivery
 
 ── return-sent-back, email to ananya.rao@gmail.com
 Subject: Items from your return RT-0120 are on their way back to you
 
-We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with our own delivery team.
+We have sent the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with our own delivery team.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -341,7 +341,7 @@ Stitchford customer care
 
 ── return-sent-back, sms to +919820041873
 
-We have dispatched the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with our own delivery team. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We have sent the Oxford Shirt in Sky, size M, from your Stitchford return RT-0120 back to you with our own delivery team. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ return cancelled by the customer, with a pickup
 
@@ -378,7 +378,7 @@ Your Stitchford return RT-0120 has been cancelled at your request. You can still
 ── return-cancelled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 has been cancelled
 
-We have cancelled your Stitchford return RT-0120 and its pickup. You can still request a return or exchange until Saturday 28 November.
+We are sorry, but we have had to cancel your Stitchford return RT-0120 and its pickup. You can still request a return or exchange until Saturday 28 November.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -386,14 +386,14 @@ Stitchford customer care
 
 ── return-cancelled, sms to +919820041873
 
-We have cancelled your Stitchford return RT-0120 and its pickup. You can still request a return or exchange until Saturday 28 November. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford return RT-0120 and its pickup. You can still request a return or exchange until Saturday 28 November. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ return cancelled by the shop, no pickup
 
 ── return-cancelled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 has been cancelled
 
-We have cancelled your Stitchford return RT-0120. You can still request a return or exchange until Saturday 28 November.
+We are sorry, but we have had to cancel your Stitchford return RT-0120. You can still request a return or exchange until Saturday 28 November.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -401,7 +401,7 @@ Stitchford customer care
 
 ── return-cancelled, sms to +919820041873
 
-We have cancelled your Stitchford return RT-0120. You can still request a return or exchange until Saturday 28 November. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford return RT-0120. You can still request a return or exchange until Saturday 28 November. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ exchange cancelled
 
@@ -438,7 +438,7 @@ Your Stitchford return RT-0120 and its pickup have been cancelled at your reques
 ── return-cancelled, email to ananya.rao@gmail.com
 Subject: Your return RT-0120 has been cancelled
 
-We have cancelled your Stitchford return RT-0120 and its pickup. You can still request a return until Saturday 28 November.
+We are sorry, but we have had to cancel your Stitchford return RT-0120 and its pickup. You can still request a return until Saturday 28 November.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -446,4 +446,4 @@ Stitchford customer care
 
 ── return-cancelled, sms to +919820041873
 
-We have cancelled your Stitchford return RT-0120 and its pickup. You can still request a return until Saturday 28 November. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+We are sorry, but we have had to cancel your Stitchford return RT-0120 and its pickup. You can still request a return until Saturday 28 November. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.

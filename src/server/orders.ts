@@ -620,6 +620,9 @@ export async function placeOrder(raw: unknown, now = new Date()): Promise<PlaceO
       whatsapp: whatsappUpdates,
       name: input.address.fullName,
       orderNumber: result.order.number,
+      items: cart.lines,
+      address: shipping,
+      express: chosen.method === 'express',
       total: t.total,
       discount: discount?.amount ? { label: discount.label, amount: discount.amount } : null,
       deliveryFee: t.deliveryFee,
@@ -726,7 +729,7 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
     : confirmed.sessionId
       ? await via.select().from(carts).where(eq(carts.sessionId, confirmed.sessionId)).limit(1)
       : []
-  const ordered = await via.select({ variantId: orderLines.variantId, noReturns: orderLines.noReturns, exchangeOnly: orderLines.exchangeOnly }).from(orderLines).where(eq(orderLines.orderId, confirmed.id))
+  const ordered = await via.select().from(orderLines).where(eq(orderLines.orderId, confirmed.id)).orderBy(asc(orderLines.id))
   if (cartRow[0]) {
     // Only the lines ordered leave the bag; a line no longer available stays until it is removed (§13.4).
     await emptyCart(cartRow[0].id, via, ordered.flatMap((l) => (l.variantId ? [l.variantId] : [])))
@@ -737,6 +740,9 @@ export async function confirmOrdered(confirmed: typeof orders.$inferSelect, cash
     whatsapp: confirmed.whatsappUpdates,
     name: confirmed.shippingAddress.fullName,
     orderNumber: confirmed.number,
+    items: ordered,
+    address: confirmed.shippingAddress,
+    express: confirmed.deliveryMethod === 'express',
     total: confirmed.total,
     discount: confirmed.discountLabel && confirmed.discount ? { label: confirmed.discountLabel, amount: confirmed.discount } : null,
     deliveryFee: confirmed.deliveryFee,

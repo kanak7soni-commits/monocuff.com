@@ -307,7 +307,7 @@ export async function giveRefundAccount(raw: unknown): Promise<RefundAccountResu
     }
     await tx.update(returns).set({ refundAccount: account }).where(eq(returns.id, ret.id))
     await recordAction(tx, null, 'return.account_saved', 'return', ret.number, { order: order.number, account: maskedAccount(account) })
-    return { ok: true, message: `Saved. We will refund to ${maskedAccount(account).replace(/^Bank/, 'bank')}.` }
+    return { ok: true, message: `Saved. Your refund will be sent to ${maskedAccount(account).replace(/^Bank/, 'bank')}.` }
   })
 }
 

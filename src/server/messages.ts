@@ -124,8 +124,8 @@ export async function sendDeliveryDateChanged(input: OrderRecipient & say.DateCh
   await write(s, say.deliveryDateChanged(s, input), input, via)
 }
 
-/** On the day of delivery (answers whether this message is sent), with the delivery code, when one is used, sent again to the mobile number on the order. */
-export async function sendOutForDelivery(input: OrderRecipient & say.MessageParcel & { deliveryCode: string | null }, via: MessageWriter = db): Promise<boolean> {
+/** On the day of delivery (answers whether this message is sent), with the cash to keep ready and the delivery code, when one is used, sent again to the mobile number on the order. */
+export async function sendOutForDelivery(input: say.OutForDelivery, via: MessageWriter = db): Promise<boolean> {
   const s = await getSettings()
   return write(s, say.outForDelivery(s, input), input, via)
 }

@@ -55,11 +55,12 @@ const MESSAGE_DETAILS = {
   orderNumber: { label: 'Order number' },
   replacedOrder: { label: 'Number of the order replaced' },
   deliveryDate: { label: 'Delivery date' },
-  previousDate: { label: 'Delivery date given before' },
+  previousDate: { label: 'Previous delivery date' },
   deliveredOn: { label: 'Day of delivery' },
   usualCourier: { label: 'Your usual courier', phrase: true },
   total: { label: 'Order total' },
   totalSentence: { label: 'The total, or the cash to keep ready', sentence: true },
+  orderSummary: { label: 'Order summary, with the delivery address', textOnly: true },
   discount: { label: 'Discount amount' },
   discountName: { label: 'Discount name' },
   paidBy: { label: 'How it was paid', joins: true },
@@ -78,6 +79,7 @@ const MESSAGE_DETAILS = {
   courierPage: { label: 'Courier and its tracking page', link: true },
   courierLink: { label: 'Courier’s tracking page', link: true },
   arrivalSentence: { label: 'When it will arrive, and any delay', sentence: true },
+  cashSentence: { label: 'Cash to keep ready', sentence: true },
   deliveryCodeSentence: { label: 'Delivery code', sentence: true, textOnly: true },
   attemptReason: { label: 'Why it could not be delivered', joins: true },
   nextStep: { label: 'What happens next', sentence: true },
@@ -105,14 +107,14 @@ const MESSAGE_DETAILS = {
   newSizeHas: { label: '“new size has” or “new sizes have”' },
   andPickupHave: { label: '“has” or “and its pickup have”', joins: true },
   andPickup: { label: '“and its pickup”, when there was one', joins: true },
-  returnWindowSentence: { label: 'Until when a return can be requested', sentence: true },
+  returnWindowSentence: { label: 'Last day to request a return', sentence: true },
 
   item: { label: 'Item, with its colour and size', phrase: true },
   productLink: { label: 'Address of the product', link: true },
 
   mobileEnding: { label: 'Last digits of the mobile number' },
-  signInSentence: { label: 'That the address is used to sign in', sentence: true },
-  unusedYears: { label: 'How long the account was not used' },
+  signInSentence: { label: 'Signing in with the new address', sentence: true },
+  unusedYears: { label: 'How long the account has been unused' },
   noticeTime: { label: 'Time until the account is closed' },
   signInPage: { label: 'Address of the sign-in page', link: true },
 
@@ -190,7 +192,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     label: 'Order confirmed',
     group: 'Orders',
     when: 'When an order is paid for, or placed with cash on delivery.',
-    details: ['firstName', 'orderNumber', 'deliveryDate', 'totalSentence', 'total', 'discount', 'discountName', 'usualCourier', 'howToReturn'],
+    details: ['firstName', 'orderNumber', 'deliveryDate', 'totalSentence', 'orderSummary', 'total', 'discount', 'discountName', 'usualCourier', 'howToReturn'],
     keep: ['orderNumber'],
     sometimes: ['discount', 'discountName'],
     always: PROMISED,
@@ -258,7 +260,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
   'delivery-date-changed': {
     label: 'Delivery delayed',
     group: 'Delivery',
-    when: 'When an order will arrive later than the date given before.',
+    when: 'When an order will arrive later than the date the customer was given.',
     details: ['orderNumber', 'deliveryDate', 'previousDate', 'trackingPage'],
     keep: ['orderNumber', 'deliveryDate'],
     always: 'The terms of sale promise this message.',
@@ -267,7 +269,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     template: 'delivery-date-changed',
     label: 'Delivery earlier than expected',
     group: 'Delivery',
-    when: 'When an order will arrive earlier than the date given before.',
+    when: 'When an order will arrive earlier than the date the customer was given.',
     details: ['orderNumber', 'deliveryDate', 'previousDate', 'trackingPage'],
     keep: ['orderNumber', 'deliveryDate'],
     always: PROMISED,
@@ -276,10 +278,10 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     label: 'Out for delivery',
     group: 'Delivery',
     when: 'On the day of delivery, when an order is marked as out for delivery.',
-    details: ['orderNumber', ...PARCEL, 'deliveryCodeSentence', 'trackingLink', 'trackingPage'],
+    details: ['orderNumber', ...PARCEL, 'cashSentence', 'deliveryCodeSentence', 'trackingLink', 'trackingPage'],
     keep: ['orderNumber', 'deliveryCodeSentence'],
-    sometimes: ['trackingNumber', 'deliveryCodeSentence'],
-    without: 'Customers are not told on the day of delivery, and the delivery code is not sent a second time.',
+    sometimes: ['trackingNumber', 'cashSentence', 'deliveryCodeSentence'],
+    without: 'Customers are not told that their order is out for delivery, and the delivery code is not sent a second time.',
   },
   'parcel-changed': {
     label: 'New tracking details',
@@ -481,7 +483,7 @@ const KINDS: Record<MessageKindKey, KindDefinition> = {
     channels: BY_SMS,
     details: [...RETURN_FACTS, 'andPickupHave', 'returnWindowSentence'],
     keep: ['returnNumber'],
-    always: 'It confirms that nobody will come for the parcel.',
+    always: 'It confirms that the return will not go ahead.',
   },
   'return-cancelled-by-shop': {
     template: 'return-cancelled',
@@ -811,7 +813,7 @@ export function wordsProblem(text: string, allowed: readonly DetailName[], keep:
   const misplaced = names.filter((name) => !(allowed as readonly string[]).includes(name))
   if (misplaced.length) {
     const several = misplaced.length > 1
-    return `${quoted(misplaced.map((name) => DETAILS[name]?.label ?? name))} ${several ? 'are details' : 'is a detail'} this text does not have. Remove ${several ? 'them' : 'it'}, or choose another with Insert a detail.`
+    return `${quoted(misplaced.map((name) => DETAILS[name]?.label ?? name))} cannot be used in this text. Remove ${several ? 'them' : 'it'}, or choose another with Insert a detail.`
   }
   if (/[{}]/.test(text.replace(TOKEN, ''))) return 'Remove the curly brackets, or use Insert a detail.'
   const missing = keep.filter((name) => !names.includes(name))

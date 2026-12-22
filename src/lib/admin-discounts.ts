@@ -320,7 +320,7 @@ export function readDiscount(input: unknown): { ok: true; terms: DiscountTerms }
 
   // Blank follows what is covered; words typed for a wording that names no items are not kept.
   const goods = namesItems(v) ? v.goods.trim().replace(/\s+/g, ' ') : ''
-  if (goods && !GOODS.test(goods)) errors.goods = 'Use letters only, up to 30, for example linen shirts, or leave this field blank.'
+  if (goods && !GOODS.test(goods)) errors.goods = 'Enter up to 30 letters, for example “linen shirts”, or leave this field blank.'
   else if (/^\p{Lu}\p{Ll}/u.test(goods)) errors.goods = `Use lower case, as in a sentence: ${goods.charAt(0).toLowerCase()}${goods.slice(1)}.`
 
   const covered = coveredBy(v)

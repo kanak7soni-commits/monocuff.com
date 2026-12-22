@@ -244,9 +244,9 @@ async function orderToAdd(tx: Tx, input: z.output<typeof orderSchema>) {
   const signsIn = async (who: SQL) => (await tx.select({ id: orders.id }).from(orders).where(and(eq(orders.id, order.id), who))).length > 0
   const theirs = await signsIn(guestOrdersOf(user))
   if (!theirs && (await signsIn(sql`exists (select 1 from ${guestOrdersOfAccounts(sql`o.id = ${order.id}`)} a)`))) {
-    throw beside('number', `The mobile number or email address on order ${order.number} signs in to another customer’s account.`)
+    throw beside('number', `The mobile number or email address on order ${order.number} belongs to another customer’s account. Please add the order to that account instead.`)
   }
-  if (!theirs && order.email.toLowerCase() !== user.email?.toLowerCase()) throw beside('number', `Order ${order.number} was placed with a different mobile number and email address.`)
+  if (!theirs && order.email.toLowerCase() !== user.email?.toLowerCase()) throw beside('number', `Order ${order.number} was placed with a different mobile number and email address, so it cannot be added to this account.`)
   return { person, order }
 }
 

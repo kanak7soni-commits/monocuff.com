@@ -7,7 +7,7 @@ import styles from './LabelSheets.module.css'
 
 const SIZES = [
   { value: 'a4', label: 'Four to an A4 sheet' },
-  { value: 'roll', label: 'One to a label, 100 × 150 mm' },
+  { value: 'roll', label: 'Label printer, 100 × 150 mm' },
 ] as const
 type Size = (typeof SIZES)[number]['value']
 

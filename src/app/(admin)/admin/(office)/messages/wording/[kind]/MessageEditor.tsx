@@ -104,7 +104,7 @@ function Fields({ kindKey: key, form: { value, edit, errors }, screen, sample }:
       <Part
         id={`${key}-part-email`}
         title="Email"
-        hint={`Details in double curly brackets are filled in for each customer.${kind.sometimes.length ? ' If a detail does not apply, its sentence is left out, or only the words in brackets around it.' : ''}`}
+        hint={`Details in double curly brackets are filled in for each customer.${kind.sometimes.length ? ' If a detail does not apply, its sentence is left out. If the detail is in round brackets, only the words in those brackets are left out.' : ''}`}
       >
         {isReworded(value, key) ? (
           <OriginalWords

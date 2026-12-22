@@ -27,7 +27,7 @@ export function SalePrices({ sales, now, canPrice }: { sales: readonly SaleRow[]
       title="Sale prices"
       description={
         <>
-          Every product with a sale price, and the sales set to start.
+          Every product with a current or scheduled sale price.
           {canPrice ? (
             <>
               {' '}

@@ -78,7 +78,7 @@ export function DeliveryEditor({ homeState, now, ...props }: DeliveryEditorProps
 
       <Section id="delivery-standard" title="Standard delivery times" description="Working days from dispatch. Shown on product pages, at checkout, in order confirmations and on the delivery page.">
         <SettingField name="standardDays.metro" label="To the express cities" kind="number" unit="working days" />
-        <SettingField name="standardDays.sameState" label={`Within ${homeState}`} kind="number" unit="working days" hint="The state where the store is registered, from Contact and legal." />
+        <SettingField name="standardDays.sameState" label={`Within ${homeState}`} kind="number" unit="working days" hint="The state where your company is registered for GST, from Contact and legal." />
         <SettingField name="standardDays.rest" label="To the rest of India" kind="number" unit="working days" />
         <SettingField name="standardDays.remote" label="To remote areas" kind="number" unit="working days" hint="The longest delivery time." />
         <StandardTimes homeState={homeState} />
@@ -238,7 +238,7 @@ function TryTracking({ id, courier }: { id: string; courier: Courier }) {
   }
 
   return (
-    <Field id={id} label="Tracking number to try" error={error} hint="Opens the courier’s page for this parcel in a new tab, with the address above.">
+    <Field id={id} label="Test with a tracking number" error={error} hint="Opens the courier’s page for this parcel in a new tab, to check the address above.">
       {(control) => (
         <div className={styles.try}>
           <TextInput
@@ -257,8 +257,8 @@ function TryTracking({ id, courier }: { id: string; courier: Courier }) {
               tryIt()
             }}
           />
-          <Button variant="secondary" onClick={tryIt} aria-label={`Try it: open the ${courier.name || 'courier’s'} tracking page in a new tab`}>
-            Try it
+          <Button variant="secondary" onClick={tryIt} aria-label={`Test address: open the ${courier.name || 'courier’s'} tracking page in a new tab`}>
+            Test address
           </Button>
         </div>
       )}

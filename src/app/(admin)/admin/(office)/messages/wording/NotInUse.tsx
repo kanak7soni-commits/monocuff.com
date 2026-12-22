@@ -10,7 +10,7 @@ export function NotInUse({ published, part }: { published: MessageSettings; part
   if (!messagesNotInUse(published).includes(part)) return null
   return (
     <Notice tone="error" title="Some of your wording here is not in use." className={styles.notInUse}>
-      The details of {part === 'emails' ? 'every email' : 'this message'} have changed since you published it, so customers receive the original wording. Correct your text and publish it again.
+      The details available for {part === 'emails' ? 'the end of every email' : 'this message'} have changed since you published your text, so customers receive the original wording. Correct your text and publish it again.
     </Notice>
   )
 }

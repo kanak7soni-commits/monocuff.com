@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { createHash, randomBytes, scryptSync } from 'node:crypto'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import postgres from 'postgres'
 
 /*
@@ -19,14 +19,14 @@ const STAFF = {
 } as const
 /** The office's navigation in its groups (CONTENT.md, Office navigation), every section an owner has. */
 const GROUPS = {
-  Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Complaints', 'Discounts', 'Newsletter', 'Messages'],
+  Shop: ['Overview', 'Orders', 'Returns', 'Customers', 'Complaints', 'Discounts', 'Sales figures', 'Newsletter', 'Messages'],
   // The shop sells men's clothing only: there is no Women and Men screen.
   Catalogue: ['Products', 'Stock', 'Reviews', 'Categories', 'Fabrics', 'Size guide'],
   Site: ['Home page', 'Collections', 'Fabrics page', 'Pages', 'Journal', 'Menus and footer', 'Announcement', 'Standard wording', 'Photographs', 'Old addresses'],
   Settings: ['Shop status', 'Store details', 'Contact and legal', 'Policies', 'Delivery', 'Appearance', 'Office notices', 'Staff', 'History'],
 } as const
-/** What each role does not see: staff accounts and History are the owner's, the newsletter the owner's and managers'. */
-const LEFT_OUT = { owner: [], manager: ['Staff', 'History'], assistant: ['Staff', 'History', 'Newsletter'] } as const
+/** What each role does not see: staff accounts and History are the owner's, the takings and the newsletter the owner's and managers'. */
+const LEFT_OUT = { owner: [], manager: ['Staff', 'History'], assistant: ['Staff', 'History', 'Sales figures', 'Newsletter'] } as const
 const sectionsOf = (role: keyof typeof LEFT_OUT, group?: keyof typeof GROUPS) =>
   (group ? [...GROUPS[group]] : Object.values(GROUPS).flat()).filter((s) => !(LEFT_OUT[role] as readonly string[]).includes(s))
 
@@ -351,6 +351,25 @@ test.describe('the office’s shared components', () => {
     await dialog.getByRole('button', { name: 'Cancel order SF-0421' }).click()
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Order SF-0421 cancelled.')).toBeVisible()
+  })
+
+  test('a button that is working shows its label in full, even one as short as Publish', async ({ page }) => {
+    await page.goto('/styleguide/admin')
+    const buttons = page.getByRole('region', { name: 'Working buttons' }).getByRole('button')
+    await expect(buttons).toHaveText([/Publishing$/, /Saving changes$/, /Adding$/, /Restoring$/])
+    const cut = await buttons.evaluateAll((all) =>
+      all.map((button) => {
+        const label = document.createRange()
+        label.selectNodeContents([...button.querySelectorAll('span')].at(-1)!)
+        const words = label.getBoundingClientRect()
+        const box = button.getBoundingClientRect()
+        const style = getComputedStyle(button)
+        // A text button has no edge of its own: its label may use the space beside it.
+        const room = parseFloat(style.borderLeftWidth) ? 0 : 12
+        return words.left >= box.left - room && words.right <= box.right + room && words.top >= box.top - 2 && words.bottom <= box.bottom + 2 ? '' : `${label.toString()}: ${Math.round(words.left - box.left)} to ${Math.round(words.right - box.left)} of ${Math.round(box.width)}`
+      }),
+    )
+    expect(cut).toEqual(['', '', '', ''])
   })
 
   test('sortable headings and filters keep their state in the address', async ({ page }) => {

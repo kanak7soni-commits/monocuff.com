@@ -108,7 +108,7 @@ describe('the office’s form', () => {
 
   it('refuses to open before it closes', () => {
     const wrong = statusSettingsSchema.safeParse({ ...closed, startsAt: '2026-12-29T04:30:00.000Z' })
-    expect(wrong.error?.issues).toMatchObject([{ path: ['opensAt'], message: 'The shop opens again after the date and time in From.' }])
+    expect(wrong.error?.issues).toMatchObject([{ path: ['opensAt'], message: 'Enter a date and time later than the one in From.' }])
     expect(statusSettingsSchema.parse(statusFromForm(statusToForm({ ...closed, startsAt: '2026-12-26T15:30:00.000Z' })))).toMatchObject({ startsAt: '2026-12-26T15:30:00.000Z' })
   })
 

@@ -81,6 +81,9 @@ function expectHouseStyle(text: string) {
   expect(text).not.toMatch(/\b(of|about|to) The [A-Z]/)
 }
 
+const DENIM = { name: 'The Denim Shirt', colourName: 'Indigo', sizeLabel: 'Size L (42)', quantity: 1, unitPrice: 1_149_00 }
+const address = (fullName: string) => ({ fullName, line1: 'Flat 402, Sea Breeze Apartments', line2: 'Turner Road, Bandra West', city: 'Mumbai', stateName: 'Maharashtra', pin: '400050' })
+
 describe('customer messages', () => {
   it('sends the sign-in code first, so a phone can offer to fill it in', async () => {
     await sendSignInCode('+919820041873', '123456')
@@ -97,6 +100,8 @@ describe('customer messages', () => {
       whatsapp: true,
       name: 'Ananya Rao',
       orderNumber: 'SF-0418',
+      items: [{ name: 'The Cuban Collar Shirt', colourName: 'Black', sizeLabel: 'Size M', quantity: 1, unitPrice: 699_00 }],
+      address: address('Ananya Rao'),
       total: 778_00,
       deliveryFee: 79_00,
       codFee: 0,
@@ -106,12 +111,23 @@ describe('customer messages', () => {
     const email = await latest('ananya.rao@gmail.com', 'order-confirmed')
     const whatsapp = await latest('+919820041873', 'order-confirmed')
     expect(email.subject).toBe('Your order SF-0418 is confirmed')
-    // The total and the fees in it (STITCHFORD.md §5); then help with size, with the return window from
-    // the settings (15 days), and the sign-off.
+    // The total and the fees in it (STITCHFORD.md §5), and the order in full; then help with size, with
+    // the return window from the settings (15 days), and the sign-off.
     const confirmed =
       'Thank you, Ananya. Your Stitchford order SF-0418 is confirmed and will arrive on Thursday 29 October. The total is ₹778, including ₹79 for delivery. We will send your tracking number as soon as Delhivery collects your parcel.'
     expect(email.body).toBe(
-      [confirmed, 'If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.', SIGN_OFF].join('\n\n'),
+      [
+        confirmed,
+        [
+          'Order summary',
+          'The Cuban Collar Shirt in Black, size M: ₹699',
+          'Delivery: ₹79',
+          'Total, including GST: ₹778',
+          'Delivery address: Ananya Rao, Flat 402, Sea Breeze Apartments, Turner Road, Bandra West, Mumbai, Maharashtra 400050',
+        ].join('\n'),
+        'If an item does not fit, you can exchange it for another size or return it within 15 days of delivery. Both are free, with doorstep pickup.',
+        SIGN_OFF,
+      ].join('\n\n'),
     )
     // WhatsApp and SMS keep to the order itself.
     expect(whatsapp.channel).toBe('whatsapp')
@@ -132,6 +148,8 @@ describe('customer messages', () => {
         whatsapp: false,
         name: 'Kabir Mehta',
         orderNumber: 'SF-0420',
+        items: [DENIM],
+        address: address('Kabir Mehta'),
         total: 1_149_00,
         deliveryFee: 0,
         codFee: 0,
@@ -162,6 +180,8 @@ describe('customer messages', () => {
       whatsapp: false,
       name: 'Meera Iyer',
       orderNumber: 'SF-0419',
+      items: [DENIM],
+      address: address('Meera Iyer'),
       total: 1_198_00,
       deliveryFee: 0,
       codFee: 49_00,
@@ -172,7 +192,7 @@ describe('customer messages', () => {
     const sms = await latest('+919900012345', 'order-confirmed')
     expect(sms.channel).toBe('sms')
     expect(sms.body).toBe(
-      'Thank you, Meera. Your Stitchford order SF-0419 is confirmed and will arrive on Friday 30 October. Please keep ₹1,198 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery). We will send your tracking number as soon as Delhivery collects your parcel.',
+      'Thank you, Meera. Your Stitchford order SF-0419 is confirmed and will arrive on Friday 30 October. The total is ₹1,198, including ₹49 for cash on delivery, with free delivery. Please keep this amount ready in cash for the courier. We will send your tracking number as soon as Delhivery collects your parcel.',
     )
     expectHouseStyle(sms.body)
   })

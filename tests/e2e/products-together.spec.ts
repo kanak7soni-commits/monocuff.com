@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { db, main, openOffice, toast } from './office'
 import { closeDb, expectNoOverflow, expectProfessionalCopy } from './helpers'
 
@@ -78,16 +78,22 @@ test('a price that would end below a running sale is refused by name, before and
 })
 
 test('a badge and the returns of two products, seen on their cards and pages, and put back', async ({ page, browser }) => {
-  const names = ['The Poplin Shirt', 'The Pinstripe Shirt']
+  const cards = [
+    ['The Poplin Shirt', '/men/formal-shirts'],
+    ['The Denim Shirt', '/men/denim-shirts'],
+  ] as const
+  const names = cards.map(([name]) => name)
   const shop = await visitor(browser, page)
   await choose(page, names, 'Set a badge')
-  await expect(dialog(page)).toContainText('Set the badge of 2 products?')
+  await expect(dialog(page)).toContainText('Set a badge for 2 products?')
   await dialog(page).getByRole('combobox', { name: 'Badge' }).fill('Festive edit')
   await expectNoOverflow(page, 'Set a badge')
   await dialog(page).getByRole('button', { name: 'Save badge' }).click()
   await expect(toast(page, '2 products given the badge “Festive edit”.')).toBeVisible()
-  await shop.goto('/men/formal-shirts')
-  for (const name of names) await expect(card(shop, name)).toContainText('Festive edit')
+  for (const [name, path] of cards) {
+    await shop.goto(path)
+    await expect(card(shop, name)).toContainText('Festive edit')
+  }
 
   await choose(page, names, 'Change returns')
   await dialog(page).getByLabel('Returns').selectOption({ label: 'Exchange only' })
@@ -106,9 +112,11 @@ test('a badge and the returns of two products, seen on their cards and pages, an
   await dialog(page).getByRole('combobox', { name: 'Badge' }).fill('')
   await dialog(page).getByRole('button', { name: 'Save badge' }).click()
   await expect(toast(page, '2 products now without a badge.')).toBeVisible()
-  await shop.goto('/men/formal-shirts')
-  await expect(card(shop, names[0]!)).toBeVisible()
-  await expect(main(shop).getByText('Festive edit')).toHaveCount(0)
+  for (const [name, path] of cards) {
+    await shop.goto(path)
+    await expect(card(shop, name)).toBeVisible()
+    await expect(main(shop).getByText('Festive edit')).toHaveCount(0)
+  }
   await shop.goto('/products/the-poplin-shirt')
   await expect(main(shop).getByRole('heading', { level: 1 })).toBeVisible()
   await expect(main(shop).getByText(/^Exchange only/)).toHaveCount(0)
@@ -126,12 +134,13 @@ test('two products added to a collection picked by hand from the list, the secon
   await page.getByRole('button', { name: 'Add collection' }).click()
   await expect(toast(page, /The Festive Edit added/)).toBeVisible()
 
+  // Hidden until the owner shows it, and marked so in the list.
   await choose(page, names, 'Add to a collection')
-  await dialog(page).getByLabel('Collection').selectOption({ label: 'The Festive Edit' })
+  await dialog(page).getByLabel('Collection').selectOption({ label: 'The Festive Edit (hidden)' })
   await dialog(page).getByRole('button', { name: 'Add to the collection' }).click()
   await expect(toast(page, '2 products added to The Festive Edit.')).toBeVisible()
   await choose(page, [...names, 'The Denim Shirt'], 'Add to a collection')
-  await dialog(page).getByLabel('Collection').selectOption({ label: 'The Festive Edit' })
+  await dialog(page).getByLabel('Collection').selectOption({ label: 'The Festive Edit (hidden)' })
   await dialog(page).getByRole('button', { name: 'Add to the collection' }).click()
   await expect(toast(page, '1 product added to The Festive Edit. 2 were in it already.')).toBeVisible()
 
@@ -150,11 +159,12 @@ test('New in: the filter, a product removed with its badge from the collection�
   const name = 'The Striped Cuban Shirt'
   const shop = await visitor(browser, page)
   await openOffice(page, '/admin/site/collections/men/new-in')
-  await page.getByRole('button', { name: `Remove from New in: ${name}` }).click()
+  // Read aloud with the product's name after a colon, which the browser sets apart with a space.
+  await page.getByRole('button', { name: new RegExp(`^Remove from New in ?: ${name}$`) }).click()
   await expect(dialog(page).getByRole('checkbox', { name: 'Also remove the badge “New season”' })).toBeChecked()
   await expectNoOverflow(page, 'Remove from New in')
   await dialog(page).getByRole('button', { name: 'Remove from New in' }).click()
-  await expect(toast(page, `${name} removed from New in, with its badge “New season”.`)).toBeVisible()
+  await expect(toast(page, `${name} removed from New in. Its badge “New season” has also been removed.`)).toBeVisible()
   await shop.goto('/men/new-in')
   await expect(card(shop, 'The Linen Shirt')).toBeVisible()
   await expect(card(shop, name)).toHaveCount(0)

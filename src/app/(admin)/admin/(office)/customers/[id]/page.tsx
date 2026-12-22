@@ -126,7 +126,7 @@ async function CustomerOffice({ params }: { params: Params }) {
           {!guest && customer.guestOrders.length ? (
             <AdminSection
               title="Guest orders"
-              description="Orders placed without signing in, with a mobile number or email address this customer signed in with at the time."
+              description="Orders placed without signing in, with the mobile number or email address on this customer’s account at the time."
             >
               <OrdersTable rows={customer.guestOrders} now={now} caption="Guest orders with the customer’s mobile number or email address" empty="None." />
             </AdminSection>
@@ -173,7 +173,7 @@ async function CustomerOffice({ params }: { params: Params }) {
                       : 'This removes the account, saved addresses, bag, wishlist, reviews, messages, Notify me requests, newsletter subscription and notes.'}{' '}
                     Orders, payments, invoices and answered complaints are kept, as required by law. This cannot be undone.
                   </p>
-                  {emailShared ? <p>Another customer also uses {customer.email}. Its newsletter subscription, Notify me requests and messages are kept, except messages about this customer’s orders and returns.</p> : null}
+                  {emailShared ? <p>Another customer also uses {customer.email}. The newsletter subscription, Notify me requests and messages for this address are kept, except messages about this customer’s orders and returns.</p> : null}
                   <p>The customer is sent a confirmation. If an order is returned later, the messages about it are removed 48 hours after the return is complete.</p>
                 </ConfirmDialog>
               </div>

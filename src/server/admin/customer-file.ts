@@ -102,7 +102,7 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
     },
     {
       title: 'Returns',
-      head: ['Return', 'Order', 'Requested', 'Items', 'Pickup address', 'Account for the refund', 'Status'],
+      head: ['Return', 'Order', 'Requested', 'Items', 'Pickup address', 'Refund account', 'Status'],
       rows: sentBack.map((r) => [
         r.number,
         numberOf.get(r.orderId) ?? '',

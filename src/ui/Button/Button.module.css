@@ -154,6 +154,12 @@
   outline-offset: 2px;
 }
 
+/* Without padding of its own, it lends its loading label ("Restoring" on "Restore") a little of the space beside it. */
+.text .loadingLayer {
+  inset-inline: -12px;
+  padding-inline: 2px;
+}
+
 /* On touch screens a text action keeps its look but gains a 44 px target. */
 @media (pointer: coarse) {
   .text::after {
@@ -196,19 +202,29 @@
   text-decoration: none;
 }
 
+/* The spinner stands before the label. In a short button without room for both ("Publish" while it says
+   "Publishing") it falls to a second line, out of sight, and the label is shown whole. */
 .loadingLayer {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
+  flex-flow: row-reverse wrap;
+  align-content: flex-start;
   justify-content: center;
-  gap: 12px;
+  column-gap: 12px;
   padding: 0 12px;
   overflow: hidden;
 }
 
+.loadingLabel {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
 .spinner {
   flex: none;
+  align-self: center;
   animation: spin 900ms linear infinite;
 }
 

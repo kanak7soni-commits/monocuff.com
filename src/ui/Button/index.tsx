@@ -85,11 +85,11 @@ export function Button({
       {content}
       {loading ? (
         <span className={styles.loadingLayer}>
+          <span className={styles.loadingLabel}>{loadingLabel}</span>
           <svg className={styles.spinner} width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.8" />
             <path d="M10 2.5a7.5 7.5 0 0 1 7.5 7.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
           </svg>
-          <span>{loadingLabel}</span>
         </span>
       ) : null}
     </button>

@@ -152,7 +152,7 @@ export const FACTS = [
   // Contact and legal
   { name: 'legalName', label: 'Legal name', description: 'The company’s registered name, for terms and invoices.', group: 'Contact', compute: (s) => s.contact.legalName },
   { name: 'registeredOffice', label: 'Registered office', description: 'The company’s registered address.', group: 'Contact', compute: (s) => s.contact.registeredOffice },
-  { name: 'returnAddress', label: 'Address for returns', description: 'Where customers send a return: the name, the address for parcels and returns, or the registered office while that is blank, and the telephone number there.', group: 'Contact', compute: returnAddress },
+  { name: 'returnAddress', label: 'Address for returns', description: 'The name, address and telephone number for parcels that customers return. The registered office is used if the address for parcels and returns is blank.', group: 'Contact', compute: returnAddress },
   { name: 'gstin', label: 'GSTIN', description: 'The company’s GST number.', group: 'Contact', compute: (s) => s.contact.gstin },
   { name: 'cin', label: 'Company CIN', description: 'The company’s Corporate Identity Number, for the terms and the contact page.', group: 'Contact', whenSet: true, compute: (s) => s.contact.cin },
   {
@@ -199,7 +199,7 @@ export const FACTS = [
   { name: 'doorstepPickup', label: 'Pickup wording', description: '“free doorstep pickup”, or “doorstep pickup” when there is a return fee.', group: 'Policies', pickup: true, compute: (s) => (s.policies.returnFee > 0 ? 'doorstep pickup' : 'free doorstep pickup') },
   { name: 'packing', label: 'Packing instructions', description: 'How customers pack a return, as written in Settings, Policies.', group: 'Policies', whenSet: true, compute: (s) => packingFor(s.policies, s.policies.returnsBy) },
   { name: 'courierCharge', label: 'Courier charge for returns', description: 'Sentences that say what you reimburse when a customer sends a return by courier, and that you reimburse the full charge when the fault is yours.', group: 'Policies', compute: (s) => courierChargePolicy(s.policies.promises.selfShipCap) },
-  { name: 'returnFee', label: 'Return fee', description: 'The fee taken from the refund of a return, for example ₹99. It is not charged for a faulty, incorrect or late item.', group: 'Policies', compute: (s) => formatINR(s.policies.returnFee) },
+  { name: 'returnFee', label: 'Return fee', description: 'The fee deducted from the refund of a return, for example ₹99. It is not charged for a faulty, incorrect or late item.', group: 'Policies', compute: (s) => formatINR(s.policies.returnFee) },
   { name: 'saleReturns', label: 'Returns of Sale items', description: 'A sentence that says how Sale items can be returned.', group: 'Policies', compute: (s) => saleReturns(s).sentence },
   { name: 'saleReturnsPhrase', label: 'Returns of Sale items, within a sentence', description: 'To complete “Shop at sale prices, with …”, for example “free returns within 15 days and doorstep pickup”.', group: 'Policies', compute: (s) => saleReturns(s).phrase },
   { name: 'freeDeliveryFrom', label: 'Free standard delivery from', description: 'The order value from which standard delivery is free, after any discount, for example ₹999.', group: 'Policies', compute: (s) => formatINR(s.policies.freeDeliveryFrom) },

@@ -46,7 +46,7 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
     if (menus.lists.includes(list)) return { done: false, says: `Its link in ${list} is hidden.${optional}` }
     return { done: false, says: `Not in ${list}.${optional}`, add }
   }
-  const beside = menus.shown.includes('the menu') ? 'is shown beside it in the menu' : 'will be shown beside it once it is in the menu'
+  const beside = menus.shown.includes('the menu') ? 'is shown beside the category in the menu' : 'will be shown beside the category once it is in the menu'
   const points: Point[] = [
     { name: 'Introduction', done: introduction !== null, says: introduction ?? 'A sentence or two at the top of its page.', screen: { label: 'Edit the introduction', href: editor } },
     {
@@ -63,7 +63,7 @@ export function ReadyForShop({ category, introduction, picture, first, menus, ca
           <span className={styles.productPhoto}>
             <Image src={picture.src} alt="" width={48} height={60} sizes="48px" className={styles.productImage} />
           </span>
-          <span>Your picture {beside}, and with a shared link.</span>
+          <span>Your picture {beside}, and when a link to the category is shared.</span>
         </span>
       ) : first?.image ? (
         <span className={styles.product}>

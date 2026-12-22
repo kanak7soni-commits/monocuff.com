@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { confirm, deliveredOrder, dialog, look, newCustomer, signInCustomer } from './customers'
 import { latestMessage } from './helpers'
 import { addToBag, db, main, openOffice, toast } from './office'
@@ -305,7 +305,7 @@ test('a complaint: recorded with a reference number, on the overview, and answer
 
 test('the sample orders and customers can be cleared by an owner, who is asked first', async ({ page }) => {
   await openOffice(page, '/admin/settings/store')
-  const clear = await dialog(page, 'Clear the sample orders and customers', 'Clear the sample orders and customers?')
+  const clear = await dialog(page, 'Clear sample data', 'Clear the sample orders and customers?')
   await expect(clear).toContainText('2 customers')
   // Every other journey reads them: tests/integration/office-data.test.ts clears them.
   await clear.getByRole('button', { name: 'Cancel' }).click()

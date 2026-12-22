@@ -53,12 +53,12 @@ describe('an order’s money, as its customer reads it', () => {
     const rest = { ...refund, reason: 'cancelled', amount: 1_283_33 }
     const first = { ...refund, ...paidOn }
     const says = (order: Parameters<typeof orderMoney>[0]) => cancelledRefund(order, orderMoney(order, WINDOW), WINDOW)
-    expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, rest] })).toBe('Any payment made will be refunded to your original payment method within 5 to 7 working days.')
+    expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, rest] })).toBe('Your payment will be refunded to your original payment method within 5 to 7 working days.')
     expect(says({ paymentMethod: 'upi', payments: [upi], refunds: [first, { ...rest, ...paidOn }] })).toBe('Your payment has been refunded in full.')
     expect(says({ paymentMethod: 'upi', payments: [], refunds: [] })).toContain('Any payment made will be refunded')
     // Nothing is taken for an order to pay on delivery, unless a payment begun before that arrived.
     expect(says({ paymentMethod: 'cod', payments: [], refunds: [] })).toBe('You have not been charged.')
-    expect(says({ paymentMethod: 'cod', payments: [card], refunds: [] })).toContain('Any payment made will be refunded')
+    expect(says({ paymentMethod: 'cod', payments: [card], refunds: [] })).toContain('Your payment will be refunded')
   })
 
   it('before they cancel it themselves, is what is left to refund', () => {

@@ -22,7 +22,7 @@ export function addAllLabel(pending: readonly { name: string }[], total: number)
   return `Add all ${COUNT_WORDS[pending.length] ?? pending.length} to bag`
 }
 
-/** "Shop both", "Shop all three", "Shop all 12": the story's button, before its total. */
+/** "Shop both", "Shop all three", "Shop all 12": the button of a look or a story, before its total. */
 export function shopAllLabel(count: number): string {
   if (count === 2) return 'Shop both'
   return `Shop all ${COUNT_WORDS[count] ?? count}`

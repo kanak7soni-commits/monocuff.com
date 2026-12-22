@@ -74,7 +74,7 @@ describe('the payment on the customer’s order page', () => {
     const order = await place([{ id: await poplin() }])
     const arjun = await actor('manager')
     expect(await cancelOrder(arjun, { number: order.number, reason: 'customer' })).toMatchObject({ ok: true })
-    expect(await cancelled(order)).toBe(`Any payment made will be refunded to your original payment method within ${window}.`)
+    expect(await cancelled(order)).toBe(`Your payment will be refunded to your original payment method within ${window}.`)
     const [refund] = await db.select().from(refunds).where(eq(refunds.orderId, order.id))
     expect(await payRefund(arjun, { refundId: refund!.id, method: 'original' })).toMatchObject({ ok: true })
     expect(await cancelled(order)).toBe('Your payment has been refunded in full.')

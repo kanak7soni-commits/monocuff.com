@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { confirm, deliveredOrder, dialog, inStock, look, newCustomer, signInCustomer } from './customers'
 import { latestMessage, restorePolicies, setPolicies } from './helpers'
 import { db, main, openOffice, toast } from './office'

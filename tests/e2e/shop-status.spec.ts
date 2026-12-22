@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './base'
 import { addToBag, db, fillCheckout, main, openCheckout, openOffice, placeInCash, putBack, save, SHOPPER } from './office'
 import { forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
 
@@ -122,7 +122,7 @@ test.describe('Shop status', () => {
     await main(page).getByLabel('From').fill(`${day(4)}T21:00`)
     await main(page).getByLabel('Opens again on').fill(`${day(3)}T10:00`)
     await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-    await expect(main(page).getByText('The shop opens again after the date and time in From.').first()).toBeVisible()
+    await expect(main(page).getByText('Enter a date and time later than the one in From.').first()).toBeVisible()
     await main(page).getByLabel('From').fill(`${day(3)}T21:00`)
     await main(page).getByLabel('Opens again on').fill(`${day(4)}T10:00`)
     await save(page, 'Shop status')
@@ -345,10 +345,10 @@ test.describe('Delivery', () => {
     await openOffice(page, DELIVERY)
     const couriers = main(page).getByRole('group', { name: 'Couriers' })
     await couriers.getByLabel(/^Tracking address/).first().fill('https://www.delhivery.com/track/package/{number}')
-    // "Try it" opens the address as typed, before it is saved.
+    // "Test address" opens the address as typed, before it is saved.
     await page.context().route('https://www.delhivery.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Parcel</title>' }))
-    await couriers.getByLabel('Tracking number to try').first().fill('77312045881')
-    const [parcel] = await Promise.all([page.waitForEvent('popup'), couriers.getByRole('button', { name: /^Try it/ }).first().click()])
+    await couriers.getByLabel('Test with a tracking number').first().fill('77312045881')
+    const [parcel] = await Promise.all([page.waitForEvent('popup'), couriers.getByRole('button', { name: /^Test address/ }).first().click()])
     await expect(parcel).toHaveURL('https://www.delhivery.com/track/package/77312045881')
     await parcel.close()
     await page.getByRole('combobox', { name: 'Delivery code' }).selectOption({ label: 'Not used' })

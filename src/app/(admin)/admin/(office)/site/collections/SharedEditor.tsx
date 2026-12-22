@@ -171,7 +171,7 @@ export function SharedEditor(props: SharedEditorProps) {
                 checked={showsSoldOutLast(value)}
                 onChange={(last) => edit((current) => ({ ...current, soldOutLast: last ? undefined : false }))}
                 label="Show sold-out items last"
-                description="In collections, search results, fabric pages and rows the shop fills itself, such as You may also like, whatever order the customer chooses. An item returns to its place when it is in stock again."
+                description="Applies to collections, search results, fabric pages and automatic suggestions such as You may also like, in every sort order. Items return to their usual position when they are back in stock."
               />
             </Part>
 

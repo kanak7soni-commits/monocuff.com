@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { createHash, randomBytes } from 'node:crypto'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './base'
 import postgres from 'postgres'
 
 /*
@@ -233,7 +233,7 @@ test.describe('every state passes axe', () => {
 
     // The look's panel lists each piece under its own heading; the page holds the look twice
     // (desktop and phone rows), so the headings' ids must stay unique.
-    const look = main(page).getByRole('button', { name: /^Shop the look/ }).first()
+    const look = main(page).getByRole('button', { name: /^Shop (the look|both|all)/ }).first()
     await interactive(look)
     await look.click()
     const panel = page.getByRole('dialog', { name: 'Shop the look' })

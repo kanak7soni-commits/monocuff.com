@@ -161,8 +161,8 @@ describe('the days of an announcement (Indian time)', () => {
     expect(announcementPlan(both, at('2026-12-31T10:00:00'))).toEqual({ today: 'days', line: 'From Monday 4 January, the usual announcement is shown again.', next: 'usual' })
     expect(announcementPlan(both, at('2027-01-05T10:00:00'))).toEqual({ today: 'usual', line: 'The announcement for certain days ended on Sunday 3 January, so the usual one is shown again.', next: null })
     const alone = { ...both, on: false }
-    expect(announcementPlan(alone, at('2026-12-22T10:00:00'))).toEqual({ today: null, line: 'From Thursday 31 December to Sunday 3 January, this announcement is shown above the header.', next: 'days' })
-    expect(announcementPlan(alone, at('2027-01-03T10:00:00'))).toEqual({ today: 'days', line: 'From Monday 4 January, no bar appears above the header.', next: null })
+    expect(announcementPlan(alone, at('2026-12-22T10:00:00'))).toEqual({ today: null, line: 'From Thursday 31 December to Sunday 3 January, this announcement is shown in the shop.', next: 'days' })
+    expect(announcementPlan(alone, at('2027-01-03T10:00:00'))).toEqual({ today: 'days', line: 'From Monday 4 January, no announcement is shown.', next: null })
     expect(announcementPlan(alone, at('2027-01-05T10:00:00'))).toEqual({ today: null, line: 'The announcement for certain days ended on Sunday 3 January.', next: null })
     expect(announcementPlan(withDays({ from: '2026-12-31', until: '2026-12-31' }), at('2026-12-22T10:00:00')).line).toBe('On Thursday 31 December, this announcement takes the place of the usual one.')
     // Nothing is planned, or the days are not finished: nothing is said.

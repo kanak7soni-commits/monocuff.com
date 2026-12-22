@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { expectProfessionalCopy } from './helpers'
 import { VOICE_RULES } from '../voice'
 

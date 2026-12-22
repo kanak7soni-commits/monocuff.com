@@ -66,9 +66,9 @@ export function announcementPlan(announcement: AnnouncementSettings, now: Date):
   if (stage === 'now') {
     if (!days.until) return nothing
     const after = weekday(endOf(days.until))
-    return { today, line: usual ? `From ${after}, the usual announcement is shown again.` : `From ${after}, no bar appears above the header.`, next: usual }
+    return { today, line: usual ? `From ${after}, the usual announcement is shown again.` : `From ${after}, no announcement is shown.`, next: usual }
   }
   const from = weekday(startOf(days.from!))
   const when = !days.until ? `From ${from}` : days.until === days.from ? `On ${from}` : `From ${from} to ${weekday(startOf(days.until))}`
-  return { today, line: `${when}, this announcement ${usual ? 'takes the place of the usual one' : 'is shown above the header'}.`, next: 'days' }
+  return { today, line: `${when}, this announcement ${usual ? 'takes the place of the usual one' : 'is shown in the shop'}.`, next: 'days' }
 }

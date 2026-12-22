@@ -70,7 +70,7 @@ const UNITS = { cm: 'Centimetres', in: 'Inches', none: 'No unit' }
 const chartValues: Read = (value) => (Array.isArray(value) && value.length ? value.map((one) => (Array.isArray(one) ? one.join(' to ') : String(one))).join(', ') : NONE)
 
 /** The words of a message as the history shows them: each detail by its name, and the original words where the owner has none. */
-const messageWords: Read = (value) => (typeof value === 'string' ? withDetailNames(value) : 'Original words')
+const messageWords: Read = (value) => (typeof value === 'string' ? withDetailNames(value) : 'Original wording')
 /** A setting that follows the shop's own while it is blank. */
 const followed = (label: string, follows: string): Told => ({ label, read: (value) => (value ? String(value) : follows) })
 

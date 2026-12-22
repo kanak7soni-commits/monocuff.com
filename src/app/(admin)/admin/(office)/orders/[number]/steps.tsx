@@ -222,7 +222,7 @@ export async function OrderActions({ detail, role, now }: { detail: OrderDetail;
             action={addTrackingAction}
             fields={[
               { name: 'kind', label: 'Status', kind: 'select', options: TRACKING_KINDS, defaultValue: 'in_transit' },
-              { name: 'place', label: 'Location', hint: `As shown in the courier’s tracking. For Out for delivery it can be left blank: ${order.shippingAddress.city} is then shown.`, maxLength: 80 },
+              { name: 'place', label: 'Location', hint: `As shown in the courier’s tracking. For Out for delivery, leave blank to show ${order.shippingAddress.city}.`, maxLength: 80 },
               { name: 'at', label: 'Date and time', kind: 'datetime-local', optional: true, hint: 'Leave blank to use the current time.' },
               { name: 'arrives', label: 'New delivery date', kind: 'date', optional: true, hint: `Enter only if the date has changed.${reached ? ` ${customerTold(reach)}` : ''}` },
             ]}
@@ -508,7 +508,7 @@ export async function DeliverySteps({ detail, role, now }: { detail: OrderDetail
       </Button>
     ) : null,
   ].filter((s) => s !== null)
-  const why = stays ?? (last && order.heldAt && can(role, 'orders.fulfil') ? `The latest update cannot be removed while order ${n} is on hold.` : null)
+  const why = stays ?? (last && order.heldAt && can(role, 'orders.fulfil') ? `Order ${n} is on hold. To remove its latest update, release the order from hold first.` : null)
   return steps.length || why ? (
     <>
       {steps.length ? <div className={styles.steps}>{steps}</div> : null}

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { placesFor } from '@/lib/office-finder'
 import { look } from './customers'
 import { db, main, openOffice } from './office'
@@ -187,9 +187,10 @@ test.describe('Find a setting', () => {
     await openOffice(page, '/admin', 'assistant')
     await open(page)
     await finder(page).getByRole('searchbox').fill('staff')
-    await expect(finder(page).getByRole('link', { name: /^Staff,/ })).toHaveCount(0)
+    const found = (label: string) => finder(page).getByRole('link').filter({ hasText: new RegExp(`^${label}, `) })
+    await expect(found('Staff')).toHaveCount(0)
     await finder(page).getByRole('searchbox').fill('GSTIN')
-    await expect(finder(page).getByRole('link', { name: /^GSTIN,/ })).toHaveCount(1)
+    await expect(found('GSTIN')).toHaveCount(1)
   })
 })
 

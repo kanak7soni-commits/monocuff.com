@@ -251,7 +251,7 @@ describe('one change to several products', () => {
     expect(await act(changeProductsAction, { change: 'not-new-in', products: slugs })).toMatchObject({ ok: true, message: '2 products removed from New in.' })
     expect(await row(LINEN)).toMatchObject({ isNew: false, label: 'New season' })
     await act(changeProductsAction, { change: 'new-in', products: LINEN })
-    expect(await act(changeProductsAction, { change: 'not-new-in', products: LINEN, removeBadge: 'on' })).toMatchObject({ ok: true, message: 'The Linen Shirt removed from New in, with its badge “New season”.' })
+    expect(await act(changeProductsAction, { change: 'not-new-in', products: LINEN, removeBadge: 'on' })).toMatchObject({ ok: true, message: 'The Linen Shirt removed from New in. Its badge “New season” has also been removed.' })
     expect(await row(LINEN)).toMatchObject({ isNew: false, label: null })
     expect(await lastEntry(LINEN)).toBe('Details changed: Removed from New in and badge “New season” removed')
     // A product that was not in New in keeps its badge.
@@ -264,7 +264,7 @@ describe('one change to several products', () => {
     await db.update(products).set({ label: null }).where(eq(products.slug, OXFORD))
     await db.update(products).set({ label: 'Festive edit' }).where(eq(products.slug, LINEN))
     const { version } = await row(OXFORD)
-    expect(await act(changeProductsAction, { change: 'badge', products: `${OXFORD},${LINEN}`, label: ' festive edit ' })).toMatchObject({ ok: true, message: '1 product given the badge “Festive edit”. 1 was given it before.' })
+    expect(await act(changeProductsAction, { change: 'badge', products: `${OXFORD},${LINEN}`, label: ' festive edit ' })).toMatchObject({ ok: true, message: '1 product given the badge “Festive edit”. 1 was marked with it already.' })
     expect(await row(OXFORD)).toMatchObject({ label: 'Festive edit', version: version + 1 })
     expect(await lastEntry(OXFORD)).toBe('Details changed: Badge “Festive edit” added')
     for (const label of ['Sale', 'sold out', 'A badge far too long for a card']) expect(await act(changeProductsAction, { change: 'badge', products: OXFORD, label }), label).toMatchObject({ ok: false, fieldErrors: { label: expect.any(String) } })
@@ -304,7 +304,7 @@ describe('one change to several products', () => {
     const copy = { ...(await row(OXFORD)), id: undefined }
     const filler = await db.insert(products).values(Array.from({ length: 196 }, (_, i) => ({ ...copy, slug: `filler-${i}`, name: `Filler ${i}`, status: 'draft' as const }))).returning({ id: products.id })
     await db.insert(collectionProducts).values(filler.map(({ id }, i) => ({ collectionId: edit!.id, productId: id, sort: 10 + i })))
-    expect(await add('the-chambray-shirt,the-poplin-shirt')).toMatchObject({ ok: true, message: '1 product added to The Diwali Edit.', outcomes: [{ ok: true }, { ok: false, message: 'The Diwali Edit holds 200 products, the most a collection can. Remove one of them first.' }] })
+    expect(await add('the-chambray-shirt,the-poplin-shirt')).toMatchObject({ ok: true, message: '1 product added to The Diwali Edit.', outcomes: [{ ok: true }, { ok: false, message: 'The Diwali Edit already has 200 products, the maximum for a collection. Remove a product first.' }] })
     expect((await held()).at(-1)).toBe('the-chambray-shirt')
 
     expect(await add(OXFORD, assistant)).toMatchObject({ ok: false })

@@ -116,8 +116,8 @@ describe('a return the customer sends', () => {
     // Each order's messages said what it was promised.
     const confirmed = async (order: Placed) => (await sent(order.email, 'order-confirmed'))[0]!.body
     expect(await confirmed(before)).toContain('Both are free, with doorstep pickup.')
-    expect(await confirmed(repaid)).toContain('You send the parcel to us by tracked courier, and we reimburse the courier charge, up to ₹300.')
-    expect(await confirmed(unpaid)).toContain('You send the parcel to us by tracked courier, at your own cost.')
+    expect(await confirmed(repaid)).toContain('You will need to send the parcel to us by tracked courier, and we will reimburse the courier charge, up to ₹300.')
+    expect(await confirmed(unpaid)).toContain('You will need to send the parcel to us by tracked courier, at your own cost.')
     for (const order of [repaid, unpaid]) expect(await confirmed(order)).not.toMatch(/pickup|free returns/i)
   })
 
@@ -199,7 +199,7 @@ describe('a return the customer sends', () => {
     await sentByCustomers(900_00)
     expect(await reimburseCourier(neha, paid)).toMatchObject({ ok: false })
     expect(await reimburseCourier(arjun, { ...paid, courierReference: '' })).toMatchObject({ ok: false, fieldErrors: { courierReference: expect.stringContaining('UTR') } })
-    expect(await reimburseCourier(arjun, { ...paid, courierAmount: '301' })).toMatchObject({ ok: false, fieldErrors: { courierAmount: 'The most the shop pays back is ₹300, as the customer was told.' } })
+    expect(await reimburseCourier(arjun, { ...paid, courierAmount: '301' })).toMatchObject({ ok: false, fieldErrors: { courierAmount: 'Enter an amount of up to ₹300, the maximum promised to the customer.' } })
     expect(await reimburseCourier(arjun, paid)).toMatchObject({ ok: true, message: `Courier charge of ₹250 recorded for return ${number}.` })
     expect(await reimburseCourier(arjun, paid)).toMatchObject({ ok: false, message: 'The courier charge has already been reimbursed for this return.' })
     expect((await auditOf(number, 'return'))[0]).toBe('return.courier_paid')
@@ -298,7 +298,7 @@ describe('the account for a refund, given online', () => {
     expect(await asBrowser(newBrowser(), () => giveRefundAccount({ returnNumber: number, ...upi }))).toMatchObject({ ok: false, message: expect.stringContaining('sign in') })
     expect((await retOf(number)).refundAccount).toBeNull()
 
-    expect(await give({ returnNumber: number, ...bank })).toEqual({ ok: true, message: 'Saved. We will refund to bank account •••• 9012, HDFC0000123.' })
+    expect(await give({ returnNumber: number, ...bank })).toEqual({ ok: true, message: 'Saved. Your refund will be sent to bank account •••• 9012, HDFC0000123.' })
     const seen = accountMark((await retOf(number)).refundAccount!)
     expect(await give({ returnNumber: number, ...upi })).toMatchObject({ ok: true })
     const { history } = (await getReturnDetail(number))!

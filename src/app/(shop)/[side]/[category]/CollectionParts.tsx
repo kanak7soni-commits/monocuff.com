@@ -27,6 +27,7 @@ import { Price } from '@/ui/Price'
 import { ProductCard } from '@/ui/ProductCard'
 import { ProductGrid, ProductGridRow } from '@/ui/ProductGrid'
 import { ShopTheLook } from '@/ui/ShopTheLook'
+import { shopAllLabel } from '@/ui/ShopTheLook/words'
 import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
 import { emptyCollection, type CollectionWords, type LookRow as LookRowContent } from '@/content/collections'
@@ -295,7 +296,7 @@ export async function LookRow({ look, side, copy = 'all', eager = false }: { loo
           <ShopTheLook
             pieces={pieces}
             title="Shop the look"
-            label={`Shop the look (${itemCount(pieces.length)}), ${formatINR(lookTotal)}`}
+            label={`${shopAllLabel(pieces.length)}, ${formatINR(lookTotal)}`}
             fallbackHref={pieces[0]!.href}
             className={styles.lookAction}
           />

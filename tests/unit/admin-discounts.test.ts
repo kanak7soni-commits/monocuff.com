@@ -108,7 +108,7 @@ describe('a discount as typed', () => {
     expect(errors(offer({ price: '' })).price).toMatch(/for example 1,799/)
     expect(errors(offer({ goods: 'Shirts' })).goods).toBe('Use lower case, as in a sentence: shirts.')
     expect(errors(offer({ goods: 'T-shirts' })).goods).toBeUndefined()
-    expect(errors(offer({ goods: 'shirts!' })).goods).toBe('Use letters only, up to 30, for example linen shirts, or leave this field blank.')
+    expect(errors(offer({ goods: 'shirts!' })).goods).toBe('Enter up to 30 letters, for example “linen shirts”, or leave this field blank.')
     expect(errors(offer({ covers: 'categories' })).categoryIds).toBe('Choose at least one category.')
     expect(errors(offer({ covers: 'collection' })).collectionId).toBe('Choose a collection.')
     expect(errors(offer({ covers: 'products' })).productIds).toBe('Choose at least one product.')

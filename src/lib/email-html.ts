@@ -21,6 +21,10 @@ export interface EmailLook {
 
 /** How the tax invoice in an email opens (src/server/message-details.ts): its lines are set apart from the message. */
 export const INVOICE_OPENS = 'GST tax invoice'
+/** How the summary of an order opens: its items with their amounts, set apart too, the amounts in a column of their own. */
+export const SUMMARY_OPENS = 'Order summary'
+/** A line of the summary that ends with its amount: "The Oxford Shirt in Sky, size M: ₹999", "Delivery: Free". */
+const WITH_AMOUNT = /^(.+): (−?₹[\d,]+(?:\.\d+)?|Free)$/
 
 /** Mail programs do not load the shop's own faces: the sans serif each has. */
 const FACE = "'Helvetica Neue',Helvetica,Arial,sans-serif"
@@ -37,11 +41,25 @@ export function emailHtml({ subject, text, look }: { subject: string; text: stri
     .filter(Boolean)
     .map((paragraph) => {
       const lines = paragraph.split('\n')
-      if (lines.length === 1 || !paragraph.startsWith(INVOICE_OPENS)) return `<p style="margin:0 0 18px;${type(16, 26, colours.ink)}">${lines.map(words).join('<br>')}</p>`
-      // The tax invoice: smaller, between hairlines, its first line in bold.
       const [title, ...rest] = lines
-      const row = (line: string, bold: boolean) => `<p style="margin:0 0 8px;${type(13, 20, bold ? colours.ink : colours.muted)}${bold ? 'font-weight:600;' : ''}">${words(line)}</p>`
-      return `<div style="margin:0 0 20px;padding:18px 0 10px;border-top:1px solid ${colours.hairline};border-bottom:1px solid ${colours.hairline};">${row(title!, true)}${rest.map((line) => row(line, false)).join('')}</div>`
+      const apart = (inside: string) => `<div style="margin:0 0 20px;padding:18px 0 10px;border-top:1px solid ${colours.hairline};border-bottom:1px solid ${colours.hairline};">${inside}</div>`
+      if (rest.length && title === SUMMARY_OPENS) {
+        // The order's items and amounts, as on its page: a row each, the total in bold, and where it goes.
+        const row = (line: string) => {
+          const [, label, amount] = WITH_AMOUNT.exec(line) ?? []
+          const style = `padding:0 0 8px;vertical-align:top;${type(15, 22, colours.ink)}${label?.startsWith('Total') ? 'font-weight:600;' : ''}`
+          return amount
+            ? `<tr><td align="left" style="${style}">${words(label!)}</td><td align="right" style="${style}padding-left:16px;white-space:nowrap;">${words(amount)}</td></tr>`
+            : `<tr><td colspan="2" align="left" style="${style}color:${colours.muted};">${words(line)}</td></tr>`
+        }
+        return apart(`<p style="margin:0 0 12px;${type(16, 24, colours.ink)}font-weight:600;">${words(title)}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rest.map(row).join('')}</table>`)
+      }
+      if (rest.length && title!.startsWith(INVOICE_OPENS)) {
+        // The tax invoice: smaller, between hairlines, its first line in bold.
+        const row = (line: string, bold: boolean) => `<p style="margin:0 0 8px;${type(13, 20, bold ? colours.ink : colours.muted)}${bold ? 'font-weight:600;' : ''}">${words(line)}</p>`
+        return apart(`${row(title!, true)}${rest.map((line) => row(line, false)).join('')}`)
+      }
+      return `<p style="margin:0 0 18px;${type(16, 26, colours.ink)}">${lines.map(words).join('<br>')}</p>`
     })
     .join('\n')
 

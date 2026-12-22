@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import sharp from 'sharp'
 
@@ -194,11 +194,11 @@ test('WhatsApp switched off, a toll-free telephone number and the CIN: every pag
   // Help with sizes is by telephone meanwhile.
   await shop.goto('/')
   await expect(shop.getByRole('region', { name: 'Shop with confidence' }).getByRole('link', { name: 'Call 1800 200 1234' })).toHaveAttribute('href', 'tel:18002001234')
-  // An announcement about WhatsApp would be an empty bar: its editor says that none appears.
+  // An announcement about WhatsApp would be an empty bar: its editor says that it is not shown.
   const other = await page.context().newPage()
   await other.goto('/admin/site/announcement')
   await other.getByRole('region', { name: 'Usual announcement' }).getByLabel('Full text').fill('Order on WhatsApp')
-  await expect(other.getByText('This announcement is about WhatsApp, which the shop does not currently offer. No bar appears above the header.')).toBeVisible()
+  await expect(other.getByText('The usual announcement is about a service the shop does not currently offer, so it is not shown.')).toBeVisible()
   await other.close()
 
   await restoreStarting(page)

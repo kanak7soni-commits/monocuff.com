@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import postgres from 'postgres'
 import { OXFORD_SHIRTS } from './fixtures'
 import { interactive } from './helpers'

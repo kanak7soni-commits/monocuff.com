@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import { db, main, openOffice, putBack, save, toast } from './office'
 import { closeDb, expectNoOverflow, expectProfessionalCopy, interactive, restorePolicies, setPolicies } from './helpers'
 
@@ -95,13 +95,13 @@ test('a collection picked by hand: named, filled in order, shown with its menu l
   // Both ticked in one visit, each from its own search, and added in the order they were ticked.
   await picker.getByRole('button', { name: 'Add products' }).click()
   const drawer = page.getByRole('dialog', { name: 'Add products' })
-  await expect(drawer.getByText('200 places left.')).toBeVisible()
+  await expect(drawer.getByText('You can add 200 more products.')).toBeVisible()
   await expect(drawer.getByRole('button', { name: 'Add products' })).toBeDisabled()
   for (const name of ['The Poplin Shirt', 'The Oxford Shirt']) {
     await drawer.getByLabel('Search products').fill(name)
     await drawer.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check({ force: true })
   }
-  await expect(drawer.getByText('198 places left.')).toBeVisible()
+  await expect(drawer.getByText('You can add 198 more products.')).toBeVisible()
   await drawer.getByRole('button', { name: 'Add 2 products' }).click()
   await expect(drawer).toHaveCount(0)
   await expect(picker.getByRole('button', { name: 'Add products' })).toBeFocused()
@@ -110,6 +110,9 @@ test('a collection picked by hand: named, filled in order, shown with its menu l
   await drawer.getByLabel('Search products').fill('The Oxford Shirt')
   await expect(drawer.getByRole('checkbox', { name: /^The Oxford Shirt Already added/ })).toBeDisabled()
   await expectNoOverflow(page, 'Add products')
+  // In a search with words in it, Esc clears them first, as browsers do. The next one closes the drawer.
+  await page.keyboard.press('Escape')
+  await expect(drawer.getByLabel('Search products')).toHaveValue('')
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
   await page.getByRole('button', { name: 'Save products' }).click()
@@ -190,7 +193,8 @@ test('a product moved straight to a position in All products, seen in its catego
   await page.setViewportSize({ width: 320, height: window.height })
   await expectNoOverflow(page, 'Move to')
   await page.setViewportSize(window)
-  const place = Number(await page.getByRole('row').evaluateAll((rows, name) => rows.findIndex((row) => row.textContent?.includes(name)), last))
+  const place = 1 + (await main(page).locator('tbody tr').evaluateAll((rows, name) => rows.findIndex((row) => row.textContent?.includes(name)), last))
+  expect(place).toBeGreaterThan(1)
   await move(1)
   expect(await shown(shop, '/men/linen-shirts')).toEqual([last, ...before.slice(0, -1)])
   await move(place)
@@ -274,8 +278,11 @@ test('a sold-out item last in its category, or in its place once the owner turns
   }
   const last = page.getByRole('switch', { name: 'Show sold-out items last' })
   const publish = async () => {
-    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    const button = page.getByRole('button', { name: 'Publish', exact: true })
+    await button.click()
     await expect(toast(page, /published/i).first()).toBeVisible()
+    // The message of the publication before may still be there: the button is back once this one is done.
+    await expect(button).toBeVisible()
   }
   try {
     await db`update variants set stock = case when id = ${one!.id} then 1 else 0 end where id in ${db(stock.map((size) => size.id))}`

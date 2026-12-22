@@ -245,7 +245,7 @@ describe('productJsonLd', () => {
       returnLabelSource: 'https://schema.org/ReturnLabelCustomerResponsibility',
       restockingFee: { value: '99.00', currency: 'INR' },
       itemDefectReturnFees: free,
-      description: expect.stringMatching(/^Returns within 15 days for a fee of ₹99\. You send the parcel to us by tracked courier, and we reimburse the courier charge, up to ₹500\./),
+      description: expect.stringMatching(/^Returns within 15 days for a fee of ₹99\. You will need to send the parcel to us by tracked courier, and we will reimburse the courier charge, up to ₹500\./),
     })
     expect(sent.returnShippingFeesAmount).toBeUndefined()
     expect(policy({ returnsBy: 'customer' }).restockingFee).toBeUndefined()

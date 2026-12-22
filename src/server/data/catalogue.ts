@@ -376,7 +376,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'Fine stripes are woven into soft, breathable Oxford cotton for a smart, classic look. The button-down collar and clean front sit neatly under a jacket. Team the shirt with tailored trousers at the office, or roll up the sleeves for a casual look.',
       ],
-      features: ['Fine woven stripe', 'Button-down collar', 'Clean, pocket-free front', 'Curved hem'],
+      features: ['Fine woven stripe', 'Button-down collar', 'Plain front without a pocket', 'Curved hem'],
       composition: '100% cotton, 140 g per square metre',
       outer: '100% cotton Oxford, woven in Ahmedabad, Gujarat, 140 g per square metre',
       care: COTTON_CARE,
@@ -543,7 +543,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'Smooth cotton poplin with a subtle sheen irons to a crisp finish and stays cool through the working day. The spread collar can be worn with a tie or open at the neck, and the curved hem is designed to be worn tucked in. The shirt works equally well with a suit for formal occasions and with smart trousers for the office.',
       ],
-      features: ['Spread collar', 'Clean front without a pocket', 'Single-button cuffs', 'Curved hem'],
+      features: ['Spread collar', 'Plain front without a pocket', 'Single-button cuffs', 'Curved hem'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,
@@ -575,7 +575,7 @@ export const PRODUCTS: SeedProduct[] = [
       description: [
         'A fine pinstripe, woven into smooth cotton poplin, gives this shirt a smart, professional look. The spread collar, single-button cuffs and pocket-free front keep the design clean and formal. Add a tie for business meetings, or leave the collar open in the evening.',
       ],
-      features: ['Fine woven pinstripe', 'Spread collar', 'Pocket-free front', 'Curved hem'],
+      features: ['Fine woven pinstripe', 'Spread collar', 'Plain front without a pocket', 'Curved hem'],
       composition: '100% cotton, 110 g per square metre',
       outer: '100% cotton poplin, woven in Coimbatore, Tamil Nadu, 110 g per square metre',
       care: COTTON_CARE,

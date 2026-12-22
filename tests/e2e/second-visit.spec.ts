@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import postgres from 'postgres'
 import { closeDb, forgetSignInCodeLimits, latestCode } from './helpers'
 

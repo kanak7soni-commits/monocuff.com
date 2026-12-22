@@ -157,7 +157,7 @@ export async function addToPickedCollection(actor: Actor, slug: string, chosen: 
       if (!product) return { slug: s, name: s, ok: false, message: 'It could not be found.' }
       const { name } = product
       if (now.includes(s)) return { slug: s, name, ok: true, already: true, message: `${name} is already in ${row.name}.` }
-      if (now.length + adding.length >= PICKED_PRODUCTS_MAX) return { slug: s, name, ok: false, message: `${row.name} holds ${PICKED_PRODUCTS_MAX} products, the most a collection can. Remove one of them first.` }
+      if (now.length + adding.length >= PICKED_PRODUCTS_MAX) return { slug: s, name, ok: false, message: `${row.name} already has ${PICKED_PRODUCTS_MAX} products, the maximum for a collection. Remove a product first.` }
       adding.push(product)
       return { slug: s, name, ok: true, message: `${name} added to ${row.name}.` }
     })

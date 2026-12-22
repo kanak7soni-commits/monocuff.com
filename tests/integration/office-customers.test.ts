@@ -119,7 +119,7 @@ describe('an order placed without signing in', () => {
     for (const [number, why] of [
       ['SF-9999', 'Order SF-9999 could not be found.'],
       ['no', `Enter an order number, for example ${EXAMPLE_ORDER_NUMBER}.`],
-      [stranger.number, `Order ${stranger.number} was placed with a different mobile number and email address.`],
+      [stranger.number, `Order ${stranger.number} was placed with a different mobile number and email address, so it cannot be added to this account.`],
     ] as const) {
       expect(await addOrderToCustomer(arjun, { customer: customer.id, number })).toMatchObject({ ok: false, fieldErrors: { number: why } })
     }
@@ -135,7 +135,7 @@ describe('an order placed without signing in', () => {
     const [one, other] = [await account({ emailVerifiedAt: null }), await account()]
     const placed = await place([{ id: oxford }], { method: 'cod' }, { email: one.email, mobile: other.typed })
     const arjun = await actor('manager')
-    expect(await addOrderToCustomer(arjun, { customer: one.id, number: placed.number })).toMatchObject({ ok: false, fieldErrors: { number: expect.stringContaining('signs in to another customer’s account') } })
+    expect(await addOrderToCustomer(arjun, { customer: one.id, number: placed.number })).toMatchObject({ ok: false, fieldErrors: { number: expect.stringContaining('belongs to another customer’s account. Please add the order to that account instead.') } })
     expect(await addOrderToCustomer(arjun, { customer: other.id, number: placed.number })).toMatchObject({ ok: true })
   })
 })

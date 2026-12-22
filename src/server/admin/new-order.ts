@@ -359,6 +359,9 @@ export async function createOrder(actor: Actor, raw: unknown, now = new Date()):
         {
           ...to,
           name: shipping.fullName,
+          items: lines,
+          address: shipping,
+          express: input.deliveryMethod === 'express',
           total: t.total,
           discount: figures.discount?.amount ? figures.discount : null,
           deliveryFee: t.deliveryFee,

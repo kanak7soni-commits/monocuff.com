@@ -94,7 +94,7 @@ export async function changeProductsAction(_previous: unknown, form: FormData): 
   if (kind === 'badge') {
     const badge = labelField.safeParse(form.get('label') ?? '')
     if (!badge.success) return { ok: false, message: 'Please check the badge.', fieldErrors: { label: badge.error.issues[0]!.message } }
-    return changed('products.edit', { kind: 'badge', badge: badge.data }, badge.data ? { done: `given the badge “${badge.data}”`, already: 'given it before' } : { done: 'now without a badge', already: 'without one already' })
+    return changed('products.edit', { kind: 'badge', badge: badge.data }, badge.data ? { done: `given the badge “${badge.data}”`, already: 'marked with it already' } : { done: 'now without a badge', already: 'without one already' })
   }
   if (kind === 'returns') {
     const returns = PRODUCT_RETURNS.find((option) => option.value === form.get('returns'))?.value

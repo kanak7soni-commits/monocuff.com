@@ -115,7 +115,20 @@ async function placeAsking(): Promise<string> {
   return placed.orderNumber
 }
 
-const CONFIRMATION = { email: 'meera.iyer@example.in', mobile: '+919900012345', whatsapp: true, name: 'Meera Iyer', orderNumber: 'SF-0999', total: 1_499_00, deliveryFee: 0, codFee: 0, arrives: 'Thursday 29 October', returns: { fee: 0 } }
+const CONFIRMATION = {
+  email: 'meera.iyer@example.in',
+  mobile: '+919900012345',
+  whatsapp: true,
+  name: 'Meera Iyer',
+  orderNumber: 'SF-0999',
+  items: [{ name: 'The Linen Shirt', colourName: 'White', sizeLabel: 'Size M', quantity: 1, unitPrice: 1_499_00 }],
+  address: { fullName: 'Meera Iyer', line1: '14 Kasturba Road', line2: '', city: 'Bengaluru', stateName: 'Karnataka', pin: '560001' },
+  total: 1_499_00,
+  deliveryFee: 0,
+  codFee: 0,
+  arrives: 'Thursday 29 October',
+  returns: { fee: 0 },
+}
 
 describe('WhatsApp', () => {
   it('is not offered anywhere once the owner turns it off: no word of it on any page or in the menus, and back when it is on again', async () => {

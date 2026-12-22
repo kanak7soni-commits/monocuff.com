@@ -162,8 +162,8 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 /** What each role can do, in a sentence, for the staff screen's role choice. */
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   owner: 'Full access, including staff accounts and all settings.',
-  manager: 'Sees sales figures, takes, corrects and cancels orders, downloads orders and GST figures, issues refunds, updates customers, answers complaints, manages products, prices and discounts, publishes customer reviews, and edits site content, policies, fees and delivery. Cannot manage staff accounts or change other settings.',
-  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot see sales figures, take, correct or cancel orders, issue refunds, or change products, prices and discounts.',
+  manager: 'Takes, corrects and cancels orders, issues refunds, updates customers and answers complaints. Manages products, prices, discounts and customer reviews. Edits site content, policies, fees and delivery. Can view sales figures and download orders and GST figures. Cannot manage staff accounts or change other settings.',
+  assistant: 'Packs and dispatches orders, processes returns and adjusts stock. Can view site content and settings but not change them. Cannot take, correct or cancel orders, issue refunds, change products, prices or discounts, or view sales figures.',
 }
 
 /**

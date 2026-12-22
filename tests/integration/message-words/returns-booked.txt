@@ -309,7 +309,7 @@ The pickup for your Stitchford exchange RT-0120 has been cancelled, as you will 
 ── return-sent-by-customer, email to ananya.rao@gmail.com
 Subject: Your return RT-0120: your parcel is on its way to us
 
-Thank you for sending your Stitchford return RT-0120. Your parcel is on its way to us with India Post (AWB EM123456789IN). We will check the items within 2 working days of receiving them.
+Thank you for sending your Stitchford return RT-0120. Your parcel is on its way to us with India Post (AWB EM123456789IN). We will notify you when it arrives, and check the items within 2 working days of receiving them.
 
 If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -317,14 +317,14 @@ Stitchford customer care
 
 ── return-sent-by-customer, sms to +919820041873
 
-Thank you for sending your Stitchford return RT-0120. Your parcel is on its way to us with India Post (AWB EM123456789IN). We will check the items within 2 working days of receiving them. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
+Thank you for sending your Stitchford return RT-0120. Your parcel is on its way to us with India Post (AWB EM123456789IN). We will notify you when it arrives, and check the items within 2 working days of receiving them. If you have any questions, please call or WhatsApp us on +91 22 6900 0418.
 
 ════ the customer has sent an exchange, without a number
 
 ── return-sent-by-customer, email to ananya.rao@gmail.com
 Subject: Your exchange RT-0120: your parcel is on its way to us
 
-Thank you for sending your Stitchford exchange RT-0120. Your parcel is on its way to us with India Post. We will check the items within 2 working days of receiving them.
+Thank you for sending your Stitchford exchange RT-0120. Your parcel is on its way to us with India Post. We will notify you when it arrives, and check the items within 2 working days of receiving them.
 
 If you have any questions, please call us on +91 22 6900 0418 (Monday to Saturday, 10 am to 7 pm IST) or email care@stitchford.com.
 
@@ -332,4 +332,4 @@ Stitchford customer care
 
 ── return-sent-by-customer, sms to +919820041873
 
-Thank you for sending your Stitchford exchange RT-0120. Your parcel is on its way to us with India Post. We will check the items within 2 working days of receiving them. If you have any questions, please call us on +91 22 6900 0418.
+Thank you for sending your Stitchford exchange RT-0120. Your parcel is on its way to us with India Post. We will notify you when it arrives, and check the items within 2 working days of receiving them. If you have any questions, please call us on +91 22 6900 0418.

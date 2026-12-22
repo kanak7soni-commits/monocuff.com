@@ -27,7 +27,7 @@ import { addDays, formatFullDate, formatWeekdayDate } from '@/lib/dates'
 import { isOrderNumber } from '@/lib/ids'
 import { orderReturnDays } from '@/lib/invoice'
 import { formatINR, type Paise } from '@/lib/money'
-import { collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, type CollectedAs, type OrderSource } from '@/lib/office-orders'
+import { cashToCollect, collectedPhrase, COLLECTED_AS, isReplacement, numbersFrom, ORDER_SOURCES, type CollectedAs, type OrderSource } from '@/lib/office-orders'
 import { itemsSeen } from '@/lib/order-changes'
 import { isRunningLate } from '@/lib/order-status'
 import { arrivalLabel, type PaymentMethod } from '@/lib/order-summary'
@@ -759,7 +759,7 @@ export async function addTrackingEvent(actor: Actor, raw: unknown, now = new Dat
     const to = await recipientOf(order, tx)
     // The code the customer was sent when the order was dispatched, whatever Settings says since.
     const code = shipment.deliveryCode
-    const announced = input.kind === 'out_for_delivery' && (await sendOutForDelivery({ ...to, ...parcelCourier(shipment, delivery), carrier: shipment.carrier, deliveryCode: code }, tx))
+    const announced = input.kind === 'out_for_delivery' && (await sendOutForDelivery({ ...to, ...parcelCourier(shipment, delivery), carrier: shipment.carrier, deliveryCode: code, cash: cashToCollect(order) }, tx))
     if (moved) {
       await sendDeliveryDateChanged({ ...to, arrives: arrivalLabel(moved), was: arrivalLabel(order.estimatedDelivery), later: daysBetween(order.estimatedDelivery, moved) > 0 }, tx)
     }

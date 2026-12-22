@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { expectNoOverflow, expectProfessionalCopy, forgetSignInCodeLimits, latestCode } from './helpers'
 

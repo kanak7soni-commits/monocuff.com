@@ -785,7 +785,7 @@ function checkCourierPaid(value: { courierAmount?: string; courierReference?: st
 /** Why an amount is more than the shop repays, or null. */
 function overCourierCharge(amount: Paise, { cap, fault }: CourierCharge): AdminFailure | null {
   if (fault || amount <= cap) return null
-  const message = cap > 0 ? `The most the shop pays back is ${formatINR(cap)}, as the customer was told.` : 'The customer was told that the courier charge is their own.'
+  const message = cap > 0 ? `Enter an amount of up to ${formatINR(cap)}, the maximum promised to the customer.` : 'The customer was told that they pay the courier charge, so it cannot be reimbursed.'
   return { ok: false, message: 'Please check the details.', fieldErrors: { courierAmount: message } }
 }
 

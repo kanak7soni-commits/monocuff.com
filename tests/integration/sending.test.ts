@@ -345,7 +345,7 @@ describe('with emails sent through Resend', () => {
   })
 
   it('gives the delivery code in the email while no message reaches the mobile number, which otherwise has it alone', async () => {
-    const parcel = { email: EMAIL, mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0419', carrier: 'Delhivery', awb: '77319002304', trackingUrl: null, deliveryCode: '4821' }
+    const parcel = { email: EMAIL, mobile: '+919820041873', whatsapp: false, orderNumber: 'SF-0419', carrier: 'Delhivery', awb: '77319002304', trackingUrl: null, deliveryCode: '4821', cash: null }
     await shop.messages.sendOutForDelivery(parcel)
     const connected = await db.select().from(outbox).where(eq(outbox.channel, 'email'))
     expect(connected[0]!.body).toContain('Your delivery code is 4821. Please share it with the courier only at the time of delivery.')

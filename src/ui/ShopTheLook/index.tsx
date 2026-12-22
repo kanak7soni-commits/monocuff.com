@@ -31,7 +31,7 @@ export interface ShopTheLookProps {
   pieces: LookPiece[]
   /** The panel's heading: "Shop the look", "Shop the story". */
   title: string
-  /** The words on the control that opens the panel: "Shop the look (2 items)", "Shop all three, ₹82,900". */
+  /** The words on the control that opens the panel: "Shop the look (2 items)", "Shop both, ₹2,048". */
   label: string
   /** `text`: an underlined text link (a caption). `primary`: the filled button (the story's one action). */
   appearance?: 'text' | 'primary'

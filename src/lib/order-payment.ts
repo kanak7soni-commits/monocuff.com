@@ -84,5 +84,5 @@ export function orderMoney(order: { paymentMethod: PaymentMethod | null; payment
 export function cancelledRefund(order: { paymentMethod: PaymentMethod | null }, { paid, late, refundedInFull }: Pick<OrderMoney, 'paid' | 'late' | 'refundedInFull'>, refundWindow: string): string {
   if (refundedInFull) return 'Your payment has been refunded in full.'
   if (order.paymentMethod === 'cod' && !paid && !late) return 'You have not been charged.'
-  return `Any payment made will be refunded to your original payment method within ${refundWindow}.`
+  return `${paid || late ? 'Your payment' : 'Any payment made'} will be refunded to your original payment method within ${refundWindow}.`
 }

@@ -168,7 +168,7 @@ describe('receiving a return', () => {
     expect(await stockOf(m.id)).toBe(before + 1)
     expect((await retOf(number)).refundAmount).toBe(each)
     const [message] = await sent(order.email, 'return-received')
-    expect(message!.body).toContain('We received 1 of 2 for the Linen Shirt. We could not accept the Linen Shirt: The item has been worn and washed.')
+    expect(message!.body).toContain('For the Linen Shirt, we received 1 item instead of 2. We could not accept the Linen Shirt: The item has been worn and washed.')
     expect(message!.body).toContain(formatINR(each))
     // The one that did not come can still be returned later.
     expect((await getBookable(order.number))!.lines.map((x) => x.quantity)).toEqual([1, 0])
@@ -380,7 +380,7 @@ describe('changing a return', () => {
     await customerSends(neha, { number, carrier: 'DTDC', awb: 'D1234567' })
     await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
     const pay = { number, amount: '1199', method: 'saved', account: accountMark((await retOf(number)).refundAccount!), reference: 'UTR770011', courierPaid: 'on', courierReference: 'UTR770012' }
-    expect(await refundReturn(arjun, { ...pay, courierAmount: '9000' })).toMatchObject({ ok: false, fieldErrors: { courierAmount: expect.stringMatching(/^The most the shop pays back is ₹/) } })
+    expect(await refundReturn(arjun, { ...pay, courierAmount: '9000' })).toMatchObject({ ok: false, fieldErrors: { courierAmount: expect.stringMatching(/^Enter an amount of up to ₹[\d,]+, the maximum promised to the customer\.$/) } })
     expect(await refundReturn(arjun, { ...pay, courierAmount: '120' })).toMatchObject({ ok: true })
     const ret = await retOf(number)
     expect(ret).toMatchObject({ status: 'refunded', refundAmount: 1_199_00, courierPaid: 120_00, courierPaidReference: 'UTR770012' })
@@ -574,7 +574,7 @@ describe('items not accepted', () => {
     const [neha, arjun] = [await actor('assistant'), await actor('manager')]
     expect(await receive({ restock: '0', accepted: false, refusal: 'A button is missing' })).toMatchObject({ ok: true })
     // The new size is still to be sent.
-    expect(await closeReturn(arjun, { number, reason: 'not_wanted' })).toMatchObject({ ok: true, message: 'Saved. The items are not sent back.' })
+    expect(await closeReturn(arjun, { number, reason: 'not_wanted' })).toMatchObject({ ok: true, message: 'Saved. The items will not be sent back to the customer.' })
     expect(await retOf(number)).toMatchObject({ status: 'received', notWantedAt: expect.any(Date) })
     expect(await closeReturn(arjun, { number, reason: 'not_wanted' })).toMatchObject({ ok: false, message: `Return ${number} has no items to send back.` })
     expect(await sendNewSize(neha, { number, carrier: 'Delhivery', awb: nextAwb(), sentOn: today })).toMatchObject({ ok: true })
@@ -644,14 +644,14 @@ describe('the rules the owner sets', () => {
     try {
       const order = await delivered([{ id: (await linen('M')).id }])
       expect((await orderOf(order.number)).returnFee).toBe(99_00)
-      expect((await sent(order.email, 'order-delivered'))[0]!.body).toContain('a fee of ₹99 is taken from the refund for a return')
+      expect((await sent(order.email, 'order-delivered'))[0]!.body).toContain('a fee of ₹99 is deducted from the refund for a return')
       const number = await returned(order)
       expect(await retOf(number)).toMatchObject({ refundAmount: 1_100_00, fee: 99_00 })
       // An order placed while returns were free stays so.
       expect(await retOf(await returned(free))).toMatchObject({ refundAmount: 1_199_00, fee: 0 })
       const faulty = await delivered([{ id: (await linen('M')).id }])
       expect(await retOf(await returned(faulty, 'Delivery arrived late'))).toMatchObject({ refundAmount: 1_199_00, fee: 0 })
-      expect(JSON.stringify(await getPage('/help/returns'))).toContain('A fee of ₹99 is taken from the refund for each return.')
+      expect(JSON.stringify(await getPage('/help/returns'))).toContain('A fee of ₹99 is deducted from the refund for each return.')
     } finally {
       await savePolicies({ returnFee: 0 })
     }

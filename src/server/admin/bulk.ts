@@ -70,13 +70,13 @@ async function saveOne(staff: Staff, slug: string, change: Exclude<BulkChange, {
       if (product.isNew === isNew) return already(isNew ? `${name} is already in New in.` : `${name} is not in New in.`)
       const badgeToo = !isNew && Boolean(change.removeBadge) && label !== null
       await save(badgeToo ? { isNew, label: null } : { isNew }, { was: badgeToo ? { label } : {}, now: { isNew } })
-      return { ok: true, message: isNew ? `${name} added to New in.` : badgeToo ? `${name} removed from New in, with its badge “${label}”.` : `${name} removed from New in.` }
+      return { ok: true, message: isNew ? `${name} added to New in.` : badgeToo ? `${name} removed from New in. Its badge “${label}” has also been removed.` : `${name} removed from New in.` }
     }
     if (change.kind === 'badge') {
       const { badge } = change
       if (label === badge) return already(badge ? `${name} already has the badge “${badge}”.` : `${name} has no badge.`)
       await save({ label: badge }, { was: { label }, now: { label: badge } })
-      return { ok: true, message: badge ? `${name} now has the badge “${badge}”.` : `The badge “${label}” removed from ${name}.` }
+      return { ok: true, message: badge ? `${name} now has the badge “${badge}”.` : `${name} no longer has the badge “${label}”.` }
     }
     if (change.kind === 'returns') {
       const { returns } = change

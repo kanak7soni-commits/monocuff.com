@@ -101,7 +101,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Cancelling an order', id: 'cancelling' },
       {
         type: 'p',
-        text: `You may cancel an order free of charge until it is dispatched, usually ${f.dispatchTime}. ${f.howToCancel} We do not charge a cancellation fee, and a cancelled order is refunded in full, including any delivery charge. Once an order has been dispatched, you may refuse the delivery or return the order under our returns policy.`,
+        text: `You may cancel an order free of charge until it is dispatched, usually ${f.dispatchTime}. ${f.howToCancel} A cancelled order is refunded in full, including any delivery charge. Once an order has been dispatched, you may refuse the delivery or return the order under our returns policy.`,
       },
 
       { type: 'h2', text: 'Payment', id: 'payment' },
@@ -180,7 +180,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `A fee of ${f.returnFee} is taken from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
+        text: `A fee of ${f.returnFee} is deducted from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
         offered: 'returnFee',
       },
 
@@ -291,7 +291,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: 'On request, we will send you this policy in Hindi or in any other language of the Eighth Schedule to the Constitution of India.',
+        text: 'On request, we will send you this policy in Hindi or any other language listed in the Eighth Schedule to the Constitution of India.',
       },
 
       { type: 'h2', text: 'Personal data we collect', id: 'collect' },
@@ -387,7 +387,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Data security', id: 'security' },
       {
         type: 'p',
-        text: 'Your personal data is sent over encrypted connections and stored with access limited to the people who need it, and every change our staff make to an order or an account is recorded. Sign-in codes expire after 10 minutes. Your password, and the code that keeps you signed in, are stored only in a form that cannot be converted back to the original. If a breach affects your personal data, we will notify you and the Data Protection Board of India without delay, as the Act requires, and explain what happened, the likely consequences for you, the measures we are taking and the steps you can take.',
+        text: 'Your personal data is sent over encrypted connections and stored with access limited to the people who need it, and every change our staff make to an order or an account is recorded. Sign-in codes expire after 10 minutes. The identifier that keeps you signed in is stored only in a form that cannot be converted back to the original. If a breach affects your personal data, we will notify you and the Data Protection Board of India without delay, as the Act requires, and explain what happened, the likely consequences for you, the measures we are taking and the steps you can take.',
       },
 
       { type: 'h2', text: 'Your rights', id: 'rights' },
@@ -415,7 +415,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
       { type: 'h2', text: 'Cookies', id: 'cookies' },
       {
         type: 'p',
-        text: 'We use one essential cookie, which keeps your bag, wishlist and sign-in. We do not use advertising or analytics cookies. Our [Cookies](/legal/cookies) page gives further details.',
+        text: 'We use one essential cookie, which remembers your bag and wishlist and keeps you signed in. We do not use advertising or analytics cookies. Our [Cookies](/legal/cookies) page gives further details.',
       },
 
       { type: 'h2', text: 'Changes to this policy', id: 'changes' },
@@ -442,7 +442,7 @@ export function legalPagesWith(f: FactValues): ContentPage[] {
         type: 'table',
         caption: 'Cookies set by this website',
         head: ['Cookie', 'Purpose', 'Duration'],
-        rows: [[f.sessionCookie, 'Keeps your bag, wishlist and sign-in as you move between pages, and keeps checkout secure.', '90 days']],
+        rows: [[f.sessionCookie, 'Remembers your bag and wishlist, keeps you signed in and helps to keep checkout secure.', '90 days']],
       },
       {
         type: 'p',

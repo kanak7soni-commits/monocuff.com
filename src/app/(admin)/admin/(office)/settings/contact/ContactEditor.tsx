@@ -69,7 +69,7 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
       <Section
         id="contact-parcels"
         title="Parcels and returns"
-        description="Printed on address labels, and given to customers who send a return by courier. Changes apply at once, for every order. Invoices keep the registered office."
+        description="Printed on address labels, and given to customers who send a return by courier. Changes apply at once, for every order. Invoices always show the registered office."
       >
         <SettingField
           name="parcels.address"
@@ -91,10 +91,10 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
         <SettingField name="maker.address" label="Manufacturer’s address" hint="Include the city, state and PIN code." maxLength={300} optional wide />
       </Section>
 
-      <Section id="contact-invoice" title="Invoices and packing slips" description="Each order is given its GST invoice when it is packed. The first four apply to invoices issued after you save.">
+      <Section id="contact-invoice" title="Invoices and packing slips" description="The GST invoice is issued when an order is packed. Changes apply to invoices issued after you save; the note on packing slips applies at once.">
         <SettingField name="invoice.prefix" label="Invoice number prefix" hint="1 to 3 letters or digits." maxLength={3} after={<InvoiceExample counter={counter} />} />
         <SettingField name="invoice.pan" label="PAN" hint="10 characters, as in the GSTIN. Shown on invoices." maxLength={12} optional />
-        <SettingField name="invoice.signatory" label="Authorised signatory" hint="The name of the person who signs for the company. It is printed below a line to sign on. Leave blank for invoices that need no signature." maxLength={80} optional />
+        <SettingField name="invoice.signatory" label="Authorised signatory" hint="The name of the person who signs invoices for the company, printed below the signature line. Leave blank if invoices are not signed." maxLength={80} optional />
         <SettingField name="invoice.note" label="Note on invoices" hint="One line at the foot of every invoice, up to 200 characters." maxLength={200} optional wide />
         <SettingField
           name="packingNote"
@@ -109,7 +109,7 @@ export function ContactEditor({ savedGstin, testMode, counter, ...props }: Conta
       <Section
         id="contact-gst"
         title="GST on clothing"
-        description="Applies to every product taxed as clothing. The value of a piece is its price before tax. Prices in the shop include GST and do not change; orders already placed keep the rates they were charged."
+        description="Applies to every product taxed as clothing. Prices in the shop include GST and do not change; orders already placed keep the rates they were charged."
       >
         <Rates name="clothingGst" />
         <h3 className={styles.partTitle}>Next change</h3>
@@ -132,7 +132,7 @@ function SamplesNote({ samples }: { samples: Readonly<Record<string, string>> })
   if (!Object.entries(samples).some(([name, value]) => values[name] === value)) return null
   return (
     <Notice tone="info" title="Some of these details are samples.">
-      The fields marked Sample hold what the shop was set up with. Replace them with your own before you take orders.
+      The fields marked Sample contain example details. Replace them with your company’s own before you take orders.
     </Notice>
   )
 }
@@ -143,7 +143,7 @@ function Rates({ name, next }: { name: string; next?: boolean }) {
   return (
     <>
       <SettingField name={`${name}.from`} label={label('In force from', 'New rates begin on')} kind="date" optional={next} />
-      <SettingField name={`${name}.limit`} label={label('Price limit', 'New price limit')} kind="rupees" hint="The value of one piece before tax." optional={next} />
+      <SettingField name={`${name}.limit`} label={label('Price limit', 'New price limit')} kind="rupees" hint="The price of one item before GST." optional={next} />
       <SettingField name={`${name}.lowRate`} label={label('GST up to the limit', 'New GST up to the limit')} kind="number" unit="%" optional={next} />
       <SettingField name={`${name}.highRate`} label={label('GST above the limit', 'New GST above the limit')} kind="number" unit="%" optional={next} />
     </>
@@ -194,13 +194,13 @@ function GstState({ savedGstin }: { savedGstin: string }) {
   const gstin = (useFormValues().gstin ?? '').trim().toUpperCase()
   const code = gstin.slice(0, 2)
   const state = STATES.find((s) => s.code === code)
-  if (!/^\d{2}/.test(gstin)) return <LiveNote>The first two digits are the code of the state where the store is registered.</LiveNote>
+  if (!/^\d{2}/.test(gstin)) return <LiveNote>The first two digits are the code of the state where your company is registered for GST.</LiveNote>
   if (!state) return <LiveNote tone="warning">{code} is not a valid state code. Please check the first two digits.</LiveNote>
   const changed = gstin !== savedGstin.toUpperCase()
   return (
     <LiveNote>
       Registered in {state.name} (code {code}). Orders delivered in {state.name} are charged CGST and SGST; all other orders are charged IGST.
-      {changed ? ' A new GSTIN applies to orders placed after you save; existing orders keep the GSTIN and tax they were invoiced with.' : null}
+      {changed ? ' A new GSTIN applies to orders placed after you save; existing orders keep the GSTIN and tax they were placed with.' : null}
     </LiveNote>
   )
 }

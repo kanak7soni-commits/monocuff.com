@@ -265,7 +265,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                             >
                               <p>
                                 {lineTitle(l)}. {customerTold(returnReach(order, settings))}
-                                {ret.status === 'refunded' ? ' The refund already paid stays as it is. If this item is changed to a refund, only its own amount is still due.' : ''}
+                                {ret.status === 'refunded' ? ' The refund already paid does not change. If you change this item to a refund, only the amount for this item is due.' : ''}
                               </p>
                             </ConfirmDialog>
                           ) : null,

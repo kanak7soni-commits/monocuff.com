@@ -174,7 +174,7 @@ export function ProductPicker({ legend, hint, value, onChange, min = 0, max = 12
           several ? (
             <div className={styles.foot}>
               <p className={styles.places} role="status">
-                {placesLeft ? `${countLabel(placesLeft, 'place')} left.` : 'No places left.'}
+                {placesLeft ? `You can add ${countLabel(placesLeft, 'more product')}.` : 'You have reached the maximum number of products.'}
               </p>
               <Button type="button" onClick={() => add(ticked)} disabled={!ticked.length}>
                 {ticked.length ? `Add ${countLabel(ticked.length, 'product')}` : 'Add products'}

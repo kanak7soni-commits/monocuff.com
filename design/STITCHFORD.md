@@ -617,7 +617,7 @@ editorial photographs, sample reviews, sample offer and code, carrier.
     number. Not done: the yearly self-audit for dark patterns, with its certificate displayed;
     joining the National Consumer Helpline's convergence. The legal pages cite the Rules of 2020 only.
   - The DPDP Rules' notice duties, from May 2027: the privacy policy offers itself in Hindi or any
-    other language of the Eighth Schedule on request (the translations are to be made), and says
+    other language listed in the Eighth Schedule on request (the translations are to be made), and says
     the Data Protection Board accepts complaints online through its portal and app (the lawyer
     confirms the address to give).
   - Who makes the shirts: every product page declares the seller as "Manufactured and marketed
@@ -658,7 +658,7 @@ editorial photographs, sample reviews, sample offer and code, carrier.
 | Sale prices (5) | Done: every price a shirt is offered at is recorded with the change that made it (migration 0013; publishing, archiving and the seed included), the "was" price on every card, page, search result, the bag's wishlist and the structured data is worked out from the record, Sale holds only reductions the rule allows, the office says what a price will show before it is saved and lists the prices in the shop, and the terms and the Sale page say what "was" means (migration 0015 for a database loaded earlier, whose record starts at each shirt's current price) |
 | Discounts (6) | Done: codes and automatic offers (a percentage with an optional cap, an amount off, any N for a price, a percentage off N or more), the rules and their split across the lines in src/lib/discounts.ts, who may use a code in src/server/discounts.ts, one discount an order (the larger saving, the offer when both save the same) with the reason when a code is not used; shown in the bag, its drawer, checkout, the payment page, the order, the messages, the invoice (its own column) and, for offers, on the pages of the products they cover; GST, the free-delivery threshold and the COD and UPI limits follow the discounted value; a refund returns what was paid, to the paisa, however the items come back; Shop, Discounts in the office (managers and owners) with the worked example beside the form and every change in the audit log (migration 0016). The seed starts with the offer and the code of this section, both stand-ins; a shop already loaded starts with none |
 | Reviews (7) | Done: written from a delivered order in the account, one for each product and customer, and changed or removed there at any time (src/server/reviews.ts, src/lib/reviews.ts); read and published by managers and owners in Catalogue, Reviews, on the version they read, with the reason a customer is told when one is not published; the average, the fit, the newest five with more a button away and the structured data on the product page, the average on every card, all following a decision at once; reviews to check on the office overview; the guidelines on the terms page and what is kept in the privacy policy (migration 0017) |
-| What the owner controls (13) | Done: the home page, the shop's identity and menus, its rules and its products (13.1 to 13.4, migrations 0018 to 0024); orders, returns, invoices, customers, complaints and staff; the catalogue; pages, the journal, menus and photographs (13.5 to 13.9, migrations 0028 to 0033); the words of every message to a customer (13.10) |
+| What the owner controls (13) | Done: the home page, the shop's identity and menus, its rules and its products (13.1 to 13.4, migrations 0018 to 0024); orders, returns, invoices, customers, complaints and staff; the catalogue; pages, the journal, menus and photographs (13.5 to 13.9, migrations 0028 to 0037); the words of every message to a customer (13.10); and last, an announcement with dates, several products changed at once, sold-out items last, sales figures, Before you open, Find a setting, a planned closing (13.2, 13.3, 13.8, 13.11), more kinds of discount and codes shown in the shop (6), papers printed together and orders confirmed first (13.3, 13.5), and the ways items are returned with the address, the first pickup day, the packing instructions and the account for a refund (13.6; migrations 0038 to 0040) |
 | Messages and signing in (4.7, 10) | Done: emails are sent through Resend once its key is set, with retries, and the office shows whether each message was sent (migration 0026); customers sign in with a one-time code by SMS or by email (migration 0027). SMS and WhatsApp wait for the owner's accounts |
 | Verification and docs | To do |
 
@@ -871,7 +871,7 @@ rules below are the ones a builder must keep; the screens' own words say the res
 
 ### 13.6 Returns, refunds and GST (Shop, Returns; Settings, Policies, Contact and legal)
 
-- **A return fee** (₹0 to start with, at most ₹1,000) is taken from the refund, once for each return.
+- **A return fee** (₹0 to start with, at most ₹1,000) is deducted from the refund, once for each return.
   It is never charged for an exchange or when any item in the return is the shop's fault, and an order
   keeps the fee it was placed with.
 - **The reasons** are the owner's list, each with Offered and Our fault. At least one reason marked Our
@@ -1029,8 +1029,12 @@ rules below are the ones a builder must keep; the screens' own words say the res
   published, now or at a set time, only when every detail is right.
 - **The preview** is live: the email in its real look with example details, also without those that do not
   always apply, and the SMS with its length and the number of SMS it is charged as.
-- **Words no longer valid** after a change of the shop's code give way to the original words, and the
+- **Words no longer valid** after a change of the shop's code give way to the original wording, and the
   wording screens say so.
+- **The confirmation lists the order** (email): each item with its size, quantity and amount, the discount,
+  delivery, the total and the delivery address. A message to the mobile number keeps to the date and the
+  total. **Out for delivery** reminds a customer who pays in cash of the amount to keep ready
+  (`cashToCollect`, `src/lib/office-orders.ts`, which the address label uses too).
 - **Back in stock** is sent only while its own product is on sale, whatever its words say.
 - **Six messages may be switched off:** Out for delivery, Order delivered, Return picked up, Exchange
   completed, Return received and Exchange received. All others are always sent, each with the reason. A
@@ -1038,8 +1042,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
   `src/server/senders/updates.ts`).
 - **The sender's name, the reply address, the closing words** and the line at the foot of emails are the
   owner's. The address emails come from is set in the hosting (`EMAIL_FROM`).
-- In an email only the GST invoice is set apart in small type between hairlines; any other paragraph keeps
-  its line breaks as typed.
+- In an email the order summary and the GST invoice are set apart between hairlines: the summary with its
+  amounts in a column of their own, the invoice in small type. Any other paragraph keeps its line breaks as
+  typed.
 
 ### 13.11 The office itself (Overview, Sales figures, Find a setting)
 

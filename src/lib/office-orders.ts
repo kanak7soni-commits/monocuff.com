@@ -44,6 +44,11 @@ export function isReplacement(order: { source: OrderSource }): boolean {
   return order.source === 'replacement'
 }
 
+/** What the courier collects at the door: the total of a cash on delivery order until it is delivered; null when nothing is due. */
+export function cashToCollect(order: { paymentMethod: PaymentMethod | null; status: OrderStatus; total: number }): number | null {
+  return order.paymentMethod === 'cod' && order.status !== 'delivered' && order.total > 0 ? order.total : null
+}
+
 /** What the customer reads for an amount staff took off an order they took; why is kept for the office. */
 export const STAFF_DISCOUNT_LABEL = 'Discount on this order'
 

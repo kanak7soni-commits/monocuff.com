@@ -33,8 +33,8 @@ const stockChoices = (low: number) =>
   ] as const
 
 const NEW_IN_CHOICES = [
-  { value: 'in', label: 'In New in' },
-  { value: 'out', label: 'Not in New in' },
+  { value: 'in', label: 'Shown in New in' },
+  { value: 'out', label: 'Not shown in New in' },
 ] as const
 
 /**

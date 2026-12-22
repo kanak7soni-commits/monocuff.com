@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm, rmdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { linkTo } from './office'
 import sharp from 'sharp'

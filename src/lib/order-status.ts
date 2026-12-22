@@ -113,7 +113,7 @@ export function statusSentence(order: DeliveryState, now: Date = new Date()): st
   const headline = deliveryHeadline(order, now)
   if (order.status === 'delivered' || order.status === 'cancelled' || order.status === 'pending_payment') return `${headline}.`
   if (headline === NOT_DELIVERED) {
-    return `${headline}. ${order.parcel === 'back' ? 'Your parcel has been returned to us' : 'Your parcel is being returned to us'}, and we will contact you about the next step.`
+    return `${headline}. ${order.parcel === 'back' ? 'Your parcel has been returned to us' : 'Your parcel is being returned to us'}, and we will contact you to arrange another delivery or, if you have paid, a full refund.`
   }
   if (headline === DELIVERY_DELAYED) {
     return `${statusName(order.status)}. Delivery was expected on ${formatWeekdayDate(arrivalDate(order.estimatedDelivery))} and has been delayed.`
@@ -123,7 +123,7 @@ export function statusSentence(order: DeliveryState, now: Date = new Date()): st
 
 /** Under "Delivery not completed" where a customer follows a parcel: where it is, and that the shop will be in touch. */
 export function notDeliveredNote(returning: boolean): string {
-  return `Your parcel ${returning ? 'is being returned' : 'has been returned'} to us. We will contact you about the next step.`
+  return `Your parcel ${returning ? 'is being returned' : 'has been returned'} to us. We will contact you to arrange another delivery or, if you have paid, a full refund.`
 }
 
 export interface TimelineInput {

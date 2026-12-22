@@ -44,6 +44,8 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 | Finding out where an order is | track your order | follow your order |
 | Collecting a return | doorstep pickup | collected from your door |
 | Money back | refunded to your original payment method | the way you paid |
+| A fee kept from a refund | deducted from the refund | taken off, taken from |
+| The courier charge a customer paid | reimburse | repay, pay back |
 | How to pay | payment method | way to pay |
 | A payment that failed | You have not been charged. | No money has been taken |
 | Something badly made | manufacturing defect | a fault in the making |
@@ -53,6 +55,7 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 | Not on offer now | currently unavailable; not available for this PIN code | not just now |
 | A wrong entry | incorrect | not right |
 | Promising a message | we will notify you | we will let you know, we will tell you |
+| A parcel on its way back to us | we will contact you to arrange another delivery or, if you have paid, a full refund | the next step |
 
 ## Length and shape
 
@@ -68,13 +71,13 @@ These add to the glossary in DESIGN.md §13 (Bag, Wishlist, items, Sale, Free, S
 | Photo caption | up to 60 characters | What it shows |
 | Button | 1 to 4 words | A verb and its object |
 | Error | 1 or 2 sentences | What to correct, or what happened and what to do next |
-| Email | 2 to 5 sentences | The news, what happens next, how to get help |
+| Email | 2 to 5 sentences | The news, what happens next, how to get help; a confirmation also lists the order |
 
 ## Approved lines
 
 | Where | Line |
 |---|---|
-| Announcement bar | Free delivery on orders of ₹999 or more, and free returns within 15 days. |
+| Announcement | Free delivery on orders of ₹999 or more, and free returns within 15 days. |
 | Home headline | Shirts for every occasion |
 | Home paragraph | Crisp poplin for the office, breathable linen for warm days and relaxed Cuban collars for the weekend. Made in India, in sizes S to 3XL. |
 | Home links | Shop new arrivals; Size guide |

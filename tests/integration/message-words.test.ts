@@ -110,9 +110,13 @@ const LIMITED: [string, LimitedReturns | undefined][] = [
   ['some items on each of the other terms', { all: false, none: true, exchange: true }],
 ]
 
+const OXFORD = { name: 'The Oxford Shirt', colourName: 'Sky', sizeLabel: 'Size M', quantity: 2, unitPrice: 799_00 }
+const LINEN = { name: 'The Linen Shirt', colourName: 'White', sizeLabel: 'Size 3XL (50)', quantity: 1, unitPrice: 1_199_00 }
 const confirmation = {
   ...ANANYA,
   name: 'Ananya Rao',
+  items: [OXFORD],
+  address: { fullName: 'Ananya Rao', line1: 'Flat 402, Sea Breeze Apartments', line2: 'Turner Road, Bandra West', city: 'Mumbai', stateName: 'Maharashtra', pin: '400050' },
   total: 1_598_00,
   deliveryFee: 0,
   codFee: 0,
@@ -158,7 +162,7 @@ const dispatched = {
 }
 const TRACKING = 'https://www.delhivery.com/track/package/77312045881'
 const OWN = { carrier: 'Own delivery', awb: null, trackingUrl: null }
-const outFor = { ...ANANYA, carrier: 'Delhivery', awb: '77312045881', trackingUrl: null, deliveryCode: null }
+const outFor = { ...ANANYA, carrier: 'Delhivery', awb: '77312045881', trackingUrl: null, deliveryCode: null, cash: null }
 
 const pickedUp = { ...RETURN, newSizes: [], sizesFollow: false, exchangeOnly: false, refund: REFUND }
 const received = { ...pickedUp, missing: [], refused: [] }
@@ -178,19 +182,21 @@ const signingIn: Case[] = [
 
 const orderConfirmed: Case[] = [
   ['order confirmed, free delivery', (m) => m.sendOrderConfirmation(confirmation)],
-  ['order confirmed, a delivery fee', (m) => m.sendOrderConfirmation({ ...confirmation, deliveryFee: 79_00 })],
+  ['order confirmed, a delivery fee', (m) => m.sendOrderConfirmation({ ...confirmation, deliveryFee: 79_00, total: 1_677_00 })],
+  ['order confirmed, two items by express delivery', (m) => m.sendOrderConfirmation({ ...confirmation, items: [OXFORD, LINEN], express: true, deliveryFee: 149_00, total: 2_946_00 })],
   ['order confirmed, updates on WhatsApp', (m) => m.sendOrderConfirmation({ ...confirmation, whatsapp: true })],
   ['order confirmed, updates on WhatsApp, which the shop does not offer', (m) => m.sendOrderConfirmation({ ...confirmation, whatsapp: true }), WHATSAPP_OFF],
   ['order confirmed, no email address', (m) => m.sendOrderConfirmation({ ...confirmation, email: '' })],
   ['order confirmed, one name only', (m) => m.sendOrderConfirmation({ ...confirmation, name: 'Kabir' })],
-  ['order confirmed, a discount', (m) => m.sendOrderConfirmation({ ...confirmation, discount: { label: 'Any 2 shirts for ₹1,799', amount: 199_00 } })],
-  ['order confirmed, a code', (m) => m.sendOrderConfirmation({ ...confirmation, discount: { label: '10% off', amount: 159_80 }, deliveryFee: 79_00 })],
-  ['order confirmed, a discount given by staff', (m) => m.sendOrderConfirmation({ ...confirmation, discount: { label: STAFF_DISCOUNT_LABEL, amount: 100_00 } })],
+  ['order confirmed, a discount', (m) => m.sendOrderConfirmation({ ...confirmation, items: [{ ...OXFORD, unitPrice: 999_00 }], discount: { label: 'Any 2 shirts for ₹1,799', amount: 199_00 }, total: 1_799_00 })],
+  ['order confirmed, a code', (m) => m.sendOrderConfirmation({ ...confirmation, discount: { label: '10% off', amount: 159_80 }, deliveryFee: 79_00, total: 1_517_20 })],
+  ['order confirmed, a discount given by staff', (m) => m.sendOrderConfirmation({ ...confirmation, discount: { label: STAFF_DISCOUNT_LABEL, amount: 100_00 }, total: 1_498_00 })],
+  ['order confirmed at a stall, which has no address', (m) => m.sendOrderConfirmation({ ...confirmation, address: { ...confirmation.address, line1: '', line2: '', city: '', pin: '' }, cashOnDelivery: true })],
   ...([0, 79_00] as const).flatMap((deliveryFee) =>
-    ([0, 49_00] as const).map((codFee): Case => [`order confirmed, cash on delivery, delivery ${deliveryFee / 100}, cash fee ${codFee / 100}`, (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, deliveryFee, codFee })]),
+    ([0, 49_00] as const).map((codFee): Case => [`order confirmed, cash on delivery, delivery ${deliveryFee / 100}, cash fee ${codFee / 100}`, (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, deliveryFee, codFee, total: 1_598_00 + deliveryFee + codFee })]),
   ),
   ['order confirmed, cash on delivery, which staff confirm by phone first', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, mayCall: true })],
-  ['order confirmed, cash on delivery with a discount', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, codFee: 49_00, discount: { label: 'Any 2 shirts for ₹1,799', amount: 199_00 } })],
+  ['order confirmed, cash on delivery with a discount', (m) => m.sendOrderConfirmation({ ...confirmation, cashOnDelivery: true, codFee: 49_00, items: [{ ...OXFORD, unitPrice: 999_00 }], discount: { label: 'Any 2 shirts for ₹1,799', amount: 199_00 }, total: 1_848_00 })],
   ...LIMITED.flatMap(([what, limited]): Case[] =>
     [{}, NO_EXCHANGES].flatMap((changed) =>
       ([0, 99_00] as const).map((fee): Case => [
@@ -214,7 +220,7 @@ const orderConfirmed: Case[] = [
 const orderChanged: Case[] = [
   ['order updated', (m) => m.sendOrderUpdated({ ...ANANYA, changes: ['It will be delivered to 12 Hill Road, Bandra West, Mumbai 400050.'] })],
   ['order updated twice, no WhatsApp', (m) => m.sendOrderUpdated({ ...ANANYA, changes: ['It will be delivered to 12 Hill Road, Bandra West, Mumbai 400050.', 'The mobile number for delivery is now +91 98110 22334.'] }), WHATSAPP_OFF],
-  ['order items changed, the same total', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'Size M has been changed to size L for the Oxford Shirt in Sky.', total: null, refund: null, cashOnDelivery: false })],
+  ['order items changed, the same total', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'You will now receive the Oxford Shirt in Sky in size L instead of size M.', total: null, refund: null, cashOnDelivery: false })],
   ['order items changed, a refund', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: { amount: 799_00, destination: 'your card ending 4417' }, cashOnDelivery: false })],
   ['order items changed, cash on delivery', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: null, cashOnDelivery: true })],
   ['order items changed, nothing to pay back', (m) => m.sendOrderItemsChanged({ ...ANANYA, change: 'The Oxford Shirt in Sky, size M, has been removed.', total: 799_00, refund: null, cashOnDelivery: false })],
@@ -243,6 +249,8 @@ const delivery: Case[] = [
   ['delivery earlier', (m) => m.sendDeliveryDateChanged({ ...ANANYA, arrives: 'Tuesday 27 October', was: 'Thursday 29 October', later: false })],
   ['out for delivery', (m) => m.sendOutForDelivery(outFor)],
   ['out for delivery, a code', (m) => m.sendOutForDelivery({ ...outFor, deliveryCode: '4821' })],
+  ['out for delivery, cash to collect', (m) => m.sendOutForDelivery({ ...outFor, cash: 1_647_00 })],
+  ['out for delivery, cash to collect and a code', (m) => m.sendOutForDelivery({ ...outFor, cash: 1_647_00, deliveryCode: '4821' })],
   ['out for delivery, a code, on WhatsApp, the courier’s tracking page', (m) => m.sendOutForDelivery({ ...outFor, whatsapp: true, deliveryCode: '4821', trackingUrl: TRACKING })],
   ['out for delivery, own delivery', (m) => m.sendOutForDelivery({ ...outFor, ...OWN })],
   ['out for delivery, own delivery with a code', (m) => m.sendOutForDelivery({ ...outFor, ...OWN, deliveryCode: '4821' })],

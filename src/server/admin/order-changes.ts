@@ -411,7 +411,7 @@ export async function changeItemSize(actor: Actor, raw: unknown): Promise<AdminR
     await sendOrderItemsChanged(
       {
         ...to,
-        change: `Size ${line.size} has been changed to size ${next.size} for ${input.quantity > 1 ? `${input.quantity} of ` : ''}${product.replace(/^The /, 'the ')}.`,
+        change: `You will now receive ${input.quantity > 1 ? `${input.quantity} of ` : ''}${product.replace(/^The /, 'the ')} in size ${next.size} instead of size ${line.size}.`,
         total: null,
         refund: null,
         cashOnDelivery: order.paymentMethod === 'cod',

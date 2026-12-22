@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { readFileSync } from 'node:fs'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, latestMessage } from './helpers'
@@ -610,7 +610,7 @@ test.describe('more that staff do with orders', () => {
     await open(priya, `/admin/orders/labels?orders=${both.map((o) => o.number).join(',')}`)
     await expect(priya.getByText('Carter Road, Bandra West')).toHaveCount(2)
     // The label's size is remembered in this browser.
-    await priya.getByLabel('Label size').selectOption({ label: 'One to a label, 100 × 150 mm' })
+    await priya.getByLabel('Label size').selectOption({ label: 'Label printer, 100 × 150 mm' })
     await priya.reload()
     await expect(priya.getByLabel('Label size')).toHaveValue('roll')
     await check(priya)

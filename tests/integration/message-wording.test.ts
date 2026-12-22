@@ -120,7 +120,7 @@ describe('saving the words', () => {
     expect(restored).toMatchObject({ value: { signOff: 'Regards,\n{{storeName}}' }, published: NOTHING, info: { hasDraft: true } })
     await db.execute(sql`update content_revisions set snapshot = '{"kinds":{},"signOff":"From {{gone}}"}' where id = ${earlier!.id}`)
     expect(await restoreDocument(await owner(), 'messages', earlier!.id, version + 1)).toMatchObject({ ok: true, message: expect.stringContaining('Some details are still needed') })
-    expect(await publishDocument(await owner(), 'messages', version + 2)).toMatchObject({ ok: false, fieldErrors: { signOff: expect.stringContaining('“gone” is a detail this text does not have.') } })
+    expect(await publishDocument(await owner(), 'messages', version + 2)).toMatchObject({ ok: false, fieldErrors: { signOff: expect.stringContaining('“gone” cannot be used in this text.') } })
   })
 
   it('keeps a draft that nothing is written with, unfinished words included, until it is published', async () => {
@@ -169,7 +169,17 @@ describe('the owner’s words', () => {
 
   it('leave no hole where a detail does not apply, in Hindi as well', async () => {
     await saved(withMessage(NOTHING, 'order-confirmed', { mobile: 'धन्यवाद, {{firstName}}। आपका ऑर्डर {{orderNumber}} पक्का हो गया है। आपको {{discount}} की छूट मिली है।' }))
-    const order = { ...ANANYA, name: 'Ananya Rao', total: 1_598_00, deliveryFee: 0, codFee: 0, arrives: 'Thursday 29 October', returns: { fee: 0 } }
+    const order = {
+      ...ANANYA,
+      name: 'Ananya Rao',
+      items: [{ name: 'The Oxford Shirt', colourName: 'Sky', sizeLabel: 'Size M', quantity: 2, unitPrice: 799_00 }],
+      address: { fullName: 'Ananya Rao', line1: 'Flat 402, Sea Breeze Apartments', line2: 'Turner Road, Bandra West', city: 'Mumbai', stateName: 'Maharashtra', pin: '400050' },
+      total: 1_598_00,
+      deliveryFee: 0,
+      codFee: 0,
+      arrives: 'Thursday 29 October',
+      returns: { fee: 0 },
+    }
     await messages.sendOrderConfirmation(order)
     await messages.sendOrderConfirmation({ ...order, discount: { label: 'Any 2 shirts for ₹1,598', amount: 200_00 } })
     expect((await written()).filter((m) => m.channel === 'sms').map((m) => m.body)).toEqual(['धन्यवाद, Ananya। आपका ऑर्डर SF-0418 पक्का हो गया है।', 'धन्यवाद, Ananya। आपका ऑर्डर SF-0418 पक्का हो गया है। आपको ₹200 की छूट मिली है।'])
@@ -192,11 +202,11 @@ describe('the owner’s words', () => {
 describe('a message switched off', () => {
   it('is not written, is promised nowhere, and the others are', async () => {
     expect(await sendsMessage('out-for-delivery')).toBe(true)
-    expect(await messages.sendOutForDelivery({ ...ANANYA, ...PARCEL })).toBe(true)
+    expect(await messages.sendOutForDelivery({ ...ANANYA, ...PARCEL, cash: null })).toBe(true)
     await db.delete(outbox)
     await saved(['out-for-delivery', 'order-delivered', 'return-picked-up', 'return-received'].reduce((value, kind) => withMessage(value, kind as 'order-delivered', { off: true }), NOTHING))
     expect(await sendsMessage('out-for-delivery')).toBe(false)
-    expect(await messages.sendOutForDelivery({ ...ANANYA, ...PARCEL })).toBe(false)
+    expect(await messages.sendOutForDelivery({ ...ANANYA, ...PARCEL, cash: null })).toBe(false)
     expect(await messages.sendOrderDelivered({ ...ANANYA, ...DELIVERED })).toBe(false)
     expect(await messages.sendReturnPickedUp(RECEIVED)).toBe(false)
     await messages.sendReturnReceived(RECEIVED)

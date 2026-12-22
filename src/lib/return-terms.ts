@@ -83,21 +83,21 @@ export function returnsClause(terms: ReturnTerms): string {
 const OUR_FAULT = 'If the item is faulty, delivered late or not what you ordered,'
 
 /**
- * What a customer who sends the parcel does and pays, after the promise: "You send the parcel to us by
- * tracked courier, and we reimburse the courier charge, up to ₹500. …". Empty while the courier
+ * What a customer who sends the parcel does and pays, after the promise: "You will need to send
+ * the parcel to us by tracked courier, and we will reimburse the courier charge, up to ₹500. …". Empty while the courier
  * collects returns, as the promise then says so itself.
  */
 export function sendingSentences(terms: ReturnTerms, fee = ''): string {
   if (terms.by === 'pickup') return ''
-  const cost = terms.courierCap > 0 ? `, and we reimburse the courier charge, up to ${formatINR(terms.courierCap)}` : ', at your own cost'
-  return [`You send the parcel to us by tracked courier${cost}.`, ...(fee ? [fee] : []), `${OUR_FAULT} ${terms.fee > 0 ? 'there is no fee, and ' : ''}we reimburse the courier charge in full.`].join(' ')
+  const cost = terms.courierCap > 0 ? `, and we will reimburse the courier charge, up to ${formatINR(terms.courierCap)}` : ', at your own cost'
+  return [`You will need to send the parcel to us by tracked courier${cost}.`, ...(fee ? [fee] : []), `${OUR_FAULT} ${terms.fee > 0 ? 'there is no fee, and ' : ''}we will reimburse the courier charge in full.`].join(' ')
 }
 
 /** What a return and an exchange cost, after a sentence that offers them: "Both are free, with doorstep pickup." */
 export function returnCostSentence(terms: ReturnTerms): string {
-  const fee = terms.fee > 0 ? `a fee of ${formatINR(terms.fee)} is taken from the refund for a return` : ''
+  const fee = terms.fee > 0 ? `a fee of ${formatINR(terms.fee)} is deducted from the refund for a return` : ''
   if (terms.by === 'customer') return sendingSentences(terms, fee && `${sentenceCase(fee)}.`)
-  if (fee) return terms.exchanges ? `Exchanges are free, and ${fee}. Both include doorstep pickup.` : `${sentenceCase(fee)}, which includes doorstep pickup.`
+  if (fee) return terms.exchanges ? `Exchanges are free, and ${fee}. Both include doorstep pickup.` : `${sentenceCase(fee)}. Doorstep pickup is included.`
   return `${terms.exchanges ? 'Both' : 'Returns'} are free${pickupClause(terms)}.`
 }
 
@@ -213,7 +213,7 @@ export function limitedReturnsIn(lines: readonly ItemReturns[]): LimitedReturns 
 
 /** For an order of nothing but such items, on its pages and in its messages. */
 export function limitedOrderSentence(limited: LimitedReturns): string {
-  if (limited.none && limited.exchange) return 'The items in this order can be returned or exchanged only as stated with each item.'
+  if (limited.none && limited.exchange) return 'The items in this order can be returned or exchanged only as stated with each item in your order details.'
   return limited.none
     ? 'The items in this order can be returned only if they are faulty, delivered late or not what you ordered.'
     : 'The items in this order can be exchanged for another size, but not returned for a refund, unless they are faulty, delivered late or not what you ordered.'
@@ -228,8 +228,8 @@ export function exceptClause(limited: LimitedReturns | undefined): string {
 /** The same as sentences, for the messages and the order confirmation. */
 export function limitedItemsSentence(limited: LimitedReturns): string {
   return [
-    ...(limited.none ? ['Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered.'] : []),
-    ...(limited.exchange ? ['Items marked as exchange only can be returned for a refund only if they are faulty, delivered late or not what you ordered.'] : []),
+    ...(limited.none ? ['Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered.'] : []),
+    ...(limited.exchange ? ['Items marked as exchange only in your order details can be refunded only if they are faulty, delivered late or not what you ordered.'] : []),
   ].join(' ')
 }
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { deliveredOrder, dialog, look, newCustomer, signInCustomer } from './customers'
 import { closeDb } from './helpers'
 import { db, main, openOffice, putBack, save } from './office'
@@ -37,7 +37,7 @@ test('parcels and returns go to their own address, and the registered office sta
   await expect(label).toContainText(/If undelivered, return to\s*Stitchford\s*Stitchford Clothing Private Limited, Gala 6, Rahul Industrial Estate/)
   await expect(label).toContainText('421302. Telephone +91 98200 11223.')
 
-  const shopper = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
+  const shopper = await (await browser.newContext({ viewport: page.viewportSize() ?? undefined, locale: 'en-IN', timezoneId: 'Asia/Kolkata' })).newPage()
   await shopper.goto('/help/returns')
   await expect(main(shopper).getByText(/Gala 6, Rahul Industrial Estate, Bhiwandi, Maharashtra 421302 \(telephone \+91 98200 11223\)/)).toBeVisible()
   await look(shopper, 'Returns & exchanges with an address for parcels')
@@ -45,7 +45,7 @@ test('parcels and returns go to their own address, and the registered office sta
   await expect(main(shopper).getByText(`with its registered office at ${office}`)).toBeVisible()
   await expect(main(shopper).getByText(/by tracked courier to Stitchford Clothing Private Limited, Gala 6/)).toBeVisible()
   await expect(shopper.getByRole('contentinfo')).toContainText(office)
-  await shopper.close()
+  await shopper.context().close()
 
   await putBack(browser, { 'settings.contact': SCREENS['settings.contact'] })
 })
@@ -96,7 +96,8 @@ test('customers send their returns themselves, and no page promises a pickup', a
   await main(shopper).getByRole('button', { name: 'Request return' }).click()
   const done = main(shopper).getByRole('status').filter({ hasText: /Your return number is RT-/ })
   await expect(done).toBeFocused()
-  await expect(done).toContainText(/by tracked courier to Stitchford/)
+  await expect(done).toContainText(/to us by tracked courier, with this number inside the parcel\./)
+  await expect(main(shopper).getByRole('heading', { name: 'Send your parcel to' }).locator('xpath=..')).toContainText(/Stitchford Clothing Private Limited.*Telephone \+91/)
   await look(shopper, 'A return the customer sends, requested')
 
   for (const path of ['/', '/help/returns', '/help/faqs', '/legal/terms', `/products/${OXFORD.slug}`]) {
@@ -142,7 +143,7 @@ test('the refund of an order paid in cash goes to the account the customer gives
   await change.getByLabel('IFSC').fill('hdfc0000123')
   await look(shopper, 'An order with its refund account being changed')
   await main(shopper).getByRole('button', { name: 'Save refund account' }).click()
-  await expect(main(shopper).getByText('Saved. We will refund to bank account •••• 9012, HDFC0000123.')).toBeFocused()
+  await expect(main(shopper).getByText('Saved. Your refund will be sent to bank account •••• 9012, HDFC0000123.')).toBeFocused()
   await shopper.context().close()
 
   // The office's Refund dialog opens with it, in full for the transfer.

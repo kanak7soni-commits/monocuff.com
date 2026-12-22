@@ -354,7 +354,7 @@ async function NoOrders() {
       ) : null}
       <AddOrder />
       <p className={styles.body}>
-        You can also follow any order in <Link href="/track">Track an order</Link>.
+        You can also track any order on the <Link href="/track">Track an order</Link> page.
       </p>
       <div className={shared.actions}>
         <Link href={shop.href} className={shared.textLink}>

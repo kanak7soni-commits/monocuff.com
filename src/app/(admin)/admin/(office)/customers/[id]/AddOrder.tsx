@@ -41,7 +41,7 @@ export function AddOrder({ customer }: { customer: string }) {
       action={act}
       fieldNames={['number']}
       onOpen={() => setFound(null)}
-      intro={<p>For an order placed without signing in, with the customer’s mobile number or email address. The customer can then follow it and request a return in their account.</p>}
+      intro={<p>For an order placed without signing in, with the customer’s mobile number or email address. The customer can then track it and request a return in their account.</p>}
     >
       {({ errors, pending }) => (
         <>

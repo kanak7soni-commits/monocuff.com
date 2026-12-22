@@ -318,7 +318,7 @@ describe('setOrderWhatsappUpdates', () => {
       .limit(1)
     expect(sms!.body).toContain(`Your Stitchford order ${placed.orderNumber} is confirmed and will arrive on `)
     // The Oxford Shirt at ₹999 travels free; paying in cash adds the ₹49 fee (STITCHFORD.md §5).
-    expect(sms!.body).toContain('Please keep ₹1,048 ready in cash for the courier (including ₹49 for cash on delivery, with free delivery).')
+    expect(sms!.body).toContain('The total is ₹1,048, including ₹49 for cash on delivery, with free delivery. Please keep this amount ready in cash for the courier.')
 
     expect(await asStranger(() => setOrderWhatsappUpdates(placed.orderNumber, true))).toEqual({
       ok: false,

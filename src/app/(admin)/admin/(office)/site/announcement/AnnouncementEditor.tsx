@@ -108,12 +108,12 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
             </div>
           </AdminSection>
 
-          <AdminSection id="announcement-certain-days" title="For certain days" description="For a sale, a festival or a change in delivery. It takes the place of the usual announcement on its days, and the usual one then returns by itself.">
+          <AdminSection id="announcement-certain-days" title="For certain days" description="For a sale, a festival or a change in delivery. It replaces the usual announcement on the days you choose.">
             <Switch
               checked={days.on}
               onChange={(on) => setDays({ on })}
               label="Show an announcement for certain days"
-              description="Shown on its days even when the usual announcement is hidden."
+              description="Shown on the days you choose, even when the usual announcement is hidden."
               disabled={Boolean(readOnly)}
             />
             {/* Kept in the form while the switch is off, so that the text is kept too. */}
@@ -121,7 +121,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
               <WordsFields part="days" words={days} onChange={setDays} {...fields} />
               <div className={styles.group}>
                 <div className={styles.days}>
-                  <Field id="announcement-from" label="First day" hint="Leave blank to show it from now." error={form.errors['days.from']} optional>
+                  <Field id="announcement-from" label="First day" hint="Leave blank to show it immediately." error={form.errors['days.from']} optional>
                     {(p) => <TextInput {...p} name="days.from" type="date" value={days.from ?? ''} onChange={(e) => setDays({ from: e.target.value || null })} />}
                   </Field>
                   <Field id="announcement-until" label="Last day" hint="Shown until the end of this day, Indian time." error={form.errors['days.until']}>
@@ -137,7 +137,7 @@ export function AnnouncementEditor({ value: stored, version, state, facts, linkC
               checked={value.checkout}
               onChange={(checkout) => set({ checkout })}
               label="Show at checkout"
-              description="Checkout shows the text of either announcement without its link, so that customers stay with their order."
+              description="The announcement also appears at checkout, without its link, so that customers can complete their order."
               disabled={Boolean(readOnly)}
             />
           </AdminSection>
@@ -250,8 +250,8 @@ function Preview({ value, facts, values, now }: { value: AnnouncementSettings; f
 /** Why there is no bar today. */
 function noBarLine(value: AnnouncementSettings, shown: AnnouncementSettings, line: string | null): string {
   if ((value.on && !value.text) || (value.days.on && !value.days.text)) return 'Enter the full text to see the announcement here.'
-  if (value.on && !shown.text) return 'This announcement is about a service the shop does not currently offer. No bar appears above the header.'
-  return line ? 'No bar appears above the header today.' : 'The announcement is hidden. No bar appears above the header.'
+  if (value.on && !shown.text) return 'The usual announcement is about a service the shop does not currently offer, so it is not shown.'
+  return line ? 'No announcement is shown today.' : 'The usual announcement is hidden, so no announcement is shown.'
 }
 
 /** One announcement as the shop draws it on wide screens and on phones. */

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './base'
 import postgres from 'postgres'
 import { expectProfessionalCopy, forgetSignInCodeLimits, latestCode, restorePolicies, setPolicies, stockOf } from './helpers'
 
@@ -671,7 +671,7 @@ test.describe('delivery and cash on delivery fees', () => {
     // The text message asks for the amount with its fees.
     const [message] = await db<{ body: string }[]>`
       select body from outbox where template = 'order-confirmed' and body like ${`%${number}%`} order by created_at desc limit 1`
-    expect(message!.body).toContain('Please keep ₹827 ready in cash for the courier (including ₹79 for delivery and ₹49 for cash on delivery)')
+    expect(message!.body).toContain('The total is ₹827, including ₹79 for delivery and ₹49 for cash on delivery. Please keep this amount ready in cash for the courier.')
   })
 
   test.describe('with the fees changed in the office', () => {

@@ -43,7 +43,7 @@ async function Drafts() {
                   Preview<span className="visually-hidden"> {draft.label}</span>
                 </a>
               ) : (
-                'Shown where it is edited'
+                'Open the draft to preview it'
               ),
           },
         ]}

@@ -16,8 +16,8 @@ export type ParcelState = 'with_courier' | 'coming_back' | 'back' | 'lost'
 export const ATTEMPT_REASONS = [
   { value: 'no_one', label: 'No one was available', line: 'no one was available to receive the parcel' },
   { value: 'refused', label: 'Parcel refused at the door', line: 'the parcel was not accepted' },
-  { value: 'address', label: 'Address not found', line: 'the courier could not find the address' },
-  { value: 'phone', label: 'No answer by phone', line: 'the courier could not reach you by phone' },
+  { value: 'address', label: 'Address not found', line: 'the address could not be found' },
+  { value: 'phone', label: 'No answer by phone', line: 'you could not be reached by phone' },
   { value: 'other', label: 'Other reason', line: null },
 ] as const
 export type AttemptReason = (typeof ATTEMPT_REASONS)[number]['value']

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './base'
 
 /*
  * The shop sells men's clothing only (design/STITCHFORD.md §3), on a production build: the home page is

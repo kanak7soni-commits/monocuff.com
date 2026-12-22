@@ -179,13 +179,13 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
     contact['whatsapp.on'] === 'on' && (contact['whatsapp.phone'] || contact['clientServices.phone']) === starting['clientServices.phone']
       ? 'Chats from the shop open with this number. If you do not use WhatsApp, choose Not offered.'
       : null,
-  grievance: whileSample('grievance', 'The law asks an online shop to name a person who answers complaints, with an email address and a telephone number.'),
+  grievance: whileSample('grievance', 'The law requires an online shop to name a person who answers complaints, with an email address and a telephone number.'),
 
   discounts: ({ offer, code }) => {
     const inUse = [...(offer ? [`the offer “${offer}”`] : []), ...(code ? [`the code ${code}`] : [])]
     return inUse.length ? `Customers can use ${listed(inUse, 'and')}. Change or pause what you do not wish to offer.` : null
   },
-  'sample-orders': ({ samples }) => (samples ? `Clear the ${samples} added for trying the office, so that your sales figures and invoice numbers start with real orders.` : null),
+  'sample-orders': ({ samples }) => (samples ? `Clear the ${samples} supplied as samples, so that your sales figures and invoice numbers start with real orders.` : null),
   'sample-staff': ({ sampleStaff }) =>
     sampleStaff.length ? `The password of ${listed(sampleStaff, 'and')} has been published. Add accounts for your own staff, then deactivate ${sampleStaff.length === 1 ? 'this one' : 'these'}.` : undefined,
   products: ({ startingProducts: n }) =>
@@ -201,7 +201,7 @@ const TO_DO: Record<OpeningKey, (facts: OpeningFacts) => string | null | undefin
 
   emails: ({ emailsConnected }) => (emailsConnected ? null : 'Order confirmations and sign-in codes are not sent until an email service is connected.'),
   payments: ({ paymentsLive }) => (paymentsLive ? null : 'Payments are in test mode, so no money is taken. Ask a developer to connect your payment provider.'),
-  address: ({ ownDomain, address }) => (ownDomain ? null : `Emails and search results lead to ${address}. Ask a developer to connect your own domain and enter it as SITE_URL in the hosting settings.`),
+  address: ({ ownDomain, address }) => (ownDomain ? null : `Links in emails and search results lead to ${address}. Ask a developer to connect your own domain and enter it as SITE_URL in the hosting settings.`),
   scheduled: ({ taskScheduled }) => (taskScheduled ? null : 'Each day it cancels unpaid orders, returns their items to stock and sends waiting emails. Ask a developer to set CRON_SECRET in the hosting settings.'),
   'second-way-in': ({ secondWayIn }) => (secondWayIn ? null : 'An owner who forgets their password needs a recovery code, or another owner, to sign in again. Create the codes and keep them in a safe place.'),
 

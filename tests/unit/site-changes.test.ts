@@ -53,9 +53,9 @@ describe('what restoring a version changes', () => {
     const now = { kinds: { 'order-delivered': { subject: 'Order {{orderNumber}} delivered' } }, senderName: 'Stitchford orders' }
     expect(changesBetween('messages', now, { kinds: { 'order-delivered': { off: true } }, footer: '{{legalName}}' })).toEqual([
       { what: 'Order delivered', from: 'On', to: 'Off' },
-      { what: 'Order delivered: subject', from: 'Order “Order number” delivered', to: 'Original words' },
+      { what: 'Order delivered: subject', from: 'Order “Order number” delivered', to: 'Original wording' },
       { what: 'Sender’s name', from: 'Stitchford orders', to: 'The store name' },
-      { what: 'Line at the foot of every email', from: 'Original words', to: '“Legal name”' },
+      { what: 'Line at the foot of every email', from: 'Original wording', to: '“Legal name”' },
     ])
   })
 

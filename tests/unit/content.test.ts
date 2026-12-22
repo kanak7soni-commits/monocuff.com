@@ -201,7 +201,7 @@ describe('content pages', () => {
     expect(text('/legal/grievance')).toContain('send you a copy of your complaint as we recorded it')
     expect(text('/legal/grievance')).toContain('You can check the status of your complaint by contacting the Grievance Officer by email or phone and quoting its reference number')
     // The privacy policy (DPDP Rules 2025, rule 3): any language of the Eighth Schedule, and how to complain to the Board.
-    expect(text('/legal/privacy')).toContain('any other language of the Eighth Schedule')
+    expect(text('/legal/privacy')).toContain('any other language listed in the Eighth Schedule')
     expect(text('/legal/privacy')).toContain('The Board accepts complaints online')
   })
 

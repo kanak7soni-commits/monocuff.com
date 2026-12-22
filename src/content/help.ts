@@ -279,7 +279,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
       },
       {
         type: 'p',
-        text: `A fee of ${f.returnFee} is taken from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
+        text: `A fee of ${f.returnFee} is deducted from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
         offered: 'returnFee',
       },
 
@@ -416,7 +416,7 @@ export function helpPagesWith(f: FactValues): ContentPage[] {
           },
           {
             question: 'Is there a fee for returns?',
-            answer: `Yes. A fee of ${f.returnFee} is taken from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
+            answer: `Yes. A fee of ${f.returnFee} is deducted from the refund for each return. The fee does not apply if an item is faulty, not as described, delivered late or not what you ordered.`,
             offered: 'returnFee',
           },
           {

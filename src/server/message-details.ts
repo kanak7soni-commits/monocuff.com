@@ -1,9 +1,10 @@
 import 'server-only'
 
+import { addressInline, type WrittenAddress } from '@/lib/address'
 import type { CancelReason } from '@/lib/admin-orders'
 import { courierInSentence, usualCourier, withCourier, type ParcelCourier } from '@/lib/courier'
 import { labelInSentence } from '@/lib/discounts'
-import { INVOICE_OPENS } from '@/lib/email-html'
+import { INVOICE_OPENS, SUMMARY_OPENS } from '@/lib/email-html'
 import { amountInWords, type SellerSnapshot } from '@/lib/invoice'
 import { absoluteUrl } from '@/lib/metadata'
 import { formatINR, type Paise } from '@/lib/money'
@@ -151,9 +152,23 @@ export const signInCode = (code: string): Written => ({ kind: 'sign-in-code', de
 
 /* ───────────────────────── Orders ───────────────────────── */
 
+/** An item of an order, for its summary: "The Oxford Shirt", "Sky", "Size M", at the price it was ordered at. */
+export interface OrderedItem {
+  name: string
+  colourName: string
+  sizeLabel: string
+  quantity: number
+  unitPrice: Paise
+}
+
 export interface Confirmed {
   name: string
   orderNumber: string
+  /** What was ordered. */
+  items: readonly OrderedItem[]
+  /** Where it goes; an order handed over at a stall has a state of sale and no address. */
+  address: WrittenAddress & { fullName: string }
+  express?: boolean
   /** The order's total, its discount and the fees inside it, as stored when it was placed. */
   total: Paise
   /** The discount in words and what it took off: "Any 2 shirts for ₹1,799"; none for most orders. */
@@ -170,6 +185,27 @@ export interface Confirmed {
   returns: OrderReturns
 }
 
+/** The name a customer reads for a discount, for the middle of a sentence; none for an amount staff took off. */
+const discountName = (label: string): string => (label === STAFF_DISCOUNT_LABEL ? '' : labelInSentence(label))
+
+/** The order as its page sums it up, one line for each amount (src/lib/email-html.ts sets them in a column), then where it goes. */
+function orderSummaryText({ items, discount, deliveryFee, codFee, total, express, address }: Confirmed): string {
+  const amounts: [string, Paise][] = items.map((item) => [
+    `${item.name} in ${item.colourName}, ${item.sizeLabel.charAt(0).toLowerCase()}${item.sizeLabel.slice(1)}${and(item.quantity > 1, `, quantity ${item.quantity}`)}`,
+    item.unitPrice * item.quantity,
+  ])
+  if (items.length > 1) amounts.push(['Subtotal', amounts.reduce((sum, [, amount]) => sum + amount, 0)])
+  if (discount) amounts.push([`Discount${and(discountName(discount.label), ` (${discountName(discount.label)})`)}`, -discount.amount])
+  amounts.push([express ? 'Express delivery' : 'Delivery', deliveryFee])
+  if (codFee) amounts.push(['Cash on delivery fee', codFee])
+  amounts.push(['Total, including GST', total])
+  return [
+    SUMMARY_OPENS,
+    ...amounts.map(([label, amount]) => `${label}: ${amount === 0 ? 'Free' : formatINR(amount)}`),
+    ...(address.line1 ? [`Delivery address: ${address.fullName}, ${addressInline(address)}`] : []),
+  ].join('\n')
+}
+
 export function orderConfirmed(s: SiteSettings, input: Confirmed): Written {
   const sending = { firstName: firstName(input.name), orderNumber: input.orderNumber, deliveryDate: input.arrives, usualCourier: usualCourier(s.delivery) }
   if (input.replaces) return { kind: 'replacement-confirmed', details: { ...sending, replacedOrder: input.replaces } }
@@ -181,9 +217,10 @@ export function orderConfirmed(s: SiteSettings, input: Confirmed): Written {
     details: {
       ...sending,
       total,
-      totalSentence: input.cashOnDelivery ? `Please keep ${total} ready in cash for the courier (${fees}).${input.mayCall ? ` ${COD_CHECK_NOTE}` : ''}` : `The total is ${total}, ${fees}.`,
+      totalSentence: input.cashOnDelivery ? `The total is ${total}, ${fees}. Please keep this amount ready in cash for the courier.${input.mayCall ? ` ${COD_CHECK_NOTE}` : ''}` : `The total is ${total}, ${fees}.`,
       discount: discount ? formatINR(discount.amount) : '',
-      discountName: discount && discount.label !== STAFF_DISCOUNT_LABEL ? labelInSentence(discount.label) : '',
+      discountName: discount ? discountName(discount.label) : '',
+      orderSummary: orderSummaryText(input),
       howToReturn: sizeHelp(s, undefined, input.returns),
     },
   }
@@ -222,7 +259,7 @@ export const orderUpdated = (_: SiteSettings, input: { orderNumber: string; chan
 
 export interface ItemsChanged {
   orderNumber: string
-  /** "Size M has been changed to size L for the Oxford Shirt in Sky." */
+  /** "You will now receive the Oxford Shirt in Sky in size L instead of size M." */
   change: string
   /** Null while the total stays the same. */
   total: Paise | null
@@ -232,7 +269,7 @@ export interface ItemsChanged {
 
 export function orderItemsChanged(s: SiteSettings, input: ItemsChanged): Written {
   const total = input.total === null ? '' : `The new total is ${formatINR(input.total)}`
-  const newTotalSentence = total && (input.refund ? `${total}. ${willRefund(s, input.refund)}` : `${total}${and(input.cashOnDelivery, ', to pay on delivery')}.`)
+  const newTotalSentence = total && (input.refund ? `${total}. ${willRefund(s, input.refund)}` : `${total}${and(input.cashOnDelivery, ', payable on delivery')}.`)
   return { kind: 'order-items-changed', details: { orderNumber: input.orderNumber, changes: input.change, newTotalSentence } }
 }
 
@@ -242,7 +279,7 @@ function cancelledBecause(reason: CancelReason, s: SiteSettings): string {
     customer: '',
     unavailable: 'because an item in it is no longer available',
     undeliverable: `because ${usualCourier(s.delivery)} cannot deliver to the address provided`,
-    payment: 'because we could not confirm your payment',
+    payment: 'because of a problem with your payment',
     undelivered: 'because the courier could not deliver it',
     lost: 'because the courier has lost the parcel',
     other: '',
@@ -389,9 +426,20 @@ export const deliveryDateChanged = (_: SiteSettings, input: DateChanged): Writte
   details: { orderNumber: input.orderNumber, deliveryDate: input.arrives, previousDate: input.was, trackingPage: absoluteUrl('/track') },
 })
 
-export const outForDelivery = (s: SiteSettings, input: OrderRecipient & MessageParcel & { deliveryCode: string | null }): Written => ({
+export interface OutForDelivery extends OrderRecipient, MessageParcel {
+  deliveryCode: string | null
+  /** What the courier collects at the door (cashToCollect in src/lib/office-orders.ts). */
+  cash: Paise | null
+}
+
+export const outForDelivery = (s: SiteSettings, input: OutForDelivery): Written => ({
   kind: 'out-for-delivery',
-  details: { orderNumber: input.orderNumber, ...parcelDetails(input), deliveryCodeSentence: codeByEmail(s, input, input.deliveryCode, 'We have sent your delivery code') },
+  details: {
+    orderNumber: input.orderNumber,
+    ...parcelDetails(input),
+    cashSentence: input.cash ? `Please keep ${formatINR(input.cash)} ready in cash for the courier.` : '',
+    deliveryCodeSentence: codeByEmail(s, input, input.deliveryCode, 'We have sent your delivery code'),
+  },
   mobile: { deliveryCodeSentence: codeSentence(input.deliveryCode) },
 })
 
@@ -401,7 +449,7 @@ export const parcelChanged = (_: SiteSettings, input: MessageParcel & { orderNum
 })
 
 /** What a customer reads of a parcel that has turned back. */
-const COMING_BACK = 'is being returned to us, and we will contact you about the next step.'
+const COMING_BACK = 'is being returned to us, and we will contact you to arrange another delivery or, if you have paid, a full refund.'
 
 export interface Attempted {
   orderNumber: string
@@ -590,11 +638,11 @@ export function returnReceived(s: SiteSettings, input: Received): Written {
   const { refund, missing, refused } = input
   if (missing.length || refused.length) {
     const notAccepted = [
-      ...missing.map((m) => (m.received ? `We received ${m.received} of ${m.booked} for ${piecesInSentence([m.name])}.` : `${sentenceCase(piecesInSentence([m.name]))} was not in the parcel.`)),
+      ...missing.map((m) => (m.received ? `For ${piecesInSentence([m.name])}, we received ${m.received} ${m.received === 1 ? 'item' : 'items'} instead of ${m.booked}.` : `The parcel did not contain ${piecesInSentence([m.name])}.`)),
       ...refused.map((r) => `We could not accept ${piecesInSentence([r.name])}: ${sentenceOf(r.reason)}`),
       ...(refused.length ? [`We will send ${refused.length > 1 ? 'these items' : 'this item'} back to you and share the tracking details.`] : []),
     ].join(' ')
-    const refundSentence = refund ? `We will refund ${formatINR(refund.amount)} to ${refund.destination} and notify you when the refund has been issued.` : ''
+    const refundSentence = refund ? willRefund(s, refund) : ''
     return { kind: 'return-not-accepted', details: { ...about, notAccepted, refundSentence } }
   }
   if (!refund) return { kind: 'exchange-received', details: { ...about, nextStep: newSizeSentence || 'No further action is needed.' } }

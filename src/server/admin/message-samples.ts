@@ -46,7 +46,17 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
   const aReturn: say.AboutReturn = { returnNumber: booked.returnNumber, kind: 'return' }
   const anExchange: say.AboutReturn = { ...aReturn, kind: 'exchange' }
   const pickup = 'Friday 30 October'
-  const confirmed: say.Confirmed = { name: 'Ananya Rao', orderNumber, total, deliveryFee: 0, codFee: 0, arrives: 'Thursday 29 October', returns }
+  const confirmed: say.Confirmed = {
+    name: 'Ananya Rao',
+    orderNumber,
+    items: [{ name: 'The Oxford Shirt', colourName: 'Sky', sizeLabel: 'Size M', quantity: 2, unitPrice: 899_00 }],
+    address: { fullName: 'Ananya Rao', line1: '12 Hill Road', line2: 'Bandra West', city: 'Mumbai', stateName: 'Maharashtra', pin: '400050' },
+    total,
+    deliveryFee: 0,
+    codFee: 0,
+    arrives: 'Thursday 29 October',
+    returns,
+  }
   const refunded: say.Refunded = { orderNumber, amount: total - 100_00, destination: refund.destination, expectedBy: 'Monday 2 November', dependsOnBank: true, lowerBecause: 'a button is missing', courierPaid: 85_00 }
   const notified = { productName: 'The Oxford Shirt', size: 'M', colourName: 'Sky' }
 
@@ -62,7 +72,7 @@ export function sampleDetails(s: SiteSettings): Record<MessageKindKey, MessageDe
     say.orderDispatched(s, { ...customer, ...parcel, deliveryCode, arrives: confirmed.arrives, invoice, hasAccount: true }),
     say.deliveryDateChanged(s, { orderNumber, arrives: 'Saturday 31 October', was: confirmed.arrives, later: true }),
     say.deliveryDateChanged(s, { orderNumber, arrives: 'Wednesday 28 October', was: confirmed.arrives, later: false }),
-    say.outForDelivery(s, { ...customer, ...parcel, deliveryCode }),
+    say.outForDelivery(s, { ...customer, ...parcel, deliveryCode, cash: total }),
     say.parcelChanged(s, { orderNumber, ...parcel }),
     say.deliveryAttempted(s, { orderNumber, because: 'no one was available to receive the parcel', comingBack: false, arrives: 'Saturday 31 October' }),
     say.orderSentAgain(s, { orderNumber, arrives: 'Saturday 31 October' }),

@@ -227,7 +227,7 @@ export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; cre
         </div>
       </header>
 
-      <section className={styles.parties} aria-label="Customer">
+      <div className={styles.parties}>
         <div>
           <h2 className={styles.label}>Billed to</h2>
           <Address a={billing} gstin={order.gstin} />
@@ -245,11 +245,11 @@ export async function InvoiceSheet({ order, credit }: { order: InvoiceOrder; cre
             ) : null}
           </p>
         </div>
-      </section>
+      </div>
 
-      <div className={styles.tableWrap} role="region" aria-labelledby={`${id}-items`} tabIndex={0}>
+      <div className={styles.tableWrap} role="region" aria-label={`Items on ${what} ${credit?.number ?? order.invoiceNumber}`} tabIndex={0}>
         <table className={styles.table}>
-          <caption id={`${id}-items`} className="visually-hidden">
+          <caption className="visually-hidden">
             Items, taxable value and GST
           </caption>
           <thead>

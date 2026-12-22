@@ -88,7 +88,7 @@ async function Sales({ searchParams }: { searchParams: Promise<SearchParamsRecor
           <p>{FIGURES_COUNT} Refunds count on the day they were paid, whenever the order was placed.</p>
           {otherRefunds ? (
             <p>
-              Another {rupees(otherRefunds)} was refunded for cancelled orders, cancelled items or payments made twice. It is not taken off, as those amounts are not in the sales.
+              Another {rupees(otherRefunds)} was refunded for cancelled orders, cancelled items or payments made twice. It is not deducted, because these amounts are not included in the sales above.
             </p>
           ) : null}
         </div>
@@ -110,8 +110,8 @@ async function Sales({ searchParams }: { searchParams: Promise<SearchParamsRecor
             <ProductsSold products={products} />
             <div className={styles.notes}>
               <p>
-                Amounts are after discounts and include GST. {total.fees ? <>Delivery and cash on delivery fees, {rupees(total.fees)} in all, are not included. </> : null}Returned counts the
-                items of these orders that have come back since, for a refund or another size; refunds are not taken off the amounts.
+                Amounts are after discounts and include GST. {total.fees ? <>Delivery and cash on delivery fees, {rupees(total.fees)} in all, are not included. </> : null}Returned shows the
+                items from these orders that customers have sent back for a refund or an exchange. Refunds are not deducted from the amounts.
               </p>
             </div>
           </>

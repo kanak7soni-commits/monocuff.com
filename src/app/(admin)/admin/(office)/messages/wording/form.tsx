@@ -247,10 +247,10 @@ export function OriginalWords({ children, readOnly, use, undo }: { children: Rea
           variant="text"
           onClick={() => {
             use()
-            toast({ message: 'The original words are back. Save the draft or publish to use them.', action: { label: 'Undo', onClick: undo } })
+            toast({ message: 'The original wording has been restored. Save the draft or publish to use it.', action: { label: 'Undo', onClick: undo } })
           }}
         >
-          Use the original words
+          Use the original wording
         </Button>
       )}
     </p>

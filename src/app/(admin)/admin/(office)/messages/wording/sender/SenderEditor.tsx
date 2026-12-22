@@ -48,20 +48,20 @@ function Fields({ form: { value, edit, errors }, screen, sample }: { form: Wordi
   return (
     <>
       <Part id="email-sender" title="Sender">
-        <Field id="sender-name" label="Sender’s name" hint={`Shown in the customer’s inbox. If left blank, the store name is used: ${shop.name}.`} error={errors.senderName} optional>
+        <Field id="sender-name" label="Sender’s name" hint={`Shown in the customer’s inbox. Leave blank to use the store name, ${shop.name}.`} error={errors.senderName} optional>
           {(control) => <TextInput {...control} name="senderName" value={value.senderName ?? ''} maxLength={MESSAGE_LIMITS.senderName} onChange={(event) => set('senderName', event.target.value)} />}
         </Field>
-        <Field id="sender-reply" label="Reply address" hint={`Where customers’ replies arrive. If left blank, the customer care address is used: ${shop.careEmail}.`} error={errors.replyTo} optional>
+        <Field id="sender-reply" label="Reply address" hint={`Where customers’ replies arrive. Leave blank to use the customer care address, ${shop.careEmail}.`} error={errors.replyTo} optional>
           {(control) => <TextInput {...control} name="replyTo" type="email" autoComplete="off" value={value.replyTo ?? ''} maxLength={254} onChange={(event) => set('replyTo', event.target.value)} />}
         </Field>
         <p className={styles.note}>
           Emails are sent from {shop.from}. This address is set up with the email provider. <OfficeLink href="/admin/messages/providers">View providers</OfficeLink>
         </p>
       </Part>
-      <Part id="email-ends" title="End of every email" hint="If you leave a field blank, the original words are used.">
+      <Part id="email-ends" title="End of every email" hint="Leave a field blank to use the original wording.">
         {changed ? (
           <OriginalWords readOnly={readOnly} use={() => edit((current) => ({ ...current, signOff: undefined, footer: undefined }))} undo={() => edit((current) => ({ ...current, signOff: value.signOff, footer: value.footer }))}>
-            These words have been changed.
+            This wording has been changed.
           </OriginalWords>
         ) : null}
         <DetailField

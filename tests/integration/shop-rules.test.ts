@@ -160,7 +160,7 @@ describe('cash on delivery confirmed before packing', () => {
     expect(first).toMatchObject(waiting)
     // The confirmation says that we may call, only for the order that waits for it.
     const confirmed = async (mobile: string) => (await db.select({ body: outbox.body }).from(outbox).where(and(eq(outbox.recipient, mobile), eq(outbox.template, 'order-confirmed'))).orderBy(desc(outbox.id)).limit(1))[0]!.body
-    expect(await confirmed('+919900070002')).toMatch(/ready in cash for the courier \([^)]+\)\. We may call you to confirm the order before it is dispatched\. We will send your tracking number/)
+    expect(await confirmed('+919900070002')).toMatch(/ready in cash for the courier\. We may call you to confirm the order before it is dispatched\. We will send your tracking number/)
     expect(await confirmed('+919900070001')).not.toContain('We may call you')
     expect(await markPacked(await neha(), { number: first.number })).toMatchObject({ ok: false, message: expect.stringContaining('on hold (Confirm the order with the customer)') })
     const { onHold, toPack } = await overviewWork(100)

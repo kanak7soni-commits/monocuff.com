@@ -201,9 +201,9 @@ describe('what a save refuses', () => {
 
   it('a detail the message does not have, by its name in the office', () => {
     expect(save({ subject: 'Order {{orderNumber}}: {{refundAmount}}' })).toEqual({
-      'kinds.order-dispatched.subject': '“Refund amount” is a detail this text does not have. Remove it, or choose another with Insert a detail.',
+      'kinds.order-dispatched.subject': '“Refund amount” cannot be used in this text. Remove it, or choose another with Insert a detail.',
     })
-    expect(save({ subject: 'Order {{ordernumber}} {{code}}' })['kinds.order-dispatched.subject']).toBe('“ordernumber” and “Sign-in code” are details this text does not have. Remove them, or choose another with Insert a detail.')
+    expect(save({ subject: 'Order {{ordernumber}} {{code}}' })['kinds.order-dispatched.subject']).toBe('“ordernumber” and “Sign-in code” cannot be used in this text. Remove them, or choose another with Insert a detail.')
     expect(save({ subject: 'Order {{orderNumber}' })['kinds.order-dispatched.subject']).toBe('Remove the curly brackets, or use Insert a detail.')
   })
 
@@ -250,7 +250,7 @@ describe('what a save refuses', () => {
   })
 
   it('a detail of one message in the closing words or the foot line', () => {
-    expect(messageProblems({ kinds: {}, signOff: 'About {{orderNumber}}', footer: '{{legalName}}' })).toEqual({ signOff: expect.stringContaining('“Order number” is a detail this text does not have.') })
+    expect(messageProblems({ kinds: {}, signOff: 'About {{orderNumber}}', footer: '{{legalName}}' })).toEqual({ signOff: expect.stringContaining('“Order number” cannot be used in this text.') })
   })
 
   it('a blank or overlong text, by the field’s name', () => {

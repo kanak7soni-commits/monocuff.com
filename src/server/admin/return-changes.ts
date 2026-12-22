@@ -640,12 +640,12 @@ export async function closeReturn(actor: Actor, raw: unknown, now = new Date()):
       const status = completed({ ...facts, notWantedAt: now })
       await tx.update(returns).set({ notWantedAt: now, status }).where(eq(returns.id, ret.id))
       await recordAction(tx, actor, status === 'closed' ? 'return.closed' : 'return.not_sent_back', 'return', ret.number, why)
-      return { ok: true, message: status === 'closed' ? `Return ${ret.number} closed without a refund.` : 'Saved. The items are not sent back.' }
+      return { ok: true, message: status === 'closed' ? `Return ${ret.number} closed without a refund.` : 'Saved. The items will not be sent back to the customer.' }
     }
     if (ret.status !== 'received') return refused(`${returnIs(ret)}, so it cannot be closed without a refund.`)
     if (await refundWaiting(tx, ret.id)) return refused('A refund for this return is already due. Pay it instead.')
-    if (newSizesToSend(facts)) return refused(`The new size for return ${ret.number} has not been sent yet. Send it, or change the item to a refund, first.`)
-    if (itemsToSendBack(facts)) return refused(`The items not accepted in return ${ret.number} have not been sent back yet. Send them back, or record that the customer does not want them, first.`)
+    if (newSizesToSend(facts)) return refused(`The new size for return ${ret.number} has not been sent yet. First send it, or change the item to a refund.`)
+    if (itemsToSendBack(facts)) return refused(`The items not accepted in return ${ret.number} have not been sent back yet. First send them back, or record that the customer does not want them.`)
     // Refunded once for its other items, it stays refunded for those.
     const before = (await refundsPaid(tx, ret.id)).reduce((t, r) => t + r.amount - r.deliveryFee - r.codFee, 0)
     await tx.update(returns).set(before ? { status: 'refunded', refundAmount: before } : { status: 'closed', refundAmount: 0 }).where(eq(returns.id, ret.id))

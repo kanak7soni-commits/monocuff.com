@@ -43,7 +43,7 @@ export function courierTrackingUrl(couriers: readonly Courier[], carrier: string
 
 const withTrackingNumber = (address: string, number: string) => address.replaceAll(TRACKING_PLACE, encodeURIComponent(number))
 
-/** The page a tracking address being typed opens for a parcel ("Try it", Settings, Delivery), or null while the address or the number is not one to open. */
+/** The page a tracking address being typed opens for a parcel ("Test address", Settings, Delivery), or null while the address or the number is not one to open. */
 export function triedTrackingUrl(address: string, number: string): string | null {
   const [url, parcel] = [address.trim(), number.trim()]
   return parcel && url.includes(TRACKING_PLACE) && /^https:\/\/[^\s/]+\.\S+$/i.test(url) ? withTrackingNumber(url, parcel) : null

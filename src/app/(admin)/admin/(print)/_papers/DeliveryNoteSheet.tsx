@@ -58,7 +58,7 @@ export async function DeliveryNoteSheet({
           </dl>
         </div>
       </header>
-      <section className={invoice.parties} aria-label="Delivery">
+      <div className={invoice.parties}>
         <div>
           <h2 className={invoice.label}>Delivery address</h2>
           <Address a={order.shippingAddress} />
@@ -70,7 +70,7 @@ export async function DeliveryNoteSheet({
           <h2 className={invoice.label}>Purpose</h2>
           <p>{replaces ? `Replacement for order ${replaces}, free of charge` : 'Replacement, free of charge'}</p>
         </div>
-      </section>
+      </div>
       <div className={invoice.tableWrap}>
         <table className={`${invoice.table} ${invoice.note}`}>
           <caption className="visually-hidden">Items in the parcel</caption>

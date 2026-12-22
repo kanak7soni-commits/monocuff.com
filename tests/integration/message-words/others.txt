@@ -164,7 +164,7 @@ If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monda
 Stitchford customer care
 
 ── email-changed, email to ananya.rao@gmail.com
-Subject: Your email address has been changed
+Subject: New email address for your Stitchford account
 
 This is now the email address for your Stitchford account. Please use it to sign in. You have been signed out on all devices.
 
@@ -186,7 +186,7 @@ If you have any questions, please call or WhatsApp us on +91 22 6900 0418 (Monda
 Stitchford customer care
 
 ── email-changed, email to ananya.rao@gmail.com
-Subject: Your email address has been changed
+Subject: New email address for your Stitchford account
 
 This is now the email address for your Stitchford account.
 
@@ -197,7 +197,7 @@ Stitchford customer care
 ════ email address added
 
 ── email-changed, email to ananya.rao@gmail.com
-Subject: Your email address has been changed
+Subject: New email address for your Stitchford account
 
 This is now the email address for your Stitchford account.
 
@@ -250,7 +250,7 @@ Stitchford customer care
 
 ── account-closed, sms to +919820041873
 
-Stitchford: Your Stitchford account has been closed and your personal data has been deleted. We keep only order and invoice records, as required by law.
+Your Stitchford account has been closed and your personal data has been deleted. We keep only order and invoice records, as required by law.
 
 ════ data of a guest deleted
 
@@ -279,9 +279,9 @@ Stitchford customer care
 ════ complaint acknowledged, by email
 
 ── complaint-acknowledged, email to ananya.rao@gmail.com
-Subject: Your complaint CN-0007
+Subject: We have received your complaint CN-0007
 
-We have received your complaint to Stitchford. Your reference number is CN-0007. We will answer it by 29 November 2026. To check its status, please quote this number.
+We have received your complaint to Stitchford. Your reference number is CN-0007. We will answer it by 29 November 2026. To check its status, please contact us and quote this number.
 
 Your complaint, as we recorded it:
 The parcel arrived open.

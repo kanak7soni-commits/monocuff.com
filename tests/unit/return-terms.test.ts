@@ -46,10 +46,10 @@ describe('the promise', () => {
   it('states the fee, and leaves exchanges out while they are off', () => {
     expect(returnsPhrase(paid)).toBe('returns within 15 days for a fee of ₹99')
     expect(returnsAndExchangesPhrase(paid)).toBe('returns within 15 days for a fee of ₹99, and free exchanges')
-    expect(returnCostSentence(paid)).toBe('Exchanges are free, and a fee of ₹99 is taken from the refund for a return. Both include doorstep pickup.')
+    expect(returnCostSentence(paid)).toBe('Exchanges are free, and a fee of ₹99 is deducted from the refund for a return. Both include doorstep pickup.')
     expect(returnsAndExchangesPhrase(noExchanges)).toBe('free returns within 15 days')
     expect(returnCostSentence(noExchanges)).toBe('Returns are free, with doorstep pickup.')
-    expect(returnCostSentence({ ...paid, exchanges: false })).toBe('A fee of ₹99 is taken from the refund for a return, which includes doorstep pickup.')
+    expect(returnCostSentence({ ...paid, exchanges: false })).toBe('A fee of ₹99 is deducted from the refund for a return. Doorstep pickup is included.')
   })
   it('calls nothing free, and names no pickup, while the customer sends the parcel', () => {
     expect(returnsPhrase(sent)).toBe('returns within 15 days')
@@ -73,15 +73,15 @@ describe('the promise', () => {
   })
   it('says who pays the courier, and that a fault of ours costs nothing', () => {
     expect(returnCostSentence(sent)).toBe(
-      'You send the parcel to us by tracked courier, and we reimburse the courier charge, up to ₹500. If the item is faulty, delivered late or not what you ordered, we reimburse the courier charge in full.',
+      'You will need to send the parcel to us by tracked courier, and we will reimburse the courier charge, up to ₹500. If the item is faulty, delivered late or not what you ordered, we will reimburse the courier charge in full.',
     )
     expect(returnCostSentence({ ...sentUnpaid, fee: 99_00 })).toBe(
-      'You send the parcel to us by tracked courier, at your own cost. A fee of ₹99 is taken from the refund for a return. If the item is faulty, delivered late or not what you ordered, there is no fee, and we reimburse the courier charge in full.',
+      'You will need to send the parcel to us by tracked courier, at your own cost. A fee of ₹99 is deducted from the refund for a return. If the item is faulty, delivered late or not what you ordered, there is no fee, and we will reimburse the courier charge in full.',
     )
     expect(sendingSentences(free)).toBe('')
     expect(doesNotFitSentence(free, true)).toBe('If an item does not fit, request an exchange or a refund from your account and choose a date for doorstep pickup.')
     expect(doesNotFitSentence(free, false)).toBe('If an item does not fit, contact customer care to arrange an exchange or a refund, with doorstep pickup.')
-    expect(doesNotFitSentence({ ...sent, exchanges: false }, true)).toMatch(/^If an item does not fit, request a return from your account\. You send the parcel to us by tracked courier, and /)
+    expect(doesNotFitSentence({ ...sent, exchanges: false }, true)).toMatch(/^If an item does not fit, request a return from your account\. You will need to send the parcel to us by tracked courier, and /)
   })
   it('is kept with an order as it was when placed', () => {
     const { policies } = startingSettings
@@ -145,9 +145,9 @@ describe('items sold on other terms', () => {
     expect(limitedReturnsIn([none, {}])).toEqual({ all: false, none: true, exchange: false })
     const both = limitedReturnsIn([none, exchange])!
     expect(both).toEqual({ all: true, none: true, exchange: true })
-    expect(limitedOrderSentence(both)).toBe('The items in this order can be returned or exchanged only as stated with each item.')
+    expect(limitedOrderSentence(both)).toBe('The items in this order can be returned or exchanged only as stated with each item in your order details.')
     expect(exceptClause(limitedReturnsIn([exchange, {}]))).toBe(', except on items marked as exchange only')
-    expect(limitedItemsSentence(limitedReturnsIn([none, {}])!)).toBe('Items marked as not returnable can be returned only if they are faulty, delivered late or not what you ordered.')
+    expect(limitedItemsSentence(limitedReturnsIn([none, {}])!)).toBe('Items marked as not returnable in your order details are accepted for return only if they are faulty, delivered late or not what you ordered.')
   })
   it('never limits a return for a fault of ours', () => {
     for (const item of [{}, none, exchange]) expect(itemChoices(item, true, true)).toEqual({ refund: true, exchange: true })

@@ -131,6 +131,23 @@ export default function AdminStyleguidePage({ searchParams }: { searchParams: Pr
         </div>
       </AdminSection>
 
+      <AdminSection title="Working buttons" description="A button keeps its width while it works. Its label is always shown in full; the spinner stands beside it where there is room.">
+        <div className={styles.chipRow}>
+          <Button loading loadingLabel="Publishing">
+            Publish
+          </Button>
+          <Button loading loadingLabel="Saving changes">
+            Save changes
+          </Button>
+          <Button variant="secondary" loading loadingLabel="Adding">
+            Add
+          </Button>
+          <Button variant="text" loading loadingLabel="Restoring">
+            Restore
+          </Button>
+        </div>
+      </AdminSection>
+
       <AdminSection title="Orders table" description="Sortable headings are links; the address holds the filters, sort and page.">
         <Suspense fallback={<Skeleton lines={6} />}>
           <OrdersDemo searchParams={searchParams} />

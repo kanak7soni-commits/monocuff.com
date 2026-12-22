@@ -160,7 +160,7 @@ describe('Before you open', () => {
     for (const { id } of await db.select({ id: discounts.id }).from(discounts)) expect(await setDiscountActive(actor.owner, id, false)).toMatchObject({ ok: true })
     expect(await done('discounts')).toBe(true)
 
-    expect((await line('sample-orders'))!.text).toMatch(/^Clear the \d+ orders and 2 customers added for trying the office/)
+    expect((await line('sample-orders'))!.text).toMatch(/^Clear the \d+ orders and 2 customers supplied as samples/)
     expect(await clearSampleData(actor.owner)).toMatchObject({ ok: true })
     expect(await done('sample-orders')).toBe(true)
   })

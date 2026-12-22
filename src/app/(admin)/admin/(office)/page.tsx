@@ -153,7 +153,7 @@ function RecentSales({ figures }: { figures: OverviewFigures }) {
       </div>
       <DayByDay days={figures.days} today={figures.today.day} />
       <p className={styles.footnote}>
-        {FIGURES_COUNT} Refunds are not taken off here. <Link href="/admin/sales">Sales figures</Link> shows them for any dates, with what each product sold.
+        {FIGURES_COUNT} Refunds are not deducted here. For refunds, other dates and sales by product, see <Link href="/admin/sales">Sales figures</Link>.
       </p>
     </>
   )

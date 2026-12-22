@@ -60,6 +60,29 @@ describe('an email laid out', () => {
     expect(html).toMatch(/border-top:1px solid #d0d6d2;border-bottom:1px solid #d0d6d2;"><p style="[^"]*font-weight:600;">GST tax invoice/)
   })
 
+  it('sets the order’s items and amounts in two columns between hairlines, the total in bold and the address across', () => {
+    const summary = emailHtml({
+      subject: 'Your order SF-0418 is confirmed',
+      text: 'Thank you, Ananya.\n\nOrder summary\nThe Oxford Shirt in Sky, size M, quantity 2: ₹1,998\nDiscount (Any 2 shirts for ₹1,799): −₹199\nDelivery: Free\nTotal, including GST: ₹1,799\nDelivery address: Ananya Rao, 12 Hill Road, Bandra West, Mumbai, Maharashtra 400050\n\nStitchford customer care',
+      look,
+    })
+    const cells = [...summary.matchAll(/<td (?:colspan="2" )?align="(left|right)" style="([^"]*)">(.*?)<\/td>/g)].map(([, side, style, words]) => [side, words, style!.includes('font-weight:600;')])
+    expect(cells).toEqual([
+      ['left', 'The Oxford Shirt in Sky, size M, quantity 2', false],
+      ['right', '₹1,998', false],
+      ['left', 'Discount (Any 2 shirts for ₹1,799)', false],
+      ['right', '−₹199', false],
+      ['left', 'Delivery', false],
+      ['right', 'Free', false],
+      ['left', 'Total, including GST', true],
+      ['right', '₹1,799', true],
+      ['left', 'Delivery address: Ananya Rao, 12 Hill Road, Bandra West, Mumbai, Maharashtra 400050', false],
+    ])
+    expect(summary).toMatch(/border-top:1px solid #d0d6d2;border-bottom:1px solid #d0d6d2;"><p style="[^"]*font-weight:600;">Order summary<\/p><table role="presentation" width="100%"/)
+    // The words "Order summary" alone are a line like any other.
+    expect(emailHtml({ subject: 'Test', text: 'Order summary\n\nA line.', look })).not.toContain('border-bottom:1px solid #d0d6d2;"><p')
+  })
+
   it('keeps the lines of any other paragraph as they were typed, such as closing words of two lines', () => {
     const closed = emailHtml({ subject: 'Test', text: 'Your order is on its way.\n\nWith thanks,\nStitchford', look })
     expect(closed).toMatch(/<p style="margin:0 0 18px;[^"]*">With thanks,<br>Stitchford<\/p>/)

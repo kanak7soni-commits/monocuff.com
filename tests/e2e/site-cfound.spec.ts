@@ -1,7 +1,7 @@
 import { mkdtemp, rm, rmdir, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './base'
 import postgres from 'postgres'
 import sharp from 'sharp'
 
@@ -118,7 +118,7 @@ test('the announcement: changed in the office, seen on the shop at once, never w
 
   // One long word breaks at the edge of a phone's line, in the bar and in the office's preview of it.
   const long = { ...changed, shortText: 'Handwoven'.repeat(6) }
-  await page.getByLabel('Short text for phones').fill(long.shortText)
+  await usual(page).getByLabel('Short text for phones').fill(long.shortText)
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByText('Unsaved changes.', { exact: false })).toHaveCount(0)
   const size = page.viewportSize()!

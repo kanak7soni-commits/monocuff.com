@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import postgres from 'postgres'
 import { expectProfessionalCopy } from './helpers'
 
@@ -176,7 +176,7 @@ test('the home page shows the real catalogue, and every link in it resolves', as
 test('Shop the look asks for a size for each piece, then puts the whole look in the bag', async ({ page }) => {
   // The Denim shirts collection's look: the Denim Shirt and the Chambray Shirt.
   await page.goto('/men/denim-shirts', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: /^Shop the look \(2 items\)/ }).first().click()
+  await page.getByRole('button', { name: /^Shop both, ₹/ }).first().click()
   const panel = page.getByRole('dialog', { name: 'Shop the look' })
   await expect(panel).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'The Denim Shirt' })).toBeVisible()

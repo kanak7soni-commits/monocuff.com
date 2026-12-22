@@ -114,10 +114,10 @@ export function PriceChangeForm({ products, clothing, now }: { products: readonl
         <p className={catalogue.groupText}>
           This changes the regular price, which the product page shows as the MRP.{' '}
           {value.direction === 'raise' ? (
-            'An item may not be sold above the MRP on its label. A sale price, running or set to start, stays as it is, and its “was” price remains the lowest price of the 30 days before the sale.'
+            'An item may not be sold above the MRP on its label. Current and scheduled sale prices do not change, and each “was” price remains the lowest price in the 30 days before the sale.'
           ) : (
             <>
-              A sale price, running or set to start, stays as it is. A lower price is shown without a “was” price. To show one, <Link href={`/admin/products/sale?products=${slugs}`}>set a sale</Link> instead.
+              Current and scheduled sale prices do not change. A lower price is shown without a “was” price. To show one, <Link href={`/admin/products/sale?products=${slugs}`}>set a sale</Link> instead.
             </>
           )}
         </p>

@@ -1,6 +1,6 @@
 /**
  * The starting words of every message to a customer: what the shop writes until the owner changes the
- * words in the office (Messages, Wording), and again after "Use the original words". Plain text, with
+ * words in the office (Messages, Wording), and again after "Use the original wording". Plain text, with
  * the details of each message by name in double braces ({{orderNumber}}); src/lib/site/messages.ts says
  * which details each may hold and how a text is put together (a sentence, or words in brackets, with a
  * detail that does not apply is left out), src/server/message-details.ts what they say.
@@ -30,8 +30,8 @@ const CARE = 'If you have any questions, please {{callUs}}.'
 const both = (subject: string, text: string): MessageWords => ({ subject, email: text, mobile: text })
 const bothWithCare = (subject: string, text: string): MessageWords => ({ subject, email: text, mobile: `${text} ${CARE}` })
 
-const CONFIRMED =
-  'Thank you, {{firstName}}. Your {{storeName}} order {{orderNumber}} is confirmed and will arrive on {{deliveryDate}}. {{totalSentence}} A discount of {{discount}} has been applied ({{discountName}}). We will send your tracking number as soon as {{usualCourier}} collects your parcel.'
+const CONFIRMED = 'Thank you, {{firstName}}. Your {{storeName}} order {{orderNumber}} is confirmed and will arrive on {{deliveryDate}}. {{totalSentence}}'
+const TRACKING_FOLLOWS = 'We will send your tracking number as soon as {{usualCourier}} collects your parcel.'
 const PAID_AT_STALL = 'Thank you for shopping with {{storeName}}, {{firstName}}. Your order number is {{orderNumber}}, and we have received {{total}} {{paidBy}}.'
 const NOTIFY = 'Thank you for your request. We will notify you when {{item}} is back in stock at {{storeName}}.'
 const IN_STOCK = '{{item}} is back in stock at {{storeName}}. You can now order it at {{productLink}}'
@@ -53,7 +53,12 @@ export const MESSAGE_WORDS = {
 
   /* ───────────────────────── Orders ───────────────────────── */
 
-  'order-confirmed': { subject: 'Your order {{orderNumber}} is confirmed', email: `${CONFIRMED}\n\n{{howToReturn}}`, mobile: CONFIRMED },
+  'order-confirmed': {
+    subject: 'Your order {{orderNumber}} is confirmed',
+    // The summary names the discount, which a text for the mobile number says in a sentence.
+    email: `${CONFIRMED} ${TRACKING_FOLLOWS}\n\n{{orderSummary}}\n\n{{howToReturn}}`,
+    mobile: `${CONFIRMED} A discount of {{discount}} has been applied ({{discountName}}). ${TRACKING_FOLLOWS}`,
+  },
   'replacement-confirmed': both(
     'A replacement for your order {{replacedOrder}}',
     '{{firstName}}, we are sending you a replacement for your {{storeName}} order {{replacedOrder}}, free of charge. Its order number is {{orderNumber}}, and it will arrive on {{deliveryDate}}. We will send your tracking number as soon as {{usualCourier}} collects your parcel.',
@@ -85,8 +90,8 @@ export const MESSAGE_WORDS = {
   ),
   'out-for-delivery': {
     subject: 'Your order {{orderNumber}} is out for delivery',
-    email: 'Your {{storeName}} order {{orderNumber}} is out for delivery today with {{courier}} (AWB {{trackingNumber}}). {{deliveryCodeSentence}} Track your order at {{trackingLink}}',
-    mobile: 'Your {{storeName}} order {{orderNumber}} is out for delivery today with {{courier}}. {{deliveryCodeSentence}}',
+    email: 'Your {{storeName}} order {{orderNumber}} is out for delivery today with {{courier}} (AWB {{trackingNumber}}). {{cashSentence}} {{deliveryCodeSentence}} Track your order at {{trackingLink}}',
+    mobile: 'Your {{storeName}} order {{orderNumber}} is out for delivery today with {{courier}}. {{cashSentence}} {{deliveryCodeSentence}}',
   },
   'parcel-changed': both(
     'New tracking details for your order {{orderNumber}}',
@@ -100,7 +105,7 @@ export const MESSAGE_WORDS = {
   'order-delivered': both('Your order {{orderNumber}} has been delivered', 'Your {{storeName}} order {{orderNumber}} was delivered on {{deliveredOn}}. {{howToReturn}} {{returnRequestSentence}}'),
   'delivery-corrected': both(
     'A correction about your order {{orderNumber}}',
-    'We informed you that your {{storeName}} order {{orderNumber}} had been delivered. This was incorrect, and we apologise. {{nextStep}} Track your order at {{trackingPage}}',
+    'We are sorry, but our message that your {{storeName}} order {{orderNumber}} had been delivered was incorrect. {{nextStep}} Track your order at {{trackingPage}}',
   ),
 
   /* ───────────────────────── Returns and refunds ───────────────────────── */
@@ -125,7 +130,7 @@ export const MESSAGE_WORDS = {
   ),
   'return-sent-by-customer': bothWithCare(
     'Your {{returnKind}} {{returnNumber}}: your parcel is on its way to us',
-    'Thank you for sending your {{storeName}} {{returnKind}} {{returnNumber}}. Your parcel is on its way to us with {{courier}} (AWB {{trackingNumber}}). We will check the items within {{checkTime}} of receiving them.',
+    'Thank you for sending your {{storeName}} {{returnKind}} {{returnNumber}}. Your parcel is on its way to us with {{courier}} (AWB {{trackingNumber}}). We will notify you when it arrives, and check the items within {{checkTime}} of receiving them.',
   ),
   'return-picked-up': both(
     'We have collected your {{returnKind}} {{returnNumber}}',
@@ -146,11 +151,11 @@ export const MESSAGE_WORDS = {
   ),
   'return-new-size-sent': bothWithCare(
     'Your {{newSizeHas}} been dispatched',
-    'We have dispatched {{newSizes}} for your {{storeName}} {{returnKind}} {{returnNumber}} with {{courier}} (AWB {{trackingNumber}}). You can track it at {{courierLink}}',
+    'We have dispatched {{newSizes}} for your {{storeName}} {{returnKind}} {{returnNumber}} with {{courier}} (AWB {{trackingNumber}}). You can track the parcel at {{courierLink}}',
   ),
   'return-sent-back': bothWithCare(
     'Items from your {{returnKind}} {{returnNumber}} are on their way back to you',
-    'We have dispatched {{item}} from your {{storeName}} {{returnKind}} {{returnNumber}} back to you with {{courier}} (AWB {{trackingNumber}}). You can track it at {{courierLink}}',
+    'We have sent {{item}} from your {{storeName}} {{returnKind}} {{returnNumber}} back to you with {{courier}} (AWB {{trackingNumber}}). You can track the parcel at {{courierLink}}',
   ),
   'return-refunded': bothWithCare('Your refund for return {{returnNumber}} has been issued', `We have refunded {{refundAmount}} for your {{storeName}} return {{returnNumber}} (order {{orderNumber}}) ${REFUND_REST}`),
   'return-cancelled': bothWithCare(
@@ -159,7 +164,7 @@ export const MESSAGE_WORDS = {
   ),
   'return-cancelled-by-shop': bothWithCare(
     'Your {{returnKind}} {{returnNumber}} has been cancelled',
-    'We have cancelled your {{storeName}} {{returnKind}} {{returnNumber}} {{andPickup}}. {{returnWindowSentence}}',
+    'We are sorry, but we have had to cancel your {{storeName}} {{returnKind}} {{returnNumber}} {{andPickup}}. {{returnWindowSentence}}',
   ),
 
   /* ───────────────────────── Back in stock ───────────────────────── */
@@ -187,7 +192,7 @@ export const MESSAGE_WORDS = {
     subject: 'Your email address has been changed',
     email: `The email address for your {{storeName}} account has been changed, and this address is no longer used for it.\n\n${NOT_ME}`,
   },
-  'email-added': { subject: 'Your email address has been changed', email: 'This is now the email address for your {{storeName}} account. {{signInSentence}}' },
+  'email-added': { subject: 'New email address for your {{storeName}} account', email: 'This is now the email address for your {{storeName}} account. {{signInSentence}}' },
   'account-closing': both(
     'Your {{storeName}} account will be closed',
     'You have not used your {{storeName}} account for {{unusedYears}}. It will be closed, and your personal data deleted, {{noticeTime}} after this message. To keep your account, please sign in at {{signInPage}}',
@@ -195,15 +200,15 @@ export const MESSAGE_WORDS = {
   'account-closed': {
     subject: 'Your personal data has been deleted',
     email: `Your {{storeName}} account has been closed and your ${DATA_DELETED}`,
-    mobile: `{{storeName}}: Your {{storeName}} account has been closed and your ${DATA_DELETED}`,
+    mobile: `Your {{storeName}} account has been closed and your ${DATA_DELETED}`,
   },
   'data-deleted': { subject: 'Your personal data has been deleted', email: `Your ${DATA_DELETED}`, mobile: `{{storeName}}: Your ${DATA_DELETED}` },
 
   /* ───────────────────────── Complaints ───────────────────────── */
 
   'complaint-acknowledged': {
-    subject: 'Your complaint {{complaintNumber}}',
-    email: `${COMPLAINT} To check its status, please quote this number.\n\nYour complaint, as we recorded it:\n{{complaint}}`,
+    subject: 'We have received your complaint {{complaintNumber}}',
+    email: `${COMPLAINT} To check its status, please contact us and quote this number.\n\nYour complaint, as we recorded it:\n{{complaint}}`,
     mobile: `${COMPLAINT} ${CARE}`,
   },
   'complaint-answered': {

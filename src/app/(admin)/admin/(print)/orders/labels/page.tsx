@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { countLabel } from '@/lib/admin-format'
 import type { SearchParamsRecord } from '@/lib/admin-query'
 import { formatINR } from '@/lib/money'
-import { isReplacement, numbersFrom } from '@/lib/office-orders'
+import { cashToCollect, isReplacement, numbersFrom } from '@/lib/office-orders'
 import { returnLabel } from '@/lib/site/parcels'
 import { orderPapers, type OrderPaper } from '@/server/admin/order-papers'
 import { requireStaff } from '@/server/admin/session'
@@ -58,7 +58,7 @@ async function Labels({ searchParams }: { searchParams: Promise<SearchParamsReco
 const LONG_LABEL = 320
 
 function Label({ paper: { order, lines, shipment }, from }: { paper: OrderPaper; from: ReturnType<typeof returnLabel> }) {
-  const collect = order.paymentMethod === 'cod' && order.status !== 'delivered' && order.total > 0
+  const collect = cashToCollect(order)
   const { fullName, line1, line2, landmark, city } = order.shippingAddress
   const long = [fullName, line1, line2, landmark, city, order.deliveryInstructions, from.name, from.legalName, from.address].join(' ').length > LONG_LABEL
   return (
@@ -70,7 +70,7 @@ function Label({ paper: { order, lines, shipment }, from }: { paper: OrderPaper;
       <p className={styles.collect}>
         {collect ? (
           <>
-            Cash on delivery: collect <span className="price">{formatINR(order.total)}</span>
+            Cash on delivery: collect <span className="price">{formatINR(collect)}</span>
           </>
         ) : isReplacement(order) ? (
           'Replacement. Do not collect cash.'

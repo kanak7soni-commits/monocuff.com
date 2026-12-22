@@ -66,7 +66,7 @@ function ReturnReasonsField() {
     <RowsField<ReturnReason>
       name="returnReasons"
       legend="Reasons for a return"
-      hint="In the order customers see them. For a reason marked Our fault, the return is always free, the delivery and cash on delivery fees can be refunded, and the item can be exchanged for the same size. The law does not allow a shop to charge for returning a faulty, incorrect or late item."
+      hint="Customers see the reasons in this order. Mark Our fault for a faulty, incorrect or late item: the return is then free, the delivery and cash on delivery fees can be refunded, and the item can be exchanged for the same size."
       addLabel="Add a reason"
       newItem={() => ({ words: '', on: true, fault: false })}
       itemLabel={(row, index) => row.words || `Reason ${index + 1}`}
@@ -123,29 +123,29 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section
         id="policies-returns"
         title="Returns and refunds"
-        description="Shown on product pages, at checkout, in order confirmations and on the help pages. Orders already placed keep the return window, the return fee, the way to return items and the choice for Sale items they were placed with."
+        description="Shown on product pages, at checkout, in order confirmations and on the help pages. Changes to the return window, the return fee, how items are returned and returns of Sale items apply to new orders only."
       >
         <SettingField name="returnDays" label="Days to return" kind="number" unit="days" hint="Counted from delivery. Enter 7 to 365 days." />
         <ChoiceField
           name="returnsBy"
           label="How items are returned"
-          hint="For orders placed after you save. When the customer sends the parcel, doorstep pickup does not appear anywhere in the shop. Staff can arrange either for a single return."
+          hint="If the customer sends the parcel, doorstep pickup is not mentioned in the shop. Staff can still choose either way for a single return."
           options={RETURN_WAYS}
         />
-        <SettingField name="firstPickupDay" label="First pickup day" kind="number" unit="working days" hint="How long after the request the first pickup can be, 1 to 7. Customers choose from three days, starting with this one. Staff can choose an earlier day." />
+        <SettingField name="firstPickupDay" label="First pickup day" kind="number" unit="working days" hint="1 to 7 working days after the request. Customers choose from three days, starting with this one. Staff can choose an earlier day." />
         <SettingField name="promises.pickupHours" label="Pickup hours" hint="For example between 10 am and 6 pm." maxLength={60} />
         <SettingField
           name="promises.selfShipCap"
           label="Courier charge reimbursed"
           kind="rupees"
           optional
-          hint="The most you repay when a customer sends a return, by UPI or bank transfer and separately from the refund. Leave blank if the customer pays the courier. For a faulty, incorrect or late item, the full charge is always reimbursed."
+          hint="The maximum you reimburse when a customer sends a return by courier, paid separately from the refund. Leave blank if the customer pays the courier charge. The full charge is always reimbursed for a faulty, incorrect or late item."
         />
         <SettingField
           name="returnFee"
           label="Return fee"
           kind="rupees"
-          hint="Taken from the refund. Enter ₹0 for no fee. There is never a fee for an exchange, or for returning a faulty, incorrect or late item, as the law requires. Up to ₹1,000."
+          hint="Taken from the refund, up to ₹1,000. Enter ₹0 for no fee. The fee never applies to exchanges, or to returns of faulty, incorrect or late items."
         />
         <SettingField
           name="packing"
@@ -159,18 +159,18 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="exchangeHandover"
           label="Delivery of the new size"
-          hint="By the courier who collects the old item, or as a parcel of its own once the old item has been collected. When the customer sends the parcel, the new size is always sent afterwards."
+          hint="Delivered by the courier who collects the old item, or sent separately afterwards. If the customer sends the parcel, the new size is always sent afterwards."
           options={HANDOVERS}
         />
         <ChoiceField
           name="saleReturns"
           label="Returns of Sale items"
-          hint="For items ordered after you save. A single product can be set in its details. A faulty or incorrect item can always be returned."
+          hint="For items ordered after you save. A single product can be made exchange only or not returnable in its details. A faulty or incorrect item can always be returned."
           options={SALE_ITEMS}
         />
         <ReturnReasonsField />
         <SettingField name="promises.returnCheckDays" label="Days to check a return" kind="number" unit="working days" />
-        <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="End with working days, for example 5 to 7 working days. Refund dates use the last number." maxLength={40} />
+        <SettingField name="promises.refundWindow" label="Refund time to cards and banks" hint="Enter a time in working days, for example 5 to 7 working days. The refund date given to customers is based on the longer time." maxLength={40} />
         <SettingField name="promises.fastRefundWindow" label="Refund time to UPI" hint="For example 3 working days." maxLength={40} />
         <SettingField name="promises.damageReportHours" label="Hours to report damage" kind="number" unit="hours" hint="Counted from delivery." />
         <SettingField name="promises.faultMonths" label="Months defects are covered" kind="number" unit="months" hint="Counted from delivery." />
@@ -196,7 +196,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
           kind="rupees"
           hint="The value of the items, after any discount. Enter ₹0 for free delivery on every order."
         />
-        <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Charged below that amount. Includes GST at the items’ rate. Up to ₹1,000." />
+        <SettingField name="standardFee" label="Standard delivery fee" kind="rupees" hint="Charged below that amount. Includes GST at the same rate as the items. Up to ₹1,000." />
         <SettingField
           name="remoteFee"
           label="Fee for remote areas"
@@ -234,7 +234,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
       <Section id="policies-cod" title="Cash on delivery" description="The minimum and maximum apply to the order total, including delivery but not the cash on delivery fee.">
         <SettingField name="codMinOrder" label="Minimum cash on delivery order" kind="rupees" hint="Enter ₹0 for no minimum." />
         <SettingField name="codMaxOrder" label="Maximum cash on delivery order" kind="rupees" />
-        <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to the order. Includes GST at the items’ rate. Up to ₹1,000." />
+        <SettingField name="codFee" label="Cash on delivery fee" kind="rupees" hint="Added to the order. Includes GST at the same rate as the items. Up to ₹1,000." />
         <SettingField
           name="codExcludedPins"
           label="PIN codes without cash on delivery"
@@ -245,7 +245,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="codCheck"
           label="Confirm before packing"
-          hint="These orders wait on hold until you have confirmed them with the customer and released them. Customers are told that we may call. A first order is the first from a mobile number or account."
+          hint="The orders you choose stay on hold until you confirm them with the customer and release them. Customers are told that they may receive a call. A first order is the first from a mobile number or account."
           options={COD_CHECK}
         />
       </Section>
@@ -286,7 +286,7 @@ export function PoliciesEditor(props: PoliciesEditorProps) {
         <ChoiceField
           name="reviewsOn"
           label="Ratings and reviews"
-          hint="On product pages and product cards, in search results, and Write a review on delivered orders. While not shown, every review is kept in the office."
+          hint="Ratings appear on product pages, on product cards and in search results, and delivered orders show Write a review. If not shown, reviews are still kept in the office."
           options={SHOWN}
         />
       </Section>
