@@ -93,7 +93,8 @@ export async function look(page: Page, where: string) {
   await expect(page).not.toHaveTitle('')
   // The paper grain is a background image, which axe cannot see behind; it is set aside while it runs.
   const plain = await page.addStyleTag({ content: '*, *::before, *::after { background-image: none !important; }' })
-  const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).analyze()
+  // The preview of an email runs no scripts (Messages, Wording), so axe would wait in it without end.
+  const results = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).exclude('iframe[sandbox="allow-same-origin"]').analyze()
   await plain.evaluate((element) => (element as Element).remove())
   expect(results.violations.map((v) => `${where}: ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   await expectNoOverflow(page, where)

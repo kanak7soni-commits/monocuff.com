@@ -2,10 +2,8 @@
 
 import { useMemo } from 'react'
 import { composeWords, detailOptions, fieldsOf, isMessageOn, isReworded, MESSAGE_FIELDS, MESSAGE_LIMITS, messageKind, startingWords, withMessage, type ChangedMessage, type MessageDetails, type MessageField, type MessageKindKey, type MessageSettings } from '@/lib/site/messages'
-import { Button } from '@/ui/Button'
 import { Switch } from '@/ui/Switch'
-import { toast } from '@/ui/Toast'
-import { DetailField, OfficeLink, Part, WordingEditor, type WordingForm } from '../form'
+import { DetailField, OfficeLink, OriginalWords, Part, WordingEditor, type WordingForm } from '../form'
 import type { WordingScreen } from '../load'
 import { EmailPreview, TextPreview } from '../Preview'
 import styles from '../wording.module.css'
@@ -66,14 +64,7 @@ function Fields({ kindKey: key, form: { value, edit, errors }, screen, sample }:
     options: options[name],
     readOnly,
   })
-  const original = () => {
-    const before = value.kinds[key]
-    edit((current) => withMessage(current, key, { subject: undefined, email: undefined, mobile: undefined }))
-    toast({
-      message: 'The original words are back. Save the draft or publish to use them.',
-      action: { label: 'Undo', onClick: () => edit((current) => withMessage(current, key, { subject: before?.subject, email: before?.email, mobile: before?.mobile })) },
-    })
-  }
+  const before = value.kinds[key]
 
   return (
     <>
@@ -97,14 +88,13 @@ function Fields({ kindKey: key, form: { value, edit, errors }, screen, sample }:
         hint="Names in double curly brackets are details, filled in for each customer. A sentence is left out when a detail in it does not apply, and so are words in brackets."
       >
         {isReworded(value, key) ? (
-          <p className={styles.changed}>
+          <OriginalWords
+            readOnly={readOnly}
+            use={() => edit((current) => withMessage(current, key, { subject: undefined, email: undefined, mobile: undefined }))}
+            undo={() => edit((current) => withMessage(current, key, { subject: before?.subject, email: before?.email, mobile: before?.mobile }))}
+          >
             The wording of this message has been changed.
-            {readOnly ? null : (
-              <Button type="button" variant="text" onClick={original}>
-                Use the original words
-              </Button>
-            )}
-          </p>
+          </OriginalWords>
         ) : null}
         <DetailField {...field('subject')} label="Subject" />
         <DetailField {...field('email')} label="Email text" rows={rows.email} />

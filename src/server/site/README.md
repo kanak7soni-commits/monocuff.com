@@ -164,7 +164,7 @@ content stored with token facts, resolved with the starting settings, is exactly
 | `collections` | Site, Collections | yes | content.edit | yes |
 | `journal.index` | Site, Journal (its page) | yes | content.edit | yes |
 | `size-charts` | Catalogue, Size guide | no | content.edit | no |
-| `messages` | Messages, Wording | no | content.edit | details of its own (`facts: 'own'`) |
+| `messages` | Messages, Wording | yes | content.edit | details of its own (`facts: messageProblems`) |
 
 **Adding a document or a setting**: add its schema (src/lib/site/settings.ts or content.ts, with
 limits that fit the layout and messages in plain words), a row in `DOCUMENTS` (label, `changes` in
@@ -1062,11 +1062,10 @@ code reaches every shop that has not changed that text:
   shop opens otherwise than one cancelled by the customer. `withMessage` changes one kind of the
   document, `wordsFor` gives the texts in use, `isReworded` whether they are the owner's,
   `detailOptions` and `endOptions` what Insert a detail offers, `smsLength` the characters and parts.
-- **Details** are written `{{orderNumber}}`. They are not the site's facts: `facts: 'own'` in `DOCUMENTS`
-  leaves them out of the facts check, and `messageProblems` checks them as a version is saved or restored
-  (`documentRefusal` in src/server/admin/site/documents.ts), by path (`kinds.order-dispatched.email`): a
-  detail the message does not have, one that must stay and is missing, a kind that cannot be switched
-  off. The schema itself checks lengths only, so a detail renamed in the code costs the owner one text
+- **Details** are written `{{orderNumber}}`. They are not the site's facts: in `DOCUMENTS` the document's
+  `facts` is a check of its own, `messageProblems`, run with the others as it is published or scheduled,
+  by path (`kinds.order-dispatched.email`): a detail the message does not have, one that must stay and is
+  missing, a kind that cannot be switched off. A draft is saved with them, to finish later. The schema itself checks lengths only, so a detail renamed in the code costs the owner one text
   (its starting words are used), never the document.
 - **`compose(text, details)`** leaves out a sentence, or words in brackets, with a detail that does not
   apply; a line of which nothing remains goes with it. A sentence that states what must stay is kept.
@@ -1078,6 +1077,15 @@ code reaches every shop that has not changed that text:
 - **Switched off**, a kind is never written, and what promises it does not: `sendsMessage(kind)`
   (src/server/senders/updates.ts) for a page, `isMessageOn(settings, kind)` with the document at hand. A new
   page or office line that promises one of the six asks first.
+
+- **The screens** (`src/app/(admin)/admin/(office)/messages/wording`): the list by group, with the
+  sender and the closing words; a page for each kind; `sender`. All of them edit the one document, so
+  they share one draft and one history: `load.ts` reads what every screen needs, `form.tsx`
+  (`WordingEditor`) holds the whole document and saves it, each editor changing its own part, and says
+  which other messages the draft changes (`messagesChanged`). `Preview.tsx` draws the email with
+  `emailHtml` (src/lib/email-html.ts) from the words as they are typed
+  (`composeWords`, which `composeMessage` uses for the messages themselves), and the text for the mobile
+  number with its length. The WhatsApp half of a heading shows only while WhatsApp is offered.
 
 Adding a kind: its words in src/content/messages.ts, its row in `KINDS`, its details' sentences in
 message-details.ts with a sample, its sender in messages.ts, its name in src/lib/admin-messages.ts and its
@@ -1171,7 +1179,8 @@ is left with an empty column:
 | `tests/e2e/site-cfound.spec.ts` | On a production build, at 1440 and 390 px: the announcement changed in the office and seen on the shop at once, turned off and on, restored; two editors and the conflict refusal; two photographs uploaded at once and described, one picked, both removed; the grouped navigation per role (an assistant reads but cannot change; a manager has no settings or staff); a staff-only preview of a draft |
 | `tests/integration/site-identity.test.ts` | The store's identity against a real database: logos, icon and shared picture stored and refused; WhatsApp, telephone numbers and CIN; social pages; the announcement's days and checkout; hidden links, panels and the newsletter switch; the home page's search words with facts, the verification codes, and `drizzle/0019_search_words.sql`, which carries the home page's earlier title and description to Store details (run once at the deployment that brings them) |
 | `tests/e2e/site-identity.spec.ts` | On a production build, at 1440 and 390 px: each of these changed in the office, seen on the shop, and restored; a long wordmark clear of the header's buttons from 320 px; the buttons' colour typed as its code |
-| `tests/unit/message-wording.test.ts`, `tests/integration/message-wording.test.ts`, `tests/integration/message-words.test.ts` | The kinds and their details, `compose`, what a save refuses, the length of an SMS; the owner's words saved per role, restored, written and sent, the kinds switched off, the sender and foot line; every starting text in every condition, word for word |
+| `tests/unit/message-wording.test.ts`, `tests/integration/message-wording.test.ts`, `tests/integration/message-words.test.ts` | The kinds and their details, `compose`, what a save refuses, the length of an SMS; the owner's words saved per role, kept as a draft, restored, written and sent, the kinds switched off, the sender and foot line; every starting text in every condition, word for word |
+| `tests/e2e/message-wording.spec.ts` | On a production build, at 1440 and 390 px: Order confirmed reworded with a detail inserted, seen in the preview, published and written to a customer's order, its original words put back; Out for delivery and Order delivered switched off, nothing queued and neither the account nor the office promising them; an unknown detail and a missing order number refused, kept as a draft; the sender and closing words; an assistant reads and cannot change |
 | `tests/unit/site-csettings.test.ts` | The pure functions with settings passed in: express only while switched on, where the prefixes say, at the fee set; express sent the same day before the cut-off hour, standard the next working day, zones and days; the delivery and cash on delivery fees and the free-delivery amount set; the money rules' starting values, filled in for a document saved without them, and refused out of range in plain words; the UPI and cash-on-delivery limits, and no EMI; a Policies document stored before EMI was taken out (STITCHFORD.md §5) still parsing with its other values; the GST state from the GSTIN (CGST + SGST or IGST, the seller kept with an order); refund dates by the window set; the product page's delivery, returns and cash-on-delivery words; the store's name, company and courier in metadata and structured data; the description and default title per open side; the side facts; the settings forms both ways (rupees, lists) for every screen, problems under list fields; which facts follow a setting |
 | `tests/unit/shop-rules.test.ts`, `tests/integration/shop-rules.test.ts` | Working days and holidays; PIN codes not served, added or remote and their fee; couriers, own delivery and the delivery code; the limits of an order; low stock and Notify me; checkout's optional parts; the older documents and the forms of all of them |
 | `tests/unit/shop-status.test.ts`, `tests/unit/pay-methods.test.ts`, `tests/integration/taking-orders.test.ts` | The shop's status through its opening time, the paths that answer while it is closed, and the proxy's 503; orders and new payments refused while it is not open, a payment begun allowed to finish; the ways to pay in the owner's order, refused and unnamed when off, the footer's marks, `offered` parts of pages; cash on delivery's smallest order and PIN codes, and taking over a failed online payment |

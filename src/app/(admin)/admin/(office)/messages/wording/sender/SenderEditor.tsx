@@ -5,7 +5,7 @@ import { MESSAGE_ENDS } from '@/content/messages'
 import { composeWords, EMAIL_SETTINGS, endOptions, MESSAGE_LIMITS, wordsFor, type MessageDetails, type MessageSettings } from '@/lib/site/messages'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
-import { DetailField, OfficeLink, Part, WordingEditor, type WordingForm } from '../form'
+import { DetailField, OfficeLink, OriginalWords, Part, WordingEditor, type WordingForm } from '../form'
 import type { WordingScreen } from '../load'
 import { EmailPreview } from '../Preview'
 import styles from '../wording.module.css'
@@ -40,6 +40,7 @@ function Fields({ form: { value, edit, errors }, screen, sample }: { form: Wordi
   const { shop } = screen
   const readOnly = Boolean(screen.readOnly)
   const options = useMemo(() => endOptions(sample.email), [sample])
+  const changed = value.signOff !== undefined || value.footer !== undefined
   const set = (name: keyof Shared, text: string, original?: string) => edit((current) => ({ ...current, [name]: text === original ? undefined : text }))
   return (
     <>
@@ -55,6 +56,11 @@ function Fields({ form: { value, edit, errors }, screen, sample }: { form: Wordi
         </p>
       </Part>
       <Part id="email-ends" title="End of every email" hint="If you leave a field blank, the original words are used.">
+        {changed ? (
+          <OriginalWords readOnly={readOnly} use={() => edit((current) => ({ ...current, signOff: undefined, footer: undefined }))} undo={() => edit((current) => ({ ...current, signOff: value.signOff, footer: value.footer }))}>
+            These words have been changed.
+          </OriginalWords>
+        ) : null}
         <DetailField
           id="email-sign-off"
           name="signOff"

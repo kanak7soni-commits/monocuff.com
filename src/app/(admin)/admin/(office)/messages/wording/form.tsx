@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { discardDocumentDraftAction, restoreDocumentAction, saveDocumentAction, unscheduleDocumentAction } from '@/app/actions/admin/site/documents'
 import { schemaProblems } from '@/lib/site/checks'
 import { messageFieldLabel, messagePartLabel, messageProblems, messageSettingsSchema, SHOP_DETAILS, type DetailOption, type MessageKindKey, type MessageSettings } from '@/lib/site/messages'
@@ -11,6 +11,7 @@ import { ConflictNotice, DraftBar, intentOf, KeptWords, markEdited, useDocumentS
 import { InsertMenu, type InsertOption } from '@/ui/admin/InsertMenu'
 import { ToFinish } from '@/ui/admin/ToFinish'
 import { VersionHistory } from '@/ui/admin/VersionHistory'
+import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { TextInput } from '@/ui/TextInput'
 import { Textarea } from '@/ui/Textarea'
@@ -97,7 +98,18 @@ export function WordingEditor<Part>({ screen, part, read, write, fields, preview
           </fieldset>
           {failed?.conflict ? <ConflictNotice message={failed.message} /> : <FormAlert form={form} summary />}
           {readOnly ? null : <ToFinish id={finishId} problems={missing} labelFor={messageFieldLabel} />}
-          {others.length ? <p className={styles.note}>The draft also includes changes to {others.map(messagePartLabel).join(', ')}. These will be published too.</p> : null}
+          {others.length ? (
+            <p className={styles.note}>
+              The draft also includes changes to{' '}
+              {others.map((other, i) => (
+                <Fragment key={other}>
+                  {i ? ', ' : ''}
+                  <OfficeLink href={`/admin/messages/wording/${other === 'emails' ? 'sender' : other}`}>{messagePartLabel(other)}</OfficeLink>
+                </Fragment>
+              ))}
+              . These will be published too.
+            </p>
+          ) : null}
         </form>
         <aside className={styles.preview} aria-labelledby={previewId}>
           <h2 id={previewId} className={styles.partTitle}>
@@ -224,6 +236,27 @@ export function DetailField({ id, name, label, hint, value, onChange, error, max
         </div>
       )}
     </div>
+  )
+}
+
+/** Said above words that differ from the original ones, with the way back to those; an Undo follows it. */
+export function OriginalWords({ children, readOnly, use, undo }: { children: ReactNode; readOnly: boolean; use: () => void; undo: () => void }) {
+  return (
+    <p className={styles.changed}>
+      {children}
+      {readOnly ? null : (
+        <Button
+          type="button"
+          variant="text"
+          onClick={() => {
+            use()
+            toast({ message: 'The original words are back. Save the draft or publish to use them.', action: { label: 'Undo', onClick: undo } })
+          }}
+        >
+          Use the original words
+        </Button>
+      )}
+    </p>
   )
 }
 
