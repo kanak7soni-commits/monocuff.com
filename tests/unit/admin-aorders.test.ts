@@ -150,6 +150,7 @@ describe('what staff type', () => {
     expect(parseRupees('750.5')).toBe(750_50)
     expect(parseRupees('-5')).toBeNull()
     expect(parseRupees('12.345')).toBeNull()
+    expect(parseRupees('750,50')).toBeNull()
     expect(parseRupees('a lot')).toBeNull()
     expect(rupeesInput(68_500_00)).toBe('68500')
     expect(rupeesInput(750_50)).toBe('750.50')

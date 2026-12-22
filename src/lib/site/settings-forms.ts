@@ -14,7 +14,7 @@
  */
 
 import { currentClothingGst, type ClothingRates } from '@/lib/gst'
-import type { Paise } from '@/lib/money'
+import { withoutSeparators, type Paise } from '@/lib/money'
 import { PAY_METHODS, type PayMethodSetting } from '@/lib/pay-methods'
 import type { ContactSettings, DeliverySettings, PoliciesSettings, Promises, SettingsGroup, StoreSettings } from './settings'
 import { istDateTimeFrom, istDateTimeValue, type ShopStatus } from './shop-status'
@@ -28,14 +28,15 @@ const text = (form: Readonly<Record<string, unknown>>, name: string): string => 
 
 /** "30" → 30; "" → undefined (the schema asks for it); anything else → NaN (the schema says it is not a number). */
 export function wholeNumber(value: string): number | undefined {
-  const cleaned = value.replace(/[\s,]/g, '')
+  const cleaned = withoutSeparators(value.replace(/\s/g, ''))
   if (cleaned === '') return undefined
-  return /^\d+$/.test(cleaned) ? Number(cleaned) : Number.NaN
+  return cleaned && /^\d+$/.test(cleaned) ? Number(cleaned) : Number.NaN
 }
 
 /** "₹7,500" or "7500" → 7_500_00 paise; "750.50" → 750_50; "" → undefined; anything else → NaN. */
 export function paiseFrom(value: string): number | undefined {
-  const cleaned = value.replace(/[\s,₹]/g, '').replace(/^rs\.?/i, '')
+  const cleaned = withoutSeparators(value.replace(/[\s₹]/g, '').replace(/^rs\.?/i, ''))
+  if (cleaned === null) return Number.NaN
   if (cleaned === '') return undefined
   if (/^\d+$/.test(cleaned)) return Number(cleaned) * 100
   if (/^\d+\.\d{1,2}$/.test(cleaned)) return Math.round(Number(cleaned) * 100)

@@ -7,8 +7,8 @@
 
 import { csvFile } from './admin-newsletter'
 import { istDateValue } from './admin-orders'
-import { MAX_STOCK, priceSchema } from './admin-products'
-import type { Paise } from './money'
+import { MAX_STOCK, parseRupees, priceSchema } from './admin-products'
+import { formatINR, withoutSeparators, type Paise } from './money'
 
 /** One size of one product, as the file states it. */
 export interface SheetRow {
@@ -27,16 +27,24 @@ export interface SheetRow {
 }
 
 /**
- * The columns, in order. The last repeats the stock: a size whose Stock still agrees with it was not
- * edited, so uploading the file leaves that size alone even when orders have come in meanwhile.
+ * The columns, in order. The last three repeat the price, the sale price and the stock as they were
+ * downloaded. A cell that still agrees with its own was not edited and changes nothing, even when the
+ * shop has changed meanwhile; an edited one is used only while the shop still has the figure it was
+ * changed from.
  */
-const COLUMNS = ['Product', 'Category', 'Fabric', 'Colour', 'Size', 'SKU', 'Price', 'Sale price', 'Stock', 'HSN', 'Status', 'Stock when downloaded'] as const
+const COLUMNS = ['Product', 'Category', 'Fabric', 'Colour', 'Size', 'SKU', 'Price', 'Sale price', 'Stock', 'HSN', 'Status', 'Price when downloaded', 'Sale price when downloaded', 'Stock when downloaded'] as const
 type Column = (typeof COLUMNS)[number]
 
 const rupees = (paise: Paise | null) => (paise === null ? '' : paise / 100)
 
 export function productsCsv(rows: readonly SheetRow[]): string {
-  return csvFile([[...COLUMNS], ...rows.map((r) => [r.product, r.category, r.fabric, r.colour, r.size, r.sku, rupees(r.price), rupees(r.salePrice), r.stock, r.hsn, r.status, r.stock])])
+  return csvFile([
+    [...COLUMNS],
+    ...rows.map((r) => {
+      const figures = [rupees(r.price), rupees(r.salePrice), r.stock]
+      return [r.product, r.category, r.fabric, r.colour, r.size, r.sku, ...figures, r.hsn, r.status, ...figures]
+    }),
+  ])
 }
 
 /** "products-2026-11-01.csv", the day in India. */
@@ -49,6 +57,21 @@ export function productsFileName(now: Date = new Date()): string {
 /** The largest file read, in sizes and in characters (a Server Action takes 1 MB). */
 export const SHEET_MAX_ROWS = 5_000
 export const SHEET_MAX_TEXT = 900_000
+
+/**
+ * A file's bytes as text. Spreadsheets save CSV as UTF-8, or in Windows' own alphabet, which only ever
+ * fails the first; Excel's Unicode Text is UTF-16, which says so in its first two bytes.
+ */
+export function sheetText(bytes: ArrayBuffer): string {
+  const [first, second] = new Uint8Array(bytes)
+  if (first === 0xff && second === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
+  if (first === 0xfe && second === 0xff) return new TextDecoder('utf-16be').decode(bytes)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
+}
 
 /** The cells of a CSV file: commas, or the semicolons or tabs some spreadsheets write; quoted cells may hold any of them, and line breaks. */
 export function parseCsv(text: string): string[][] {
@@ -94,7 +117,10 @@ export interface SheetLine {
   price?: string
   /** Blank for no sale price. */
   salePrice?: string
+  /** The stock typed, when it is not the stock downloaded. */
   stock?: number
+  /** What the row was downloaded with; undefined where the file does not say: one made by hand, or downloaded before it did. */
+  was: { price?: string; salePrice?: string; stock?: number }
 }
 
 export interface SheetProblem {
@@ -106,8 +132,8 @@ export type SheetRead = { ok: true; lines: SheetLine[]; problems: SheetProblem[]
 
 /** "12", "12.0" and "1,200" → a whole number; null for anything else. */
 function wholeNumber(text: string): number | null {
-  const plain = text.replace(/[\s,]/g, '').replace(/\.0+$/, '')
-  return /^\d{1,9}$/.test(plain) ? Number(plain) : null
+  const plain = withoutSeparators(text.replace(/\s/g, ''))?.replace(/\.0+$/, '')
+  return plain && /^\d{1,9}$/.test(plain) ? Number(plain) : null
 }
 
 /** Reads an uploaded file: its headings, then each row, with the rows that cannot be used named. */
@@ -118,7 +144,8 @@ export function readSheet(text: string): SheetRead {
   const [headings = [], ...rows] = parseCsv(text)
   const at = new Map(headings.map((heading, index) => [heading.trim().toLowerCase(), index]))
   const column = (name: Column) => at.get(name.toLowerCase())
-  const [sku, price, salePrice, stock, downloaded] = [column('SKU'), column('Price'), column('Sale price'), column('Stock'), column('Stock when downloaded')]
+  const [sku, price, salePrice, stock] = [column('SKU'), column('Price'), column('Sale price'), column('Stock')]
+  const [priceWas, salePriceWas, stockWas] = [column('Price when downloaded'), column('Sale price when downloaded'), column('Stock when downloaded')]
   if (sku === undefined) return { ok: false, message: 'This file has no SKU column. Please use a file downloaded from Products, with its headings in the first row.' }
   if (price === undefined && salePrice === undefined && stock === undefined) return { ok: false, message: 'This file has no Price, Sale price or Stock column, so it changes nothing.' }
   if (rows.length > SHEET_MAX_ROWS) return { ok: false, message: `This file has more than ${SHEET_MAX_ROWS.toLocaleString('en-IN')} rows. Please upload fewer products at a time.` }
@@ -142,12 +169,15 @@ export function readSheet(text: string): SheetRead {
       continue
     }
     seen.set(code, row)
-    const line: SheetLine = { row, sku: code, price: cell(price) || undefined, salePrice: cell(salePrice) }
+    // Every row downloaded states its stock, so a row that does not was added by hand.
+    const added = stockWas !== undefined && !cell(stockWas)
+    const was = added ? {} : { price: cell(priceWas), salePrice: cell(salePriceWas), stock: wholeNumber(cell(stockWas) ?? '') ?? undefined }
+    const line: SheetLine = { row, sku: code, price: cell(price) || undefined, salePrice: cell(salePrice), was }
     const typed = cell(stock)
-    if (typed && typed !== cell(downloaded)) {
+    if (typed && typed !== cell(stockWas)) {
       const quantity = wholeNumber(typed)
       if (quantity === null || quantity > MAX_STOCK) problems.push({ row, message: `The stock “${typed.slice(0, 20)}” is not a whole number from 0 to ${MAX_STOCK.toLocaleString('en-IN')}.` })
-      else line.stock = quantity
+      else if (quantity !== was.stock) line.stock = quantity
     }
     lines.push(line)
   }
@@ -161,25 +191,55 @@ export interface OfficePrices {
 }
 
 /**
- * The prices a product's rows ask for, or the row that keeps them from being used: a product has one
- * price for all its sizes, so its rows must agree. `now` stands in for a column the file does not have
- * and for a blank price.
+ * Why an edited figure is not used: the shop has another one now than when the file was downloaded. Both
+ * are named, in words ("₹799", "12") or null for none; `change` is what a new download is needed for.
  */
-export function pricesAsked(lines: readonly SheetLine[], now: OfficePrices): { ok: true; prices: OfficePrices } | ({ ok: false } & SheetProblem) {
-  const same = (text: string | undefined) => text?.replace(/[₹\s,]/g, '').replace(/\.0{1,2}$/, '')
-  for (const [field, name] of [['price', 'price'], ['salePrice', 'sale price']] as const) {
+export function changedSinceDownload(name: 'Price' | 'Sale price' | 'Stock', was: string | null, now: string | null, change = 'it'): string {
+  const then = 'when the file was downloaded'
+  const figures = was === null ? `There was no ${name.toLowerCase()} ${then} and it is ${now} now` : `${name} was ${was} ${then} and ${now === null ? 'there is none now' : `is ${now} now`}`
+  return `${figures}. Download the file again to change ${change}.`
+}
+
+const PRICE_COLUMNS = [['price', 'Price'], ['salePrice', 'Sale price']] as const
+
+/** The amount in a cell: null for a blank one, undefined for words that are not an amount. */
+const amountIn = (cell: string): Paise | null | undefined => (cell ? (parseRupees(cell) ?? undefined) : null)
+const sameAmount = (a: string, b: string) => a === b || (amountIn(a) !== undefined && amountIn(a) === amountIn(b))
+
+/**
+ * The prices a product's rows ask for, or the rows that keep them from being used: a product has one
+ * price for all its sizes, so its rows must agree. A price and the sale price beside it are changed
+ * together or not at all. `now` stands in for what no cell asks for: a column the file does not have,
+ * a blank price, a figure left as it was downloaded.
+ */
+export function pricesAsked(lines: readonly SheetLine[], now: OfficePrices): { ok: true; prices: OfficePrices } | { ok: false; problems: SheetProblem[] } {
+  const inShop = { price: now.price || null, salePrice: now.salePrice }
+  const asked = new Map<'price' | 'salePrice', SheetLine>()
+  for (const [field, name] of PRICE_COLUMNS) {
     const given = lines.filter((line) => line[field] !== undefined)
-    const other = given.find((line) => same(line[field]) !== same(given[0]![field]))
-    if (other) return { ok: false, row: other.row, message: `Its ${name} differs from row ${given[0]!.row}. Enter the same ${name} for every size of a product.` }
+    const edited = given.find((line) => line.was[field] === undefined || !sameAmount(line[field]!, line.was[field]))
+    if (!edited) continue
+    const other = given.find((line) => !sameAmount(line[field]!, given[0]![field]!))
+    if (other) return { ok: false, problems: [{ row: other.row, message: `Its ${name.toLowerCase()} differs from row ${given[0]!.row}. Enter the same ${name.toLowerCase()} for every size of a product.` }] }
+    if (amountIn(edited[field]!) !== inShop[field]) asked.set(field, edited)
   }
-  const priced = lines.find((line) => line.price !== undefined)
-  const onSale = lines.find((line) => line.salePrice !== undefined)
-  const asText = (paise: Paise | null) => (paise ? String(paise / 100) : '')
-  const typed = { price: priced?.price ?? asText(now.price), salePrice: onSale ? onSale.salePrice! : asText(now.salePrice) }
-  // A product without a price yet, left so.
-  if (!typed.price && !typed.salePrice) return { ok: true, prices: now }
-  const parsed = priceSchema.safeParse(typed)
+  if (!asked.size) return { ok: true, prices: now }
+
+  const words = (amount: Paise | null) => (amount === null ? null : formatINR(amount))
+  const changed = PRICE_COLUMNS.flatMap(([field, name]) => {
+    const line = asked.get(field)
+    const was = line?.was[field] === undefined ? undefined : amountIn(line.was[field])
+    return was === undefined || was === inShop[field] ? [] : [{ row: line!.row, name, was: words(was), now: words(inShop[field]) }]
+  })
+  if (changed.length) {
+    const change = changed.length < asked.size ? 'the price and sale price' : 'it'
+    return { ok: false, problems: changed.map((figure) => ({ row: figure.row, message: changedSinceDownload(figure.name, figure.was, figure.now, change) })) }
+  }
+
+  const typed = (field: 'price' | 'salePrice') => asked.get(field)?.[field] ?? (inShop[field] === null ? '' : String(inShop[field] / 100))
+  const parsed = priceSchema.safeParse({ price: typed('price'), salePrice: typed('salePrice') })
   if (parsed.success) return { ok: true, prices: parsed.data }
   const problem = parsed.error.issues[0]!
-  return { ok: false, row: ((problem.path[0] === 'salePrice' ? onSale : priced) ?? lines[0]!).row, message: problem.message }
+  const line = asked.get(problem.path[0] === 'price' ? 'price' : 'salePrice') ?? [...asked.values()][0]!
+  return { ok: false, problems: [{ row: line.row, message: problem.message }] }
 }

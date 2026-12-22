@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { MAX_PRICE, parseRupees, rupeesForField } from './admin-products'
 import { formatDayMonth, formatFullDate, formatTime, istParts } from './dates'
 import { CODE_PATTERN, coversItem, hasEnded, hasStarted, normaliseCode, savingOf, type Discount, type DiscountLine, type DiscountRule } from './discounts'
-import type { Paise } from './money'
+import { withoutSeparators, type Paise } from './money'
 
 /* ───────────────────────── What the form holds ───────────────────────── */
 
@@ -199,8 +199,8 @@ export function readPeriod(v: PeriodFields): { startsAt: Date | null; endsAt: Da
 export type DiscountErrors = Partial<Record<keyof DiscountFormValue, string>>
 
 function whole(typed: string, from: number, to: number): number | null {
-  const plain = typed.replace(/[\s,]/g, '')
-  if (!/^\d{1,7}$/.test(plain)) return null
+  const plain = withoutSeparators(typed.replace(/\s/g, ''))
+  if (!plain || !/^\d{1,7}$/.test(plain)) return null
   const n = Number(plain)
   return n >= from && n <= to ? n : null
 }

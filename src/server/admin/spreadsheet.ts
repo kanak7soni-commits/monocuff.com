@@ -2,10 +2,10 @@ import 'server-only'
 
 import { createHash } from 'node:crypto'
 import { asc, eq, inArray, sql } from 'drizzle-orm'
-import { officePrices, variantTitle } from '@/lib/admin-products'
+import { asSeen, officePrices, variantTitle } from '@/lib/admin-products'
 import type { ProductOutcome } from '@/lib/admin-result'
 import { formatINR } from '@/lib/money'
-import { pricesAsked, readSheet, type OfficePrices, type SheetLine, type SheetProblem, type SheetRow } from '@/lib/product-sheet'
+import { changedSinceDownload, pricesAsked, readSheet, type OfficePrices, type SheetLine, type SheetProblem, type SheetRow } from '@/lib/product-sheet'
 import { statusChip } from '@/ui/admin/StatusChip'
 import { db } from '../db/client'
 import { categories, fabrics, productColours, products, variants } from '../db/schema'
@@ -74,7 +74,7 @@ export interface StockChange {
 export interface SheetPlan {
   prices: PriceChange[]
   stock: StockChange[]
-  /** The rows that cannot be used, in the file's order. The others can be. */
+  /** The rows to check, in the file's order: what each says that cannot be used. The rest can be. */
   problems: SheetProblem[]
   /** Names this plan: the same file against the same shop gives the same key. */
   key: string
@@ -119,7 +119,9 @@ export async function planSheet(text: string): Promise<SheetPlanned> {
       continue
     }
     if (line.stock !== undefined && line.stock !== row.stock) {
-      stock.push({ variantId: row.variantId, slug: row.slug, title: variantTitle(row.name, row.size, row.colours > 1 ? row.colour : null), sku: row.sku, from: row.stock, to: line.stock })
+      // Sold, received or counted since the file was downloaded: the stock typed was worked out from another one.
+      if (line.was.stock !== undefined && line.was.stock !== row.stock) problems.push({ row: line.row, message: changedSinceDownload('Stock', line.was.stock.toLocaleString('en-IN'), row.stock.toLocaleString('en-IN')) })
+      else stock.push({ variantId: row.variantId, slug: row.slug, title: variantTitle(row.name, row.size, row.colours > 1 ? row.colour : null), sku: row.sku, from: row.stock, to: line.stock })
     }
     const group = byProduct.get(row.slug) ?? { row, lines: [] }
     group.lines.push(line)
@@ -130,7 +132,7 @@ export async function planSheet(text: string): Promise<SheetPlanned> {
     const from = officePrices(row)
     const asked = pricesAsked(lines, from)
     if (!asked.ok) {
-      problems.push({ row: asked.row, message: asked.message })
+      problems.push(...asked.problems)
       continue
     }
     const to = asked.prices
@@ -149,9 +151,11 @@ export async function planSheet(text: string): Promise<SheetPlanned> {
 /** Makes the changes of a plan: each product's price on its own, then every size's stock together. Answers with what was refused after all. */
 export async function applySheet(staff: Staff, plan: SheetPlan): Promise<ProductOutcome[]> {
   const refused: ProductOutcome[] = []
-  for (const { slug, name, to } of plan.prices) {
-    const result = await updateProductPrice(staff, slug, to)
-    if (!result.ok) refused.push({ slug, name, ok: false, message: Object.values(result.fieldErrors ?? {})[0] ?? result.message })
+  for (const { slug, name, from, to } of plan.prices) {
+    const result = await updateProductPrice(staff, slug, to, asSeen(from.price, from.salePrice))
+    if (result.ok) continue
+    const message = result.conflict ? 'Its price changed while the file was being saved. Please check it.' : (Object.values(result.fieldErrors ?? {})[0] ?? result.message)
+    refused.push({ slug, name, ok: false, message })
   }
   if (!plan.stock.length) return refused
   await db.transaction(async (tx) => {

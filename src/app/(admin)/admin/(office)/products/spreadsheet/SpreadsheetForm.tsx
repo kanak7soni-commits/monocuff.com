@@ -5,7 +5,7 @@ import { useId, useRef, useState, useTransition, type ChangeEvent } from 'react'
 import { applySheetAction, checkSheetAction, type SheetAnswer } from '@/app/actions/admin/spreadsheet'
 import { countLabel } from '@/lib/admin-format'
 import type { ProductOutcome } from '@/lib/admin-result'
-import type { OfficePrices } from '@/lib/product-sheet'
+import { sheetText, type OfficePrices } from '@/lib/product-sheet'
 import type { PriceChange, SheetPlan, StockChange } from '@/server/admin/spreadsheet'
 import { DataTable } from '@/ui/admin/DataTable'
 import { Button } from '@/ui/Button'
@@ -19,17 +19,7 @@ import styles from '../products.module.css'
 
 const FAILED = 'The file could not be read. Please check your connection and try again.'
 
-/** Spreadsheets save CSV as UTF-8, or in Windows' own alphabet: the second only ever fails the first. */
-async function fileText(file: File): Promise<string> {
-  const bytes = await file.arrayBuffer()
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes)
-  }
-}
-
-/** Chooses a file, shows every change it would make and the rows that cannot be used, and makes the changes once they have been seen. */
+/** Chooses a file, shows every change it would make and the rows to check, and makes the changes once they have been seen. */
 export function SpreadsheetForm() {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -83,13 +73,14 @@ export function SpreadsheetForm() {
     setRefused([])
     if (!file) return
     run(async () => {
-      const read = await fileText(file)
+      const read = sheetText(await file.arrayBuffer())
       setText(read)
       return checkSheetAction(read)
     })
   }
 
   const changes = plan ? plan.prices.length + plan.stock.length : 0
+  const toCheck = new Set(plan?.problems.map(({ row }) => row)).size
   return (
     <div className={catalogue.stack}>
       {refused.length ? <NotChanged outcomes={refused} onClose={() => setRefused([])} /> : null}
@@ -102,8 +93,8 @@ export function SpreadsheetForm() {
       {plan ? (
         <div ref={results} tabIndex={-1} role="region" aria-label="Changes in the file" className={styles.sheet}>
           {again ? <Notice tone="info">{again}</Notice> : null}
-          {plan.problems.length ? (
-            <Notice tone="error" title={`${countLabel(plan.problems.length, 'row')} cannot be used and will be left as ${plan.problems.length === 1 ? 'it is' : 'they are'}.`}>
+          {toCheck ? (
+            <Notice tone="error" title={`${countLabel(toCheck, 'row')} to check. Nothing listed here will be changed.`}>
               <ul className={styles.sheetProblems}>
                 {plan.problems.map(({ row, message }) => (
                   <li key={`${row}-${message}`}>
@@ -113,7 +104,7 @@ export function SpreadsheetForm() {
               </ul>
             </Notice>
           ) : null}
-          {changes === 0 ? <p>{plan.problems.length ? 'The other rows match the shop, so there is nothing to change.' : 'The file matches the shop, so there is nothing to change.'}</p> : null}
+          {changes === 0 ? <p>{toCheck ? 'There are no other changes in this file.' : 'There are no changes in this file.'}</p> : null}
           {plan.prices.length ? <PriceChanges rows={plan.prices} /> : null}
           {plan.stock.length ? <StockChanges rows={plan.stock} /> : null}
           <div className={catalogue.buttons}>

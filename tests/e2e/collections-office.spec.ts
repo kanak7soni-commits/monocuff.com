@@ -342,21 +342,24 @@ test('ratings and reviews not shown in the shop, kept in the office, and shown a
 })
 
 test('prices and stock from a spreadsheet: downloaded, changed, checked and put back', async ({ page, browser }) => {
-  await openOffice(page, '/admin/products?q=the-denim-shirt')
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download these products as CSV' }).click()])
-  expect(download.suggestedFilename()).toMatch(/^products-\d{4}-\d\d-\d\d\.csv$/)
-  const original = await readFile(await download.path(), 'utf8')
-  const rows = original.trim().split('\r\n').map((line) => line.split(','))
-  const head = rows[0]!
-  const at = (name: string) => head.indexOf(name)
-  const price = Number(rows[1]![at('Price')])
-  const stock = Number(rows[1]![at('Stock')])
-  const edited = (newPrice: number, newStock: number, extra: string[] = []) => ({
+  const downloaded = async () => {
+    await openOffice(page, '/admin/products?q=the-denim-shirt')
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download these products as CSV' }).click()])
+    expect(download.suggestedFilename()).toMatch(/^products-\d{4}-\d\d-\d\d\.csv$/)
+    return (await readFile(await download.path(), 'utf8')).trim().split('\r\n').map((line) => line.split(','))
+  }
+  const original = await downloaded()
+  const at = (name: string) => original[0]!.indexOf(name)
+  const price = Number(original[1]![at('Price')])
+  const stock = Number(original[1]![at('Stock')])
+  const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`
+  /** A downloaded file with a price typed for every size, and a stock for the first. */
+  const edited = (rows: string[][], typed: { price?: number; stock?: number } = {}, extra: string[] = []) => ({
     name: 'products.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(
-      [head, ...rows.slice(1).map((cells, row) => cells.map((cell, i) => (i === at('Price') ? String(newPrice) : row === 0 && i === at('Stock') ? String(newStock) : row === 0 && i === at('Stock when downloaded') ? '' : cell)))]
-        .map((cells) => cells.join(','))
+      rows
+        .map((cells, row) => cells.map((cell, i) => (row > 0 && i === at('Price') ? String(typed.price ?? cell) : row === 1 && i === at('Stock') ? String(typed.stock ?? cell) : cell)).join(','))
         .concat(extra)
         .join('\r\n'),
     ),
@@ -369,23 +372,30 @@ test('prices and stock from a spreadsheet: downloaded, changed, checked and put 
     return page.getByRole('region', { name: 'Changes in the file' })
   }
 
-  const changes = await upload(edited(price + 100, stock + 3, [`${','.repeat(5)}NO-SUCH-SKU,100`]))
-  await expect(changes.getByText('1 row cannot be used and will be left as it is.')).toBeVisible()
+  const changes = await upload(edited(original, { price: price + 100, stock: stock + 3 }, [`${','.repeat(5)}NO-SUCH-SKU,100`]))
+  await expect(changes.getByText('1 row to check. Nothing listed here will be changed.')).toBeVisible()
   await expect(changes.getByText('No product has the SKU NO-SUCH-SKU.')).toBeVisible()
   await expect(changes.getByRole('heading', { name: '1 price will change' })).toBeVisible()
   await expect(changes.getByRole('heading', { name: 'Stock of 1 size will change' })).toBeVisible()
   await expectNoOverflow(page, 'Changes in a spreadsheet')
   const shop = await visitor(browser, page)
   await shop.goto('/products/the-denim-shirt')
-  await expect(main(shop).getByText(`₹${price.toLocaleString('en-IN')}`, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await expect(main(shop).getByText(rupees(price), { exact: true }).filter({ visible: true }).first()).toBeVisible()
   await changes.getByRole('button', { name: 'Make 2 changes' }).click()
   await expect(toast(page, '2 changes saved.')).toBeVisible()
   await shop.goto('/products/the-denim-shirt')
-  await expect(main(shop).getByText(`₹${(price + 100).toLocaleString('en-IN')}`, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await expect(main(shop).getByText(rupees(price + 100), { exact: true }).filter({ visible: true }).first()).toBeVisible()
 
-  await (await upload(edited(price, stock))).getByRole('button', { name: 'Make 2 changes' }).click()
+  // The first download again: as it was, it undoes nothing; a price typed in it is from a figure the shop no longer has.
+  await expect((await upload(edited(original))).getByText('There are no changes in this file.')).toBeVisible()
+  const outdated = await upload(edited(original, { price: price + 200 }))
+  await expect(outdated.getByText(`Price was ${rupees(price)} when the file was downloaded and is ${rupees(price + 100)} now. Download the file again to change it.`)).toBeVisible()
+  await expect(outdated.getByText('There are no other changes in this file.')).toBeVisible()
+  await expect(outdated.getByRole('button', { name: /^Make / })).toHaveCount(0)
+
+  await (await upload(edited(await downloaded(), { price, stock }))).getByRole('button', { name: 'Make 2 changes' }).click()
   await expect(toast(page, '2 changes saved.')).toBeVisible()
   await shop.goto('/products/the-denim-shirt')
-  await expect(main(shop).getByText(`₹${price.toLocaleString('en-IN')}`, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await expect(main(shop).getByText(rupees(price), { exact: true }).filter({ visible: true }).first()).toBeVisible()
   await shop.close()
 })

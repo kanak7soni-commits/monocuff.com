@@ -13,6 +13,7 @@ import {
   notReadyLine,
   officePrices,
   paragraphs,
+  parseRupees,
   productDetailsSchema,
   publishProblems,
   rupeesForField,
@@ -36,6 +37,13 @@ describe('prices in the office', () => {
     expect(storedPrices(1_049_00, 899_00)).toEqual({ price: 899_00, compareAtPrice: 1_049_00 })
     expect(officePrices({ price: 899_00, compareAtPrice: 1_049_00 })).toEqual({ price: 1_049_00, salePrice: 899_00 })
     expect(officePrices({ price: 1_049_00, compareAtPrice: null })).toEqual({ price: 1_049_00, salePrice: null })
+  })
+
+  it('reads rupees as staff type them, a comma only between thousands and lakhs', () => {
+    for (const typed of ['1199', '1,199', '₹ 1,199', '1,199.00']) expect(parseRupees(typed)).toBe(1_199_00)
+    expect(parseRupees('₹1,04,900')).toBe(1_04_900_00)
+    // A decimal comma: ₹1,099, never ₹1,09,900.
+    for (const typed of ['1099,00', '1099,0', '10,99', '1.099,00', '1099.50', '']) expect(parseRupees(typed)).toBeNull()
   })
 
   it('writes paise back into a field in rupees with Indian grouping', () => {
