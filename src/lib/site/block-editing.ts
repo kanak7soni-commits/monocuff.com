@@ -39,6 +39,7 @@ export const BLOCK_KINDS: readonly BlockKind[] = [
 /** The size charts, as staff know them. */
 export const SIZE_CHART_LABELS: Record<Extract<Block, { type: 'sizeChart' }>['chart'], string> = {
   shirts: 'Shirt sizes',
+  tShirts: 'T-shirt sizes',
 }
 
 /** A photograph's places on the page. */

@@ -27,23 +27,30 @@ export interface ChartDefinition {
   columns: readonly ChartColumn[]
 }
 
-const size: ChartColumn = { key: 'size', label: 'Size', long: 'Size', kind: 'size' }
+/** A chart's columns, its garment named in the one that measures it. */
+const columnsOf = (garment: string, sleeve: string): ChartColumn[] => [
+  { key: 'size', label: 'Size', long: 'Size', kind: 'size' },
+  { key: 'chestIn', label: 'Indian size', long: 'Indian size, the chest in inches', kind: 'number' },
+  { key: 'fitsChestCm.0', label: 'Fits chest from (cm)', long: 'Fits a chest from, in centimetres', kind: 'number' },
+  { key: 'fitsChestCm.1', label: 'Fits chest to (cm)', long: 'Fits a chest to, in centimetres', kind: 'number' },
+  { key: 'chestCm', label: `${garment} chest (cm)`, long: `The ${garment === 'Shirt' ? 'shirt' : garment}’s chest all round, in centimetres`, kind: 'number' },
+  { key: 'lengthCm', label: 'Length (cm)', long: 'Length in centimetres', kind: 'number' },
+  { key: 'shoulderCm', label: 'Shoulder (cm)', long: 'Shoulder in centimetres', kind: 'number' },
+  { key: 'sleeveCm', label: 'Sleeve (cm)', long: `${sleeve} in centimetres`, kind: 'number' },
+]
 
 export const CHART_DEFINITIONS: readonly ChartDefinition[] = [
   {
     key: 'shirts',
     title: 'Shirts',
     note: 'Measurements in centimetres; the size guide shows them in inches too, to the nearest half inch. The Indian size is the chest in inches a size is named for (M is a 40). Fits chest is the body measurement; the others are of the shirt itself.',
-    columns: [
-      size,
-      { key: 'chestIn', label: 'Indian size', long: 'Indian size, the chest in inches', kind: 'number' },
-      { key: 'fitsChestCm.0', label: 'Fits chest from (cm)', long: 'Fits a chest from, in centimetres', kind: 'number' },
-      { key: 'fitsChestCm.1', label: 'Fits chest to (cm)', long: 'Fits a chest to, in centimetres', kind: 'number' },
-      { key: 'chestCm', label: 'Shirt chest (cm)', long: 'The shirt’s chest all round, in centimetres', kind: 'number' },
-      { key: 'lengthCm', label: 'Length (cm)', long: 'Length in centimetres', kind: 'number' },
-      { key: 'shoulderCm', label: 'Shoulder (cm)', long: 'Shoulder in centimetres', kind: 'number' },
-      { key: 'sleeveCm', label: 'Sleeve (cm)', long: 'Full sleeve in centimetres', kind: 'number' },
-    ],
+    columns: columnsOf('Shirt', 'Full sleeve'),
+  },
+  {
+    key: 'tShirts',
+    title: 'T-shirts',
+    note: 'Measurements in centimetres, as for shirts. Fits chest is the body measurement; the others are of the T-shirt itself, with a short sleeve.',
+    columns: columnsOf('T-shirt', 'Short sleeve'),
   },
 ]
 

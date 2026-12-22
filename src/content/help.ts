@@ -20,7 +20,7 @@ import { sizeCharts, toHalfInch } from './size-charts'
 import type { Block, ContentPage } from './types'
 
 export { sizeCharts, toHalfInch }
-export type { ShirtSizeRow } from './size-charts'
+export type { SizeChartRow } from './size-charts'
 
 /** The help pages, with each fact's value from `f`. */
 export function helpPagesWith(f: FactValues): ContentPage[] {

@@ -1,14 +1,14 @@
 /**
- * The size charts as a document (Catalogue, Size guide in the office): the shirt chart, with checks
- * that keep it readable (numbers, each size once, ranges in order, the Indian size and the chests
- * growing with the size). Its own columns are read by the size finder and the line under the size
- * buttons; staff may add up to three measurements (`extra`: "Collar", in centimetres or inches),
- * each a column after the chart's own, with a number for every size (`more` on each row).
+ * The size charts as a document (Catalogue, Size guide in the office): shirts and T-shirts, with
+ * checks that keep each readable (numbers, each size once, ranges in order, the Indian size and the
+ * chests growing with the size). A chart's own columns are read by the size finder and the line under
+ * the size buttons; staff may add up to three measurements to each (`extra`: "Collar", in centimetres
+ * or inches), each a column after the chart's own, with a number for every size (`more` on each row).
  * `sizeChartTable()` turns a chart into the table the size guide page shows.
  */
 
 import { z } from 'zod'
-import { inchesToCm, toHalfInch } from '@/content/size-charts'
+import { inchesToCm, sizeCharts as startingCharts, toHalfInch } from '@/content/size-charts'
 import type { Block, SizeChartKey } from '@/content/types'
 
 const size = z.string({ error: 'Name the size.' }).trim().min(1, 'Name the size.').max(8, 'Keep a size to 8 characters.')
@@ -58,30 +58,41 @@ const more = z.array(z.number({ error: 'Enter a number, for example 81 or 81.5.'
 const rows = <T extends z.ZodTypeAny>(row: T, what: string) => z.array(row).min(1, `Keep at least one size in ${what}.`).max(12, `Keep ${what} to 12 sizes.`)
 
 /**
- * One size of the shirt chart, every measurement in centimetres: the Indian size (the chest in
- * inches the size is named for, "M (40)"), the body chest it fits from and to, and the shirt's own
- * chest all round, length, shoulder and full sleeve.
+ * One size of a chart, every measurement in centimetres: the Indian size (the chest in inches the
+ * size is named for, "M (40)"), the body chest it fits from and to, and the garment's own chest all
+ * round, length, shoulder and sleeve.
  */
-export const shirtRowSchema = z
-  .object({
+const rowFields = (garment: 'shirt' | 'T-shirt') =>
+  z.object({
     size,
     chestIn: whole('Indian size', 30, 70),
     fitsChestCm: z.tuple([whole('smallest chest', 60, 180), whole('largest chest', 60, 180)]),
-    chestCm: measure('shirt’s chest', 60, 200),
+    chestCm: measure(`${garment}’s chest`, 60, 200),
     lengthCm: measure('length', 40, 120),
     shoulderCm: measure('shoulder', 30, 70),
-    sleeveCm: measure('sleeve', 15, 90),
+    sleeveCm: measure('sleeve', garment === 'shirt' ? 15 : 10, 90),
     more,
   })
-  .superRefine((row, ctx) => {
-    if (row.fitsChestCm[0] >= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['fitsChestCm', 1], message: `The chest for size ${row.size} must run from the smaller measurement to the larger.` })
-    if (row.chestCm <= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['chestCm'], message: `The shirt’s chest for size ${row.size} must be larger than the largest chest it fits, or it will not button.` })
-  })
+type ChartRow = z.output<ReturnType<typeof rowFields>>
 
-type ShirtRow = z.output<typeof shirtRowSchema>
+const chestRunsUp = (row: ChartRow, ctx: z.RefinementCtx) => {
+  if (row.fitsChestCm[0] >= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['fitsChestCm', 1], message: `The chest for size ${row.size} must run from the smaller measurement to the larger.` })
+}
 
-/** The charts, in the order the office lists them: one, for shirts. */
-export const SIZE_CHART_KEYS = ['shirts'] as const satisfies readonly SizeChartKey[]
+/** A shirt buttons, so its chest is larger than any chest it is said to fit. */
+export const shirtRowSchema = rowFields('shirt').superRefine((row, ctx) => {
+  chestRunsUp(row, ctx)
+  if (row.chestCm <= row.fitsChestCm[1]) ctx.addIssue({ code: 'custom', path: ['chestCm'], message: `The shirt’s chest for size ${row.size} must be larger than the largest chest it fits, or it will not button.` })
+})
+
+/** A T-shirt is knitted and stretches, so a close fit may measure less than the largest chest it fits, though never less than the smallest. */
+export const tShirtRowSchema = rowFields('T-shirt').superRefine((row, ctx) => {
+  chestRunsUp(row, ctx)
+  if (row.chestCm < row.fitsChestCm[0]) ctx.addIssue({ code: 'custom', path: ['chestCm'], message: `The T-shirt’s chest for size ${row.size} must be at least the smallest chest it fits.` })
+})
+
+/** The charts, in the order the office lists them. */
+export const SIZE_CHART_KEYS = ['shirts', 'tShirts'] as const satisfies readonly SizeChartKey[]
 
 /** How many measurements staff may add to one chart (the drawer has room for three more columns). */
 export const EXTRA_MEASUREMENTS_MAX = 3
@@ -101,6 +112,7 @@ export type ExtraColumn = z.output<typeof extraColumnSchema>
 /** The columns each chart has of its own, which an added measurement may not repeat. */
 const OWN_COLUMNS: Record<SizeChartKey, readonly string[]> = {
   shirts: ['size', 'indian size', 'fits chest', 'chest', 'shirt chest', 'length', 'shoulder', 'sleeve'],
+  tShirts: ['size', 'indian size', 'fits chest', 'chest', 't-shirt chest', 'length', 'shoulder', 'sleeve'],
 }
 
 /** The largest number an added measurement may hold, by its unit. */
@@ -132,23 +144,27 @@ function checkExtraColumns(charts: { [K in SizeChartKey]: { size: string; more?:
 
 const extraColumns = z.array(extraColumnSchema).max(EXTRA_MEASUREMENTS_MAX, `Add ${EXTRA_MEASUREMENTS_MAX} measurements at most to a chart.`).optional()
 
+/** The Indian size, the chest a size fits and the garment's own chest all grow with the size. */
+const growing = (garment: 'shirt' | 'T-shirt') =>
+  inOrder<ChartRow>([
+    { path: ['chestIn'], value: (r) => r.chestIn, name: 'The Indian size' },
+    { path: ['fitsChestCm', 0], value: (r) => r.fitsChestCm[0], name: 'The chest', range: true },
+    { path: ['chestCm'], value: (r) => r.chestCm, name: `The ${garment}’s chest` },
+  ])
+
 /**
- * The size charts document. It holds the shirt chart alone; a document stored before the shop sold
- * shirts (its charts for women, men's coats and knitwear, and gloves) no longer parses, so the shop
- * reads the starting chart in its place until staff save the shirt chart (src/server/site/stored.ts),
- * and the seed writes the new shape.
+ * The size charts document. A document stored before the shop had a T-shirt chart reads with the
+ * starting one, so it still opens and saves; one stored before the shop sold shirts (its charts for
+ * women, men's coats and knitwear, and gloves) no longer parses, so the shop reads the starting
+ * charts in its place until staff save the size guide (src/server/site/stored.ts), and the seed
+ * writes the new shape.
  */
 export const sizeChartsSchema = z
   .object({
-    shirts: rows(shirtRowSchema, 'the shirt chart').superRefine(
-      inOrder<ShirtRow>([
-        { path: ['chestIn'], value: (r) => r.chestIn, name: 'The Indian size' },
-        { path: ['fitsChestCm', 0], value: (r) => r.fitsChestCm[0], name: 'The chest', range: true },
-        { path: ['chestCm'], value: (r) => r.chestCm, name: 'The shirt’s chest' },
-      ]),
-    ),
+    shirts: rows(shirtRowSchema, 'the shirt chart').superRefine(growing('shirt')),
+    tShirts: rows(tShirtRowSchema, 'the T-shirt chart').superRefine(growing('T-shirt')).default(() => structuredClone(startingCharts.tShirts)),
     /** The measurements staff added to each chart, as columns after its own. */
-    extra: z.object({ shirts: extraColumns }).optional(),
+    extra: z.object({ shirts: extraColumns, tShirts: extraColumns }).optional(),
   })
   .superRefine(checkExtraColumns)
 
@@ -156,6 +172,13 @@ export type SizeCharts = z.output<typeof sizeChartsSchema>
 
 export const SIZE_CHART_LABELS: Record<SizeChartKey, string> = {
   shirts: 'Shirts',
+  tShirts: 'T-shirts',
+}
+
+/** What a chart measures, as its headings and captions name it. */
+export const SIZE_CHART_GARMENTS: Record<SizeChartKey, string> = {
+  shirts: 'Shirt',
+  tShirts: 'T-shirt',
 }
 
 type TableBlock = Extract<Block, { type: 'table' }>
@@ -164,25 +187,22 @@ const range = ([a, b]: readonly [number, number]) => `${a}–${b}`
 
 /** A chart's own columns as the size guide page's table, in centimetres or in inches to the nearest half. */
 function ownTable(charts: SizeCharts, chart: SizeChartKey, unit: 'cm' | 'in'): TableBlock {
-  switch (chart) {
-    case 'shirts': {
-      const length = (cm: number) => String(unit === 'in' ? toHalfInch(cm) : cm)
-      return {
-        type: 'table',
-        caption: unit === 'in' ? 'Shirt sizes, measurements in inches' : 'Shirt sizes, measurements in centimetres',
-        head: ['Size', 'Indian size', 'Fits chest', 'Shirt chest', 'Length', 'Shoulder', 'Sleeve'],
-        rows: charts.shirts.map((r) => [
-          r.size,
-          String(r.chestIn),
-          unit === 'in' ? range([toHalfInch(r.fitsChestCm[0]), toHalfInch(r.fitsChestCm[1])]) : range(r.fitsChestCm),
-          length(r.chestCm),
-          length(r.lengthCm),
-          length(r.shoulderCm),
-          length(r.sleeveCm),
-        ]),
-        numeric: [false, true, true, true, true, true, true],
-      }
-    }
+  const garment = SIZE_CHART_GARMENTS[chart]
+  const length = (cm: number) => String(unit === 'in' ? toHalfInch(cm) : cm)
+  return {
+    type: 'table',
+    caption: `${garment} sizes, measurements in ${unit === 'in' ? 'inches' : 'centimetres'}`,
+    head: ['Size', 'Indian size', 'Fits chest', `${garment} chest`, 'Length', 'Shoulder', 'Sleeve'],
+    rows: charts[chart].map((r) => [
+      r.size,
+      String(r.chestIn),
+      unit === 'in' ? range([toHalfInch(r.fitsChestCm[0]), toHalfInch(r.fitsChestCm[1])]) : range(r.fitsChestCm),
+      length(r.chestCm),
+      length(r.lengthCm),
+      length(r.shoulderCm),
+      length(r.sleeveCm),
+    ]),
+    numeric: [false, true, true, true, true, true, true],
   }
 }
 
@@ -202,7 +222,7 @@ export function sizeChartTable(charts: SizeCharts, chart: SizeChartKey, unit: 'c
   const table = ownTable(charts, chart, unit)
   const columns = charts.extra?.[chart] ?? []
   if (!columns.length) return table
-  const rows = charts[chart] as { more?: number[] }[]
+  const rows = charts[chart]
   return {
     ...table,
     head: [...table.head, ...columns.map((column) => column.label)],

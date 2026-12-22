@@ -2,13 +2,14 @@
  * The size guide as data: the line under the size buttons once a size is chosen, the summary line
  * before, the size guide table in centimetres or inches, how each point is measured, and Find your
  * size (a recommendation from the size usually worn and the fit preferred). The Indian size and the
- * chest each size fits come from the shirt chart as edited in the office (Catalogue, Size guide;
- * `getSizeCharts()`, passed down by the product page as `SizeHelp.charts`), the same figures as
- * /help/size-guide; without it, the starting chart of src/content/size-charts.ts. The shirt's own
- * measurements, laid flat, come from each product.
+ * chest each size fits come from the product's own chart, shirts or T-shirts, as edited in the
+ * office (Catalogue, Size guide; `getSizeCharts()`, passed down by the product page as
+ * `SizeHelp.charts`), the same figures as /help/size-guide; without it, the starting charts of
+ * src/content/size-charts.ts. The garment's own measurements, laid flat, come from each product.
  */
 
 import { sizeCharts as startingCharts } from '@/content/size-charts'
+import type { SizeChartKey } from '@/content/types'
 import { heightLabel, type SizeSystem } from './sizes'
 import { LOW_SIZE_STOCK } from './product-display'
 
@@ -18,8 +19,8 @@ export interface AddedMeasurement {
   unit: 'cm' | 'in'
 }
 
-/** One size of the shirt chart: the Indian size, the body chest it fits and the shirt's own measurements, in centimetres. */
-export interface ShirtChartRow {
+/** One size of a chart: the Indian size, the body chest it fits and the garment's own measurements, in centimetres. */
+export interface BodyChartRow {
   size: string
   chestIn: number
   fitsChestCm: readonly [number, number]
@@ -31,24 +32,37 @@ export interface ShirtChartRow {
 }
 
 /**
- * The size charts (the shape of src/lib/site/size-charts.ts's `SizeCharts`): the shirt chart, each
- * row with the numbers of the measurements staff added (`more`, in the order of `extra`).
+ * The size charts (the shape of src/lib/site/size-charts.ts's `SizeCharts`): one for each kind of
+ * garment, each row with the numbers of the measurements staff added (`more`, in the order of `extra`).
  */
-export interface BodyCharts {
-  shirts: readonly ShirtChartRow[]
-  extra?: Partial<Record<'shirts', readonly AddedMeasurement[]>>
+export interface BodyCharts extends Record<SizeChartKey, readonly BodyChartRow[]> {
+  extra?: Partial<Record<SizeChartKey, readonly AddedMeasurement[] | undefined>>
 }
 
-/** The chart a size system reads. */
-const CHART_OF: Partial<Record<SizeSystem, 'shirts'>> = {
+/** The chart a size system reads; one size has none. */
+export const CHART_OF: Partial<Record<SizeSystem, SizeChartKey>> = {
   shirt: 'shirts',
+  't-shirt': 'tShirts',
 }
+
+/** The rows of a size system's chart, smallest size first; none for one size. */
+export function chartRows(system: SizeSystem, charts: BodyCharts = STARTING_BODY_CHARTS): readonly BodyChartRow[] {
+  const key = CHART_OF[system]
+  return key ? charts[key] : []
+}
+
+/** The chart's sizes in order: where a new product starts, and how the size filter is ordered. */
+export function chartSizes(system: SizeSystem, charts: BodyCharts = STARTING_BODY_CHARTS): string[] {
+  return chartRows(system, charts).map((row) => row.size)
+}
+
+const chartRow = (system: SizeSystem, size: string, charts: BodyCharts) => chartRows(system, charts).find((row) => row.size === size)
 
 /** The measurements staff added to a system's chart, with each size's value in centimetres. */
 function addedMeasurements(system: SizeSystem, charts: BodyCharts): { label: string; cmBySize: Record<string, number> }[] {
   const key = CHART_OF[system]
   if (!key) return []
-  const rows = charts[key] as readonly { size: string; more?: readonly number[] }[]
+  const rows = charts[key]
   return (charts.extra?.[key] ?? []).map((column, index) => ({
     label: column.label,
     cmBySize: Object.fromEntries(
@@ -61,7 +75,7 @@ function addedMeasurements(system: SizeSystem, charts: BodyCharts): { label: str
 }
 
 /** The charts the shop started with, for callers without the live ones (the styleguide, tests). */
-export const STARTING_BODY_CHARTS: BodyCharts = startingCharts as BodyCharts
+export const STARTING_BODY_CHARTS: BodyCharts = startingCharts
 
 export type Unit = 'cm' | 'in'
 
@@ -77,9 +91,9 @@ export interface GarmentMeasurement {
 const CM_PER_INCH = 2.54
 const MISSING = '—'
 
-/** Shirts are bought by the chest in inches in India, so the guide opens in inches; centimetres are a tap away. */
+/** Shirts and T-shirts are bought by the chest in inches in India, so the guide opens in inches; centimetres are a tap away. */
 export function defaultUnit(system: SizeSystem): Unit {
-  return system === 'shirt' ? 'in' : 'cm'
+  return CHART_OF[system] ? 'in' : 'cm'
 }
 
 export function inchesToCm(inches: number): number {
@@ -107,20 +121,15 @@ export function formatMeasure(cm: number, unit: Unit): string {
   return unit === 'cm' ? String(Math.round(cm * 2) / 2) : formatInches(cmToHalfInch(cm))
 }
 
-function shirtRow(size: string, charts: BodyCharts) {
-  return charts.shirts.find((r) => r.size === size)
-}
-
 /** A body measurement in inches to the nearest half, as a tape measure reads: 103 → "40½". */
 const halfInches = (cm: number) => formatInches(cmToHalfInch(cm))
 
 /**
- * The line under the size buttons once a size is chosen, from the shirt chart:
+ * The line under the size buttons once a size is chosen, from the product's chart:
  * "M (40) fits a chest of 38½ to 40 in (98 to 102 cm)." Null for a size the chart does not have.
  */
 export function conversionLine(system: SizeSystem, size: string, charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
-  if (system !== 'shirt') return null
-  const row = shirtRow(size, charts)
+  const row = chartRow(system, size, charts)
   if (!row) return null
   const [a, b] = row.fitsChestCm
   return `${size} (${row.chestIn}) fits a chest of ${halfInches(a)} to ${halfInches(b)} in (${a} to ${b} cm).`
@@ -133,9 +142,9 @@ export function conversionLine(system: SizeSystem, size: string, charts: BodyCha
 export function sizeRangeLine(system: SizeSystem, sizes: readonly string[], charts: BodyCharts = STARTING_BODY_CHARTS): string | null {
   const first = sizes[0]
   const last = sizes.at(-1)
-  if (!first || !last || system !== 'shirt') return null
-  const a = shirtRow(first, charts)
-  const b = shirtRow(last, charts)
+  if (!first || !last) return null
+  const a = chartRow(system, first, charts)
+  const b = chartRow(system, last, charts)
   if (!a || !b) return null
   if (a === b) return conversionLine(system, first, charts)
   return `Sizes ${first} (${a.chestIn}) to ${last} (${b.chestIn}) fit a chest of ${halfInches(a.fitsChestCm[0])} to ${halfInches(b.fitsChestCm[1])} in.`
@@ -184,25 +193,21 @@ export function garmentColumnLabel(label: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
-function chartSizes(system: SizeSystem, charts: BodyCharts): string[] {
-  return system === 'shirt' ? charts.shirts.map((r) => r.size) : []
-}
-
 /** Leading columns (the size and its Indian size) and the body chest it fits, for one size. */
 function bodyPart(system: SizeSystem, size: string, unit: Unit, charts: BodyCharts): { lead: string[]; body: string[] } {
-  if (system !== 'shirt') return { lead: [size], body: [] }
-  const r = shirtRow(size, charts)
+  if (!CHART_OF[system]) return { lead: [size], body: [] }
+  const r = chartRow(system, size, charts)
   if (!r) return { lead: [size, MISSING], body: [MISSING] }
   const [a, b] = r.fitsChestCm
   return { lead: [size, String(r.chestIn)], body: [`${formatMeasure(a, unit)}–${formatMeasure(b, unit)}`] }
 }
 
 function headings(system: SizeSystem): { lead: string[]; body: string[] } {
-  return system === 'shirt' ? { lead: ['Size', 'Indian size'], body: ['Fits chest'] } : { lead: ['Size'], body: [] }
+  return CHART_OF[system] ? { lead: ['Size', 'Indian size'], body: ['Fits chest'] } : { lead: ['Size'], body: [] }
 }
 
 /**
- * The size guide table for a product: its sizes with their UK and EU equivalents, the body
+ * The size guide table for a product: its sizes with their Indian equivalents, the body
  * measurements each size fits, and the garment's own measurements laid flat. Null for one-size
  * products, which have nothing to chart.
  */
@@ -288,7 +293,7 @@ export function measurePointNote(label: string): MeasureNote | null {
 
 /** How to take the body measurement a size system is charted by (wording as /help/size-guide). */
 export function bodyMeasureNotes(system: SizeSystem): MeasureNote[] {
-  if (system !== 'shirt') return []
+  if (!CHART_OF[system]) return []
   return [
     {
       name: 'Chest',
@@ -333,15 +338,15 @@ export function defaultHeightBand(): HeightBand {
   return HEIGHT_BANDS.find((band) => band.id === '175-180')!
 }
 
-/** Whether a size system has a scale to step along: shirt sizes do, one size does not. */
+/** Whether a size system has a scale to step along: shirt and T-shirt sizes do, one size does not. */
 export function hasSizeFinder(system: SizeSystem, sizes: readonly string[]): boolean {
-  return system === 'shirt' && sizes.length > 1
+  return CHART_OF[system] !== undefined && sizes.length > 1
 }
 
 /** The sizes a shopper can say they usually wear, each with its Indian size beneath ("M", "40"). */
 export function usualSizeOptions(system: SizeSystem, sizes: readonly string[], charts: BodyCharts = STARTING_BODY_CHARTS): { size: string; note: string | null }[] {
   return sizes.map((size) => {
-    const row = system === 'shirt' ? shirtRow(size, charts) : undefined
+    const row = chartRow(system, size, charts)
     return { size, note: row ? String(row.chestIn) : null }
   })
 }
