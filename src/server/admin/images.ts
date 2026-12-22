@@ -30,7 +30,9 @@ import { refusalFor, type StaffViewer } from './session'
  * a JPEG at quality 86 with no camera metadata (no location), through the file storage
  * (src/server/storage). The width and height stored are the saved file's.
  *
- * Photographs belong to the colour they show (design/STITCHFORD.md §4.5), or to every colour. Each
+ * Photographs belong to the colour they show (design/STITCHFORD.md §4.5), or to every colour. While
+ * a product has one colour they are that colour's, whatever the form says, so a second colour never
+ * shows them as its own; a technical drawing stays for every colour. Each
  * colour, and the product for every colour, has one main photograph (cards, the bag, and the first
  * of that colour's gallery) and one second view; choosing either for a photograph moves the previous
  * one of the same colour to the gallery. While a product is in the shop its last main photograph
@@ -78,6 +80,27 @@ async function colourProblem(tx: Tx, productId: number, colourId: number | null)
   if (colourId == null) return null
   const [colour] = await tx.select({ id: productColours.id }).from(productColours).where(and(eq(productColours.id, colourId), eq(productColours.productId, productId)))
   return colour ? null : 'Choose one of the product’s colours, or All colours.'
+}
+
+/** The colour a photograph is saved with: the product's only colour, when it has one (a technical drawing stays for every colour), else the colour chosen. */
+async function colourToSave(tx: Tx, productId: number, { role, colourId }: Pick<ImageDetailsInput, 'role' | 'colourId'>): Promise<number | null> {
+  if (role === 'flat' || colourId != null) return colourId
+  const colours = await tx.select({ id: productColours.id }).from(productColours).where(eq(productColours.productId, productId)).limit(2)
+  return colours.length === 1 ? colours[0]!.id : null
+}
+
+/**
+ * Gives a product's photographs without a colour to one of its colours, before a second colour is
+ * added (./products.ts): they show the colour there was. A technical drawing stays for every colour.
+ * Answers how many.
+ */
+export async function givePhotographsTo(tx: Tx, productId: number, colourId: number): Promise<number> {
+  const unassigned = and(eq(productImages.productId, productId), isNull(productImages.colourId), ne(productImages.role, 'flat'))
+  const rows = await tx.select({ role: productImages.role }).from(productImages).where(unassigned)
+  // Product cards show the main photograph for every colour first: it stays the main one.
+  for (const role of SINGLE_ROLES) if (rows.some((r) => r.role === role)) await freeRole(tx, productId, role, colourId, null)
+  if (rows.length) await tx.update(productImages).set({ colourId }).where(unassigned)
+  return rows.length
 }
 
 /**
@@ -133,7 +156,8 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
       if (!locked) return refused(NOT_FOUND)
       const problem = await colourProblem(tx, locked.id, details.colourId)
       if (problem) return { ok: false as const, message: 'Please check the details.', fieldErrors: { colourId: problem } }
-      await freeRole(tx, locked.id, details.role, details.colourId, null)
+      const colourId = await colourToSave(tx, locked.id, details)
+      await freeRole(tx, locked.id, details.role, colourId, null)
       const [{ next } = { next: 0 }] = await tx
         .select({ next: sql<number>`coalesce(max(${productImages.sort}), -1)::int + 1` })
         .from(productImages)
@@ -142,7 +166,7 @@ export async function addImage(staff: Staff, slug: string, bytes: Uint8Array, de
         .insert(productImages)
         .values({
           productId: locked.id,
-          colourId: details.colourId,
+          colourId,
           role: details.role,
           src: url,
           width: processed.photo.width,
@@ -199,10 +223,11 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
         fieldErrors: { role: 'Set another photograph as the main one first.' },
       }
     }
-    await freeRole(tx, product.id, details.role, details.colourId, image.id)
+    const colourId = await colourToSave(tx, product.id, details)
+    await freeRole(tx, product.id, details.role, colourId, image.id)
     await tx
       .update(productImages)
-      .set({ role: details.role, colourId: details.colourId, alt: details.alt, caption: details.caption })
+      .set({ role: details.role, colourId, alt: details.alt, caption: details.caption })
       .where(eq(productImages.id, image.id))
     if (details.role === 'main' && image.role !== 'main') await putFirst(tx, product.id, image.id)
     await touch(tx, product.id)
@@ -212,7 +237,7 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
       ...(image.role !== details.role ? { role: { from: image.role, to: details.role } } : {}),
       ...(image.alt !== details.alt ? { alt: true } : {}),
       ...(image.caption !== details.caption ? { caption: true } : {}),
-      ...(image.colourId !== details.colourId ? { colourId: { from: image.colourId, to: details.colourId } } : {}),
+      ...(image.colourId !== colourId ? { colourId: { from: image.colourId, to: colourId } } : {}),
     })
     return { ok: true as const, message: 'Photograph saved.' }
   })

@@ -38,6 +38,7 @@ import {
 import { priceStateOf, recordedPrices, recordOffering, recordPrice, recordPublished, recordWithdrawn, type RecordedPrice } from '../price-history'
 import { getSizeCharts } from '../site'
 import { auditLabel, recordAction, type AuditEntry } from './audit'
+import { givePhotographsTo } from './images'
 import { can, type Permission } from './permissions'
 import { refusalFor, type StaffViewer } from './session'
 import { notifyBackInStock, piecesToPack } from './stock'
@@ -708,7 +709,10 @@ function statusWords(status: ProductStatus): string {
 
 /* ───────────────────────── Colours and sizes ───────────────────────── */
 
-/** Adds a colour with every size the product has (no stock yet). Needs products.edit. */
+/**
+ * Adds a colour with every size the product has (no stock yet). Photographs without a colour go to
+ * the colour there was, so the new one does not show them as its own. Needs products.edit.
+ */
 export async function addColour(staff: Staff, slug: string, colour: { name: string; hex: string }): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
@@ -721,6 +725,7 @@ export async function addColour(staff: Staff, slug: string, colour: { name: stri
     }
     if (colours.length >= 12) return refused('A product can have up to 12 colours.')
     const sizes = await sizesOf(tx, product.id)
+    if (colours.length === 1) await givePhotographsTo(tx, product.id, colours[0]!.id)
     const [row] = await tx
       .insert(productColours)
       .values({ productId: product.id, name: colour.name, hex: colour.hex, sort: (colours.at(-1)?.sort ?? -1) + 1 })

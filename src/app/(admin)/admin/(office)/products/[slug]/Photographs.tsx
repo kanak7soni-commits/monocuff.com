@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from 'react'
 import { moveImageAction, removeImageAction, updateImageAction } from '@/app/actions/admin/products'
 import { IMAGE_MAX_BYTES, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, IMAGE_TYPES, type ImageRole } from '@/lib/admin-products'
 import type { AdminResult } from '@/lib/admin-result'
+import { galleryForColour } from '@/lib/product-page'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
 import { Button } from '@/ui/Button'
@@ -47,8 +48,18 @@ const CAPTION_HINT = 'Shown under the photograph on the product page.'
  */
 export function Photographs({ slug, productName, images, colours, editable, inShop }: PhotographsProps) {
   const hasMain = images.some((i) => i.role === 'main')
+  const without = images.length ? coloursWithoutPhotographs(images, colours) : []
   return (
     <div className={styles.photos}>
+      {without.length ? (
+        <ul className={styles.photoNotes} aria-label="Colours without photographs">
+          {without.map(({ colour, shows }) => (
+            <li key={colour}>
+              {colour} has no photographs. {shows ? `Customers who choose it see ${shows}, with the words “Shown in ${shows}.”` : 'Customers who choose it see the photographs for all colours.'}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {images.length ? (
         <ol className={styles.photoGrid} aria-label={`Photographs of ${productName}`}>
           {images.map((image, index) => (
@@ -71,6 +82,18 @@ export function Photographs({ slug, productName, images, colours, editable, inSh
       {editable ? <UploadForm slug={slug} colours={colours} hasMain={hasMain} /> : null}
     </div>
   )
+}
+
+/** The colours with no photograph of their own, and the colour the product page shows in their place (as galleryForColour chooses it). */
+function coloursWithoutPhotographs(images: PhotographItem[], colours: { id: number; name: string }[]): { colour: string; shows: string | null }[] {
+  if (colours.length < 2) return []
+  const order = colours.map((c) => c.id)
+  return colours
+    .filter((c) => !images.some((i) => i.colourId === c.id && i.role !== 'flat'))
+    .map((c) => {
+      const { shownColourId } = galleryForColour(images, c.id, order)
+      return { colour: c.name, shows: colours.find((other) => other.id === shownColourId)?.name ?? null }
+    })
 }
 
 function colourName(colours: { id: number; name: string }[], id: number | null) {

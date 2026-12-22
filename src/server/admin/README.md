@@ -209,10 +209,15 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   (`fileStorage()`: local disk under public/uploads, or `UPLOAD_DIR`; served by
   `src/app/uploads/[...path]/route.ts` once a production server is running). Alt text is required
   and checked (`altTextProblem`). The main photograph leads the gallery; a product in the shop keeps
-  one. Removing a photograph never deletes the file: orders show what they were sold with.
+  one. Removing a photograph never deletes the file: orders show what they were sold with. While a
+  product has one colour its photographs are that colour's (a technical drawing stays for every
+  colour); adding a second colour first gives it any without a colour (`givePhotographsTo`), and
+  the product's page says which colours have none and what customers see instead.
 - **Stock** (`stock.ts`, action in `src/app/actions/admin/stock.ts`): `listStock`, `stockCounts`,
   `getStockVariant(id)` (with its ledger), `adjustStock` (received, damaged or lost, or a count,
-  refused when the stock moved since the form was opened; any adjustment that leaves the size in
+  from which the pieces sold and still to
+  be packed are taken off; refused when the stock, or what is still to be packed, moved since the form
+  was opened; any adjustment that leaves the size in
   stock answers its waiting Notify me requests). **`notifyBackInStock(tx, variantIds)`**
   (src/server/back-in-stock.ts, re-exported by stock.ts) sends the back-in-stock message
   (`sendBackInStock` in src/server/messages.ts) once per customer and size to the waiting Notify me

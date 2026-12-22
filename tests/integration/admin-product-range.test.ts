@@ -1,21 +1,24 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
+import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { createProductAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
+import { galleryForColour } from '@/lib/product-page'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'
+import { addImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
-import { addSize } from '@/server/admin/products'
+import { addColour, addSize, getOfficeProduct } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
 import { addToBag, getCart } from '@/server/cart'
 import { getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, orderLines, orders, productColours, products, rateLimitHits, staff, variants } from '@/server/db/schema'
+import { categories, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, variants } from '@/server/db/schema'
 import { placeOrder } from '@/server/orders'
 import { getWishlistView } from '@/server/shopper'
 import { addToWishlist } from '@/server/wishlist'
@@ -105,6 +108,18 @@ async function detailsFields(changes: Record<string, string> = {}): Promise<Reco
   }
 }
 
+/** Adds a draft with one colour, Sky, and answers its address. */
+async function newDraft(slug: string, sizes = 'S, M, L', changes: Record<string, string> = {}) {
+  const name = slug.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+  const result = await as('manager', async () =>
+    createProductAction(null, form({ ...(await detailsFields({ name, ...changes })), slug, price: '1,099', salePrice: '', colourName: 'Sky', colourHex: '#bfd3e6', sizes })),
+  )
+  expect(result).toMatchObject({ ok: true, slug })
+  return slug
+}
+
+const photograph = () => sharp({ create: { width: 1200, height: 1800, channels: 3, background: '#334455' } }).jpeg().toBuffer()
+
 const checkoutDetails = {
   mobile: '9876543210',
   email: 'shopper@example.in',
@@ -184,5 +199,58 @@ describe('a size is named wherever a customer meets it', () => {
     } finally {
       expect(await save(before.value as SizeCharts, before.info.version + 1)).toMatchObject({ ok: true })
     }
+  })
+})
+
+/* ───────────────────────── Photographs ───────────────────────── */
+
+describe('a photograph belongs to its colour', () => {
+  const words = (view: string) => ({ alt: `The Colour Shirt in sky, seen from the ${view}`, caption: null })
+
+  it('goes to the only colour there is, and stays there when a second colour is added', async () => {
+    const slug = await newDraft('the-colour-shirt')
+    const manager = await actor('manager')
+    expect(await addImage(manager, slug, await photograph(), { ...words('front'), role: 'main', colourId: null })).toMatchObject({ ok: true })
+    expect(await addImage(manager, slug, await photograph(), { ...words('drawing'), role: 'flat', colourId: null })).toMatchObject({ ok: true })
+    const one = (await getOfficeProduct(slug))!
+    const sky = one.colours[0]!.id
+    expect(one.images.map((i) => [i.role, i.colourId])).toEqual([['main', sky], ['flat', null]])
+    // Editing its words keeps it there; the drawing stays for every colour.
+    expect(await updateImage(manager, slug, one.images[0]!.id, { ...words('front, close to'), role: 'main', colourId: null })).toMatchObject({ ok: true })
+    expect((await getOfficeProduct(slug))!.images.map((i) => i.colourId)).toEqual([sky, null])
+
+    // One left without a colour by an older version goes to the first colour, and keeps the lead on cards.
+    const older = await db.insert(productImages).values({ productId: one.id, role: 'main', src: '/media/older.jpg', width: 1200, height: 1800, alt: 'Older', sort: 5 }).returning({ id: productImages.id })
+    expect(await addColour(manager, slug, { name: 'Sage', hex: '#B7C4AE' })).toMatchObject({ ok: true })
+    const two = (await getOfficeProduct(slug))!
+    expect(two.images.map((i) => [i.id === older[0]!.id, i.role, i.colourId])).toEqual([[false, 'gallery', sky], [false, 'flat', null], [true, 'main', sky]])
+
+    // The new colour has none of its own: the shop says which colour it shows, and does not pass one off as the other.
+    const sage = two.colours[1]!.id
+    expect(galleryForColour(two.images, sage, [sky, sage]).shownColourId).toBe(sky)
+    // With several colours, All colours is a choice again.
+    expect(await addImage(manager, slug, await photograph(), { ...words('side'), role: 'gallery', colourId: null })).toMatchObject({ ok: true })
+    expect((await getOfficeProduct(slug))!.images.at(-1)!.colourId).toBeNull()
+  })
+
+  it('is given to the first colour in products already stored, by the content SQL, once and for all', async () => {
+    const run = () => db.execute(sql.raw(readFileSync(join(process.cwd(), 'scripts/sql/products-content.sql'), 'utf8')))
+    const single = await newDraft('the-stored-shirt', 'S')
+    const several = await newDraft('the-stored-pair', 'S')
+    const manager = await actor('manager')
+    await addColour(manager, several, { name: 'Sage', hex: '#B7C4AE' })
+    const ids = { single: (await getOfficeProduct(single))!, several: (await getOfficeProduct(several))! }
+    const image = { src: '/media/a.jpg', width: 1200, height: 1800, alt: 'Stored' }
+    await db.insert(productImages).values([
+      { ...image, productId: ids.single.id, role: 'main', sort: 0 },
+      { ...image, productId: ids.single.id, role: 'flat', sort: 1 },
+      { ...image, productId: ids.several.id, role: 'main', sort: 0 },
+    ])
+    const mixed = (await getOfficeProduct('the-colour-shirt'))!.images.map((i) => i.colourId)
+    await run()
+    await run()
+    expect((await getOfficeProduct(single))!.images.map((i) => i.colourId)).toEqual([ids.single.colours[0]!.id, null])
+    expect((await getOfficeProduct(several))!.images.map((i) => i.colourId)).toEqual([ids.several.colours[0]!.id])
+    expect((await getOfficeProduct('the-colour-shirt'))!.images.map((i) => i.colourId)).toEqual(mixed)
   })
 })
