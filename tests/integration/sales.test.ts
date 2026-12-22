@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, gt } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
 import { changeProductsAction, clearSaleDatesAction, endSaleAction, setSaleAction, type BulkResult } from '@/app/actions/admin/bulk'
@@ -12,7 +12,7 @@ import { listSales, saleCandidates } from '@/server/admin/sales'
 import { addToBag, getCart } from '@/server/cart'
 import { getProduct } from '@/server/catalog'
 import { db } from '@/server/db/client'
-import { categories, productPrices, products, rateLimitHits, staff, variants } from '@/server/db/schema'
+import { categories, notifyRequests, productPrices, products, rateLimitHits, staff, staffActions, variants } from '@/server/db/schema'
 import { getCollection, getListingPage } from '@/server/listing'
 import { lifeUntil, settleSales } from '@/server/sale-dates'
 
@@ -201,6 +201,25 @@ describe('one change to several products', () => {
     expect(await getProduct(LINEN)).toBeNull()
     await act(changeProductsAction, { change: 'category', categoryId: String(before.categoryId), products: LINEN })
     expect(await getProduct(LINEN)).not.toBeNull()
+  })
+
+  it('tells the customers waiting for a size when it moves out of a hidden category', async () => {
+    const TEE = 'the-crew-neck-t-shirt'
+    const before = await row(TEE)
+    const idOf = async (slug: string) => String((await db.select().from(categories).where(eq(categories.slug, slug)))[0]!.id)
+    const [size] = await db.select().from(variants).where(and(eq(variants.productId, before.id), gt(variants.stock, 0)))
+    await db.insert(notifyRequests).values({ variantId: size!.id, contact: 'waiting@example.in' })
+    const waiting = async () => (await db.select().from(notifyRequests).where(eq(notifyRequests.contact, 'waiting@example.in')))[0]!.notifiedAt
+    expect(await act(changeProductsAction, { change: 'category', categoryId: await idOf('oxford-shirts'), products: TEE })).toMatchObject({ ok: true, message: 'The Crew Neck T-Shirt moved to Oxford shirts. 1 message has been queued for a customer to say it is in stock.' })
+    expect(await waiting()).not.toBeNull()
+    const [entry] = await db.select().from(staffActions).where(eq(staffActions.entityId, TEE)).orderBy(desc(staffActions.id)).limit(1)
+    expect(entry).toMatchObject({ action: 'product.updated', detail: { changed: ['categoryId'], notified: 1 } })
+
+    // Still nobody to tell while its new category is hidden, or when it was in the shop already.
+    await db.update(notifyRequests).set({ notifiedAt: null }).where(eq(notifyRequests.contact, 'waiting@example.in'))
+    expect(await act(changeProductsAction, { change: 'category', categoryId: await idOf('linen-shirts'), products: TEE })).toMatchObject({ ok: true, message: 'The Crew Neck T-Shirt moved to Linen shirts.' })
+    expect(await act(changeProductsAction, { change: 'category', categoryId: String(before.categoryId), products: TEE })).toMatchObject({ ok: true, message: expect.stringMatching(/hidden from the shop, and the product with it\.$/) })
+    expect(await waiting()).toBeNull()
   })
 
   it('adds products to New in and takes them out', async () => {

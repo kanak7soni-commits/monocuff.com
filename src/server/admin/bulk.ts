@@ -3,12 +3,12 @@ import 'server-only'
 import { eq } from 'drizzle-orm'
 import type { ProductStatus } from '@/lib/admin-products'
 import type { ProductOutcome } from '@/lib/admin-result'
+import { queuedMessages } from '../back-in-stock'
 import { db } from '../db/client'
 import { categories, products } from '../db/schema'
-import { recordOffering } from '../price-history'
 import { recordAction } from './audit'
 import { can } from './permissions'
-import { lockProduct, setProductStatus, type Staff } from './products'
+import { lockProduct, recordCategoryChange, setProductStatus, type Staff } from './products'
 import { forEachProduct } from './sales'
 
 /*
@@ -36,7 +36,9 @@ async function saveOne(staff: Staff, slug: string, change: Exclude<BulkChange, {
     if (!product) return { ok: false, message: 'It could not be found.' }
     const save = async (set: Partial<Pick<typeof product, 'categoryId' | 'isNew'>>) => {
       await tx.update(products).set({ ...set, version: product.version + 1 }).where(eq(products.id, product.id))
-      await recordAction(tx, staff, 'product.updated', 'product', slug, { productId: product.id, changed: Object.keys(set) })
+      const notified = set.categoryId === undefined ? 0 : await recordCategoryChange(tx, product, set.categoryId)
+      await recordAction(tx, staff, 'product.updated', 'product', slug, { productId: product.id, changed: Object.keys(set), ...(notified ? { notified } : {}) })
+      return notified
     }
     if (change.kind === 'new-in') {
       const { isNew } = change
@@ -47,9 +49,8 @@ async function saveOne(staff: Staff, slug: string, change: Exclude<BulkChange, {
     const [category] = await tx.select().from(categories).where(eq(categories.id, change.categoryId))
     if (!category) return { ok: false, message: 'The category could not be found. Please reload the page.' }
     if (product.categoryId === category.id) return { ok: true, message: `${product.name} is already in ${category.name}.` }
-    await save({ categoryId: category.id })
-    // Moved to a hidden category it leaves the shop, and to one that is shown it goes on sale: its record of prices follows.
-    await recordOffering(tx, { ...product, categoryId: category.id })
-    return { ok: true, message: `${product.name} moved to ${category.name}.${category.hidden ? ' The category is hidden from the shop, and the product with it.' : ''}` }
+    const notified = await save({ categoryId: category.id })
+    const told = notified ? ` ${queuedMessages(notified)} to say it is in stock.` : ''
+    return { ok: true, message: `${product.name} moved to ${category.name}.${category.hidden ? ' The category is hidden from the shop, and the product with it.' : told}` }
   })
 }

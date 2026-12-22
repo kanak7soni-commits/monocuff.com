@@ -267,7 +267,9 @@ export async function markPackedAction(_previous: AdminResult | null, form: Form
   `cacheLife()`, so it expires at the next boundary. Read prices in a new place the same way.
 - **Several products at once** (`bulk.ts`, `BulkActions.tsx`): `changeProducts` runs the same function as
   each product's own page, one transaction a product, and answers with what was changed and, by name,
-  what was not and why (`ProductOutcome`, `NotChanged.tsx`).
+  what was not and why (`ProductOutcome`, `NotChanged.tsx`). A product given another category, here or
+  in its details, goes through `recordCategoryChange` (products.ts): its record of prices follows, and
+  once it is back in the shop the customers waiting for a size in stock are told.
 - **Spreadsheet** (`spreadsheet.ts`, src/lib/product-sheet.ts, `/admin/products/spreadsheet`): the
   download has one row a size and follows the list's filters; the upload changes prices and stock only.
   `planSheet` works out every change and names the rows to check; `applySheet` makes the plan staff saw
