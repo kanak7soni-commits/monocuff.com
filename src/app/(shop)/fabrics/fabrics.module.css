@@ -65,22 +65,14 @@
     gap: 48px 24px;
   }
 
-  /* Five fabrics share one row, so none is left a row with an empty column beside it. */
+  /* Five columns: five fabrics share one row, so none is left a row with empty columns beside it. */
   .grid.columns5 {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1080px) {
-  .grid {
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  }
-
-  /* Three or four fabrics: that many equal columns, so no track is left empty. */
-  .grid.columns3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
+  /* Three columns, as on tablets, or four: whichever leaves the last row fullest (`fabricIndexForm`). */
   .grid.columns4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -422,11 +414,7 @@
   }
 }
 
-/*
- * "Other fabrics" with four swatches while the shop sells one side (each of Stitchford's five fabrics
- * has four others): four equal columns from 768 px, so neither the tablet's three columns nor the
- * desktop's auto-fill row leaves an empty track (SIDES.md §9, decision 30).
- */
+/* "Other fabrics" with four swatches, the most it shows: four equal columns from 768 px, so the tablet's three leave none alone. */
 @media (min-width: 768px) {
   .grid.othersFour {
     grid-template-columns: repeat(4, minmax(0, 1fr));

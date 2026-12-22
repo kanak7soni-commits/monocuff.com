@@ -329,25 +329,23 @@ describe('a fabric', () => {
     expect(swatchCaption({ name: 'Oxford cotton' }, null)).toBeNull()
   })
 
-  it('lays /fabrics out by count: six or more as built, three to five in equal columns, one or two beside the closing line', () => {
-    // The starting five share one row from 768 px.
+  it('lays /fabrics out by count: in equal columns that leave no short row where it can, one or two beside the closing line', () => {
+    // The starting five share one row from 768 px; with the T-shirts' jersey, two rows of three.
     expect(fabricIndexForm(5)).toEqual({ kind: 'columns', columns: 5 })
-    expect(fabricIndexForm(6)).toEqual({ kind: 'auto' })
-    expect(fabricIndexForm(8)).toEqual({ kind: 'auto' })
+    expect(fabricIndexForm(6)).toEqual({ kind: 'columns', columns: 3 })
+    expect(fabricIndexForm(8)).toEqual({ kind: 'columns', columns: 4 })
     expect(fabricIndexForm(4)).toEqual({ kind: 'columns', columns: 4 })
     expect(fabricIndexForm(3)).toEqual({ kind: 'columns', columns: 3 })
     expect(fabricIndexForm(2)).toEqual({ kind: 'beside' })
     expect(fabricIndexForm(1)).toEqual({ kind: 'beside' })
-    // Six or more keep the sizes as built.
-    expect(fabricIndexSizes({ kind: 'auto' })).toBe('(min-width: 1440px) 245px, (min-width: 1080px) 21vw, (min-width: 768px) 30vw, 46vw')
     expect(fabricIndexSizes({ kind: 'columns', columns: 3 })).toMatch(/^\(min-width: 1440px\) 421px/)
   })
 
-  it('lays "Other fabrics" out in the short form for one to three, as built for four or more', () => {
-    expect(otherFabricsForm(4)).toEqual({ kind: 'auto' })
+  it('lays "Other fabrics" out in the short form for one to three, and in four columns for four', () => {
+    expect(otherFabricsForm(4)).toEqual({ kind: 'four' })
     expect(otherFabricsForm(3)).toEqual({ kind: 'short', count: 3 })
     expect(otherFabricsForm(1)).toEqual({ kind: 'short', count: 1 })
-    expect(otherFabricsForm(0)).toEqual({ kind: 'auto' })
+    expect(otherFabricsForm(0)).toEqual({ kind: 'none' })
   })
 })
 

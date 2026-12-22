@@ -252,47 +252,50 @@ export function fabricWording<F extends { usedFor: string | null; description: s
 /* ───────────────────────── The fabric grids, by count (SIDES.md §9, decision 30) ───────────────────────── */
 
 /**
- * How /fabrics lays out its swatches from 1080 px: six or more in today's auto-fill grid
- * (`auto`), three or four in that many equal columns (`columns`), one or two in the first columns
- * of a three-column grid with the closing line beside them (`beside`). Five (Stitchford's starting
- * fabrics) share one row from 768 px, where three columns would leave two of them a row with an
- * empty column (and four columns at 1080 px one alone). Phones keep two columns whatever the
- * count, and tablets three for every other count.
+ * How /fabrics lays out its swatches from 1080 px: in the three, four or five equal columns that
+ * leave its last row fullest (`columns`; the more columns of two that do as well), so the five
+ * starting fabrics share one row and six, with the T-shirts' jersey shown, make two rows of three;
+ * one or two in the first columns of a three-column grid with the closing line beside them
+ * (`beside`). Phones keep two columns whatever the count; tablets three, or the five.
  */
-export type FabricIndexForm = { kind: 'auto' } | { kind: 'columns'; columns: 3 | 4 | 5 } | { kind: 'beside' }
+export type FabricIndexForm = { kind: 'columns'; columns: 3 | 4 | 5 } | { kind: 'beside' }
 
 export function fabricIndexForm(count: number): FabricIndexForm {
-  if (count === 5) return { kind: 'columns', columns: 5 }
-  if (count >= 5) return { kind: 'auto' }
-  if (count >= 3) return { kind: 'columns', columns: count as 3 | 4 }
-  return { kind: 'beside' }
+  if (count < 3) return { kind: 'beside' }
+  const emptyIn = (columns: number) => (columns - (count % columns)) % columns
+  const columns = ([5, 4, 3] as const).reduce((best, next) => (emptyIn(next) < emptyIn(best) ? next : best))
+  return { kind: 'columns', columns }
+}
+
+/** The most swatches "Other fabrics" shows: two rows of two on phones, one row from 768 px. */
+const OTHER_FABRICS = 4
+
+/**
+ * The fabrics a fabric's page shows under "Other fabrics", in the owner's order. Of more than four, the
+ * four that follow it (after the last, the first), so each page shows its own and every fabric is reached
+ * from another; "All fabrics (n)" leads to the rest.
+ */
+export function otherFabrics<F extends { slug: string }>(fabrics: readonly F[], slug: string): F[] {
+  const at = fabrics.findIndex((fabric) => fabric.slug === slug)
+  const following = [...fabrics.slice(at + 1), ...fabrics.slice(0, Math.max(at, 0))].slice(0, OTHER_FABRICS)
+  return fabrics.filter((fabric) => following.includes(fabric))
 }
 
 /**
  * How a fabric page's "Other fabrics" lays out: one to three in the home band's short form (the
  * heading, a note and "All fabrics (n)" take the columns the swatches leave: two or three of four
- * from 1080 px, one of three from 768 px); four in four equal columns from 768 px (`four`, so no
- * track of the auto-fill row is left empty, SIDES.md decision 30); five or more in the auto-fill row
- * as built.
- *
- * `designed`: whether the four-column form applies. Four other fabrics is the starting content with
- * both sides open (four swatches in five tracks at 1440 px), which must render exactly as it always
- * did, so the fabric page passes `scope.only !== null` and the four-column form is used only while
- * the shop sells one side.
+ * from 1080 px, one of three from 768 px); four in four equal columns from 768 px; none, no section.
  */
-export type OtherFabricsForm = { kind: 'auto' } | { kind: 'four' } | { kind: 'short'; count: 1 | 2 | 3 }
+export type OtherFabricsForm = { kind: 'none' } | { kind: 'four' } | { kind: 'short'; count: 1 | 2 | 3 }
 
-export function otherFabricsForm(count: number, { designed = false }: { designed?: boolean } = {}): OtherFabricsForm {
-  if (count === 4 && designed) return { kind: 'four' }
-  if (count >= 4 || count < 1) return { kind: 'auto' }
-  return { kind: 'short', count: count as 1 | 2 | 3 }
+export function otherFabricsForm(count: number): OtherFabricsForm {
+  if (count < 1) return { kind: 'none' }
+  return count < OTHER_FABRICS ? { kind: 'short', count: count as 1 | 2 | 3 } : { kind: 'four' }
 }
 
 /** The image `sizes` of a swatch in each /fabrics form (the frame's width). */
 export function fabricIndexSizes(form: FabricIndexForm): string {
   switch (form.kind) {
-    case 'auto':
-      return '(min-width: 1440px) 245px, (min-width: 1080px) 21vw, (min-width: 768px) 30vw, 46vw'
     case 'columns':
       if (form.columns === 5) return '(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 16vw, 46vw'
       return form.columns === 3

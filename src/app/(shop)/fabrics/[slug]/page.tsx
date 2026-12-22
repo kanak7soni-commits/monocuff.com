@@ -3,7 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { coverSizes, editorialImage } from '@/lib/images'
-import { otherFabricsForm, swatchAlt, swatchCaption } from '@/lib/site/catalogue'
+import { otherFabrics, otherFabricsForm, swatchAlt, swatchCaption } from '@/lib/site/catalogue'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes, lowStockOf, stockLine } from '@/lib/product-display'
 import { nameInSentence } from '@/lib/listing'
@@ -14,7 +14,6 @@ import { getFabrics, listFabrics, listProducts } from '@/server/catalog'
 import { getCardStock } from '@/server/editorial'
 import { getSettings } from '@/server/site'
 import { photographCredit } from '@/server/site/home'
-import { getShopScope } from '@/server/site/sides'
 import { Breadcrumbs } from '@/ui/Breadcrumbs'
 import { FabricCard, itemCount } from '@/ui/FabricCard'
 import { JsonLd } from '@/ui/JsonLd'
@@ -72,18 +71,17 @@ const FOUR_SIZES = '(min-width: 1440px) 310px, (min-width: 768px) 22vw, 46vw'
 
 const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const
 
-
 export default async function FabricPage({ params }: { params: Promise<{ slug: string }> }) {
   // The fabrics shown (which follow the sides open) are read with the address, so the route's shared
   // shell carries their tags and a side turned off or on shows on the first visit after it.
-  const [{ slug }, fabrics, scope, settings] = await Promise.all([params, getFabrics(), getShopScope(), getSettings()])
+  const [{ slug }, fabrics, settings] = await Promise.all([params, getFabrics(), getSettings()])
   const products = await listProducts({ fabric: slug })
   const fabric = fabrics.find((f) => f.slug === slug)
   if (!fabric) notFound()
   const stock = await getCardStock(products.map((p) => p.id))
   const low = lowStockOf(settings.policies)
-  const others = fabrics.filter((f) => f.slug !== fabric.slug)
-  const othersForm = otherFabricsForm(others.length, { designed: scope.only !== null })
+  const others = otherFabrics(fabrics, fabric.slug)
+  const othersForm = otherFabricsForm(others.length)
   const swatch = swatchOf(fabric)
   const caption = swatchCaption(fabric, await photographCredit(fabric.swatchImage, settings.store.name))
   // The swatch is square from 1080 px (seven twelfths of the page beside the facts) and 4 : 3 below.
@@ -189,7 +187,7 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
             ))}
           </ul>
         </section>
-      ) : others.length ? (
+      ) : othersForm.kind === 'four' ? (
         <section aria-labelledby="fabric-others" className={styles.section}>
           <div className={styles.sectionHead}>
             <h2 id="fabric-others" className={styles.h2}>
@@ -199,10 +197,10 @@ export default async function FabricPage({ params }: { params: Promise<{ slug: s
               All fabrics ({fabrics.length})
             </Link>
           </div>
-          <ul role="list" className={othersForm.kind === 'four' ? `${styles.grid} ${styles.othersFour}` : styles.grid}>
+          <ul role="list" className={`${styles.grid} ${styles.othersFour}`}>
             {others.map((other) => (
               <li key={other.slug}>
-                <FabricCard fabric={other} sizes={othersForm.kind === 'four' ? FOUR_SIZES : undefined} />
+                <FabricCard fabric={other} sizes={FOUR_SIZES} />
               </li>
             ))}
           </ul>

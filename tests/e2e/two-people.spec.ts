@@ -121,6 +121,6 @@ test('a count an order has overtaken is refused with the stock now, and is taken
     await expect(toast(page, /now has 4 in stock\./)).toBeVisible()
   } finally {
     await at(size!.stock)
-    await db`delete from stock_movements where variant_id = ${size!.id} and reason = 'count' and created_at > now() - interval '10 minutes'`
+    await db`delete from stock_movements where variant_id = ${size!.id} and reason = 'correction' and created_at > now() - interval '10 minutes'`
   }
 })

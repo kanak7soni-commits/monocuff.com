@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { sizeCharts } from '@/content/size-charts'
 import { journalGrid } from '@/lib/journal-grid'
 import { isBuilt, newThisWeekForm, railFormKeys, railPlan, searchCategoryForm, type RailKind } from '@/lib/rails'
-import { fabricIndexForm, fabricIndexSizes, otherFabricsForm } from '@/lib/site/catalogue'
+import { fabricIndexForm, fabricIndexSizes, otherFabrics, otherFabricsForm } from '@/lib/site/catalogue'
 import { sizeChartTable, type SizeCharts } from '@/lib/site/size-charts'
 import { searchDescription, searchLede } from '@/lib/sides'
 
@@ -190,26 +190,48 @@ describe('the journal index by count (journalGrid, §11.1)', () => {
 })
 
 describe('the fabric grids by count (§9, decision 30)', () => {
-  it('lays /fabrics out from 1080 px: auto-fill for six or more, that many columns for three to five, beside for one or two', () => {
+  it('lays /fabrics out from 1080 px in the columns that leave its last row fullest, beside the closing line for one or two', () => {
     // Five, the shop's shirt fabrics: one row from 768 px (16vw at 834 px, 245 px at 1440 px).
     expect(fabricIndexForm(5)).toEqual({ kind: 'columns', columns: 5 })
     expect(fabricIndexSizes(fabricIndexForm(5))).toBe('(min-width: 1440px) 245px, (min-width: 1080px) 17vw, (min-width: 768px) 16vw, 46vw')
-    expect(fabricIndexForm(6)).toEqual({ kind: 'auto' })
-    expect(fabricIndexForm(4)).toEqual({ kind: 'columns', columns: 4 })
-    expect(fabricIndexForm(3)).toEqual({ kind: 'columns', columns: 3 })
-    expect(fabricIndexForm(2)).toEqual({ kind: 'beside' })
-    expect(fabricIndexForm(1)).toEqual({ kind: 'beside' })
+    // Six, with the T-shirts' jersey shown: two rows of three.
+    expect(fabricIndexForm(6)).toEqual({ kind: 'columns', columns: 3 })
+    const columnsOf = (count: number) => {
+      const form = fabricIndexForm(count)
+      return form.kind === 'columns' ? form.columns : form.kind
+    }
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15].map(columnsOf)).toEqual(['beside', 'beside', 3, 4, 5, 3, 4, 4, 3, 5, 4, 4, 5, 5])
+    // Never more than one or two short of a full row.
+    for (let count = 3; count <= 40; count++) {
+      const columns = Number(columnsOf(count))
+      expect((columns - (count % columns)) % columns, `${count} fabrics`).toBeLessThanOrEqual(2)
+    }
     // Three columns at 1440 px are 421 px wide (§9).
     expect(fabricIndexSizes(fabricIndexForm(3)).startsWith('(min-width: 1440px) 421px')).toBe(true)
   })
 
-  it('gives "Other fabrics" the short form for one to three, and four columns for four only in a one-side shop', () => {
-    expect(otherFabricsForm(2, { designed: true })).toEqual({ kind: 'short', count: 2 })
-    expect(otherFabricsForm(3, { designed: true })).toEqual({ kind: 'short', count: 3 })
-    expect(otherFabricsForm(4, { designed: true })).toEqual({ kind: 'four' })
-    // Both sides open: the starting content's four other fabrics keep the row they always had.
-    expect(otherFabricsForm(4)).toEqual({ kind: 'auto' })
-    expect(otherFabricsForm(5, { designed: true })).toEqual({ kind: 'auto' })
+  it('gives "Other fabrics" the short form for one to three, four columns for four, and nothing for none', () => {
+    expect([0, 1, 2, 3, 4].map((count) => otherFabricsForm(count))).toEqual([
+      { kind: 'none' },
+      { kind: 'short', count: 1 },
+      { kind: 'short', count: 2 },
+      { kind: 'short', count: 3 },
+      { kind: 'four' },
+    ])
+  })
+
+  it('shows four other fabrics at most, those that follow the page’s own, in the owner’s order', () => {
+    const fabrics = ['oxford', 'poplin', 'linen', 'denim', 'chambray', 'jersey'].map((slug) => ({ slug }))
+    const slugs = (own: string, shown = fabrics) => otherFabrics(shown, own).map((fabric) => fabric.slug)
+    expect(slugs('oxford')).toEqual(['poplin', 'linen', 'denim', 'chambray'])
+    expect(slugs('poplin')).toEqual(['linen', 'denim', 'chambray', 'jersey'])
+    expect(slugs('chambray')).toEqual(['oxford', 'poplin', 'linen', 'jersey'])
+    expect(slugs('jersey')).toEqual(['oxford', 'poplin', 'linen', 'denim'])
+    // Every fabric is reached from another's page.
+    expect(new Set(fabrics.flatMap((fabric) => slugs(fabric.slug))).size).toBe(6)
+    // Five or fewer: all the others, as before.
+    expect(slugs('denim', fabrics.slice(0, 5))).toEqual(['oxford', 'poplin', 'linen', 'chambray'])
+    expect(slugs('oxford', fabrics.slice(0, 1))).toEqual([])
   })
 })
 

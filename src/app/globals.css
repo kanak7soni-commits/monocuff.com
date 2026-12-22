@@ -147,9 +147,10 @@ legend {
   white-space: nowrap;
 }
 
-/* Tabular figures only for digit-only spans: sizes, quantities, measurements, order numbers. */
+/* Tabular figures only for digit-only spans: sizes, quantities, measurements, telephone numbers. A line never breaks inside one. */
 .num {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* A word a line must not break inside, such as "T-shirt" (src/ui/Typeset). */

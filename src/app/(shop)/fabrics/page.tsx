@@ -25,10 +25,9 @@ const FABRIC_GUIDE = 'oxford-poplin-or-linen'
 
 /*
  * The swatch grid follows how many fabrics there are (SIDES.md §9, decision 30, and
- * `fabricIndexForm`): two columns on phones whatever the count; five in one row from 768 px;
- * otherwise three columns on tablets and, from 1080 px, six or more in as many 210 px columns as
- * fit, three or four in that many equal columns, and one or two in the first columns of a
- * three-column grid with the closing line beside them in the last.
+ * `fabricIndexForm`): two columns on phones whatever the count; from 1080 px the three, four or five
+ * columns that leave the last row fullest (five of them from 768 px, otherwise three columns on
+ * tablets), and one or two fabrics in the first columns of three with the closing line beside them.
  */
 
 /** Shop by fabric: every fabric we use, as photographed swatches, each leading to its page. */
@@ -36,7 +35,7 @@ export default async function FabricsPage() {
   const [fabrics, guide] = await Promise.all([getFabrics(), getStory(FABRIC_GUIDE)])
   const form = fabricIndexForm(fabrics.length)
   const sizes = fabricIndexSizes(form)
-  const formClass = form.kind === 'columns' ? styles[`columns${form.columns}`] : form.kind === 'beside' ? styles.beside : ''
+  const formClass = form.kind === 'columns' ? styles[`columns${form.columns}`] : styles.beside
   return (
     <div className={`page-width ${styles.page}`}>
       <header className={styles.header}>
@@ -46,7 +45,7 @@ export default async function FabricsPage() {
         </p>
       </header>
       <div className={form.kind === 'beside' ? styles.besideFrame : undefined}>
-        <ul role="list" className={formClass ? `${styles.grid} ${formClass}` : styles.grid}>
+        <ul role="list" className={`${styles.grid} ${formClass}`}>
           {fabrics.map((fabric, index) => (
             <li key={fabric.slug}>
               <FabricCard fabric={fabric} headingLevel={2} sizes={sizes} eager={index < 4} />

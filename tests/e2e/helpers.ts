@@ -97,6 +97,70 @@ export async function expectProfessionalCopy(page: Page) {
   }
 }
 
+/** The rails and bands of cards on the shop's pages, by the id of their heading. */
+export const RAILS = ['complete-the-look', 'you-may-also-like', 'home-fabric', 'home-new', 'shop-the-story', 'fabric-others'] as const
+
+/** Nothing scrolls sideways. */
+export async function expectNoOverflow(page: Page, where: string) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow, `${where} scrolls sideways`).toBeLessThanOrEqual(0)
+}
+
+/**
+ * The band's last row of cards reaches the band's right edge, or sits beside the band's words (a
+ * designed short form): no empty column is left at the right. Cards are the list items with a
+ * photograph; Read next and the heading are not cards.
+ */
+export async function expectNoEmptyColumn(band: Locator, where: string) {
+  if (!(await band.count())) return
+  const result = await band.first().evaluate((section) => {
+    const box = section.getBoundingClientRect()
+    const right = box.right - parseFloat(getComputedStyle(section).paddingRight)
+    const cards = [...section.querySelectorAll('li')]
+      .filter((li) => li.querySelector('img') && !li.closest('aside'))
+      .map((li) => li.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+    if (!cards.length) return null
+    const lastTop = Math.max(...cards.map((r) => r.top))
+    const lastRow = cards.filter((r) => Math.abs(r.top - lastTop) < 4)
+    const rowRight = Math.max(...lastRow.map((r) => r.right))
+    const rowBottom = Math.max(...lastRow.map((r) => r.bottom))
+    // Words beside the last row (the one-card forms that put the card left and the words right).
+    const besideWords = [...section.querySelectorAll('h2, p, a, button')].some((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.left >= rowRight - 1 && r.top < rowBottom && r.bottom > lastTop
+    })
+    return { right, rowRight, besideWords, cards: cards.length }
+  })
+  if (!result) return
+  if (result.besideWords) return
+  expect(Math.abs(result.right - result.rowRight), `${where}: the last row of ${result.cards} ends ${Math.round(result.right - result.rowRight)} px short`).toBeLessThanOrEqual(2)
+}
+
+/**
+ * Every photograph in the band is drawn no wider than the photograph it fetched (§23.3, sharpness):
+ * the width the chosen `srcset` candidate was made for (`w` in the image address) covers its drawn
+ * width at the device's pixel ratio, so a card the short-row rule widened does not show a blurred
+ * photograph fetched for a narrower `sizes`. Each photograph is brought into view so a lazy one loads.
+ */
+export async function expectSharpPhotographs(band: Locator, where: string) {
+  if (!(await band.count())) return
+  const images = band.first().locator('img[srcset]')
+  const count = await images.count()
+  for (let i = 0; i < count; i++) {
+    const image = images.nth(i)
+    if (!(await image.isVisible())) continue
+    await image.scrollIntoViewIfNeeded()
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: `${where}: photograph ${i + 1} loads` }).toBe(true)
+    const drawn = await image.evaluate((img: HTMLImageElement) => {
+      const fetched = Number(new URL(img.currentSrc, location.href).searchParams.get('w'))
+      return { fetched, needed: img.getBoundingClientRect().width * devicePixelRatio, alt: img.alt.slice(0, 40) }
+    })
+    if (!drawn.fetched) continue
+    expect(drawn.fetched, `${where}: "${drawn.alt}" drawn ${Math.round(drawn.needed)} px wide from a ${drawn.fetched} px photograph`).toBeGreaterThanOrEqual(Math.floor(drawn.needed))
+  }
+}
+
 export async function closeDb() {
   await sql.end()
 }

@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import postgres from 'postgres'
+import { closeDb, expectNoEmptyColumn, expectNoOverflow, expectProfessionalCopy, expectSharpPhotographs, RAILS } from './helpers'
 
 /*
  * The T-shirts section (design/STITCHFORD.md §4.6) at 1440 px (desktop) and 390 px (phone), on a
  * production build: complete in the starting catalogue and hidden, so nothing on the shop leads to
  * it or mentions it; shown by the owner with one button in Catalogue, Categories, and at once in
  * the menu, on its own page, in search, in the size guide and in the bag; hidden again, and gone
- * from the shop at once, with the bag saying what is no longer available. The test leaves the
- * section hidden, as it was.
+ * from the shop at once, with the bag saying what is no longer available. While it is shown, every
+ * page that gains T-shirts keeps its layout: full rows, sharp photographs, nothing scrolling
+ * sideways, and the shop's own words. The test leaves the section hidden, as it was.
  */
 
 const db = postgres(process.env.TEST_DATABASE_URL ?? 'postgres://tenter:tenter@127.0.0.1:5432/tenter_test', { max: 1 })
@@ -31,6 +33,7 @@ test.afterAll(async ({ browser }) => {
     await context.close()
   }
   await db.end()
+  await closeDb()
 })
 
 async function signIn(page: Page) {
@@ -75,7 +78,7 @@ async function expectOffTheShop(shop: Page, isPhone: boolean) {
 }
 
 test('T-shirts: hidden to start with, shown and hidden again by the owner', async ({ page, browser }, testInfo) => {
-  test.setTimeout(150_000)
+  test.setTimeout(300_000)
   const isPhone = testInfo.project.name === 'phone'
   const shop = await browser.newPage({ viewport: page.viewportSize() ?? undefined })
   expect(await isHidden()).toBe(true)
@@ -91,6 +94,21 @@ test('T-shirts: hidden to start with, shown and hidden again by the owner', asyn
   for (const name of T_SHIRTS) await expect(shop.getByRole('main').getByRole('link', { name: new RegExp(name) }).first()).toBeVisible()
   await shop.goto('/search?q=crew+neck')
   await expect(shop.getByRole('main').getByRole('link', { name: /The Crew Neck T-Shirt/ }).first()).toBeVisible()
+
+  // The pages it joins keep their layout.
+  for (const path of [...ADDRESSES, '/', '/men', '/men/new-in', '/men/oxford-shirts', '/fabrics', '/search?q=t-shirt', '/help/size-guide']) {
+    await shop.goto(path)
+    await shop.waitForLoadState('networkidle')
+    await expectNoOverflow(shop, path)
+    await expectProfessionalCopy(shop)
+    for (const id of RAILS) {
+      const rail = shop.locator(`section[aria-labelledby="${id}"]`)
+      await expectNoEmptyColumn(rail, `${path} #${id}`)
+      await expectSharpPhotographs(rail, `${path} #${id}`)
+    }
+    // Below 768 px /fabrics keeps two columns whatever the count.
+    if (path === '/fabrics' && !isPhone) await expectNoEmptyColumn(shop.getByRole('main').locator('ul[role="list"]').first(), path)
+  }
 
   // Its own size guide, on the page and on a product.
   await shop.goto('/help/size-guide')

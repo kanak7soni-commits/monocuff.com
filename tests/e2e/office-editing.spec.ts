@@ -339,8 +339,8 @@ test('on a phone, filters and a product’s choices read in full, and the small 
   for (const count of await counts.all()) {
     for (const [dx, dy] of [[0, -18], [0, 18], [-15, 0]] as const) expect(await missedBy(count, dx, dy), `${await count.textContent()} ${dx},${dy}`).toBe('')
   }
-  // The sections' text links (View stock, Edit details) keep their look but are 44 px tall to a finger.
-  for (const link of [page.getByRole('link', { name: 'View stock' }), page.getByRole('link', { name: 'Edit details of The Pinstripe Shirt' })]) {
+  // The sections' text links (Update stock, Edit details) keep their look but are 44 px tall to a finger.
+  for (const link of [page.getByRole('link', { name: 'Update stock' }), page.getByRole('link', { name: 'Edit details of The Pinstripe Shirt' })]) {
     await expect(link).toBeVisible()
     for (const [dx, dy] of [[0, -18], [0, 18]] as const) expect(await missedBy(link, dx, dy), `${await link.textContent()} ${dx},${dy}`).toBe('')
   }

@@ -841,13 +841,13 @@ download in the audit log.
 | `/admin/settings/appearance` | everyone reads; owners change | `AppearanceEditor`: the colours in five groups, each a swatch, its name, where it shows in the shop's words (`ROLE_WORDS`), a colour input and its code to type (`colourCode`, with or without #); Buttons is the ink until it has a colour of its own, and the words on filled buttons are the light surface or the ink, whichever reads better (`appearanceStyle`); "Restore default …" and "Restore default colours"; the contrast check of every pair, live (`CONTRAST_PAIRS` in src/lib/site/contrast.ts: text 4.5 to 1 and borders 3 to 1 on each ground they are drawn on; a filled button is measured by how far its colour looks from what is behind it, `colourDifference`, so a yellow passes and a pale grey does not); the house typeface, each face shown in itself; the wordmark's spacing; a preview of the shop's parts in the edited palette (sticky from 1080 px); versions with Restore |
 | `/admin/newsletter` | managers and owners (assistants are sent to the no-access page) | Counts, Download (the list as filtered), search by address and dates, who receives it, who left; Remove, asked first; the empty state |
 
-**The fabric pages by count** (SIDES.md §9, decision 30; `fabricIndexForm`, `otherFabricsForm`,
-`fabricIndexSizes`): /fabrics from 1080 px keeps today's auto-fill for five or more, gives three or
-four that many equal columns, and puts one or two in the first columns of a three-column grid with the
-closing line beside them; "Other fabrics" on a fabric's page takes the short form (heading, note and
-"All fabrics (n)" in the columns the swatches leave) for one to three. Four other fabrics keep the
-auto-fill row as built: decision 30's four equal columns would change the starting content's pages at
-1440 px, so `otherFabricsForm` gives four equal columns only while one side is open (`designed`).
+**The fabric pages by count** (SIDES.md §9, decision 30; `fabricIndexForm`, `fabricIndexSizes`,
+`otherFabrics`, `otherFabricsForm`): /fabrics from 1080 px takes the three, four or five columns that
+leave its last row fullest (five fabrics in one row from 768 px; six, with the T-shirts' jersey shown,
+in two rows of three), and puts one or two in the first columns of a three-column grid with the closing
+line beside them; "Other fabrics" on a fabric's page shows four at most, those that follow it, in one
+row from 768 px, and takes the short form (heading, note and "All fabrics (n)" in the columns the
+swatches leave) for one to three.
 
 ## Starting content and loading
 
@@ -978,7 +978,7 @@ is left with an empty column:
 | Collections | "Home" as the first crumb; the empty sentence names the category alone ("There are currently no overshirts available.") | src/app/(shop)/[side]/[category], `breadcrumbRoot`, `emptyCollection` |
 | Product rails, wishlist and confirmation rails, Shop the story | the short-row rule: `railPlan(kind, count)` gives each width's form, the heading's span and the cards' `sizes`; `railSection(plan)` (src/ui/RailForms) gives the section its classes | src/lib/rails.ts, src/ui/RailForms |
 | Journal | the category as every kicker (`journalLabel`, `storyKicker`); the index's tiles by count (`journalGrid`, with each width's frame for the photograph's `sizes`) | src/ui/StoryCard, src/lib/journal-grid.ts, src/app/(shop)/journal |
-| Fabrics | /fabrics by count (`fabricIndexForm`: five in one row from 768 px); "Other fabrics" in the short form for one to three and four columns from 768 px for four (`otherFabricsForm(n, { designed })`) | src/lib/site/catalogue.ts, src/app/(shop)/fabrics |
+| Fabrics | /fabrics by count (`fabricIndexForm`: the columns that leave the last row fullest, five in one row from 768 px); "Other fabrics" four at most (`otherFabrics`), in the short form for one to three and four columns from 768 px for four (`otherFabricsForm`) | src/lib/site/catalogue.ts, src/app/(shop)/fabrics |
 | 404 | New in, the first category with items, Track an order, customer care | src/app/not-found.tsx, src/ui/NotFoundBody, `notFoundLinks` |
 | Bag, checkout, wishlist, account | a piece that cannot be sold (a women's row of an older database, or one archived) in a quiet "No longer available" group, never counted or charged; Pay refused with the new total | src/ui/NoLongerAvailable, src/ui/BagDrawer/parts.tsx, src/app/(checkout)/checkout/CheckoutForm.tsx |
 

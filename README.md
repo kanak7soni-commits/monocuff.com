@@ -12,8 +12,8 @@ You need **Node.js 22** (22.9 or later) and **PostgreSQL 16**.
 1. Get the code and install packages:
 
    ```bash
-   git clone https://github.com/chandanvsharma00/e-com.git
-   cd e-com
+   git clone <this repository's address, from the Code button on GitHub> stitchford
+   cd stitchford
    npm install
    ```
 
@@ -121,11 +121,12 @@ This was tried with the Reskin board's pottery, Fettle: its palette (slip `#E9E6
 3. **Add the settings** under Settings, Environment Variables:
    - `SESSION_SECRET`: a long random string, for example the output of `openssl rand -base64 48`. Required.
    - `CRON_SECRET`: another long random string. Vercel sends it with the scheduled job in `vercel.json` that releases unpaid orders and their stock.
-   - `SITE_URL`: only once you use your own domain (for example `https://www.stitchford.com`); until then the project's `.vercel.app` address is used.
+   - `SITE_URL`: only once you use your own domain (step 5); until then the project's `.vercel.app` address is used.
    - `SEED_SAMPLE_DATA=false` if the first deployment should start with an empty catalogue instead of the sample data. Sample data is only ever loaded into a brand-new, empty database, so the variable has no effect after the first deployment and can be left or removed.
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 12 characters) and `ADMIN_NAME`: the first owner of the office at `/admin`, created on the next deployment while there are no staff accounts. The password works once: you choose your own at the first sign-in. Then delete `ADMIN_PASSWORD` from the settings.
    - For product photographs uploaded in the office: open Storage, create a **Blob** store and connect it to the project (it sets `BLOB_READ_WRITE_TOKEN`).
 4. **Deploy** (or Redeploy). On the first deployment the build creates the tables, loads the site's starting content and, because the database is brand new, the sample catalogue and the two sample customers (never the sample staff). Later deployments apply new migrations, add any starting content the database is missing, bring the parts nobody has changed in the office to the new version's words, and store the seller and return window with any order that has none; they never load sample data again, overwrite what staff have changed or delete anything, even while the catalogue is empty. Every deployment that uses a database prepares it in this way, previews included, so give previews a database of their own once the shop is live. The build reads the catalogue to prerender pages, so it needs the database: a build without `DATABASE_URL` stops with a message saying so.
+5. **Use your own domain.** In the project, open Settings, Domains, choose **Add Existing** and enter `stitchford.com`; accept the `www` address Vercel suggests with it. Vercel recommends `www.stitchford.com` as the main address, with `stitchford.com` redirecting to it (**Edit** beside `stitchford.com`, **Redirect to**). Then add the DNS records shown there (an A record for `stitchford.com` and a CNAME record for `www`) at the company the domain was bought from: the values are the project's own, so copy them from that page. The certificate for HTTPS is made automatically once the records are found. Last, set `SITE_URL` to `https://www.stitchford.com` and redeploy, so links in messages and search engines use it.
 
 On Vercel's Hobby plan a scheduled job can run once a day, so unpaid orders are released by the next checkout from the same shopper or by the daily job; on Pro, change the schedule in `vercel.json` to every five minutes (`*/5 * * * *`).
 
