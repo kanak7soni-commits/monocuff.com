@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { hideOpeningAction, showOpeningAction } from '@/app/actions/admin/before-opening'
+import { countLabel } from '@/lib/admin-format'
 import { leftToDo, OPENING_GROUPS, type Confirmation, type OpeningLine } from '@/lib/before-opening'
 import { whenStandalone } from '@/lib/site/versions'
 import { can, whoMay, type StaffRole } from '@/server/admin/permissions'
@@ -74,7 +75,7 @@ function OpeningGroup({ label, lines, startsOpen, role, now }: { label: string; 
 
 /** For Settings: how much of the list is left, who hid it from Overview, and for owners the way to show it there again. */
 export function OpeningStatus({ left, hidden, role, now }: { left: number; hidden: Confirmation | null; role: StaffRole; now: Date }) {
-  const toDo = left ? `${left} still to do before your first order.` : 'Everything on the list is done.'
+  const toDo = left ? `${countLabel(left, 'step')} to complete before your first order.` : 'Everything on the list is done.'
   return (
     <AdminSection
       id="opening"
