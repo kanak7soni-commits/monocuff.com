@@ -87,7 +87,7 @@ test.describe('Before you open', () => {
 
   test('an owner confirms a line, goes to the field another names, and hides the list until it is shown again in Settings', async ({ page }) => {
     await openOffice(page, '/admin')
-    await expect(list(page)).toContainText('Complete this list before you take your first order.')
+    await expect(list(page)).toContainText('These steps make it ready for customers.')
     await look(page, '/admin')
 
     // Confirmed by hand, a line says who and when, and can be taken back.

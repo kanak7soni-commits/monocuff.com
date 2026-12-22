@@ -228,7 +228,7 @@ async function OrdersList({ searchParams }: { searchParams: Promise<SearchParams
               </span>
             ),
           },
-          { key: 'items', header: 'Items', align: 'end', width: '5rem', phone: 'hide', cell: (o) => <span className="num">{o.items}</span> },
+          { key: 'items', header: 'Items', align: 'end', width: '5rem', phone: 'hide', narrow: 'hide', cell: (o) => <span className="num">{o.items}</span> },
           {
             key: 'total',
             header: 'Total',

@@ -131,6 +131,7 @@
 
 /* The table scrolls sideways inside the sheet on a phone, never the page. */
 .tableWrap {
+  position: relative;
   overflow-x: auto;
   margin-inline: var(--s-4);
 }

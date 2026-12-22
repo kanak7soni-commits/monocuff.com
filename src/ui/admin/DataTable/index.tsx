@@ -24,6 +24,8 @@ export interface DataTableColumn<Row> {
    * on phones (still in the table for wider screens).
    */
   phone?: 'title' | 'start' | 'line' | 'hide'
+  /** `hide`: left out on tablets and small computers (768 to 1199 px), where a table of many columns has too little room. */
+  narrow?: 'hide'
 }
 
 export interface DataTableProps<Row> {
@@ -56,7 +58,7 @@ function SortMark({ dir }: { dir: SortDirection | null }) {
 
 /**
  * The office's tables: hairline rows, a heading row that stays in view while the page scrolls
- * (from 1080 px), sortable headings that are plain links (the address holds the sort, so it works
+ * (from 1200 px), sortable headings that are plain links (the address holds the sort, so it works
  * without JavaScript and can be bookmarked), an empty state, and on phones each row stacked as a
  * short card-free block: its name and status on the first line, then each cell with its label.
  *
@@ -93,6 +95,7 @@ export function DataTable<Row>({ caption, showCaption = false, columns, rows, ro
                   key={column.key}
                   scope="col"
                   role="columnheader"
+                  data-narrow={column.narrow}
                   className={column.align === 'end' ? styles.end : undefined}
                   style={column.width ? { width: column.width } : undefined}
                   aria-sort={column.sort ? (active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none') : undefined}
@@ -135,6 +138,7 @@ export function DataTable<Row>({ caption, showCaption = false, columns, rows, ro
                       scope={isHeader ? 'row' : undefined}
                       role={isHeader ? 'rowheader' : 'cell'}
                       data-phone={phone}
+                      data-narrow={column.narrow}
                       className={[styles.cell, column.align === 'end' ? styles.end : null, isHeader ? styles.rowHeader : null].filter(Boolean).join(' ')}
                     >
                       {phone === 'line' ? (

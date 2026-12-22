@@ -178,6 +178,7 @@
 
 /* Tables scroll inside their own box on phones; the page itself never scrolls sideways. */
 .tableScroll {
+  position: relative;
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;

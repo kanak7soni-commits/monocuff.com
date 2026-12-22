@@ -403,8 +403,8 @@ another category.
 | Express delivery | **Off** (the switch and its fee of ₹149 stay in Settings for later) |
 | Cash on delivery | Orders up to **₹3,000**; a COD fee of **₹49** |
 | UPI limit | ₹1,00,000 a transaction (unchanged) |
-| Returns | **15 days** from delivery; free doorstep pickup; free size exchanges; no return fee. The window, the fee, exchanges, the reasons and the rule for Sale items are settings (§13.6) |
-| Refunds | To the original payment; for COD, to the customer's UPI ID or bank account (as the existing returns flow asks) |
+| Returns | **15 days** from delivery; free doorstep pickup, or, when the owner chooses it, the customer sends the parcel by tracked courier; free size exchanges; no return fee. The way an item comes back, the window, the fee, exchanges, the reasons and the rule for Sale items are settings (§13.6), and an order keeps what it was placed with |
+| Refunds | To the original payment; for an order paid in cash, to the UPI ID or bank account the customer enters with the return, or later in the account until the refund is paid, or gives by phone (§13.6) |
 | EMI | Not offered (removed from the bag, product page, checkout, payment and footer) |
 | Gift wrap and gift notes | Not offered (removed from checkout, order and invoice) |
 | Gift cards | Not offered (page and links removed) |
@@ -471,7 +471,8 @@ another category.
   limit.
 - **Shown in the shop** (off to start with): the code is then listed on the pages of the products it
   covers, and under the code field in the bag and at checkout with an Apply button, only for customers
-  who can use it now.
+  whose account, dates and payment method allow it. One whose minimum order value is not reached yet stays
+  listed, as its words state the minimum.
 
 **Offers** (applied automatically).
 
@@ -748,8 +749,9 @@ rules below are the ones a builder must keep; the screens' own words say the res
 - **Cash on delivery** has an optional lowest and highest order value and optional PIN codes where it
   is not offered. After a failed online payment it is offered on the payment page when the order
   allows it, with its fee in the total first. Orders may wait on hold until staff have confirmed them with
-  the customer: none (to start with), a customer's first, or all. Releasing the order is the confirmation;
-  the promised dates do not change, and orders taken by staff are not held.
+  the customer: none (to start with), a customer's first, or all. The order's page and its confirmation
+  then say that the shop may call. Releasing the order is the confirmation; the promised dates do not
+  change, and orders taken by staff are not held.
 - **Unpaid orders** hold their items for 10 to 60 minutes, as set. Overdue ones give them back when
   stock is read, and from the Overview.
 - **Working days.** The weekdays of dispatch and of the courier, the days an order takes to prepare
@@ -881,6 +883,23 @@ rules below are the ones a builder must keep; the screens' own words say the res
   item of an earlier order can be refunded instead.
 - **Exchanges** can be switched off. The new size is handed over at the pickup or sent afterwards;
   always afterwards when the customer sends the parcel.
+- **How items are returned:** doorstep pickup, or the customer sends the parcel by tracked courier. While
+  customers send it, nothing in the shop mentions a pickup or calls a return free, and the courier charge
+  is reimbursed up to the amount in Policies, and in full when the reason is the shop's fault. Staff may
+  arrange either way for one return.
+- **The address for parcels and returns** (Contact and legal), with a telephone number of its own, stands
+  on address labels, the return form, the help page, the terms and the messages. Left blank, it is the
+  registered office. Invoices and the footer always show the registered office.
+- **The first pickup day** is 1 to 7 working days after the request (1 to start with). Customers choose from
+  three days beginning with it; staff may choose an earlier one. The day a parcel was collected is kept
+  with the return and shown to the customer.
+- **Packing instructions** (optional, up to 300 characters) are one text for the return form, the message
+  that confirms a return and the help page. Page details in double braces are refused there.
+- **The account for a refund** of an order paid in cash is asked for on the return form (a UPI ID, a bank
+  account, or by phone) and can be changed on the return in the customer's account until the refund is
+  paid. Customers, messages and History read it in part (me••••@okaxis); until the refund is paid only the
+  office's Refund dialog shows it in full. A refund is refused when the account has changed since the page
+  was opened.
 - **Staff can book a return** for a customer, change an item or its pickup, and record a parcel the
   customer sends. Outside the policy it takes a manager and a reason. Replacements, and stall sales
   without an address, are returned through customer care: an address is asked for when a pickup or a new
@@ -985,7 +1004,8 @@ rules below are the ones a builder must keep; the screens' own words say the res
   fixed pages can be neither unpublished, removed nor moved.
 - **Web addresses** of pages, stories, products, categories, hand-picked collections and fabrics can be
   changed: links follow, and the old address sends visitors to the new one (Old addresses, where the owner
-  adds others).
+  adds others). Browsers ask again each time (308, `Cache-Control: no-cache`), so an address can be changed
+  back.
 - **Earlier versions** can be viewed and restored; a removed page or story comes back as a draft.
 - **The journal** can be hidden as a whole, its story categories are the owner's list (Fit, Fabric and Care
   to start with), and "Read next" is optional.

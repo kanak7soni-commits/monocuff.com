@@ -89,6 +89,7 @@
 
 @media (min-width: 768px) {
   .scroll {
+    position: relative;
     overflow-x: auto;
   }
 

@@ -79,8 +79,13 @@ test.describe('Shop status', () => {
   test('closed: every page answers with the message, orders can still be tracked and staff see the shop', async ({ page }) => {
     await openOffice(page, SCREENS['settings.status'])
     await main(page).getByRole('radio', { name: 'Closed' }).check({ force: true })
-    await page.getByLabel('Message', { exact: true }).fill('We are closed for the festival and will be back shortly.')
+    // A heading of the owner's above the standard message: the field asks whether the two still agree.
+    const suits = page.getByText('This is the standard message. Please check that it suits your heading.')
+    await expect(suits).toHaveCount(0)
     await page.getByLabel('Heading', { exact: true }).fill('Closed for Diwali')
+    await expect(suits).toBeVisible()
+    await page.getByLabel('Message', { exact: true }).fill('We are closed for the festival and will be back shortly.')
+    await expect(suits).toHaveCount(0)
     // The page as a customer would see it, before anything is saved.
     const [preview] = await Promise.all([page.context().waitForEvent('page'), main(page).getByRole('link', { name: /^Preview/ }).click()])
     await expect(preview.getByRole('heading', { level: 1, name: 'Closed for Diwali' })).toBeVisible()

@@ -37,6 +37,9 @@ const isStandard = (message: string | undefined) => !message?.trim() || Object.v
 function StatusFields() {
   const { doc, set } = useSettingsForm()
   const mode = (doc.value.mode ?? 'open') as ShopMode
+  // "Opening soon" above a message that says the shop is temporarily closed: only the heading was changed.
+  const { heading = '', message = '' } = doc.value
+  const headingAlone = mode === 'closed' && heading.trim() !== '' && heading.trim() !== STANDARD_HEADING && message.trim() !== '' && isStandard(message)
 
   function choose(next: ShopMode) {
     set('mode', next)
@@ -77,7 +80,7 @@ function StatusFields() {
           </Section>
           <Section id="status-message" title="What customers see">
             {mode === 'closed' ? <SettingField name="heading" label="Heading" maxLength={60} wide hint="For example Opening soon. Up to 60 characters." /> : null}
-            <SettingField name="message" label="Message" kind="lines" maxLength={300} />
+            <SettingField name="message" label="Message" kind="lines" maxLength={300} hint={headingAlone ? 'This is the standard message. Please check that it suits your heading.' : undefined} />
             {mode === 'closed' ? <PreviewLink /> : null}
           </Section>
         </>

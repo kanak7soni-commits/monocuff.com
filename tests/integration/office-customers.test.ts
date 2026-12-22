@@ -16,6 +16,7 @@ import { customerNotesFor, exportCustomers, getCustomer, listCustomers } from '@
 import { messagesAbout, mobilesOf, writeToCustomer } from '@/server/admin/messages'
 import { correctOrder } from '@/server/admin/order-changes'
 import { cancelOrder } from '@/server/admin/orders'
+import { bookReturn, saveRefundAccount } from '@/server/admin/return-changes'
 import { addToBag } from '@/server/cart'
 import { codBlocked } from '@/server/cod-blocks'
 import { db } from '@/server/db/client'
@@ -345,6 +346,21 @@ describe('a customer’s data', () => {
     expect(page).not.toContain('Internal remark')
     expect(page).not.toContain('424242')
     expect(await customerFile('919999999999')).toBeNull()
+  })
+
+  it('has what a return keeps: the items and their reasons, where it was collected, and the account for the refund in part', async () => {
+    const neha = await actor('manager')
+    const guest = await place([{ id: oxford }], { method: 'cod' })
+    await packAndShip(guest.number, nextAwb())
+    await deliver(guest.number)
+    const [line] = await db.select().from(orderLines).where(eq(orderLines.orderId, guest.id))
+    const booked = await bookReturn(neha, { number: guest.number, lines: [{ orderLineId: line!.id, quantity: 1, reason: 'Too big', outcome: 'refund' }], sentBy: 'customer' })
+    if (!booked.ok) throw new Error(booked.message)
+    expect(await saveRefundAccount(neha, { number: booked.returnNumber!, method: 'upi', upiId: 'meera@okicici' })).toMatchObject({ ok: true })
+    const page = (await customerFile(guestRef(guest.mobile)))!
+    const returned = page.slice(page.indexOf('<h2>Returns</h2>'), page.indexOf('<h2>Refunds</h2>'))
+    for (const words of [booked.returnNumber!, guest.number, '1 x The Oxford Shirt', 'Too big', 'Sent by you', 'UPI ID me••••@okicici']) expect(returned).toContain(words)
+    expect(page).not.toContain('meera@okicici')
   })
 
   it('is erased with the account: the orders stay, everything else goes, and the product is rated again', async () => {

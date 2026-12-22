@@ -8,10 +8,11 @@ import { variantTitle } from '@/lib/admin-products'
 import { formatFullDate, formatTime } from '@/lib/dates'
 import { formatINR } from '@/lib/money'
 import { PAY_METHOD_LABELS } from '@/lib/pay-methods'
+import { maskedAccount } from '@/lib/refunds'
 import { formatMobile } from '../auth'
 import { complaintsOf, customerPerson, messagesOf } from '../customer-data'
 import { db } from '../db/client'
-import { cartLines, carts, complaints, orderLines, orders, outbox, productColours, products, refunds, reviews, variants, wishlistItems, type AddressSnapshot } from '../db/schema'
+import { cartLines, carts, complaints, orderLines, orders, outbox, productColours, products, refunds, returnLines, returns, reviews, variants, wishlistItems, type AddressSnapshot } from '../db/schema'
 import { getSettings } from '../site'
 import { getCustomer, notifyRequestsOf } from './customers'
 import { statusChip } from '@/ui/admin/StatusChip'
@@ -23,8 +24,9 @@ const addressText = (a: Omit<AddressSnapshot, 'stateCode'>) =>
 
 /**
  * Everything the shop holds about one customer, as one page to give them (the privacy policy's "Your
- * rights"): their details, orders, returns, reviews, saved items, requests and messages. Internal
- * notes and one-time codes are not in it. Null for an unknown customer.
+ * rights"): their details, orders, returns, reviews, saved items, requests and messages. An account
+ * given for a refund is shown in part, as the file goes by email. Internal notes and one-time codes are
+ * not in it. Null for an unknown customer.
  */
 export async function customerFile(id: string, now: Date = new Date()): Promise<string | null> {
   const customer = await getCustomer(id)
@@ -33,10 +35,19 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
   const { orderIds, contacts, userId } = person
   // An address somebody else gave too receives what is not theirs: the file does not speak for it.
   const theirEmail = !customer.email || contacts.includes(customer.email)
-  const [settings, placed, lines, paidBack, written, sent, saved, bag, notify, raised] = await Promise.all([
+  const [settings, placed, lines, sentBack, sentBackItems, paidBack, written, sent, saved, bag, notify, raised] = await Promise.all([
     getSettings(),
     orderIds.length ? db.select().from(orders).where(inArray(orders.id, orderIds)).orderBy(desc(orders.createdAt)) : [],
     orderIds.length ? db.select().from(orderLines).where(inArray(orderLines.orderId, orderIds)).orderBy(orderLines.id) : [],
+    orderIds.length ? db.select().from(returns).where(inArray(returns.orderId, orderIds)).orderBy(desc(returns.createdAt)) : [],
+    orderIds.length
+      ? db
+          .select({ returnId: returnLines.returnId, quantity: returnLines.quantity, reason: returnLines.reason, comment: returnLines.comment, name: orderLines.name, size: orderLines.size, colourName: orderLines.colourName })
+          .from(returnLines)
+          .innerJoin(orderLines, eq(orderLines.id, returnLines.orderLineId))
+          .where(inArray(orderLines.orderId, orderIds))
+          .orderBy(returnLines.id)
+      : [],
     orderIds.length ? db.select().from(refunds).where(inArray(refunds.orderId, orderIds)).orderBy(desc(refunds.createdAt)) : [],
     userId ? db.select({ review: reviews, product: products.name }).from(reviews).innerJoin(products, eq(products.id, reviews.productId)).where(eq(reviews.userId, userId)) : [],
     db.select().from(outbox).where(and(messagesOf(person), notInArray(outbox.template, [...SECRET_TEMPLATES]))).orderBy(desc(outbox.createdAt)),
@@ -89,11 +100,27 @@ export async function customerFile(id: string, now: Date = new Date()): Promise<
       ]),
       empty: 'None.',
     },
-    { title: 'Returns', head: ['Return', 'Order', 'Requested', 'Status'], rows: customer.returns.map((r) => [r.number, r.orderNumber, day(r.createdAt), statusChip('return', r.status).label]), empty: 'None.' },
+    {
+      title: 'Returns',
+      head: ['Return', 'Order', 'Requested', 'Items', 'Pickup address', 'Account for the refund', 'Status'],
+      rows: sentBack.map((r) => [
+        r.number,
+        numberOf.get(r.orderId) ?? '',
+        day(r.createdAt),
+        sentBackItems
+          .filter((l) => l.returnId === r.id)
+          .map((l) => `${l.quantity} x ${variantTitle(l.name, l.size, l.colourName)}\n${[l.reason, l.comment].filter(Boolean).join(': ')}`)
+          .join('\n'),
+        r.sentBy === 'customer' ? 'Sent by you' : addressText(r.pickupAddress),
+        r.refundAccount ? maskedAccount(r.refundAccount) : 'None',
+        statusChip('return', r.status).label,
+      ]),
+      empty: 'None.',
+    },
     {
       title: 'Refunds',
-      head: ['Order', 'Amount', 'Recorded', 'Status'],
-      rows: paidBack.map((r) => [numberOf.get(r.orderId) ?? '', formatINR(r.amount), day(r.createdAt), statusChip('refund', r.status).label]),
+      head: ['Order', 'Amount', 'Paid to', 'Recorded', 'Status'],
+      rows: paidBack.map((r) => [numberOf.get(r.orderId) ?? '', formatINR(r.amount), r.payee ? maskedAccount(r.payee) : 'Original payment method', day(r.createdAt), statusChip('refund', r.status).label]),
       empty: 'None.',
     },
     { title: 'Reviews', head: ['Product', 'Rating', 'Review', 'Signed'], rows: written.map(({ review: r, product }) => [product, `${r.rating} of 5`, [r.title, r.body].filter(Boolean).join('\n'), `${r.name}, ${r.city}`]), empty: 'None.' },

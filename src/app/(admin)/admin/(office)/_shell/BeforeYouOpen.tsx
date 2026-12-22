@@ -24,7 +24,7 @@ export function BeforeYouOpen({ lines, role, now }: { lines: readonly OpeningLin
     <AdminSection
       id="before-you-open"
       title="Before you open"
-      description={`The shop starts with sample details. Complete this list before you take your first order. ${done} of ${lines.length} done.`}
+      description={`The shop starts with sample details. These steps make it ready for customers. ${done} of ${lines.length} done.`}
       actions={can(role, 'settings.edit') ? <ActionButton variant="text" label="Hide this list" pendingLabel="Hiding" action={hideOpeningAction} hidden={{}} /> : null}
       className={styles.section}
     >
@@ -75,7 +75,7 @@ function OpeningGroup({ label, lines, startsOpen, role, now }: { label: string; 
 
 /** For Settings: how much of the list is left, who hid it from Overview, and for owners the way to show it there again. */
 export function OpeningStatus({ left, hidden, role, now }: { left: number; hidden: Confirmation | null; role: StaffRole; now: Date }) {
-  const toDo = left ? `${countLabel(left, 'step')} to complete before your first order.` : 'Everything on the list is done.'
+  const toDo = left ? `${countLabel(left, 'step')} to complete.` : 'Everything on the list is done.'
   return (
     <AdminSection
       id="opening"

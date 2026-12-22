@@ -117,8 +117,8 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
               </span>
             ),
           },
-          { key: 'size', header: 'Size', phone: 'title', cell: (r) => r.size },
-          { key: 'sku', header: 'SKU', phone: 'hide', cell: (r) => r.sku },
+          { key: 'size', header: 'Size', phone: 'title', cell: (r) => <span className={styles.oneWord}>{r.size}</span> },
+          { key: 'sku', header: 'SKU', phone: 'hide', cell: (r) => <span className={styles.oneWord}>{r.sku}</span> },
           {
             key: 'stock',
             header: 'Stock',
@@ -165,7 +165,7 @@ async function StockList({ searchParams }: { searchParams: Promise<SearchParamsR
                 {
                   key: 'adjust',
                   header: 'Adjust',
-                  width: '13rem',
+                  width: '11rem',
                   cell: (r: StockRow) => (
                     <span className={styles.adjustCell}>
                     <StockAdjust

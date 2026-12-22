@@ -84,6 +84,22 @@ describe('colours', () => {
   })
 })
 
+describe('frames that scroll sideways', () => {
+  it('hold what is placed in them, so words for screen readers never widen the page', () => {
+    // The gallery's photographs each have a frame of their own.
+    const own = ['src/ui/ProductGallery/ProductGallery.module.css .track']
+    const found = code
+      .filter(({ path }) => path.endsWith('.css'))
+      .flatMap(({ path, text }) =>
+        [...withoutComments(text).matchAll(/([^{}]*)\{([^{}]*overflow(?:-x)?:\s*(?:auto|scroll)[^{}]*)\}/g)]
+          .filter(([, , rules]) => /overflow-x/.test(rules!) && !/position:/.test(rules!))
+          .map(([, selector]) => `${path} ${selector!.trim()}`),
+      )
+      .filter((frame) => !own.includes(frame))
+    expect(found).toEqual([])
+  })
+})
+
 describe('type', () => {
   it('sets the house face’s weight beside every house size, as the scale says (STITCHFORD.md §2.4)', () => {
     // SemiBold for display to h2, Medium for h3 and names; a rule that sets one of these sizes sets its weight too.

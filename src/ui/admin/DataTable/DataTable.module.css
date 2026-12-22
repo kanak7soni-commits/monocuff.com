@@ -205,6 +205,11 @@ tbody tr:hover > .cell {
     gap: var(--s-3);
   }
 
+  /* A form opened in a row (Stock, Adjust) takes the row's whole width, under its label. */
+  .cell[data-phone='line']:has(details[open]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .cell[data-phone='hide'] {
     display: none;
   }
@@ -227,15 +232,38 @@ tbody tr:hover > .cell {
   }
 }
 
-/* Tablets: a wide table scrolls sideways inside its own frame. */
-@media (min-width: 768px) and (max-width: 1079.98px) {
+/*
+ * Tablets and small computers (with the menu beside the page): the columns stand closer, a heading may
+ * take two lines and a column may be left out. A table still too wide scrolls sideways inside its own frame.
+ */
+@media (min-width: 768px) and (max-width: 1199.98px) {
   .wrap {
+    position: relative;
     overflow-x: auto;
+  }
+
+  .head th {
+    white-space: normal;
+  }
+
+  .head th:not(:first-child),
+  .cell:not(:first-child) {
+    padding-left: var(--s-2);
+  }
+
+  .head th:not(:last-child),
+  .cell:not(:last-child) {
+    padding-right: var(--s-2);
+  }
+
+  .head th[data-narrow='hide'],
+  .cell[data-narrow='hide'] {
+    display: none;
   }
 }
 
 /* Desktop: the headings stay in view as long lists scroll. */
-@media (min-width: 1080px) {
+@media (min-width: 1200px) {
   .head th {
     position: sticky;
     top: 0;

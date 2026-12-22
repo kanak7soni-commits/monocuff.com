@@ -80,6 +80,7 @@
 }
 
 .scroller {
+  position: relative;
   overflow-x: auto;
   margin-inline: -16px;
   padding-inline: 16px;

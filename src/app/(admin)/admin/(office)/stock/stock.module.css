@@ -98,17 +98,17 @@
   color: var(--ink-muted);
 }
 
-/* A link of one word is never broken inside the word in a narrow column ("Histor-y"). */
+/* One word, a size or an SKU is never broken in a narrow column ("Histor-y", "XX-L"). */
 .oneWord {
   white-space: nowrap;
 }
 
 /*
- * Tables with an Adjust form (here and on a product's page). On a tablet a wide table would
+ * Tables with an Adjust form (here and on a product's page). On a tablet or a small computer a wide table would
  * scroll sideways in its own frame, and that frame would also clip the open form, which shows
  * over the rows below: these tables fit the page instead (their cells wrap), so the form shows whole.
  */
-@media (min-width: 768px) and (max-width: 1079.98px) {
+@media (min-width: 768px) and (max-width: 1199.98px) {
   .adjustable.adjustable {
     overflow: visible;
   }
