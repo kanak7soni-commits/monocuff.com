@@ -51,7 +51,7 @@ export function RefundAccountFields({ id, legend, value, onChange, errors, times
   const input = (name: 'upiId' | 'accountName' | 'accountNumber' | 'ifsc') => ({
     value: value[name],
     onChange: (event: { currentTarget: { value: string } }) => onChange({ [name]: event.currentTarget.value }),
-    maxLength: name === 'upiId' ? 320 : name === 'accountName' ? 120 : name === 'accountNumber' ? 24 : 11,
+    maxLength: name === 'upiId' ? 320 : name === 'accountName' ? 120 : 24,
   })
   const card = (method: AccountChoice['method']) => ({ name: `${id}-way`, value: method, checked: value.method === method, onChange: () => onChange({ method }) })
   return (
@@ -93,7 +93,16 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
   const [saved, setSaved] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const status = useRef<HTMLParagraphElement>(null)
+  const change = useRef<HTMLButtonElement>(null)
+  /** Cancel was chosen: the keyboard goes back to the button that opened the form. */
+  const cancelled = useRef(false)
 
+  // The button gives way to the form and the form to the button, so the keyboard is moved each time.
+  useEffect(() => {
+    if (open) document.getElementById(`${id}-upiId`)?.focus()
+    else if (cancelled.current) change.current?.focus()
+    cancelled.current = false
+  }, [open, id])
   useEffect(() => {
     if (saved) status.current?.focus()
   }, [saved])
@@ -124,6 +133,15 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
     }
   }
 
+  /** What was typed and its problems go with the form: opened again, it starts empty. */
+  function cancel() {
+    cancelled.current = true
+    setOpen(false)
+    setValue({ ...NO_ACCOUNT, method: 'upi' })
+    setErrors({})
+    setProblem(null)
+  }
+
   if (!open) {
     return (
       <div className={styles.account}>
@@ -137,6 +155,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
           ) : null}
         </p>
         <button
+          ref={change}
           type="button"
           className={forms.textButton}
           onClick={() => {
@@ -171,7 +190,7 @@ export function RefundAccount({ returnNumber, given, call }: { returnNumber: str
         <Button type="submit" variant="secondary" loading={pending} loadingLabel="Saving">
           Save refund account
         </Button>
-        <button type="button" className={forms.textButton} onClick={() => setOpen(false)}>
+        <button type="button" className={forms.textButton} onClick={cancel}>
           Cancel
         </button>
       </div>

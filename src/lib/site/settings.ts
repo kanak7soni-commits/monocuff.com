@@ -457,7 +457,9 @@ export const policiesSettingsSchema = z.preprocess(
       .string({ error: 'Enter the packing instructions, or leave the field blank.' })
       .trim()
       .max(300, 'Keep the packing instructions to 300 characters.')
-      .refine((value) => !/[\r\n]/.test(value), 'Keep the packing instructions in one paragraph.'),
+      .refine((value) => !/[\r\n]/.test(value), 'Keep the packing instructions in one paragraph.')
+      // Messages and the return form show the words as they are: a detail is filled in on pages only.
+      .refine((value) => !value.includes('{{'), 'Write the packing instructions without {{ }}. Details are filled in on pages only.'),
     /** An item can be exchanged for another size, free of charge. */
     exchangesOn: onOff('exchanges are offered'),
     /** The courier hands over the new size when collecting the old item, or it is sent once that has been collected or received. */

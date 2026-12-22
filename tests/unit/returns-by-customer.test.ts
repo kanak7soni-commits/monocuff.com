@@ -128,7 +128,7 @@ describe('the first pickup day and the packing instructions', () => {
     const form = policiesToForm(startingSettings.policies)
     expect(form).toMatchObject({ firstPickupDay: '1', packing: STARTING_PACKING })
     expect(policiesSettingsSchema.parse(policiesFromForm({ ...form, firstPickupDay: '7', packing: '' }))).toMatchObject({ firstPickupDay: 7, packing: '' })
-    for (const wrong of [{ firstPickupDay: '0' }, { firstPickupDay: '8' }, { packing: 'a'.repeat(301) }]) expect(policiesSettingsSchema.safeParse(policiesFromForm({ ...form, ...wrong })).success).toBe(false)
+    for (const wrong of [{ firstPickupDay: '0' }, { firstPickupDay: '8' }, { packing: 'a'.repeat(301) }, { packing: 'Send it to {{returnAddress}}.' }]) expect(policiesSettingsSchema.safeParse(policiesFromForm({ ...form, ...wrong })).success).toBe(false)
   })
 })
 

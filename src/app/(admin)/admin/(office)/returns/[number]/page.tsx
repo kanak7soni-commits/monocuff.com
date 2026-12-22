@@ -383,7 +383,7 @@ async function ReturnOffice({ params }: { params: Params }) {
                 ...(ret.courierPaidAt
                   ? [{ label: 'Courier charge reimbursed', value: <Amount value={ret.courierPaid} />, hint: `Reference ${ret.courierPaidReference}. An expense, not part of the refund.` }]
                   : ret.sentBy === 'customer' && ret.status !== 'cancelled'
-                    ? [{ label: 'Courier charge', value: <Typeset text={sentenceCase(courierChargePhrase(detail.courierCharge, 'the customer'))} />, hint: detail.courierCharge.fault ? 'The fault is ours.' : undefined }]
+                    ? [{ label: 'Courier charge', value: <span><Typeset text={sentenceCase(courierChargePhrase(detail.courierCharge, 'the customer'))} /></span>, hint: detail.courierCharge.fault ? 'The fault is ours.' : undefined }]
                     : []),
                 // Once the parcel is here, the address it came to may no longer be the one in Settings.
                 ...(waiting || ret.status === 'picked_up'

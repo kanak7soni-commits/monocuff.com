@@ -130,6 +130,11 @@ test('the refund of an order paid in cash goes to the account the customer gives
   // Changed on the return, in the account.
   await shopper.goto(`/account/orders/${order.number}`)
   await main(shopper).getByRole('button', { name: 'Change refund account' }).click()
+  // The keyboard goes to the form, back to the button when it is left, and to the form again.
+  await expect(main(shopper).getByLabel('Your UPI ID')).toBeFocused()
+  await main(shopper).getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(main(shopper).getByRole('button', { name: 'Change refund account' })).toBeFocused()
+  await shopper.keyboard.press('Enter')
   const change = main(shopper).getByRole('group', { name: 'Where should we send your refund?' })
   await change.getByRole('radio', { name: 'Bank account' }).check()
   await change.getByLabel('Account holder’s name').fill('Meera Iyer')

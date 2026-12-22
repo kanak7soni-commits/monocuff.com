@@ -310,7 +310,7 @@ describe('the account for a refund, given online', () => {
     await customerSends(neha, { number, carrier: 'DTDC', awb: 'D7654321' })
     await markReceived(neha, { number, lines: [{ id: (await linesOf(number))[0]!.id, restock: true }] })
     const pay = { number, amount: '1199', method: 'saved', reference: 'UTR990011' }
-    expect(await refundReturn(arjun, { ...pay, account: seen })).toMatchObject({ ok: false, message: expect.stringContaining('has changed the account') })
+    for (const account of [seen, undefined]) expect(await refundReturn(arjun, { ...pay, account })).toMatchObject({ ok: false, message: expect.stringContaining('has changed the account') })
     expect(await refundReturn(arjun, { ...pay, account: accountMark((await retOf(number)).refundAccount!) })).toMatchObject({ ok: true })
     expect(await db.select().from(refunds).where(eq(refunds.returnId, (await retOf(number)).id))).toEqual([expect.objectContaining({ method: 'upi', payee: { kind: 'upi', upiId: upi.upiId }, status: 'processed' })])
     expect(await give({ returnNumber: number, ...bank })).toMatchObject({ ok: false, message: expect.stringContaining('can no longer be changed') })
