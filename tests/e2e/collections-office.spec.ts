@@ -291,9 +291,12 @@ test('a size chart for another garment: added, used by a product, seen in its si
   await shop.close()
 })
 
-test('one sale on two products ticked in the list, seen in the shop, and ended', async ({ page, browser }) => {
+test('one sale on two products ticked in the list, seen in the shop, and ended', async ({ page, browser }, testInfo) => {
+  // Each project has products of its own: one already sold at this price in the last 30 days is not a reduction a second time.
+  const phone = testInfo.project.name === 'phone'
+  const names = phone ? ['The Linen Shirt', 'The Cuban Collar Shirt'] : ['The Oxford Shirt', 'The Poplin Shirt']
   await openOffice(page, '/admin/products')
-  for (const name of ['The Oxford Shirt', 'The Poplin Shirt']) await page.getByRole('checkbox', { name: `Choose ${name}` }).check({ force: true })
+  for (const name of names) await page.getByRole('checkbox', { name: `Choose ${name}` }).check({ force: true })
   const bar = page.getByRole('region', { name: 'Change the chosen products' })
   await expect(bar.getByText('2 products chosen')).toBeVisible()
   await expectNoOverflow(page, 'Products with two chosen')
@@ -306,17 +309,17 @@ test('one sale on two products ticked in the list, seen in the shop, and ended',
   await expect(page).toHaveURL(/\/admin\/site\/collections\/men\/sale$/)
 
   const shop = await visitor(browser, page)
-  expect(await shown(shop, '/men/sale')).toEqual(expect.arrayContaining(['The Oxford Shirt', 'The Poplin Shirt']))
-  await shop.goto('/products/the-oxford-shirt')
-  await expect(main(shop).getByText('₹799').first()).toBeVisible()
-  for (const name of ['The Oxford Shirt', 'The Poplin Shirt']) {
+  expect(await shown(shop, '/men/sale')).toEqual(expect.arrayContaining(names))
+  await shop.goto(`/products/${phone ? 'the-linen-shirt' : 'the-oxford-shirt'}`)
+  await expect(main(shop).getByText(phone ? '₹959' : '₹799').first()).toBeVisible()
+  for (const name of names) {
     await page.reload()
     await interactive(page.getByRole('button', { name: `End the sale of ${name}` }))
     await page.getByRole('button', { name: `End the sale of ${name}` }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'End the sale' }).click()
     await expect(page.getByRole('button', { name: `End the sale of ${name}` })).toHaveCount(0)
   }
-  expect(await shown(shop, '/men/sale')).not.toContain('The Oxford Shirt')
+  expect(await shown(shop, '/men/sale')).not.toContain(names[0])
   await shop.close()
 })
 
