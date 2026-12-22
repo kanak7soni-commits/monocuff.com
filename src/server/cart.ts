@@ -39,7 +39,7 @@ export interface CartLineView {
   stock: number
   unitPrice: Paise
   lineTotal: Paise
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
 }
 
 export interface CartView {
@@ -144,7 +144,7 @@ async function loadCart(cart: typeof carts.$inferSelect, rules?: ShopRules, scop
       unitPrice: product.price,
       lineTotal: product.price * line.quantity,
       image: img
-        ? { src: img.src, width: img.width, height: img.height, alt: img.alt }
+        ? { src: img.src, width: img.width, height: img.height, alt: img.alt, ...(img.position ? { position: img.position } : {}) }
         : { src: '/images/products/placeholders/shirt.svg', width: 200, height: 300, alt: product.name },
     }
   })

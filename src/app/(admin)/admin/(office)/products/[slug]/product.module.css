@@ -354,6 +354,19 @@
   min-width: 0;
 }
 
+/* While its details are edited, a photograph takes the whole row, so the form has room for its fields. */
+.editing {
+  grid-column: 1 / -1;
+}
+
+.editing > .photoFrame {
+  max-width: 11rem;
+}
+
+.editing > form {
+  max-width: 36rem;
+}
+
 .photoFrame {
   aspect-ratio: 4 / 5;
   background: var(--surface-sunk);
@@ -500,4 +513,42 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--s-2);
+}
+
+/* A photograph with a position of its own is shown as the shop crops it. */
+.cropped {
+  object-fit: cover;
+}
+
+.photoProblem {
+  width: 100%;
+  margin: 0;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.rejected {
+  margin: 0;
+  padding: 0;
+  color: var(--negative);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  list-style: none;
+}
+
+.chosen {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chosen > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-4) 0 var(--s-5);
+  border-top: 1px solid var(--hairline);
 }

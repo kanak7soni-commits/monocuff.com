@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
+import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
@@ -24,7 +25,7 @@ export interface BagWishlistItem {
   detail: string
   price: Paise
   was: Paise | null
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
   /** The saved colour and size, when one was saved; otherwise the size is chosen on the product page. */
   variantId: number | null
   soldOut: boolean
@@ -148,7 +149,7 @@ function WishlistRow({ item, onMoved }: { item: BagWishlistItem; onMoved: (cart:
   return (
     <div className={styles.wishRow} aria-busy={pending || undefined}>
       <Link href={item.href} tabIndex={-1} aria-hidden="true" className={styles.wishImage}>
-        <Image src={item.image.src} alt="" width={64} height={80} sizes="64px" />
+        <Image src={item.image.src} style={cropStyle(item.image)} alt="" width={64} height={80} sizes="64px" />
       </Link>
       <div className={styles.wishText}>
         <Link href={item.href} className={styles.wishName}>

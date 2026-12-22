@@ -11,7 +11,7 @@ export interface LookPiece {
   price: Paise
   priorPrice: Paise | null
   sizeSystem: SizeSystem
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
   /** The fabric's photographed swatch, tinted for each colour. */
   swatchImage: string | null
   colours: { id: number; name: string; hex: string }[]

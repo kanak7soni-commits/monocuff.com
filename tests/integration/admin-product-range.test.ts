@@ -15,7 +15,7 @@ import { galleryForColour } from '@/lib/product-page'
 import type { CollectionsDocument } from '@/lib/site/content'
 import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'
-import { addImage, updateImage } from '@/server/admin/images'
+import { addImage, replaceImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
 import { addColour, addSize, getOfficeProduct, setProductStatus, updateProductPrice } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
@@ -262,6 +262,42 @@ describe('a photograph belongs to its colour', () => {
     expect((await getOfficeProduct(single))!.images.map((i) => i.colourId)).toEqual([ids.single.colours[0]!.id, null])
     expect((await getOfficeProduct(several))!.images.map((i) => i.colourId)).toEqual([ids.several.colours[0]!.id])
     expect((await getOfficeProduct('the-colour-shirt'))!.images.map((i) => i.colourId)).toEqual(mixed)
+  })
+})
+
+describe('a photograph’s frame, place and file', () => {
+  const words = (view: string) => ({ alt: `The Framed Shirt in sky, seen from the ${view}`, caption: `The ${view}.` })
+
+  it('keeps the point in view on the cards, the page and the bag, moves to a place, and takes another file', async () => {
+    const slug = await newDraft('the-framed-shirt', 'S', { fabricLine: 'in cotton voile' })
+    const manager = await actor('manager')
+    for (const view of ['front', 'back', 'cuff']) await addImage(manager, slug, await photograph(), { ...words(view), role: view === 'front' ? 'main' : 'gallery', colourId: null })
+    await db.update(products).set({ status: 'active' }).where(eq(products.slug, slug))
+    const [front, back, cuff] = (await getOfficeProduct(slug))!.images
+    expect(await updateImage(manager, slug, front!.id, { ...words('front'), role: 'main', colourId: null, position: '50% 20%' })).toEqual({ ok: true, message: 'Photograph saved.' })
+    expect((await getProduct(slug))!.images[0]).toMatchObject({ position: '50% 20%' })
+    expect((await searchProducts('framed shirt', 10))[0]!.image).toMatchObject({ position: '50% 20%' })
+    const s = await variantOf(slug, 'Sky', 'S')
+    await db.update(variants).set({ stock: 2 }).where(eq(variants.id, s.id))
+    await asBrowser(newBrowser(), async () => {
+      await addToBag(s.id)
+      expect((await getCart())!.lines[0]!.image).toMatchObject({ position: '50% 20%' })
+    })
+
+    expect(await updateImage(manager, slug, cuff!.id, { ...words('cuff'), role: 'gallery', colourId: null, place: 2 })).toEqual({ ok: true, message: 'Photograph saved and moved to place 2 of 3.' })
+    expect((await getOfficeProduct(slug))!.images.map((i) => i.id)).toEqual([front!.id, cuff!.id, back!.id])
+    // A main photograph moved on purpose is not put first again.
+    expect(await updateImage(manager, slug, front!.id, { ...words('front'), role: 'main', colourId: null, position: '50% 20%', place: 3 })).toMatchObject({ ok: true })
+    expect((await getOfficeProduct(slug))!.images.map((i) => i.id)).toEqual([cuff!.id, back!.id, front!.id])
+
+    const small = await sharp({ create: { width: 600, height: 900, channels: 3, background: '#334455' } }).jpeg().toBuffer()
+    expect(await replaceImage(manager, slug, front!.id, small)).toMatchObject({ ok: false, message: expect.stringContaining('600 pixels wide') })
+    expect(await replaceImage(await actor('assistant'), slug, front!.id, await photograph())).toMatchObject({ ok: false })
+    const wide = await sharp({ create: { width: 1400, height: 1750, channels: 3, background: '#998877' } }).jpeg().toBuffer()
+    expect(await replaceImage(manager, slug, front!.id, wide)).toEqual({ ok: true, message: 'Photograph replaced. It is cropped at the centre again.' })
+    const after = (await getOfficeProduct(slug))!.images[2]!
+    expect(after).toMatchObject({ id: front!.id, ...words('front'), role: 'main', width: 1400, height: 1750, position: null })
+    expect(after.src).not.toBe(front!.src)
   })
 })
 

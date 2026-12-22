@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useId, useRef, useState, useSyncExternalStore } from 'react'
+import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { lookStockAction } from '@/app/actions/editorial'
 import { formatINR, sum } from '@/lib/money'
@@ -215,7 +216,7 @@ export function ShopTheLook({ pieces, title, label, appearance = 'text', fallbac
               <li key={piece.id} className={styles.piece} aria-labelledby={headingId}>
                 <div className={styles.summary}>
                   <Link href={piece.href} className={styles.thumb} tabIndex={-1} aria-hidden="true">
-                    <Image src={piece.image.src} width={piece.image.width} height={piece.image.height} alt="" sizes="96px" quality={75} />
+                    <Image src={piece.image.src} style={cropStyle(piece.image)} width={piece.image.width} height={piece.image.height} alt="" sizes="96px" quality={75} />
                   </Link>
                   <div className={styles.words}>
                     <h3 id={headingId} className={styles.name}>

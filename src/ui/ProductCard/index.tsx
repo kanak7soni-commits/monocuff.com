@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { coverSizes } from '@/lib/images'
+import { coverSizes, cropStyle } from '@/lib/images'
 import { cardImageSizes, cardLabel, colourSummary } from '@/lib/product-display'
 import type { ProductCardData } from '@/server/catalog'
 import { Price } from '@/ui/Price'
@@ -77,7 +77,7 @@ export function ProductCard({
     <article className={[styles.card, compact ? styles.compact : styles.full, className].filter(Boolean).join(' ')}>
       <div className={styles.media}>
         <Image
-          src={product.image.src}
+          src={product.image.src} style={cropStyle(product.image)}
           width={product.image.width}
           height={product.image.height}
           alt={product.image.alt}
@@ -87,7 +87,7 @@ export function ProductCard({
         />
         {product.hoverImage ? (
           <Image
-            src={product.hoverImage.src}
+            src={product.hoverImage.src} style={cropStyle(product.hoverImage)}
             width={product.hoverImage.width}
             height={product.hoverImage.height}
             alt=""

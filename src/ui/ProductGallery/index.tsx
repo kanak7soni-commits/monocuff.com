@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { coverSizes } from '@/lib/images'
+import { coverSizes, cropStyle } from '@/lib/images'
 import { Icon } from '@/ui/Icon'
 import { PatternPaper } from '@/ui/PatternPaper'
 import { inSentence } from '@/ui/ShopTheLook/words'
@@ -18,6 +18,8 @@ export interface GalleryImage {
   alt: string
   /** "The single-button cuff, close up." */
   caption?: string | null
+  /** The point kept in view where the frame crops it ("50% 20%"); the centre when absent. */
+  position?: string | null
   /** main, gallery, detail, alternate or flat (the technical drawing). */
   role?: string
 }
@@ -176,7 +178,7 @@ export function ProductGallery({
             const caption = captionFor(image, index)
             const picture = (
               <Image
-                src={image.src}
+                src={image.src} style={cropStyle(image)}
                 width={image.width}
                 height={image.height}
                 alt={image.alt}
@@ -250,7 +252,7 @@ export function ProductGallery({
                   className={styles.thumb}
                 >
                   <Image
-                    src={image.src}
+                    src={image.src} style={cropStyle(image)}
                     width={image.width}
                     height={image.height}
                     alt=""

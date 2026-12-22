@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
+import { cropStyle } from '@/lib/images'
 import { moveToWishlistAction, removeLineAction, setQuantityAction } from '@/app/actions/bag'
 import type { BagResult, CartLineView, CartView } from '@/server/cart'
 import { Icon } from '@/ui/Icon'
@@ -68,7 +69,7 @@ export function BagLine({ line, onChange, variant = 'drawer' }: BagLineProps) {
   return (
     <div className={`${styles.line} ${styles[variant]}`} aria-busy={pending || undefined} data-pending={pending || undefined}>
       <Link href={line.href} tabIndex={-1} aria-hidden="true" className={styles.imageLink}>
-        <Image src={line.image.src} alt="" {...imageSize} className={styles.image} />
+        <Image src={line.image.src} style={cropStyle(line.image)} alt="" {...imageSize} className={styles.image} />
       </Link>
 
       <div className={styles.text}>

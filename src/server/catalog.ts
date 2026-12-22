@@ -61,6 +61,8 @@ export interface ImageData {
   height: number
   alt: string
   caption?: string | null
+  /** The point kept in view where a frame crops it ("50% 20%"); absent is the centre. Use `cropStyle` (src/lib/images). */
+  position?: string
 }
 
 export interface ProductCardData {
@@ -197,8 +199,9 @@ async function withCardExtras(
   return cards
 }
 
-function toImage(i: typeof productImages.$inferSelect): ImageData {
-  return { src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption }
+/** A product's photograph as pages read it. */
+export function toImage(i: typeof productImages.$inferSelect): ImageData {
+  return { src: i.src, width: i.width, height: i.height, alt: i.alt, caption: i.caption, ...(i.position ? { position: i.position } : {}) }
 }
 
 export interface ProductData {

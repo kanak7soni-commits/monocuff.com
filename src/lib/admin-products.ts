@@ -779,8 +779,15 @@ export const imageDetailsSchema = z.object({
     .transform((v) => v || null),
   role: z.enum(IMAGE_ROLES, { error: 'Choose how the photograph is used.' }),
   colourId: optionalId('Choose one of the product’s colours, or All colours.'),
+  /** The point kept in view where the shop crops it ("50% 20%"); the centre is stored as none. */
+  position: z
+    .union([z.literal(''), z.string().regex(/^(100|\d{1,2})% (100|\d{1,2})%$/, 'Choose the position again.')])
+    .optional()
+    .transform((v) => (!v || v === '50% 50%' ? null : v)),
+  /** Its place among the product's photographs, from 1; left out to keep it. */
+  place: z.coerce.number().int().min(1).optional().catch(undefined),
 })
-export type ImageDetailsInput = z.output<typeof imageDetailsSchema>
+export type ImageDetailsInput = Omit<z.output<typeof imageDetailsSchema>, 'position'> & { position?: string | null }
 
 /* ───────────────────────── Publishing ───────────────────────── */
 

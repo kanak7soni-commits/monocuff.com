@@ -3,6 +3,7 @@ import Form from 'next/form'
 import Image from 'next/image'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
+import { cropStyle } from '@/lib/images'
 import { itemCount, matchesSearch } from '@/lib/listing'
 import { pageMetadata } from '@/lib/metadata'
 import { cardImageSizes } from '@/lib/product-display'
@@ -326,7 +327,7 @@ function CategoryRow({ side, slug, label, count }: { side: Side; slug: string; l
 function NewRow({ product }: { product: ProductCardData }) {
   return (
     <Link href={product.href} className={styles.newRow}>
-      <Image src={product.image.src} alt="" width={64} height={80} sizes="64px" loading="eager" className={styles.newRowImage} />
+      <Image src={product.image.src} style={cropStyle(product.image)} alt="" width={64} height={80} sizes="64px" loading="eager" className={styles.newRowImage} />
       <span className={styles.newRowText}>
         <span className={styles.newRowName}>{product.name}</span>
         <span className={styles.newRowFabric}>{product.fabricLine}</span>

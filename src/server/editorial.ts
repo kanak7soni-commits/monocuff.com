@@ -120,7 +120,7 @@ export async function getLookPieces(slugs: readonly string[], scope?: ShopScope)
         price: product.price,
         priorPrice: product.priorPrice,
         sizeSystem: product.sizeSystem,
-        image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
+        image: { src: image.src, width: image.width, height: image.height, alt: image.alt, ...(image.position ? { position: image.position } : {}) },
         swatchImage: product.fabric?.swatchImage ?? null,
         colours: product.colours.map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
         variants: product.variants.map((v) => ({ id: v.id, colourId: v.colourId, size: v.size })),

@@ -2,19 +2,22 @@
 
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { useEffect, useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { moveImageAction, removeImageAction, updateImageAction } from '@/app/actions/admin/products'
-import { IMAGE_MAX_BYTES, IMAGE_MIN_WIDTH, IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, IMAGE_TYPES, type ImageRole } from '@/lib/admin-products'
-import type { AdminResult } from '@/lib/admin-result'
+import { IMAGE_ROLE_LABELS, IMAGE_ROLE_NAMES, IMAGE_ROLES, type ImageRole } from '@/lib/admin-products'
+import { cropStyle } from '@/lib/images'
+import { PHOTO_ACCEPT, preparePhotograph, sendPhotograph } from '@/lib/photo-file'
 import { galleryForColour } from '@/lib/product-page'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
 import { ConfirmDialog } from '@/ui/admin/ConfirmDialog'
+import { CropPicker } from '@/ui/admin/CropPicker'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
 import { toast } from '@/ui/Toast'
+import { ALT_HINT, CAPTION_HINT, UploadPhotographs, uploadAddress } from './UploadPhotographs'
 import { MoveButtons } from './ProductParts'
 import styles from './product.module.css'
 
@@ -27,6 +30,8 @@ export interface PhotographItem {
   caption: string | null
   role: ImageRole
   colourId: number | null
+  /** The point kept in view in the shop's 4 : 5 frame ("50% 20%"); null is the centre. */
+  position: string | null
 }
 
 export interface PhotographsProps {
@@ -39,15 +44,11 @@ export interface PhotographsProps {
   inShop: boolean
 }
 
-const ALT_HINT = 'Describes the photograph for customers using a screen reader, for example: The Oxford Shirt in sky, laid flat, seen from the front.'
-const CAPTION_HINT = 'Shown under the photograph on the product page.'
-
 /**
  * A product's photographs in the order the shop shows them: what each is for, its colour, the
- * words customers read, Earlier and Later, Edit and Remove; then the upload form.
+ * words customers read, Earlier and Later, Edit, Replace and Remove; then the upload form.
  */
 export function Photographs({ slug, productName, images, colours, editable, inShop }: PhotographsProps) {
-  const hasMain = images.some((i) => i.role === 'main')
   const without = images.length ? coloursWithoutPhotographs(images, colours) : []
   return (
     <div className={styles.photos}>
@@ -79,7 +80,7 @@ export function Photographs({ slug, productName, images, colours, editable, inSh
       ) : (
         <p className={styles.muted}>No photographs yet.</p>
       )}
-      {editable ? <UploadForm slug={slug} colours={colours} hasMain={hasMain} /> : null}
+      {editable ? <UploadPhotographs slug={slug} colours={colours} images={images} /> : null}
     </div>
   )
 }
@@ -120,9 +121,9 @@ function PhotographCard({
   const [editing, setEditing] = useState(false)
   const name = `photograph ${position}`
   return (
-    <li className={styles.photo}>
+    <li className={editing ? `${styles.photo} ${styles.editing}` : styles.photo}>
       <div className={styles.photoFrame}>
-        <Image src={image.src} alt={image.alt} width={image.width} height={image.height} sizes="(min-width: 768px) 180px, 45vw" className={styles.photoImage} />
+        <Image src={image.src} alt={image.alt} width={image.width} height={image.height} sizes="(min-width: 768px) 180px, 45vw" className={image.position ? `${styles.photoImage} ${styles.cropped}` : styles.photoImage} style={cropStyle(image)} />
       </div>
       <p className={styles.photoMeta}>
         <span>
@@ -132,7 +133,7 @@ function PhotographCard({
         <span className={styles.muted}>{colourName(colours, image.colourId)}</span>
       </p>
       {editing ? (
-        <ImageForm slug={slug} image={image} colours={colours} onDone={() => setEditing(false)} />
+        <ImageForm slug={slug} image={image} place={position} count={count} colours={colours} onDone={() => setEditing(false)} />
       ) : (
         <>
           <p className={styles.photoAlt}>{image.alt}</p>
@@ -142,6 +143,7 @@ function PhotographCard({
               <Button variant="text" onClick={() => setEditing(true)}>
                 Edit<span className="visually-hidden"> {name}</span>
               </Button>
+              <ReplaceFile slug={slug} imageId={image.id} name={name} />
               <MoveButtons action={moveImageAction} fields={{ product: slug, imageId: String(image.id) }} label={name} first={position === 1} last={position === count} horizontal />
               {lockedMain ? null : (
                 <ConfirmDialog
@@ -160,6 +162,48 @@ function PhotographCard({
         </>
       )}
     </li>
+  )
+}
+
+/** Replace: chooses another file for a photograph, which keeps its words, use, colour and place. */
+function ReplaceFile({ slug, imageId, name }: { slug: string; imageId: number; name: string }) {
+  const router = useRouter()
+  const input = useRef<HTMLInputElement>(null)
+  const [pending, setPending] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  async function replace(file: File | undefined) {
+    if (!file || pending) return
+    setPending(true)
+    setProblem(null)
+    const prepared = await preparePhotograph(file)
+    if (prepared.ok) {
+      const data = new FormData()
+      data.set('replaces', String(imageId))
+      data.set('file', prepared.file)
+      const result = await sendPhotograph(uploadAddress(slug), data)
+      if (result.ok) {
+        toast({ message: result.message ?? 'Photograph replaced.' })
+        router.refresh()
+      } else setProblem(result.message)
+    } else setProblem(prepared.message)
+    if (input.current) input.current.value = ''
+    setPending(false)
+  }
+
+  return (
+    <>
+      <input ref={input} type="file" accept={PHOTO_ACCEPT} hidden aria-label={`New file for ${name}`} onChange={(event) => replace(event.currentTarget.files?.[0])} />
+      <Button variant="text" onClick={() => input.current?.click()} disabled={pending} aria-busy={pending || undefined}>
+        {pending ? 'Replacing' : 'Replace'}
+        <span className="visually-hidden"> the file of {name}</span>
+      </Button>
+      {problem ? (
+        <p role="alert" className={styles.photoProblem}>
+          {problem}
+        </p>
+      ) : null}
+    </>
   )
 }
 
@@ -197,8 +241,12 @@ function RoleAndColour({ id, role, colourId, colours, errors, disabled }: { id: 
   )
 }
 
-function ImageForm({ slug, image, colours, onDone }: { slug: string; image: PhotographItem; colours: { id: number; name: string }[]; onDone: () => void }) {
+/** The shop's frame for a photograph: product cards, the bag and the product page. */
+const SHOP_FRAMES = [{ label: 'In the shop', aspect: 4 / 5 }]
+
+function ImageForm({ slug, image, place, count, colours, onDone }: { slug: string; image: PhotographItem; place: number; count: number; colours: { id: number; name: string }[]; onDone: () => void }) {
   const id = useId()
+  const [position, setPosition] = useState(image.position ?? '50% 50%')
   const form = useAdminForm(updateImageAction, {
     onSuccess: (result) => {
       if (result.message) toast({ message: result.message })
@@ -216,6 +264,26 @@ function ImageForm({ slug, image, colours, onDone }: { slug: string; image: Phot
       <Field id={`${id}-caption`} label="Caption" optional hint={CAPTION_HINT} error={form.errors.caption}>
         {(field) => <TextInput {...field} name="caption" defaultValue={image.caption ?? ''} maxLength={200} autoComplete="off" disabled={form.pending} />}
       </Field>
+      {count > 1 ? (
+        <Field id={`${id}-place`} label="Place" error={form.errors.place}>
+          {(field) => (
+            <Select {...field} name="place" defaultValue={String(place)} disabled={form.pending}>
+              {Array.from({ length: count }, (_, index) => (
+                <option key={index} value={index + 1}>
+                  {index + 1} of {count}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : null}
+      {/* A technical drawing is shown whole. */}
+      {image.role === 'flat' ? null : (
+        <>
+          <input type="hidden" name="position" value={position} />
+          <CropPicker legend="Position in the frame" photo={image} value={position} onChange={setPosition} frames={SHOP_FRAMES} error={form.errors.position} />
+        </>
+      )}
       <FormAlert form={form} />
       <span className={styles.formButtons}>
         <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Saving the changes">
@@ -225,142 +293,6 @@ function ImageForm({ slug, image, colours, onDone }: { slug: string; image: Phot
           Cancel
         </Button>
       </span>
-    </form>
-  )
-}
-
-/** Sends the upload form to the route handler (a photograph is larger than a Server Action takes). */
-function uploadTo(slug: string) {
-  return async (_previous: AdminResult | null, data: FormData): Promise<AdminResult> => {
-    const response = await fetch(`/admin/products/${encodeURIComponent(slug)}/photographs`, { method: 'POST', body: data, credentials: 'same-origin' })
-    try {
-      return (await response.json()) as AdminResult
-    } catch {
-      return response.status === 413
-        ? { ok: false, message: 'Please check the photograph.', fieldErrors: { file: 'The file is larger than 15 MB. Please upload a smaller photograph.' } }
-        : { ok: false, message: 'The photograph could not be uploaded. Please try again.' }
-    }
-  }
-}
-
-/** A file's size as people read it: "4.2 MB", "380 KB". */
-function megabytes(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('en-IN')} KB`
-  return `${(bytes / (1024 * 1024)).toLocaleString('en-IN', { maximumFractionDigits: 1 })} MB`
-}
-
-function UploadForm({ slug, colours, hasMain }: { slug: string; colours: { id: number; name: string }[]; hasMain: boolean }) {
-  const id = useId()
-  const router = useRouter()
-  // `shown` once the browser has drawn the file: a file it cannot read (a HEIC from a phone) shows its name only.
-  const [preview, setPreview] = useState<{ url: string; name: string; size: number; width?: number; height?: number; shown?: boolean } | null>(null)
-  const [fileProblem, setFileProblem] = useState<string | null>(null)
-  const [generation, setGeneration] = useState(0)
-  // The upload answered before another file was chosen: its problem with the file no longer applies.
-  const [answeredBefore, setAnsweredBefore] = useState<AdminResult | null>(null)
-  const form = useAdminForm(uploadTo(slug), {
-    resetOnSuccess: true,
-    onSuccess: (result) => {
-      if (result.message) toast({ message: result.message })
-      setPreview(null)
-      setGeneration((n) => n + 1)
-      router.refresh()
-    },
-  })
-
-  // The preview's object URL is let go when it is replaced or the form goes.
-  useEffect(() => () => (preview ? URL.revokeObjectURL(preview.url) : undefined), [preview])
-
-  function choose(file: File | undefined) {
-    setFileProblem(null)
-    setAnsweredBefore(form.result)
-    if (!file) {
-      setPreview(null)
-      return
-    }
-    if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) setFileProblem('Choose a JPEG, PNG or WebP photograph.')
-    else if (file.size > IMAGE_MAX_BYTES) setFileProblem(`The file is ${megabytes(file.size)}. Please choose a photograph of 15 MB or less.`)
-    const url = URL.createObjectURL(file)
-    setPreview({ url, name: file.name, size: file.size })
-    const probe = new window.Image()
-    probe.onload = () => {
-      setPreview((current) => (current?.url === url ? { ...current, width: probe.naturalWidth, height: probe.naturalHeight, shown: true } : current))
-      if (probe.naturalWidth < IMAGE_MIN_WIDTH) {
-        setFileProblem(`The photograph is ${probe.naturalWidth.toLocaleString('en-IN')} pixels wide. Please upload one at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`)
-      }
-    }
-    // A file the browser cannot show is not a photograph the shop can use either.
-    probe.onerror = () => setFileProblem((current) => current ?? 'The file could not be read. Choose a JPEG, PNG or WebP photograph.')
-    probe.src = url
-  }
-
-  const fileError = (form.result !== answeredBefore ? form.errors.file : undefined) ?? fileProblem ?? undefined
-  return (
-    <form
-      onSubmit={(event) => {
-        if (fileProblem) {
-          event.preventDefault()
-          event.currentTarget.querySelector<HTMLInputElement>('input[type="file"]')?.focus()
-          return
-        }
-        form.onSubmit(event)
-      }}
-      noValidate
-      className={styles.upload}
-      aria-labelledby={`${id}-heading`}
-      encType="multipart/form-data"
-    >
-      <h3 id={`${id}-heading`} className={styles.subheading}>
-        Upload photograph
-      </h3>
-      {!hasMain ? <p className={styles.preview}>Add a main photograph to publish this product. It appears on product cards and first on the product page.</p> : null}
-      <Field
-        id={`${id}-file`}
-        label="Photograph"
-        hint={`JPEG, PNG or WebP, up to 15 MB and at least ${IMAGE_MIN_WIDTH.toLocaleString('en-IN')} pixels wide.`}
-        error={fileError}
-      >
-        {(field) => (
-          <input
-            key={generation}
-            {...field}
-            type="file"
-            name="file"
-            accept={IMAGE_TYPES.join(',')}
-            className={styles.file}
-            onChange={(e) => choose(e.currentTarget.files?.[0])}
-            disabled={form.pending}
-          />
-        )}
-      </Field>
-      {preview ? (
-        <div className={styles.uploadPreview}>
-          {/* A local preview of the file chosen, before it is uploaded: next/image cannot optimise a blob. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview.shown ? <img src={preview.url} alt="" className={styles.uploadPreviewImage} /> : null}
-          <p className={styles.muted}>
-            {preview.name}, {megabytes(preview.size)}
-            {preview.width ? (
-              <>
-                , {preview.width.toLocaleString('en-IN')} by {preview.height?.toLocaleString('en-IN')} pixels
-              </>
-            ) : null}
-          </p>
-        </div>
-      ) : null}
-      <RoleAndColour id={id} role={hasMain ? 'gallery' : 'main'} colourId={null} colours={colours} errors={form.errors} disabled={form.pending} key={`${generation}-${hasMain}`} />
-      <Field id={`${id}-alt`} label="Description" hint={ALT_HINT} error={form.errors.alt}>
-        {(field) => <Textarea {...field} name="alt" maxLength={300} rows={3} disabled={form.pending} />}
-      </Field>
-      <Field id={`${id}-caption`} label="Caption" optional hint={CAPTION_HINT} error={form.errors.caption}>
-        {(field) => <TextInput {...field} name="caption" maxLength={200} autoComplete="off" disabled={form.pending} />}
-      </Field>
-      <FormAlert form={form} />
-      <div>
-        <Button type="submit" variant="secondary" loading={form.pending} loadingLabel="Uploading the photograph">
-          Upload photograph
-        </Button>
-      </div>
     </form>
   )
 }

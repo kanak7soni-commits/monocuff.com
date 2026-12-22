@@ -129,7 +129,7 @@ export const getWishlistView = cache(async (): Promise<WishlistView> => {
         fabricLine: product.fabricLine,
         price: product.price,
         priorPrice: product.priorPrice,
-        image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
+        image: { src: image.src, width: image.width, height: image.height, alt: image.alt, ...(image.position ? { position: image.position } : {}) },
         colour,
         sizes,
         size: entry.size && sizes.some((s) => s.size === entry.size) ? entry.size : null,
@@ -165,7 +165,7 @@ async function unavailablePieces(entries: readonly { productId: number; colourId
         fabricLine: product.fabricLine,
         // The colour saved with the piece, else the colour photographed (as the grid's cards do).
         colourName: (colours.find((c) => c.id === entry.colourId) ?? colours.find((c) => c.productId === entry.productId))?.name ?? null,
-        image: { src: image.src, width: image.width, height: image.height, alt: image.alt },
+        image: { src: image.src, width: image.width, height: image.height, alt: image.alt, ...(image.position ? { position: image.position } : {}) },
       },
     ]
   })

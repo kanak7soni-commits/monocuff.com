@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { formatStamp } from '@/lib/admin-format'
 import { STOCK_REASON_LABELS, variantTitle } from '@/lib/admin-products'
 import { hrefWith, oneOf, pageParam, param, type SearchParamsRecord } from '@/lib/admin-query'
 import { requireStaff } from '@/server/admin/session'
@@ -13,7 +12,6 @@ import { PageHeader } from '@/ui/admin/PageHeader'
 import { Pagination } from '@/ui/admin/Pagination'
 import { Skeleton } from '@/ui/Skeleton'
 import { movementColumns } from '../movement-columns'
-import styles from '../stock.module.css'
 
 export const metadata: Metadata = { title: 'Stock changes' }
 

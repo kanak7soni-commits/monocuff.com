@@ -72,6 +72,7 @@ const LABELS: Record<string, string> = {
   'product.image_added': 'Photograph added',
   'product.image_removed': 'Photograph removed',
   'product.image_changed': 'Photograph changed',
+  'product.image_replaced': 'Photograph replaced',
   'product.images_reordered': 'Photographs reordered',
   'product.colour_added': 'Colour added',
   'product.colour_changed': 'Colour changed',

@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useId, useRef, useState, type CSSProperties } from 'react'
+import { cropStyle } from '@/lib/images'
 import { addToBagAction } from '@/app/actions/bag'
 import { restoreWishlistAction, setWishlistSizeAction, toggleWishlistAction } from '@/app/actions/wishlist'
 import type { Paise } from '@/lib/money'
@@ -27,7 +28,7 @@ export interface WishlistCardData {
   fabricLine: string
   price: Paise
   priorPrice: Paise | null
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
   colour: { id: number; name: string; hex: string }
   /** `indian`: the size's number in the live size chart, the chest in inches it is named for. */
   sizes: { size: string; indian: number | null; variantId: number; stock: number }[]
@@ -40,7 +41,7 @@ export interface WishlistUnavailableData {
   name: string
   fabricLine: string
   colourName: string | null
-  image: { src: string; width: number; height: number; alt: string }
+  image: { src: string; width: number; height: number; alt: string; position?: string }
 }
 
 export interface WishlistViewProps {
@@ -252,7 +253,7 @@ function WishlistCard({
     <article className={styles.card} aria-labelledby={`${id}-name`}>
       <div className={styles.media}>
         <Image
-          src={piece.image.src}
+          src={piece.image.src} style={cropStyle(piece.image)}
           width={piece.image.width}
           height={piece.image.height}
           alt={piece.image.alt}

@@ -100,6 +100,11 @@ export function storyHeroSizes(image: { width: number; height: number }): string
   return coverSizes('(min-width: 1440px) 1312px, (min-width: 768px) 92vw, 92vw', image, [1312 / 680, 706 / 420, 4 / 3])
 }
 
+/** The crop staff chose for a product's photograph ("50% 20%", the point kept in view), for a frame it fills; none is the centre. */
+export function cropStyle(image: { position?: string | null }): { objectPosition: string } | undefined {
+  return image.position ? { objectPosition: image.position } : undefined
+}
+
 /** The media conditions in front of a `sizes` entry, and the length after them. */
 const SIZES_ENTRY = /^((?:\([^)]*\)\s*(?:and\s+|or\s+)?)*)(.+)$/
 const PLAIN_LENGTH = /^(\d+(?:\.\d+)?)(px|vw)$/
