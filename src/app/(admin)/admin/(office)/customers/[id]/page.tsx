@@ -33,6 +33,7 @@ import { Price } from '@/ui/Price'
 import { Skeleton } from '@/ui/Skeleton'
 import styles from '../customers.module.css'
 import detail from './customer.module.css'
+import { AddOrder } from './AddOrder'
 import { EditCustomer } from './EditCustomer'
 
 export const metadata: Metadata = { title: 'Customer' }
@@ -118,7 +119,7 @@ async function CustomerOffice({ params }: { params: Params }) {
 
       <div className={detail.grid}>
         <div className={detail.main}>
-          <AdminSection title="Orders" description={ordersLine(customer)}>
+          <AdminSection title="Orders" description={ordersLine(customer)} actions={canEdit && !guest ? <AddOrder customer={customer.id} /> : null}>
             <OrdersTable rows={theirs} now={now} caption={`Orders placed by ${name}`} empty="No orders yet." />
           </AdminSection>
 

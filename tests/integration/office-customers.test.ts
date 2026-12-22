@@ -6,10 +6,11 @@ import { actor, contact, deliver, nextAwb, orderOf, packAndShip, place, sent, se
 import { guestRef } from '@/lib/admin-customers'
 import { auditDetail, istDateTimeValue } from '@/lib/admin-orders'
 import { asSeen } from '@/lib/admin-products'
+import { EXAMPLE_ORDER_NUMBER } from '@/lib/ids'
 import { updateDetails } from '@/server/account'
 import { listActions } from '@/server/admin/audit'
 import { recordComplaint } from '@/server/admin/complaints'
-import { addCustomerNote, editCustomer, eraseByStaff, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
+import { addCustomerNote, addOrderToCustomer, editCustomer, eraseByStaff, findOrderToAdd, setCustomerCod, withdrawConsent } from '@/server/admin/customer-changes'
 import { customerFile } from '@/server/admin/customer-file'
 import { customerNotesFor, exportCustomers, getCustomer, listCustomers } from '@/server/admin/customers'
 import { messagesAbout, mobilesOf, writeToCustomer } from '@/server/admin/messages'
@@ -98,6 +99,41 @@ describe('the list', () => {
   it('finds nobody for an unknown number or address', async () => {
     expect(await getCustomer('919999999999')).toBeNull()
     expect(await getCustomer('nobody')).toBeNull()
+  })
+})
+
+describe('an order placed without signing in', () => {
+  it('is added to the account by a manager once its details are read out, and is then the customer’s own', async () => {
+    const customer = await account({ emailVerifiedAt: null })
+    const arjun = await actor('manager')
+    const placed = await place([{ id: oxford }], { method: 'cod' }, { email: customer.email })
+    const stranger = await place([{ id: oxford }], { method: 'cod' })
+    const input = { customer: customer.id, number: placed.number }
+    // The address on the account is not confirmed, so the shop’s own rule does not call the order hers.
+    expect((await getCustomer(customer.id))!.guestOrders).toEqual([])
+    expect(await addOrderToCustomer(await actor('assistant'), input)).toMatchObject({ ok: false, message: expect.stringContaining('managers') })
+    expect(await findOrderToAdd(arjun, { ...input, number: placed.number.toLowerCase() })).toMatchObject({ ok: true, order: { number: placed.number, name: 'Meera Iyer', total: placed.total } })
+    for (const [number, why] of [
+      ['SF-9999', 'Order SF-9999 could not be found.'],
+      ['no', `Enter an order number, for example ${EXAMPLE_ORDER_NUMBER}.`],
+      [stranger.number, `Order ${stranger.number} was placed with a different mobile number and email address.`],
+    ] as const) {
+      expect(await addOrderToCustomer(arjun, { customer: customer.id, number })).toMatchObject({ ok: false, fieldErrors: { number: why } })
+    }
+    expect(await addOrderToCustomer(arjun, input)).toEqual({ ok: true, message: `Order ${placed.number} added to this account.` })
+    expect((await getCustomer(customer.id))!.orders.map((o) => o.number)).toEqual([placed.number])
+    expect(await historyOf(customer.id)).toEqual(['customer.order_added'])
+    expect(await addOrderToCustomer(arjun, input)).toMatchObject({ ok: false, fieldErrors: { number: `Order ${placed.number} is already in this account.` } })
+    const other = await account()
+    expect(await addOrderToCustomer(arjun, { ...input, customer: other.id })).toMatchObject({ ok: false, fieldErrors: { number: `Order ${placed.number} is in another customer’s account.` } })
+  })
+
+  it('stays out of an account when its mobile number signs in to another', async () => {
+    const [one, other] = [await account({ emailVerifiedAt: null }), await account()]
+    const placed = await place([{ id: oxford }], { method: 'cod' }, { email: one.email, mobile: other.typed })
+    const arjun = await actor('manager')
+    expect(await addOrderToCustomer(arjun, { customer: one.id, number: placed.number })).toMatchObject({ ok: false, fieldErrors: { number: expect.stringContaining('signs in to another customer’s account') } })
+    expect(await addOrderToCustomer(arjun, { customer: other.id, number: placed.number })).toMatchObject({ ok: true })
   })
 })
 

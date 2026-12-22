@@ -1,17 +1,18 @@
 import 'server-only'
 
-import { and, eq, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, ne, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { customerRef, guestRef, maskedMobile } from '@/lib/admin-customers'
 import { maskedEmail } from '@/lib/admin-newsletter'
 import { asSeen } from '@/lib/admin-products'
-import { invalid, refused, type AdminResult } from '@/lib/admin-result'
+import { invalid, refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
+import { EXAMPLE_ORDER_NUMBER, isOrderNumber } from '@/lib/ids'
 import { formerContactsAfter } from '@/lib/former-contacts'
 import { normaliseMobile } from '../auth'
 import { codBlocked, setCodBlocked } from '../cod-blocks'
-import { customerPerson, eraseCustomer, stillNeeded, whoseNumber, type CustomerPerson } from '../customer-data'
+import { customerPerson, eraseCustomer, guestOrdersOf, guestOrdersOfAccounts, stillNeeded, whoseNumber, type CustomerPerson } from '../customer-data'
 import type { Tx } from '../db/client'
-import { customerNotes, newsletterSubscribers, otpChallenges, sessions, users } from '../db/schema'
+import { customerNotes, newsletterSubscribers, orders, otpChallenges, sessions, users } from '../db/schema'
 import { sendEmailChanged, sendMobileChanged } from '../messages'
 import { leaveNewsletter } from '../newsletter'
 import { expireReviews } from '../reviews'
@@ -29,6 +30,7 @@ import { Refusal, transact } from './tx'
  */
 
 const NOT_FOUND = 'This customer could not be found. Please reload the page.'
+const ORDER_NUMBER_PROBLEM = `Enter an order number, for example ${EXAMPLE_ORDER_NUMBER}.`
 const customer = z.string().transform((raw, ctx) => {
   const ref = customerRef(raw)
   if (!ref) ctx.addIssue({ code: 'custom', message: NOT_FOUND })
@@ -207,6 +209,74 @@ export async function addCustomerNote(actor: Actor, raw: unknown): Promise<Admin
     await tx.insert(customerNotes).values({ userId: person.userId, mobile: person.userId ? null : person.mobile, staffId: actor.id, body: parsed.data.body })
     await recordAction(tx, actor, 'customer.note_added', 'customer', entityOf(person))
     return { ok: true, message: 'Note added.' }
+  })
+}
+
+/* ───────────────────────── An order added to the account ───────────────────────── */
+
+const orderSchema = z.object({
+  customer,
+  number: z
+    .string({ error: ORDER_NUMBER_PROBLEM })
+    .transform((raw) => raw.trim().toUpperCase())
+    .refine(isOrderNumber, ORDER_NUMBER_PROBLEM),
+})
+
+/**
+ * The order a customer names, when it can be added to their account: placed without signing in, with a
+ * mobile number or email address they sign in with, or the address on their account that no code has
+ * confirmed (staff have spoken to them, and see the name on the order first). A refusal beside the
+ * number otherwise.
+ */
+async function orderToAdd(tx: Tx, input: z.output<typeof orderSchema>) {
+  const person = await find(tx, input.customer)
+  const [user] = person.userId ? await tx.select().from(users).where(eq(users.id, person.userId)) : []
+  if (!user) throw new Refusal(refused('A guest has no account to add an order to.'))
+  const [order] = await tx.select().from(orders).where(eq(orders.number, input.number)).for('update')
+  if (!order) throw beside('number', `Order ${input.number} could not be found.`)
+  if (order.userId === user.id) throw beside('number', `Order ${order.number} is already in this account.`)
+  if (order.userId) throw beside('number', `Order ${order.number} is in another customer’s account.`)
+  if (order.customerErasedAt) throw beside('number', `The personal data on order ${order.number} has been erased, so it cannot be added to an account.`)
+  if (!order.placedAt) throw beside('number', `Order ${order.number} was not paid for, so it cannot be added.`)
+  const signsIn = async (who: SQL) => (await tx.select({ id: orders.id }).from(orders).where(and(eq(orders.id, order.id), who))).length > 0
+  const theirs = await signsIn(guestOrdersOf(user))
+  if (!theirs && (await signsIn(sql`exists (select 1 from ${guestOrdersOfAccounts(sql`o.id = ${order.id}`)} a)`))) {
+    throw beside('number', `The mobile number or email address on order ${order.number} signs in to another customer’s account.`)
+  }
+  if (!theirs && order.email.toLowerCase() !== user.email?.toLowerCase()) throw beside('number', `Order ${order.number} was placed with a different mobile number and email address.`)
+  return { person, order }
+}
+
+export interface OrderToAdd {
+  number: string
+  name: string
+  placedAt: Date
+  total: number
+}
+
+/** The order staff are about to add to an account, to check with the customer first (customers.edit). */
+export async function findOrderToAdd(actor: Actor, raw: unknown): Promise<AdminResult<{ order: OrderToAdd }>> {
+  const no = denied(actor, 'customers.edit')
+  if (no) return no as AdminFailure
+  const parsed = orderSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  return transact(async (tx): Promise<AdminResult<{ order: OrderToAdd }>> => {
+    const { order } = await orderToAdd(tx, parsed.data)
+    return { ok: true, order: { number: order.number, name: order.shippingAddress.fullName, placedAt: order.placedAt!, total: order.total } }
+  })
+}
+
+/** Adds an order placed without signing in to the customer's account (customers.edit), so that they can follow and return it there. */
+export async function addOrderToCustomer(actor: Actor, raw: unknown): Promise<AdminResult> {
+  const no = denied(actor, 'customers.edit')
+  if (no) return no
+  const parsed = orderSchema.safeParse(raw)
+  if (!parsed.success) return invalid(parsed.error)
+  return transact(async (tx): Promise<AdminResult> => {
+    const { person, order } = await orderToAdd(tx, parsed.data)
+    await tx.update(orders).set({ userId: person.userId }).where(eq(orders.id, order.id))
+    await recordAction(tx, actor, 'customer.order_added', 'customer', entityOf(person), { number: order.number })
+    return { ok: true, message: `Order ${order.number} added to this account.` }
   })
 }
 

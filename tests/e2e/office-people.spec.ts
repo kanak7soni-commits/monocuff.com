@@ -95,6 +95,40 @@ test('a customer: details corrected, cash on delivery stopped, a note and an ema
   await expect(page.getByRole('heading', { level: 1, name: `Order ${order.number}` })).toBeVisible()
 })
 
+test('orders placed without signing in are added to an account: one by the customer, one by a manager', async ({ page, browser }, info) => {
+  const customer = await newCustomer()
+  const [own, other] = [await deliveredOrder(customer, [OXFORD]), await deliveredOrder(customer, [OXFORD])]
+  // As if both had been placed signed out; the second with an address that no code has confirmed.
+  const address = `asha.${info.project.name}.${Date.now()}@example.in`
+  await db`update orders set user_id = null where number in (${own.number}, ${other.number})`
+  await db`update orders set mobile = '+919800011122', email = ${address} where number = ${other.number}`
+  await db`update users set email = ${address}, email_verified_at = null where id = ${customer.id}`
+
+  const theirs = await signInCustomer(browser, customer, '/account')
+  const number = main(theirs).getByRole('textbox', { name: 'Order number' })
+  await number.fill(other.number)
+  await main(theirs).getByRole('button', { name: 'Add order', exact: true }).click()
+  await expect(main(theirs).getByText(/^We could not add this order\./)).toBeVisible()
+  await number.fill(own.number)
+  await main(theirs).getByRole('button', { name: 'Add order', exact: true }).click()
+  await expect(toast(theirs, `Order ${own.number} has been added to your account.`)).toBeVisible()
+  await expect(main(theirs).getByRole('link', { name: new RegExp(own.number) }).first()).toBeVisible()
+  // Below a list of orders the form waits behind a button.
+  await expect(number).toHaveCount(0)
+  await expect(main(theirs).getByRole('button', { name: 'Add an order' })).toBeVisible()
+  await theirs.context().close()
+
+  await openOffice(page, `/admin/customers/${customer.id}`, 'manager')
+  const add = await dialog(page, 'Add an order to this account', 'Add an order to this account')
+  await add.getByLabel('Order number').fill(other.number)
+  await add.getByRole('button', { name: 'Find order' }).click()
+  await expect(add.getByText('Please check these with the customer before you add the order.')).toBeVisible()
+  await expect(add.locator('.price')).toHaveText(/^₹/)
+  await confirm(add, `Add order ${other.number}`)
+  await expect(main(page).getByRole('link', { name: other.number }).filter({ visible: true }).first()).toBeVisible()
+  expect(await db`select 1 from orders where user_id = ${customer.id}`).toHaveLength(2)
+})
+
 test('a guest is found by mobile number, and their data erased', async ({ page }) => {
   const guest = await newCustomer({ guest: true })
   const order = await deliveredOrder(guest, [OXFORD])

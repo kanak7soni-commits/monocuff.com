@@ -4,7 +4,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { jar } from './setup'
 import { db } from '@/server/db/client'
-import { orders, outbox, payments, products, refunds, users, variants } from '@/server/db/schema'
+import { addresses, orders, outbox, payments, products, refunds, users, variants } from '@/server/db/schema'
 import { placeOrderAction, retryPaymentAction } from '@/app/actions/checkout'
 import { paymentStatusAction } from '@/app/actions/payments'
 import { addToBag, getCart } from '@/server/cart'
@@ -356,6 +356,31 @@ describe('creating an account after a guest order', () => {
       source: 'account',
       address: { fullName: 'Meera Iyer', pin: '560001', line1: '22 Lavelle Road', city: 'Bengaluru', stateCode: '29' },
     })
+  })
+
+  it('takes the name, email address and first saved address from the latest of them, and never over what the account has', async () => {
+    const shirt = await variantId('the-oxford-shirt', 'M')
+    const number = '+919123456782'
+    await addToBag(shirt.id)
+    expect(await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56782', email: 'earlier@example.in' }))).toMatchObject({ ok: true })
+    await addToBag(shirt.id)
+    expect(await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56782', email: 'Kabir.Rao@example.in', address: { ...address, fullName: 'Kabir Rao', line1: '7 Cubbon Road' } }))).toMatchObject({ ok: true })
+    const [kabir] = await db.insert(users).values({ mobile: number }).returning()
+    await signInAs(kabir!.id)
+    const [after] = await db.select().from(users).where(eq(users.id, kabir!.id))
+    // To write to only: no code has confirmed the address.
+    expect(after).toMatchObject({ name: 'Kabir Rao', email: 'kabir.rao@example.in', emailVerifiedAt: null, marketingEmailConsentAt: null })
+    expect(await db.select().from(addresses).where(eq(addresses.userId, kabir!.id))).toMatchObject([{ fullName: 'Kabir Rao', mobile: number, line1: '7 Cubbon Road', pin: '560001', isDefault: true }])
+
+    // Another account has the address already, and this one has a name and an address of its own.
+    jar.clear()
+    await addToBag(shirt.id)
+    expect(await placeOrder(checkout({ method: 'cod' }, { mobile: '91234 56783', email: 'kabir.rao@example.in' }))).toMatchObject({ ok: true })
+    const [tara] = await db.insert(users).values({ mobile: '+919123456783', name: 'Tara Rao' }).returning()
+    await db.insert(addresses).values({ userId: tara!.id, fullName: 'Tara Rao', mobile: '+919123456783', pin: '400050', line1: '4 Hill Road', line2: 'Bandra West', city: 'Mumbai', stateCode: '27', isDefault: true })
+    await signInAs(tara!.id)
+    expect((await db.select().from(users).where(eq(users.id, tara!.id)))[0]).toMatchObject({ name: 'Tara Rao', email: null })
+    expect(await db.select().from(addresses).where(eq(addresses.userId, tara!.id))).toMatchObject([{ line1: '4 Hill Road' }])
   })
 
   it('does not hand a guest order to someone else who signs in on the same browser', async () => {

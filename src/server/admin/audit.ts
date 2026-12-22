@@ -226,6 +226,7 @@ const LABELS: Record<string, string> = {
   'customer.cod_allowed': 'Cash on delivery offered again',
   'customer.consent_withdrawn': 'Messages stopped at the customer’s request',
   'customer.note_added': 'Note added',
+  'customer.order_added': 'Order added to the account',
   'customer.written_to': 'Email written to the customer',
   'customer.downloaded': 'Personal data downloaded',
   'customer.erased': 'Personal data erased',

@@ -1,0 +1,59 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+/* Below a list of orders: a quiet offer, set apart by a hairline. */
+.quiet {
+  margin-top: var(--s-7);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--hairline);
+}
+
+.title {
+  font-family: var(--font-shop-stack);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.text {
+  max-width: 38em;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.quiet .text {
+  font-size: var(--fs-ui);
+  color: var(--ink-muted);
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-3);
+  width: 100%;
+  max-width: 30rem;
+}
+
+.field {
+  flex: 1 1 14rem;
+}
+
+/* The button stands beside the field, below its label. */
+.form > button {
+  margin-top: calc(var(--fs-ui) * 1.5 + var(--s-2));
+}
+
+@media (max-width: 767.98px) {
+  .form {
+    display: grid;
+  }
+
+  .form > button {
+    margin-top: 0;
+  }
+}

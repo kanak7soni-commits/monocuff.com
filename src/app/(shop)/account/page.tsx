@@ -24,6 +24,7 @@ import { Skeleton } from '@/ui/Skeleton'
 import { Typeset } from '@/ui/Typeset'
 import { TrackingTimeline } from '@/ui/TrackingTimeline'
 import { AccountFrame, Greeting } from './AccountFrame'
+import { AddOrder } from './AddOrder'
 import { accountOrder, isActiveReturn, type AccountOrder } from './orders-data'
 import { ReturnProgress } from './ReturnProgress'
 import { helpHref, isSwatchImage, LineItem, orderCodeWords, placedLabel, requireAccount, shortName } from './shared'
@@ -93,6 +94,8 @@ async function Overview() {
       ) : null}
 
       {earlier.length ? <EarlierOrders orders={earlier} now={now} /> : null}
+
+      <AddOrder quiet />
     </>
   )
 }
@@ -352,8 +355,9 @@ async function NoOrders() {
           Orders placed with this {SIGN_IN_WORDS[elsewhere.placedWith]} are in another account. To see them, sign out, then sign in with the {SIGN_IN_WORDS[elsewhere.signsInWith]} of that account.
         </p>
       ) : null}
+      <AddOrder />
       <p className={styles.body}>
-        If you placed an order without signing in, you can follow it in <Link href="/track">Track an order</Link>.
+        You can also follow any order in <Link href="/track">Track an order</Link>.
       </p>
       <div className={shared.actions}>
         <Link href={shop.href} className={shared.textLink}>
