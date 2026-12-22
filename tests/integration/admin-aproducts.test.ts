@@ -105,6 +105,12 @@ function form(fields: Record<string, string | string[] | Blob>): FormData {
   return data
 }
 
+/** Saves the details form as `role`, opened now (its version is the product's own). */
+async function saveDetails(role: StaffRole, fields: Record<string, string>) {
+  const [row] = await db.select({ version: products.version }).from(products).where(eq(products.slug, fields.product!))
+  return as(role, () => updateDetailsAction(null, form({ version: String(row?.version ?? 1), ...fields })))
+}
+
 async function categoryId(slug: string) {
   const [row] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.side, 'men'), eq(categories.slug, slug)))
   return row!.id
@@ -264,7 +270,7 @@ describe('who may change products', () => {
     const refusal = { ok: false, message: 'Only managers and owners can do this.' }
     const details = productDetailsSchema.parse(detailsFromForm(form(await detailsFields())))
     expect(await updateProductPrice(neha, 'the-oxford-shirt', { price: 1_00, salePrice: null })).toEqual(refusal)
-    expect(await updateProductDetails(neha, 'the-oxford-shirt', details)).toEqual(refusal)
+    expect(await updateProductDetails(neha, 'the-oxford-shirt', details, 1)).toEqual(refusal)
     expect(await setProductStatus(neha, 'the-oxford-shirt', 'archived')).toEqual(refusal)
     expect(await addColour(neha, 'the-oxford-shirt', { name: 'Red', hex: '#AA0000' })).toEqual(refusal)
     expect(await addSize(neha, 'the-oxford-shirt', '4XL')).toEqual(refusal)
@@ -378,9 +384,9 @@ describe('adding a product', () => {
       summary: 'An everyday button-down in soft Oxford cotton, cut and sewn in Bengaluru.',
       styleCode: 'OX-101',
     })
-    const changed = await as('owner', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt', slug: 'the-new-oxford-shirt' })))
+    const changed = await saveDetails('owner', { ...fields, product: 'the-oxford-shirt', slug: 'the-new-oxford-shirt' })
     expect(changed).toMatchObject({ ok: false, fieldErrors: { slug: expect.stringContaining('cannot be changed once the product has been published') } })
-    const saved = await as('owner', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt' })))
+    const saved = await saveDetails('owner', { ...fields, product: 'the-oxford-shirt' })
     expect(saved).toMatchObject({ ok: true, slug: 'the-oxford-shirt', message: 'The Oxford Shirt saved.' })
     expect((await productRow('the-oxford-shirt')).summary).toBe('An everyday button-down in soft Oxford cotton, cut and sewn in Bengaluru.')
     expect(cache.tags).toContainEqual(['catalog', { expire: 0 }])
@@ -392,12 +398,12 @@ describe('adding a product', () => {
     const manager = await actor('manager')
     const details = productDetailsSchema.parse(detailsFromForm(form(await detailsFields({ name: 'The Draft Shirt' }))))
     // A product cannot complete its own look.
-    expect(await updateProductDetails(manager, 'the-draft-shirt', { ...details, completeTheLook: ['the-draft-shirt'] })).toEqual({
+    expect(await updateProductDetails(manager, 'the-draft-shirt', { ...details, completeTheLook: ['the-draft-shirt'] }, 1)).toEqual({
       ok: false,
       message: 'Please check the details.',
       fieldErrors: { 'look.0': 'Choose a product other than this one.' },
     })
-    expect(await updateProductDetails(manager, 'the-draft-shirt', { ...details, newSlug: 'the-voile-shirt' })).toMatchObject({ ok: true, slug: 'the-voile-shirt' })
+    expect(await updateProductDetails(manager, 'the-draft-shirt', { ...details, newSlug: 'the-voile-shirt' }, 1)).toMatchObject({ ok: true, slug: 'the-voile-shirt' })
     expect(await getOfficeProduct('the-draft-shirt')).toBeNull()
     expect(await getOfficeProduct('the-voile-shirt')).toMatchObject({ name: 'The Draft Shirt' })
 
@@ -482,7 +488,7 @@ describe('photographs', () => {
     expect(imageDetailsSchema.safeParse({ ...base, alt: '' }).error!.issues[0]!.message).toContain('Describe what the photograph shows')
     expect(imageDetailsSchema.safeParse({ ...base, alt: 'IMG_2041.jpg' }).error!.issues[0]!.message).toBe('Enter a description of the photograph, not its file name.')
     expect(imageDetailsSchema.safeParse({ ...base, alt: 'Product photo' }).error!.issues[0]!.message).toBe('Describe the product, its colour and the view.')
-    expect(imageDetailsSchema.safeParse({ ...base, alt: ALT }).data).toEqual({ alt: ALT, caption: null, role: 'gallery', colourId: null })
+    expect(imageDetailsSchema.safeParse({ ...base, alt: ALT }).data).toEqual({ alt: ALT, caption: null, role: 'gallery', colourId: null, position: null })
   })
 
   it('uploads through the office’s route for staff who may edit products, from this site only', async () => {

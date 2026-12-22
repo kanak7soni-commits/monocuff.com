@@ -96,9 +96,16 @@ async function ProductOffice({ params }: { params: Params }) {
           <>
             {product.status === 'active' && closed ? (
               <span className={styles.headerNote}>{notOnShopLine(closed)}</span>
+            ) : product.status === 'active' && product.category.hidden ? (
+              <span className={styles.headerNote}>Its category is hidden from the shop.</span>
             ) : product.status === 'active' ? (
               <a href={`/products/${product.slug}`} target="_blank" rel="noopener" className={styles.headerLink}>
                 View product page<span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+            ) : null}
+            {product.status !== 'active' || closed || product.category.hidden ? (
+              <a href={`/admin/preview/products/${product.slug}`} target="_blank" rel="noopener" className={styles.headerLink}>
+                Preview<span className="visually-hidden"> (opens in a new tab)</span>
               </a>
             ) : null}
             {may.edit ? (

@@ -250,30 +250,62 @@ export async function getProduct(slug: string, scope?: ShopScope): Promise<Produ
  * size is in stock. Null only when there is no such product.
  */
 export async function getProductForOrder(slug: string): Promise<ProductData | null> {
-  return productIn(slug, ...keyOf(withHidden(BOTH_OPEN)), true)
+  return productIn(slug, ...keyOf(withHidden(BOTH_OPEN)), 'order')
 }
 
-async function productIn(slug: string, state: ShopState, hiddenToo: boolean, anyStatus = false): Promise<ProductData | null> {
+/**
+ * The office's preview (/admin/preview/products/<slug>): a product whatever its status, as the shop
+ * would show it now, or, with `changes`, with the details last sent with Preview changes in place
+ * of the saved ones. Read afresh each time.
+ */
+export async function getProductPreview(slug: string, changes: boolean): Promise<{ product: ProductData; status: 'draft' | 'active' | 'archived' } | null> {
+  const [product, [row]] = await Promise.all([
+    readProduct(slug, withHidden(await scopeOr()), changes ? 'changes' : 'preview'),
+    db.select({ status: products.status }).from(products).where(eq(products.slug, slug)),
+  ])
+  return product && row ? { product, status: row.status } : null
+}
+
+/** What is read of a product: on sale; as a customer bought it; or as the office previews it, saved or with its changes. */
+type ProductRead = 'sale' | 'order' | 'preview' | 'changes'
+
+async function productIn(slug: string, state: ShopState, hiddenToo: boolean, read: ProductRead = 'sale'): Promise<ProductData | null> {
   'use cache'
   cacheLife('hours')
   cacheTag('catalog', `product:${slug}`)
+  return readProduct(slug, scopeForState(state, hiddenToo), read)
+}
 
-  const scope = scopeForState(state, hiddenToo)
-  const [row] = await db
+/** The category and fabric a changed product would have. */
+async function changedPlaces(categoryId: number, fabricId: number | null) {
+  const [[category], [fabric]] = await Promise.all([
+    db.select().from(categories).where(eq(categories.id, categoryId)),
+    fabricId ? db.select().from(fabrics).where(eq(fabrics.id, fabricId)) : [],
+  ])
+  return category ? { category, fabric: fabric ?? null } : null
+}
+
+async function readProduct(slug: string, scope: ShopScope, read: ProductRead): Promise<ProductData | null> {
+  const [found] = await db
     .select({ product: products, category: categories, fabric: fabrics })
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .leftJoin(fabrics, eq(fabrics.id, products.fabricId))
-    .where(and(eq(products.slug, slug), anyStatus ? undefined : sellableWhere(scope)))
+    .where(and(eq(products.slug, slug), read === 'sale' ? sellableWhere(scope) : undefined))
     .limit(1)
-  if (!row) return null
+  if (!found) return null
+  let row = found
+  if (read === 'changes' && found.product.previewDetails) {
+    const product = { ...found.product, ...(found.product.previewDetails as Partial<typeof found.product>) }
+    row = { ...found, product, ...(await changedPlaces(product.categoryId, product.fabricId)) }
+  }
   const p = row.product
   // The breadcrumb links to the collection at its side's address (a unisex piece's, the side open:
   // the women's while both are); a category hidden in Catalogue, Categories has none on the shop,
   // so a preview or an after-sales page leaves the link out.
   const crumbSide = listedSide(p.side, scope)
   // What a customer bought keeps its colour and sizes after they are taken off the shop.
-  const offered = (rule: SQL) => (anyStatus ? undefined : rule)
+  const offered = (rule: SQL) => (read === 'order' ? undefined : rule)
   const [colourRows, variantRows, imageRows, shownRows] = await Promise.all([
     db.select().from(productColours).where(and(eq(productColours.productId, p.id), offered(colourOffered))).orderBy(asc(productColours.sort)),
     db.select().from(variants).where(and(eq(variants.productId, p.id), offered(variantOffered))).orderBy(asc(variants.colourId), asc(variants.sort)),

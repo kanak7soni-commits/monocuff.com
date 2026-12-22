@@ -8,5 +8,6 @@ ALTER TABLE "product_colours" ADD COLUMN "hidden" boolean DEFAULT false NOT NULL
 ALTER TABLE "product_images" ADD COLUMN "position" text;--> statement-breakpoint
 ALTER TABLE "products" ADD COLUMN "search_words" text;--> statement-breakpoint
 ALTER TABLE "products" ADD COLUMN "version" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "products" ADD COLUMN "preview_details" jsonb;--> statement-breakpoint
 ALTER TABLE "variants" ADD COLUMN "hidden" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "variants" ADD COLUMN "size_hidden" boolean DEFAULT false NOT NULL;

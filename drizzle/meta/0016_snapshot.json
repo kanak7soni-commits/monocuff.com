@@ -1,5 +1,5 @@
 {
-  "id": "255520fe-358f-4daf-89c8-72d2ad020e77",
+  "id": "4075bde9-371d-47de-a02c-1bc780cf75df",
   "prevId": "d185fc19-9b06-428d-af71-e9a2ea68b607",
   "version": "7",
   "dialect": "postgresql",
@@ -2689,6 +2689,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
+        },
+        "preview_details": {
+          "name": "preview_details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "search": {
           "name": "search",

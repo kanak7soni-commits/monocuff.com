@@ -46,7 +46,8 @@ async function Details({ params }: { params: Params }) {
         status={<StatusChip kind="product" status={product.status} />}
         description={product.status === 'active' ? 'Changes appear in the shop as soon as you save.' : 'You can save at any time. Changes appear in the shop once the product is published.'}
       />
-      <ProductDetailsForm slug={product.slug} sizes={product.sizes} slugEditable={!product.everPublished} initial={valuesFor(product)} options={options} />
+      {/* A version saved since (here, or by someone else once this page is opened again) starts the form afresh. */}
+      <ProductDetailsForm key={product.version} version={product.version} slug={product.slug} sizes={product.sizes} slugEditable={!product.everPublished} initial={valuesFor(product)} options={options} />
     </>
   )
 }

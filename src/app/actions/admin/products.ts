@@ -31,6 +31,7 @@ import {
   moveColour,
   moveSize,
   newProductStart,
+  previewProductDetails,
   renameSize,
   setOffered,
   setProductStatus,
@@ -137,7 +138,7 @@ export async function deleteProductAction(_previous: AdminResult | null, form: F
 /* ───────────────────────── Words, price, status ───────────────────────── */
 
 /** Saves a product's words and settings. Owners and managers (products.edit). Answers with its address, which can change while it is a draft. */
-export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }>> {
+export async function updateDetailsAction(_previous: AdminResult | null, form: FormData): Promise<AdminResult<{ slug?: string }> & { conflict?: true }> {
   const fields = fieldsOf(form)
   const product = productSlug.safeParse(fields.product)
   if (!product.success) return refused('Please reload the page.')
@@ -155,7 +156,19 @@ export async function updateDetailsAction(_previous: AdminResult | null, form: F
       },
     }
   }
-  return change('products.edit', (staff) => updateProductDetails(staff, product.data, { ...details.data, newSlug: slug.data }))
+  return change('products.edit', (staff) => updateProductDetails(staff, product.data, { ...details.data, newSlug: slug.data }, Number(fields.version)))
+}
+
+/** Keeps the details as typed for Preview changes; nothing in the shop or on the office page changes. Owners and managers (products.edit). */
+export async function previewDetailsAction(form: FormData): Promise<AdminResult> {
+  const product = productSlug.safeParse(form.get('product'))
+  if (!product.success) return refused('Please reload the page.')
+  const access = await authorizeStaff('products.edit')
+  if (!access.ok) return refused(access.message)
+  const raw = detailsFromForm(form)
+  const details = productDetailsSchema.safeParse(raw)
+  if (!details.success) return detailsInvalid(details.error, raw)
+  return previewProductDetails(access.staff, product.data, details.data)
 }
 
 /** Sets the price and the sale price, typed in rupees. Owners and managers (products.price). */

@@ -55,6 +55,8 @@ export interface BuyBoxProps {
   inWishlist?: boolean
   /** The size guide's WhatsApp link and size charts, from the store's settings. */
   help: SizeHelp
+  /** The office's preview: colours and sizes can be chosen, and nothing can be bought, saved or requested. */
+  preview?: boolean
   className?: string
 }
 
@@ -92,7 +94,7 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function BuyBoxBody({ product, stock, inWishlist = false, help, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
+function BuyBoxBody({ product, stock, inWishlist = false, help, preview = false, className, choice }: BuyBoxProps & { choice: ProductChoice }) {
   const { colourId, setColourId, size, setSize, guideOpen, setGuideOpen } = choice
   const { openBag } = useBag()
   const picker = useRef<SizePickerHandle>(null)
@@ -132,7 +134,7 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, className, choic
   }
 
   async function addToBag() {
-    if (adding) return
+    if (adding || preview) return
     setRefusal(null)
     if (!chosen) {
       setError(SELECT_SIZE)
@@ -192,11 +194,12 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, className, choic
           onGuide={() => setGuideOpen(true)}
           fitNote={product.fitNote}
           charts={help.charts}
+          notify={!preview}
         />
       </div>
 
       <div ref={actionsRef} className={styles.actions}>
-        <Button size="lg" fullWidth loading={adding} loadingLabel="Adding to your bag" onClick={() => void addToBag()}>
+        <Button size="lg" fullWidth disabled={preview} loading={adding} loadingLabel="Adding to your bag" onClick={() => void addToBag()}>
           Add to bag
         </Button>
         {refusal ? (
@@ -205,22 +208,26 @@ function BuyBoxBody({ product, stock, inWishlist = false, help, className, choic
             {refusal}
           </p>
         ) : null}
-        <WishlistButton
-          productId={product.id}
-          productName={product.name}
-          initiallySaved={inWishlist}
-          variant="button"
-          image={{ src: product.image }}
-        />
+        {preview ? null : (
+          <WishlistButton
+            productId={product.id}
+            productName={product.name}
+            initiallySaved={inWishlist}
+            variant="button"
+            image={{ src: product.image }}
+          />
+        )}
       </div>
 
-      <StickyAddBar
-        watch={actionsRef}
-        product={product}
-        inWishlist={inWishlist}
-        adding={adding}
-        onAdd={() => void addToBag()}
-      />
+      {preview ? null : (
+        <StickyAddBar
+          watch={actionsRef}
+          product={product}
+          inWishlist={inWishlist}
+          adding={adding}
+          onAdd={() => void addToBag()}
+        />
+      )}
 
       <SizeGuideDrawer
         open={guideOpen}

@@ -6,7 +6,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asBrowser, newBrowser, type Browser } from './setup'
-import { addColourAction, addSizeAction, createProductAction, deletePartAction, deleteProductAction, duplicateProductAction, setOfferedAction, setStatusAction, updateColourAction, updateDetailsAction } from '@/app/actions/admin/products'
+import { addColourAction, addSizeAction, createProductAction, deletePartAction, deleteProductAction, duplicateProductAction, previewDetailsAction, setOfferedAction, setStatusAction, updateColourAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { adjustProductStockAction, adjustStockAction } from '@/app/actions/admin/stock'
 import { addCategoryAction, removeCategoryAction, updateCategoryAction } from '@/app/actions/admin/site/categories'
 import { saveDocumentAction } from '@/app/actions/admin/site/documents'
@@ -17,12 +17,12 @@ import type { SizeCharts } from '@/lib/site/size-charts'
 import { signInStaff } from '@/server/admin/auth'
 import { addImage, replaceImage, updateImage } from '@/server/admin/images'
 import type { StaffRole } from '@/server/admin/permissions'
-import { addColour, addSize, getOfficeProduct, setProductStatus, updateProductPrice } from '@/server/admin/products'
+import { addColour, addSize, getOfficeProduct, renameSize, setProductStatus, updateProductPrice } from '@/server/admin/products'
 import { readDocument } from '@/server/admin/site/documents'
 import { listMovements, stockStaff } from '@/server/admin/stock'
 import { whereProductShown } from '@/server/admin/site/usage'
 import { addToBag, getCart } from '@/server/cart'
-import { getCategories, getProduct, getProductForOrder, searchProducts } from '@/server/catalog'
+import { getCategories, getProduct, getProductForOrder, getProductPreview, searchProducts } from '@/server/catalog'
 import { db } from '@/server/db/client'
 import { categories, fabrics, notifyRequests, orderLines, orders, productColours, productImages, products, rateLimitHits, staff, staffActions, stockMovements, variants } from '@/server/db/schema'
 import { countSearchResults, getListingItems } from '@/server/listing'
@@ -75,6 +75,12 @@ function form(fields: Record<string, string>): FormData {
   const data = new FormData()
   for (const [name, value] of Object.entries(fields)) data.append(name, value)
   return data
+}
+
+/** Saves the details form as `role`, opened now (its version is the product's own). */
+async function saveDetails(role: StaffRole, fields: Record<string, string>) {
+  const [row] = await db.select({ version: products.version }).from(products).where(eq(products.slug, fields.product!))
+  return as(role, () => updateDetailsAction(null, form({ version: String(row?.version ?? 1), ...fields })))
 }
 
 async function categoryId(slug: string) {
@@ -151,7 +157,7 @@ describe('a size is named wherever a customer meets it', () => {
     expect(added).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 3 sizes. Choose Shirt sizes or T-shirt sizes.' } })
 
     const fields = await detailsFields({ name: 'The Oxford Shirt', categoryId: String(await categoryId('oxford-shirts')), styleCode: 'OX-101', sizeSystem: 'one-size' })
-    const edited = await as('manager', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt' })))
+    const edited = await saveDetails('manager', { ...fields, product: 'the-oxford-shirt' })
     expect(edited).toMatchObject({ ok: false, fieldErrors: { sizeSystem: 'This product has 6 sizes. Choose Shirt sizes or T-shirt sizes.' } })
     expect((await productRow('the-oxford-shirt')).sizeSystem).toBe('shirt')
 
@@ -325,7 +331,7 @@ describe('search', () => {
   it('finds a product and a whole category by the search words staff add, which customers never see', async () => {
     expect(await find('popover')).toEqual([])
     const fields = await detailsFields({ name: 'The Oxford Shirt', categoryId: String(await categoryId('oxford-shirts')), styleCode: 'OX-101', searchWords: ' popover ,  button  down collar ,' })
-    expect(await as('manager', () => updateDetailsAction(null, form({ ...fields, product: 'the-oxford-shirt' })))).toMatchObject({ ok: true })
+    expect(await saveDetails('manager', { ...fields, product: 'the-oxford-shirt' })).toMatchObject({ ok: true })
     expect((await productRow('the-oxford-shirt')).searchWords).toBe('popover, button down collar')
     expect(await find('white popover')).toEqual(['the-oxford-shirt'])
 
@@ -453,13 +459,13 @@ describe('adding a product step by step', () => {
     expect(await as('manager', () => addColourAction(null, form({ product: 'the-step-shirt', name: 'Sky', hex: '#BFD3E6' })))).toMatchObject({ ok: false, fieldErrors: { sizes: expect.stringContaining('Enter the sizes') } })
     expect(await as('manager', () => addColourAction(null, form({ product: 'the-step-shirt', name: 'Sky', hex: '#BFD3E6', sizes: 'S, M' })))).toEqual({ ok: true, message: 'Sky added in all 2 sizes, with 0 in stock.' })
     const words = { product: 'the-step-shirt', name: 'The Step Shirt', categoryId: String(await categoryId('cuban-collar-shirts')), sizeSystem: 't-shirt', gstKind: 'apparel', styleCode: 'ST-9', hsn: '6109 10 00' }
-    expect(await as('manager', () => updateDetailsAction(null, form({ ...words, summary: 'Short.' })))).toMatchObject({ ok: true })
+    expect(await saveDetails('manager', { ...words, summary: 'Short.' })).toMatchObject({ ok: true })
     const half = (await getOfficeProduct('the-step-shirt'))!
     expect(half.variants.map((v) => v.sku)).toEqual(['ST-9-01-S', 'ST-9-01-M'])
     expect(half.hsn).toBe('61091000')
 
     const full = { ...(await detailsFields({ ...words, fabricLine: 'in cotton jersey' })) }
-    expect(await as('manager', () => updateDetailsAction(null, form(full)))).toMatchObject({ ok: true })
+    expect(await saveDetails('manager', full)).toMatchObject({ ok: true })
     expect(await updateProductPrice(manager, 'the-step-shirt', { price: 599_00, salePrice: null })).toMatchObject({ ok: true })
     expect(await addImage(manager, 'the-step-shirt', await photograph(), { alt: 'The Step Shirt in sky, laid flat', caption: null, role: 'main', colourId: null })).toMatchObject({ ok: true })
     // With no stock it is published as sold out, and the office says so.
@@ -467,9 +473,9 @@ describe('adding a product step by step', () => {
     expect((await getOfficeProduct('the-step-shirt'))!.priorPrice).toBeNull()
 
     // A published product keeps what the shop shows, and its SKUs.
-    const emptied = await as('manager', () => updateDetailsAction(null, form({ ...full, summary: '', composition: '' })))
+    const emptied = await saveDetails('manager', { ...full, summary: '', composition: '' })
     expect(emptied).toMatchObject({ ok: false, fieldErrors: { summary: 'Enter a summary of at least 20 characters.', composition: 'Enter the composition, for example 100% cotton.' } })
-    expect(await as('manager', () => updateDetailsAction(null, form({ ...full, styleCode: 'ST-10' })))).toMatchObject({ ok: true })
+    expect(await saveDetails('manager', { ...full, styleCode: 'ST-10' })).toMatchObject({ ok: true })
     expect((await getOfficeProduct('the-step-shirt'))!.variants.map((v) => v.sku)).toEqual(['ST-9-01-S', 'ST-9-01-M'])
   })
 })
@@ -507,7 +513,7 @@ describe('a category’s settings for new products', () => {
 
     // A product may have a word of its own.
     const own = await detailsFields({ name: 'The Linen Shirt', categoryId: String(id), styleCode: 'LN-201', genericName: 'Overshirt' })
-    expect(await as('manager', () => updateDetailsAction(null, form({ ...own, product: 'the-linen-shirt' })))).toMatchObject({ ok: true })
+    expect(await saveDetails('manager', { ...own, product: 'the-linen-shirt' })).toMatchObject({ ok: true })
     expect((await getProduct('the-linen-shirt'))!.itemName).toBe('Overshirt')
     await db.update(categories).set({ itemName: null, newProduct: null }).where(eq(categories.id, id))
     expect(await updateProductPrice(manager, 'the-long-kurta', { price: 1_499_00, salePrice: null })).toMatchObject({ ok: true })
@@ -754,5 +760,50 @@ describe('the stock of a whole product at once', () => {
     expect(await save(slug, { reason: 'received', [`quantity.${m!.id}`]: 'two' })).toMatchObject({ ok: false, fieldErrors: { [`quantity.${m!.id}`]: 'Enter a whole number.' } })
     // Another product's size is refused.
     expect(await save('the-oxford-shirt', { reason: 'received', [`quantity.${m!.id}`]: '1' })).toMatchObject({ ok: false })
+  })
+})
+
+
+describe('previewing a product, and two people editing one', () => {
+  it('shows staff a draft as customers will find it, and changes not yet saved, while the shop stays as it is', async () => {
+    const slug = await newDraft('the-preview-shirt')
+    expect(await getProduct(slug)).toBeNull()
+    const saved = await getProductPreview(slug, false)
+    expect(saved).toMatchObject({ status: 'draft', product: { name: 'The Preview Shirt', sizes: ['S', 'M', 'L'], category: { slug: 'cuban-collar-shirts' } } })
+    // Hidden in the office, a size is not in the preview either.
+    await as('manager', () => setOfferedAction(null, form({ product: slug, size: 'L', offered: '0' })))
+    expect((await getProductPreview(slug, false))!.product.sizes).toEqual(['S', 'M'])
+
+    const typed = await detailsFields({ name: 'The Oxford Shirt, Second Edition', categoryId: String(await categoryId('linen-shirts')), styleCode: 'OX-101' })
+    const before = await productRow('the-oxford-shirt')
+    expect(await as('manager', () => previewDetailsAction(form({ ...typed, product: 'the-oxford-shirt' })))).toEqual({ ok: true })
+    expect((await getProductPreview('the-oxford-shirt', true))!.product).toMatchObject({ name: 'The Oxford Shirt, Second Edition', category: { slug: 'linen-shirts' }, price: before.price })
+    expect((await getProductPreview('the-oxford-shirt', false))!.product.name).toBe(before.name)
+    expect((await getProduct('the-oxford-shirt'))!.name).toBe(before.name)
+    expect((await productRow('the-oxford-shirt')).version).toBe(before.version)
+    // An assistant sees previews and does not keep changes; a problem is said and nothing is kept.
+    expect(await as('assistant', () => previewDetailsAction(form({ ...typed, product: 'the-oxford-shirt' })))).toMatchObject({ ok: false })
+    expect(await as('manager', () => previewDetailsAction(form({ ...typed, name: '', product: 'the-oxford-shirt' })))).toMatchObject({ ok: false, fieldErrors: { name: expect.any(String) } })
+    // Saved, nothing waits for the preview.
+    expect(await saveDetails('manager', { ...typed, name: before.name, categoryId: String(before.categoryId), product: 'the-oxford-shirt' })).toMatchObject({ ok: true })
+    expect((await productRow('the-oxford-shirt')).previewDetails).toBeNull()
+    expect((await getProductPreview('the-oxford-shirt', true))!.product.name).toBe(before.name)
+  })
+
+  it('refuses details typed over someone else’s, naming who saved first', async () => {
+    const slug = await newDraft('the-shared-shirt')
+    const fields = await detailsFields({ name: 'The Shared Shirt', styleCode: 'SH-1', product: slug })
+    const { version } = await productRow(slug)
+    expect(await saveDetails('manager', { ...fields, summary: 'Saved by the manager.' })).toMatchObject({ ok: true })
+    const late = await saveDetails('owner', { ...fields, version: String(version), summary: 'Typed by the owner.' })
+    expect(late).toMatchObject({ ok: false, conflict: true, message: expect.stringMatching(/^Arjun .+ saved this at .+ Open the latest version to see their changes\.$/) })
+    expect((await productRow(slug)).summary).toBe('Saved by the manager.')
+    // A size renamed meanwhile counts too: the form's measurements name every size.
+    const opened = String((await productRow(slug)).version)
+    expect(await renameSize(await actor('owner'), slug, 'L', 'XL')).toMatchObject({ ok: true })
+    expect(await saveDetails('manager', { ...fields, version: opened })).toMatchObject({ conflict: true, message: expect.stringContaining('Priya') })
+    // Saving again with nothing changed does not disturb a form open elsewhere.
+    expect(await saveDetails('manager', { ...fields, summary: 'Saved by the manager.' })).toMatchObject({ ok: true, message: 'No changes to save.' })
+    expect((await productRow(slug)).version).toBe(Number(opened) + 1)
   })
 })

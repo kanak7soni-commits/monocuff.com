@@ -5,7 +5,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { nameInSentence } from '@/lib/listing'
 import { listedSide, MEN_ONLY, scopeForState, type ProductSide, type ShopScope, type ShopState } from '@/lib/sides'
 import type { Side } from '@/theme/store'
-import { getCategories, getProduct, listProducts, type ProductCardData } from './catalog'
+import { getCategories, getProduct, listProducts, type ProductCardData, type ProductData } from './catalog'
 import { db } from './db/client'
 import { productImages } from './db/schema'
 import { getShopScope } from './site/sides'
@@ -48,14 +48,13 @@ export function railRules(scope: ShopScope): { topUp: boolean; linkNeedsAnother:
   return { topUp: oneSide, linkNeedsAnother: oneSide }
 }
 
-/** The pieces chosen to wear with this product that are on sale, in the order given (before the minimum). */
-async function lookPieces(slug: string, state: ShopState): Promise<ProductCardData[]> {
-  const scope = scopeForState(state)
-  const product = await getProduct(slug, scope)
-  const slugs = [...new Set(product?.details.completeTheLook ?? [])].filter((s) => s !== slug)
-  if (!product || slugs.length === 0) return []
-  return listProducts({ slugs }, scope)
+/** The pieces chosen to wear with a product that are on sale, in the order given (before the minimum). */
+async function lookPieces(product: ProductData, scope: ShopScope): Promise<ProductCardData[]> {
+  const slugs = [...new Set(product.details.completeTheLook ?? [])].filter((s) => s !== product.slug)
+  return slugs.length ? listProducts({ slugs }, scope) : []
 }
+
+const enough = (pieces: ProductCardData[]) => (pieces.length >= LOOK_MINIMUM ? pieces : [])
 
 /** The pieces chosen to wear with this product, in the order given, leaving out any not on sale; none when fewer than two are left. */
 export async function getCompleteTheLook(slug: string, scope?: ShopScope): Promise<ProductCardData[]> {
@@ -66,8 +65,15 @@ async function completeTheLookIn(slug: string, state: ShopState): Promise<Produc
   'use cache'
   cacheLife('minutes')
   cacheTag('catalog', 'stock', `product:${slug}`)
-  const pieces = await lookPieces(slug, state)
-  return pieces.length >= LOOK_MINIMUM ? pieces : []
+  const scope = scopeForState(state)
+  const product = await getProduct(slug, scope)
+  return product ? enough(await lookPieces(product, scope)) : []
+}
+
+/** Both rails of a product the office previews, whatever its status. Read afresh each time. */
+export async function getPreviewRails(product: ProductData, scope: ShopScope): Promise<{ look: ProductCardData[]; alsoLike: AlsoLike }> {
+  const [look, alsoLike] = await Promise.all([lookPieces(product, scope), alsoLikeFor(product, ALSO_LIKE_LIMIT, scope)])
+  return { look: enough(look), alsoLike }
 }
 
 export interface CategoryLink {
@@ -100,13 +106,16 @@ async function youMayAlsoLikeIn(slug: string, limit: number, state: ShopState): 
 
   const scope = scopeForState(state)
   const product = await getProduct(slug, scope)
-  if (!product) return { items: [], category: null }
+  return product ? alsoLikeFor(product, limit, scope) : { items: [], category: null }
+}
+
+async function alsoLikeFor(product: ProductData, limit: number, scope: ShopScope): Promise<AlsoLike> {
   const side = sideOf(product.side, scope)
   const rules = railRules(scope)
-  const look = await lookPieces(slug, state)
+  const look = await lookPieces(product, scope)
   // A look of one is not shown on its own: its piece leads this rail (decision 18).
   const lone = look.length < LOOK_MINIMUM ? look : []
-  const exclude = new Set([slug, ...(product.details.completeTheLook ?? [])])
+  const exclude = new Set([product.slug, ...(product.details.completeTheLook ?? [])])
   const [inCategory, categories, newest] = await Promise.all([
     listProducts({ side, category: product.category.slug }, scope),
     getCategories(side, scope),

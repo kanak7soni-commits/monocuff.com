@@ -2,14 +2,15 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { updateDetailsAction } from '@/app/actions/admin/products'
+import { previewDetailsAction, updateDetailsAction } from '@/app/actions/admin/products'
 import { DETAILS_FORM, LOOK_SLOTS, MEASUREMENT_ROWS, PRODUCT_LABELS, type CareSymbolKey } from '@/lib/admin-products'
 import type { SizeSystem } from '@/lib/sizes'
 import { FormAlert, useAdminForm } from '@/ui/admin/AdminForm'
-import { LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
+import { ConflictNotice, LeaveGuard, useUnsavedChanges } from '@/ui/admin/DraftBar'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Checkbox'
 import { Field } from '@/ui/Field'
+import { Notice } from '@/ui/Notice'
 import { Select } from '@/ui/Select'
 import { Textarea } from '@/ui/Textarea'
 import { TextInput } from '@/ui/TextInput'
@@ -68,6 +69,8 @@ export interface ProductDetailsFormProps {
   options: ProductFormOptions
   /** The product's address now. */
   slug: string
+  /** The version the form was opened at: one saved since refuses it. */
+  version: number
   /** The product's sizes, for the measurements and the model's size. */
   sizes: string[]
   /** Only while the product has never been published. */
@@ -79,7 +82,7 @@ export interface ProductDetailsFormProps {
  * beside it after saving; what was typed stays after a refusal. A draft may be saved half done: its
  * page lists what is missing, each line a link to its field here (#product-summary).
  */
-export function ProductDetailsForm({ initial, options, slug: currentSlug, sizes, slugEditable }: ProductDetailsFormProps) {
+export function ProductDetailsForm({ initial, options, slug: currentSlug, version, sizes, slugEditable }: ProductDetailsFormProps) {
   const id = DETAILS_FORM
   const router = useRouter()
 
@@ -98,6 +101,23 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, sizes,
     },
   })
   const e = form.errors
+  const conflict = form.result && !form.result.ok && form.result.conflict ? form.result.message : null
+
+  const [preview, setPreview] = useState<{ pending: boolean; problem: string | null }>({ pending: false, problem: null })
+  /** Keeps what is typed for the preview and opens it. The tab is opened at once, within the click, or the browser would hold it back. */
+  async function previewChanges() {
+    const element = document.getElementById(formId)
+    if (!(element instanceof HTMLFormElement) || preview.pending) return
+    const tab = window.open('', '_blank')
+    setPreview({ pending: true, problem: null })
+    const result = await previewDetailsAction(new FormData(element)).catch(() => null)
+    const address = `/admin/preview/products/${currentSlug}?changes=1`
+    if (!result?.ok) tab?.close()
+    else if (tab) tab.location.href = address
+    else router.push(address)
+    const problem = result ? (result.ok ? null : `${result.message} ${Object.values(result.fieldErrors ?? {})[0] ?? ''}`.trim()) : 'The preview could not be opened. Please check your connection and try again.'
+    setPreview({ pending: false, problem })
+  }
 
   const looks = options.products.filter((p) => p.slug !== currentSlug && p.status !== 'archived')
 
@@ -113,6 +133,7 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, sizes,
     <>
       <form id={formId} onSubmit={form.onSubmit} noValidate className={styles.form} aria-label="Product details">
         <input type="hidden" name="product" value={currentSlug} />
+        <input type="hidden" name="version" value={version} />
 
         <Section title="Name and category">
           <div className={styles.grid}>
@@ -316,10 +337,20 @@ export function ProductDetailsForm({ initial, options, slug: currentSlug, sizes,
         </Section>
 
         <div className={styles.submit}>
-          <FormAlert form={form} summary />
-          <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving the changes">
-            Save changes
-          </Button>
+          {conflict ? <ConflictNotice message={conflict} /> : <FormAlert form={form} summary />}
+          {preview.problem ? (
+            <Notice tone="error">
+              <p>{preview.problem}</p>
+            </Notice>
+          ) : null}
+          <div className={styles.submitButtons}>
+            <Button type="submit" size="lg" loading={form.pending} loadingLabel="Saving the changes">
+              Save changes
+            </Button>
+            <Button type="button" variant="secondary" size="lg" loading={preview.pending} loadingLabel="Opening the preview" onClick={() => void previewChanges()}>
+              Preview changes<span className="visually-hidden"> (opens in a new tab)</span>
+            </Button>
+          </div>
         </div>
       </form>
       <LeaveGuard active={dirty} />

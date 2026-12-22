@@ -223,6 +223,8 @@ export const products = pgTable(
     sort: integer('sort').notNull().default(0),
     /** Its details form: the version it was opened at is checked on saving (no silent overwrite). */
     version: integer('version').notNull().default(1),
+    /** Its details form as last sent with Preview changes (the columns a save would write); null once saved. Read by the office's preview only. */
+    previewDetails: jsonb('preview_details').$type<Record<string, unknown>>(),
     search: tsvector('search').generatedAlwaysAs(
       sql`to_tsvector('english', coalesce(name,'') || ' ' || coalesce(fabric_line,'') || ' ' || coalesce(summary,''))`,
     ),

@@ -267,7 +267,8 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
     const order = await placesOf(tx, product.id)
     const from = order.indexOf(image.id) + 1
     // A new main photograph leads the gallery, unless another place was chosen for it.
-    const to = details.place && details.place !== from ? Math.min(details.place, order.length) : details.role === 'main' && image.role !== 'main' ? 1 : from
+    const chosen = details.place !== undefined && details.place !== from
+    const to = chosen ? Math.min(details.place!, order.length) : details.role === 'main' && image.role !== 'main' ? 1 : from
     if (to !== from) await putAt(tx, order, image.id, to)
     await touch(tx, product.id)
     await recordAction(tx, staff, 'product.image_changed', 'product', slug, {
@@ -280,7 +281,7 @@ export async function updateImage(staff: Staff, slug: string, imageId: number, d
       ...(image.position !== position ? { position: true } : {}),
       ...(to !== from ? { place: { from, to } } : {}),
     })
-    return { ok: true as const, message: to === from ? 'Photograph saved.' : `Photograph saved and moved to place ${to} of ${order.length}.` }
+    return { ok: true as const, message: !chosen || to === from ? 'Photograph saved.' : `Photograph saved and moved to place ${to} of ${order.length}.` }
   })
 }
 

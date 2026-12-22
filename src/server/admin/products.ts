@@ -2,7 +2,7 @@ import 'server-only'
 
 import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { pageWindow, type SortState } from '@/lib/admin-query'
-import { refused, type AdminFailure, type AdminResult } from '@/lib/admin-result'
+import { refused, type AdminFailure, type AdminResult, type AdminSuccess } from '@/lib/admin-result'
 import {
   gstRuleOf,
   MAX_PRICE,
@@ -26,6 +26,7 @@ import { formatINR, type Paise } from '@/lib/money'
 import type { GstRule } from '@/lib/gst'
 import { lowestPriceBefore, reductionOnPublish } from '@/lib/prior-price'
 import { chartSizes } from '@/lib/size-chart'
+import { conflictMessage } from '@/lib/site/versions'
 import type { SizeSystem } from '@/lib/sizes'
 import { db, type Tx } from '../db/client'
 import {
@@ -699,16 +700,60 @@ function changedFields(before: Record<string, unknown>, after: Record<string, un
   return Object.keys(after).filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
 }
 
+/** The refusal when the product's details were saved after the form was opened: who saved them, and when. */
+async function conflictOn(tx: Tx, productId: number): Promise<AdminFailure & { conflict: true }> {
+  const [last] = await tx
+    .select({ name: staffMembers.name, at: staffActions.createdAt })
+    .from(staffActions)
+    .innerJoin(staffMembers, eq(staffMembers.id, staffActions.staffId))
+    .where(
+      and(
+        sql`${staffActions.detail}->>'productId' = ${String(productId)}`,
+        or(inArray(staffActions.action, ['product.updated', 'product.part_deleted']), and(eq(staffActions.action, 'variant.updated'), sql`${staffActions.detail} ? 'size'`)),
+      ),
+    )
+    .orderBy(desc(staffActions.createdAt), desc(staffActions.id))
+    .limit(1)
+  return { ok: false, conflict: true, message: conflictMessage(last?.name ?? null, last?.at ?? new Date()) }
+}
+
 /**
- * Saves a product's words and settings (not its price or status). Needs products.edit. The
- * web address can change only while the product has never been in the shop.
+ * Keeps the details form as it is typed, for Preview changes: the shop, and the product itself, do
+ * not change. The next save clears it. Needs products.edit.
  */
-export async function updateProductDetails(staff: Staff, slug: string, input: ProductDetailsInput & { newSlug?: string }): Promise<AdminResult<{ slug: string }>> {
+export async function previewProductDetails(staff: Staff, slug: string, input: ProductDetailsInput): Promise<AdminResult> {
   const refusal = denied(staff, 'products.edit')
   if (refusal) return refusal
   return db.transaction(async (tx) => {
     const product = await lockProduct(tx, slug)
     if (!product) return refused(NOT_FOUND)
+    const sizes = (await sizesOf(tx, product.id)).map((s) => s.size)
+    const errors = await checkChoices(tx, input, sizes, slug)
+    if (Object.keys(errors).length) return { ok: false as const, message: 'Please check the details.', fieldErrors: errors }
+    await tx
+      .update(products)
+      .set({ previewDetails: detailsColumns(input, product.details) })
+      .where(eq(products.id, product.id))
+    return { ok: true as const }
+  })
+}
+
+/**
+ * Saves a product's words and settings (not its price or status). Needs products.edit. The
+ * web address can change only while the product has never been in the shop.
+ */
+export async function updateProductDetails(
+  staff: Staff,
+  slug: string,
+  input: ProductDetailsInput & { newSlug?: string },
+  version: number,
+): Promise<AdminSuccess<{ slug: string }> | (AdminFailure & { conflict?: true })> {
+  const refusal = denied(staff, 'products.edit')
+  if (refusal) return refusal
+  return db.transaction(async (tx) => {
+    const product = await lockProduct(tx, slug)
+    if (!product) return refused(NOT_FOUND)
+    if (product.version !== version) return conflictOn(tx, product.id)
     const sizes = await sizesOf(tx, product.id)
     const errors = await checkChoices(
       tx,
@@ -736,7 +781,7 @@ export async function updateProductDetails(staff: Staff, slug: string, input: Pr
     const changed = changedFields({ ...product, details: undefined, ...product.details } as Record<string, unknown>, { ...columns, details: undefined, ...columns.details } as Record<string, unknown>).filter((k) => k !== 'details')
     await tx
       .update(products)
-      .set({ ...columns, slug: nextSlug })
+      .set({ ...columns, slug: nextSlug, previewDetails: null, ...(changed.length || nextSlug !== slug ? { version: product.version + 1 } : {}) })
       .where(eq(products.id, product.id))
     // Until a product has been in the shop, its SKUs follow the style code they were made from.
     if (!everOut && input.styleCode !== product.details.styleCode) await renameSkus(tx, product.id, product.details.styleCode, input.styleCode)
@@ -1089,7 +1134,11 @@ export async function renameSize(staff: Staff, slug: string, from: string, to: s
       })
     }
     if (details.model?.size === from) details.model = { ...details.model, size: to }
-    await tx.update(products).set({ details }).where(eq(products.id, product.id))
+    // The details form names every size: one opened before this is refused rather than bringing the old name back.
+    await tx
+      .update(products)
+      .set({ details, version: product.version + 1 })
+      .where(eq(products.id, product.id))
     await recordAction(tx, staff, 'variant.updated', 'product', slug, { productId: product.id, size: { from, to } })
     return { ok: true as const, message: `Size ${from} renamed to ${to}.` }
   })
@@ -1198,7 +1247,10 @@ export async function deletePart(staff: Staff, slug: string, part: { colourId: n
         return kept.length ? [{ ...m, bySize: Object.fromEntries(kept) }] : []
       })
       await tx.delete(variants).where(inArray(variants.id, own.map((v) => v.id)))
-      if (measurements) await tx.update(products).set({ details: { ...product.details, measurements } }).where(eq(products.id, product.id))
+      await tx
+        .update(products)
+        .set({ details: measurements ? { ...product.details, measurements } : product.details, version: product.version + 1 })
+        .where(eq(products.id, product.id))
     }
     await keepOnShow(tx, product)
     await touch(tx, product.id)
