@@ -75,11 +75,11 @@ describe('pageTitle', () => {
 })
 
 describe('share images', () => {
-  it('defaults to the brand’s share image, the wordmark and “Shirts for every occasion”, at the size link previews ask for', () => {
+  it('defaults to the brand’s share image, the wordmark and “Menswear, made in India”, at the size link previews ask for', () => {
     const image = defaultShareImage()
     expect(image.src).toBe('/images/brand/share.png')
     expect([image.width, image.height]).toEqual([1200, 630])
-    expect(image.alt).toMatch(/^The wordmark above the words “Shirts for every occasion”/)
+    expect(image.alt).toMatch(/^The wordmark above the words “Menswear, made in India”/)
     expect(openGraphImage()).toMatchObject({ url: 'https://www.stitchford.com/images/brand/share.png', width: 1200, height: 630 })
   })
 })

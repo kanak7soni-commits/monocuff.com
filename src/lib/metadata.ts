@@ -113,12 +113,12 @@ const DEFAULT_SHARE_SRC = '/images/brand/share.png'
 
 /**
  * The share image used when a page has no photograph of its own (STITCHFORD.md §2.2): 1200 × 630,
- * the wordmark above "Shirts for every occasion" (the home headline) on the page ground, rendered by
+ * the wordmark above "Menswear, made in India" on the page ground, rendered by
  * scripts/brand/icons.mjs. Products and journal stories share their own photographs.
  */
 export function defaultShareImage(): ShareImage {
   const { src, width, height } = staticImage(DEFAULT_SHARE_SRC)
-  return { src, width, height, alt: 'The wordmark above the words “Shirts for every occasion” on a pale grey-green background' }
+  return { src, width, height, alt: 'The wordmark above the words “Menswear, made in India” on a pale grey-green background' }
 }
 
 /** The share image of a page without a picture of its own: the owner's (Settings, Store details), else the drawn one. */

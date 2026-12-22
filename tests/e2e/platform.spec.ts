@@ -76,7 +76,7 @@ test.describe('platform', () => {
       expect(response.status(), icon.src).toBe(200)
       expect(response.headers()['content-type'], icon.src).toBe('image/png')
     }
-    // A page without a photograph of its own shares the wordmark and "Shirts for every occasion", as the home page does.
+    // A page without a photograph of its own shares the wordmark and "Menswear, made in India", as the home page does.
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /\/images\/brand\/share\.png$/)
     await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
     await page.goto('/')

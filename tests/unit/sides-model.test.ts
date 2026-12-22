@@ -307,10 +307,10 @@ describe('pieces no longer available (§13, §14)', () => {
 
 describe('the default share image (§5.3, §17.5)', () => {
   // One share image: the shop sells men's clothing only (STITCHFORD.md §3), so it never follows the sides.
-  it('is the brand’s share image (the wordmark and “Shirts for every occasion”), not a photograph of a person', () => {
+  it('is the brand’s share image (the wordmark and “Menswear, made in India”), not a photograph of a person', () => {
     const share = defaultShareImage()
     expect(share.src).toBe('/images/brand/share.png')
-    expect(share.alt).toBe('The wordmark above the words “Shirts for every occasion” on a pale grey-green background')
+    expect(share.alt).toBe('The wordmark above the words “Menswear, made in India” on a pale grey-green background')
     expect(share.width).toBeGreaterThan(0)
     expect(share.height).toBeGreaterThan(0)
   })
